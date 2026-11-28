@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::io;
+use std::num::NonZeroU64;
 
 pub const HEALTH_PORT: u16 = 8080;
 pub const CONFIG_FILE: &str = "/config/config.toml";
@@ -21,6 +22,10 @@ pub fn default_file() -> String {
 # The Discord bot token. Required.
 # token = ""
 
+[relay]
+# The ID of the Discord channel for guild chat. Required.
+# guild_channel = 0
+
 [metrics]
 # Serve Prometheus metrics on their own port.
 # enabled = true
@@ -33,12 +38,18 @@ pub fn default_file() -> String {
 #[derive(Debug)]
 pub struct Config {
     pub discord: Discord,
+    pub relay: Relay,
     pub metrics: Metrics,
 }
 
 #[derive(Debug)]
 pub struct Discord {
     pub token: Setting<Secret>,
+}
+
+#[derive(Debug)]
+pub struct Relay {
+    pub guild_channel: Setting<NonZeroU64>,
 }
 
 #[derive(Debug)]
@@ -72,11 +83,9 @@ impl std::fmt::Display for Source {
     }
 }
 
-#[allow(dead_code, reason = "the Discord adapter reads the token")]
 pub struct Secret(String);
 
 impl Secret {
-    #[allow(dead_code, reason = "the Discord adapter reads the token")]
     pub fn expose(&self) -> &str {
         &self.0
     }
@@ -123,6 +132,16 @@ impl Value for u16 {
         u16::try_from(value.as_integer()?)
             .ok()
             .filter(|&port| port != 0)
+    }
+}
+
+impl Value for NonZeroU64 {
+    const EXPECTED: &'static str = "a Discord channel ID";
+    fn parse(text: &str) -> Option<Self> {
+        text.parse().ok()
+    }
+    fn from_toml(value: &toml::Value) -> Option<Self> {
+        NonZeroU64::new(u64::try_from(value.as_integer()?).ok()?)
     }
 }
 
@@ -359,6 +378,7 @@ pub fn resolve(
         errors,
     };
     let token = r.required("discord", "token");
+    let guild_channel = r.required("relay", "guild_channel");
     let metrics = Metrics {
         enabled: r.optional("metrics", "enabled", true),
         port: r.optional("metrics", "port", DEFAULT_METRICS_PORT),
@@ -371,9 +391,10 @@ pub fn resolve(
     for source in r.unknown_sources() {
         r.errors.push(ConfigError::Unknown { source });
     }
-    match token {
-        Some(token) if r.errors.is_empty() => Ok(Config {
+    match (token, guild_channel) {
+        (Some(token), Some(guild_channel)) if r.errors.is_empty() => Ok(Config {
             discord: Discord { token },
+            relay: Relay { guild_channel },
             metrics,
         }),
         _ => Err(r.errors),
@@ -411,6 +432,7 @@ mod tests {
     }
 
     const TOKEN: (&str, &str) = ("HYBRIDGE__DISCORD__TOKEN", "t0ken");
+    const CHANNEL: (&str, &str) = ("HYBRIDGE__RELAY__GUILD_CHANNEL", "1234567890");
 
     fn env_source(var: &str) -> Source {
         Source::Env { var: var.into() }
@@ -433,7 +455,7 @@ mod tests {
         let cases: &[Case] = &[
             (
                 "token from variable",
-                &[TOKEN],
+                &[TOKEN, CHANNEL],
                 None,
                 &[],
                 |c| {
@@ -446,7 +468,7 @@ mod tests {
             ),
             (
                 "metrics on by default",
-                &[TOKEN],
+                &[TOKEN, CHANNEL],
                 None,
                 &[],
                 |c| {
@@ -459,7 +481,7 @@ mod tests {
             ),
             (
                 "metrics port default",
-                &[TOKEN],
+                &[TOKEN, CHANNEL],
                 None,
                 &[],
                 |c| {
@@ -472,7 +494,7 @@ mod tests {
             ),
             (
                 "variable overrides default",
-                &[TOKEN, ("HYBRIDGE__METRICS__PORT", "9100")],
+                &[TOKEN, CHANNEL, ("HYBRIDGE__METRICS__PORT", "9100")],
                 None,
                 &[],
                 |c| {
@@ -485,7 +507,7 @@ mod tests {
             ),
             (
                 "metrics turned off",
-                &[TOKEN, ("HYBRIDGE__METRICS__ENABLED", "false")],
+                &[TOKEN, CHANNEL, ("HYBRIDGE__METRICS__ENABLED", "false")],
                 None,
                 &[],
                 |c| {
@@ -498,7 +520,10 @@ mod tests {
             ),
             (
                 "token from secret file",
-                &[("HYBRIDGE__DISCORD__TOKEN_FILE", "/run/secrets/token")],
+                &[
+                    CHANNEL,
+                    ("HYBRIDGE__DISCORD__TOKEN_FILE", "/run/secrets/token"),
+                ],
                 None,
                 &[("/run/secrets/token", "s3cret\n")],
                 |c| {
@@ -517,7 +542,7 @@ mod tests {
             ),
             (
                 "value from config file",
-                &[TOKEN],
+                &[TOKEN, CHANNEL],
                 Some("[metrics]\nport = 9100\n"),
                 &[],
                 |c| {
@@ -530,7 +555,7 @@ mod tests {
             ),
             (
                 "token from config file",
-                &[],
+                &[CHANNEL],
                 Some("[discord]\ntoken = \"f1le\"\n"),
                 &[],
                 |c| {
@@ -543,7 +568,7 @@ mod tests {
             ),
             (
                 "variable overrides config file",
-                &[TOKEN, ("HYBRIDGE__METRICS__ENABLED", "true")],
+                &[TOKEN, CHANNEL, ("HYBRIDGE__METRICS__ENABLED", "true")],
                 Some("[metrics]\nenabled = false\n"),
                 &[],
                 |c| {
@@ -556,7 +581,10 @@ mod tests {
             ),
             (
                 "secret file overrides config file",
-                &[("HYBRIDGE__DISCORD__TOKEN_FILE", "/run/secrets/token")],
+                &[
+                    CHANNEL,
+                    ("HYBRIDGE__DISCORD__TOKEN_FILE", "/run/secrets/token"),
+                ],
                 Some("[discord]\ntoken = \"f1le\"\n"),
                 &[("/run/secrets/token", "s3cret")],
                 |c| {
@@ -573,6 +601,32 @@ mod tests {
                     },
                 ),
             ),
+            (
+                "guild relay channel from variable",
+                &[TOKEN, CHANNEL],
+                None,
+                &[],
+                |c| {
+                    (
+                        c.relay.guild_channel.value.to_string(),
+                        c.relay.guild_channel.source.clone(),
+                    )
+                },
+                ("1234567890", env_source("HYBRIDGE__RELAY__GUILD_CHANNEL")),
+            ),
+            (
+                "guild relay channel from config file",
+                &[TOKEN],
+                Some("[relay]\nguild_channel = 987654321\n"),
+                &[],
+                |c| {
+                    (
+                        c.relay.guild_channel.value.to_string(),
+                        c.relay.guild_channel.source.clone(),
+                    )
+                },
+                ("987654321", file_source("relay.guild_channel")),
+            ),
         ];
         for (name, env, config_file, files, pick, (value, source)) in cases {
             let config = run(env, *config_file, files).unwrap_or_else(|e| panic!("{name}: {e:?}"));
@@ -582,7 +636,7 @@ mod tests {
 
     #[test]
     fn syntax_error_names_the_line() {
-        let errors = run(&[TOKEN], Some("[metrics]\nport = = 1\n"), &[]).unwrap_err();
+        let errors = run(&[TOKEN, CHANNEL], Some("[metrics]\nport = = 1\n"), &[]).unwrap_err();
         assert!(
             matches!(errors.as_slice(), [ConfigError::Syntax { line: 2, .. }]),
             "{errors:?}"
@@ -592,11 +646,15 @@ mod tests {
     #[test]
     fn default_file_changes_nothing() {
         let default_file = default_file();
-        let config = run(&[TOKEN], Some(&default_file), &[]).unwrap();
+        let config = run(&[TOKEN, CHANNEL], Some(&default_file), &[]).unwrap();
         assert_eq!(config.metrics.enabled.source, Source::Default);
         assert_eq!(config.metrics.port.source, Source::Default);
         assert!(default_file.contains("# token = "), "{default_file}");
         assert!(default_file.contains("# port = 9090"), "{default_file}");
+        assert!(
+            default_file.contains("# guild_channel = "),
+            "{default_file}"
+        );
         assert!(default_file.contains("port 8080"), "{default_file}");
     }
 
@@ -606,6 +664,10 @@ mod tests {
             (
                 OsString::from("HYBRIDGE__DISCORD__TOKEN"),
                 OsString::from("t0ken"),
+            ),
+            (
+                OsString::from("HYBRIDGE__RELAY__GUILD_CHANNEL"),
+                OsString::from("1234567890"),
             ),
             (
                 OsString::from("HYBRIDGE__METRICS__ENABLED"),
@@ -636,7 +698,7 @@ mod tests {
 
     #[test]
     fn secrets_are_hidden() {
-        let config = run(&[TOKEN], None, &[]).unwrap();
+        let config = run(&[TOKEN, CHANNEL], None, &[]).unwrap();
         let shown = format!("{config:?}");
         assert!(!shown.contains("t0ken"), "{shown}");
         assert!(shown.contains("[hidden]"), "{shown}");
@@ -729,7 +791,7 @@ mod tests {
         let cases: &[Case] = &[
             (
                 "missing token",
-                &[],
+                &[CHANNEL],
                 None,
                 &[],
                 &[ConfigError::Missing {
@@ -738,7 +800,7 @@ mod tests {
             ),
             (
                 "empty token",
-                &[("HYBRIDGE__DISCORD__TOKEN", "")],
+                &[CHANNEL, ("HYBRIDGE__DISCORD__TOKEN", "")],
                 None,
                 &[],
                 &[ConfigError::Invalid {
@@ -749,6 +811,7 @@ mod tests {
             (
                 "all errors at once",
                 &[
+                    CHANNEL,
                     ("HYBRIDGE__METRICS__ENABLED", "yes"),
                     ("HYBRIDGE__METRICS__PORT", "70000"),
                 ],
@@ -772,6 +835,7 @@ mod tests {
                 "variable and secret file both set",
                 &[
                     TOKEN,
+                    CHANNEL,
                     ("HYBRIDGE__DISCORD__TOKEN_FILE", "/run/secrets/token"),
                 ],
                 None,
@@ -783,7 +847,10 @@ mod tests {
             ),
             (
                 "unreadable secret file",
-                &[("HYBRIDGE__DISCORD__TOKEN_FILE", "/run/secrets/nope")],
+                &[
+                    CHANNEL,
+                    ("HYBRIDGE__DISCORD__TOKEN_FILE", "/run/secrets/nope"),
+                ],
                 None,
                 &[],
                 &[ConfigError::Unreadable {
@@ -794,7 +861,7 @@ mod tests {
             ),
             (
                 "port zero",
-                &[TOKEN, ("HYBRIDGE__METRICS__PORT", "0")],
+                &[TOKEN, CHANNEL, ("HYBRIDGE__METRICS__PORT", "0")],
                 None,
                 &[],
                 &[ConfigError::Invalid {
@@ -804,7 +871,7 @@ mod tests {
             ),
             (
                 "metrics port taken by the health endpoints",
-                &[TOKEN, ("HYBRIDGE__METRICS__PORT", "8080")],
+                &[TOKEN, CHANNEL, ("HYBRIDGE__METRICS__PORT", "8080")],
                 None,
                 &[],
                 &[ConfigError::HealthPortTaken {
@@ -815,6 +882,7 @@ mod tests {
                 "unknown variable",
                 &[
                     TOKEN,
+                    CHANNEL,
                     ("HYBRIDGE__METRICS__PROT", "9100"),
                     ("HYBRIDGE_SERVICE_HOST", "10.0.0.1"),
                 ],
@@ -826,7 +894,7 @@ mod tests {
             ),
             (
                 "wrong type in config file",
-                &[TOKEN],
+                &[TOKEN, CHANNEL],
                 Some("[metrics]\nport = \"high\"\nenabled = 1\n"),
                 &[],
                 &[
@@ -842,7 +910,7 @@ mod tests {
             ),
             (
                 "unknown keys in config file",
-                &[TOKEN],
+                &[TOKEN, CHANNEL],
                 Some("token = \"x\"\n[metrics]\nprot = 9100\n[relay]\nchannel = 1\n"),
                 &[],
                 &[
@@ -859,7 +927,7 @@ mod tests {
             ),
             (
                 "config file values of the wrong type",
-                &[],
+                &[CHANNEL],
                 Some("[discord]\ntoken = 123\n[metrics]\nenabled = \"true\"\nport = 9100.0\n"),
                 &[],
                 &[
@@ -879,12 +947,41 @@ mod tests {
             ),
             (
                 "port as a string in config file",
-                &[TOKEN],
+                &[TOKEN, CHANNEL],
                 Some("[metrics]\nport = \"9100\"\n"),
                 &[],
                 &[ConfigError::Invalid {
                     source: file_source("metrics.port"),
                     expected: "a port number from 1 to 65535",
+                }],
+            ),
+            (
+                "missing guild relay channel",
+                &[TOKEN],
+                None,
+                &[],
+                &[ConfigError::Missing {
+                    var: "HYBRIDGE__RELAY__GUILD_CHANNEL".into(),
+                }],
+            ),
+            (
+                "guild relay channel that is not an ID",
+                &[TOKEN, ("HYBRIDGE__RELAY__GUILD_CHANNEL", "general")],
+                None,
+                &[],
+                &[ConfigError::Invalid {
+                    source: env_source("HYBRIDGE__RELAY__GUILD_CHANNEL"),
+                    expected: "a Discord channel ID",
+                }],
+            ),
+            (
+                "guild relay channel zero",
+                &[TOKEN, ("HYBRIDGE__RELAY__GUILD_CHANNEL", "0")],
+                None,
+                &[],
+                &[ConfigError::Invalid {
+                    source: env_source("HYBRIDGE__RELAY__GUILD_CHANNEL"),
+                    expected: "a Discord channel ID",
                 }],
             ),
         ];

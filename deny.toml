@@ -1,5 +1,13 @@
+[advisories]
+ignore = [
+  { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained, azalea-auth depends on it, and no upgrade exists" },
+]
+
 [licenses]
-allow = ["MIT", "Apache-2.0", "Unicode-3.0", "BSD-3-Clause"]
+allow = ["MIT", "Apache-2.0", "Unicode-3.0", "BSD-3-Clause", "ISC", "CDLA-Permissive-2.0", "Zlib", "Unlicense"]
+exceptions = [
+  { allow = ["GPL-3.0-or-later"], crate = "socks5-impl" },
+]
 
 [bans]
 multiple-versions = "warn"
@@ -8,3 +16,4 @@ wildcards = "deny"
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+allow-git = ["https://github.com/azalea-rs/azalea"]
