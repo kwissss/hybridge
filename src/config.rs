@@ -25,6 +25,9 @@ pub fn default_file() -> String {
 [relay]
 # The ID of the Discord channel for guild chat. Required.
 # guild_channel = 0
+# The ID of the Discord channel for officer chat. Without it, officer
+# chat is not relayed.
+# officer_channel = 0
 
 [metrics]
 # Serve Prometheus metrics on their own port.
@@ -50,6 +53,7 @@ pub struct Discord {
 #[derive(Debug)]
 pub struct Relay {
     pub guild_channel: Setting<NonZeroU64>,
+    pub officer_channel: Setting<Option<NonZeroU64>>,
 }
 
 #[derive(Debug)]
@@ -142,6 +146,16 @@ impl Value for NonZeroU64 {
     }
     fn from_toml(value: &toml::Value) -> Option<Self> {
         NonZeroU64::new(u64::try_from(value.as_integer()?).ok()?)
+    }
+}
+
+impl<T: Value> Value for Option<T> {
+    const EXPECTED: &'static str = T::EXPECTED;
+    fn parse(text: &str) -> Option<Self> {
+        T::parse(text).map(Some)
+    }
+    fn from_toml(value: &toml::Value) -> Option<Self> {
+        T::from_toml(value).map(Some)
     }
 }
 
@@ -379,6 +393,7 @@ pub fn resolve(
     };
     let token = r.required("discord", "token");
     let guild_channel = r.required("relay", "guild_channel");
+    let officer_channel = r.optional("relay", "officer_channel", None);
     let metrics = Metrics {
         enabled: r.optional("metrics", "enabled", true),
         port: r.optional("metrics", "port", DEFAULT_METRICS_PORT),
@@ -394,7 +409,10 @@ pub fn resolve(
     match (token, guild_channel) {
         (Some(token), Some(guild_channel)) if r.errors.is_empty() => Ok(Config {
             discord: Discord { token },
-            relay: Relay { guild_channel },
+            relay: Relay {
+                guild_channel,
+                officer_channel,
+            },
             metrics,
         }),
         _ => Err(r.errors),
@@ -627,6 +645,45 @@ mod tests {
                 },
                 ("987654321", file_source("relay.guild_channel")),
             ),
+            (
+                "no officer relay channel by default",
+                &[TOKEN, CHANNEL],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.relay.officer_channel.value),
+                        c.relay.officer_channel.source.clone(),
+                    )
+                },
+                ("None", Source::Default),
+            ),
+            (
+                "officer relay channel from variable",
+                &[TOKEN, CHANNEL, ("HYBRIDGE__RELAY__OFFICER_CHANNEL", "55")],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.relay.officer_channel.value),
+                        c.relay.officer_channel.source.clone(),
+                    )
+                },
+                ("Some(55)", env_source("HYBRIDGE__RELAY__OFFICER_CHANNEL")),
+            ),
+            (
+                "officer relay channel from config file",
+                &[TOKEN, CHANNEL],
+                Some("[relay]\nofficer_channel = 66\n"),
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.relay.officer_channel.value),
+                        c.relay.officer_channel.source.clone(),
+                    )
+                },
+                ("Some(66)", file_source("relay.officer_channel")),
+            ),
         ];
         for (name, env, config_file, files, pick, (value, source)) in cases {
             let config = run(env, *config_file, files).unwrap_or_else(|e| panic!("{name}: {e:?}"));
@@ -655,6 +712,11 @@ mod tests {
             default_file.contains("# guild_channel = "),
             "{default_file}"
         );
+        assert!(
+            default_file.contains("# officer_channel = "),
+            "{default_file}"
+        );
+        assert_eq!(config.relay.officer_channel.source, Source::Default);
         assert!(default_file.contains("port 8080"), "{default_file}");
     }
 
@@ -971,6 +1033,20 @@ mod tests {
                 &[],
                 &[ConfigError::Invalid {
                     source: env_source("HYBRIDGE__RELAY__GUILD_CHANNEL"),
+                    expected: "a Discord channel ID",
+                }],
+            ),
+            (
+                "officer relay channel that is not an ID",
+                &[
+                    TOKEN,
+                    CHANNEL,
+                    ("HYBRIDGE__RELAY__OFFICER_CHANNEL", "officers"),
+                ],
+                None,
+                &[],
+                &[ConfigError::Invalid {
+                    source: env_source("HYBRIDGE__RELAY__OFFICER_CHANNEL"),
                     expected: "a Discord channel ID",
                 }],
             ),

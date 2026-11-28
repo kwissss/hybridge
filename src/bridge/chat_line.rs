@@ -1,10 +1,24 @@
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Chat {
+    Guild,
+    Officer,
+}
+
 #[derive(Debug, PartialEq)]
 pub enum ChatLine {
-    Guild { name: String, message: String },
+    Message {
+        chat: Chat,
+        name: String,
+        message: String,
+    },
 }
 
 pub fn parse(line: &str) -> Option<ChatLine> {
-    let rest = line.strip_prefix("Guild > ")?;
+    let (chat, rest) = if let Some(rest) = line.strip_prefix("Guild > ") {
+        (Chat::Guild, rest)
+    } else {
+        (Chat::Officer, line.strip_prefix("Officer > ")?)
+    };
     let rest = skip_bracketed(rest);
     let (name, rest) = rest.split_at(rest.find([' ', ':'])?);
     let rest = skip_bracketed(rest.strip_prefix(' ').unwrap_or(rest));
@@ -12,7 +26,8 @@ pub fn parse(line: &str) -> Option<ChatLine> {
     if name.is_empty() || message.is_empty() {
         return None;
     }
-    Some(ChatLine::Guild {
+    Some(ChatLine::Message {
+        chat,
         name: name.into(),
         message: message.into(),
     })

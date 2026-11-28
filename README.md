@@ -4,7 +4,7 @@ Hybridge relays chat between one Hypixel guild and one Discord server. It runs a
 
 ## Status
 
-Hybridge is in early development. It relays guild chat in both directions between the game and the guild relay channel on Discord. The [spec](https://github.com/kwissss/hybridge/issues/1) lists the planned features.
+Hybridge is in early development. It relays guild chat and officer chat in both directions, each to its own relay channel on Discord. The officer relay needs a bridge account with a guild rank that can use officer chat. The [spec](https://github.com/kwissss/hybridge/issues/1) lists the planned features.
 
 ## Before you start
 
@@ -75,6 +75,7 @@ Each configuration key comes from an environment variable, from the configuratio
 | --- | --- | --- |
 | `discord.token` | `HYBRIDGE__DISCORD__TOKEN` | required |
 | `relay.guild_channel` | `HYBRIDGE__RELAY__GUILD_CHANNEL` | required |
+| `relay.officer_channel` | `HYBRIDGE__RELAY__OFFICER_CHANNEL` | none, so officer chat is not relayed |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |
 | `metrics.port` | `HYBRIDGE__METRICS__PORT` | `9090` |
 

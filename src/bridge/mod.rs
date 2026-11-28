@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use chat_line::ChatLine;
+use chat_line::{Chat, ChatLine};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Side {
@@ -43,6 +43,7 @@ const SEND_INTERVAL: Duration = Duration::from_secs(1);
 
 pub struct Core {
     guild_channel: NonZeroU64,
+    officer_channel: Option<NonZeroU64>,
     minecraft_up: bool,
     discord_up: bool,
     bridge_account: Option<String>,
@@ -51,9 +52,10 @@ pub struct Core {
 }
 
 impl Core {
-    pub fn new(guild_channel: NonZeroU64) -> Self {
+    pub fn new(guild_channel: NonZeroU64, officer_channel: Option<NonZeroU64>) -> Self {
         Self {
             guild_channel,
+            officer_channel,
             minecraft_up: false,
             discord_up: false,
             bridge_account: None,
@@ -71,15 +73,23 @@ impl Core {
     fn apply(&mut self, event: Event) -> Vec<Action> {
         match event {
             Event::ChatLine(line) => match chat_line::parse(&line) {
-                Some(ChatLine::Guild { name, .. })
+                Some(ChatLine::Message { name, .. })
                     if self.bridge_account.as_ref() == Some(&name) =>
                 {
                     vec![]
                 }
-                Some(ChatLine::Guild { name, message }) => vec![Action::Post {
-                    channel: self.guild_channel,
-                    content: relay_text(&name, &message),
-                }],
+                Some(ChatLine::Message {
+                    chat,
+                    name,
+                    message,
+                }) => self
+                    .relay_channel(chat)
+                    .map(|channel| Action::Post {
+                        channel,
+                        content: relay_text(&name, &message),
+                    })
+                    .into_iter()
+                    .collect(),
                 None => vec![],
             },
             Event::Connected(side) => self.set_connection(side, true),
@@ -96,16 +106,33 @@ impl Core {
                 bot,
                 content,
             } => {
-                if bot || channel != self.guild_channel || content.trim().is_empty() {
+                let chat = [Chat::Guild, Chat::Officer]
+                    .into_iter()
+                    .find(|&chat| self.relay_channel(chat) == Some(channel));
+                let Some(chat) = chat else {
+                    return vec![];
+                };
+                if bot || content.trim().is_empty() {
                     return vec![];
                 }
+                let command = match chat {
+                    Chat::Guild => "gc",
+                    Chat::Officer => "oc",
+                };
                 let message = content.replace("\r\n", " ").replace('\n', " ");
                 self.send_queue.push_back(format!(
-                    "gc {}: {message}",
+                    "{command} {}: {message}",
                     in_game_name(&author, &username)
                 ));
                 vec![]
             }
+        }
+    }
+
+    fn relay_channel(&self, chat: Chat) -> Option<NonZeroU64> {
+        match chat {
+            Chat::Guild => Some(self.guild_channel),
+            Chat::Officer => self.officer_channel,
         }
     }
 
@@ -162,6 +189,14 @@ mod tests {
     use super::*;
 
     const GUILD_CHANNEL: NonZeroU64 = NonZeroU64::new(42).unwrap();
+    const OFFICER_CHANNEL: NonZeroU64 = NonZeroU64::new(43).unwrap();
+
+    fn officer(content: &str) -> Action {
+        Action::Post {
+            channel: OFFICER_CHANNEL,
+            content: content.into(),
+        }
+    }
 
     fn guild(content: &str) -> Action {
         Action::Post {
@@ -221,9 +256,9 @@ mod tests {
                 vec![guild("**Steve**: time: 10:30")],
             ),
             (
-                "officer chat waits for #9",
+                "officer chat",
                 "Officer > [VIP] Steve [Officer]: hi",
-                vec![],
+                vec![officer("**Steve**: hi")],
             ),
             ("guild event", "Guild > Steve joined.", vec![]),
             ("party chat", "Party > [VIP] Steve: hi", vec![]),
@@ -236,7 +271,7 @@ mod tests {
             ("empty message", "Guild > [VIP] Steve [Member]: ", vec![]),
         ];
         for (name, text, expected) in cases {
-            let mut core = Core::new(GUILD_CHANNEL);
+            let mut core = Core::new(GUILD_CHANNEL, Some(OFFICER_CHANNEL));
             assert_eq!(core.handle(line(text), Instant::now()), expected, "{name}");
         }
     }
@@ -261,7 +296,7 @@ mod tests {
 
     // The bridge account went to Limbo one second ago, so the next send goes out at once.
     fn connected_core() -> (Core, Instant) {
-        let mut core = Core::new(GUILD_CHANNEL);
+        let mut core = Core::new(GUILD_CHANNEL, Some(OFFICER_CHANNEL));
         let start = Instant::now();
         core.handle(Event::Connected(Side::Minecraft), start);
         (core, start + Duration::from_secs(1))
@@ -269,7 +304,7 @@ mod tests {
 
     #[test]
     fn bridge_account_goes_to_limbo_on_connect() {
-        let mut core = Core::new(GUILD_CHANNEL);
+        let mut core = Core::new(GUILD_CHANNEL, Some(OFFICER_CHANNEL));
         let start = Instant::now();
         let at = |ms| start + Duration::from_millis(ms);
         let steps = [
@@ -289,6 +324,32 @@ mod tests {
         assert_eq!(
             core.handle(discord("Alice", "hello there"), now),
             [gc("Alice: hello there")]
+        );
+    }
+
+    #[test]
+    fn officer_relay_channel_goes_to_officer_chat() {
+        let (mut core, now) = connected_core();
+        let message = Event::DiscordMessage {
+            channel: OFFICER_CHANNEL,
+            author: "Alice".into(),
+            username: "alice".into(),
+            bot: false,
+            content: "hello officers".into(),
+        };
+        assert_eq!(
+            core.handle(message, now),
+            [Action::SendInGame("oc Alice: hello officers".into())]
+        );
+    }
+
+    #[test]
+    fn no_officer_relay_without_an_officer_channel() {
+        let mut core = Core::new(GUILD_CHANNEL, None);
+        let now = Instant::now();
+        assert_eq!(
+            core.handle(line("Officer > [VIP] Steve [Officer]: hi"), now),
+            []
         );
     }
 
@@ -317,7 +378,7 @@ mod tests {
 
     #[test]
     fn send_queue_keeps_a_second_between_commands() {
-        let mut core = Core::new(GUILD_CHANNEL);
+        let mut core = Core::new(GUILD_CHANNEL, Some(OFFICER_CHANNEL));
         let start = Instant::now();
         let at = |ms| start + Duration::from_millis(ms);
         let steps = [
@@ -338,7 +399,7 @@ mod tests {
 
     #[test]
     fn send_queue_waits_for_minecraft() {
-        let mut core = Core::new(GUILD_CHANNEL);
+        let mut core = Core::new(GUILD_CHANNEL, Some(OFFICER_CHANNEL));
         let start = Instant::now();
         let at = |ms| start + Duration::from_millis(ms);
         let steps = [
@@ -357,12 +418,16 @@ mod tests {
 
     #[test]
     fn bridge_account_lines_stay_in_the_game() {
-        let mut core = Core::new(GUILD_CHANNEL);
+        let mut core = Core::new(GUILD_CHANNEL, Some(OFFICER_CHANNEL));
         let now = Instant::now();
         let steps = [
             (Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), vec![]),
             (
                 line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hello"),
+                vec![],
+            ),
+            (
+                line("Officer > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hello"),
                 vec![],
             ),
             (
@@ -419,7 +484,7 @@ mod tests {
 
     #[test]
     fn readiness_needs_both_connections() {
-        let mut core = Core::new(GUILD_CHANNEL);
+        let mut core = Core::new(GUILD_CHANNEL, Some(OFFICER_CHANNEL));
         let start = Instant::now();
         let steps = [
             (Event::Connected(Side::Minecraft), vec![limbo()]),

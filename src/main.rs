@@ -71,7 +71,10 @@ async fn main() -> ExitCode {
     let (in_game, in_game_rx) = mpsc::unbounded_channel();
     let token = config.discord.token.value.expose().to_string();
     let poster = Poster::new(token.clone());
-    let core = Core::new(config.relay.guild_channel.value);
+    let core = Core::new(
+        config.relay.guild_channel.value,
+        config.relay.officer_channel.value,
+    );
     tokio::spawn(discord::run_gateway(token, events.clone()));
     // azalea's client future is not Send, so it gets its own thread and runtime.
     std::thread::spawn(move || {
@@ -150,6 +153,8 @@ fn log_config(config: &Config) {
     info!(setting = "discord.token", value = ?token.value, source = %token.source, "configuration");
     let channel = &config.relay.guild_channel;
     info!(setting = "relay.guild_channel", value = channel.value, source = %channel.source, "configuration");
+    let officer = &config.relay.officer_channel;
+    info!(setting = "relay.officer_channel", value = ?officer.value, source = %officer.source, "configuration");
     let enabled = &config.metrics.enabled;
     info!(setting = "metrics.enabled", value = enabled.value, source = %enabled.source, "configuration");
     let port = &config.metrics.port;
