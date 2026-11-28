@@ -34,12 +34,26 @@ docker rm -f "$name" >/dev/null 2>&1 || true
 trap cleanup EXIT
 docker run -d --name "$name" \
   --user 12345:12345 --read-only --cap-drop ALL --security-opt no-new-privileges \
-  -e HYBRIDGE__DISCORD__TOKEN=test -p 18080:8080 "$image"
+  -e HYBRIDGE__DISCORD__TOKEN=test -p 18080:8080 -p 19090:9090 "$image"
 curl -fsS --retry 10 --retry-connrefused --retry-delay 1 localhost:18080/healthz/liveness
 echo
 readiness=$(curl -s -o /dev/null -w '%{http_code}' localhost:18080/healthz/readiness)
 if [ "$readiness" != 503 ]; then
   echo "readiness returned $readiness, want 503" >&2
+  exit 1
+fi
+
+metrics=$(curl -fsS -w '\n%{content_type}' localhost:19090/metrics)
+case "$(tail -n 1 <<<"$metrics")" in
+  application/openmetrics-text*) ;;
+  *)
+    echo "metrics content type is '$(tail -n 1 <<<"$metrics")', want application/openmetrics-text" >&2
+    exit 1
+    ;;
+esac
+if ! grep -Eq '^hybridge_build_info\{version="[^"]+"\} 1$' <<<"$metrics"; then
+  echo "metrics have no hybridge_build_info sample:" >&2
+  echo "$metrics" >&2
   exit 1
 fi
 

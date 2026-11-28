@@ -35,10 +35,7 @@ async fn main() -> ExitCode {
         errors.push(err);
         None
     });
-    // std::env::vars panics on variables that are not valid UTF-8.
-    let env = std::env::vars_os()
-        .filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?)));
-    let resolved = config::resolve(env, config_file.as_deref(), |path| {
+    let resolved = config::resolve(std::env::vars_os(), config_file.as_deref(), |path| {
         std::fs::read_to_string(path)
     });
     let config = match resolved {

@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsString;
 use std::io;
 
 pub const HEALTH_PORT: u16 = 8080;
@@ -153,6 +154,9 @@ pub enum ConfigError {
         line: usize,
         reason: String,
     },
+    NotUtf8 {
+        var: String,
+    },
 }
 
 impl std::fmt::Display for ConfigError {
@@ -174,6 +178,7 @@ impl std::fmt::Display for ConfigError {
             ConfigError::Syntax { line, reason } => {
                 write!(f, "{CONFIG_FILE}, line {line}: {reason}")
             }
+            ConfigError::NotUtf8 { var } => write!(f, "{var} is not valid UTF-8"),
         }
     }
 }
@@ -318,11 +323,22 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
 }
 
 pub fn resolve(
-    env: impl IntoIterator<Item = (String, String)>,
+    env: impl IntoIterator<Item = (OsString, OsString)>,
     config_file: Option<&str>,
     read_file: impl Fn(&str) -> io::Result<String>,
 ) -> Result<Config, Vec<ConfigError>> {
     let mut errors = Vec::new();
+    let mut vars = BTreeMap::new();
+    for (key, value) in env {
+        let var = key.to_string_lossy().into_owned();
+        match (key.into_string(), value.into_string()) {
+            (Ok(key), Ok(value)) => {
+                vars.insert(key, value);
+            }
+            _ if var.starts_with("HYBRIDGE__") => errors.push(ConfigError::NotUtf8 { var }),
+            _ => {}
+        }
+    }
     let file = match config_file {
         None => toml::Table::new(),
         Some(text) => text.parse().unwrap_or_else(|error: toml::de::Error| {
@@ -335,7 +351,7 @@ pub fn resolve(
         }),
     };
     let mut r = Resolver {
-        env: env.into_iter().collect(),
+        env: vars,
         file,
         read_file,
         known_vars: BTreeSet::new(),
@@ -368,7 +384,9 @@ pub fn resolve(
 mod tests {
     use super::*;
     use std::collections::HashMap;
+    use std::ffi::OsString;
     use std::io;
+    use std::os::unix::ffi::OsStringExt;
 
     fn run(
         env: &[(&str, &str)],
@@ -380,7 +398,8 @@ mod tests {
             .map(|(path, text)| (path.to_string(), text.to_string()))
             .collect();
         resolve(
-            env.iter().map(|(k, v)| (k.to_string(), v.to_string())),
+            env.iter()
+                .map(|(k, v)| (OsString::from(k), OsString::from(v))),
             config_file,
             |path| {
                 files
@@ -582,6 +601,40 @@ mod tests {
     }
 
     #[test]
+    fn variables_that_are_not_utf8() {
+        let env = [
+            (
+                OsString::from("HYBRIDGE__DISCORD__TOKEN"),
+                OsString::from("t0ken"),
+            ),
+            (
+                OsString::from("HYBRIDGE__METRICS__ENABLED"),
+                OsString::from_vec(b"tru\xffe".to_vec()),
+            ),
+            (
+                OsString::from_vec(b"HYBRIDGE__METRICS__PO\xffRT".to_vec()),
+                OsString::from("9100"),
+            ),
+            (
+                OsString::from("UNRELATED"),
+                OsString::from_vec(b"\xff".to_vec()),
+            ),
+        ];
+        let errors = resolve(env, None, |_| unreachable!()).unwrap_err();
+        assert_eq!(
+            errors,
+            [
+                ConfigError::NotUtf8 {
+                    var: "HYBRIDGE__METRICS__ENABLED".into(),
+                },
+                ConfigError::NotUtf8 {
+                    var: "HYBRIDGE__METRICS__PO\u{fffd}RT".into(),
+                },
+            ]
+        );
+    }
+
+    #[test]
     fn secrets_are_hidden() {
         let config = run(&[TOKEN], None, &[]).unwrap();
         let shown = format!("{config:?}");
@@ -651,6 +704,12 @@ mod tests {
                     source: file_source("metrics.prot"),
                 },
                 "metrics.prot in /config/config.toml is not a known setting",
+            ),
+            (
+                ConfigError::NotUtf8 {
+                    var: "HYBRIDGE__METRICS__ENABLED".into(),
+                },
+                "HYBRIDGE__METRICS__ENABLED is not valid UTF-8",
             ),
         ];
         for (error, expected) in cases {
