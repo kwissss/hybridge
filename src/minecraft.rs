@@ -1,6 +1,6 @@
-use std::fs::OpenOptions;
+use std::fs::{OpenOptions, Permissions};
 use std::io::Write;
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::PermissionsExt;
 
 use azalea::auth::cache::ExpiringValue;
 use azalea::auth::{self, AccessTokenResponse};
@@ -13,13 +13,15 @@ use crate::bridge::{Event, Side};
 
 const SERVER: &str = "mc.hypixel.net";
 const TOKEN_CACHE: &str = "/data/microsoft-token.json";
+const TOKEN_CACHE_TEMP: &str = "/data/microsoft-token.json.tmp";
 
+// azalea needs a Default state, so the sender is optional although run always sets it.
 #[derive(Clone, Component, Default)]
 struct State {
-    events: Option<mpsc::Sender<Event>>,
+    events: Option<mpsc::UnboundedSender<Event>>,
 }
 
-pub async fn run(events: mpsc::Sender<Event>) {
+pub async fn run(events: mpsc::UnboundedSender<Event>) {
     let token = match microsoft_token().await {
         Ok(token) => token,
         Err(err) => {
@@ -66,7 +68,8 @@ async fn handle(_client: Client, event: GameEvent, state: State) {
         }
         _ => return,
     };
-    let _ = events.send(event).await;
+    // azalea starts the handlers in order on one thread, so a send without await keeps the order.
+    let _ = events.send(event);
 }
 
 // azalea's own login flow prints the device code as plain text, so this flow logs it as JSON instead.
@@ -113,14 +116,18 @@ fn read_token_cache() -> Option<ExpiringValue<AccessTokenResponse>> {
 
 fn write_token_cache(token: &ExpiringValue<AccessTokenResponse>) {
     let json = serde_json::to_string(token).expect("the token serializes to JSON");
-    // The cache holds a refresh token, so only the bridge user may read it.
+    // The cache holds a refresh token, so only the bridge user may read it. The rename
+    // replaces the old cache in one step, so a crash never leaves half a file.
     let written = OpenOptions::new()
         .write(true)
         .create(true)
         .truncate(true)
-        .mode(0o600)
-        .open(TOKEN_CACHE)
-        .and_then(|mut file| file.write_all(json.as_bytes()));
+        .open(TOKEN_CACHE_TEMP)
+        .and_then(|mut file| {
+            file.set_permissions(Permissions::from_mode(0o600))?;
+            file.write_all(json.as_bytes())
+        })
+        .and_then(|()| std::fs::rename(TOKEN_CACHE_TEMP, TOKEN_CACHE));
     if let Err(err) = written {
         warn!(path = TOKEN_CACHE, error = %err, "cannot write the token cache, the next start needs a new login");
     }

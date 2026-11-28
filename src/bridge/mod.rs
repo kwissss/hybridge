@@ -1,5 +1,6 @@
 mod chat_line;
 
+use std::num::NonZeroU64;
 use std::time::Instant;
 
 use chat_line::ChatLine;
@@ -17,46 +18,36 @@ pub enum Event {
     Disconnected(Side),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Chat {
-    Guild,
-}
-
-#[derive(Debug, PartialEq)]
-pub struct Author {
-    pub name: String,
-    pub rank: Option<String>,
-    pub guild_rank: Option<String>,
-}
-
 #[derive(Debug, PartialEq)]
 pub enum Action {
-    PostToRelay {
-        chat: Chat,
-        author: Author,
-        message: String,
+    Post {
+        channel: NonZeroU64,
+        content: String,
     },
     SetReadiness(bool),
 }
 
-#[derive(Default)]
 pub struct Core {
+    guild_channel: NonZeroU64,
     minecraft_up: bool,
     discord_up: bool,
 }
 
 impl Core {
-    pub fn new() -> Self {
-        Self::default()
+    pub fn new(guild_channel: NonZeroU64) -> Self {
+        Self {
+            guild_channel,
+            minecraft_up: false,
+            discord_up: false,
+        }
     }
 
     pub fn handle(&mut self, event: Event, _now: Instant) -> Vec<Action> {
         match event {
             Event::ChatLine(line) => match chat_line::parse(&line) {
-                Some(ChatLine::Guild { author, message }) => vec![Action::PostToRelay {
-                    chat: Chat::Guild,
-                    author,
-                    message,
+                Some(ChatLine::Guild { name, message }) => vec![Action::Post {
+                    channel: self.guild_channel,
+                    content: relay_text(&name, &message),
                 }],
                 None => vec![],
             },
@@ -80,20 +71,21 @@ impl Core {
     }
 }
 
+// Minecraft names may contain "_", which Discord would read as italics.
+fn relay_text(name: &str, message: &str) -> String {
+    format!("**{}**: {message}", name.replace('_', "\\_"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Instant;
 
-    fn guild(name: &str, rank: Option<&str>, guild_rank: Option<&str>, message: &str) -> Action {
-        Action::PostToRelay {
-            chat: Chat::Guild,
-            author: Author {
-                name: name.into(),
-                rank: rank.map(Into::into),
-                guild_rank: guild_rank.map(Into::into),
-            },
-            message: message.into(),
+    const GUILD_CHANNEL: NonZeroU64 = NonZeroU64::new(42).unwrap();
+
+    fn guild(content: &str) -> Action {
+        Action::Post {
+            channel: GUILD_CHANNEL,
+            content: content.into(),
         }
     }
 
@@ -108,10 +100,7 @@ mod tests {
                 "captured: own guild chat line",
                 "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: hybridge test 1795900973: guild chat at 10:30",
                 vec![guild(
-                    "KRISTIAAAAAAAAAN",
-                    Some("VIP+"),
-                    Some("GM"),
-                    "hybridge test 1795900973: guild chat at 10:30",
+                    "**KRISTIAAAAAAAAAN**: hybridge test 1795900973: guild chat at 10:30",
                 )],
             ),
             (
@@ -133,22 +122,22 @@ mod tests {
             (
                 "rank and guild rank",
                 "Guild > [MVP+] Steve [Officer]: hello there",
-                vec![guild("Steve", Some("MVP+"), Some("Officer"), "hello there")],
+                vec![guild("**Steve**: hello there")],
             ),
             (
                 "no Hypixel rank",
                 "Guild > Alex_99 [Member]: hi",
-                vec![guild("Alex_99", None, Some("Member"), "hi")],
+                vec![guild("**Alex\\_99**: hi")],
             ),
             (
                 "no guild rank",
                 "Guild > [VIP] Steve: hi",
-                vec![guild("Steve", Some("VIP"), None, "hi")],
+                vec![guild("**Steve**: hi")],
             ),
             (
                 "colon in the message",
                 "Guild > [MVP++] Steve [GM]: time: 10:30",
-                vec![guild("Steve", Some("MVP++"), Some("GM"), "time: 10:30")],
+                vec![guild("**Steve**: time: 10:30")],
             ),
             (
                 "officer chat waits for #9",
@@ -166,14 +155,14 @@ mod tests {
             ("empty message", "Guild > [VIP] Steve [Member]: ", vec![]),
         ];
         for (name, text, expected) in cases {
-            let mut core = Core::new();
+            let mut core = Core::new(GUILD_CHANNEL);
             assert_eq!(core.handle(line(text), Instant::now()), expected, "{name}");
         }
     }
 
     #[test]
     fn readiness_needs_both_connections() {
-        let mut core = Core::new();
+        let mut core = Core::new(GUILD_CHANNEL);
         let now = Instant::now();
         let steps = [
             (Event::Connected(Side::Minecraft), vec![]),

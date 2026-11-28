@@ -67,9 +67,10 @@ async fn main() -> ExitCode {
         .expect("no other crypto provider is installed");
 
     let readiness = Arc::new(AtomicBool::new(false));
-    let (events, events_rx) = mpsc::channel(256);
+    let (events, events_rx) = mpsc::unbounded_channel();
     let token = config.discord.token.value.expose().to_string();
-    let poster = Poster::new(token.clone(), config.relay.guild_channel.value);
+    let poster = Poster::new(token.clone());
+    let core = Core::new(config.relay.guild_channel.value);
     tokio::spawn(discord::run_gateway(token, events.clone()));
     // azalea's client future is not Send, so it gets its own thread and runtime.
     std::thread::spawn(move || {
@@ -79,7 +80,7 @@ async fn main() -> ExitCode {
             .expect("building the Minecraft runtime")
             .block_on(minecraft::run(events));
     });
-    tokio::spawn(run_core(events_rx, poster, readiness.clone()));
+    tokio::spawn(run_core(core, events_rx, poster, readiness.clone()));
 
     let servers = async {
         let health = serve("health", HEALTH_PORT, health_router(readiness));
@@ -148,16 +149,16 @@ fn log_config(config: &Config) {
     info!(setting = "metrics.port", value = port.value, source = %port.source, "configuration");
 }
 
-async fn run_core(mut events: mpsc::Receiver<Event>, poster: Poster, readiness: Arc<AtomicBool>) {
-    let mut core = Core::new();
+async fn run_core(
+    mut core: Core,
+    mut events: mpsc::UnboundedReceiver<Event>,
+    poster: Poster,
+    readiness: Arc<AtomicBool>,
+) {
     while let Some(event) = events.recv().await {
         for action in core.handle(event, Instant::now()) {
             match action {
-                Action::PostToRelay {
-                    chat,
-                    author,
-                    message,
-                } => poster.post(chat, &author, &message).await,
+                Action::Post { channel, content } => poster.post(channel, &content).await,
                 Action::SetReadiness(ready) => {
                     readiness.store(ready, Ordering::Relaxed);
                     info!(ready, "readiness changed");
