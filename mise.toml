@@ -1,0 +1,28 @@
+[tools]
+actionlint = "1.7.12"
+cargo-deny = "0.20.2"
+cargo-nextest = "0.9.152"
+hk = "2.12.0"
+zizmor = "1.32.0"
+
+[tasks.fmt]
+run = "cargo fmt --check"
+
+[tasks.clippy]
+run = "cargo clippy --locked --all-targets -- -D warnings"
+
+[tasks.test]
+run = "cargo nextest run --locked"
+
+[tasks.deny]
+run = "cargo deny --locked check"
+
+[tasks.actionlint]
+run = "actionlint"
+
+[tasks.zizmor]
+run = "zizmor ."
+
+[tasks.image-test]
+description = "Build the image and start it as another UID with a read-only root filesystem"
+file = "scripts/image-test.sh"
