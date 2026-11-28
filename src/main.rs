@@ -1,0 +1,106 @@
+mod config;
+
+use std::process::ExitCode;
+
+use axum::Router;
+use axum::http::{StatusCode, header};
+use axum::response::IntoResponse;
+use axum::routing::get;
+use prometheus_client::encoding::text::encode;
+use prometheus_client::metrics::info::Info;
+use prometheus_client::registry::Registry;
+use tokio::net::TcpListener;
+use tracing::{error, info};
+
+use crate::config::Config;
+
+const HEALTH_PORT: u16 = 8080;
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    tracing_subscriber::fmt().json().init();
+
+    // std::env::vars panics on variables that are not valid UTF-8.
+    let env = std::env::vars_os()
+        .filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?)));
+    let config = match config::resolve(env, |path| std::fs::read_to_string(path)) {
+        Ok(config) => config,
+        Err(errors) => {
+            let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
+            error!(errors = errors.join("; "), "invalid configuration");
+            return ExitCode::FAILURE;
+        }
+    };
+    log_config(&config);
+
+    let health = serve("health", HEALTH_PORT, health_router());
+    let result = if config.metrics.enabled.value {
+        let metrics = serve("metrics", config.metrics.port.value, metrics_router());
+        tokio::try_join!(health, metrics).map(|_| ())
+    } else {
+        health.await
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            error!(error = %err, "server failed");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn log_config(config: &Config) {
+    let token = &config.discord.token;
+    info!(setting = "discord.token", value = ?token.value, source = %token.source, "configuration");
+    let enabled = &config.metrics.enabled;
+    info!(setting = "metrics.enabled", value = enabled.value, source = %enabled.source, "configuration");
+    let port = &config.metrics.port;
+    info!(setting = "metrics.port", value = port.value, source = %port.source, "configuration");
+}
+
+async fn serve(name: &'static str, port: u16, router: Router) -> std::io::Result<()> {
+    let listener = TcpListener::bind(("0.0.0.0", port)).await?;
+    info!(server = name, port, "listening");
+    axum::serve(listener, router).await
+}
+
+fn health_router() -> Router {
+    Router::new()
+        .route(
+            "/health",
+            get(|| async {
+                (
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    [(header::CONTENT_TYPE, "application/json")],
+                    r#"{"live":true,"ready":false}"#,
+                )
+            }),
+        )
+        .route("/healthz/liveness", get(|| async { "live" }))
+        .route(
+            "/healthz/readiness",
+            get(|| async { (StatusCode::SERVICE_UNAVAILABLE, "not ready") }),
+        )
+}
+
+fn metrics_router() -> Router {
+    let mut registry = Registry::default();
+    registry.register(
+        "hybridge_build",
+        "Build information",
+        Info::new(vec![("version", env!("CARGO_PKG_VERSION"))]),
+    );
+    let mut body = String::new();
+    encode(&mut body, &registry).expect("writing to a String does not fail");
+    Router::new().route("/metrics", get(move || metrics(body.clone())))
+}
+
+async fn metrics(body: String) -> impl IntoResponse {
+    (
+        [(
+            header::CONTENT_TYPE,
+            "application/openmetrics-text; version=1.0.0; charset=utf-8",
+        )],
+        body,
+    )
+}
