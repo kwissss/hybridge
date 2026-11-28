@@ -1,0 +1,101 @@
+# Hybridge
+
+Hybridge relays chat between one Hypixel guild and one Discord server. It runs as one container image.
+
+## Status
+
+Hybridge is in early development. It relays guild chat from the game to the guild relay channel on Discord. The relay from Discord into the game comes with [#6](https://github.com/kwissss/hybridge/issues/6). The [spec](https://github.com/kwissss/hybridge/issues/1) lists the planned features.
+
+## Before you start
+
+You need three things: a bridge account, a Discord bot, and, for lookups, a Hypixel API key.
+
+### Bridge account
+
+The bridge account is the Minecraft account that Hybridge logs in with. It reads and writes guild chat.
+
+1. Use a separate Minecraft account for the bridge account, not your own account.
+2. Invite the bridge account to your guild.
+3. For officer chat, give the bridge account a guild rank with access to officer chat.
+4. For moderation commands, give the bridge account the highest guild rank below Guild Master.
+5. Give that rank the guild permissions to mute, kick, invite, promote, and demote members.
+
+Hypixel enforces its own rank limits on moderation commands. Hybridge keeps no copy of guild permissions. A command that Hypixel refuses gets Hypixel's reply.
+
+> [!WARNING]
+> If you use a bridge account, Hypixel can ban that account. Other Hypixel chat bridges give the same warning.
+
+Hybridge logs in with the Microsoft device-code flow. In this flow, Hybridge shows a code and a web address in the container log. You open the address in a browser and enter the code to approve the login.
+
+### Discord bot
+
+1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications/select/bot).
+2. On the Bot page, copy the bot token.
+3. On the Bot page, under "Privileged Gateway Intents", turn on the Message Content intent. Hybridge needs it to relay Discord messages into the game.
+4. Invite the bot to your Discord server with the OAuth2 scope `bot`. This scope also includes slash commands.
+5. In each relay channel, give the bot the permissions to view the channel and send messages.
+
+### Hypixel API key
+
+The key is optional. Without it, everything except SkyBlock lookups works.
+
+1. Log in to the [Hypixel Developer Dashboard](https://developer.hypixel.net/).
+2. Register a Personal application for Hybridge.
+
+A Personal application is the Hypixel API application type for projects that make no money. The [Hypixel API policy](https://developer.hypixel.net/policies) requires its own application for each project, so each operator registers their own key. Hybridge reads the Hypixel API key from the first lookup on, [#16](https://github.com/kwissss/hybridge/issues/16).
+
+## Run with Docker Compose
+
+1. Copy [`deploy/compose.yaml`](deploy/compose.yaml) into an empty directory.
+2. In that directory, write the bot token into a file named `discord-token`.
+3. In `compose.yaml`, set `HYBRIDGE__RELAY__GUILD_CHANNEL` to the ID of your guild relay channel.
+4. Run `chmod 400 discord-token`, then `sudo chown 65532:65532 discord-token`.
+5. Run `docker compose up -d`.
+
+The container runs as user ID (UID) 65532, the default user of the image. Step 4 lets only that user read the token file. Run `chmod` first, because after `chown` you no longer own the file.
+
+On the first start, Hybridge writes a commented default configuration file to `/config/config.toml` in the `config` volume. To change a configuration key, edit that configuration file and restart the container.
+
+The example has a read-only root filesystem: the container can write only to its volumes. It also drops all Linux capabilities. Hybridge keeps its state in the `data` volume, mounted at `/data`. The health and metrics ports listen on `127.0.0.1` only.
+
+## Run on Kubernetes
+
+1. Write the bot token into a file named `discord-token`.
+2. Create the secret: `kubectl create secret generic hybridge --from-file=discord-token=./discord-token`.
+3. In the ConfigMap of `deploy/kubernetes/hybridge.yaml`, set `guild_channel` to the ID of your guild relay channel.
+4. Apply the example: `kubectl apply -f deploy/kubernetes/hybridge.yaml`.
+
+The example runs one replica with the `Recreate` strategy, because two instances for one guild must never run at the same time. It runs under UID 10001 to show that any non-root UID works. It has a read-only root filesystem. The ConfigMap holds the configuration file, and a PersistentVolumeClaim holds `/data`.
+
+## Configuration
+
+Each configuration key comes from an environment variable, from the configuration file `/config/config.toml`, or from its default, in that order. Each `[section]` key in the configuration file maps to one variable: `port` in `[metrics]` is `HYBRIDGE__METRICS__PORT`.
+
+| Key | Variable | Default |
+| --- | --- | --- |
+| `discord.token` | `HYBRIDGE__DISCORD__TOKEN` | required |
+| `relay.guild_channel` | `HYBRIDGE__RELAY__GUILD_CHANNEL` | required |
+| `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |
+| `metrics.port` | `HYBRIDGE__METRICS__PORT` | `9090` |
+
+- Each variable also has a `_FILE` form, for example `HYBRIDGE__DISCORD__TOKEN_FILE=/run/secrets/discord-token`. Hybridge then reads the value from that file. Set either the variable or its `_FILE` form, not both.
+- Hybridge never changes an existing configuration file.
+- If a configuration key is wrong or missing, Hybridge does not start. It logs one list of all errors.
+- To print the commented default configuration file, run the image with the arguments `config init`.
+
+## Operations
+
+- Logs: JSON lines on stdout only.
+- Health: port 8080 serves `/health`, `/healthz/liveness`, and `/healthz/readiness`. Hybridge is ready only while both the Minecraft and the Discord connection are up.
+- Metrics: port 9090 serves Prometheus metrics at `/metrics`. Set `HYBRIDGE__METRICS__ENABLED=false` to turn them off.
+- Shutdown: SIGTERM stops Hybridge.
+
+## Releases
+
+Each release publishes one amd64 image to `ghcr.io/kwissss/hybridge`, with the tags `<version>` and `<major>.<minor>`. Each image has two attestations, signed statements about the image. One is an SBOM, the list of all software in the image. The other is the build provenance, the record of how the image was built.
+
+The release workflow signs the attestations with cosign keyless signing. This signing method uses the identity of the GitHub workflow instead of a stored key. The summary of each release run lists the `cosign verify` commands for that release.
+
+## License
+
+[MIT](LICENSE)
