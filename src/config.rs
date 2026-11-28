@@ -3,6 +3,8 @@ use std::ffi::OsString;
 use std::io;
 use std::num::NonZeroU64;
 
+use crate::bridge::LinkEncoder;
+
 pub const HEALTH_PORT: u16 = 8080;
 pub const CONFIG_FILE: &str = "/config/config.toml";
 const DEFAULT_METRICS_PORT: u16 = 9090;
@@ -28,6 +30,9 @@ pub fn default_file() -> String {
 # The ID of the Discord channel for officer chat. Without it, officer
 # chat is not relayed.
 # officer_channel = 0
+# How links from Discord appear in the game: "pridge" for tokens that the
+# Pridge mod turns into clickable links, or "none" for [link] and [image].
+# link_encoder = "pridge"
 
 [metrics]
 # Serve Prometheus metrics on their own port.
@@ -54,6 +59,7 @@ pub struct Discord {
 pub struct Relay {
     pub guild_channel: Setting<NonZeroU64>,
     pub officer_channel: Setting<Option<NonZeroU64>>,
+    pub link_encoder: Setting<LinkEncoder>,
 }
 
 #[derive(Debug)]
@@ -146,6 +152,20 @@ impl Value for NonZeroU64 {
     }
     fn from_toml(value: &toml::Value) -> Option<Self> {
         NonZeroU64::new(u64::try_from(value.as_integer()?).ok()?)
+    }
+}
+
+impl Value for LinkEncoder {
+    const EXPECTED: &'static str = "pridge or none";
+    fn parse(text: &str) -> Option<Self> {
+        match text {
+            "pridge" => Some(LinkEncoder::Pridge),
+            "none" => Some(LinkEncoder::Placeholder),
+            _ => None,
+        }
+    }
+    fn from_toml(value: &toml::Value) -> Option<Self> {
+        Self::parse(value.as_str()?)
     }
 }
 
@@ -394,6 +414,7 @@ pub fn resolve(
     let token = r.required("discord", "token");
     let guild_channel = r.required("relay", "guild_channel");
     let officer_channel = r.optional("relay", "officer_channel", None);
+    let link_encoder = r.optional("relay", "link_encoder", LinkEncoder::Pridge);
     let metrics = Metrics {
         enabled: r.optional("metrics", "enabled", true),
         port: r.optional("metrics", "port", DEFAULT_METRICS_PORT),
@@ -412,6 +433,7 @@ pub fn resolve(
             relay: Relay {
                 guild_channel,
                 officer_channel,
+                link_encoder,
             },
             metrics,
         }),
@@ -684,6 +706,45 @@ mod tests {
                 },
                 ("Some(66)", file_source("relay.officer_channel")),
             ),
+            (
+                "pridge link encoder by default",
+                &[TOKEN, CHANNEL],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.relay.link_encoder.value),
+                        c.relay.link_encoder.source.clone(),
+                    )
+                },
+                ("Pridge", Source::Default),
+            ),
+            (
+                "link encoder none from variable",
+                &[TOKEN, CHANNEL, ("HYBRIDGE__RELAY__LINK_ENCODER", "none")],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.relay.link_encoder.value),
+                        c.relay.link_encoder.source.clone(),
+                    )
+                },
+                ("Placeholder", env_source("HYBRIDGE__RELAY__LINK_ENCODER")),
+            ),
+            (
+                "link encoder from config file",
+                &[TOKEN, CHANNEL],
+                Some("[relay]\nlink_encoder = \"none\"\n"),
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.relay.link_encoder.value),
+                        c.relay.link_encoder.source.clone(),
+                    )
+                },
+                ("Placeholder", file_source("relay.link_encoder")),
+            ),
         ];
         for (name, env, config_file, files, pick, (value, source)) in cases {
             let config = run(env, *config_file, files).unwrap_or_else(|e| panic!("{name}: {e:?}"));
@@ -717,6 +778,11 @@ mod tests {
             "{default_file}"
         );
         assert_eq!(config.relay.officer_channel.source, Source::Default);
+        assert_eq!(config.relay.link_encoder.source, Source::Default);
+        assert!(
+            default_file.contains("# link_encoder = \"pridge\""),
+            "{default_file}"
+        );
         assert!(default_file.contains("port 8080"), "{default_file}");
     }
 
@@ -1048,6 +1114,16 @@ mod tests {
                 &[ConfigError::Invalid {
                     source: env_source("HYBRIDGE__RELAY__OFFICER_CHANNEL"),
                     expected: "a Discord channel ID",
+                }],
+            ),
+            (
+                "unknown link encoder",
+                &[TOKEN, CHANNEL, ("HYBRIDGE__RELAY__LINK_ENCODER", "stuf")],
+                None,
+                &[],
+                &[ConfigError::Invalid {
+                    source: env_source("HYBRIDGE__RELAY__LINK_ENCODER"),
+                    expected: "pridge or none",
                 }],
             ),
             (

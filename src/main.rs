@@ -74,6 +74,7 @@ async fn main() -> ExitCode {
     let core = Core::new(
         config.relay.guild_channel.value,
         config.relay.officer_channel.value,
+        config.relay.link_encoder.value,
     );
     tokio::spawn(discord::run_gateway(token, events.clone()));
     // azalea's client future is not Send, so it gets its own thread and runtime.
@@ -155,6 +156,8 @@ fn log_config(config: &Config) {
     info!(setting = "relay.guild_channel", value = channel.value, source = %channel.source, "configuration");
     let officer = &config.relay.officer_channel;
     info!(setting = "relay.officer_channel", value = ?officer.value, source = %officer.source, "configuration");
+    let encoder = &config.relay.link_encoder;
+    info!(setting = "relay.link_encoder", value = ?encoder.value, source = %encoder.source, "configuration");
     let enabled = &config.metrics.enabled;
     info!(setting = "metrics.enabled", value = enabled.value, source = %enabled.source, "configuration");
     let port = &config.metrics.port;

@@ -61,6 +61,7 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                 .expect("no handler panics while it holds the lock");
             // A command packet carries no signature, so the bridge sends unsigned chat.
             while let Ok(command) = in_game.try_recv() {
+                debug!(command, "sending a command");
                 client.write_command_packet(&command);
             }
             return;

@@ -76,10 +76,12 @@ Each configuration key comes from an environment variable, from the configuratio
 | `discord.token` | `HYBRIDGE__DISCORD__TOKEN` | required |
 | `relay.guild_channel` | `HYBRIDGE__RELAY__GUILD_CHANNEL` | required |
 | `relay.officer_channel` | `HYBRIDGE__RELAY__OFFICER_CHANNEL` | none, so officer chat is not relayed |
+| `relay.link_encoder` | `HYBRIDGE__RELAY__LINK_ENCODER` | `pridge` |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |
 | `metrics.port` | `HYBRIDGE__METRICS__PORT` | `9090` |
 
 - Each variable also has a `_FILE` form, for example `HYBRIDGE__DISCORD__TOKEN_FILE=/run/secrets/discord-token`. Hybridge then reads the value from that file. Set either the variable or its `_FILE` form, not both.
+- Hypixel treats a link in chat as advertising, so Hybridge never sends a link as it is. With `link_encoder` set to `pridge`, each link becomes a token that the [Pridge](https://modrinth.com/mod/pridge) mod turns back into a clickable link. With `none`, each link becomes `[link]` or `[image]`.
 - Hybridge never changes an existing configuration file.
 - If a configuration key is wrong or missing, Hybridge does not start. It logs one list of all errors.
 - To print the commented default configuration file, run the image with the arguments `config init`.
