@@ -1,0 +1,5 @@
+reviews:
+  profile: quiet
+  auto_review:
+    enabled: true
+    drafts: false
