@@ -34,7 +34,7 @@ docker rm -f "$name" >/dev/null 2>&1 || true
 trap cleanup EXIT
 docker run -d --name "$name" \
   --user 12345:12345 --read-only --cap-drop ALL --security-opt no-new-privileges \
-  -e HYBRIDGE__DISCORD__TOKEN=test -p 18080:8080 -p 19090:9090 "$image"
+  -e HYBRIDGE__DISCORD__TOKEN=test -e HYBRIDGE__RELAY__GUILD_CHANNEL=1 -p 18080:8080 -p 19090:9090 "$image"
 curl -fsS --retry 10 --retry-connrefused --retry-delay 1 localhost:18080/healthz/liveness
 echo
 readiness=$(curl -s -o /dev/null -w '%{http_code}' localhost:18080/healthz/readiness)

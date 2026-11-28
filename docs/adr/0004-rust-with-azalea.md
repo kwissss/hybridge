@@ -18,3 +18,9 @@ The bridge is written in Rust. It uses azalea for the Minecraft connection and M
 ## Consequences
 
 azalea supports one Minecraft version per release and is pre-1.0. Each Minecraft update can therefore force an azalea upgrade with breaking changes. Renovate and the test suite must catch these upgrades early.
+
+azalea uses unstable Rust features, so the bridge builds with a pinned nightly toolchain. A newer nightly can break the azalea build. Each toolchain update therefore goes together with an azalea update.
+
+The bridge takes azalea from its Git repository at a pinned commit, because the crates.io release lags behind the supported Minecraft version.
+
+azalea depends on `socks5-impl`, which is licensed GPL-3.0-or-later. cargo-deny allows this license for that crate only. The source of the bridge stays MIT.
