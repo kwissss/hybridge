@@ -1,0 +1,88 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hybridge
+data:
+  # Run the image with the arguments "config init" for the commented default file.
+  config.toml: |
+    [relay]
+    guild_channel = 123456789012345678
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hybridge-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 64Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hybridge
+spec:
+  # One bridge per guild, and never two at once (ADR 0001).
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: hybridge
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: hybridge
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: hybridge
+          image: ghcr.io/kwissss/hybridge:0.1
+          env:
+            - name: HYBRIDGE__DISCORD__TOKEN_FILE
+              value: /run/secrets/hybridge/discord-token
+          ports:
+            - name: health
+              containerPort: 8080
+            - name: metrics
+              containerPort: 9090
+          livenessProbe:
+            httpGet:
+              path: /healthz/liveness
+              port: health
+          readinessProbe:
+            httpGet:
+              path: /healthz/readiness
+              port: health
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: data
+              mountPath: /data
+            - name: secrets
+              mountPath: /run/secrets/hybridge
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: hybridge
+        - name: data
+          persistentVolumeClaim:
+            claimName: hybridge-data
+        - name: secrets
+          secret:
+            secretName: hybridge
