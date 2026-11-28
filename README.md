@@ -4,7 +4,7 @@ Hybridge relays chat between one Hypixel guild and one Discord server. It runs a
 
 ## Status
 
-Hybridge is in early development. The current image reads its configuration, logs JSON to stdout, and serves health endpoints and metrics. It does not relay chat yet. The relay of guild chat to Discord comes with [#4](https://github.com/kwissss/hybridge/issues/4). The [spec](https://github.com/kwissss/hybridge/issues/1) lists the planned features.
+Hybridge is in early development. It relays guild chat from the game to the guild relay channel on Discord. The relay from Discord into the game comes with [#6](https://github.com/kwissss/hybridge/issues/6). The [spec](https://github.com/kwissss/hybridge/issues/1) lists the planned features.
 
 ## Before you start
 
@@ -48,10 +48,11 @@ A Personal application is the Hypixel API application type for projects that mak
 
 1. Copy [`deploy/compose.yaml`](deploy/compose.yaml) into an empty directory.
 2. In that directory, write the bot token into a file named `discord-token`.
-3. Run `sudo chown 65532:65532 discord-token` and `chmod 400 discord-token`.
-4. Run `docker compose up -d`.
+3. In `compose.yaml`, set `HYBRIDGE__RELAY__GUILD_CHANNEL` to the ID of your guild relay channel.
+4. Run `chmod 400 discord-token`, then `sudo chown 65532:65532 discord-token`.
+5. Run `docker compose up -d`.
 
-The container runs as user ID (UID) 65532, the default user of the image. Step 3 lets only that user read the token file.
+The container runs as user ID (UID) 65532, the default user of the image. Step 4 lets only that user read the token file. Run `chmod` first, because after `chown` you no longer own the file.
 
 On the first start, Hybridge writes a commented default configuration file to `/config/config.toml` in the `config` volume. To change a configuration key, edit that configuration file and restart the container.
 
@@ -61,9 +62,10 @@ The example has a read-only root filesystem: the container can write only to its
 
 1. Write the bot token into a file named `discord-token`.
 2. Create the secret: `kubectl create secret generic hybridge --from-file=discord-token=./discord-token`.
-3. Apply the example: `kubectl apply -f deploy/kubernetes/hybridge.yaml`.
+3. In the ConfigMap of `deploy/kubernetes/hybridge.yaml`, set `guild_channel` to the ID of your guild relay channel.
+4. Apply the example: `kubectl apply -f deploy/kubernetes/hybridge.yaml`.
 
-The example runs one replica with the `Recreate` strategy, because two instances for one guild must never run at the same time. It runs under UID 10001 to show that any non-root UID works. It has a read-only root filesystem. The ConfigMap holds the optional configuration file, and a PersistentVolumeClaim holds `/data`.
+The example runs one replica with the `Recreate` strategy, because two instances for one guild must never run at the same time. It runs under UID 10001 to show that any non-root UID works. It has a read-only root filesystem. The ConfigMap holds the configuration file, and a PersistentVolumeClaim holds `/data`.
 
 ## Configuration
 
@@ -72,6 +74,7 @@ Each configuration key comes from an environment variable, from the configuratio
 | Key | Variable | Default |
 | --- | --- | --- |
 | `discord.token` | `HYBRIDGE__DISCORD__TOKEN` | required |
+| `relay.guild_channel` | `HYBRIDGE__RELAY__GUILD_CHANNEL` | required |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |
 | `metrics.port` | `HYBRIDGE__METRICS__PORT` | `9090` |
 

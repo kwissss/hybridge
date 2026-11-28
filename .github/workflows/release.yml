@@ -46,6 +46,7 @@ jobs:
       output: image
       platforms: linux/amd64
       push: true
+      cache: true
       sbom: true
       sign: "true"
       set-meta-annotations: true

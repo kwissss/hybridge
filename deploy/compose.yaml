@@ -8,6 +8,7 @@ services:
     security_opt: [no-new-privileges:true]
     environment:
       HYBRIDGE__DISCORD__TOKEN_FILE: /run/secrets/discord-token
+      HYBRIDGE__RELAY__GUILD_CHANNEL: "123456789012345678"
     secrets:
       - discord-token
     volumes:
