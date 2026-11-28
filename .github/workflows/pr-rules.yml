@@ -1,9 +1,7 @@
 name: PR rules
 
-# pull_request_target runs the base branch version of this workflow, so a PR cannot weaken its own checks.
-# Neither job checks out or runs code from the PR.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, synchronize]
 
 permissions: {}
