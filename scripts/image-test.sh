@@ -3,7 +3,6 @@ set -euo pipefail
 
 image=hybridge:test
 name=hybridge-image-test
-port=${IMAGE_TEST_PORT:-18080}
 
 docker build -t "$image" .
 
@@ -13,14 +12,32 @@ if [ "$user" != 65532:65532 ]; then
   exit 1
 fi
 
-trap 'docker logs "$name"; docker rm -f "$name" >/dev/null' EXIT
-# distroless/static has no dynamic loader, so this start also proves that the binary is static.
+binary=$(mktemp)
+copy=$(docker create "$image")
+docker cp -q "$copy:/hybridge" "$binary"
+docker rm "$copy" >/dev/null
+if ! file "$binary" | grep -Eq 'statically linked|static-pie linked'; then
+  file "$binary" >&2
+  echo "the binary is not static" >&2
+  exit 1
+fi
+rm -f "$binary"
+
+cleanup() {
+  local code=$?
+  if [ "$code" != 0 ]; then
+    docker logs "$name" || true
+  fi
+  docker rm -f "$name" >/dev/null 2>&1 || true
+}
+docker rm -f "$name" >/dev/null 2>&1 || true
+trap cleanup EXIT
 docker run -d --name "$name" \
   --user 12345:12345 --read-only --cap-drop ALL --security-opt no-new-privileges \
-  -e HYBRIDGE__DISCORD__TOKEN=test -p "$port:8080" "$image"
-curl -fsS --retry 10 --retry-connrefused --retry-delay 1 "localhost:$port/healthz/liveness"
+  -e HYBRIDGE__DISCORD__TOKEN=test -p 18080:8080 "$image"
+curl -fsS --retry 10 --retry-connrefused --retry-delay 1 localhost:18080/healthz/liveness
 echo
-readiness=$(curl -s -o /dev/null -w '%{http_code}' "localhost:$port/healthz/readiness")
+readiness=$(curl -s -o /dev/null -w '%{http_code}' localhost:18080/healthz/readiness)
 if [ "$readiness" != 503 ]; then
   echo "readiness returned $readiness, want 503" >&2
   exit 1

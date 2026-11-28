@@ -12,6 +12,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Each job installs only the tools it names, not every tool in mise.toml.
+  MISE_AUTO_INSTALL: "false"
+
 jobs:
   rustfmt:
     runs-on: ubuntu-latest
@@ -21,6 +25,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        with:
+          install: false
       - run: mise run fmt
 
   clippy:
@@ -31,6 +37,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        with:
+          install: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: mise run clippy
 
@@ -42,6 +50,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        with:
+          install_args: cargo-nextest
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: mise run test
 
@@ -53,6 +63,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        with:
+          install_args: cargo-deny
       - run: mise run deny
 
   workflows:
@@ -63,7 +75,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
-      - run: mise run workflows
+        with:
+          install_args: actionlint zizmor
+      - run: mise run actionlint
+      - run: mise run zizmor
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -75,11 +90,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        with:
+          install: false
       - run: mise run image-test
 
   ci-success:
     name: CI success
-    if: ${{ !cancelled() }}
+    if: ${{ always() }}
     needs: [rustfmt, clippy, tests, cargo-deny, workflows, image]
     runs-on: ubuntu-latest
     timeout-minutes: 5
