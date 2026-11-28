@@ -123,6 +123,10 @@ impl Core {
 
     fn set_connection(&mut self, side: Side, up: bool) -> Vec<Action> {
         let was_ready = self.minecraft_up && self.discord_up;
+        if side == Side::Minecraft && up && !self.minecraft_up {
+            // Limbo has no lobby chat, so the chat lines are mostly guild chat.
+            self.send_queue.push_front("limbo".into());
+        }
         match side {
             Side::Minecraft => self.minecraft_up = up,
             Side::Discord => self.discord_up = up,
@@ -251,11 +255,37 @@ mod tests {
         Action::SendInGame(format!("gc {text}"))
     }
 
+    fn limbo() -> Action {
+        Action::SendInGame("limbo".into())
+    }
+
+    // The bridge account went to Limbo one second ago, so the next send goes out at once.
+    fn connected_core() -> (Core, Instant) {
+        let mut core = Core::new(GUILD_CHANNEL);
+        let start = Instant::now();
+        core.handle(Event::Connected(Side::Minecraft), start);
+        (core, start + Duration::from_secs(1))
+    }
+
+    #[test]
+    fn bridge_account_goes_to_limbo_on_connect() {
+        let mut core = Core::new(GUILD_CHANNEL);
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let steps = [
+            (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
+            (Event::Connected(Side::Minecraft), 2000, vec![]),
+            (Event::Disconnected(Side::Minecraft), 3000, vec![]),
+            (Event::Connected(Side::Minecraft), 4000, vec![limbo()]),
+        ];
+        for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
+            assert_eq!(core.handle(event, at(ms)), expected, "step {step}");
+        }
+    }
+
     #[test]
     fn discord_message_goes_to_guild_chat() {
-        let mut core = Core::new(GUILD_CHANNEL);
-        let now = Instant::now();
-        core.handle(Event::Connected(Side::Minecraft), now);
+        let (mut core, now) = connected_core();
         assert_eq!(
             core.handle(discord("Alice", "hello there"), now),
             [gc("Alice: hello there")]
@@ -276,9 +306,7 @@ mod tests {
             ("only spaces left", "[ ]", "alice"),
         ];
         for (name, author, expected) in cases {
-            let mut core = Core::new(GUILD_CHANNEL);
-            let now = Instant::now();
-            core.handle(Event::Connected(Side::Minecraft), now);
+            let (mut core, now) = connected_core();
             assert_eq!(
                 core.handle(discord(author, "hi"), now),
                 [gc(&format!("{expected}: hi"))],
@@ -293,16 +321,15 @@ mod tests {
         let start = Instant::now();
         let at = |ms| start + Duration::from_millis(ms);
         let steps = [
-            (Event::Connected(Side::Minecraft), 0, vec![]),
-            (discord("Alice", "one"), 0, vec![gc("Alice: one")]),
-            (discord("Alice", "two"), 10, vec![]),
-            (discord("Alice", "three"), 20, vec![]),
+            (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
+            (discord("Alice", "one"), 10, vec![]),
+            (discord("Alice", "two"), 20, vec![]),
             (Event::Tick, 999, vec![]),
-            (Event::Tick, 1000, vec![gc("Alice: two")]),
+            (Event::Tick, 1000, vec![gc("Alice: one")]),
             (Event::Tick, 1500, vec![]),
-            (Event::Tick, 2100, vec![gc("Alice: three")]),
+            (Event::Tick, 2100, vec![gc("Alice: two")]),
             (Event::Tick, 5000, vec![]),
-            (discord("Alice", "four"), 5000, vec![gc("Alice: four")]),
+            (discord("Alice", "three"), 5000, vec![gc("Alice: three")]),
         ];
         for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
             assert_eq!(core.handle(event, at(ms)), expected, "step {step}");
@@ -317,13 +344,9 @@ mod tests {
         let steps = [
             (discord("Alice", "one"), 0, vec![]),
             (Event::Tick, 2000, vec![]),
-            (
-                Event::Connected(Side::Minecraft),
-                3000,
-                vec![gc("Alice: one")],
-            ),
-            (Event::Tick, 3100, vec![]),
-            (Event::Disconnected(Side::Minecraft), 3200, vec![]),
+            (Event::Connected(Side::Minecraft), 3000, vec![limbo()]),
+            (Event::Tick, 4000, vec![gc("Alice: one")]),
+            (Event::Disconnected(Side::Minecraft), 4100, vec![]),
             (discord("Alice", "two"), 5000, vec![]),
             (Event::Tick, 6000, vec![]),
         ];
@@ -354,9 +377,7 @@ mod tests {
 
     #[test]
     fn line_breaks_become_spaces() {
-        let mut core = Core::new(GUILD_CHANNEL);
-        let now = Instant::now();
-        core.handle(Event::Connected(Side::Minecraft), now);
+        let (mut core, now) = connected_core();
         assert_eq!(
             core.handle(discord("Alice", "one\ntwo\r\nthree"), now),
             [gc("Alice: one two three")]
@@ -391,9 +412,7 @@ mod tests {
             ("only spaces", discord("Alice", "  ")),
         ];
         for (name, event) in cases {
-            let mut core = Core::new(GUILD_CHANNEL);
-            let now = Instant::now();
-            core.handle(Event::Connected(Side::Minecraft), now);
+            let (mut core, now) = connected_core();
             assert_eq!(core.handle(event, now), [], "{name}");
         }
     }
@@ -401,9 +420,9 @@ mod tests {
     #[test]
     fn readiness_needs_both_connections() {
         let mut core = Core::new(GUILD_CHANNEL);
-        let now = Instant::now();
+        let start = Instant::now();
         let steps = [
-            (Event::Connected(Side::Minecraft), vec![]),
+            (Event::Connected(Side::Minecraft), vec![limbo()]),
             (
                 Event::Connected(Side::Discord),
                 vec![Action::SetReadiness(true)],
@@ -414,9 +433,10 @@ mod tests {
                 vec![Action::SetReadiness(false)],
             ),
             (Event::Disconnected(Side::Discord), vec![]),
-            (Event::Connected(Side::Minecraft), vec![]),
+            (Event::Connected(Side::Minecraft), vec![limbo()]),
         ];
         for (step, (event, expected)) in steps.into_iter().enumerate() {
+            let now = start + Duration::from_secs(step as u64);
             assert_eq!(core.handle(event, now), expected, "step {step}");
         }
     }
