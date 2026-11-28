@@ -10,11 +10,10 @@ use prometheus_client::encoding::text::encode;
 use prometheus_client::metrics::info::Info;
 use prometheus_client::registry::Registry;
 use tokio::net::TcpListener;
+use tokio::signal::unix::{SignalKind, signal};
 use tracing::{error, info};
 
-use crate::config::Config;
-
-const HEALTH_PORT: u16 = 8080;
+use crate::config::{Config, HEALTH_PORT};
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -33,12 +32,21 @@ async fn main() -> ExitCode {
     };
     log_config(&config);
 
-    let health = serve("health", HEALTH_PORT, health_router());
-    let result = if config.metrics.enabled.value {
-        let metrics = serve("metrics", config.metrics.port.value, metrics_router());
-        tokio::try_join!(health, metrics).map(|_| ())
-    } else {
-        health.await
+    let servers = async {
+        let health = serve("health", HEALTH_PORT, health_router());
+        if config.metrics.enabled.value {
+            let metrics = serve("metrics", config.metrics.port.value, metrics_router());
+            tokio::try_join!(health, metrics).map(|_| ())
+        } else {
+            health.await
+        }
+    };
+    let result = tokio::select! {
+        result = servers => result,
+        () = shutdown_signal() => {
+            info!("shutting down");
+            Ok(())
+        }
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -56,6 +64,15 @@ fn log_config(config: &Config) {
     info!(setting = "metrics.enabled", value = enabled.value, source = %enabled.source, "configuration");
     let port = &config.metrics.port;
     info!(setting = "metrics.port", value = port.value, source = %port.source, "configuration");
+}
+
+// As PID 1 in a container, the process gets no default handler for SIGTERM.
+async fn shutdown_signal() {
+    let mut terminate = signal(SignalKind::terminate()).expect("installing a SIGTERM handler");
+    tokio::select! {
+        _ = terminate.recv() => {}
+        _ = tokio::signal::ctrl_c() => {}
+    }
 }
 
 async fn serve(name: &'static str, port: u16, router: Router) -> std::io::Result<()> {

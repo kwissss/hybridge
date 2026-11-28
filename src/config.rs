@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 
+pub const HEALTH_PORT: u16 = 8080;
+
 #[derive(Debug)]
 pub struct Config {
     pub discord: Discord,
@@ -77,9 +79,9 @@ impl Value for bool {
 }
 
 impl Value for u16 {
-    const EXPECTED: &'static str = "a port number from 0 to 65535";
+    const EXPECTED: &'static str = "a port number from 1 to 65535";
     fn parse(text: &str) -> Option<Self> {
-        text.parse().ok()
+        text.parse().ok().filter(|&port| port != 0)
     }
 }
 
@@ -243,6 +245,12 @@ pub fn resolve(
         enabled: r.optional("metrics", "enabled", true),
         port: r.optional("metrics", "port", 9090),
     };
+    if metrics.port.value == HEALTH_PORT {
+        r.errors.push(ConfigError::Invalid {
+            var: var_name("metrics", "port"),
+            expected: "a port other than 8080, which the health endpoints use",
+        });
+    }
     for var in r.env.keys() {
         if var.starts_with("HYBRIDGE__") && !r.known.contains(var) {
             r.errors.push(ConfigError::Unknown { var: var.clone() });
@@ -400,9 +408,9 @@ mod tests {
             (
                 ConfigError::Invalid {
                     var: "HYBRIDGE__METRICS__PORT".into(),
-                    expected: "a port number from 0 to 65535",
+                    expected: "a port number from 1 to 65535",
                 },
-                "HYBRIDGE__METRICS__PORT must be a port number from 0 to 65535",
+                "HYBRIDGE__METRICS__PORT must be a port number from 1 to 65535",
             ),
             (
                 ConfigError::Conflict {
@@ -474,7 +482,7 @@ mod tests {
                     },
                     ConfigError::Invalid {
                         var: "HYBRIDGE__METRICS__PORT".into(),
-                        expected: "a port number from 0 to 65535",
+                        expected: "a port number from 1 to 65535",
                     },
                 ],
             ),
@@ -498,6 +506,24 @@ mod tests {
                     var: "HYBRIDGE__DISCORD__TOKEN_FILE".into(),
                     path: "/run/secrets/nope".into(),
                     reason: "entity not found".into(),
+                }],
+            ),
+            (
+                "port zero",
+                &[TOKEN, ("HYBRIDGE__METRICS__PORT", "0")],
+                &[],
+                &[ConfigError::Invalid {
+                    var: "HYBRIDGE__METRICS__PORT".into(),
+                    expected: "a port number from 1 to 65535",
+                }],
+            ),
+            (
+                "metrics port taken by the health endpoints",
+                &[TOKEN, ("HYBRIDGE__METRICS__PORT", "8080")],
+                &[],
+                &[ConfigError::Invalid {
+                    var: "HYBRIDGE__METRICS__PORT".into(),
+                    expected: "a port other than 8080, which the health endpoints use",
                 }],
             ),
             (
