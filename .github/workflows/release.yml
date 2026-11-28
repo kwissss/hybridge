@@ -59,3 +59,19 @@ jobs:
         - registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+  verify-commands:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          COMMANDS: ${{ needs.image.outputs.cosign-verify-commands }}
+        run: |
+          {
+            echo "## Verify the signature"
+            echo '```sh'
+            echo "$COMMANDS"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

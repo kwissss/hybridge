@@ -7,18 +7,18 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     environment:
-      HYBRIDGE__DISCORD__TOKEN_FILE: /run/secrets/discord_token
+      HYBRIDGE__DISCORD__TOKEN_FILE: /run/secrets/discord-token
     secrets:
-      - discord_token
+      - discord-token
     volumes:
       - config:/config
       - data:/data
     ports:
-      - "8080:8080"
-      - "9090:9090"
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:9090:9090"
 
 secrets:
-  discord_token:
+  discord-token:
     file: ./discord-token
 
 volumes:

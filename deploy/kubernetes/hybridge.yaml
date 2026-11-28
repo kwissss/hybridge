@@ -3,9 +3,10 @@ kind: ConfigMap
 metadata:
   name: hybridge
 data:
+  # Run the image with the arguments "config init" for the commented default file.
   config.toml: |
     [metrics]
-    port = 9090
+    enabled = true
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -34,6 +35,7 @@ spec:
       labels:
         app.kubernetes.io/name: hybridge
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
