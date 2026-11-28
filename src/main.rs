@@ -1,8 +1,13 @@
+mod bridge;
 mod config;
+mod discord;
 
 use std::fs::OpenOptions;
 use std::io::{self, Write};
 use std::process::ExitCode;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
 
 use axum::Router;
 use axum::http::{StatusCode, header};
@@ -13,9 +18,12 @@ use prometheus_client::metrics::info::Info;
 use prometheus_client::registry::Registry;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
+use tokio::sync::mpsc;
 use tracing::{error, info};
 
+use crate::bridge::{Action, Core, Event};
 use crate::config::{CONFIG_FILE, Config, HEALTH_PORT, default_file};
+use crate::discord::Poster;
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -47,9 +55,19 @@ async fn main() -> ExitCode {
         }
     };
     log_config(&config);
+    rustls::crypto::ring::default_provider()
+        .install_default()
+        .expect("no other crypto provider is installed");
+
+    let readiness = Arc::new(AtomicBool::new(false));
+    let (events, events_rx) = mpsc::channel(256);
+    let token = config.discord.token.value.expose().to_string();
+    let poster = Poster::new(token.clone(), config.relay.guild_channel.value);
+    tokio::spawn(discord::run_gateway(token, events));
+    tokio::spawn(run_core(events_rx, poster, readiness.clone()));
 
     let servers = async {
-        let health = serve("health", HEALTH_PORT, health_router());
+        let health = serve("health", HEALTH_PORT, health_router(readiness));
         if config.metrics.enabled.value {
             let metrics = serve("metrics", config.metrics.port.value, metrics_router());
             tokio::try_join!(health, metrics).map(|_| ())
@@ -107,10 +125,31 @@ fn write_default_file() {
 fn log_config(config: &Config) {
     let token = &config.discord.token;
     info!(setting = "discord.token", value = ?token.value, source = %token.source, "configuration");
+    let channel = &config.relay.guild_channel;
+    info!(setting = "relay.guild_channel", value = channel.value, source = %channel.source, "configuration");
     let enabled = &config.metrics.enabled;
     info!(setting = "metrics.enabled", value = enabled.value, source = %enabled.source, "configuration");
     let port = &config.metrics.port;
     info!(setting = "metrics.port", value = port.value, source = %port.source, "configuration");
+}
+
+async fn run_core(mut events: mpsc::Receiver<Event>, poster: Poster, readiness: Arc<AtomicBool>) {
+    let mut core = Core::new();
+    while let Some(event) = events.recv().await {
+        for action in core.handle(event, Instant::now()) {
+            match action {
+                Action::PostToRelay {
+                    chat,
+                    author,
+                    message,
+                } => poster.post(chat, &author, &message).await,
+                Action::SetReadiness(ready) => {
+                    readiness.store(ready, Ordering::Relaxed);
+                    info!(ready, "readiness changed");
+                }
+            }
+        }
+    }
 }
 
 // As PID 1 in a container, the process gets no default handler for SIGTERM.
@@ -128,23 +167,36 @@ async fn serve(name: &'static str, port: u16, router: Router) -> std::io::Result
     axum::serve(listener, router).await
 }
 
-fn health_router() -> Router {
+fn health_router(readiness: Arc<AtomicBool>) -> Router {
+    let health = readiness.clone();
     Router::new()
         .route(
             "/health",
-            get(|| async {
+            get(move || async move {
+                let ready = health.load(Ordering::Relaxed);
                 (
-                    StatusCode::SERVICE_UNAVAILABLE,
+                    ready_code(ready),
                     [(header::CONTENT_TYPE, "application/json")],
-                    r#"{"live":true,"ready":false}"#,
+                    format!(r#"{{"live":true,"ready":{ready}}}"#),
                 )
             }),
         )
         .route("/healthz/liveness", get(|| async { "live" }))
         .route(
             "/healthz/readiness",
-            get(|| async { (StatusCode::SERVICE_UNAVAILABLE, "not ready") }),
+            get(move || async move {
+                let ready = readiness.load(Ordering::Relaxed);
+                (ready_code(ready), if ready { "ready" } else { "not ready" })
+            }),
         )
+}
+
+fn ready_code(ready: bool) -> StatusCode {
+    if ready {
+        StatusCode::OK
+    } else {
+        StatusCode::SERVICE_UNAVAILABLE
+    }
 }
 
 fn metrics_router() -> Router {
