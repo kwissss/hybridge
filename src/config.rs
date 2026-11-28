@@ -1,7 +1,29 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 use std::io;
 
 pub const HEALTH_PORT: u16 = 8080;
+pub const CONFIG_FILE: &str = "/config/config.toml";
+
+pub const DEFAULT_FILE: &str = r##"# Hybridge configuration
+#
+# Each key maps to an environment variable, and the variable wins over
+# this file. For example, port in [metrics] is HYBRIDGE__METRICS__PORT.
+# A secret can also come from a file that a variable names, for example
+# HYBRIDGE__DISCORD__TOKEN_FILE=/run/secrets/discord-token.
+#
+# To set a value, remove the "#" in front of its key.
+
+[discord]
+# The Discord bot token. Required.
+# token = ""
+
+[metrics]
+# Serve Prometheus metrics on their own port.
+# enabled = true
+# The metrics port. The health endpoints use port 8080.
+# port = 9090
+"##;
 
 #[derive(Debug)]
 pub struct Config {
@@ -30,15 +52,17 @@ pub struct Setting<T> {
 pub enum Source {
     Default,
     Env { var: String },
-    File { var: String, path: String },
+    SecretFile { var: String, path: String },
+    ConfigFile { key: String },
 }
 
-impl std::fmt::Display for Source {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for Source {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Source::Default => f.write_str("default"),
             Source::Env { var } => f.write_str(var),
-            Source::File { var, path } => write!(f, "{var} ({path})"),
+            Source::SecretFile { var, path } => write!(f, "{var} ({path})"),
+            Source::ConfigFile { key } => write!(f, "{key} in {CONFIG_FILE}"),
         }
     }
 }
@@ -53,8 +77,8 @@ impl Secret {
     }
 }
 
-impl std::fmt::Debug for Secret {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Debug for Secret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("[hidden]")
     }
 }
@@ -91,7 +115,7 @@ pub enum ConfigError {
         var: String,
     },
     Invalid {
-        var: String,
+        source: Source,
         expected: &'static str,
     },
     Conflict {
@@ -104,22 +128,29 @@ pub enum ConfigError {
         reason: String,
     },
     Unknown {
-        var: String,
+        name: String,
+    },
+    Syntax {
+        line: usize,
+        reason: String,
     },
 }
 
-impl std::fmt::Display for ConfigError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ConfigError::Missing { var } => write!(f, "{var} is required"),
-            ConfigError::Invalid { var, expected } => write!(f, "{var} must be {expected}"),
+            ConfigError::Invalid { source, expected } => write!(f, "{source} must be {expected}"),
             ConfigError::Conflict { var, file_var } => {
                 write!(f, "set {var} or {file_var}, not both")
             }
             ConfigError::Unreadable { var, path, reason } => {
                 write!(f, "{var}: cannot read {path}: {reason}")
             }
-            ConfigError::Unknown { var } => write!(f, "{var} is not a known setting"),
+            ConfigError::Unknown { name } => write!(f, "{name} is not a known setting"),
+            ConfigError::Syntax { line, reason } => {
+                write!(f, "{CONFIG_FILE}, line {line}: {reason}")
+            }
         }
     }
 }
@@ -138,8 +169,21 @@ fn var_name(section: &str, key: &str) -> String {
     )
 }
 
+// Arrays and tables become empty text, which no setting accepts.
+fn value_text(value: &toml::Value) -> String {
+    match value {
+        toml::Value::String(text) => text.clone(),
+        toml::Value::Integer(number) => number.to_string(),
+        toml::Value::Float(number) => number.to_string(),
+        toml::Value::Boolean(flag) => flag.to_string(),
+        toml::Value::Datetime(datetime) => datetime.to_string(),
+        toml::Value::Array(_) | toml::Value::Table(_) => String::new(),
+    }
+}
+
 struct Resolver<F> {
     env: BTreeMap<String, String>,
+    file: toml::Table,
     read_file: F,
     known: BTreeSet<String>,
     errors: Vec<ConfigError>,
@@ -151,8 +195,17 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
         let file_var = format!("{var}_FILE");
         self.known.insert(var.clone());
         self.known.insert(file_var.clone());
+        self.known.insert(format!("{section}.{key}"));
         match (self.env.get(&var), self.env.get(&file_var)) {
-            (None, None) => Lookup::Unset,
+            (None, None) => match self.file.get(section).and_then(|table| table.get(key)) {
+                None => Lookup::Unset,
+                Some(value) => Lookup::Found(Setting {
+                    value: value_text(value),
+                    source: Source::ConfigFile {
+                        key: format!("{section}.{key}"),
+                    },
+                }),
+            },
             (Some(_), Some(_)) => {
                 self.errors.push(ConfigError::Conflict { var, file_var });
                 Lookup::Failed
@@ -164,7 +217,7 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
             (None, Some(path)) => match (self.read_file)(path) {
                 Ok(text) => Lookup::Found(Setting {
                     value: text.trim_end_matches(['\r', '\n']).to_string(),
-                    source: Source::File {
+                    source: Source::SecretFile {
                         var: file_var,
                         path: path.clone(),
                     },
@@ -193,12 +246,8 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
                 source: raw.source,
             }),
             None => {
-                let var = match raw.source {
-                    Source::Env { var } | Source::File { var, .. } => var,
-                    Source::Default => unreachable!("raw values never come from defaults"),
-                };
                 self.errors.push(ConfigError::Invalid {
-                    var,
+                    source: raw.source,
                     expected: T::EXPECTED,
                 });
                 Lookup::Failed
@@ -228,17 +277,51 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
             },
         }
     }
+
+    fn unknown_names(&self) -> Vec<String> {
+        let vars = self
+            .env
+            .keys()
+            .filter(|var| var.starts_with("HYBRIDGE__") && !self.known.contains(*var))
+            .cloned();
+        let keys = self.file.iter().flat_map(|(section, value)| match value {
+            toml::Value::Table(table) => table
+                .keys()
+                .map(|key| format!("{section}.{key}"))
+                .filter(|name| !self.known.contains(name))
+                .collect(),
+            _ => vec![section.clone()],
+        });
+        vars.chain(keys.map(|name| format!("{name} in {CONFIG_FILE}")))
+            .collect()
+    }
 }
 
 pub fn resolve(
     env: impl IntoIterator<Item = (String, String)>,
+    config_file: Option<&str>,
     read_file: impl Fn(&str) -> io::Result<String>,
 ) -> Result<Config, Vec<ConfigError>> {
+    let mut errors = Vec::new();
+    let file = match config_file.map(str::parse::<toml::Table>) {
+        None => toml::Table::new(),
+        Some(Ok(table)) => table,
+        Some(Err(error)) => {
+            let text = config_file.unwrap_or_default();
+            let start = error.span().map_or(0, |span| span.start);
+            errors.push(ConfigError::Syntax {
+                line: text[..start].matches('\n').count() + 1,
+                reason: error.message().to_string(),
+            });
+            toml::Table::new()
+        }
+    };
     let mut r = Resolver {
         env: env.into_iter().collect(),
+        file,
         read_file,
         known: BTreeSet::new(),
-        errors: Vec::new(),
+        errors,
     };
     let token = r.required("discord", "token");
     let metrics = Metrics {
@@ -247,14 +330,12 @@ pub fn resolve(
     };
     if metrics.port.value == HEALTH_PORT {
         r.errors.push(ConfigError::Invalid {
-            var: var_name("metrics", "port"),
+            source: metrics.port.source.clone(),
             expected: "a port other than 8080, which the health endpoints use",
         });
     }
-    for var in r.env.keys() {
-        if var.starts_with("HYBRIDGE__") && !r.known.contains(var) {
-            r.errors.push(ConfigError::Unknown { var: var.clone() });
-        }
+    for name in r.unknown_names() {
+        r.errors.push(ConfigError::Unknown { name });
     }
     match token {
         Some(token) if r.errors.is_empty() => Ok(Config {
@@ -271,13 +352,18 @@ mod tests {
     use std::collections::HashMap;
     use std::io;
 
-    fn run(env: &[(&str, &str)], files: &[(&str, &str)]) -> Result<Config, Vec<ConfigError>> {
+    fn resolve_with(
+        env: &[(&str, &str)],
+        config_file: Option<&str>,
+        files: &[(&str, &str)],
+    ) -> Result<Config, Vec<ConfigError>> {
         let files: HashMap<String, String> = files
             .iter()
             .map(|(path, text)| (path.to_string(), text.to_string()))
             .collect();
         resolve(
             env.iter().map(|(k, v)| (k.to_string(), v.to_string())),
+            config_file,
             |path| {
                 files
                     .get(path)
@@ -293,11 +379,16 @@ mod tests {
         Source::Env { var: var.into() }
     }
 
+    fn file_source(key: &str) -> Source {
+        Source::ConfigFile { key: key.into() }
+    }
+
     #[test]
     fn values_and_sources() {
         type Case<'a> = (
             &'a str,
             &'a [(&'a str, &'a str)],
+            Option<&'a str>,
             &'a [(&'a str, &'a str)],
             fn(&Config) -> (String, Source),
             (&'a str, Source),
@@ -306,6 +397,7 @@ mod tests {
             (
                 "token from variable",
                 &[TOKEN],
+                None,
                 &[],
                 |c| {
                     (
@@ -318,6 +410,7 @@ mod tests {
             (
                 "metrics on by default",
                 &[TOKEN],
+                None,
                 &[],
                 |c| {
                     (
@@ -330,6 +423,7 @@ mod tests {
             (
                 "metrics port default",
                 &[TOKEN],
+                None,
                 &[],
                 |c| {
                     (
@@ -342,6 +436,7 @@ mod tests {
             (
                 "variable overrides default",
                 &[TOKEN, ("HYBRIDGE__METRICS__PORT", "9100")],
+                None,
                 &[],
                 |c| {
                     (
@@ -354,6 +449,7 @@ mod tests {
             (
                 "metrics turned off",
                 &[TOKEN, ("HYBRIDGE__METRICS__ENABLED", "false")],
+                None,
                 &[],
                 |c| {
                     (
@@ -366,6 +462,7 @@ mod tests {
             (
                 "token from secret file",
                 &[("HYBRIDGE__DISCORD__TOKEN_FILE", "/run/secrets/token")],
+                None,
                 &[("/run/secrets/token", "s3cret\n")],
                 |c| {
                     (
@@ -375,22 +472,99 @@ mod tests {
                 },
                 (
                     "s3cret",
-                    Source::File {
+                    Source::SecretFile {
+                        var: "HYBRIDGE__DISCORD__TOKEN_FILE".into(),
+                        path: "/run/secrets/token".into(),
+                    },
+                ),
+            ),
+            (
+                "value from config file",
+                &[TOKEN],
+                Some("[metrics]\nport = 9100\n"),
+                &[],
+                |c| {
+                    (
+                        c.metrics.port.value.to_string(),
+                        c.metrics.port.source.clone(),
+                    )
+                },
+                ("9100", file_source("metrics.port")),
+            ),
+            (
+                "token from config file",
+                &[],
+                Some("[discord]\ntoken = \"f1le\"\n"),
+                &[],
+                |c| {
+                    (
+                        c.discord.token.value.expose().into(),
+                        c.discord.token.source.clone(),
+                    )
+                },
+                ("f1le", file_source("discord.token")),
+            ),
+            (
+                "variable overrides config file",
+                &[TOKEN, ("HYBRIDGE__METRICS__ENABLED", "true")],
+                Some("[metrics]\nenabled = false\n"),
+                &[],
+                |c| {
+                    (
+                        c.metrics.enabled.value.to_string(),
+                        c.metrics.enabled.source.clone(),
+                    )
+                },
+                ("true", env_source("HYBRIDGE__METRICS__ENABLED")),
+            ),
+            (
+                "secret file overrides config file",
+                &[("HYBRIDGE__DISCORD__TOKEN_FILE", "/run/secrets/token")],
+                Some("[discord]\ntoken = \"f1le\"\n"),
+                &[("/run/secrets/token", "s3cret")],
+                |c| {
+                    (
+                        c.discord.token.value.expose().into(),
+                        c.discord.token.source.clone(),
+                    )
+                },
+                (
+                    "s3cret",
+                    Source::SecretFile {
                         var: "HYBRIDGE__DISCORD__TOKEN_FILE".into(),
                         path: "/run/secrets/token".into(),
                     },
                 ),
             ),
         ];
-        for (name, env, files, pick, (value, source)) in cases {
-            let config = run(env, files).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        for (name, env, config_file, files, pick, (value, source)) in cases {
+            let config =
+                resolve_with(env, *config_file, files).unwrap_or_else(|e| panic!("{name}: {e:?}"));
             assert_eq!(pick(&config), (value.to_string(), source.clone()), "{name}");
         }
     }
 
     #[test]
+    fn syntax_error_names_the_line() {
+        let errors = resolve_with(&[TOKEN], Some("[metrics]\nport = = 1\n"), &[]).unwrap_err();
+        assert!(
+            matches!(errors.as_slice(), [ConfigError::Syntax { line: 2, .. }]),
+            "{errors:?}"
+        );
+    }
+
+    #[test]
+    fn default_file_changes_nothing() {
+        let config = resolve_with(&[TOKEN], Some(DEFAULT_FILE), &[]).unwrap();
+        assert_eq!(config.metrics.enabled.source, Source::Default);
+        assert_eq!(config.metrics.port.source, Source::Default);
+        assert!(DEFAULT_FILE.contains("# token = "), "{DEFAULT_FILE}");
+        assert!(DEFAULT_FILE.contains("# port = 9090"), "{DEFAULT_FILE}");
+    }
+
+    #[test]
     fn secrets_are_hidden() {
-        let config = run(&[TOKEN], &[]).unwrap();
+        let config = resolve_with(&[TOKEN], None, &[]).unwrap();
         let shown = format!("{config:?}");
         assert!(!shown.contains("t0ken"), "{shown}");
         assert!(shown.contains("[hidden]"), "{shown}");
@@ -407,7 +581,7 @@ mod tests {
             ),
             (
                 ConfigError::Invalid {
-                    var: "HYBRIDGE__METRICS__PORT".into(),
+                    source: env_source("HYBRIDGE__METRICS__PORT"),
                     expected: "a port number from 1 to 65535",
                 },
                 "HYBRIDGE__METRICS__PORT must be a port number from 1 to 65535",
@@ -429,9 +603,23 @@ mod tests {
             ),
             (
                 ConfigError::Unknown {
-                    var: "HYBRIDGE__METRICS__PROT".into(),
+                    name: "HYBRIDGE__METRICS__PROT".into(),
                 },
                 "HYBRIDGE__METRICS__PROT is not a known setting",
+            ),
+            (
+                ConfigError::Invalid {
+                    source: file_source("metrics.port"),
+                    expected: "a port number from 1 to 65535",
+                },
+                "metrics.port in /config/config.toml must be a port number from 1 to 65535",
+            ),
+            (
+                ConfigError::Syntax {
+                    line: 2,
+                    reason: "invalid string".into(),
+                },
+                "/config/config.toml, line 2: invalid string",
             ),
         ];
         for (error, expected) in cases {
@@ -444,6 +632,7 @@ mod tests {
         type Case<'a> = (
             &'a str,
             &'a [(&'a str, &'a str)],
+            Option<&'a str>,
             &'a [(&'a str, &'a str)],
             &'a [ConfigError],
         );
@@ -451,6 +640,7 @@ mod tests {
             (
                 "missing token",
                 &[],
+                None,
                 &[],
                 &[ConfigError::Missing {
                     var: "HYBRIDGE__DISCORD__TOKEN".into(),
@@ -459,9 +649,10 @@ mod tests {
             (
                 "empty token",
                 &[("HYBRIDGE__DISCORD__TOKEN", "")],
+                None,
                 &[],
                 &[ConfigError::Invalid {
-                    var: "HYBRIDGE__DISCORD__TOKEN".into(),
+                    source: env_source("HYBRIDGE__DISCORD__TOKEN"),
                     expected: "a value that is not empty",
                 }],
             ),
@@ -471,17 +662,18 @@ mod tests {
                     ("HYBRIDGE__METRICS__ENABLED", "yes"),
                     ("HYBRIDGE__METRICS__PORT", "70000"),
                 ],
+                None,
                 &[],
                 &[
                     ConfigError::Missing {
                         var: "HYBRIDGE__DISCORD__TOKEN".into(),
                     },
                     ConfigError::Invalid {
-                        var: "HYBRIDGE__METRICS__ENABLED".into(),
+                        source: env_source("HYBRIDGE__METRICS__ENABLED"),
                         expected: "true or false",
                     },
                     ConfigError::Invalid {
-                        var: "HYBRIDGE__METRICS__PORT".into(),
+                        source: env_source("HYBRIDGE__METRICS__PORT"),
                         expected: "a port number from 1 to 65535",
                     },
                 ],
@@ -492,6 +684,7 @@ mod tests {
                     TOKEN,
                     ("HYBRIDGE__DISCORD__TOKEN_FILE", "/run/secrets/token"),
                 ],
+                None,
                 &[("/run/secrets/token", "s3cret")],
                 &[ConfigError::Conflict {
                     var: "HYBRIDGE__DISCORD__TOKEN".into(),
@@ -501,6 +694,7 @@ mod tests {
             (
                 "unreadable secret file",
                 &[("HYBRIDGE__DISCORD__TOKEN_FILE", "/run/secrets/nope")],
+                None,
                 &[],
                 &[ConfigError::Unreadable {
                     var: "HYBRIDGE__DISCORD__TOKEN_FILE".into(),
@@ -511,18 +705,20 @@ mod tests {
             (
                 "port zero",
                 &[TOKEN, ("HYBRIDGE__METRICS__PORT", "0")],
+                None,
                 &[],
                 &[ConfigError::Invalid {
-                    var: "HYBRIDGE__METRICS__PORT".into(),
+                    source: env_source("HYBRIDGE__METRICS__PORT"),
                     expected: "a port number from 1 to 65535",
                 }],
             ),
             (
                 "metrics port taken by the health endpoints",
                 &[TOKEN, ("HYBRIDGE__METRICS__PORT", "8080")],
+                None,
                 &[],
                 &[ConfigError::Invalid {
-                    var: "HYBRIDGE__METRICS__PORT".into(),
+                    source: env_source("HYBRIDGE__METRICS__PORT"),
                     expected: "a port other than 8080, which the health endpoints use",
                 }],
             ),
@@ -533,14 +729,52 @@ mod tests {
                     ("HYBRIDGE__METRICS__PROT", "9100"),
                     ("HYBRIDGE_SERVICE_HOST", "10.0.0.1"),
                 ],
+                None,
                 &[],
                 &[ConfigError::Unknown {
-                    var: "HYBRIDGE__METRICS__PROT".into(),
+                    name: "HYBRIDGE__METRICS__PROT".into(),
                 }],
             ),
+            (
+                "wrong type in config file",
+                &[TOKEN],
+                Some("[metrics]\nport = \"high\"\nenabled = 1\n"),
+                &[],
+                &[
+                    ConfigError::Invalid {
+                        source: file_source("metrics.enabled"),
+                        expected: "true or false",
+                    },
+                    ConfigError::Invalid {
+                        source: file_source("metrics.port"),
+                        expected: "a port number from 1 to 65535",
+                    },
+                ],
+            ),
+            (
+                "unknown keys in config file",
+                &[TOKEN],
+                Some("token = \"x\"\n[metrics]\nprot = 9100\n[relay]\nchannel = 1\n"),
+                &[],
+                &[
+                    ConfigError::Unknown {
+                        name: "metrics.prot in /config/config.toml".into(),
+                    },
+                    ConfigError::Unknown {
+                        name: "relay.channel in /config/config.toml".into(),
+                    },
+                    ConfigError::Unknown {
+                        name: "token in /config/config.toml".into(),
+                    },
+                ],
+            ),
         ];
-        for (name, env, files, expected) in cases {
-            assert_eq!(run(env, files).unwrap_err(), *expected, "{name}");
+        for (name, env, config_file, files, expected) in cases {
+            assert_eq!(
+                resolve_with(env, *config_file, files).unwrap_err(),
+                *expected,
+                "{name}"
+            );
         }
     }
 }
