@@ -1,0 +1,26 @@
+services:
+  hybridge:
+    image: ghcr.io/kwissss/hybridge:0.1
+    restart: unless-stopped
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      HYBRIDGE__DISCORD__TOKEN_FILE: /run/secrets/discord_token
+    secrets:
+      - discord_token
+    volumes:
+      - config:/config
+      - data:/data
+    ports:
+      - "8080:8080"
+      - "9090:9090"
+
+secrets:
+  discord_token:
+    file: ./discord-token
+
+volumes:
+  config:
+  data:
