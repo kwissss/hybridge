@@ -4,8 +4,6 @@ set -euo pipefail
 image=hybridge:test
 name=hybridge-image-test
 
-docker build -t "$image" .
-
 user=$(docker image inspect "$image" --format '{{.Config.User}}')
 if [ "$user" != 65532:65532 ]; then
   echo "default user is '$user', want 65532:65532" >&2

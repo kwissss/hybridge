@@ -25,4 +25,4 @@ run = "zizmor ."
 
 [tasks.image-test]
 description = "Build the image and start it as another UID with a read-only root filesystem"
-file = "scripts/image-test.sh"
+run = ["docker build -t hybridge:test .", "scripts/image-test.sh"]
