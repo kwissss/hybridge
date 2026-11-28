@@ -15,46 +15,36 @@ use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tracing::{error, info};
 
-use crate::config::{CONFIG_FILE, Config, DEFAULT_FILE, HEALTH_PORT};
+use crate::config::{CONFIG_FILE, Config, HEALTH_PORT, default_file};
 
 #[tokio::main]
 async fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match args
-        .iter()
-        .map(String::as_str)
-        .collect::<Vec<_>>()
-        .as_slice()
-    {
-        [] => {}
-        ["config", "init"] => {
-            print!("{DEFAULT_FILE}");
-            return ExitCode::SUCCESS;
-        }
-        _ => {
-            tracing_subscriber::fmt().json().init();
-            error!(?args, "unknown command, the only command is `config init`");
-            return ExitCode::from(2);
-        }
+    if args == ["config", "init"] {
+        print!("{}", default_file());
+        return ExitCode::SUCCESS;
     }
     tracing_subscriber::fmt().json().init();
+    if !args.is_empty() {
+        error!(?args, "unknown command, the only command is `config init`");
+        return ExitCode::from(2);
+    }
 
-    let config_file = match read_config_file() {
-        Ok(text) => text,
-        Err(err) => {
-            error!(errors = %err, "invalid configuration");
-            return ExitCode::FAILURE;
-        }
-    };
+    let mut errors = Vec::new();
+    let config_file = read_or_create_config_file().unwrap_or_else(|err| {
+        errors.push(err);
+        None
+    });
     // std::env::vars panics on variables that are not valid UTF-8.
     let env = std::env::vars_os()
         .filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?)));
-    let config = match config::resolve(env, config_file.as_deref(), |path| {
+    let resolved = config::resolve(env, config_file.as_deref(), |path| {
         std::fs::read_to_string(path)
-    }) {
-        Ok(config) => config,
-        Err(errors) => {
-            let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    });
+    let config = match resolved {
+        Ok(config) if errors.is_empty() => config,
+        resolved => {
+            errors.extend(resolved.err().into_iter().flatten().map(|e| e.to_string()));
             error!(errors = errors.join("; "), "invalid configuration");
             return ExitCode::FAILURE;
         }
@@ -86,7 +76,7 @@ async fn main() -> ExitCode {
     }
 }
 
-fn read_config_file() -> Result<Option<String>, String> {
+fn read_or_create_config_file() -> Result<Option<String>, String> {
     match std::fs::read_to_string(CONFIG_FILE) {
         Ok(text) => Ok(Some(text)),
         Err(err) if err.kind() == io::ErrorKind::NotFound => {
@@ -103,7 +93,7 @@ fn write_default_file() {
         .write(true)
         .create_new(true)
         .open(CONFIG_FILE)
-        .and_then(|mut file| file.write_all(DEFAULT_FILE.as_bytes()));
+        .and_then(|mut file| file.write_all(default_file().as_bytes()));
     match written {
         Ok(()) => info!(
             path = CONFIG_FILE,
