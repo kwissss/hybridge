@@ -6,18 +6,36 @@ use twilight_gateway::{
     Event as GatewayEvent, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _,
 };
 use twilight_http::Client;
-use twilight_model::channel::message::AllowedMentions;
+use twilight_model::channel::message::{AllowedMentions, MessageType};
 use twilight_model::id::Id;
 
 use crate::bridge::{Event, Side};
 
 pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
-    let mut shard = Shard::new(ShardId::ONE, token, Intents::GUILDS);
-    let wanted = EventTypeFlags::READY | EventTypeFlags::RESUMED;
+    let intents = Intents::GUILDS | Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
+    let mut shard = Shard::new(ShardId::ONE, token, intents);
+    let wanted = EventTypeFlags::READY | EventTypeFlags::RESUMED | EventTypeFlags::MESSAGE_CREATE;
     while let Some(item) = shard.next_event(wanted).await {
         let event = match item {
             Ok(GatewayEvent::Ready(_) | GatewayEvent::Resumed) => Event::Connected(Side::Discord),
             Ok(GatewayEvent::GatewayClose(_)) => Event::Disconnected(Side::Discord),
+            Ok(GatewayEvent::MessageCreate(message))
+                if matches!(message.kind, MessageType::Regular | MessageType::Reply) =>
+            {
+                let message = message.message;
+                let author = message
+                    .member
+                    .and_then(|member| member.nick)
+                    .or(message.author.global_name)
+                    .unwrap_or_else(|| message.author.name.clone());
+                Event::DiscordMessage {
+                    channel: message.channel_id.into_nonzero(),
+                    author,
+                    username: message.author.name,
+                    bot: message.author.bot || message.webhook_id.is_some(),
+                    content: message.content,
+                }
+            }
             Ok(_) => continue,
             Err(err) => {
                 warn!(error = %err, "Discord gateway error");

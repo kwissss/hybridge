@@ -1,7 +1,8 @@
 mod chat_line;
 
+use std::collections::VecDeque;
 use std::num::NonZeroU64;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use chat_line::ChatLine;
 
@@ -16,6 +17,15 @@ pub enum Event {
     ChatLine(String),
     Connected(Side),
     Disconnected(Side),
+    BridgeAccount(String),
+    Tick,
+    DiscordMessage {
+        channel: NonZeroU64,
+        author: String,
+        username: String,
+        bot: bool,
+        content: String,
+    },
 }
 
 #[derive(Debug, PartialEq)]
@@ -25,12 +35,19 @@ pub enum Action {
         content: String,
     },
     SetReadiness(bool),
+    SendInGame(String),
 }
+
+// Hypixel publishes no chat rate limit, so this is a cautious guess.
+const SEND_INTERVAL: Duration = Duration::from_secs(1);
 
 pub struct Core {
     guild_channel: NonZeroU64,
     minecraft_up: bool,
     discord_up: bool,
+    bridge_account: Option<String>,
+    send_queue: VecDeque<String>,
+    last_send: Option<Instant>,
 }
 
 impl Core {
@@ -39,12 +56,26 @@ impl Core {
             guild_channel,
             minecraft_up: false,
             discord_up: false,
+            bridge_account: None,
+            send_queue: VecDeque::new(),
+            last_send: None,
         }
     }
 
-    pub fn handle(&mut self, event: Event, _now: Instant) -> Vec<Action> {
+    pub fn handle(&mut self, event: Event, now: Instant) -> Vec<Action> {
+        let mut actions = self.apply(event);
+        actions.extend(self.send_next(now));
+        actions
+    }
+
+    fn apply(&mut self, event: Event) -> Vec<Action> {
         match event {
             Event::ChatLine(line) => match chat_line::parse(&line) {
+                Some(ChatLine::Guild { name, .. })
+                    if self.bridge_account.as_ref() == Some(&name) =>
+                {
+                    vec![]
+                }
                 Some(ChatLine::Guild { name, message }) => vec![Action::Post {
                     channel: self.guild_channel,
                     content: relay_text(&name, &message),
@@ -53,7 +84,41 @@ impl Core {
             },
             Event::Connected(side) => self.set_connection(side, true),
             Event::Disconnected(side) => self.set_connection(side, false),
+            Event::BridgeAccount(name) => {
+                self.bridge_account = Some(name);
+                vec![]
+            }
+            Event::Tick => vec![],
+            Event::DiscordMessage {
+                channel,
+                author,
+                username,
+                bot,
+                content,
+            } => {
+                if bot || channel != self.guild_channel || content.trim().is_empty() {
+                    return vec![];
+                }
+                let message = content.replace("\r\n", " ").replace('\n', " ");
+                self.send_queue.push_back(format!(
+                    "gc {}: {message}",
+                    in_game_name(&author, &username)
+                ));
+                vec![]
+            }
         }
+    }
+
+    fn send_next(&mut self, now: Instant) -> Option<Action> {
+        let waited = self
+            .last_send
+            .is_none_or(|last| now.duration_since(last) >= SEND_INTERVAL);
+        if !self.minecraft_up || !waited {
+            return None;
+        }
+        let command = self.send_queue.pop_front()?;
+        self.last_send = Some(now);
+        Some(Action::SendInGame(command))
     }
 
     fn set_connection(&mut self, side: Side, up: bool) -> Vec<Action> {
@@ -68,6 +133,18 @@ impl Core {
         } else {
             vec![Action::SetReadiness(ready)]
         }
+    }
+}
+
+// Bridge mods split a relayed line at these characters to find the author.
+fn in_game_name(author: &str, username: &str) -> String {
+    let name: String = author
+        .chars()
+        .filter(|c| !matches!(c, ':' | '»' | '>' | '[' | ']'))
+        .collect();
+    match name.trim() {
+        "" => username.to_string(),
+        name => name.to_string(),
     }
 }
 
@@ -157,6 +234,167 @@ mod tests {
         for (name, text, expected) in cases {
             let mut core = Core::new(GUILD_CHANNEL);
             assert_eq!(core.handle(line(text), Instant::now()), expected, "{name}");
+        }
+    }
+
+    fn discord(author: &str, content: &str) -> Event {
+        Event::DiscordMessage {
+            channel: GUILD_CHANNEL,
+            author: author.into(),
+            username: "alice".into(),
+            bot: false,
+            content: content.into(),
+        }
+    }
+
+    fn gc(text: &str) -> Action {
+        Action::SendInGame(format!("gc {text}"))
+    }
+
+    #[test]
+    fn discord_message_goes_to_guild_chat() {
+        let mut core = Core::new(GUILD_CHANNEL);
+        let now = Instant::now();
+        core.handle(Event::Connected(Side::Minecraft), now);
+        assert_eq!(
+            core.handle(discord("Alice", "hello there"), now),
+            [gc("Alice: hello there")]
+        );
+    }
+
+    #[test]
+    fn author_names_lose_separators() {
+        let cases = [
+            ("plain name", "Alice", "Alice"),
+            ("colon", "Ali:ce", "Alice"),
+            ("guillemet", "Ali»ce", "Alice"),
+            ("angle bracket", "Ali>ce", "Alice"),
+            ("square brackets", "[Mod] Alice", "Mod Alice"),
+            ("all separators", "[a]:b»c>d", "abcd"),
+            ("only separators", "[»>:]", "alice"),
+            ("space left at the end", "Alice ]", "Alice"),
+            ("only spaces left", "[ ]", "alice"),
+        ];
+        for (name, author, expected) in cases {
+            let mut core = Core::new(GUILD_CHANNEL);
+            let now = Instant::now();
+            core.handle(Event::Connected(Side::Minecraft), now);
+            assert_eq!(
+                core.handle(discord(author, "hi"), now),
+                [gc(&format!("{expected}: hi"))],
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn send_queue_keeps_a_second_between_commands() {
+        let mut core = Core::new(GUILD_CHANNEL);
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let steps = [
+            (Event::Connected(Side::Minecraft), 0, vec![]),
+            (discord("Alice", "one"), 0, vec![gc("Alice: one")]),
+            (discord("Alice", "two"), 10, vec![]),
+            (discord("Alice", "three"), 20, vec![]),
+            (Event::Tick, 999, vec![]),
+            (Event::Tick, 1000, vec![gc("Alice: two")]),
+            (Event::Tick, 1500, vec![]),
+            (Event::Tick, 2100, vec![gc("Alice: three")]),
+            (Event::Tick, 5000, vec![]),
+            (discord("Alice", "four"), 5000, vec![gc("Alice: four")]),
+        ];
+        for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
+            assert_eq!(core.handle(event, at(ms)), expected, "step {step}");
+        }
+    }
+
+    #[test]
+    fn send_queue_waits_for_minecraft() {
+        let mut core = Core::new(GUILD_CHANNEL);
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let steps = [
+            (discord("Alice", "one"), 0, vec![]),
+            (Event::Tick, 2000, vec![]),
+            (
+                Event::Connected(Side::Minecraft),
+                3000,
+                vec![gc("Alice: one")],
+            ),
+            (Event::Tick, 3100, vec![]),
+            (Event::Disconnected(Side::Minecraft), 3200, vec![]),
+            (discord("Alice", "two"), 5000, vec![]),
+            (Event::Tick, 6000, vec![]),
+        ];
+        for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
+            assert_eq!(core.handle(event, at(ms)), expected, "step {step}");
+        }
+    }
+
+    #[test]
+    fn bridge_account_lines_stay_in_the_game() {
+        let mut core = Core::new(GUILD_CHANNEL);
+        let now = Instant::now();
+        let steps = [
+            (Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), vec![]),
+            (
+                line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hello"),
+                vec![],
+            ),
+            (
+                line("Guild > [MVP+] Steve [Officer]: hello"),
+                vec![guild("**Steve**: hello")],
+            ),
+        ];
+        for (step, (event, expected)) in steps.into_iter().enumerate() {
+            assert_eq!(core.handle(event, now), expected, "step {step}");
+        }
+    }
+
+    #[test]
+    fn line_breaks_become_spaces() {
+        let mut core = Core::new(GUILD_CHANNEL);
+        let now = Instant::now();
+        core.handle(Event::Connected(Side::Minecraft), now);
+        assert_eq!(
+            core.handle(discord("Alice", "one\ntwo\r\nthree"), now),
+            [gc("Alice: one two three")]
+        );
+    }
+
+    #[test]
+    fn discord_messages_that_stay_on_discord() {
+        let other_channel = NonZeroU64::new(7).unwrap();
+        let cases = [
+            (
+                "a Discord bot, such as the bridge's own posts",
+                Event::DiscordMessage {
+                    channel: GUILD_CHANNEL,
+                    author: "hybridge".into(),
+                    username: "hybridge".into(),
+                    bot: true,
+                    content: "**Steve**: hi".into(),
+                },
+            ),
+            (
+                "another channel",
+                Event::DiscordMessage {
+                    channel: other_channel,
+                    author: "Alice".into(),
+                    username: "alice".into(),
+                    bot: false,
+                    content: "hi".into(),
+                },
+            ),
+            ("no text, such as an image alone", discord("Alice", "")),
+            ("only spaces", discord("Alice", "  ")),
+        ];
+        for (name, event) in cases {
+            let mut core = Core::new(GUILD_CHANNEL);
+            let now = Instant::now();
+            core.handle(Event::Connected(Side::Minecraft), now);
+            assert_eq!(core.handle(event, now), [], "{name}");
         }
     }
 

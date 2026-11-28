@@ -8,7 +8,7 @@ use std::io::{self, Write};
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use axum::Router;
 use axum::http::{StatusCode, header};
@@ -68,6 +68,7 @@ async fn main() -> ExitCode {
 
     let readiness = Arc::new(AtomicBool::new(false));
     let (events, events_rx) = mpsc::unbounded_channel();
+    let (in_game, in_game_rx) = mpsc::unbounded_channel();
     let token = config.discord.token.value.expose().to_string();
     let poster = Poster::new(token.clone());
     let core = Core::new(config.relay.guild_channel.value);
@@ -78,9 +79,15 @@ async fn main() -> ExitCode {
             .enable_all()
             .build()
             .expect("building the Minecraft runtime")
-            .block_on(minecraft::run(events));
+            .block_on(minecraft::run(events, in_game_rx));
     });
-    tokio::spawn(run_core(core, events_rx, poster, readiness.clone()));
+    tokio::spawn(run_core(
+        core,
+        events_rx,
+        in_game,
+        poster,
+        readiness.clone(),
+    ));
 
     let servers = async {
         let health = serve("health", HEALTH_PORT, health_router(readiness));
@@ -152,13 +159,25 @@ fn log_config(config: &Config) {
 async fn run_core(
     mut core: Core,
     mut events: mpsc::UnboundedReceiver<Event>,
+    in_game: mpsc::UnboundedSender<String>,
     poster: Poster,
     readiness: Arc<AtomicBool>,
 ) {
-    while let Some(event) = events.recv().await {
+    let mut ticks = tokio::time::interval(Duration::from_millis(100));
+    loop {
+        let event = tokio::select! {
+            event = events.recv() => match event {
+                Some(event) => event,
+                None => return,
+            },
+            _ = ticks.tick() => Event::Tick,
+        };
         for action in core.handle(event, Instant::now()) {
             match action {
                 Action::Post { channel, content } => poster.post(channel, &content).await,
+                Action::SendInGame(text) => {
+                    let _ = in_game.send(text);
+                }
                 Action::SetReadiness(ready) => {
                     readiness.store(ready, Ordering::Relaxed);
                     info!(ready, "readiness changed");

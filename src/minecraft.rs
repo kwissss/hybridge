@@ -1,6 +1,7 @@
 use std::fs::{OpenOptions, Permissions};
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
+use std::sync::{Arc, Mutex};
 
 use azalea::auth::cache::ExpiringValue;
 use azalea::auth::{self, AccessTokenResponse};
@@ -15,13 +16,14 @@ const SERVER: &str = "mc.hypixel.net";
 const TOKEN_CACHE: &str = "/data/microsoft-token.json";
 const TOKEN_CACHE_TEMP: &str = "/data/microsoft-token.json.tmp";
 
-// azalea needs a Default state, so the sender is optional although run always sets it.
+// azalea needs a Default state, so the channels are optional although run always sets them.
 #[derive(Clone, Component, Default)]
 struct State {
     events: Option<mpsc::UnboundedSender<Event>>,
+    in_game: Option<Arc<Mutex<mpsc::UnboundedReceiver<String>>>>,
 }
 
-pub async fn run(events: mpsc::UnboundedSender<Event>) {
+pub async fn run(events: mpsc::UnboundedSender<Event>, in_game: mpsc::UnboundedReceiver<String>) {
     let token = match microsoft_token().await {
         Ok(token) => token,
         Err(err) => {
@@ -37,20 +39,32 @@ pub async fn run(events: mpsc::UnboundedSender<Event>) {
         }
     };
     info!(username = account.username(), "logged in to Minecraft");
+    let _ = events.send(Event::BridgeAccount(account.username().to_string()));
     ClientBuilder::new()
         .set_handler(handle)
         .set_state(State {
             events: Some(events),
+            in_game: Some(Arc::new(Mutex::new(in_game))),
         })
         .start(account, SERVER)
         .await;
 }
 
-async fn handle(_client: Client, event: GameEvent, state: State) {
-    let Some(events) = state.events else {
+async fn handle(client: Client, event: GameEvent, state: State) {
+    let (Some(events), Some(in_game)) = (state.events, state.in_game) else {
         return;
     };
     let event = match event {
+        GameEvent::Tick => {
+            let mut in_game = in_game
+                .lock()
+                .expect("no handler panics while it holds the lock");
+            // A command packet carries no signature, so the bridge sends unsigned chat.
+            while let Ok(command) = in_game.try_recv() {
+                client.write_command_packet(&command);
+            }
+            return;
+        }
         GameEvent::Login => Event::Connected(Side::Minecraft),
         GameEvent::Chat(packet) => {
             let line = packet.message().to_string();

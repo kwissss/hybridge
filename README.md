@@ -4,7 +4,7 @@ Hybridge relays chat between one Hypixel guild and one Discord server. It runs a
 
 ## Status
 
-Hybridge is in early development. It relays guild chat from the game to the guild relay channel on Discord. The relay from Discord into the game comes with [#6](https://github.com/kwissss/hybridge/issues/6). The [spec](https://github.com/kwissss/hybridge/issues/1) lists the planned features.
+Hybridge is in early development. It relays guild chat in both directions between the game and the guild relay channel on Discord. The [spec](https://github.com/kwissss/hybridge/issues/1) lists the planned features.
 
 ## Before you start
 
