@@ -1,6 +1,7 @@
 mod bridge;
 mod config;
 mod discord;
+mod minecraft;
 
 use std::fs::OpenOptions;
 use std::io::{self, Write};
@@ -20,6 +21,7 @@ use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::mpsc;
 use tracing::{error, info};
+use tracing_subscriber::EnvFilter;
 
 use crate::bridge::{Action, Core, Event};
 use crate::config::{CONFIG_FILE, Config, HEALTH_PORT, default_file};
@@ -32,7 +34,12 @@ async fn main() -> ExitCode {
         print!("{}", default_file());
         return ExitCode::SUCCESS;
     }
-    tracing_subscriber::fmt().json().init();
+    tracing_subscriber::fmt()
+        .json()
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
+        .init();
     if !args.is_empty() {
         error!(?args, "unknown command, the only command is `config init`");
         return ExitCode::from(2);
@@ -55,7 +62,7 @@ async fn main() -> ExitCode {
         }
     };
     log_config(&config);
-    rustls::crypto::ring::default_provider()
+    rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
         .expect("no other crypto provider is installed");
 
@@ -63,7 +70,15 @@ async fn main() -> ExitCode {
     let (events, events_rx) = mpsc::channel(256);
     let token = config.discord.token.value.expose().to_string();
     let poster = Poster::new(token.clone(), config.relay.guild_channel.value);
-    tokio::spawn(discord::run_gateway(token, events));
+    tokio::spawn(discord::run_gateway(token, events.clone()));
+    // azalea's client future is not Send, so it gets its own thread and runtime.
+    std::thread::spawn(move || {
+        tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .expect("building the Minecraft runtime")
+            .block_on(minecraft::run(events));
+    });
     tokio::spawn(run_core(events_rx, poster, readiness.clone()));
 
     let servers = async {

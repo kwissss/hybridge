@@ -6,14 +6,12 @@ use chat_line::ChatLine;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Side {
-    #[allow(dead_code, reason = "the Minecraft adapter reports its connection")]
     Minecraft,
     Discord,
 }
 
 #[derive(Debug, PartialEq)]
 pub enum Event {
-    #[allow(dead_code, reason = "the Minecraft adapter sends chat lines")]
     ChatLine(String),
     Connected(Side),
     Disconnected(Side),
@@ -106,6 +104,32 @@ mod tests {
     #[test]
     fn chat_lines() {
         let cases = [
+            (
+                "captured: own guild chat line",
+                "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: hybridge test 1795900973: guild chat at 10:30",
+                vec![guild(
+                    "KRISTIAAAAAAAAAN",
+                    Some("VIP+"),
+                    Some("GM"),
+                    "hybridge test 1795900973: guild chat at 10:30",
+                )],
+            ),
+            (
+                "captured: repeated message rejection",
+                "You cannot say the same message twice!",
+                vec![],
+            ),
+            (
+                "captured: lobby join",
+                "[MVP+] KnightBoxer joined the lobby!",
+                vec![],
+            ),
+            ("captured: busy status", "You are currently BUSY", vec![]),
+            (
+                "captured: status reminder",
+                "REMINDER: Your Online Status is currently set to Busy",
+                vec![],
+            ),
             (
                 "rank and guild rank",
                 "Guild > [MVP+] Steve [Officer]: hello there",

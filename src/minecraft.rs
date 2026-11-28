@@ -1,0 +1,127 @@
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
+
+use azalea::auth::cache::ExpiringValue;
+use azalea::auth::{self, AccessTokenResponse};
+use azalea::prelude::*;
+use azalea::{ClientBuilder, Event as GameEvent};
+use tokio::sync::mpsc;
+use tracing::{debug, error, info, warn};
+
+use crate::bridge::{Event, Side};
+
+const SERVER: &str = "mc.hypixel.net";
+const TOKEN_CACHE: &str = "/data/microsoft-token.json";
+
+#[derive(Clone, Component, Default)]
+struct State {
+    events: Option<mpsc::Sender<Event>>,
+}
+
+pub async fn run(events: mpsc::Sender<Event>) {
+    let token = match microsoft_token().await {
+        Ok(token) => token,
+        Err(err) => {
+            error!(error = %err, "the Microsoft login failed");
+            return;
+        }
+    };
+    let account = match Account::with_microsoft_access_token(token).await {
+        Ok(account) => account,
+        Err(err) => {
+            error!(error = %err, "the Minecraft login failed");
+            return;
+        }
+    };
+    info!(username = account.username(), "logged in to Minecraft");
+    ClientBuilder::new()
+        .set_handler(handle)
+        .set_state(State {
+            events: Some(events),
+        })
+        .start(account, SERVER)
+        .await;
+}
+
+async fn handle(_client: Client, event: GameEvent, state: State) {
+    let Some(events) = state.events else {
+        return;
+    };
+    let event = match event {
+        GameEvent::Login => Event::Connected(Side::Minecraft),
+        GameEvent::Chat(packet) => {
+            let line = packet.message().to_string();
+            debug!(line, "chat line");
+            Event::ChatLine(line)
+        }
+        GameEvent::Disconnect(reason) => {
+            let reason = reason.map(|text| text.to_string()).unwrap_or_default();
+            warn!(reason, "disconnected from Minecraft");
+            Event::Disconnected(Side::Minecraft)
+        }
+        GameEvent::ConnectionFailed(err) => {
+            warn!(error = %err, "cannot connect to Minecraft");
+            return;
+        }
+        _ => return,
+    };
+    let _ = events.send(event).await;
+}
+
+// azalea's own login flow prints the device code as plain text, so this flow logs it as JSON instead.
+async fn microsoft_token() -> Result<ExpiringValue<AccessTokenResponse>, String> {
+    let client = reqwest::Client::new();
+    if let Some(cached) = read_token_cache() {
+        if !cached.is_expired() {
+            return Ok(cached);
+        }
+        match auth::refresh_ms_auth_token(&client, &cached.data.refresh_token, None, None).await {
+            Ok(fresh) => {
+                write_token_cache(&fresh);
+                return Ok(fresh);
+            }
+            Err(err) => {
+                warn!(error = %err, "cannot refresh the Microsoft token, starting a new login")
+            }
+        }
+    }
+    let code = auth::get_ms_link_code(&client, None, None)
+        .await
+        .map_err(|err| err.to_string())?;
+    info!(
+        link = format!("{}?otc={}", code.verification_uri, code.user_code),
+        verification_uri = code.verification_uri,
+        user_code = code.user_code,
+        "Microsoft login: open the link and log in with the bridge account"
+    );
+    let token = auth::get_ms_auth_token(&client, code, None)
+        .await
+        .map_err(|err| err.to_string())?;
+    write_token_cache(&token);
+    Ok(token)
+}
+
+fn read_token_cache() -> Option<ExpiringValue<AccessTokenResponse>> {
+    let text = std::fs::read_to_string(TOKEN_CACHE).ok()?;
+    serde_json::from_str(&text)
+        .inspect_err(
+            |err| warn!(path = TOKEN_CACHE, error = %err, "ignoring an unreadable token cache"),
+        )
+        .ok()
+}
+
+fn write_token_cache(token: &ExpiringValue<AccessTokenResponse>) {
+    let json = serde_json::to_string(token).expect("the token serializes to JSON");
+    // The cache holds a refresh token, so only the bridge user may read it.
+    let written = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(TOKEN_CACHE)
+        .and_then(|mut file| file.write_all(json.as_bytes()));
+    if let Err(err) = written {
+        warn!(path = TOKEN_CACHE, error = %err, "cannot write the token cache, the next start needs a new login");
+    }
+}
