@@ -23,6 +23,10 @@ run = "actionlint"
 [tasks.zizmor]
 run = "zizmor ."
 
+[tasks.file-size]
+description = "Fail a code file that crosses the size limit in .file-size.json (optional: base ref, default origin/main)"
+run = "scripts/file-size.sh"
+
 [tasks.image-test]
 description = "Build the image and start it as another UID with a read-only root filesystem"
 run = ["docker build -t hybridge:test .", "scripts/image-test.sh"]
