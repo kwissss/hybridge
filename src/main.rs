@@ -79,6 +79,7 @@ async fn main() -> ExitCode {
         link_encoder: config.relay.link_encoder.value,
         blocked_words: config.relay.blocked_words.value.clone(),
     });
+    let shutdown = events.clone();
     tokio::spawn(discord::run_gateway(token, events.clone()));
     // azalea's client future is not Send, so it gets its own thread and runtime.
     std::thread::spawn(move || {
@@ -115,7 +116,7 @@ async fn main() -> ExitCode {
         account_muted,
         account_in_guild,
     };
-    tokio::spawn(run_core(core, events_rx, effects));
+    let core_task = tokio::spawn(run_core(core, events_rx, effects));
 
     let servers = async {
         let health = serve("health", HEALTH_PORT, health_router(readiness));
@@ -134,6 +135,9 @@ async fn main() -> ExitCode {
         result = servers => result,
         () = shutdown_signal() => {
             info!("shutting down");
+            let _ = shutdown.send(Event::ShuttingDown);
+            // The offline notice must not hold up the stop for long.
+            let _ = tokio::time::timeout(Duration::from_secs(5), core_task).await;
             Ok(())
         }
     };
@@ -252,8 +256,12 @@ async fn run_core(mut core: Core, mut events: mpsc::UnboundedReceiver<Event>, ef
             },
             _ = ticks.tick() => Event::Tick,
         };
+        let stop = event == Event::ShuttingDown;
         for action in core.handle(event, Instant::now()) {
             effects.apply(action).await;
+        }
+        if stop {
+            return;
         }
     }
 }

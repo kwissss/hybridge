@@ -21,6 +21,7 @@ pub enum Event {
     Disconnected(Side),
     BridgeAccount(String),
     Tick,
+    ShuttingDown,
     DiscordMessage(Box<DiscordMessage>),
 }
 
@@ -120,6 +121,9 @@ impl MessageRef {
         }
     }
 }
+
+const ONLINE: &str = "🟢 The bridge is online.";
+const OFFLINE: &str = "🔴 The bridge is offline.";
 
 const WAITING: &str = "⏳";
 const REJECTED: &str = "❌";
@@ -230,6 +234,10 @@ impl Core {
                 vec![]
             }
             Event::Tick => vec![],
+            Event::ShuttingDown if self.minecraft_up && self.discord_up => {
+                vec![self.notice(OFFLINE)]
+            }
+            Event::ShuttingDown => vec![],
             Event::DiscordMessage(message) => {
                 let chat = [Chat::Guild, Chat::Officer]
                     .into_iter()
@@ -326,6 +334,13 @@ impl Core {
         vec![Action::Alert(alert), Action::SetAccountState(state)]
     }
 
+    fn notice(&self, text: &str) -> Action {
+        Action::Post {
+            channel: self.settings.guild_channel,
+            content: text.into(),
+        }
+    }
+
     fn set_connection(&mut self, side: Side, up: bool) -> Vec<Action> {
         let was_ready = self.minecraft_up && self.discord_up;
         if side == Side::Minecraft && up && !self.minecraft_up {
@@ -341,10 +356,14 @@ impl Core {
             Side::Discord => self.discord_up = up,
         }
         let ready = self.minecraft_up && self.discord_up;
-        if ready == was_ready {
-            vec![]
-        } else {
-            vec![Action::SetReadiness(ready)]
+        match (was_ready, ready) {
+            (false, true) => vec![Action::SetReadiness(true), self.notice(ONLINE)],
+            // Without Discord, the notice cannot reach the relay channel.
+            (true, false) if self.discord_up => {
+                vec![Action::SetReadiness(false), self.notice(OFFLINE)]
+            }
+            (true, false) => vec![Action::SetReadiness(false)],
+            _ => vec![],
         }
     }
 }
@@ -1403,6 +1422,18 @@ mod tests {
     }
 
     #[test]
+    fn shutdown_announces_offline_while_ready() {
+        let (mut core, now) = connected_core();
+        core.handle(Event::Connected(Side::Discord), now);
+        assert_eq!(
+            core.handle(Event::ShuttingDown, now),
+            [guild("🔴 The bridge is offline.")]
+        );
+        let (mut core, now) = connected_core();
+        assert_eq!(core.handle(Event::ShuttingDown, now), []);
+    }
+
+    #[test]
     fn readiness_needs_both_connections() {
         let mut core = Core::new(settings());
         let start = Instant::now();
@@ -1410,15 +1441,32 @@ mod tests {
             (Event::Connected(Side::Minecraft), vec![limbo()]),
             (
                 Event::Connected(Side::Discord),
-                vec![Action::SetReadiness(true)],
+                vec![
+                    Action::SetReadiness(true),
+                    guild("🟢 The bridge is online."),
+                ],
             ),
             (Event::Connected(Side::Discord), vec![]),
             (
                 Event::Disconnected(Side::Minecraft),
-                vec![Action::SetReadiness(false)],
+                vec![
+                    Action::SetReadiness(false),
+                    guild("🔴 The bridge is offline."),
+                ],
             ),
             (Event::Disconnected(Side::Discord), vec![]),
             (Event::Connected(Side::Minecraft), vec![limbo()]),
+            (
+                Event::Connected(Side::Discord),
+                vec![
+                    Action::SetReadiness(true),
+                    guild("🟢 The bridge is online."),
+                ],
+            ),
+            (
+                Event::Disconnected(Side::Discord),
+                vec![Action::SetReadiness(false)],
+            ),
         ];
         for (step, (event, expected)) in steps.into_iter().enumerate() {
             let now = start + Duration::from_secs(step as u64);
