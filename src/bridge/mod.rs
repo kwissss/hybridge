@@ -412,10 +412,18 @@ impl Core {
                 };
                 let level = self.level_of(&roles);
                 if level < definition.level {
-                    return refusal(
-                        "Not allowed",
-                        format!("Only {} can use /{name}.", definition.level.members()),
-                    );
+                    let text = format!("Only {} can use /{name}.", definition.level.members());
+                    let mut actions = refusal("Not allowed", text.clone());
+                    if definition.level == Level::Officer {
+                        actions.push(Action::Audit(commands::audit_embed(
+                            definition.title,
+                            user,
+                            &commands::written(definition, &arguments),
+                            &text,
+                            RED,
+                        )));
+                    }
+                    return actions;
                 }
                 if definition.level == Level::Officer {
                     return self.start_moderation(

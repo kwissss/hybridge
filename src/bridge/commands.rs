@@ -201,6 +201,14 @@ pub fn cooldown(command: Command) -> Duration {
         .map_or(Duration::ZERO, |definition| definition.cooldown)
 }
 
+// The command as the member wrote it, for an audit entry.
+pub fn written(definition: &Definition, arguments: &[String]) -> String {
+    std::iter::once(format!("/{}", definition.name))
+        .chain(arguments.iter().cloned())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 // Only such a name goes into a URL or a guild command.
 pub fn valid_player_name(name: &str) -> bool {
     (1..=16).contains(&name.len())
@@ -369,14 +377,14 @@ pub fn result_embed(title: &str, text: &str, color: u32) -> Embed {
 
 pub fn audit_embed(
     title: &str,
-    officer: NonZeroU64,
+    member: NonZeroU64,
     command: &str,
     reply: &str,
     color: u32,
 ) -> Embed {
     Embed {
         fields: vec![
-            ("Officer".into(), format!("<@{officer}>")),
+            ("Member".into(), format!("<@{member}>")),
             ("Command".into(), command.into()),
             ("Reply".into(), reply.into()),
         ],

@@ -75,7 +75,7 @@ fn result(token: &str, title: &str, reply: &str, color: u32) -> Action {
 fn audit(title: &str, command: &str, reply: &str, color: u32) -> Action {
     Action::Audit(Embed {
         fields: vec![
-            ("Officer".into(), "<@7>".into()),
+            ("Member".into(), "<@7>".into()),
             ("Command".into(), command.into()),
             ("Reply".into(), reply.into()),
         ],
@@ -245,13 +245,27 @@ fn moderation_commands_check_their_input() {
 #[test]
 fn members_cannot_moderate_and_nothing_runs_without_hypixel() {
     let (mut core, now) = ready_core();
+    let mut attempt = officer_slash("mute", &["Steve", "1h"], "t1");
+    if let Event::SlashCommand(slash) = &mut attempt {
+        slash.roles.clear();
+    }
     assert_eq!(
-        core.handle(slash_with_roles("mute", 8, "t1", &[]), now),
-        [reply(
-            "t1",
-            answer("Not allowed", "Only officers can use /mute.", RED),
-            true
-        )]
+        core.handle(attempt, now),
+        [
+            Action::Respond {
+                interaction: slash_interaction("t1"),
+                response: Response::Embed {
+                    embed: answer("Not allowed", "Only officers can use /mute.", RED),
+                    ephemeral: true,
+                },
+            },
+            audit(
+                "Mute",
+                "/mute Steve 1h",
+                "Only officers can use /mute.",
+                RED
+            ),
+        ]
     );
     let (mut core, now) = ready_core();
     core.handle(Event::Disconnected(Side::Minecraft), now);

@@ -75,10 +75,7 @@ impl Core {
         interaction: Interaction,
         now: Instant,
     ) -> Vec<Action> {
-        let command = std::iter::once(format!("/{}", definition.name))
-            .chain(arguments.iter().cloned())
-            .collect::<Vec<_>>()
-            .join(" ");
+        let command = commands::written(definition, &arguments);
         let refuse = |text: &str| {
             vec![
                 Action::Respond {
