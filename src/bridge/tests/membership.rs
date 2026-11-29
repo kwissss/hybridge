@@ -45,49 +45,98 @@ fn an_account_in_a_guild_ignores_invitations() {
     assert_eq!(sends_over_time(&mut core, actions, now), []);
 }
 
-#[test]
-fn leave_asks_the_operator_to_confirm() {
+// The captured online list names the guild.
+fn core_in_guild() -> (Core, Instant) {
     let (mut core, now) = ready_core();
+    feed_online_list(&mut core, now);
+    (core, now)
+}
+
+fn submit(value: &str) -> Event {
+    Event::ModalSubmit(ModalSubmit {
+        interaction: Interaction {
+            id: NonZeroU64::new(800).unwrap(),
+            token: "m1".into(),
+        },
+        modal: "check:600".into(),
+        value: value.into(),
+    })
+}
+
+fn modal_interaction() -> Interaction {
+    Interaction {
+        id: NonZeroU64::new(800).unwrap(),
+        token: "m1".into(),
+    }
+}
+
+#[test]
+fn leave_asks_for_the_guild_name_before_it_runs() {
+    let (mut core, now) = core_in_guild();
+    let asked = core.handle(operator_slash("leave", &[]), now);
+    let [
+        Action::Respond {
+            response: Response::Buttons { embed, .. },
+            ..
+        },
+    ] = asked.as_slice()
+    else {
+        panic!("{asked:?}");
+    };
     assert_eq!(
-        core.handle(operator_slash("leave", &[]), now),
+        embed.description,
+        "Leave TEST Guild Pls Ignore? Nothing is relayed until the bridge account joins a guild again."
+    );
+    assert_eq!(
+        core.handle(press("confirm:600", "b1"), now),
         [Action::Respond {
-            interaction: slash_interaction("t1"),
-            response: Response::Buttons {
-                embed: answer(
-                    "Leave",
-                    "Leave the guild? Nothing is relayed until the bridge account joins a guild again.",
-                    YELLOW
-                ),
-                buttons: vec![
-                    Button {
-                        id: "confirm:600".into(),
-                        label: "Confirm",
-                        danger: true,
-                    },
-                    Button {
-                        id: "cancel:600".into(),
-                        label: "Cancel",
-                        danger: false,
-                    },
-                ],
+            interaction: Interaction {
+                id: NonZeroU64::new(700).unwrap(),
+                token: "b1".into(),
+            },
+            response: Response::Modal {
+                id: "check:600".into(),
+                title: "Leave the guild".into(),
+                label: "Guild name".into(),
+                description: "Type TEST Guild Pls Ignore to leave it.".into(),
             },
         }]
     );
-    let actions = core.handle(press("confirm:600", "b1"), now);
     assert_eq!(
-        actions,
+        core.handle(submit("TEST Guild"), now),
+        [Action::Respond {
+            interaction: modal_interaction(),
+            response: Response::Embed {
+                embed: answer(
+                    "Leave",
+                    "That is not the guild's name. Type TEST Guild Pls Ignore to leave it.",
+                    RED
+                ),
+                ephemeral: true,
+            },
+        }]
+    );
+    assert_eq!(
+        core.handle(submit(" test guild pls ignore "), now),
         [
             Action::Respond {
-                interaction: Interaction {
-                    id: NonZeroU64::new(700).unwrap(),
-                    token: "b1".into(),
-                },
+                interaction: modal_interaction(),
                 response: Response::Update {
-                    embed: answer("Leave", "Leaving the guild…", YELLOW),
+                    embed: answer("Leave", "Leaving TEST Guild Pls Ignore…", YELLOW),
                 },
             },
             Action::SendInGame("g leave".into()),
         ]
+    );
+}
+
+#[test]
+fn leave_needs_the_guild_name_from_an_online_list() {
+    let (mut core, now) = ready_core();
+    let text = "Run /online first, so Hybridge learns the guild name.";
+    assert_eq!(
+        core.handle(operator_slash("leave", &[]), now).last(),
+        Some(&audit("Leave", "/leave", text, RED))
     );
 }
 
@@ -159,14 +208,15 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
     );
     let master =
         "You are the Guild Master! You cannot leave until you /guild disband or /guild transfer!";
-    let (mut core, now) = ready_core();
+    let (mut core, now) = core_in_guild();
     core.handle(operator_slash("leave", &[]), now);
     core.handle(press("confirm:600", "b1"), now);
+    core.handle(submit("TEST Guild Pls Ignore"), now);
     assert_eq!(
         core.handle(line(master), now),
         [
             Action::EditResponse {
-                token: "b1".into(),
+                token: "m1".into(),
                 embed: answer("Leave", master, RED),
             },
             audit("Leave", "/leave", master, RED),

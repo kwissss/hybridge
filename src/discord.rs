@@ -9,10 +9,11 @@ use twilight_gateway::{
 };
 use twilight_http::Client;
 use twilight_http::request::channel::reaction::RequestReactionType;
+use twilight_model::application::interaction::modal::ModalInteractionComponent;
 use twilight_model::application::interaction::{InteractionData, InteractionType};
 use twilight_model::channel::Message;
 use twilight_model::channel::message::component::{
-    ActionRow, Button as DiscordButton, ButtonStyle, Component,
+    ActionRow, Button as DiscordButton, ButtonStyle, Component, Label, TextInput, TextInputStyle,
 };
 use twilight_model::channel::message::embed::{EmbedAuthor, EmbedField};
 use twilight_model::channel::message::{
@@ -29,7 +30,7 @@ use twilight_model::util::Timestamp;
 
 use crate::bridge::{
     Attachment, Button, ButtonPress, DiscordMessage, DiscordUser, Embed, Event, Interaction,
-    MentionNames, PostedEmbed, Reply, Response, Side, SlashCommand,
+    MentionNames, ModalSubmit, PostedEmbed, Reply, Response, Side, SlashCommand,
 };
 use crate::slash_commands::{arguments, register_commands};
 
@@ -113,6 +114,26 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                     user: user.id.into_nonzero(),
                     author: discord_user(user, interaction.member.as_ref(), false),
                     roles: member_roles(interaction.member.as_ref()),
+                })
+            }
+            Ok(GatewayEvent::InteractionCreate(interaction))
+                if interaction.kind == InteractionType::ModalSubmit =>
+            {
+                let interaction = interaction.0;
+                let Some(InteractionData::ModalSubmit(data)) = &interaction.data else {
+                    continue;
+                };
+                Event::ModalSubmit(ModalSubmit {
+                    interaction: Interaction {
+                        id: interaction.id.into_nonzero(),
+                        token: interaction.token.clone(),
+                    },
+                    modal: data.custom_id.clone(),
+                    value: data
+                        .components
+                        .iter()
+                        .find_map(typed_text)
+                        .unwrap_or_default(),
                 })
             }
             Ok(GatewayEvent::Resumed) => Event::Connected(Side::Discord),
@@ -209,6 +230,31 @@ fn discord_message(
             })
             .collect(),
         names,
+    }
+}
+
+// twilight's TextInput still has the deprecated label field, and a literal must set it.
+#[allow(deprecated)]
+fn text_input() -> Component {
+    Component::TextInput(TextInput {
+        custom_id: "value".into(),
+        id: None,
+        label: None,
+        max_length: Some(64),
+        min_length: Some(1),
+        placeholder: None,
+        required: Some(true),
+        style: TextInputStyle::Short,
+        value: None,
+    })
+}
+
+fn typed_text(component: &ModalInteractionComponent) -> Option<String> {
+    match component {
+        ModalInteractionComponent::TextInput(input) => Some(input.value.clone()),
+        ModalInteractionComponent::Label(label) => typed_text(&label.component),
+        ModalInteractionComponent::ActionRow(row) => row.components.iter().find_map(typed_text),
+        _ => None,
     }
 }
 
@@ -322,6 +368,25 @@ impl Poster {
                     })]),
                     embeds: Some(vec![discord_embed(&embed)]),
                     flags: Some(MessageFlags::EPHEMERAL),
+                    ..InteractionResponseData::default()
+                }),
+            },
+            Response::Modal {
+                id,
+                title,
+                label,
+                description,
+            } => InteractionResponse {
+                kind: InteractionResponseType::Modal,
+                data: Some(InteractionResponseData {
+                    components: Some(vec![Component::Label(Label {
+                        component: Box::new(text_input()),
+                        description: Some(description),
+                        id: None,
+                        label,
+                    })]),
+                    custom_id: Some(id),
+                    title: Some(title),
                     ..InteractionResponseData::default()
                 }),
             },

@@ -17,6 +17,7 @@ impl Chat {
 // The lines of Hypixel's reply to /g online.
 #[derive(Debug, PartialEq)]
 pub enum ListLine {
+    Name(String),
     Rank(String),
     Members(Vec<String>),
     Total(u32),
@@ -80,6 +81,9 @@ pub enum ChatLine {
 
 fn parse_list(line: &str) -> Option<ListLine> {
     let line = line.trim();
+    if let Some(name) = line.strip_prefix("Guild Name: ") {
+        return Some(ListLine::Name(name.into()));
+    }
     if let Some(rank) = line
         .strip_prefix("-- ")
         .and_then(|rest| rest.strip_suffix(" --"))

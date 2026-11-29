@@ -27,7 +27,7 @@ Commands work as slash commands on Discord, and with the prefix in the game and 
 | `/invite`, `/kick`, `/promote`, `/demote` | runs the guild command for a player, for officers |
 | `/setrank <player> <rank>` | gives a guild member a guild rank, for officers |
 | `/accept <player>` | accepts a player's request to join the guild, for officers |
-| `/join <guild>`, `/leave` | makes the bridge account ask to join a guild, or leave its guild after a confirmation, for operators |
+| `/join <guild>`, `/leave` | makes the bridge account ask to join a guild, or leave its guild after you type the guild name, for operators |
 
 Officers are the members with a role from `officer_roles`, and operators the members with a role from `operator_roles`. Discord's Administrator permission does not count.
 

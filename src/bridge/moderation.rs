@@ -7,8 +7,8 @@ use super::embeds::alert;
 use super::embeds::{GREEN, RED, YELLOW};
 use super::replies;
 use super::{
-    AccountState, Action, Button, ButtonPress, Core, DiscordUser, Interaction, ONLINE_LINE,
-    Outgoing, Response, in_game,
+    AccountState, Action, Button, ButtonPress, Core, DiscordUser, Interaction, ModalSubmit,
+    ONLINE_LINE, Outgoing, Response, in_game,
 };
 
 // Hypixel answers a guild command at once, so a longer wait means no answer.
@@ -63,10 +63,17 @@ impl Core {
         if !self.minecraft_up {
             return refuse("The bridge is not connected to Hypixel.");
         }
-        let player = arguments.first().cloned().unwrap_or_default();
+        let mut player = arguments.first().cloned().unwrap_or_default();
         let second_argument = arguments.get(1).cloned().unwrap_or_default();
         let line = match definition.command {
-            Command::Leave => "g leave".into(),
+            // The confirmation asks for the guild's name, which only its online list shows.
+            Command::Leave => {
+                let Some(guild) = self.guild_name.clone() else {
+                    return refuse("Run /online first, so Hybridge learns the guild name.");
+                };
+                player = guild;
+                "g leave".into()
+            }
             // A guild name goes last in the guild command, so a space in it adds no argument.
             Command::Join if !valid_name(&player) => {
                 return refuse("That is not a valid guild name.");
@@ -108,7 +115,10 @@ impl Core {
         if matches!(definition.command, Command::Kick | Command::Leave) {
             let question = match definition.command {
                 Command::Kick => format!("Kick {}? Reason: {second_argument}", request.player),
-                _ => "Leave the guild? Nothing is relayed until the bridge account joins a guild again.".into(),
+                _ => format!(
+                    "Leave {}? Nothing is relayed until the bridge account joins a guild again.",
+                    request.player
+                ),
             };
             let embed = result_embed(definition.title, &question, YELLOW);
             let buttons = vec![
@@ -228,17 +238,29 @@ impl Core {
             actions.push(audit(&request, "Cancelled before it ran.", YELLOW));
             return actions;
         }
+        // Leaving cannot be undone from Discord, so the operator types the guild's name.
+        if request.definition.command == Command::Leave {
+            let response = Response::Modal {
+                id: format!("check:{id}"),
+                title: "Leave the guild".into(),
+                label: "Guild name".into(),
+                description: format!("Type {} to leave it.", request.player),
+            };
+            self.moderation
+                .confirmations
+                .insert(id.parse().expect("the ID parsed above"), (request, expires));
+            return vec![Action::Respond {
+                interaction,
+                response,
+            }];
+        }
         if !self.minecraft_up {
             let offline = "The bridge is not connected to Hypixel.";
             let mut actions = update(commands::failure_embed(title, offline));
             actions.push(audit(&request, offline, RED));
             return actions;
         }
-        let doing = match request.definition.command {
-            Command::Kick => format!("Kicking {}…", request.player),
-            _ => "Leaving the guild…".into(),
-        };
-        let embed = result_embed(title, &doing, YELLOW);
+        let embed = result_embed(title, &format!("Kicking {}…", request.player), YELLOW);
         request.reply_token = interaction.token.clone();
         self.queue_moderation(request);
         update(embed)
@@ -291,6 +313,65 @@ impl Core {
             player,
             deadline: None,
         });
+        vec![Action::Respond {
+            interaction,
+            response: Response::Update { embed },
+        }]
+    }
+
+    pub(super) fn modal_submitted(&mut self, submit: ModalSubmit, now: Instant) -> Vec<Action> {
+        let ModalSubmit {
+            interaction,
+            modal,
+            value,
+        } = submit;
+        let Some(id) = modal
+            .strip_prefix("check:")
+            .and_then(|id| id.parse::<NonZeroU64>().ok())
+        else {
+            return vec![];
+        };
+        let Some((mut request, expires)) = self.moderation.confirmations.remove(&id) else {
+            return vec![Action::Respond {
+                interaction,
+                response: Response::Update {
+                    embed: commands::failure_embed(
+                        "Expired",
+                        "This confirmation expired. Run the command again.",
+                    ),
+                },
+            }];
+        };
+        let title = request.definition.title;
+        let refuse = |text: &str, interaction: Interaction| Action::Respond {
+            interaction,
+            response: Response::Embed {
+                embed: commands::failure_embed(title, text),
+                ephemeral: true,
+            },
+        };
+        if now >= expires {
+            let text = format!(
+                "This confirmation expired. Run /{} again.",
+                request.definition.name
+            );
+            return vec![refuse(&text, interaction), audit(&request, EXPIRED, YELLOW)];
+        }
+        if !value.trim().eq_ignore_ascii_case(&request.player) {
+            let text = format!(
+                "That is not the guild's name. Type {} to leave it.",
+                request.player
+            );
+            self.moderation.confirmations.insert(id, (request, expires));
+            return vec![refuse(&text, interaction)];
+        }
+        if !self.minecraft_up {
+            let offline = "The bridge is not connected to Hypixel.";
+            return vec![refuse(offline, interaction), audit(&request, offline, RED)];
+        }
+        let embed = result_embed(title, &format!("Leaving {}…", request.player), YELLOW);
+        request.reply_token = interaction.token.clone();
+        self.queue_moderation(request);
         vec![Action::Respond {
             interaction,
             response: Response::Update { embed },

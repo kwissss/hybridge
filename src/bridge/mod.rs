@@ -43,6 +43,7 @@ pub enum Event {
     DiscordMessage(Box<DiscordMessage>),
     SlashCommand(SlashCommand),
     ButtonPress(ButtonPress),
+    ModalSubmit(ModalSubmit),
     Fetched(Fetched),
 }
 
@@ -74,14 +75,39 @@ pub struct ButtonPress {
 }
 
 #[derive(Debug, PartialEq)]
+pub struct ModalSubmit {
+    pub interaction: Interaction,
+    pub modal: String,
+    // What the member typed into the modal's one text field.
+    pub value: String,
+}
+
+#[derive(Debug, PartialEq)]
 pub enum Response {
     // Discord shows "thinking" until EditResponse replaces it.
-    Deferred { ephemeral: bool },
-    Embed { embed: Embed, ephemeral: bool },
+    Deferred {
+        ephemeral: bool,
+    },
+    Embed {
+        embed: Embed,
+        ephemeral: bool,
+    },
     // Only the member who ran the command sees the buttons.
-    Buttons { embed: Embed, buttons: Vec<Button> },
+    Buttons {
+        embed: Embed,
+        buttons: Vec<Button>,
+    },
     // Replaces the message of a pressed button, and removes its buttons.
-    Update { embed: Embed },
+    Update {
+        embed: Embed,
+    },
+    // A form with one text field, shown to the member who pressed a button.
+    Modal {
+        id: String,
+        title: String,
+        label: String,
+        description: String,
+    },
 }
 
 #[derive(Debug, PartialEq)]
@@ -298,6 +324,8 @@ pub struct Core {
     batches: Vec<Batch>,
     cooldowns: HashMap<(Caller, Command), Instant>,
     online_request: Option<OnlineRequest>,
+    // Learned from the guild's online list.
+    guild_name: Option<String>,
     started: Option<Instant>,
     // Set by /reconnect, so members see a planned reconnect instead of an outage.
     reconnecting: bool,
@@ -325,6 +353,7 @@ impl Core {
             batches: Vec::new(),
             cooldowns: HashMap::new(),
             online_request: None,
+            guild_name: None,
             started: None,
             reconnecting: false,
             reconnect_deadline: None,
@@ -497,6 +526,7 @@ impl Core {
             }
             Event::Tick => vec![],
             Event::ButtonPress(press) => self.button_pressed(press, now),
+            Event::ModalSubmit(submit) => self.modal_submitted(submit, now),
             Event::Fetched(fetched) => {
                 let outcomes = self.lookups.fetched(fetched, now);
                 self.lookup_outcomes(outcomes, now)
@@ -817,11 +847,17 @@ impl Core {
     }
 
     fn collect_online(&mut self, list_line: ListLine, now: Instant) -> Vec<Action> {
+        if let ListLine::Name(name) = list_line {
+            self.guild_name = Some(name);
+            return vec![];
+        }
         let Some(request) = &mut self.online_request else {
             return vec![];
         };
         let list = &mut request.list;
         match list_line {
+            // Kept above, whether or not a list was asked for.
+            ListLine::Name(_) => {}
             ListLine::Rank(rank) => list.groups.push((rank, Vec::new())),
             ListLine::Members(members) => {
                 if let Some((_, group)) = list.groups.last_mut() {
