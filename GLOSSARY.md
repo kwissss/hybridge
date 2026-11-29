@@ -41,7 +41,7 @@ A change in the guild that Hypixel announces in chat, such as a member who joins
 _Avoid_: Guild event (events are SkyBlock events, such as the Spooky Festival), guild log, notification
 
 **Officer**:
-A guild member whose guild rank gives access to officer chat.
+A guild member whose guild rank gives access to officer chat. On Discord, a member with a role from the officer roles, who can run moderation commands.
 _Avoid_: Staff, moderator
 
 **Operator**:
@@ -67,7 +67,7 @@ A line in guild chat or officer chat that the bridge account wrote itself, as Hy
 _Avoid_: Loopback, mirror line
 
 **Rejection**:
-A reply from Hypixel that it did not deliver a message from the bridge account, for example because it repeats the last message.
+A reply from Hypixel that it did not deliver a message or carry out a guild command from the bridge account, for example because it repeats the last message or the player outranks the bridge account.
 _Avoid_: Error, bounce
 
 **Blocked word**:

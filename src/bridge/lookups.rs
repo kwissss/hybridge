@@ -74,13 +74,7 @@ enum Profiles {
 impl Lookups {
     pub fn start(&mut self, player: String, requester: Requester, now: Instant) -> Vec<Outcome> {
         let waiter = Waiter { requester, player };
-        // The name goes into a URL, so only a valid Minecraft name gets that far.
-        let valid = (1..=16).contains(&waiter.player.len())
-            && waiter
-                .player
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_');
-        if !valid {
+        if !commands::valid_player_name(&waiter.player) {
             return vec![Outcome::Answer(
                 waiter,
                 Err("That is not a valid player name.".into()),
@@ -343,7 +337,7 @@ impl Core {
         if let Requester::Slash(interaction, _) = &requester {
             actions.push(Action::Respond {
                 interaction: interaction.clone(),
-                response: Response::Deferred,
+                response: Response::Deferred { ephemeral: false },
             });
         }
         let outcomes = self.lookups.start(player, requester, now);

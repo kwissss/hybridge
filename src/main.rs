@@ -255,6 +255,12 @@ impl Effects {
                     self.poster.post_embeds(channel, &[alert]).await;
                 }
             }
+            Action::Audit(entry) => {
+                info!(audit = ?entry.fields, title = entry.author, "audit entry");
+                if let Some(channel) = self.admin_channel {
+                    self.poster.post_embeds(channel, &[entry]).await;
+                }
+            }
             Action::SetAccountState(state) => {
                 self.account_muted
                     .set(f64::from(u8::from(state == AccountState::Muted)));

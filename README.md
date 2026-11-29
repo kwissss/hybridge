@@ -23,8 +23,12 @@ Commands work as slash commands on Discord, and with the prefix in the game and 
 | `status` | shows the connections and the uptime |
 | `/settings` | shows the configuration, for operators only |
 | `/reconnect` | starts a new Minecraft session, for operators only |
+| `/mute <player> <duration>`, `/unmute <player>` | mutes or unmutes a guild member, for officers |
+| `/invite`, `/kick`, `/promote`, `/demote` | runs the guild command for a player, for officers |
 
-Operators are the members with a role from `operator_roles`. Discord's Administrator permission does not count.
+Officers are the members with a role from `officer_roles`, and operators the members with a role from `operator_roles`. Discord's Administrator permission does not count.
+
+Officer commands run through the bridge account, so Hypixel's rank limits apply. Only the officer sees Hypixel's reply. `/kick` needs a reason and a confirmation. Each officer command posts an audit entry in the admin channel.
 
 ## Before you start
 

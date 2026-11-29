@@ -1,0 +1,348 @@
+use std::collections::{HashMap, VecDeque};
+use std::num::NonZeroU64;
+use std::time::{Duration, Instant};
+
+use super::chat_line::{self, ChatLine};
+use super::commands::{self, Command, Definition, audit_embed, result_embed};
+use super::embeds::{GREEN, RED, YELLOW};
+use super::{
+    Action, Button, ButtonPress, Core, DiscordUser, Interaction, Outgoing, Response, in_game,
+};
+
+// Hypixel answers a guild command at once, so a longer wait means no answer.
+const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
+// An officer who does not confirm a kick in this time runs /kick again.
+const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
+
+// Hypixel's rejections of a guild command. A line that holds a colon is chat.
+const COMMAND_REJECTIONS: [&str; 21] = [
+    "You must be the Guild Master to use that command!",
+    "You do not have permission to use this command!",
+    "You do not have permission to kick people from the guild!",
+    "You cannot mute a guild member with a higher guild rank!",
+    "You cannot mute yourself from the guild!",
+    "You cannot mute someone for more than one month",
+    "This player is already muted!",
+    "You cannot kick this player!",
+    "You cannot kick yourself from the guild!",
+    "You can only promote up to your own rank!",
+    "is the guild master so can't be promoted anymore!",
+    "is the guild master so can't be demoted!",
+    "is already the lowest rank you've created!",
+    " is not in your guild!",
+    "is already in another guild!",
+    "is already in your guild!",
+    "You cannot invite this player to your guild!",
+    "You've already invited",
+    "Can't find a player by the name of",
+    "Invalid usage!",
+    "is not muted!",
+];
+
+struct ModerationRequest {
+    definition: &'static Definition,
+    reply_token: String,
+    officer: NonZeroU64,
+    officer_name: String,
+    // As the officer wrote it, for the audit entry.
+    command: String,
+    player: String,
+    line: String,
+    // Set once the line goes out, so time in the send queue does not count.
+    deadline: Option<Instant>,
+}
+
+#[derive(Default)]
+pub struct Moderation {
+    requests: VecDeque<ModerationRequest>,
+    // Kicks that wait for the officer's confirmation, by the slash command's ID.
+    kicks: HashMap<NonZeroU64, (ModerationRequest, Instant)>,
+}
+
+impl Core {
+    pub(super) fn start_moderation(
+        &mut self,
+        definition: &'static Definition,
+        arguments: Vec<String>,
+        officer: NonZeroU64,
+        author: &DiscordUser,
+        interaction: Interaction,
+        now: Instant,
+    ) -> Vec<Action> {
+        let refuse = |text: &str| {
+            vec![Action::Respond {
+                interaction: interaction.clone(),
+                response: Response::Embed {
+                    embed: commands::failure_embed(definition.title, text),
+                    ephemeral: true,
+                },
+            }]
+        };
+        if !self.minecraft_up {
+            return refuse("The bridge is not connected to Hypixel.");
+        }
+        let player = arguments.first().cloned().unwrap_or_default();
+        // The player and the duration go into a guild command, so a space would add arguments.
+        if !commands::valid_player_name(&player) {
+            return refuse("That is not a valid player name.");
+        }
+        let duration_or_reason = arguments.get(1).cloned().unwrap_or_default();
+        let line = match definition.command {
+            Command::Mute if !valid_duration(&duration_or_reason) => {
+                return refuse(
+                    "Write the duration as a number and a unit, for example 30m, 12h, or 7d.",
+                );
+            }
+            Command::Mute => format!("g mute {player} {duration_or_reason}"),
+            Command::Kick => {
+                let (reason, _) =
+                    in_game::censor(&duration_or_reason, &self.settings.blocked_words);
+                format!("g kick {player} {reason}")
+            }
+            _ => format!("g {} {player}", definition.name),
+        };
+        if line.len() > in_game::LINE_LIMIT {
+            return refuse("The reason is too long.");
+        }
+        let request = ModerationRequest {
+            definition,
+            reply_token: interaction.token.clone(),
+            officer,
+            officer_name: author.display_name.clone(),
+            command: std::iter::once(format!("/{}", definition.name))
+                .chain(arguments)
+                .collect::<Vec<_>>()
+                .join(" "),
+            player,
+            line,
+            deadline: None,
+        };
+        if definition.command == Command::Kick {
+            self.moderation
+                .kicks
+                .retain(|_, (_, expires)| now < *expires);
+            let embed = result_embed(
+                definition.title,
+                &format!("Kick {}? Reason: {duration_or_reason}", request.player),
+                YELLOW,
+            );
+            let buttons = vec![
+                Button {
+                    id: format!("kick-confirm:{}", interaction.id),
+                    label: "Confirm",
+                    danger: true,
+                },
+                Button {
+                    id: format!("kick-cancel:{}", interaction.id),
+                    label: "Cancel",
+                    danger: false,
+                },
+            ];
+            self.moderation
+                .kicks
+                .insert(interaction.id, (request, now + CONFIRM_TIMEOUT));
+            return vec![Action::Respond {
+                interaction,
+                response: Response::Buttons { embed, buttons },
+            }];
+        }
+        self.queue_moderation(request);
+        vec![Action::Respond {
+            interaction,
+            response: Response::Deferred { ephemeral: true },
+        }]
+    }
+
+    pub(super) fn button_pressed(&mut self, press: ButtonPress, now: Instant) -> Vec<Action> {
+        let ButtonPress {
+            interaction,
+            button,
+        } = press;
+        let update = |embed| {
+            vec![Action::Respond {
+                interaction: interaction.clone(),
+                response: Response::Update { embed },
+            }]
+        };
+        let (confirmed, id) = match button.split_once(':') {
+            Some(("kick-confirm", id)) => (true, id),
+            Some(("kick-cancel", id)) => (false, id),
+            _ => return vec![],
+        };
+        let kick = id
+            .parse()
+            .ok()
+            .and_then(|id| self.moderation.kicks.remove(&id))
+            .filter(|(_, expires)| now < *expires);
+        let Some((mut request, _)) = kick else {
+            return update(commands::failure_embed(
+                commands::KICK.title,
+                "This kick expired. Run /kick again.",
+            ));
+        };
+        if !confirmed {
+            return update(result_embed(
+                commands::KICK.title,
+                &format!("The kick of {} is cancelled.", request.player),
+                YELLOW,
+            ));
+        }
+        if !self.minecraft_up {
+            return update(commands::failure_embed(
+                commands::KICK.title,
+                "The bridge is not connected to Hypixel.",
+            ));
+        }
+        let embed = result_embed(
+            commands::KICK.title,
+            &format!("Kicking {}…", request.player),
+            YELLOW,
+        );
+        request.reply_token = interaction.token.clone();
+        self.queue_moderation(request);
+        update(embed)
+    }
+
+    fn queue_moderation(&mut self, request: ModerationRequest) {
+        self.send_queue.push_back(Outgoing {
+            text: request.line.clone(),
+            origin: None,
+            last_part: true,
+        });
+        self.moderation.requests.push_back(request);
+    }
+
+    pub(super) fn moderation_sent(&mut self, line: &str, now: Instant) {
+        if let Some(request) = self
+            .moderation
+            .requests
+            .iter_mut()
+            .find(|request| request.deadline.is_none() && request.line == line)
+        {
+            request.deadline = Some(now + REPLY_TIMEOUT);
+        }
+    }
+
+    // Hypixel answers guild commands in order, so a reply belongs to the oldest one.
+    // The second value names the officer for the guild activity notice of the same line.
+    pub(super) fn moderation_reply(&mut self, line: &str) -> (Vec<Action>, Option<String>) {
+        let Some(request) = self.moderation.requests.front() else {
+            return (vec![], None);
+        };
+        if request.deadline.is_none() {
+            return (vec![], None);
+        }
+        let parts = line
+            .lines()
+            .map(str::trim)
+            .filter(|part| !part.is_empty() && !part.contains(':'));
+        let mut answer = None;
+        for part in parts {
+            if succeeded(request, part, self.bridge_account.as_deref()) {
+                answer = Some((part.to_string(), true));
+                break;
+            }
+            // A line that rejects any send, such as one sent too fast, also rejects the command.
+            if COMMAND_REJECTIONS
+                .iter()
+                .any(|rejection| part.contains(rejection))
+                || matches!(chat_line::parse(part), Some(ChatLine::Rejected(_)))
+            {
+                answer = Some((part.to_string(), false));
+                break;
+            }
+        }
+        let Some((reply, success)) = answer else {
+            return (vec![], None);
+        };
+        let request = self
+            .moderation
+            .requests
+            .pop_front()
+            .expect("the request is still pending");
+        let officer = (success && request.definition.command != Command::Invite)
+            .then(|| officer_label(&request.officer_name));
+        (
+            finish(request, reply, if success { GREEN } else { RED }),
+            officer,
+        )
+    }
+
+    pub(super) fn moderation_timeouts(&mut self, now: Instant) -> Vec<Action> {
+        let mut actions = Vec::new();
+        while let Some(request) = self.moderation.requests.pop_front() {
+            if request.deadline.is_none_or(|deadline| now < deadline) {
+                self.moderation.requests.push_front(request);
+                break;
+            }
+            actions.extend(finish(request, "Hypixel did not answer.".into(), YELLOW));
+        }
+        actions
+    }
+}
+
+// A mute, unmute, or kick names who did it, so one by an officer in the game does not count.
+fn succeeded(request: &ModerationRequest, line: &str, bridge_account: Option<&str>) -> bool {
+    let by_bridge = bridge_account.is_some_and(|account| mentions_player(line, account));
+    let marker = match request.definition.command {
+        Command::Mute if by_bridge => " has muted ",
+        Command::Unmute if by_bridge => " has unmuted ",
+        Command::Kick if by_bridge => " was kicked from the guild by ",
+        Command::Promote => " was promoted from ",
+        Command::Demote => " was demoted from ",
+        Command::Invite if line.starts_with("You invited ") => "You invited ",
+        Command::Invite => "You sent an offline invite to ",
+        _ => return false,
+    };
+    line.contains(marker) && mentions_player(line, &request.player)
+}
+
+// Hypixel writes a player with a rank in brackets and ends a line with punctuation.
+fn mentions_player(line: &str, player: &str) -> bool {
+    line.split([' ', '!', '.', ',', '\'', '[', ']'])
+        .any(|word| word.eq_ignore_ascii_case(player))
+}
+
+fn finish(request: ModerationRequest, reply: String, color: u32) -> Vec<Action> {
+    let title = request.definition.title;
+    let audit = audit_embed(title, request.officer, &request.command, &reply, color);
+    vec![
+        Action::EditResponse {
+            token: request.reply_token,
+            embed: result_embed(title, &reply, color),
+        },
+        Action::Audit(audit),
+    ]
+}
+
+fn officer_label(name: &str) -> String {
+    format!("{name} (Discord)")
+}
+
+// Hypixel takes a number and a unit, such as 30m, 12h, or 7d.
+fn valid_duration(duration: &str) -> bool {
+    let Some(number) = duration.strip_suffix(['s', 'm', 'h', 'd']) else {
+        return false;
+    };
+    (1..=4).contains(&number.len()) && number.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+// The bridge account carried out the action, so the notice names the officer instead.
+// Promotions and demotions name no one, so the officer goes at the end.
+pub fn credit(text: &str, bridge_account: Option<&str>, officer: &str) -> String {
+    let found = bridge_account.and_then(|account| Some((text.find(account)?, account.len())));
+    let Some((start, length)) = found else {
+        return format!("{text} by {officer}");
+    };
+    // The rank in brackets before the name goes with it.
+    let rank_start = text[..start]
+        .strip_suffix(' ')
+        .and_then(|before| before.strip_suffix(']'))
+        .and_then(|before| before.rfind('['))
+        .unwrap_or(start);
+    format!(
+        "{}{officer}{}",
+        &text[..rank_start],
+        &text[start + length..]
+    )
+}

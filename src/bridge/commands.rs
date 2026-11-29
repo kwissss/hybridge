@@ -1,3 +1,4 @@
+use std::num::NonZeroU64;
 use std::time::Duration;
 
 use super::embeds::{Embed, GREEN, RED, head};
@@ -9,6 +10,12 @@ pub enum Command {
     Status,
     Settings,
     Reconnect,
+    Mute,
+    Unmute,
+    Invite,
+    Kick,
+    Promote,
+    Demote,
 }
 
 // Higher levels can use everything that lower levels can.
@@ -36,9 +43,22 @@ pub struct Definition {
     pub command: Command,
     pub level: Level,
     pub cooldown: Duration,
-    // A slash command requires its argument.
-    pub argument: Option<(&'static str, &'static str)>,
+    // A slash command requires all its arguments.
+    pub arguments: &'static [Argument],
 }
+
+pub struct Argument {
+    pub name: &'static str,
+    pub description: &'static str,
+    pub max_length: u16,
+}
+
+// Minecraft names have at most 16 characters.
+const PLAYER: Argument = Argument {
+    name: "player",
+    description: "The Minecraft name of the player",
+    max_length: 16,
+};
 
 pub const LEVEL: Definition = Definition {
     name: "level",
@@ -47,7 +67,7 @@ pub const LEVEL: Definition = Definition {
     command: Command::Level,
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
-    argument: Some(("player", "The Minecraft name of the player")),
+    arguments: &[PLAYER],
 };
 
 pub const ONLINE: Definition = Definition {
@@ -57,7 +77,7 @@ pub const ONLINE: Definition = Definition {
     command: Command::Online,
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
-    argument: None,
+    arguments: &[],
 };
 
 pub const STATUS: Definition = Definition {
@@ -67,7 +87,7 @@ pub const STATUS: Definition = Definition {
     command: Command::Status,
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
-    argument: None,
+    arguments: &[],
 };
 
 pub const SETTINGS: Definition = Definition {
@@ -77,7 +97,7 @@ pub const SETTINGS: Definition = Definition {
     command: Command::Settings,
     level: Level::Operator,
     cooldown: Duration::from_secs(10),
-    argument: None,
+    arguments: &[],
 };
 
 pub const RECONNECT: Definition = Definition {
@@ -87,16 +107,106 @@ pub const RECONNECT: Definition = Definition {
     command: Command::Reconnect,
     level: Level::Operator,
     cooldown: Duration::from_secs(10),
-    argument: None,
+    arguments: &[],
 };
 
-pub const DEFINITIONS: [Definition; 5] = [LEVEL, ONLINE, STATUS, SETTINGS, RECONNECT];
+const fn moderation(
+    name: &'static str,
+    title: &'static str,
+    description: &'static str,
+    command: Command,
+    arguments: &'static [Argument],
+) -> Definition {
+    Definition {
+        name,
+        title,
+        description,
+        command,
+        level: Level::Officer,
+        cooldown: Duration::ZERO,
+        arguments,
+    }
+}
+
+pub const MUTE: Definition = moderation(
+    "mute",
+    "Mute",
+    "Mute a guild member in guild chat",
+    Command::Mute,
+    &[
+        PLAYER,
+        Argument {
+            name: "duration",
+            description: "How long, for example 30m, 12h, or 7d",
+            max_length: 8,
+        },
+    ],
+);
+
+pub const UNMUTE: Definition = moderation(
+    "unmute",
+    "Unmute",
+    "Unmute a guild member",
+    Command::Unmute,
+    &[PLAYER],
+);
+
+pub const INVITE: Definition = moderation(
+    "invite",
+    "Invite",
+    "Invite a player to the guild",
+    Command::Invite,
+    &[PLAYER],
+);
+
+pub const KICK: Definition = moderation(
+    "kick",
+    "Kick",
+    "Kick a member from the guild",
+    Command::Kick,
+    &[
+        PLAYER,
+        Argument {
+            name: "reason",
+            description: "Why the member is kicked",
+            max_length: 100,
+        },
+    ],
+);
+
+pub const PROMOTE: Definition = moderation(
+    "promote",
+    "Promote",
+    "Promote a guild member by one rank",
+    Command::Promote,
+    &[PLAYER],
+);
+
+pub const DEMOTE: Definition = moderation(
+    "demote",
+    "Demote",
+    "Demote a guild member by one rank",
+    Command::Demote,
+    &[PLAYER],
+);
+
+pub const DEFINITIONS: [Definition; 11] = [
+    LEVEL, ONLINE, STATUS, SETTINGS, RECONNECT, MUTE, UNMUTE, INVITE, KICK, PROMOTE, DEMOTE,
+];
 
 pub fn cooldown(command: Command) -> Duration {
     DEFINITIONS
         .iter()
         .find(|definition| definition.command == command)
         .map_or(Duration::ZERO, |definition| definition.cooldown)
+}
+
+// Only such a name goes into a URL or a guild command.
+pub fn valid_player_name(name: &str) -> bool {
+    (1..=16).contains(&name.len())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
 
 pub fn find(name: &str) -> Option<&'static Definition> {
@@ -244,12 +354,33 @@ pub fn reconnect_embed(connected: bool) -> Embed {
 }
 
 pub fn failure_embed(title: &str, text: &str) -> Embed {
+    result_embed(title, text, RED)
+}
+
+pub fn result_embed(title: &str, text: &str, color: u32) -> Embed {
     Embed {
         author: Some(title.into()),
         icon_url: None,
-        color: RED,
+        color,
         description: text.into(),
         fields: Vec::new(),
+    }
+}
+
+pub fn audit_embed(
+    title: &str,
+    officer: NonZeroU64,
+    command: &str,
+    reply: &str,
+    color: u32,
+) -> Embed {
+    Embed {
+        fields: vec![
+            ("Officer".into(), format!("<@{officer}>")),
+            ("Command".into(), command.into()),
+            ("Hypixel".into(), reply.into()),
+        ],
+        ..result_embed(title, "", color)
     }
 }
 

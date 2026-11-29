@@ -4,6 +4,7 @@ mod embeds;
 mod in_game;
 mod links;
 mod lookups;
+mod moderation;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
@@ -19,6 +20,7 @@ use embeds::{
 };
 use lookups::Lookups;
 pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit};
+use moderation::Moderation;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Side {
@@ -39,6 +41,7 @@ pub enum Event {
     LoginPrompt(String),
     DiscordMessage(Box<DiscordMessage>),
     SlashCommand(SlashCommand),
+    ButtonPress(ButtonPress),
     Fetched(Fetched),
 }
 
@@ -52,7 +55,8 @@ pub struct Interaction {
 pub struct SlashCommand {
     pub interaction: Interaction,
     pub name: String,
-    pub argument: Option<String>,
+    // In the order of the command's definition.
+    pub arguments: Vec<String>,
     pub channel: NonZeroU64,
     pub user: NonZeroU64,
     pub author: DiscordUser,
@@ -60,10 +64,27 @@ pub struct SlashCommand {
 }
 
 #[derive(Debug, PartialEq)]
+pub struct ButtonPress {
+    pub interaction: Interaction,
+    pub button: String,
+}
+
+#[derive(Debug, PartialEq)]
 pub enum Response {
     // Discord shows "thinking" until EditResponse replaces it.
-    Deferred,
+    Deferred { ephemeral: bool },
     Embed { embed: Embed, ephemeral: bool },
+    // Only the member who ran the command sees the buttons.
+    Buttons { embed: Embed, buttons: Vec<Button> },
+    // Replaces the message of a pressed button, and removes its buttons.
+    Update { embed: Embed },
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Button {
+    pub id: String,
+    pub label: &'static str,
+    pub danger: bool,
 }
 
 // A chat line as the game shows it: the text, and the colors that start at
@@ -145,6 +166,7 @@ pub enum Action {
         emoji: &'static str,
     },
     Alert(Embed),
+    Audit(Embed),
     SetAccountState(AccountState),
     Respond {
         interaction: Interaction,
@@ -274,6 +296,7 @@ pub struct Core {
     online_line_in_flight: bool,
     next_speak_check: Option<Instant>,
     lookups: Lookups,
+    moderation: Moderation,
 }
 
 impl Core {
@@ -298,6 +321,7 @@ impl Core {
             online_line_in_flight: false,
             next_speak_check: None,
             lookups: Lookups::default(),
+            moderation: Moderation::default(),
         }
     }
 
@@ -321,6 +345,7 @@ impl Core {
                 actions.extend(self.fail_online(requester, "Hypixel did not answer.", true, now));
             }
         }
+        actions.extend(self.moderation_timeouts(now));
         let outcomes = self.lookups.tick(now);
         actions.extend(self.lookup_outcomes(outcomes, now));
         let (due, open): (Vec<Batch>, _) = std::mem::take(&mut self.batches)
@@ -356,66 +381,15 @@ impl Core {
 
     fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
         match event {
-            Event::ChatLine(ChatText { text: line, colors }) => match chat_line::parse(&line) {
-                Some(ChatLine::Message { name, .. })
-                    if self.bridge_account.as_ref() == Some(&name) =>
-                {
-                    self.in_flight = None;
-                    self.set_account_state(AccountState::Speaking, "", now)
-                }
-                // Hypixel answers a send at once, so a rejection belongs to the last send.
-                Some(ChatLine::Rejected(rejection)) => {
-                    let mut actions = self.reject_in_flight();
-                    let answered_online_line = std::mem::take(&mut self.online_line_in_flight);
-                    let state = match rejection {
-                        Rejection::Repeat if answered_online_line => Some(AccountState::Speaking),
-                        Rejection::Repeat | Rejection::Message => None,
-                        Rejection::Muted => Some(AccountState::Muted),
-                        Rejection::OutsideGuild => Some(AccountState::OutsideGuild),
-                    };
-                    if let Some(state) = state {
-                        actions.extend(self.set_account_state(state, &line, now));
-                    }
-                    actions
-                }
-                Some(ChatLine::GuildActivity { text, player, good }) => {
-                    let Some(channel) = self.settings.activity_channel else {
-                        return vec![];
-                    };
-                    self.post_now(
-                        channel,
-                        activity_embed(&text, &player, if good { GREEN } else { RED }),
-                    )
-                }
-                Some(ChatLine::List(list_line)) => self.collect_online(list_line, now),
-                Some(ChatLine::Message {
-                    chat,
-                    rank,
-                    name,
-                    message,
-                }) => {
-                    let command = self.prefix_command(&message);
-                    let mut actions = self.relay_line(chat, rank, &name, message, &colors, now);
-                    // A muted account cannot answer, and Discord must not show a reply the game never saw.
-                    if let Some((definition, argument)) = command
-                        && self.can_speak()
-                    {
-                        actions.extend(self.run_command(
-                            definition,
-                            argument,
-                            Caller::Game(name),
-                            Requester::Game(chat),
-                            now,
-                        ));
-                    }
-                    actions
-                }
-                None => vec![],
-            },
+            Event::ChatLine(ChatText { text: line, colors }) => {
+                let (mut actions, officer) = self.moderation_reply(&line);
+                actions.extend(self.chat_line(line, &colors, officer, now));
+                actions
+            }
             Event::SlashCommand(SlashCommand {
                 interaction,
                 name,
-                argument,
+                arguments,
                 channel,
                 user,
                 author,
@@ -443,6 +417,17 @@ impl Core {
                         format!("Only {} can use /{name}.", definition.level.members()),
                     );
                 }
+                if definition.level == Level::Officer {
+                    return self.start_moderation(
+                        definition,
+                        arguments,
+                        user,
+                        &author,
+                        interaction,
+                        now,
+                    );
+                }
+                let argument = arguments.into_iter().next();
                 let caller = Caller::Discord(user);
                 let chat = self
                     .chat_of(channel)
@@ -493,6 +478,7 @@ impl Core {
                 vec![]
             }
             Event::Tick => vec![],
+            Event::ButtonPress(press) => self.button_pressed(press, now),
             Event::Fetched(fetched) => {
                 let outcomes = self.lookups.fetched(fetched, now);
                 self.lookup_outcomes(outcomes, now)
@@ -566,6 +552,75 @@ impl Core {
                     _ => vec![],
                 }
             }
+        }
+    }
+
+    fn chat_line(
+        &mut self,
+        line: String,
+        colors: &[(usize, u32)],
+        officer: Option<String>,
+        now: Instant,
+    ) -> Vec<Action> {
+        match chat_line::parse(&line) {
+            Some(ChatLine::Message { name, .. }) if self.bridge_account.as_ref() == Some(&name) => {
+                self.in_flight = None;
+                self.set_account_state(AccountState::Speaking, "", now)
+            }
+            // Hypixel answers a send at once, so a rejection belongs to the last send.
+            Some(ChatLine::Rejected(rejection)) => {
+                let mut actions = self.reject_in_flight();
+                let answered_online_line = std::mem::take(&mut self.online_line_in_flight);
+                let state = match rejection {
+                    Rejection::Repeat if answered_online_line => Some(AccountState::Speaking),
+                    Rejection::Repeat | Rejection::Message => None,
+                    Rejection::Muted => Some(AccountState::Muted),
+                    Rejection::OutsideGuild => Some(AccountState::OutsideGuild),
+                };
+                if let Some(state) = state {
+                    actions.extend(self.set_account_state(state, &line, now));
+                }
+                actions
+            }
+            Some(ChatLine::GuildActivity { text, player, good }) => {
+                let Some(channel) = self.settings.activity_channel else {
+                    return vec![];
+                };
+                let text = match officer {
+                    Some(officer) => {
+                        moderation::credit(&text, self.bridge_account.as_deref(), &officer)
+                    }
+                    None => text,
+                };
+                self.post_now(
+                    channel,
+                    activity_embed(&text, &player, if good { GREEN } else { RED }),
+                )
+            }
+            Some(ChatLine::List(list_line)) => self.collect_online(list_line, now),
+            Some(ChatLine::Message {
+                chat,
+                rank,
+                name,
+                message,
+            }) => {
+                let command = self.prefix_command(&message);
+                let mut actions = self.relay_line(chat, rank, &name, message, colors, now);
+                // A muted account cannot answer, and Discord must not show a reply the game never saw.
+                if let Some((definition, argument)) = command
+                    && self.can_speak()
+                {
+                    actions.extend(self.run_command(
+                        definition,
+                        argument,
+                        Caller::Game(name),
+                        Requester::Game(chat),
+                        now,
+                    ));
+                }
+                actions
+            }
+            None => vec![],
         }
     }
 
@@ -692,6 +747,13 @@ impl Core {
                 actions
             }
             Command::Level => self.start_level(argument, caller, requester, now),
+            // Moderation commands start from the slash command, which names the officer.
+            Command::Mute
+            | Command::Unmute
+            | Command::Invite
+            | Command::Kick
+            | Command::Promote
+            | Command::Demote => vec![],
             Command::Online if !self.minecraft_up => self.fail_online(
                 requester,
                 "The bridge is not connected to Hypixel.",
@@ -703,7 +765,7 @@ impl Core {
                 if let Requester::Slash(interaction, _) = &requester {
                     actions.push(Action::Respond {
                         interaction: interaction.clone(),
-                        response: Response::Deferred,
+                        response: Response::Deferred { ephemeral: false },
                     });
                 }
                 let request = self.online_request.get_or_insert_with(|| {
@@ -903,6 +965,7 @@ impl Core {
         self.last_send = Some(now);
         self.in_flight = out.origin;
         self.online_line_in_flight = out.text == ONLINE_LINE;
+        self.moderation_sent(&out.text, now);
         if out.text == ONLINE_QUERY
             && let Some(request) = &mut self.online_request
         {

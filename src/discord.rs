@@ -12,9 +12,14 @@ use twilight_http::request::channel::reaction::RequestReactionType;
 use twilight_model::application::command::{
     Command, CommandOption, CommandOptionType, CommandType,
 };
-use twilight_model::application::interaction::application_command::CommandOptionValue;
+use twilight_model::application::interaction::application_command::{
+    CommandDataOption, CommandOptionValue,
+};
 use twilight_model::application::interaction::{InteractionData, InteractionType};
 use twilight_model::channel::Message;
+use twilight_model::channel::message::component::{
+    ActionRow, Button as DiscordButton, ButtonStyle, Component,
+};
 use twilight_model::channel::message::embed::{EmbedAuthor, EmbedField};
 use twilight_model::channel::message::{
     AllowedMentions, Embed as DiscordEmbed, MessageFlags, MessageType,
@@ -29,8 +34,8 @@ use twilight_model::user::User;
 use twilight_model::util::Timestamp;
 
 use crate::bridge::{
-    Attachment, COMMANDS, DiscordMessage, DiscordUser, Embed, Event, Interaction, MentionNames,
-    PostedEmbed, Reply, Response, Side, SlashCommand,
+    Attachment, Button, ButtonPress, COMMANDS, DiscordMessage, DiscordUser, Embed, Event,
+    Interaction, MentionNames, PostedEmbed, Reply, Response, Side, SlashCommand,
 };
 
 pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
@@ -88,10 +93,7 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                         token: interaction.token.clone(),
                     },
                     name: data.name.clone(),
-                    argument: data.options.iter().find_map(|option| match &option.value {
-                        CommandOptionValue::String(value) => Some(value.clone()),
-                        _ => None,
-                    }),
+                    arguments: arguments(&data.name, &data.options),
                     channel: channel.id.into_nonzero(),
                     user: user.id.into_nonzero(),
                     author: discord_user(user, interaction.member.as_ref(), false),
@@ -106,6 +108,21 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                                 .collect()
                         })
                         .unwrap_or_default(),
+                })
+            }
+            Ok(GatewayEvent::InteractionCreate(interaction))
+                if interaction.kind == InteractionType::MessageComponent =>
+            {
+                let interaction = interaction.0;
+                let Some(InteractionData::MessageComponent(data)) = &interaction.data else {
+                    continue;
+                };
+                Event::ButtonPress(ButtonPress {
+                    interaction: Interaction {
+                        id: interaction.id.into_nonzero(),
+                        token: interaction.token.clone(),
+                    },
+                    button: data.custom_id.clone(),
                 })
             }
             Ok(GatewayEvent::Resumed) => Event::Connected(Side::Discord),
@@ -153,21 +170,20 @@ async fn register_commands(
             name_localizations: None,
             nsfw: None,
             options: definition
-                .argument
+                .arguments
                 .iter()
-                .map(|&(name, description)| CommandOption {
+                .map(|argument| CommandOption {
                     autocomplete: None,
                     channel_types: None,
                     choices: None,
-                    description: description.into(),
+                    description: argument.description.into(),
                     description_localizations: None,
                     kind: CommandOptionType::String,
-                    // Minecraft names have at most 16 characters.
-                    max_length: Some(16),
+                    max_length: Some(argument.max_length),
                     max_value: None,
                     min_length: None,
                     min_value: None,
-                    name: name.into(),
+                    name: argument.name.into(),
                     name_localizations: None,
                     options: None,
                     file_types: None,
@@ -263,6 +279,42 @@ fn discord_message(
     }
 }
 
+// Discord may send the options in any order, so they follow the definition.
+fn arguments(name: &str, options: &[CommandDataOption]) -> Vec<String> {
+    let Some(definition) = COMMANDS.iter().find(|definition| definition.name == name) else {
+        return Vec::new();
+    };
+    definition
+        .arguments
+        .iter()
+        .filter_map(|argument| {
+            options.iter().find_map(|option| match &option.value {
+                CommandOptionValue::String(value) if option.name == argument.name => {
+                    Some(value.clone())
+                }
+                _ => None,
+            })
+        })
+        .collect()
+}
+
+fn discord_button(button: &Button) -> Component {
+    Component::Button(DiscordButton {
+        custom_id: Some(button.id.clone()),
+        disabled: false,
+        emoji: None,
+        id: None,
+        label: Some(button.label.into()),
+        sku_id: None,
+        style: if button.danger {
+            ButtonStyle::Danger
+        } else {
+            ButtonStyle::Secondary
+        },
+        url: None,
+    })
+}
+
 fn discord_user(user: &User, member: Option<&PartialMember>, webhook: bool) -> DiscordUser {
     let display_name = member
         .and_then(|member| member.nick.clone())
@@ -308,9 +360,34 @@ impl Poster {
             return;
         };
         let response = match response {
-            Response::Deferred => InteractionResponse {
+            Response::Deferred { ephemeral } => InteractionResponse {
                 kind: InteractionResponseType::DeferredChannelMessageWithSource,
-                data: None,
+                data: Some(InteractionResponseData {
+                    flags: ephemeral.then_some(MessageFlags::EPHEMERAL),
+                    ..InteractionResponseData::default()
+                }),
+            },
+            Response::Buttons { embed, buttons } => InteractionResponse {
+                kind: InteractionResponseType::ChannelMessageWithSource,
+                data: Some(InteractionResponseData {
+                    allowed_mentions: Some(AllowedMentions::default()),
+                    components: Some(vec![Component::ActionRow(ActionRow {
+                        components: buttons.iter().map(discord_button).collect(),
+                        id: None,
+                    })]),
+                    embeds: Some(vec![discord_embed(&embed)]),
+                    flags: Some(MessageFlags::EPHEMERAL),
+                    ..InteractionResponseData::default()
+                }),
+            },
+            Response::Update { embed } => InteractionResponse {
+                kind: InteractionResponseType::UpdateMessage,
+                data: Some(InteractionResponseData {
+                    allowed_mentions: Some(AllowedMentions::default()),
+                    components: Some(Vec::new()),
+                    embeds: Some(vec![discord_embed(&embed)]),
+                    ..InteractionResponseData::default()
+                }),
             },
             Response::Embed { embed, ephemeral } => InteractionResponse {
                 kind: InteractionResponseType::ChannelMessageWithSource,

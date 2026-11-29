@@ -154,7 +154,7 @@ pub fn censor(text: &str, blocked_words: &[String]) -> (String, bool) {
 }
 
 // Hypixel disconnects the bridge account for a longer line, in bytes of UTF-8.
-const LINE_LIMIT: usize = 256;
+pub const LINE_LIMIT: usize = 256;
 
 const SPLIT_MARKER: &str = "➩";
 

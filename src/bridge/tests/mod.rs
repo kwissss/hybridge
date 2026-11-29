@@ -4,6 +4,7 @@ mod delivery;
 mod guild_activity;
 mod links;
 mod lookups;
+mod moderation;
 mod to_discord;
 mod to_game;
 
@@ -146,7 +147,7 @@ fn slash_with_roles(name: &str, user: u64, token: &str, roles: &[u64]) -> Event 
     Event::SlashCommand(SlashCommand {
         interaction: interaction(token),
         name: name.into(),
-        argument: None,
+        arguments: Vec::new(),
         channel: OTHER_CHANNEL,
         user: NonZeroU64::new(user).unwrap(),
         author: self::user("Alice"),
@@ -340,7 +341,7 @@ fn slash_in(channel: NonZeroU64, name: &str, argument: Option<&str>) -> Event {
     Event::SlashCommand(SlashCommand {
         interaction: interaction("t1"),
         name: name.into(),
-        argument: argument.map(String::from),
+        arguments: argument.into_iter().map(String::from).collect(),
         channel,
         user: NonZeroU64::new(7).unwrap(),
         author: user("Alice"),
