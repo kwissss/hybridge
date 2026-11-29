@@ -507,13 +507,6 @@ pub fn find(name: &str) -> Option<&'static Definition> {
         .find(|definition| definition.name.eq_ignore_ascii_case(name))
 }
 
-#[derive(Debug, Default)]
-pub struct OnlineList {
-    pub groups: Vec<(String, Vec<String>)>,
-    pub online: u32,
-    pub total: u32,
-}
-
 fn state(up: bool) -> &'static str {
     if up { "connected" } else { "disconnected" }
 }
@@ -554,109 +547,6 @@ pub fn status_embed(minecraft: bool, discord: bool, uptime: Duration, queued: us
         description,
         fields: Vec::new(),
     }
-}
-
-// Names that do not fit in `room` bytes become a count, so the reply stays one line.
-pub fn online_line(list: &OnlineList, room: usize) -> String {
-    let names: Vec<&str> = list
-        .groups
-        .iter()
-        .flat_map(|(_, members)| members)
-        .map(|member| member.rsplit(' ').next().unwrap_or(member))
-        .collect();
-    let mut line = format!("Online {}/{}:", list.online, list.total);
-    for (shown, name) in names.iter().enumerate() {
-        let separator = if shown == 0 { " " } else { ", " };
-        let rest = names.len() - shown - 1;
-        let more = if rest == 0 {
-            0
-        } else {
-            format!(" and {rest} more").len()
-        };
-        if line.len() + separator.len() + name.len() + more > room {
-            line.push_str(&format!(" and {} more", names.len() - shown));
-            return line;
-        }
-        line.push_str(separator);
-        line.push_str(name);
-    }
-    line
-}
-
-pub struct OnlineOptions {
-    pub rank: Option<String>,
-    pub count: bool,
-}
-
-impl OnlineOptions {
-    pub fn from_arguments(arguments: &[String]) -> Self {
-        Self {
-            rank: arguments.first().filter(|rank| !rank.is_empty()).cloned(),
-            count: arguments.get(1).is_some_and(|count| count == "true"),
-        }
-    }
-}
-
-// Discord shows at most 4096 characters in an embed's description.
-const MAX_DESCRIPTION: usize = 4000;
-
-// A list too long for one embed goes over several, so a big guild never fails.
-pub fn online_embeds(list: &OnlineList, options: &OnlineOptions) -> Vec<Embed> {
-    let embed = |author: Option<String>, description: String| Embed {
-        author,
-        icon_url: None,
-        color: GREEN,
-        description,
-        fields: Vec::new(),
-    };
-    let title = format!("Online Members: {} of {}", list.online, list.total);
-    let groups: Vec<&(String, Vec<String>)> = list
-        .groups
-        .iter()
-        .filter(|(rank, _)| {
-            options
-                .rank
-                .as_ref()
-                .is_none_or(|wanted| rank.eq_ignore_ascii_case(wanted))
-        })
-        .collect();
-    if let Some(rank) = &options.rank
-        && groups.is_empty()
-    {
-        return vec![embed(
-            Some(title),
-            format!("Nobody with the rank {rank} is online."),
-        )];
-    }
-    if options.count {
-        let online: usize = groups.iter().map(|(_, members)| members.len()).sum();
-        let text = match &options.rank {
-            Some(rank) => format!("{online} with the rank {rank} online."),
-            None => format!("{} of {} online.", list.online, list.total),
-        };
-        return vec![embed(Some(title), text)];
-    }
-    let lines = groups.iter().map(|(rank, members)| {
-        let members: Vec<String> = members.iter().map(|member| format!("`{member}`")).collect();
-        format!("**{rank}**: {}", members.join(", "))
-    });
-    let mut descriptions = vec![String::new()];
-    for line in lines {
-        let current = descriptions.last_mut().expect("starts with one");
-        if !current.is_empty() && current.len() + 1 + line.len() > MAX_DESCRIPTION {
-            descriptions.push(String::new());
-        }
-        let current = descriptions.last_mut().expect("starts with one");
-        if !current.is_empty() {
-            current.push('\n');
-        }
-        current.push_str(&line);
-    }
-    descriptions
-        .into_iter()
-        .enumerate()
-        .map(|(i, description)| embed((i == 0).then(|| title.clone()), description))
-        .collect()
 }
 
 // Discord allows at most this many characters in a field value.

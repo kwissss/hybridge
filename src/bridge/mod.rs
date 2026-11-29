@@ -6,6 +6,7 @@ mod in_game;
 mod links;
 mod lookups;
 mod moderation;
+mod online;
 mod queries;
 mod replies;
 
@@ -15,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use chat_line::{Chat, ChatLine, ListLine, Rejection};
 pub use commands::{Argument, DEFINITIONS as COMMANDS, Definition};
-use commands::{Command, Level, OnlineList};
+use commands::{Command, Level};
 pub use embeds::Embed;
 use embeds::{
     BATCH_WINDOW, Batch, GREEN, RED, YELLOW, activity_embed, alert, chat_embed, login_prompt,
@@ -24,6 +25,7 @@ use embeds::{
 use lookups::Lookups;
 pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit};
 use moderation::Moderation;
+use online::OnlineList;
 use queries::Queries;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -244,7 +246,7 @@ const ONLINE_LINE: &str = "gc The bridge is online.";
 struct OnlineRequest {
     // Set once the query goes out, so time in the send queue does not count.
     deadline: Option<Instant>,
-    requesters: Vec<(Requester, commands::OnlineOptions)>,
+    requesters: Vec<(Requester, online::OnlineOptions)>,
     list: OnlineList,
 }
 
@@ -896,10 +898,9 @@ impl Core {
                         list: OnlineList::default(),
                     }
                 });
-                request.requesters.push((
-                    requester,
-                    commands::OnlineOptions::from_arguments(&arguments),
-                ));
+                request
+                    .requesters
+                    .push((requester, online::OnlineOptions::from_arguments(&arguments)));
                 actions
             }
         }
@@ -934,18 +935,17 @@ impl Core {
                 for (requester, options) in request.requesters {
                     actions.extend(match requester {
                         Requester::Game(chat) => {
-                            let line =
-                                commands::online_line(&request.list, in_game::line_room(chat));
+                            let line = online::online_line(&request.list, in_game::line_room(chat));
                             self.reply_in_game(chat, line, now)
                         }
                         Requester::Slash(interaction, chat) => {
                             if let Some(chat) = chat {
                                 let line =
-                                    commands::online_line(&request.list, in_game::line_room(chat));
+                                    online::online_line(&request.list, in_game::line_room(chat));
                                 self.answer_in_game(Some(chat), line);
                             }
                             let mut embeds =
-                                commands::online_embeds(&request.list, &options).into_iter();
+                                online::online_embeds(&request.list, &options).into_iter();
                             let first = embeds.next().expect("one embed at least");
                             std::iter::once(Action::EditResponse {
                                 token: interaction.token.clone(),
