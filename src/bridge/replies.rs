@@ -108,11 +108,18 @@ fn mentions_player(line: &str, player: &str) -> bool {
         .any(|word| word.eq_ignore_ascii_case(player))
 }
 
-// Without a join request, Hypixel reads /guild accept as accepting an invitation to the
-// player's guild, and its refusal is about the bridge account, not the player.
+// Some replies of Hypixel mislead an officer on Discord, so Hybridge says it in its own words.
 pub(super) fn explained(command: Command, player: &str, reply: String) -> String {
+    // Without a join request, Hypixel reads /guild accept as accepting an invitation to the
+    // player's guild, and its refusal is about the bridge account, not the player.
     if command == Command::Accept && reply == "Already in a guild!" {
         return format!("{} has no request to join the guild.", player);
+    }
+    // Hypixel points to its in-game command, but the officer is on Discord.
+    if command == Command::MotdSet && reply.starts_with("There is no line #") {
+        return format!(
+            "There is no line {player}. Add lines with /motd add, and see their numbers with /motd list."
+        );
     }
     reply
 }

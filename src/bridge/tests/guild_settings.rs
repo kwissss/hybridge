@@ -76,12 +76,6 @@ fn hypixels_motd_and_slow_chat_replies_come_back() {
             "Set line #1 to 'Hello from Discord'!",
             GREEN,
         ),
-        (
-            "motd set",
-            vec!["2", "Hello again"],
-            "There is no line #2! Try /guild motd add",
-            RED,
-        ),
         ("motd clear", vec![], "Cleared Guild MOTD", GREEN),
     ];
     for (command, arguments, reply, color) in cases {
@@ -148,4 +142,22 @@ fn slow_chat_answers_and_names_the_officer_in_the_notice() {
             "{reply}"
         );
     }
+}
+
+#[test]
+fn a_missing_motd_line_points_to_the_discord_commands() {
+    let (mut core, now) = ready_core();
+    core.handle(officer_slash("motd set", &["2", "Hello again"], "t1"), now);
+    // Captured from Hypixel.
+    assert_eq!(
+        core.handle(line("There is no line #2! Try /guild motd add"), now)[0],
+        Action::EditResponse {
+            token: "t1".into(),
+            embed: answer(
+                "MOTD",
+                "There is no line 2. Add lines with /motd add, and see their numbers with /motd list.",
+                RED
+            ),
+        }
+    );
 }
