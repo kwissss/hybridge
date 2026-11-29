@@ -16,7 +16,7 @@ const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
 const EXPIRED: &str = "Nobody confirmed the kick within a minute.";
 
 // Hypixel's rejections of a guild command. A line that holds a colon is chat.
-const COMMAND_REJECTIONS: [&str; 28] = [
+const COMMAND_REJECTIONS: [&str; 29] = [
     "You must be the Guild Master to use that command",
     "You do not have permission to use this command!",
     "Your guild rank does not have permission to use this!",
@@ -40,6 +40,7 @@ const COMMAND_REJECTIONS: [&str; 28] = [
     "You cannot invite this player to your guild!",
     "You've already invited",
     "Your guild is full!",
+    "Already in a guild!",
     "Can't find a player by the name of",
     "Invalid usage!",
     "is not muted!",
@@ -324,9 +325,10 @@ impl Core {
         if request.deadline.is_none() {
             return (vec![], None);
         }
+        // Hypixel sometimes glues the closing dashed line to the reply.
         let parts = line
             .lines()
-            .map(str::trim)
+            .map(|part| part.trim().trim_end_matches('-'))
             .filter(|part| !part.is_empty() && !part.contains(':'));
         let mut answer = None;
         for part in parts {

@@ -604,11 +604,17 @@ impl Core {
                 let Some(channel) = self.settings.activity_channel else {
                     return vec![];
                 };
-                let text = match officer {
+                let (text, player) = match officer {
                     Some(officer) => {
-                        moderation::credit(&text, self.bridge_account.as_deref(), &officer)
+                        let text =
+                            moderation::credit(&text, self.bridge_account.as_deref(), &officer);
+                        // The notice names the officer, so the bridge account's head would mislead.
+                        let player = player.filter(|player| {
+                            self.bridge_account.as_deref() != Some(player.as_str())
+                        });
+                        (text, player)
                     }
-                    None => text,
+                    None => (text, player),
                 };
                 self.post_now(
                     channel,

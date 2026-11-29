@@ -433,6 +433,18 @@ fn hypixels_refusals_come_back_to_the_officer() {
             "They already have that rank!",
         ),
         (
+            "captured: own rank, with the dashes glued on",
+            "setrank",
+            vec!["KRISTIAAAAAAAAAN", "Member"],
+            "You can only demote up to your own rank!----------------------------------------------------",
+        ),
+        (
+            "captured: accept a player in another guild",
+            "accept",
+            vec!["KRISTIAAAAAAAAAN"],
+            "Already in a guild!",
+        ),
+        (
             "captured: invite a member",
             "invite",
             vec!["KRISTIAAAAAAAAAN"],
@@ -449,7 +461,7 @@ fn hypixels_refusals_come_back_to_the_officer() {
             actions.first(),
             Some(&Action::EditResponse {
                 token: "t1".into(),
-                embed: answer(&title(command), refusal, RED),
+                embed: answer(&title(command), refusal.trim_end_matches('-'), RED),
             }),
             "{label}"
         );
@@ -530,7 +542,7 @@ fn setrank_runs_and_names_the_officer() {
 
 #[test]
 fn everyone_mutes_and_unmutes_the_whole_guild_chat() {
-    // From research of Hypixel's guild chat mute lines, not captured.
+    // Captured from Hypixel.
     let cases = [
         (
             "mute",
@@ -567,7 +579,10 @@ fn everyone_mutes_and_unmutes_the_whole_guild_chat() {
             actions.last(),
             Some(&embeds_to(
                 GUILD_CHANNEL,
-                vec![activity(notice, "KRISTIAAAAAAAAAN", color)]
+                vec![Embed {
+                    icon_url: None,
+                    ..activity(notice, "", color)
+                }]
             )),
             "{command}"
         );
