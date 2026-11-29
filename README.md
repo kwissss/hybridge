@@ -4,7 +4,7 @@ Hybridge relays chat between one Hypixel guild and one Discord server. It runs a
 
 ## Status
 
-Hybridge is in early development. It relays guild chat and officer chat in both directions, posts guild events, and has commands for members and operators. SkyBlock lookups and moderation commands are planned. The [spec](https://github.com/kwissss/hybridge/issues/1) lists all planned features.
+Hybridge is in early development. It relays guild chat and officer chat in both directions, posts guild activity, and has commands for members and operators. SkyBlock lookups and moderation commands are planned. The [spec](https://github.com/kwissss/hybridge/issues/1) lists all planned features.
 
 ## Features
 
@@ -16,9 +16,9 @@ Relay:
 - A Discord message that waits for the game gets ⏳. A message that Hypixel refuses gets ❌, and Hybridge does not send it again.
 - Everything Hybridge posts on Discord is an embed with a timestamp.
 
-Guild events:
+Guild activity:
 
-- Joins, leaves, kicks, promotions, demotions, mutes, and members who log in or out appear as compact embeds in the guild relay channel, or in `events.channel`. Set `events.enabled` to `false` to turn them off.
+- Joins, leaves, kicks, promotions, demotions, mutes, and members who log in or out appear as compact embeds in the guild relay channel, or in `guild_activity.channel`. Set `guild_activity.enabled` to `false` to turn them off.
 
 Commands:
 
@@ -107,8 +107,8 @@ Each configuration key comes from an environment variable, from the configuratio
 | `relay.officer_channel` | `HYBRIDGE__RELAY__OFFICER_CHANNEL` | none, so officer chat is not relayed |
 | `relay.link_encoder` | `HYBRIDGE__RELAY__LINK_ENCODER` | `pridge` |
 | `relay.blocked_words` | `HYBRIDGE__RELAY__BLOCKED_WORDS` | none |
-| `events.enabled` | `HYBRIDGE__EVENTS__ENABLED` | `true` |
-| `events.channel` | `HYBRIDGE__EVENTS__CHANNEL` | the guild relay channel |
+| `guild_activity.enabled` | `HYBRIDGE__GUILD_ACTIVITY__ENABLED` | `true` |
+| `guild_activity.channel` | `HYBRIDGE__GUILD_ACTIVITY__CHANNEL` | the guild relay channel |
 | `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!` |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |
 | `metrics.port` | `HYBRIDGE__METRICS__PORT` | `9090` |

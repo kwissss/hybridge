@@ -46,10 +46,10 @@ pub fn default_file() -> String {
 # whole words only.
 # blocked_words = []
 
-[events]
-# Post guild events, such as joins, kicks, and promotions, on Discord.
+[guild_activity]
+# Post guild activity, such as joins, kicks, and promotions, on Discord.
 # enabled = true
-# The ID of a Discord channel for guild events. Without it, they go to
+# The ID of a Discord channel for guild activity. Without it, they go to
 # the guild relay channel.
 # channel = 0
 
@@ -70,7 +70,7 @@ pub fn default_file() -> String {
 pub struct Config {
     pub discord: Discord,
     pub relay: Relay,
-    pub events: Events,
+    pub guild_activity: GuildActivity,
     pub commands: Commands,
     pub metrics: Metrics,
 }
@@ -89,18 +89,18 @@ impl Config {
             row("relay.officer_channel", &self.relay.officer_channel),
             row("relay.link_encoder", &self.relay.link_encoder),
             row("relay.blocked_words", &self.relay.blocked_words),
-            row("events.enabled", &self.events.enabled),
-            row("events.channel", &self.events.channel),
+            row("guild_activity.enabled", &self.guild_activity.enabled),
+            row("guild_activity.channel", &self.guild_activity.channel),
             row("commands.prefix", &self.commands.prefix),
             row("metrics.enabled", &self.metrics.enabled),
             row("metrics.port", &self.metrics.port),
         ]
     }
 
-    // Guild events go to the guild relay channel unless an events channel is set.
-    pub fn events_channel(&self) -> Option<NonZeroU64> {
-        self.events.enabled.value.then(|| {
-            self.events
+    // Guild activity goes to the guild relay channel unless it has its own channel.
+    pub fn guild_activity_channel(&self) -> Option<NonZeroU64> {
+        self.guild_activity.enabled.value.then(|| {
+            self.guild_activity
                 .channel
                 .value
                 .unwrap_or(self.relay.guild_channel.value)
@@ -109,7 +109,7 @@ impl Config {
 }
 
 #[derive(Debug)]
-pub struct Events {
+pub struct GuildActivity {
     pub enabled: Setting<bool>,
     pub channel: Setting<Option<NonZeroU64>>,
 }
@@ -600,9 +600,9 @@ pub fn resolve(
     let officer_channel = r.optional("relay", "officer_channel", None);
     let link_encoder = r.optional("relay", "link_encoder", LinkEncoder::Pridge);
     let blocked_words = r.optional("relay", "blocked_words", Vec::new());
-    let events = Events {
-        enabled: r.optional("events", "enabled", true),
-        channel: r.optional("events", "channel", None),
+    let guild_activity = GuildActivity {
+        enabled: r.optional("guild_activity", "enabled", true),
+        channel: r.optional("guild_activity", "channel", None),
     };
     let commands = Commands {
         prefix: r.optional("commands", "prefix", "!".to_string()),
@@ -633,7 +633,7 @@ pub fn resolve(
                 link_encoder,
                 blocked_words,
             },
-            events,
+            guild_activity,
             commands,
             metrics,
         }),
@@ -1018,30 +1018,30 @@ mod tests {
                 (r#"["bad", "worse"]"#, file_source("relay.blocked_words")),
             ),
             (
-                "guild events on by default",
+                "guild activity on by default",
                 &[TOKEN, CHANNEL],
                 None,
                 &[],
                 |c| {
                     (
-                        c.events.enabled.value.to_string(),
-                        c.events.enabled.source.clone(),
+                        c.guild_activity.enabled.value.to_string(),
+                        c.guild_activity.enabled.source.clone(),
                     )
                 },
                 ("true", Source::Default),
             ),
             (
-                "events channel from variable",
-                &[TOKEN, CHANNEL, ("HYBRIDGE__EVENTS__CHANNEL", "88")],
+                "guild activity channel from variable",
+                &[TOKEN, CHANNEL, ("HYBRIDGE__GUILD_ACTIVITY__CHANNEL", "88")],
                 None,
                 &[],
                 |c| {
                     (
-                        format!("{:?}", c.events.channel.value),
-                        c.events.channel.source.clone(),
+                        format!("{:?}", c.guild_activity.channel.value),
+                        c.guild_activity.channel.source.clone(),
                     )
                 },
-                ("Some(88)", env_source("HYBRIDGE__EVENTS__CHANNEL")),
+                ("Some(88)", env_source("HYBRIDGE__GUILD_ACTIVITY__CHANNEL")),
             ),
             (
                 "no operator roles by default",
@@ -1166,11 +1166,11 @@ mod tests {
         assert_eq!(value("relay.blocked_words"), "bad, worse");
         assert_eq!(value("discord.operator_roles"), "7, 8");
         assert_eq!(value("relay.link_encoder"), "none");
-        assert_eq!(value("events.enabled"), "true");
+        assert_eq!(value("guild_activity.enabled"), "true");
     }
 
     #[test]
-    fn events_channel() {
+    fn guild_activity_channel() {
         let cases = [
             (
                 "guild relay channel by default",
@@ -1179,7 +1179,7 @@ mod tests {
             ),
             (
                 "own channel",
-                &[TOKEN, CHANNEL, ("HYBRIDGE__EVENTS__CHANNEL", "88")][..],
+                &[TOKEN, CHANNEL, ("HYBRIDGE__GUILD_ACTIVITY__CHANNEL", "88")][..],
                 Some(88),
             ),
             (
@@ -1187,8 +1187,8 @@ mod tests {
                 &[
                     TOKEN,
                     CHANNEL,
-                    ("HYBRIDGE__EVENTS__CHANNEL", "88"),
-                    ("HYBRIDGE__EVENTS__ENABLED", "false"),
+                    ("HYBRIDGE__GUILD_ACTIVITY__CHANNEL", "88"),
+                    ("HYBRIDGE__GUILD_ACTIVITY__ENABLED", "false"),
                 ][..],
                 None,
             ),
@@ -1196,7 +1196,7 @@ mod tests {
         for (name, env, expected) in cases {
             let config = run(env, None, &[]).unwrap();
             assert_eq!(
-                config.events_channel(),
+                config.guild_activity_channel(),
                 expected.map(|id| NonZeroU64::new(id).unwrap()),
                 "{name}"
             );
@@ -1232,10 +1232,10 @@ mod tests {
         assert_eq!(config.relay.link_encoder.source, Source::Default);
         assert_eq!(config.relay.blocked_words.source, Source::Default);
         assert_eq!(config.discord.admin_channel.source, Source::Default);
-        assert_eq!(config.events.enabled.source, Source::Default);
-        assert_eq!(config.events.channel.source, Source::Default);
+        assert_eq!(config.guild_activity.enabled.source, Source::Default);
+        assert_eq!(config.guild_activity.channel.source, Source::Default);
         assert_eq!(config.commands.prefix.source, Source::Default);
-        assert!(default_file.contains("[events]"), "{default_file}");
+        assert!(default_file.contains("[guild_activity]"), "{default_file}");
         assert!(
             default_file.contains("# officer_roles = []"),
             "{default_file}"

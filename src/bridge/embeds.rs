@@ -40,7 +40,7 @@ pub fn notice(text: &str, color: u32) -> Embed {
     }
 }
 
-pub fn event_embed(text: &str, player: &str, color: u32) -> Embed {
+pub fn activity_embed(text: &str, player: &str, color: u32) -> Embed {
     Embed {
         author: Some(text.into()),
         icon_url: Some(head(player)),

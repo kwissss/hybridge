@@ -13,7 +13,8 @@ pub use commands::DEFINITIONS as COMMANDS;
 use commands::{Command, Level, OnlineList};
 pub use embeds::Embed;
 use embeds::{
-    BATCH_WINDOW, Batch, GREEN, RED, YELLOW, alert, chat_embed, event_embed, login_prompt, notice,
+    BATCH_WINDOW, Batch, GREEN, RED, YELLOW, activity_embed, alert, chat_embed, login_prompt,
+    notice,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -226,7 +227,7 @@ struct Outgoing {
 pub struct Settings {
     pub guild_channel: NonZeroU64,
     pub officer_channel: Option<NonZeroU64>,
-    pub events_channel: Option<NonZeroU64>,
+    pub activity_channel: Option<NonZeroU64>,
     pub link_encoder: LinkEncoder,
     pub blocked_words: Vec<String>,
     pub command_prefix: String,
@@ -341,13 +342,13 @@ impl Core {
                     }
                     actions
                 }
-                Some(ChatLine::GuildEvent { text, player, good }) => {
-                    let Some(channel) = self.settings.events_channel else {
+                Some(ChatLine::GuildActivity { text, player, good }) => {
+                    let Some(channel) = self.settings.activity_channel else {
                         return vec![];
                     };
                     self.post_now(
                         channel,
-                        event_embed(&text, &player, if good { GREEN } else { RED }),
+                        activity_embed(&text, &player, if good { GREEN } else { RED }),
                     )
                 }
                 Some(ChatLine::List(list_line)) => self.collect_online(list_line, now),
@@ -897,7 +898,7 @@ mod tests {
         Settings {
             guild_channel: GUILD_CHANNEL,
             officer_channel: Some(OFFICER_CHANNEL),
-            events_channel: Some(GUILD_CHANNEL),
+            activity_channel: Some(GUILD_CHANNEL),
             link_encoder: LinkEncoder::Pridge,
             blocked_words: Vec::new(),
             command_prefix: "!".into(),
@@ -1157,7 +1158,7 @@ mod tests {
         }
     }
 
-    fn event(text: &str, player: &str, color: u32) -> Embed {
+    fn activity(text: &str, player: &str, color: u32) -> Embed {
         Embed {
             author: Some(text.into()),
             icon_url: Some(format!("https://mc-heads.net/avatar/{player}")),
@@ -1167,24 +1168,24 @@ mod tests {
     }
 
     #[test]
-    fn guild_events_become_compact_embeds() {
+    fn guild_activity_becomes_compact_embeds() {
         let cases = [
             (
                 "Guild > Steve joined.",
-                event("Steve joined.", "Steve", GREEN),
+                activity("Steve joined.", "Steve", GREEN),
             ),
-            ("Guild > Steve left.", event("Steve left.", "Steve", RED)),
+            ("Guild > Steve left.", activity("Steve left.", "Steve", RED)),
             (
                 "[VIP] Steve joined the guild!",
-                event("[VIP] Steve joined the guild!", "Steve", GREEN),
+                activity("[VIP] Steve joined the guild!", "Steve", GREEN),
             ),
             (
                 "[MVP+] Alex left the guild!",
-                event("[MVP+] Alex left the guild!", "Alex", RED),
+                activity("[MVP+] Alex left the guild!", "Alex", RED),
             ),
             (
                 "[VIP] Steve was kicked from the guild by [MVP++] Boss!",
-                event(
+                activity(
                     "[VIP] Steve was kicked from the guild by [MVP++] Boss!",
                     "Steve",
                     RED,
@@ -1192,7 +1193,7 @@ mod tests {
             ),
             (
                 "[VIP] Steve was promoted from Member to Officer",
-                event(
+                activity(
                     "[VIP] Steve was promoted from Member to Officer",
                     "Steve",
                     GREEN,
@@ -1200,7 +1201,7 @@ mod tests {
             ),
             (
                 "[VIP] Steve was demoted from Officer to Member",
-                event(
+                activity(
                     "[VIP] Steve was demoted from Officer to Member",
                     "Steve",
                     RED,
@@ -1208,19 +1209,19 @@ mod tests {
             ),
             (
                 "[MVP++] Boss has muted [VIP] Steve for 1h",
-                event("[MVP++] Boss has muted [VIP] Steve for 1h", "Steve", RED),
+                activity("[MVP++] Boss has muted [VIP] Steve for 1h", "Steve", RED),
             ),
             (
                 "[MVP++] Boss has unmuted [VIP] Steve",
-                event("[MVP++] Boss has unmuted [VIP] Steve", "Steve", GREEN),
+                activity("[MVP++] Boss has unmuted [VIP] Steve", "Steve", GREEN),
             ),
             (
                 "[MVP++] Boss has muted the guild chat for 30m",
-                event("[MVP++] Boss has muted the guild chat for 30m", "Boss", RED),
+                activity("[MVP++] Boss has muted the guild chat for 30m", "Boss", RED),
             ),
             (
                 "[MVP++] Boss has unmuted the guild chat!",
-                event("[MVP++] Boss has unmuted the guild chat!", "Boss", GREEN),
+                activity("[MVP++] Boss has unmuted the guild chat!", "Boss", GREEN),
             ),
         ];
         for (text, expected) in cases {
@@ -1234,21 +1235,21 @@ mod tests {
     }
 
     #[test]
-    fn guild_events_follow_the_settings() {
-        let events = NonZeroU64::new(77).unwrap();
+    fn guild_activity_follows_the_settings() {
+        let activity_channel = NonZeroU64::new(77).unwrap();
         let mut core = Core::new(Settings {
-            events_channel: Some(events),
+            activity_channel: Some(activity_channel),
             ..settings()
         });
         assert_eq!(
             core.handle(line("Guild > Steve joined."), Instant::now()),
             [embeds_to(
-                events,
-                vec![event("Steve joined.", "Steve", GREEN)]
+                activity_channel,
+                vec![activity("Steve joined.", "Steve", GREEN)]
             )]
         );
         let mut core = Core::new(Settings {
-            events_channel: None,
+            activity_channel: None,
             ..settings()
         });
         assert_eq!(
@@ -1258,7 +1259,7 @@ mod tests {
     }
 
     #[test]
-    fn guild_events_come_after_waiting_lines() {
+    fn guild_activity_comes_after_waiting_lines() {
         let mut core = Core::new(settings());
         let now = Instant::now();
         core.handle(line("Guild > [VIP] Steve: bye all"), now);
@@ -1269,7 +1270,7 @@ mod tests {
                     GUILD_CHANNEL,
                     vec![embed(Some("VIP"), "Steve", GRAY, &["bye all"])]
                 ),
-                embeds_to(GUILD_CHANNEL, vec![event("Steve left.", "Steve", RED)]),
+                embeds_to(GUILD_CHANNEL, vec![activity("Steve left.", "Steve", RED)]),
             ]
         );
     }
@@ -2031,7 +2032,7 @@ mod tests {
                 "Alice: hi",
             ),
             (
-                "reply to a guild event of the bridge",
+                "reply to guild activity of the bridge",
                 bridge_post(vec![PostedEmbed {
                     author: "Steve joined.".into(),
                     icon_url: Some("https://mc-heads.net/avatar/Steve".into()),

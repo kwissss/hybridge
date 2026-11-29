@@ -36,9 +36,9 @@ _Avoid_: Bot account, alt
 A Discord channel that is paired with exactly one in-game chat: one for guild chat, one for officer chat.
 _Avoid_: Bridge channel, mirror channel
 
-**Guild event**:
+**Guild activity**:
 A change in the guild that Hypixel announces in chat, such as a member who joins, leaves, logs in, logs out, is kicked, promoted, demoted, or muted.
-_Avoid_: Guild log, notification
+_Avoid_: Guild event (events are SkyBlock events, such as the Spooky Festival), guild log, notification
 
 **Officer**:
 A guild member whose guild rank gives access to officer chat.

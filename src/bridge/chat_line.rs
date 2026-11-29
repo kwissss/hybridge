@@ -59,7 +59,7 @@ pub enum ChatLine {
         message: String,
     },
     Rejected(Rejection),
-    GuildEvent {
+    GuildActivity {
         text: String,
         player: String,
         good: bool,
@@ -101,7 +101,7 @@ enum Subject {
 }
 
 // Guild chat mutes come before player mutes, because both contain "has muted".
-const EVENTS: [(&str, bool, Subject); 9] = [
+const ACTIVITY: [(&str, bool, Subject); 9] = [
     (" joined the guild!", true, Subject::First),
     (" left the guild!", false, Subject::First),
     (" was kicked from the guild by ", false, Subject::First),
@@ -114,12 +114,12 @@ const EVENTS: [(&str, bool, Subject); 9] = [
 ];
 
 // Hypixel writes player names without colons, so a line with one is chat.
-fn parse_event(line: &str) -> Option<ChatLine> {
+fn parse_activity(line: &str) -> Option<ChatLine> {
     if line.contains(':') {
         return None;
     }
     let event = |text: &str, player: &str, good| {
-        Some(ChatLine::GuildEvent {
+        Some(ChatLine::GuildActivity {
             text: text.into(),
             player: player.into(),
             good,
@@ -131,7 +131,7 @@ fn parse_event(line: &str) -> Option<ChatLine> {
         }
         return event(rest, rest.strip_suffix(" left.")?, false);
     }
-    let (marker, good, subject) = EVENTS.iter().find(|(marker, ..)| line.contains(marker))?;
+    let (marker, good, subject) = ACTIVITY.iter().find(|(marker, ..)| line.contains(marker))?;
     let named = match subject {
         Subject::First => line,
         Subject::AfterMarker => &line[line.find(marker)? + marker.len()..],
@@ -150,8 +150,8 @@ pub fn parse(line: &str) -> Option<ChatLine> {
     if let Some(&(_, rejection)) = rejection {
         return Some(ChatLine::Rejected(rejection));
     }
-    if let Some(event) = parse_event(line) {
-        return Some(event);
+    if let Some(activity) = parse_activity(line) {
+        return Some(activity);
     }
     // A player's chat line can contain anything, so it goes before the list lines.
     parse_message(line).or_else(|| parse_list(line).map(ChatLine::List))

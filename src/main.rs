@@ -77,7 +77,7 @@ async fn main() -> ExitCode {
     let core = Core::new(Settings {
         guild_channel: config.relay.guild_channel.value,
         officer_channel: config.relay.officer_channel.value,
-        events_channel: config.events_channel(),
+        activity_channel: config.guild_activity_channel(),
         link_encoder: config.relay.link_encoder.value,
         blocked_words: config.relay.blocked_words.value.clone(),
         command_prefix: config.commands.prefix.value.clone(),
