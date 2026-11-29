@@ -64,7 +64,13 @@ pub fn render(
         }
     }
     let room = line_room(chat);
-    let mut parts = split(format!("{speaker}: {text}").trim_end(), room);
+    // Without room for its placeholder, a link would vanish without a trace.
+    let reserve: usize = links
+        .iter()
+        .map(|link| 1 + links::placeholder(link).len())
+        .sum::<usize>()
+        .min(room / 2);
+    let mut parts = split(format!("{speaker}: {text}").trim_end(), room, reserve);
     let last = parts.last_mut().expect("split returns at least one part");
     for link in &links {
         let token = links::encode(link, encoder);
@@ -155,17 +161,20 @@ pub fn line_room(chat: Chat) -> usize {
 // Pridge joins a part that ends with the marker to the next part, and it shows
 // the joined message at a part that starts with the marker but does not end with
 // it. Pridge trims each part, so a space next to a marker survives.
-fn split(line: &str, room: usize) -> Vec<String> {
+// The last part leaves `reserve` bytes free for the placeholders of the links.
+fn split(line: &str, room: usize, reserve: usize) -> Vec<String> {
     let mut parts = Vec::new();
     let mut rest = line;
     let mut lead = "";
     loop {
         let room = room - lead.len();
-        if rest.len() <= room {
+        if rest.len() <= room - reserve {
             parts.push(format!("{lead}{rest}"));
             return parts;
         }
-        let window_end = rest.floor_char_boundary(room - SPLIT_MARKER.len());
+        // A rest that fits a line but not the reserve still leaves text for the last part.
+        let longest = (room - SPLIT_MARKER.len()).min(rest.len() - 1);
+        let window_end = rest.floor_char_boundary(longest);
         let window = &rest[..window_end];
         let cut = window
             .rfind(' ')

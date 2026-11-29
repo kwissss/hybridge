@@ -21,6 +21,8 @@ pub struct Embed {
     pub icon_url: Option<String>,
     pub color: u32,
     pub description: String,
+    // Name and value of each field, shown side by side.
+    pub fields: Vec<(String, String)>,
 }
 
 impl Embed {
@@ -37,6 +39,7 @@ pub fn notice(text: &str, color: u32) -> Embed {
         icon_url: None,
         color,
         description: String::new(),
+        fields: Vec::new(),
     }
 }
 
@@ -46,6 +49,7 @@ pub fn activity_embed(text: &str, player: &str, color: u32) -> Embed {
         icon_url: Some(head(player)),
         color,
         description: String::new(),
+        fields: Vec::new(),
     }
 }
 
@@ -59,6 +63,7 @@ pub fn login_prompt(link: &str) -> Embed {
         icon_url: None,
         color: YELLOW,
         description: format!("Log in the bridge account here: {link}"),
+        fields: Vec::new(),
     }
 }
 
@@ -68,6 +73,7 @@ pub fn alert(text: String, color: u32) -> Embed {
         icon_url: None,
         color,
         description: text,
+        fields: Vec::new(),
     }
 }
 
@@ -81,6 +87,7 @@ pub fn chat_embed(rank: Option<(&str, Option<u32>)>, name: &str, message: String
         icon_url: Some(head(name)),
         color: color.unwrap_or(NO_RANK_COLOR),
         description: message,
+        fields: Vec::new(),
     }
 }
 

@@ -12,7 +12,7 @@ use twilight_http::request::channel::reaction::RequestReactionType;
 use twilight_model::application::command::{Command, CommandType};
 use twilight_model::application::interaction::{InteractionData, InteractionType};
 use twilight_model::channel::Message;
-use twilight_model::channel::message::embed::EmbedAuthor;
+use twilight_model::channel::message::embed::{EmbedAuthor, EmbedField};
 use twilight_model::channel::message::{
     AllowedMentions, Embed as DiscordEmbed, MessageFlags, MessageType,
 };
@@ -388,7 +388,15 @@ fn discord_embed(embed: &Embed) -> DiscordEmbed {
         }),
         color: Some(embed.color),
         description: Some(embed.description.clone()).filter(|text| !text.is_empty()),
-        fields: Vec::new(),
+        fields: embed
+            .fields
+            .iter()
+            .map(|(name, value)| EmbedField {
+                inline: true,
+                name: name.clone(),
+                value: value.clone(),
+            })
+            .collect(),
         flags: None,
         footer: None,
         image: None,

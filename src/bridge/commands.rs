@@ -109,6 +109,7 @@ pub fn status_embed(minecraft: bool, discord: bool) -> Embed {
         icon_url: None,
         color: if minecraft && discord { GREEN } else { RED },
         description: format!("Hypixel: {}\nDiscord: {}", state(minecraft), state(discord)),
+        fields: Vec::new(),
     }
 }
 
@@ -153,6 +154,7 @@ pub fn online_embed(list: &OnlineList) -> Embed {
         icon_url: None,
         color: GREEN,
         description: groups.join("\n"),
+        fields: Vec::new(),
     }
 }
 
@@ -168,20 +170,35 @@ pub fn operator_status_embed(uptime: Duration, queued: usize) -> Embed {
             seconds / 60 % 60,
             seconds % 60
         ),
+        fields: Vec::new(),
     }
 }
 
+// Discord allows at most this many characters in a field value.
+const FIELD_VALUE_LIMIT: usize = 1024;
+
 pub fn settings_embed(rows: &[(String, String, String)]) -> Embed {
-    let lines: Vec<String> = rows
+    let fields = rows
         .iter()
-        // Code spans keep Markdown from eating the underscores in variable names.
-        .map(|(key, value, source)| format!("`{key}`: `{value}` (`{source}`)"))
+        .map(|(key, value, source)| {
+            // Code spans keep Markdown from eating the underscores in variable names.
+            let mut field = format!("`{value}`\n`{source}`");
+            if field.chars().count() > FIELD_VALUE_LIMIT {
+                field = field
+                    .chars()
+                    .take(FIELD_VALUE_LIMIT - 2)
+                    .collect::<String>()
+                    + "…`";
+            }
+            (key.clone(), field)
+        })
         .collect();
     Embed {
         author: Some(SETTINGS.title.into()),
         icon_url: None,
         color: GREEN,
-        description: lines.join("\n"),
+        description: String::new(),
+        fields,
     }
 }
 
@@ -197,6 +214,7 @@ pub fn reconnect_embed(connected: bool) -> Embed {
             "The bridge is already reconnecting to Hypixel."
         }
         .into(),
+        fields: Vec::new(),
     }
 }
 
@@ -206,5 +224,6 @@ pub fn failure_embed(title: &str, text: &str) -> Embed {
         icon_url: None,
         color: RED,
         description: text.into(),
+        fields: Vec::new(),
     }
 }

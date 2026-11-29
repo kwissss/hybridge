@@ -8,7 +8,7 @@ use std::io::{self, Write};
 use std::num::NonZeroU64;
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use axum::Router;
@@ -95,9 +95,11 @@ async fn main() -> ExitCode {
             .expect("building the Minecraft runtime")
             .block_on(minecraft::run(events, to_minecraft_rx));
     });
-    let account_muted = Gauge::default();
-    let account_in_guild = Gauge::default();
-    account_in_guild.set(1);
+    // NaN means unknown until Hypixel shows how the bridge account stands.
+    let account_muted = AccountGauge::default();
+    let account_in_guild = AccountGauge::default();
+    account_muted.set(f64::NAN);
+    account_in_guild.set(f64::NAN);
     let mut registry = Registry::default();
     registry.register(
         "hybridge_build",
@@ -193,13 +195,15 @@ fn log_config(config: &Config) {
     }
 }
 
+type AccountGauge = Gauge<f64, AtomicU64>;
+
 struct Effects {
     to_minecraft: mpsc::UnboundedSender<ToMinecraft>,
     poster: Poster,
     readiness: Arc<AtomicBool>,
     admin_channel: Option<NonZeroU64>,
-    account_muted: Gauge,
-    account_in_guild: Gauge,
+    account_muted: AccountGauge,
+    account_in_guild: AccountGauge,
 }
 
 impl Effects {
@@ -233,9 +237,9 @@ impl Effects {
             }
             Action::SetAccountState(state) => {
                 self.account_muted
-                    .set(i64::from(state == AccountState::Muted));
+                    .set(f64::from(u8::from(state == AccountState::Muted)));
                 self.account_in_guild
-                    .set(i64::from(state != AccountState::OutsideGuild));
+                    .set(f64::from(u8::from(state != AccountState::OutsideGuild)));
             }
             Action::Respond {
                 interaction,

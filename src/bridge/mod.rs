@@ -249,7 +249,8 @@ pub struct Core {
     just_queued: Option<MessageRef>,
     waiting: HashSet<MessageRef>,
     in_flight: Option<MessageRef>,
-    account_state: AccountState,
+    // None until Hypixel shows how the bridge account stands.
+    account_state: Option<AccountState>,
     batches: Vec<Batch>,
     cooldowns: HashMap<(Caller, Command), Instant>,
     online_request: Option<OnlineRequest>,
@@ -272,7 +273,7 @@ impl Core {
             just_queued: None,
             waiting: HashSet::new(),
             in_flight: None,
-            account_state: AccountState::Speaking,
+            account_state: None,
             batches: Vec::new(),
             cooldowns: HashMap::new(),
             online_request: None,
@@ -366,7 +367,10 @@ impl Core {
                     let mut actions = self.relay_line(chat, rank, &name, message, &colors, now);
                     // A muted account cannot answer, and Discord must not show a reply the game never saw.
                     if let Some(definition) = command
-                        && self.account_state == AccountState::Speaking
+                        && !matches!(
+                            self.account_state,
+                            Some(AccountState::Muted | AccountState::OutsideGuild)
+                        )
                     {
                         actions.extend(self.run_command(
                             definition,
@@ -788,10 +792,14 @@ impl Core {
     }
 
     fn set_account_state(&mut self, state: AccountState, reply: &str) -> Vec<Action> {
-        if state == self.account_state {
+        let before = self.account_state.replace(state);
+        if before == Some(state) {
             return vec![];
         }
-        self.account_state = state;
+        // The first known state only sets the gauges; nothing changed for operators.
+        if before.is_none() && state == AccountState::Speaking {
+            return vec![Action::SetAccountState(state)];
+        }
         let alert = match state {
             AccountState::Speaking => alert("The bridge account can speak again.".into(), GREEN),
             AccountState::Muted => alert(
@@ -930,6 +938,7 @@ mod tests {
                 icon_url: None,
                 color,
                 description: String::new(),
+                fields: Vec::new(),
             }],
         }
     }
@@ -940,6 +949,7 @@ mod tests {
             icon_url: None,
             color,
             description: text.into(),
+            fields: Vec::new(),
         })
     }
 
@@ -961,6 +971,7 @@ mod tests {
             icon_url: Some(format!("https://mc-heads.net/avatar/{name}")),
             color,
             description: lines.join("\n"),
+            fields: Vec::new(),
         }
     }
 
@@ -1164,6 +1175,7 @@ mod tests {
             icon_url: Some(format!("https://mc-heads.net/avatar/{player}")),
             color,
             description: String::new(),
+            fields: Vec::new(),
         }
     }
 
@@ -1349,11 +1361,16 @@ mod tests {
             ),
             [reply(
                 "t1",
-                answer(
-                    "Settings",
-                    "`discord.token`: `[hidden]` (`HYBRIDGE__DISCORD__TOKEN`)\n`metrics.port`: `9090` (`default`)",
-                    GREEN
-                ),
+                Embed {
+                    fields: vec![
+                        (
+                            "discord.token".into(),
+                            "`[hidden]`\n`HYBRIDGE__DISCORD__TOKEN`".into()
+                        ),
+                        ("metrics.port".into(), "`9090`\n`default`".into()),
+                    ],
+                    ..answer("Settings", "", GREEN)
+                },
                 true
             )]
         );
@@ -1488,6 +1505,7 @@ mod tests {
             icon_url: None,
             color,
             description: description.into(),
+            fields: Vec::new(),
         }
     }
 
@@ -2132,6 +2150,27 @@ mod tests {
     }
 
     #[test]
+    fn a_link_keeps_its_placeholder_on_a_full_line() {
+        let (mut core, now) = connected_core_with(Settings {
+            link_encoder: LinkEncoder::Placeholder,
+            ..settings()
+        });
+        let text = "d".repeat(246);
+        let content = format!("{text} https://example.com");
+        let mut sent = sends(core.handle(discord("Alice", &content), now));
+        sent.extend(sends(
+            core.handle(Event::Tick, now + Duration::from_secs(1)),
+        ));
+        assert_eq!(
+            sent,
+            [
+                gc(&format!("Alice: {}➩", "d".repeat(243))),
+                gc("➩ddd [link]"),
+            ]
+        );
+    }
+
+    #[test]
     fn a_message_that_fills_one_line_stays_whole() {
         let (mut core, now) = connected_core();
         let text = "d".repeat(246);
@@ -2446,7 +2485,7 @@ mod tests {
             (Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), vec![]),
             (
                 line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hello"),
-                vec![],
+                vec![Action::SetAccountState(AccountState::Speaking)],
             ),
             (
                 line("Officer > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hello"),
@@ -2628,7 +2667,7 @@ mod tests {
             (
                 line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: one"),
                 1,
-                vec![],
+                vec![Action::SetAccountState(AccountState::Speaking)],
             ),
             (line(repeat), 1, vec![]),
             (discord_with_id(2, "two"), 2, vec![gc("Alice: two")]),
@@ -2792,6 +2831,20 @@ mod tests {
     }
 
     #[test]
+    fn the_first_delivered_message_sets_the_state_quietly() {
+        let (mut core, now) = ready_core();
+        core.handle(discord("Alice", "hi"), now);
+        assert_eq!(
+            core.handle(line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hi"), now),
+            [Action::SetAccountState(AccountState::Speaking)]
+        );
+        assert_eq!(
+            core.handle(line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hi"), now),
+            []
+        );
+    }
+
+    #[test]
     fn a_bridge_account_outside_the_guild_raises_an_alert() {
         let (mut core, now) = connected_core();
         core.handle(discord("Alice", "hi"), now);
@@ -2926,6 +2979,7 @@ mod tests {
                 description:
                     "Log in the bridge account here: https://www.microsoft.com/link?otc=ABCD1234"
                         .into(),
+                fields: Vec::new(),
             })]
         );
     }
