@@ -256,7 +256,7 @@ fn a_message_that_fills_one_line_stays_whole() {
 }
 
 #[test]
-fn officer_relay_channel_goes_to_officer_chat() {
+fn officer_bridge_channel_goes_to_officer_chat() {
     let (mut core, now) = connected_core();
     let message = Event::DiscordMessage(Box::new(DiscordMessage {
         channel: OFFICER_CHANNEL,

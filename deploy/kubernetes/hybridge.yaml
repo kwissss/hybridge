@@ -5,7 +5,7 @@ metadata:
 data:
   # Run the image with the arguments "config init" for the commented default file.
   config.toml: |
-    [relay]
+    [discord]
     guild_channel = 123456789012345678
 ---
 apiVersion: v1

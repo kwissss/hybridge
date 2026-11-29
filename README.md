@@ -12,14 +12,14 @@ Hybridge is in early development. More SkyBlock lookups and moderation commands 
 
 Relay:
 
-- Guild chat and officer chat go both ways, each with its own relay channel on Discord. The officer relay needs a bridge account with a guild rank that can use officer chat.
+- Guild chat and officer chat go both ways, each with its own bridge channel on Discord. The officer relay needs a bridge account with a guild rank that can use officer chat.
 - In-game lines appear on Discord as embeds with the player's rank, rank color, and skin head.
 - Discord messages appear in the game as `<author>: <message>`. Mentions, emoji, stickers, and replies become readable text, and long messages split into parts that the [Pridge](https://modrinth.com/mod/pridge) mod joins again.
 - A Discord message that waits for the game gets ⏳. A message that Hypixel refuses gets ❌, and Hybridge does not send it again.
 
 Guild activity:
 
-- Joins, leaves, kicks, promotions, demotions, mutes, and members who log in or out appear as compact embeds in the guild relay channel, or in `guild_activity.channel`. Set `guild_activity.enabled` to `false` to turn them off.
+- Joins, leaves, kicks, promotions, demotions, mutes, and members who log in or out appear as compact embeds in the guild bridge channel, or in `guild_activity.channel`. Set `guild_activity.enabled` to `false` to turn them off.
 
 Commands:
 
@@ -55,7 +55,7 @@ To log in, Hybridge shows a Microsoft code and a web address in the container lo
 2. On the Bot page, copy the bot token.
 3. On the Bot page, under "Privileged Gateway Intents", turn on the Message Content intent. Hybridge needs it to relay Discord messages into the game.
 4. Invite the bot to your Discord server with the OAuth2 scope `bot`. This scope also includes slash commands.
-5. In each relay channel, give the bot the permissions to view the channel, send messages, read the message history, and add reactions. In the admin channel, it needs to view the channel and send messages.
+5. In each bridge channel, give the bot the permissions to view the channel, send messages, read the message history, and add reactions. In the admin channel, it needs to view the channel and send messages.
 
 ### Hypixel API key
 
@@ -71,7 +71,7 @@ The [Hypixel API policy](https://developer.hypixel.net/policies) requires its ow
 
 1. Copy [`deploy/compose.yaml`](deploy/compose.yaml) into an empty directory.
 2. In that directory, write the bot token into a file named `discord-token`.
-3. In `compose.yaml`, set `HYBRIDGE__RELAY__GUILD_CHANNEL` to the ID of your guild relay channel.
+3. In `compose.yaml`, set `HYBRIDGE__DISCORD__GUILD_CHANNEL` to the ID of your guild bridge channel.
 4. Run `chmod 400 discord-token`, then `sudo chown 65532:65532 discord-token`.
 5. Run `docker compose up -d`.
 
@@ -85,7 +85,7 @@ The example has a read-only root filesystem and drops all Linux capabilities. Hy
 
 1. Write the bot token into a file named `discord-token`.
 2. Create the secret: `kubectl create secret generic hybridge --from-file=discord-token=./discord-token`.
-3. In the ConfigMap of `deploy/kubernetes/hybridge.yaml`, set `guild_channel` to the ID of your guild relay channel.
+3. In the ConfigMap of `deploy/kubernetes/hybridge.yaml`, set `guild_channel` to the ID of your guild bridge channel.
 4. Apply the example: `kubectl apply -f deploy/kubernetes/hybridge.yaml`.
 
 The example runs one replica with the `Recreate` strategy, because two instances for one guild must never run at the same time. It runs under UID 10001 to show that any non-root UID works. It has a read-only root filesystem. The ConfigMap holds the configuration file, and a PersistentVolumeClaim holds `/data`.
@@ -100,12 +100,12 @@ Each configuration key comes from an environment variable, from the configuratio
 | `discord.admin_channel` | `HYBRIDGE__DISCORD__ADMIN_CHANNEL` | none, so alerts go to the log only |
 | `discord.officer_roles` | `HYBRIDGE__DISCORD__OFFICER_ROLES` | none |
 | `discord.operator_roles` | `HYBRIDGE__DISCORD__OPERATOR_ROLES` | none |
-| `relay.guild_channel` | `HYBRIDGE__RELAY__GUILD_CHANNEL` | required |
-| `relay.officer_channel` | `HYBRIDGE__RELAY__OFFICER_CHANNEL` | none, so officer chat is not relayed |
+| `discord.guild_channel` | `HYBRIDGE__DISCORD__GUILD_CHANNEL` | required |
+| `discord.officer_channel` | `HYBRIDGE__DISCORD__OFFICER_CHANNEL` | none, so officer chat is not relayed |
 | `relay.link_encoder` | `HYBRIDGE__RELAY__LINK_ENCODER` | `pridge` |
 | `relay.blocked_words` | `HYBRIDGE__RELAY__BLOCKED_WORDS` | none |
 | `guild_activity.enabled` | `HYBRIDGE__GUILD_ACTIVITY__ENABLED` | `true` |
-| `guild_activity.channel` | `HYBRIDGE__GUILD_ACTIVITY__CHANNEL` | the guild relay channel |
+| `guild_activity.channel` | `HYBRIDGE__GUILD_ACTIVITY__CHANNEL` | the guild bridge channel |
 | `hypixel.api_key` | `HYBRIDGE__HYPIXEL__API_KEY` | none, so lookups reply that they are not configured |
 | `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!` |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |
@@ -124,7 +124,7 @@ Each configuration key comes from an environment variable, from the configuratio
 - Health: port 8080 serves `/health`, `/healthz/liveness`, and `/healthz/readiness`. Hybridge is ready only while both the Minecraft and the Discord connection are up.
 - Metrics: port 9090 serves Prometheus metrics at `/metrics`. `hybridge_bridge_account_muted` is 1 and `hybridge_bridge_account_in_guild` is 0 while Hypixel refuses messages for that reason. Both are NaN until the first login.
 - Shutdown: on SIGTERM, Hybridge posts the in-game lines that still wait for Discord and the offline notice. Discord messages that are still in the send queue get ❌.
-- Admin channel: connects, disconnects, kick reasons, login errors, stops, and the Microsoft login prompt go to the log and to `discord.admin_channel`. The login prompt never goes to a relay channel.
+- Admin channel: connects, disconnects, kick reasons, login errors, stops, and the Microsoft login prompt go to the log and to `discord.admin_channel`. The login prompt never goes to a bridge channel.
 - Reconnects: after a kick, a lost connection, or a failed login, Hybridge waits 5 seconds, then twice as long after each further failure, up to 5 minutes.
 
 ## Releases

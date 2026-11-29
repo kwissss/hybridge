@@ -23,6 +23,11 @@ pub fn default_file() -> String {
 [discord]
 # The Discord bot token. Required.
 # token = ""
+# The ID of the Discord channel for guild chat. Required.
+# guild_channel = 0
+# The ID of the Discord channel for officer chat. Without it, officer
+# chat is not relayed.
+# officer_channel = 0
 # The ID of the Discord channel for alerts to operators, such as a muted
 # bridge account. Without it, alerts go to the log only.
 # admin_channel = 0
@@ -33,11 +38,6 @@ pub fn default_file() -> String {
 # operator_roles = []
 
 [relay]
-# The ID of the Discord channel for guild chat. Required.
-# guild_channel = 0
-# The ID of the Discord channel for officer chat. Without it, officer
-# chat is not relayed.
-# officer_channel = 0
 # How links from Discord appear in the game: "pridge" for tokens that the
 # Pridge mod turns into clickable links, or "none" for [link] and [image].
 # link_encoder = "pridge"
@@ -50,7 +50,7 @@ pub fn default_file() -> String {
 # Post guild activity, such as joins, kicks, and promotions, on Discord.
 # enabled = true
 # The ID of a Discord channel for guild activity. Without it, they go to
-# the guild relay channel.
+# the guild bridge channel.
 # channel = 0
 
 [hypixel]
@@ -91,8 +91,8 @@ impl Config {
             row("discord.admin_channel", &self.discord.admin_channel),
             row("discord.officer_roles", &self.discord.officer_roles),
             row("discord.operator_roles", &self.discord.operator_roles),
-            row("relay.guild_channel", &self.relay.guild_channel),
-            row("relay.officer_channel", &self.relay.officer_channel),
+            row("discord.guild_channel", &self.discord.guild_channel),
+            row("discord.officer_channel", &self.discord.officer_channel),
             row("relay.link_encoder", &self.relay.link_encoder),
             row("relay.blocked_words", &self.relay.blocked_words),
             row("guild_activity.enabled", &self.guild_activity.enabled),
@@ -104,13 +104,13 @@ impl Config {
         ]
     }
 
-    // Guild activity goes to the guild relay channel unless it has its own channel.
+    // Guild activity goes to the guild bridge channel unless it has its own channel.
     pub fn guild_activity_channel(&self) -> Option<NonZeroU64> {
         self.guild_activity.enabled.value.then(|| {
             self.guild_activity
                 .channel
                 .value
-                .unwrap_or(self.relay.guild_channel.value)
+                .unwrap_or(self.discord.guild_channel.value)
         })
     }
 }
@@ -134,6 +134,8 @@ pub struct Commands {
 #[derive(Debug)]
 pub struct Discord {
     pub token: Setting<Secret>,
+    pub guild_channel: Setting<NonZeroU64>,
+    pub officer_channel: Setting<Option<NonZeroU64>>,
     pub admin_channel: Setting<Option<NonZeroU64>>,
     pub officer_roles: Setting<Vec<NonZeroU64>>,
     pub operator_roles: Setting<Vec<NonZeroU64>>,
@@ -141,8 +143,6 @@ pub struct Discord {
 
 #[derive(Debug)]
 pub struct Relay {
-    pub guild_channel: Setting<NonZeroU64>,
-    pub officer_channel: Setting<Option<NonZeroU64>>,
     pub link_encoder: Setting<LinkEncoder>,
     pub blocked_words: Setting<Vec<String>>,
 }
@@ -605,11 +605,11 @@ pub fn resolve(
         errors,
     };
     let token = r.required("discord", "token");
+    let guild_channel = r.required("discord", "guild_channel");
+    let officer_channel = r.optional("discord", "officer_channel", None);
     let admin_channel = r.optional("discord", "admin_channel", None);
     let officer_roles = r.optional("discord", "officer_roles", Vec::new());
     let operator_roles = r.optional("discord", "operator_roles", Vec::new());
-    let guild_channel = r.required("relay", "guild_channel");
-    let officer_channel = r.optional("relay", "officer_channel", None);
     let link_encoder = r.optional("relay", "link_encoder", LinkEncoder::Pridge);
     let blocked_words = r.optional("relay", "blocked_words", Vec::new());
     let guild_activity = GuildActivity {
@@ -638,13 +638,13 @@ pub fn resolve(
         (Some(token), Some(guild_channel)) if r.errors.is_empty() => Ok(Config {
             discord: Discord {
                 token,
+                guild_channel,
+                officer_channel,
                 admin_channel,
                 officer_roles,
                 operator_roles,
             },
             relay: Relay {
-                guild_channel,
-                officer_channel,
                 link_encoder,
                 blocked_words,
             },

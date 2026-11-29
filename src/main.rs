@@ -83,8 +83,8 @@ async fn main() -> ExitCode {
         .as_ref()
         .map(|key| key.expose().to_string());
     let core = Core::new(Settings {
-        guild_channel: config.relay.guild_channel.value,
-        officer_channel: config.relay.officer_channel.value,
+        guild_channel: config.discord.guild_channel.value,
+        officer_channel: config.discord.officer_channel.value,
         activity_channel: config.guild_activity_channel(),
         link_encoder: config.relay.link_encoder.value,
         blocked_words: config.relay.blocked_words.value.clone(),

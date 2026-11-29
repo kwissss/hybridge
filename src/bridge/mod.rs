@@ -503,7 +503,7 @@ impl Core {
             Event::DiscordMessage(message) => {
                 let chat = [Chat::Guild, Chat::Officer]
                     .into_iter()
-                    .find(|&chat| self.relay_channel(chat) == Some(message.channel));
+                    .find(|&chat| self.bridge_channel(chat) == Some(message.channel));
                 match chat {
                     Some(chat) if !message.author.bot => {
                         let origin = MessageRef {
@@ -564,7 +564,7 @@ impl Core {
         colors: &[(usize, u32)],
         now: Instant,
     ) -> Vec<Action> {
-        let Some(channel) = self.relay_channel(chat) else {
+        let Some(channel) = self.bridge_channel(chat) else {
             return vec![];
         };
         let rank = rank.as_ref().map(|(rank, offset)| {
@@ -769,7 +769,7 @@ impl Core {
             origin: None,
             last_part: true,
         });
-        let Some(channel) = self.relay_channel(chat) else {
+        let Some(channel) = self.bridge_channel(chat) else {
             return vec![];
         };
         let account = self.bridge_account.clone().unwrap_or_default();
@@ -796,7 +796,7 @@ impl Core {
         vec![std::mem::replace(&mut self.batches[index], fresh).post()]
     }
 
-    fn relay_channel(&self, chat: Chat) -> Option<NonZeroU64> {
+    fn bridge_channel(&self, chat: Chat) -> Option<NonZeroU64> {
         match chat {
             Chat::Guild => Some(self.settings.guild_channel),
             Chat::Officer => self.settings.officer_channel,
@@ -942,7 +942,7 @@ impl Core {
             return actions;
         }
         actions.push(Action::SetReadiness(ready));
-        // Without Discord, the notice cannot reach the relay channel.
+        // Without Discord, the notice cannot reach the bridge channel.
         if self.discord_up {
             actions.extend(if ready {
                 self.notice(ONLINE, GREEN)
