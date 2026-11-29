@@ -143,7 +143,7 @@ fn game_level_without_a_name_looks_up_the_caller() {
     let actions = core.handle(line("Guild > [VIP] Steve [Member]: !level"), now);
     assert!(
         actions.contains(&Action::Fetch(uuid("steve"))),
-        "{actions:?}"
+        "Expected a UUID fetch for steve."
     );
 }
 
@@ -229,7 +229,7 @@ fn a_member_who_left_a_co_op_reads_the_remaining_profile() {
     core.handle(fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
     let actions = core.handle(fetched(profiles(POLARBLUNK), 200, body), now);
     let [Action::EditResponse { embed, .. }] = actions.as_slice() else {
-        panic!("{actions:?}");
+        panic!("expected exactly one EditResponse action");
     };
     assert_eq!(
         embed.fields,
