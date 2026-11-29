@@ -166,3 +166,102 @@ fn linking_never_shows_in_the_game() {
     let actions = core.handle(event, now);
     assert_eq!(sends_over_time(&mut core, actions, now), []);
 }
+
+// Recorded from Hypixel's player endpoint on 2026-11-29, trimmed to the social media links.
+const HYPIXEL_PLAYER: &str = include_str!("fixtures/hypixel_player_polarblunk.json");
+const MOJANG_POLARBLUNK: &str = include_str!("fixtures/mojang_polarblunk.json");
+const POLARBLUNK: &str = "02dc5178f7ec425484011a57a7442a2f";
+
+fn profile_link(username: &str) -> Event {
+    let mut event = link_slash(7, "t1", &["PolarBlunk"]);
+    if let Event::SlashCommand(slash) = &mut event {
+        slash.author.username = username.into();
+    }
+    event
+}
+
+fn fetched(fetch: Fetch, body: &str) -> Event {
+    Event::Fetched(Fetched {
+        fetch,
+        result: Ok(ApiResponse {
+            status: 200,
+            body: body.into(),
+            rate_limit: None,
+        }),
+    })
+}
+
+#[test]
+fn the_hypixel_profile_links_when_it_names_the_member() {
+    let (mut core, now) = ready_core();
+    assert_eq!(
+        core.handle(profile_link("Kwis."), now),
+        [
+            Action::Respond {
+                interaction: interaction("t1"),
+                response: Response::Deferred { ephemeral: true },
+            },
+            Action::Fetch(Fetch::Uuid("polarblunk".into())),
+        ]
+    );
+    assert_eq!(
+        core.handle(
+            fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
+            now
+        ),
+        [Action::Fetch(Fetch::Player(POLARBLUNK.into()))]
+    );
+    assert_eq!(
+        core.handle(
+            fetched(Fetch::Player(POLARBLUNK.into()), HYPIXEL_PLAYER),
+            now
+        ),
+        [
+            Action::EditResponse {
+                token: "t1".into(),
+                embed: answer("Link", "You are linked to PolarBlunk.", GREEN),
+            },
+            Action::SaveLinks(vec![link(7, "PolarBlunk")]),
+        ]
+    );
+}
+
+#[test]
+fn the_hypixel_profile_refuses_another_or_no_discord_account() {
+    let none = r#"{"success":true,"player":{"socialMedia":{"links":{}}}}"#;
+    let cases = [
+        (
+            HYPIXEL_PLAYER,
+            "PolarBlunk's Hypixel profile names another Discord account.",
+        ),
+        (
+            none,
+            "PolarBlunk's Hypixel profile names no Discord account. Set it in the game in the profile menu under Social Media, then try again.",
+        ),
+    ];
+    for (body, text) in cases {
+        let (mut core, now) = ready_core();
+        core.handle(profile_link("alice"), now);
+        core.handle(
+            fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
+            now,
+        );
+        assert_eq!(
+            core.handle(fetched(Fetch::Player(POLARBLUNK.into()), body), now),
+            [Action::EditResponse {
+                token: "t1".into(),
+                embed: answer("Link", text, RED),
+            }],
+            "{text}"
+        );
+    }
+    let (mut core, now) = connected_core_with(Settings {
+        lookups: false,
+        ..settings()
+    });
+    let actions = core.handle(profile_link("kwis."), now);
+    assert!(
+        matches!(actions.as_slice(), [Action::Respond { response: Response::Embed { embed, .. }, .. }] if embed.description.starts_with("Linking through the Hypixel profile needs the Hypixel API key.")),
+        "{actions:?}"
+    );
+}

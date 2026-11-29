@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 use super::chat_line::Chat;
 use super::commands::{self, Level, result_embed};
 use super::embeds::{GREEN, YELLOW};
-use super::{Action, Core, Interaction, Response};
+use super::lookups::{LinkCheck, Waiter};
+use super::{Action, Core, Interaction, Requester, Response};
 
 // A link code works once, and only for this long.
 const CODE_LIFETIME: Duration = Duration::from_secs(600);
@@ -162,6 +163,65 @@ impl Core {
                 &format!("The link to {} is removed.", link.minecraft),
                 GREEN,
             ),
+            self.save_links(),
+        ]
+    }
+
+    // Linking through the Hypixel profile reads the Discord name that the player set there.
+    pub(super) fn start_profile_link(
+        &mut self,
+        member: NonZeroU64,
+        username: &str,
+        player: String,
+        interaction: Interaction,
+        now: Instant,
+    ) -> Vec<Action> {
+        if !self.settings.lookups {
+            let text = "Linking through the Hypixel profile needs the Hypixel API key. Run /link without a player to get a code instead.";
+            return vec![Action::Respond {
+                interaction,
+                response: Response::Embed {
+                    embed: commands::failure_embed(commands::LINK.title, text),
+                    ephemeral: true,
+                },
+            }];
+        }
+        let mut actions = vec![Action::Respond {
+            interaction: interaction.clone(),
+            response: Response::Deferred { ephemeral: true },
+        }];
+        let check = LinkCheck {
+            member,
+            username: username.to_string(),
+        };
+        let outcomes = self.lookups.start(
+            player,
+            Requester::Slash(interaction, None),
+            Some(check),
+            now,
+        );
+        actions.extend(self.lookup_outcomes(outcomes, now));
+        actions
+    }
+
+    pub(super) fn linked_by_profile(&mut self, waiter: Waiter) -> Vec<Action> {
+        let (Some(check), Requester::Slash(interaction, _)) = (waiter.link, waiter.requester)
+        else {
+            return vec![];
+        };
+        self.links.set(Link {
+            discord: check.member,
+            minecraft: waiter.player.clone(),
+        });
+        vec![
+            Action::EditResponse {
+                token: interaction.token,
+                embed: result_embed(
+                    commands::LINK.title,
+                    &format!("You are linked to {}.", waiter.player),
+                    GREEN,
+                ),
+            },
             self.save_links(),
         ]
     }

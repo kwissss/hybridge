@@ -493,7 +493,20 @@ impl Core {
                 }
                 // Linking is about the member's own accounts, so it never shows in the game.
                 if definition.command == Command::Link {
-                    return self.start_link(user, interaction, now);
+                    return match arguments
+                        .into_iter()
+                        .next()
+                        .filter(|player| !player.is_empty())
+                    {
+                        Some(player) => self.start_profile_link(
+                            user,
+                            &author.username,
+                            player,
+                            interaction,
+                            now,
+                        ),
+                        None => self.start_link(user, interaction, now),
+                    };
                 }
                 if definition.command == Command::Unlink {
                     let player = arguments
