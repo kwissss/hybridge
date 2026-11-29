@@ -2,7 +2,7 @@
 
 This file is an index. The rules live in `docs/standards/`, and checks enforce more rules.
 
-- When you write or review Rust code, read `docs/standards/code.md`. It covers the core and the adapters, names, and comments.
+- When you write or review Rust code, read `docs/standards/code.md`. It covers the core and the adapters, names, comments, and file size.
 - When you write or review a test, read `docs/standards/tests.md`.
 
 ## Rules and their checks
@@ -17,6 +17,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | Dependencies pass the license and advisory rules | `mise run deny`, CI |
 | Workflows pass actionlint and zizmor | `mise run actionlint`, `mise run zizmor`, the `hk` pre-commit hook, CI |
 | The image starts as another user with a read-only root filesystem | `mise run image-test`, CI |
+| A code file stays under the limit in `.file-size.json` | `mise run file-size`, the `hk` pre-commit hook, CI |
 | The core does no I/O and reads no clock | judgment |
 | Code uses the terms of `GLOSSARY.md` | judgment |
 | A comment states a constraint, not what the code does | judgment |

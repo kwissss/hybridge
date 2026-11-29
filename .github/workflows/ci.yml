@@ -82,6 +82,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
+  file-size:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The check compares each file with the base ref.
+          fetch-depth: 0
+      - run: scripts/file-size.sh "$BASE"
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -102,7 +115,7 @@ jobs:
   ci-success:
     name: CI success
     if: ${{ always() }}
-    needs: [rustfmt, clippy, tests, cargo-deny, workflows, image]
+    needs: [rustfmt, clippy, tests, cargo-deny, workflows, file-size, image]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

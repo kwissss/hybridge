@@ -16,3 +16,15 @@
 
 - A comment states a constraint that the code cannot show. Examples are a limit of Hypixel or Discord, a contract with a client mod, or the reason for an order.
 - A comment that only repeats what the code does is removed. A comment about earlier behavior belongs in the commit message.
+
+## File size
+
+An agent reads a whole file into its context, so a large file leaves less room for the task. `.file-size.json` sets the limit, and `scripts/file-size.sh` checks it.
+
+- `max_bytes` is the limit: 20,000 bytes, which is about 5,000 tokens. A CRLF line end counts as one byte.
+- `extensions` lists the files that count as code: Rust and shell scripts. Test files count.
+- `skip` lists generated files. An entry is a path, or a folder that ends in `/`.
+
+The check fails a file that crosses the limit, and a new file that starts over it. A file that is over the limit on the base branch can still grow, and a rename of such a file passes. The message of the check gives the rules for the move.
+
+Only the maintainer makes `.file-size.json` looser: a higher `max_bytes`, a new `skip` entry, or one extension less. The check fails on such a change, also when the maintainer makes it, and the maintainer merges it past the failed check.
