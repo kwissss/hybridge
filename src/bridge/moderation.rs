@@ -448,10 +448,7 @@ fn audit(request: &ModerationRequest, reply: &str, color: u32) -> Action {
 // player's guild, and its refusal is about the bridge account, not the player.
 fn explained(request: &ModerationRequest, reply: String) -> String {
     if request.definition.command == Command::Accept && reply == "Already in a guild!" {
-        return format!(
-            "{} has no request to join the guild. Hypixel: {reply}",
-            request.player
-        );
+        return format!("{} has no request to join the guild.", request.player);
     }
     reply
 }
