@@ -3,6 +3,7 @@ mod bridge;
 mod config;
 mod discord;
 mod minecraft;
+mod slash_commands;
 
 use std::fs::OpenOptions;
 use std::io::{self, Write};
