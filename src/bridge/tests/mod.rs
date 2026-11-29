@@ -3,6 +3,7 @@ mod connection;
 mod delivery;
 mod guild_activity;
 mod guild_settings;
+mod hypixel_filters;
 mod join_requests;
 mod kicks;
 mod links;

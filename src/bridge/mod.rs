@@ -283,6 +283,8 @@ const WAITING: &str = "⏳";
 const REJECTED: &str = "❌";
 // Playful feedback that part of a message was censored. The message ID picks one,
 // so the core stays deterministic.
+// The game got only the start of a long message.
+const CUT: &str = "✂️";
 const CENSORED: [&str; 9] = ["🫢", "🤐", "😳", "🧼", "👀", "🚨", "🤬", "🙅", "🪤"];
 
 struct Outgoing {
@@ -593,6 +595,9 @@ impl Core {
                         if rendered.censored {
                             let pick = message.id.get() % CENSORED.len() as u64;
                             actions.push(origin.react(CENSORED[pick as usize]));
+                        }
+                        if rendered.cut {
+                            actions.push(origin.react(CUT));
                         }
                         // The command runs after the relayed message, as if it came from the game.
                         if let Some((definition, argument)) = self.prefix_command(&message.content)
@@ -959,6 +964,7 @@ impl Core {
     fn answer_in_game(&mut self, chat: Option<Chat>, text: String) {
         if let Some(chat) = chat {
             let (text, _) = in_game::censor(&text, &self.settings.blocked_words);
+            let text = in_game::hypixel_safe(&text);
             self.send_queue.push_back(Outgoing {
                 text: format!("{} {text}", chat.chat_prefix()),
                 origin: None,
@@ -971,6 +977,7 @@ impl Core {
     // A reply can repeat a member's words, so it passes the blocked words too.
     fn reply_in_game(&mut self, chat: Chat, text: String, now: Instant) -> Vec<Action> {
         let (text, _) = in_game::censor(&text, &self.settings.blocked_words);
+        let text = in_game::hypixel_safe(&text);
         self.send_queue.push_back(Outgoing {
             text: format!("{} {text}", chat.chat_prefix()),
             origin: None,
