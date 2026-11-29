@@ -168,6 +168,8 @@ enum Requester {
 // Hypixel answers /g online at once, so a longer wait means no answer.
 const ONLINE_TIMEOUT: Duration = Duration::from_secs(10);
 const ONLINE_QUERY: &str = "g online";
+// Hypixel's answer to this line shows at once whether the bridge account can speak.
+const ONLINE_LINE: &str = "gc The bridge is online.";
 
 struct OnlineRequest {
     // Set once the query goes out, so time in the send queue does not count.
@@ -259,6 +261,7 @@ pub struct Core {
     reconnecting: bool,
     // A planned reconnect that takes longer than this becomes an outage for members.
     reconnect_deadline: Option<Instant>,
+    online_line_in_flight: bool,
 }
 
 impl Core {
@@ -280,6 +283,7 @@ impl Core {
             started: None,
             reconnecting: false,
             reconnect_deadline: None,
+            online_line_in_flight: false,
         }
     }
 
@@ -333,8 +337,10 @@ impl Core {
                 // Hypixel answers a send at once, so a rejection belongs to the last send.
                 Some(ChatLine::Rejected(rejection)) => {
                     let mut actions = self.reject_in_flight();
+                    let answered_online_line = std::mem::take(&mut self.online_line_in_flight);
                     let state = match rejection {
-                        Rejection::Message => None,
+                        Rejection::Repeat if answered_online_line => Some(AccountState::Speaking),
+                        Rejection::Repeat | Rejection::Message => None,
                         Rejection::Muted => Some(AccountState::Muted),
                         Rejection::OutsideGuild => Some(AccountState::OutsideGuild),
                     };
@@ -764,6 +770,7 @@ impl Core {
         };
         self.last_send = Some(now);
         self.in_flight = out.origin;
+        self.online_line_in_flight = out.text == ONLINE_LINE;
         if out.text == ONLINE_QUERY
             && let Some(request) = &mut self.online_request
         {
@@ -852,6 +859,14 @@ impl Core {
                 origin: None,
                 last_part: true,
             });
+            self.send_queue.insert(
+                1,
+                Outgoing {
+                    text: ONLINE_LINE.into(),
+                    origin: None,
+                    last_part: true,
+                },
+            );
         }
         match side {
             Side::Minecraft => self.minecraft_up = up,
@@ -1486,7 +1501,7 @@ mod tests {
                 ),
                 Action::FollowUp {
                     token: "t1".into(),
-                    embed: answer("Operator details", "Uptime: 0h 0m 1s\nSend queue: 1", GREEN),
+                    embed: answer("Operator details", "Uptime: 0h 0m 2s\nSend queue: 1", GREEN),
                 },
             ]
         );
@@ -1875,12 +1890,14 @@ mod tests {
         connected_core_with(settings())
     }
 
-    // The bridge account went to Limbo one second ago, so the next send goes out at once.
+    // The bridge account went to Limbo and sent its online line, a second apart, so the
+    // next send goes out at once.
     fn connected_core_with(settings: Settings) -> (Core, Instant) {
         let mut core = Core::new(settings);
         let start = Instant::now();
         core.handle(Event::Connected(Side::Minecraft), start);
-        (core, start + Duration::from_secs(1))
+        core.handle(Event::Tick, start + Duration::from_secs(1));
+        (core, start + Duration::from_secs(2))
     }
 
     #[test]
@@ -1890,7 +1907,7 @@ mod tests {
         let at = |ms| start + Duration::from_millis(ms);
         let steps = [
             (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
-            (Event::Connected(Side::Minecraft), 2000, vec![]),
+            (Event::Connected(Side::Minecraft), 2000, vec![online_line()]),
             (Event::Disconnected(Side::Minecraft), 3000, vec![]),
             (Event::Connected(Side::Minecraft), 4000, vec![limbo()]),
         ];
@@ -2438,11 +2455,13 @@ mod tests {
             (discord_with_id(1, "one"), 10, vec![waiting(one)]),
             (discord_with_id(2, "two"), 20, vec![waiting(two)]),
             (Event::Tick, 999, vec![]),
-            (Event::Tick, 1000, vec![gc("Alice: one"), not_waiting(one)]),
-            (Event::Tick, 1500, vec![]),
-            (Event::Tick, 2100, vec![gc("Alice: two"), not_waiting(two)]),
-            (Event::Tick, 5000, vec![]),
-            (discord_with_id(3, "three"), 5000, vec![gc("Alice: three")]),
+            (Event::Tick, 1000, vec![online_line()]),
+            (Event::Tick, 1999, vec![]),
+            (Event::Tick, 2000, vec![gc("Alice: one"), not_waiting(one)]),
+            (Event::Tick, 2500, vec![]),
+            (Event::Tick, 3100, vec![gc("Alice: two"), not_waiting(two)]),
+            (Event::Tick, 6000, vec![]),
+            (discord_with_id(3, "three"), 6000, vec![gc("Alice: three")]),
         ];
         for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
             assert_eq!(
@@ -2463,10 +2482,11 @@ mod tests {
             (discord_with_id(1, "one"), 0, vec![waiting(one)]),
             (Event::Tick, 2000, vec![]),
             (Event::Connected(Side::Minecraft), 3000, vec![limbo()]),
-            (Event::Tick, 4000, vec![gc("Alice: one"), not_waiting(one)]),
-            (Event::Disconnected(Side::Minecraft), 4100, vec![]),
-            (discord_with_id(2, "two"), 5000, vec![waiting(two)]),
-            (Event::Tick, 6000, vec![]),
+            (Event::Tick, 4000, vec![online_line()]),
+            (Event::Tick, 5000, vec![gc("Alice: one"), not_waiting(one)]),
+            (Event::Disconnected(Side::Minecraft), 5100, vec![]),
+            (discord_with_id(2, "two"), 6000, vec![waiting(two)]),
+            (Event::Tick, 7000, vec![]),
         ];
         for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
             assert_eq!(
@@ -2525,6 +2545,13 @@ mod tests {
         actions
             .into_iter()
             .filter(|action| !matches!(action, Action::Alert(_)))
+            .collect()
+    }
+
+    fn without_sends(actions: Vec<Action>) -> Vec<Action> {
+        actions
+            .into_iter()
+            .filter(|action| !matches!(action, Action::SendInGame(_)))
             .collect()
     }
 
@@ -2663,17 +2690,18 @@ mod tests {
             (Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), 0, vec![]),
             (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
             (line(repeat), 0, vec![]),
-            (discord_with_id(1, "one"), 1, vec![gc("Alice: one")]),
+            (Event::Tick, 1, vec![online_line()]),
+            (discord_with_id(1, "one"), 2, vec![gc("Alice: one")]),
             (
                 line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: one"),
-                1,
+                2,
                 vec![Action::SetAccountState(AccountState::Speaking)],
             ),
-            (line(repeat), 1, vec![]),
-            (discord_with_id(2, "two"), 2, vec![gc("Alice: two")]),
-            (line(repeat), 2, vec![rejected(two)]),
             (line(repeat), 2, vec![]),
-            (Event::Tick, 3, vec![]),
+            (discord_with_id(2, "two"), 3, vec![gc("Alice: two")]),
+            (line(repeat), 3, vec![rejected(two)]),
+            (line(repeat), 3, vec![]),
+            (Event::Tick, 4, vec![]),
         ];
         for (step, (event, s, expected)) in steps.into_iter().enumerate() {
             assert_eq!(
@@ -2783,10 +2811,11 @@ mod tests {
                 0,
                 vec![alert("Connected to Hypixel.", GREEN), limbo()],
             ),
-            (discord_with_id(1, "one"), 1, vec![gc("Alice: one")]),
+            (Event::Tick, 1, vec![online_line()]),
+            (discord_with_id(1, "one"), 2, vec![gc("Alice: one")]),
             (
                 line(mute),
-                1,
+                2,
                 vec![
                     rejected(one),
                     alert(
@@ -2800,12 +2829,12 @@ mod tests {
             ),
             (
                 line("Guild > [MVP+] Steve [Officer]: still here"),
-                1,
+                2,
                 vec![],
             ),
             (
                 discord_with_id(2, "two"),
-                2,
+                3,
                 vec![
                     embeds_to(
                         GUILD_CHANNEL,
@@ -2814,11 +2843,11 @@ mod tests {
                     gc("Alice: two"),
                 ],
             ),
-            (line(mute), 2, vec![rejected(two)]),
-            (discord_with_id(3, "three"), 3, vec![gc("Alice: three")]),
+            (line(mute), 3, vec![rejected(two)]),
+            (discord_with_id(3, "three"), 4, vec![gc("Alice: three")]),
             (
                 line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: three"),
-                3,
+                4,
                 vec![
                     alert("The bridge account can speak again.", GREEN),
                     Action::SetAccountState(AccountState::Speaking),
@@ -2828,6 +2857,69 @@ mod tests {
         for (step, (event, s, expected)) in steps.into_iter().enumerate() {
             assert_eq!(core.handle(event, at(s)), expected, "step {step}");
         }
+    }
+
+    fn online_line() -> Action {
+        gc("The bridge is online.")
+    }
+
+    #[test]
+    fn each_login_sends_the_online_line_after_limbo() {
+        let mut core = Core::new(settings());
+        let start = Instant::now();
+        assert_eq!(
+            sends(core.handle(Event::Connected(Side::Minecraft), start)),
+            [limbo()]
+        );
+        assert_eq!(
+            sends(core.handle(Event::Tick, start + Duration::from_secs(1))),
+            [online_line()]
+        );
+    }
+
+    #[test]
+    fn the_answer_to_the_online_line_shows_the_account_state() {
+        let echo = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
+        let cases = [
+            ("echo", echo, AccountState::Speaking),
+            (
+                "repeat after a quick restart",
+                "You cannot say the same message twice!",
+                AccountState::Speaking,
+            ),
+            (
+                "mute",
+                "Your mute will expire in 6d 23h 59m",
+                AccountState::Muted,
+            ),
+            (
+                "outside a guild",
+                "You must be in a guild to use this command!",
+                AccountState::OutsideGuild,
+            ),
+        ];
+        for (name, reply, state) in cases {
+            let mut core = Core::new(settings());
+            let start = Instant::now();
+            core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), start);
+            core.handle(Event::Connected(Side::Minecraft), start);
+            core.handle(Event::Tick, start + Duration::from_secs(1));
+            let actions = core.handle(line(reply), start + Duration::from_secs(1));
+            assert!(
+                actions.contains(&Action::SetAccountState(state)),
+                "{name}: {actions:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_repeat_of_a_discord_message_is_only_a_rejection() {
+        let (mut core, now) = ready_core();
+        core.handle(discord("Alice", "hi"), now);
+        assert_eq!(
+            core.handle(line("You cannot say the same message twice!"), now),
+            [rejected(MESSAGE_ID)]
+        );
     }
 
     #[test]
@@ -3005,7 +3097,7 @@ mod tests {
         let mut core = Core::new(settings());
         let start = Instant::now();
         let steps = [
-            (Event::Connected(Side::Minecraft), vec![limbo()]),
+            (Event::Connected(Side::Minecraft), vec![]),
             (
                 Event::Connected(Side::Discord),
                 vec![
@@ -3022,7 +3114,7 @@ mod tests {
                 ],
             ),
             (Event::Disconnected(Side::Discord), vec![]),
-            (Event::Connected(Side::Minecraft), vec![limbo()]),
+            (Event::Connected(Side::Minecraft), vec![]),
             (
                 Event::Connected(Side::Discord),
                 vec![
@@ -3038,7 +3130,7 @@ mod tests {
         for (step, (event, expected)) in steps.into_iter().enumerate() {
             let now = start + Duration::from_secs(step as u64);
             assert_eq!(
-                without_alerts(core.handle(event, now)),
+                without_sends(without_alerts(core.handle(event, now))),
                 expected,
                 "step {step}"
             );

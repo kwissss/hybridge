@@ -26,6 +26,8 @@ pub enum ListLine {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Rejection {
+    // The account can speak, but Hypixel refuses the same message twice.
+    Repeat,
     Message,
     Muted,
     OutsideGuild,
@@ -33,7 +35,7 @@ pub enum Rejection {
 
 // Hypixel's replies to a message that it does not deliver.
 const REJECTIONS: [(&str, Rejection); 8] = [
-    ("You cannot say the same message twice!", Rejection::Message),
+    ("You cannot say the same message twice!", Rejection::Repeat),
     ("Advertising is against the rules.", Rejection::Message),
     ("We blocked your comment \"", Rejection::Message),
     ("You are sending commands too fast!", Rejection::Message),

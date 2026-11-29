@@ -26,7 +26,11 @@ Commands:
 - `/settings` shows each effective setting and its source, with secrets hidden. `/reconnect` starts a new Minecraft session. Only members with a role from `operator_roles` can use them, and only they see the replies. For operators, `/status` also shows the uptime and the length of the send queue.
 - A member with several roles gets the highest level. Discord's Administrator permission grants nothing in Hybridge.
 
-Notices in the guild relay channel:
+Notices:
+
+- After each login, the bridge account writes "The bridge is online." in guild chat. Hypixel's answer shows at once whether the account can speak.
+
+In the guild relay channel:
 
 - A green "The bridge is online." when both connections are up.
 - A red "The bridge is offline." when the Hypixel connection drops or Hybridge stops.
@@ -124,7 +128,7 @@ Each configuration key comes from an environment variable, from the configuratio
 
 - Logs: JSON lines on stdout only.
 - Health: port 8080 serves `/health`, `/healthz/liveness`, and `/healthz/readiness`. Hybridge is ready only while both the Minecraft and the Discord connection are up.
-- Metrics: port 9090 serves Prometheus metrics at `/metrics`. Set `HYBRIDGE__METRICS__ENABLED=false` to turn them off. `hybridge_bridge_account_muted` is 1 and `hybridge_bridge_account_in_guild` is 0 while Hypixel refuses messages for that reason. Both are NaN, which means unknown, until the first message reaches the game.
+- Metrics: port 9090 serves Prometheus metrics at `/metrics`. Set `HYBRIDGE__METRICS__ENABLED=false` to turn them off. `hybridge_bridge_account_muted` is 1 and `hybridge_bridge_account_in_guild` is 0 while Hypixel refuses messages for that reason. Both are NaN, which means unknown, until Hypixel answers the online line after a login.
 - Shutdown: on SIGTERM, Hybridge posts the in-game lines that still wait for Discord and the offline notice. Discord messages that are still in the send queue get ❌.
 - Admin channel: connects, disconnects, kick reasons, login errors, stops, and the Microsoft login prompt go to the log and to `discord.admin_channel`. The login prompt never goes to a relay channel.
 - Reconnects: after a kick or a lost connection, Hybridge reconnects after 5 seconds. Each failure in a row doubles the wait, up to 5 minutes, and a session that lasts a minute resets it. A failed login is retried the same way.
