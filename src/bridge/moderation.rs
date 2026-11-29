@@ -361,6 +361,7 @@ impl Core {
                 Command::Invite | Command::Accept
             ))
         .then(|| officer_label(&request.officer_name));
+        let reply = explained(&request, reply);
         (
             finish(request, reply, if success { GREEN } else { RED }),
             officer,
@@ -441,6 +442,18 @@ fn audit(request: &ModerationRequest, reply: &str, color: u32) -> Action {
         reply,
         color,
     ))
+}
+
+// Without a join request, Hypixel reads /guild accept as accepting an invitation to the
+// player's guild, and its refusal is about the bridge account, not the player.
+fn explained(request: &ModerationRequest, reply: String) -> String {
+    if request.definition.command == Command::Accept && reply == "Already in a guild!" {
+        return format!(
+            "{} has no request to join the guild. Hypixel: {reply}",
+            request.player
+        );
+    }
+    reply
 }
 
 fn officer_label(name: &str) -> String {

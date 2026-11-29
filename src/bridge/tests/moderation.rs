@@ -439,12 +439,6 @@ fn hypixels_refusals_come_back_to_the_officer() {
             "You can only demote up to your own rank!----------------------------------------------------",
         ),
         (
-            "captured: accept a player in another guild",
-            "accept",
-            vec!["KRISTIAAAAAAAAAN"],
-            "Already in a guild!",
-        ),
-        (
             "captured: invite a member",
             "invite",
             vec!["KRISTIAAAAAAAAAN"],
