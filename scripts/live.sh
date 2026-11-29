@@ -20,7 +20,14 @@ start)
 		docker build --quiet --tag hybridge:live . >/dev/null
 	fi
 	stop
-	docker run --detach --name "$name" --env-file .env --read-only --cap-drop ALL \
+	# live:log shows chat lines and sends, which the bridge logs at debug level.
+	log_level=()
+	if ! grep --quiet '^RUST_LOG=' .env; then
+		log_level=(--env "RUST_LOG=info,hybridge::minecraft=debug")
+	fi
+	# The published port and live:metrics expect the default metrics port.
+	docker run --detach --name "$name" --env-file .env "${log_level[@]}" \
+		--env HYBRIDGE__METRICS__PORT=9090 --read-only --cap-drop ALL \
 		--volume hybridge-data:/data \
 		--publish 127.0.0.1:8080:8080 --publish 127.0.0.1:9090:9090 \
 		"$image" >/dev/null
