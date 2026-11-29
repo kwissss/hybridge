@@ -4,6 +4,7 @@ mod delivery;
 mod guild_activity;
 mod guild_settings;
 mod join_requests;
+mod kicks;
 mod links;
 mod lookups;
 mod membership;
