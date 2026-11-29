@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::chat_line::{self, ChatLine};
-use super::commands::{self, Command, Definition, audit_embed, result_embed};
+use super::commands::{self, Command, Definition, Level, audit_embed, result_embed};
 use super::embeds::{GREEN, RED, YELLOW};
 use super::{
     Action, Button, ButtonPress, Core, DiscordUser, Interaction, Outgoing, Response, in_game,
@@ -162,10 +162,35 @@ impl Core {
         }]
     }
 
+    // Officers see join requests where they talk, or else where alerts go.
+    pub(super) fn join_request(&self, player: &str) -> Vec<Action> {
+        let channel = self
+            .settings
+            .officer_channel
+            .or(self.settings.admin_channel);
+        let Some(channel) = channel.filter(|_| commands::valid_player_name(player)) else {
+            return vec![];
+        };
+        vec![Action::PostButtons {
+            channel,
+            embed: commands::join_request_embed(player),
+            buttons: vec![Button {
+                id: format!("join-accept:{player}"),
+                label: "Accept",
+                danger: false,
+            }],
+        }]
+    }
+
     pub(super) fn button_pressed(&mut self, press: ButtonPress, now: Instant) -> Vec<Action> {
+        if let Some(player) = press.button.strip_prefix("join-accept:") {
+            let player = player.to_string();
+            return self.accept_pressed(press, player);
+        }
         let ButtonPress {
             interaction,
             button,
+            ..
         } = press;
         let update = |embed| {
             vec![Action::Respond {
@@ -215,6 +240,59 @@ impl Core {
         request.reply_token = interaction.token.clone();
         self.queue_moderation(request);
         update(embed)
+    }
+
+    // The button is on a message that the officers share, so anyone there can press it.
+    fn accept_pressed(&mut self, press: ButtonPress, player: String) -> Vec<Action> {
+        let ButtonPress {
+            interaction,
+            user,
+            author,
+            roles,
+            ..
+        } = press;
+        let definition = &commands::ACCEPT;
+        let command = commands::written(definition, std::slice::from_ref(&player));
+        let refuse = |text: &str| {
+            vec![
+                Action::Respond {
+                    interaction: interaction.clone(),
+                    response: Response::Embed {
+                        embed: commands::failure_embed(definition.title, text),
+                        ephemeral: true,
+                    },
+                },
+                Action::Audit(audit_embed(definition.title, user, &command, text, RED)),
+            ]
+        };
+        if self.level_of(&roles) < Level::Officer {
+            return refuse("Only officers can accept join requests.");
+        }
+        if !commands::valid_player_name(&player) {
+            return vec![];
+        }
+        if !self.minecraft_up {
+            return refuse("The bridge is not connected to Hypixel.");
+        }
+        let embed = result_embed(
+            definition.title,
+            &format!("{} accepts {player}…", author.display_name),
+            YELLOW,
+        );
+        self.queue_moderation(ModerationRequest {
+            definition,
+            reply_token: interaction.token.clone(),
+            officer: user,
+            officer_name: author.display_name,
+            command,
+            line: format!("g accept {player}"),
+            player,
+            deadline: None,
+        });
+        vec![Action::Respond {
+            interaction,
+            response: Response::Update { embed },
+        }]
     }
 
     fn queue_moderation(&mut self, request: ModerationRequest) {
@@ -274,8 +352,13 @@ impl Core {
             .requests
             .pop_front()
             .expect("the request is still pending");
-        let officer = (success && request.definition.command != Command::Invite)
-            .then(|| officer_label(&request.officer_name));
+        // The notices of an invite or an accepted request name no one who acted.
+        let officer = (success
+            && !matches!(
+                request.definition.command,
+                Command::Invite | Command::Accept
+            ))
+        .then(|| officer_label(&request.officer_name));
         (
             finish(request, reply, if success { GREEN } else { RED }),
             officer,
@@ -325,6 +408,7 @@ fn succeeded(request: &ModerationRequest, line: &str, bridge_account: Option<&st
         // Hypixel shows a new rank as a promotion or a demotion.
         Command::SetRank => &[" was promoted from ", " was demoted from "],
         Command::Invite => &["You invited ", "You sent an offline invite to "],
+        Command::Accept => &[" joined the guild!"],
         _ => return false,
     };
     markers.iter().any(|marker| line.contains(marker)) && mentions_player(line, &request.player)

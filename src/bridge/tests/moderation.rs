@@ -7,9 +7,9 @@ const KICKED: &str = "[VIP] Steve was kicked from the guild by [MVP+] KRISTIAAAA
 const PROMOTED: &str = "[VIP] Steve was promoted from Member to Officer";
 const HIGHER_RANK: &str = "You cannot mute a guild member with a higher guild rank!";
 
-const OFFICER: NonZeroU64 = NonZeroU64::new(7).unwrap();
+pub(super) const OFFICER: NonZeroU64 = NonZeroU64::new(7).unwrap();
 
-fn officer_slash(name: &str, arguments: &[&str], token: &str) -> Event {
+pub(super) fn officer_slash(name: &str, arguments: &[&str], token: &str) -> Event {
     Event::SlashCommand(SlashCommand {
         interaction: slash_interaction(token),
         name: name.into(),
@@ -21,31 +21,34 @@ fn officer_slash(name: &str, arguments: &[&str], token: &str) -> Event {
     })
 }
 
-fn slash_interaction(token: &str) -> Interaction {
+pub(super) fn slash_interaction(token: &str) -> Interaction {
     Interaction {
         id: NonZeroU64::new(600).unwrap(),
         token: token.into(),
     }
 }
 
-fn press(button: &str, token: &str) -> Event {
+pub(super) fn press(button: &str, token: &str) -> Event {
     Event::ButtonPress(ButtonPress {
         interaction: Interaction {
             id: NonZeroU64::new(700).unwrap(),
             token: token.into(),
         },
         button: button.into(),
+        user: OFFICER,
+        author: user("Alice"),
+        roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
     })
 }
 
-fn deferred_privately(token: &str) -> Action {
+pub(super) fn deferred_privately(token: &str) -> Action {
     Action::Respond {
         interaction: slash_interaction(token),
         response: Response::Deferred { ephemeral: true },
     }
 }
 
-fn refused(title: &str, text: &str) -> Action {
+pub(super) fn refused(title: &str, text: &str) -> Action {
     Action::Respond {
         interaction: slash_interaction("t1"),
         response: Response::Embed {
@@ -55,7 +58,7 @@ fn refused(title: &str, text: &str) -> Action {
     }
 }
 
-fn updated(embed: Embed) -> Action {
+pub(super) fn updated(embed: Embed) -> Action {
     Action::Respond {
         interaction: Interaction {
             id: NonZeroU64::new(700).unwrap(),
@@ -65,14 +68,14 @@ fn updated(embed: Embed) -> Action {
     }
 }
 
-fn result(token: &str, title: &str, reply: &str, color: u32) -> Action {
+pub(super) fn result(token: &str, title: &str, reply: &str, color: u32) -> Action {
     Action::EditResponse {
         token: token.into(),
         embed: answer(title, reply, color),
     }
 }
 
-fn audit(title: &str, command: &str, reply: &str, color: u32) -> Action {
+pub(super) fn audit(title: &str, command: &str, reply: &str, color: u32) -> Action {
     Action::Audit(Embed {
         fields: vec![
             ("Member".into(), "<@7>".into()),

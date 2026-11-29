@@ -53,6 +53,9 @@ const REJECTIONS: [(&str, Rejection); 8] = [
 
 #[derive(Debug, PartialEq)]
 pub enum ChatLine {
+    JoinRequest {
+        player: String,
+    },
     Message {
         chat: Chat,
         // The Hypixel rank and the byte offset of its opening bracket in the line.
@@ -179,6 +182,17 @@ pub fn parse(line: &str) -> Option<ChatLine> {
     });
     if let Some(&(_, rejection)) = rejection {
         return Some(ChatLine::Rejected(rejection));
+    }
+    // Hypixel frames a join request with dashed lines and a hint to accept it.
+    let request = line
+        .lines()
+        .map(str::trim)
+        .find_map(|part| part.strip_suffix(" has requested to join the Guild!"))
+        .filter(|_| !line.contains(':'));
+    if let Some(player) = request.and_then(|named| skip_bracketed(named).split(' ').next()) {
+        return Some(ChatLine::JoinRequest {
+            player: player.into(),
+        });
     }
     if let Some(activity) = parse_activity(line) {
         return Some(activity);

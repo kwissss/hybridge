@@ -26,8 +26,11 @@ Commands work as slash commands on Discord, and with the prefix in the game and 
 | `/mute <player> <duration>`, `/unmute <player>` | mutes or unmutes a guild member, or the whole guild chat with `everyone`, for officers |
 | `/invite`, `/kick`, `/promote`, `/demote` | runs the guild command for a player, for officers |
 | `/setrank <player> <rank>` | gives a guild member a guild rank, for officers |
+| `/accept <player>` | accepts a player's request to join the guild, for officers |
 
 Officers are the members with a role from `officer_roles`, and operators the members with a role from `operator_roles`. Discord's Administrator permission does not count.
+
+A request to join the guild shows in the officer bridge channel, or in the admin channel if there is none, with an Accept button for officers.
 
 Officer commands run through the bridge account, so Hypixel's rank limits apply. Only the officer sees Hypixel's reply. `/kick` needs a reason and a confirmation. Each officer command posts an audit entry in the admin channel.
 

@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::Duration;
 
-use super::embeds::{Embed, GREEN, RED, head};
+use super::embeds::{Embed, GREEN, RED, YELLOW, head};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Command {
@@ -17,6 +17,7 @@ pub enum Command {
     Promote,
     Demote,
     SetRank,
+    Accept,
 }
 
 // Higher levels can use everything that lower levels can.
@@ -213,9 +214,17 @@ pub const SETRANK: Definition = moderation(
     ],
 );
 
-pub const DEFINITIONS: [Definition; 12] = [
+pub const ACCEPT: Definition = moderation(
+    "accept",
+    "Accept",
+    "Accept a player's request to join the guild",
+    Command::Accept,
+    &[PLAYER],
+);
+
+pub const DEFINITIONS: [Definition; 13] = [
     LEVEL, ONLINE, STATUS, SETTINGS, RECONNECT, MUTE, UNMUTE, INVITE, KICK, PROMOTE, DEMOTE,
-    SETRANK,
+    SETRANK, ACCEPT,
 ];
 
 pub fn cooldown(command: Command) -> Duration {
@@ -395,6 +404,16 @@ pub fn result_embed(title: &str, text: &str, color: u32) -> Embed {
         icon_url: None,
         color,
         description: text.into(),
+        fields: Vec::new(),
+    }
+}
+
+pub fn join_request_embed(player: &str) -> Embed {
+    Embed {
+        author: Some(format!("{player} wants to join the guild")),
+        icon_url: Some(head(player)),
+        color: YELLOW,
+        description: String::new(),
         fields: Vec::new(),
     }
 }

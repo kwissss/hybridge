@@ -92,24 +92,16 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                     channel: channel.id.into_nonzero(),
                     user: user.id.into_nonzero(),
                     author: discord_user(user, interaction.member.as_ref(), false),
-                    roles: interaction
-                        .member
-                        .as_ref()
-                        .map(|member| {
-                            member
-                                .roles
-                                .iter()
-                                .map(|role| role.into_nonzero())
-                                .collect()
-                        })
-                        .unwrap_or_default(),
+                    roles: member_roles(interaction.member.as_ref()),
                 })
             }
             Ok(GatewayEvent::InteractionCreate(interaction))
                 if interaction.kind == InteractionType::MessageComponent =>
             {
                 let interaction = interaction.0;
-                let Some(InteractionData::MessageComponent(data)) = &interaction.data else {
+                let (Some(InteractionData::MessageComponent(data)), Some(user)) =
+                    (&interaction.data, interaction.author())
+                else {
                     continue;
                 };
                 Event::ButtonPress(ButtonPress {
@@ -118,6 +110,9 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                         token: interaction.token.clone(),
                     },
                     button: data.custom_id.clone(),
+                    user: user.id.into_nonzero(),
+                    author: discord_user(user, interaction.member.as_ref(), false),
+                    roles: member_roles(interaction.member.as_ref()),
                 })
             }
             Ok(GatewayEvent::Resumed) => Event::Connected(Side::Discord),
@@ -217,6 +212,18 @@ fn discord_message(
     }
 }
 
+fn member_roles(member: Option<&PartialMember>) -> Vec<NonZeroU64> {
+    member
+        .map(|member| {
+            member
+                .roles
+                .iter()
+                .map(|role| role.into_nonzero())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 fn discord_button(button: &Button) -> Component {
     Component::Button(DiscordButton {
         custom_id: Some(button.id.clone()),
@@ -267,6 +274,25 @@ impl Poster {
             .client
             .create_message(Id::from(channel))
             .embeds(&embeds)
+            .allowed_mentions(Some(&no_pings))
+            .await;
+        if let Err(err) = result {
+            warn!(error = %err, "cannot post to Discord");
+        }
+    }
+
+    pub async fn post_buttons(&self, channel: NonZeroU64, embed: &Embed, buttons: &[Button]) {
+        let embeds = [discord_embed(embed)];
+        let components = [Component::ActionRow(ActionRow {
+            components: buttons.iter().map(discord_button).collect(),
+            id: None,
+        })];
+        let no_pings = AllowedMentions::default();
+        let result = self
+            .client
+            .create_message(Id::from(channel))
+            .embeds(&embeds)
+            .components(&components)
             .allowed_mentions(Some(&no_pings))
             .await;
         if let Err(err) = result {

@@ -2,6 +2,7 @@ mod commands;
 mod connection;
 mod delivery;
 mod guild_activity;
+mod join_requests;
 mod links;
 mod lookups;
 mod moderation;
@@ -17,6 +18,8 @@ const OFFICER_CHANNEL: NonZeroU64 = NonZeroU64::new(43).unwrap();
 // A channel that is no bridge channel, such as the admin channel.
 const OTHER_CHANNEL: NonZeroU64 = NonZeroU64::new(44).unwrap();
 
+const ADMIN_CHANNEL: NonZeroU64 = NonZeroU64::new(45).unwrap();
+
 const MESSAGE_ID: NonZeroU64 = NonZeroU64::new(1000).unwrap();
 
 fn settings() -> Settings {
@@ -24,6 +27,7 @@ fn settings() -> Settings {
         guild_channel: GUILD_CHANNEL,
         officer_channel: Some(OFFICER_CHANNEL),
         activity_channel: Some(GUILD_CHANNEL),
+        admin_channel: Some(ADMIN_CHANNEL),
         link_encoder: LinkEncoder::Pridge,
         blocked_words: Vec::new(),
         command_prefix: "!".into(),

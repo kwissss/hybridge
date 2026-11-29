@@ -96,6 +96,10 @@ _Avoid_: Admin command, staff command
 A record in Discord of one moderation command: who ran it, what it did, and how Hypixel replied.
 _Avoid_: Mod log, action log
 
+**Join request**:
+A player's request to join the guild, which an officer accepts in the game or on Discord.
+_Avoid_: Application, guild application
+
 **Lookup**:
 A command that answers with data from the Hypixel API, such as a player's SkyBlock profile.
 _Avoid_: Stats command, API command

@@ -67,6 +67,9 @@ pub struct SlashCommand {
 pub struct ButtonPress {
     pub interaction: Interaction,
     pub button: String,
+    pub user: NonZeroU64,
+    pub author: DiscordUser,
+    pub roles: Vec<NonZeroU64>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -167,6 +170,11 @@ pub enum Action {
     },
     Alert(Embed),
     Audit(Embed),
+    PostButtons {
+        channel: NonZeroU64,
+        embed: Embed,
+        buttons: Vec<Button>,
+    },
     SetAccountState(AccountState),
     Respond {
         interaction: Interaction,
@@ -257,6 +265,7 @@ pub struct Settings {
     pub guild_channel: NonZeroU64,
     pub officer_channel: Option<NonZeroU64>,
     pub activity_channel: Option<NonZeroU64>,
+    pub admin_channel: Option<NonZeroU64>,
     pub link_encoder: LinkEncoder,
     pub blocked_words: Vec<String>,
     pub command_prefix: String,
@@ -590,6 +599,7 @@ impl Core {
                 }
                 actions
             }
+            Some(ChatLine::JoinRequest { player }) => self.join_request(&player),
             Some(ChatLine::GuildActivity { text, player, good }) => {
                 let Some(channel) = self.settings.activity_channel else {
                     return vec![];
@@ -762,7 +772,8 @@ impl Core {
             | Command::Kick
             | Command::Promote
             | Command::Demote
-            | Command::SetRank => vec![],
+            | Command::SetRank
+            | Command::Accept => vec![],
             Command::Online if !self.minecraft_up => self.fail_online(
                 requester,
                 "The bridge is not connected to Hypixel.",

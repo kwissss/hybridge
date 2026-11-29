@@ -87,6 +87,7 @@ async fn main() -> ExitCode {
         guild_channel: config.discord.guild_channel.value,
         officer_channel: config.discord.officer_channel.value,
         activity_channel: config.guild_activity_channel(),
+        admin_channel: config.discord.admin_channel.value,
         link_encoder: config.relay.link_encoder.value,
         blocked_words: config.relay.blocked_words.value.clone(),
         command_prefix: config.commands.prefix.value.clone(),
@@ -256,6 +257,11 @@ impl Effects {
                     self.poster.post_embeds(channel, &[alert]).await;
                 }
             }
+            Action::PostButtons {
+                channel,
+                embed,
+                buttons,
+            } => self.poster.post_buttons(channel, &embed, &buttons).await,
             Action::Audit(entry) => {
                 info!(audit = ?entry.fields, title = entry.author, "audit entry");
                 if let Some(channel) = self.admin_channel {
