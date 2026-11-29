@@ -37,7 +37,7 @@ Officers are the members with a role from `officer_roles`, and operators the mem
 
 A request to join the guild shows in the officer bridge channel, or in the admin channel if there is none, with an Accept button for officers.
 
-Officer commands run through the bridge account, so Hypixel's rank limits apply. Only the officer sees Hypixel's reply. `/kick` needs a reason and a confirmation. Each of these commands posts an audit entry in the admin channel.
+Officer commands run through the bridge account, so Hypixel's rank limits apply. Only the officer sees Hypixel's reply. `/kick` needs a reason, and you confirm it by typing the player's name. Each of these commands posts an audit entry in the admin channel.
 
 ## Before you start
 

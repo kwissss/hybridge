@@ -86,13 +86,13 @@ impl Core {
             actions.push(audit(&request, "Cancelled before it ran.", YELLOW));
             return actions;
         }
-        // Leaving cannot be undone from Discord, so the operator types the guild's name.
-        if request.definition.command == Command::Leave {
+        // A kick or a leave cannot be undone from Discord, so the member types the name.
+        if let Some(check) = name_check(request.definition.command) {
             let response = Response::Modal {
                 id: format!("check:{id}"),
-                title: "Leave the guild".into(),
-                label: "Guild name".into(),
-                description: format!("Type {} to leave it.", request.player),
+                title: check.title.into(),
+                label: check.label.into(),
+                description: format!("Type {} to {}.", request.player, check.action),
             };
             self.moderation
                 .confirmations
@@ -108,11 +108,8 @@ impl Core {
             actions.push(audit(&request, offline, RED));
             return actions;
         }
-        let doing = match request.definition.command {
-            Command::MotdClear => "Clearing the MOTD…".to_string(),
-            _ => format!("Kicking {}…", request.player),
-        };
-        let embed = result_embed(title, &doing, YELLOW);
+        // Only clearing the MOTD runs on Confirm alone; a kick or a leave asks for a name first.
+        let embed = result_embed(title, "Clearing the MOTD…", YELLOW);
         request.reply_token = interaction.token.clone();
         self.queue_moderation(request);
         update(embed)
@@ -156,10 +153,11 @@ impl Core {
             );
             return vec![refuse(&text, interaction), audit(&request, EXPIRED, YELLOW)];
         }
+        let check = name_check(request.definition.command).expect("only name checks open a modal");
         if !value.trim().eq_ignore_ascii_case(&request.player) {
             let text = format!(
-                "That is not the guild's name. Type **{}** to leave it.",
-                request.player
+                "That is not the {}. Type **{}** to {}.",
+                check.wrong, request.player, check.action
             );
             self.moderation.confirmations.insert(id, (request, expires));
             return vec![refuse(&text, interaction)];
@@ -168,7 +166,11 @@ impl Core {
             let offline = "The bridge is not connected to Hypixel.";
             return vec![refuse(offline, interaction), audit(&request, offline, RED)];
         }
-        let embed = result_embed(title, &format!("Leaving **{}**…", request.player), YELLOW);
+        let embed = result_embed(
+            title,
+            &format!("{} **{}**…", check.doing, request.player),
+            YELLOW,
+        );
         request.reply_token = interaction.token.clone();
         self.queue_moderation(request);
         vec![Action::Respond {
@@ -190,5 +192,33 @@ impl Core {
             .filter_map(|id| self.moderation.confirmations.remove(&id))
             .map(|(request, _)| audit(&request, EXPIRED, YELLOW))
             .collect()
+    }
+}
+
+struct NameCheck {
+    title: &'static str,
+    label: &'static str,
+    action: &'static str,
+    wrong: &'static str,
+    doing: &'static str,
+}
+
+fn name_check(command: Command) -> Option<NameCheck> {
+    match command {
+        Command::Kick => Some(NameCheck {
+            title: "Kick the player",
+            label: "Player name",
+            action: "kick them",
+            wrong: "player's name",
+            doing: "Kicking",
+        }),
+        Command::Leave => Some(NameCheck {
+            title: "Leave the guild",
+            label: "Guild name",
+            action: "leave it",
+            wrong: "guild's name",
+            doing: "Leaving",
+        }),
+        _ => None,
     }
 }

@@ -41,6 +41,24 @@ pub(super) fn press(button: &str, token: &str) -> Event {
     })
 }
 
+pub(super) fn submit(value: &str) -> Event {
+    Event::ModalSubmit(ModalSubmit {
+        interaction: Interaction {
+            id: NonZeroU64::new(800).unwrap(),
+            token: "m1".into(),
+        },
+        modal: "check:600".into(),
+        value: value.into(),
+    })
+}
+
+pub(super) fn modal_interaction() -> Interaction {
+    Interaction {
+        id: NonZeroU64::new(800).unwrap(),
+        token: "m1".into(),
+    }
+}
+
 pub(super) fn deferred_privately(token: &str) -> Action {
     Action::Respond {
         interaction: slash_interaction(token),

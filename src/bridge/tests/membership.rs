@@ -1,4 +1,6 @@
-use super::moderation::{audit, officer_slash, press, slash_interaction};
+use super::moderation::{
+    audit, modal_interaction, officer_slash, press, slash_interaction, submit,
+};
 use super::*;
 
 // From research of Hypixel's guild invitation, not captured.
@@ -50,24 +52,6 @@ fn core_in_guild() -> (Core, Instant) {
     let (mut core, now) = ready_core();
     feed_online_list(&mut core, now);
     (core, now)
-}
-
-fn submit(value: &str) -> Event {
-    Event::ModalSubmit(ModalSubmit {
-        interaction: Interaction {
-            id: NonZeroU64::new(800).unwrap(),
-            token: "m1".into(),
-        },
-        modal: "check:600".into(),
-        value: value.into(),
-    })
-}
-
-fn modal_interaction() -> Interaction {
-    Interaction {
-        id: NonZeroU64::new(800).unwrap(),
-        token: "m1".into(),
-    }
 }
 
 #[test]

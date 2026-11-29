@@ -1,4 +1,7 @@
-use super::moderation::{KICKED, audit, officer_slash, press, result, slash_interaction, updated};
+use super::moderation::{
+    KICKED, audit, modal_interaction, officer_slash, press, result, slash_interaction, submit,
+    updated,
+};
 use super::*;
 
 #[test]
@@ -28,15 +31,49 @@ fn a_kick_runs_only_after_the_officer_confirms() {
     );
     assert_eq!(
         core.handle(press("confirm:600", "b1"), now),
+        [Action::Respond {
+            interaction: Interaction {
+                id: NonZeroU64::new(700).unwrap(),
+                token: "b1".into(),
+            },
+            response: Response::Modal {
+                id: "check:600".into(),
+                title: "Kick the player".into(),
+                label: "Player name".into(),
+                description: "Type Steve to kick them.".into(),
+            },
+        }]
+    );
+    assert_eq!(
+        core.handle(submit("Alex"), now),
+        [Action::Respond {
+            interaction: modal_interaction(),
+            response: Response::Embed {
+                embed: answer(
+                    "Kick",
+                    "That is not the player's name. Type **Steve** to kick them.",
+                    RED
+                ),
+                ephemeral: true,
+            },
+        }]
+    );
+    assert_eq!(
+        core.handle(submit("steve"), now),
         [
-            updated(answer("Kick", "Kicking Steve…", YELLOW)),
+            Action::Respond {
+                interaction: modal_interaction(),
+                response: Response::Update {
+                    embed: answer("Kick", "Kicking **Steve**…", YELLOW),
+                },
+            },
             Action::SendInGame("g kick Steve spam".into()),
         ]
     );
     assert_eq!(
         core.handle(line(KICKED), now),
         [
-            result("b1", "Kick", KICKED, GREEN),
+            result("m1", "Kick", KICKED, GREEN),
             audit("Kick", "/kick Steve spam", KICKED, GREEN),
             embeds_to(
                 GUILD_CHANNEL,
@@ -108,8 +145,9 @@ fn a_kick_reason_passes_the_blocked_words() {
     });
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(officer_slash("kick", &["Steve", "badword spam"], "t1"), now);
+    core.handle(press("confirm:600", "b1"), now);
     assert_eq!(
-        sends(core.handle(press("confirm:600", "b1"), now)),
+        sends(core.handle(submit("Steve"), now)),
         [Action::SendInGame("g kick Steve [censored] spam".into())]
     );
 }
@@ -122,12 +160,13 @@ fn a_confirmed_kick_of_the_bridge_account_is_refused() {
         now,
     );
     core.handle(press("confirm:600", "b1"), now);
+    core.handle(submit("KRISTIAAAAAAAAAN"), now);
     // Captured from Hypixel.
     let refusal = "You cannot kick yourself from the guild!";
     assert_eq!(
         core.handle(line(refusal), now),
         [
-            result("b1", "Kick", refusal, RED),
+            result("m1", "Kick", refusal, RED),
             audit("Kick", "/kick KRISTIAAAAAAAAAN test", refusal, RED),
         ]
     );
