@@ -5,27 +5,30 @@ mod minecraft;
 
 use std::fs::OpenOptions;
 use std::io::{self, Write};
+use std::num::NonZeroU64;
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 use axum::Router;
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::get;
 use prometheus_client::encoding::text::encode;
+use prometheus_client::metrics::gauge::Gauge;
 use prometheus_client::metrics::info::Info;
 use prometheus_client::registry::Registry;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::mpsc;
-use tracing::{error, info};
+use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
-use crate::bridge::{Action, Core, Event};
+use crate::bridge::{AccountState, Action, Core, Event, Settings};
 use crate::config::{CONFIG_FILE, Config, HEALTH_PORT, default_file};
 use crate::discord::Poster;
+use crate::minecraft::ToMinecraft;
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -68,9 +71,21 @@ async fn main() -> ExitCode {
 
     let readiness = Arc::new(AtomicBool::new(false));
     let (events, events_rx) = mpsc::unbounded_channel();
+    let (to_minecraft, to_minecraft_rx) = mpsc::unbounded_channel();
     let token = config.discord.token.value.expose().to_string();
     let poster = Poster::new(token.clone());
-    let core = Core::new(config.relay.guild_channel.value);
+    let core = Core::new(Settings {
+        guild_channel: config.relay.guild_channel.value,
+        officer_channel: config.relay.officer_channel.value,
+        activity_channel: config.guild_activity_channel(),
+        link_encoder: config.relay.link_encoder.value,
+        blocked_words: config.relay.blocked_words.value.clone(),
+        command_prefix: config.commands.prefix.value.clone(),
+        officer_roles: config.discord.officer_roles.value.clone(),
+        operator_roles: config.discord.operator_roles.value.clone(),
+        settings_rows: config.rows(),
+    });
+    let shutdown = events.clone();
     tokio::spawn(discord::run_gateway(token, events.clone()));
     // azalea's client future is not Send, so it gets its own thread and runtime.
     std::thread::spawn(move || {
@@ -78,14 +93,47 @@ async fn main() -> ExitCode {
             .enable_all()
             .build()
             .expect("building the Minecraft runtime")
-            .block_on(minecraft::run(events));
+            .block_on(minecraft::run(events, to_minecraft_rx));
     });
-    tokio::spawn(run_core(core, events_rx, poster, readiness.clone()));
+    // NaN means unknown until Hypixel shows how the bridge account stands.
+    let account_muted = AccountGauge::default();
+    let account_in_guild = AccountGauge::default();
+    account_muted.set(f64::NAN);
+    account_in_guild.set(f64::NAN);
+    let mut registry = Registry::default();
+    registry.register(
+        "hybridge_build",
+        "Build information",
+        Info::new(vec![("version", env!("CARGO_PKG_VERSION"))]),
+    );
+    registry.register(
+        "hybridge_bridge_account_muted",
+        "1 while Hypixel reports the bridge account as muted",
+        account_muted.clone(),
+    );
+    registry.register(
+        "hybridge_bridge_account_in_guild",
+        "0 while Hypixel reports the bridge account outside a guild",
+        account_in_guild.clone(),
+    );
+    let effects = Effects {
+        to_minecraft,
+        poster,
+        readiness: readiness.clone(),
+        admin_channel: config.discord.admin_channel.value,
+        account_muted,
+        account_in_guild,
+    };
+    let core_task = tokio::spawn(run_core(core, events_rx, effects));
 
     let servers = async {
         let health = serve("health", HEALTH_PORT, health_router(readiness));
         if config.metrics.enabled.value {
-            let metrics = serve("metrics", config.metrics.port.value, metrics_router());
+            let metrics = serve(
+                "metrics",
+                config.metrics.port.value,
+                metrics_router(registry),
+            );
             tokio::try_join!(health, metrics).map(|_| ())
         } else {
             health.await
@@ -95,6 +143,9 @@ async fn main() -> ExitCode {
         result = servers => result,
         () = shutdown_signal() => {
             info!("shutting down");
+            let _ = shutdown.send(Event::ShuttingDown);
+            // The offline notice must not hold up the stop for long.
+            let _ = tokio::time::timeout(Duration::from_secs(5), core_task).await;
             Ok(())
         }
     };
@@ -139,31 +190,86 @@ fn write_default_file() {
 }
 
 fn log_config(config: &Config) {
-    let token = &config.discord.token;
-    info!(setting = "discord.token", value = ?token.value, source = %token.source, "configuration");
-    let channel = &config.relay.guild_channel;
-    info!(setting = "relay.guild_channel", value = channel.value, source = %channel.source, "configuration");
-    let enabled = &config.metrics.enabled;
-    info!(setting = "metrics.enabled", value = enabled.value, source = %enabled.source, "configuration");
-    let port = &config.metrics.port;
-    info!(setting = "metrics.port", value = port.value, source = %port.source, "configuration");
+    for (setting, value, source) in config.rows() {
+        info!(setting, value, source, "configuration");
+    }
 }
 
-async fn run_core(
-    mut core: Core,
-    mut events: mpsc::UnboundedReceiver<Event>,
+type AccountGauge = Gauge<f64, AtomicU64>;
+
+struct Effects {
+    to_minecraft: mpsc::UnboundedSender<ToMinecraft>,
     poster: Poster,
     readiness: Arc<AtomicBool>,
-) {
-    while let Some(event) = events.recv().await {
-        for action in core.handle(event, Instant::now()) {
-            match action {
-                Action::Post { channel, content } => poster.post(channel, &content).await,
-                Action::SetReadiness(ready) => {
-                    readiness.store(ready, Ordering::Relaxed);
-                    info!(ready, "readiness changed");
+    admin_channel: Option<NonZeroU64>,
+    account_muted: AccountGauge,
+    account_in_guild: AccountGauge,
+}
+
+impl Effects {
+    async fn apply(&self, action: Action) {
+        match action {
+            Action::PostEmbeds { channel, embeds } => {
+                self.poster.post_embeds(channel, &embeds).await
+            }
+            Action::SendInGame(text) => {
+                let _ = self.to_minecraft.send(ToMinecraft::Send(text));
+            }
+            Action::ReconnectMinecraft => {
+                let _ = self.to_minecraft.send(ToMinecraft::Reconnect);
+            }
+            Action::FollowUp { token, embed } => self.poster.follow_up(&token, embed).await,
+            Action::AddReaction {
+                channel,
+                message,
+                emoji,
+            } => self.poster.add_reaction(channel, message, emoji).await,
+            Action::RemoveReaction {
+                channel,
+                message,
+                emoji,
+            } => self.poster.remove_reaction(channel, message, emoji).await,
+            Action::Alert(alert) => {
+                warn!(alert = alert.description, title = alert.author, "alert");
+                if let Some(channel) = self.admin_channel {
+                    self.poster.post_embeds(channel, &[alert]).await;
                 }
             }
+            Action::SetAccountState(state) => {
+                self.account_muted
+                    .set(f64::from(u8::from(state == AccountState::Muted)));
+                self.account_in_guild
+                    .set(f64::from(u8::from(state != AccountState::OutsideGuild)));
+            }
+            Action::Respond {
+                interaction,
+                response,
+            } => self.poster.respond(interaction, response).await,
+            Action::EditResponse { token, embed } => self.poster.edit_response(&token, embed).await,
+            Action::SetReadiness(ready) => {
+                self.readiness.store(ready, Ordering::Relaxed);
+                info!(ready, "readiness changed");
+            }
+        }
+    }
+}
+
+async fn run_core(mut core: Core, mut events: mpsc::UnboundedReceiver<Event>, effects: Effects) {
+    let mut ticks = tokio::time::interval(Duration::from_millis(100));
+    loop {
+        let event = tokio::select! {
+            event = events.recv() => match event {
+                Some(event) => event,
+                None => return,
+            },
+            _ = ticks.tick() => Event::Tick,
+        };
+        let stop = event == Event::ShuttingDown;
+        for action in core.handle(event, Instant::now()) {
+            effects.apply(action).await;
+        }
+        if stop {
+            return;
         }
     }
 }
@@ -215,16 +321,16 @@ fn ready_code(ready: bool) -> StatusCode {
     }
 }
 
-fn metrics_router() -> Router {
-    let mut registry = Registry::default();
-    registry.register(
-        "hybridge_build",
-        "Build information",
-        Info::new(vec![("version", env!("CARGO_PKG_VERSION"))]),
-    );
-    let mut body = String::new();
-    encode(&mut body, &registry).expect("writing to a String does not fail");
-    Router::new().route("/metrics", get(move || metrics(body.clone())))
+fn metrics_router(registry: Registry) -> Router {
+    let registry = Arc::new(registry);
+    Router::new().route(
+        "/metrics",
+        get(move || {
+            let mut body = String::new();
+            encode(&mut body, &registry).expect("writing to a String does not fail");
+            metrics(body)
+        }),
+    )
 }
 
 async fn metrics(body: String) -> impl IntoResponse {

@@ -3,6 +3,8 @@ use std::ffi::OsString;
 use std::io;
 use std::num::NonZeroU64;
 
+use crate::bridge::LinkEncoder;
+
 pub const HEALTH_PORT: u16 = 8080;
 pub const CONFIG_FILE: &str = "/config/config.toml";
 const DEFAULT_METRICS_PORT: u16 = 9090;
@@ -21,10 +23,39 @@ pub fn default_file() -> String {
 [discord]
 # The Discord bot token. Required.
 # token = ""
+# The ID of the Discord channel for alerts to operators, such as a muted
+# bridge account. Without it, alerts go to the log only.
+# admin_channel = 0
+# The IDs of the Discord roles for officers and for operators. A member
+# with several roles gets the highest level. Discord's Administrator
+# permission grants nothing in the bridge.
+# officer_roles = []
+# operator_roles = []
 
 [relay]
 # The ID of the Discord channel for guild chat. Required.
 # guild_channel = 0
+# The ID of the Discord channel for officer chat. Without it, officer
+# chat is not relayed.
+# officer_channel = 0
+# How links from Discord appear in the game: "pridge" for tokens that the
+# Pridge mod turns into clickable links, or "none" for [link] and [image].
+# link_encoder = "pridge"
+# Words and phrases that the game never sees. In Discord messages and
+# names, each one becomes [censored]. The match ignores case and finds
+# whole words only.
+# blocked_words = []
+
+[guild_activity]
+# Post guild activity, such as joins, kicks, and promotions, on Discord.
+# enabled = true
+# The ID of a Discord channel for guild activity. Without it, they go to
+# the guild relay channel.
+# channel = 0
+
+[commands]
+# The prefix for commands in the game, such as !online.
+# prefix = "!"
 
 [metrics]
 # Serve Prometheus metrics on their own port.
@@ -39,17 +70,69 @@ pub fn default_file() -> String {
 pub struct Config {
     pub discord: Discord,
     pub relay: Relay,
+    pub guild_activity: GuildActivity,
+    pub commands: Commands,
     pub metrics: Metrics,
+}
+
+impl Config {
+    pub fn rows(&self) -> Vec<(String, String, String)> {
+        fn row<T: Show>(key: &str, setting: &Setting<T>) -> (String, String, String) {
+            (key.into(), setting.value.show(), setting.source.to_string())
+        }
+        vec![
+            row("discord.token", &self.discord.token),
+            row("discord.admin_channel", &self.discord.admin_channel),
+            row("discord.officer_roles", &self.discord.officer_roles),
+            row("discord.operator_roles", &self.discord.operator_roles),
+            row("relay.guild_channel", &self.relay.guild_channel),
+            row("relay.officer_channel", &self.relay.officer_channel),
+            row("relay.link_encoder", &self.relay.link_encoder),
+            row("relay.blocked_words", &self.relay.blocked_words),
+            row("guild_activity.enabled", &self.guild_activity.enabled),
+            row("guild_activity.channel", &self.guild_activity.channel),
+            row("commands.prefix", &self.commands.prefix),
+            row("metrics.enabled", &self.metrics.enabled),
+            row("metrics.port", &self.metrics.port),
+        ]
+    }
+
+    // Guild activity goes to the guild relay channel unless it has its own channel.
+    pub fn guild_activity_channel(&self) -> Option<NonZeroU64> {
+        self.guild_activity.enabled.value.then(|| {
+            self.guild_activity
+                .channel
+                .value
+                .unwrap_or(self.relay.guild_channel.value)
+        })
+    }
+}
+
+#[derive(Debug)]
+pub struct GuildActivity {
+    pub enabled: Setting<bool>,
+    pub channel: Setting<Option<NonZeroU64>>,
+}
+
+#[derive(Debug)]
+pub struct Commands {
+    pub prefix: Setting<String>,
 }
 
 #[derive(Debug)]
 pub struct Discord {
     pub token: Setting<Secret>,
+    pub admin_channel: Setting<Option<NonZeroU64>>,
+    pub officer_roles: Setting<Vec<NonZeroU64>>,
+    pub operator_roles: Setting<Vec<NonZeroU64>>,
 }
 
 #[derive(Debug)]
 pub struct Relay {
     pub guild_channel: Setting<NonZeroU64>,
+    pub officer_channel: Setting<Option<NonZeroU64>>,
+    pub link_encoder: Setting<LinkEncoder>,
+    pub blocked_words: Setting<Vec<String>>,
 }
 
 #[derive(Debug)]
@@ -97,16 +180,104 @@ impl std::fmt::Debug for Secret {
     }
 }
 
+// A value as an operator writes it in the configuration, with secrets hidden.
+trait Show {
+    fn show(&self) -> String;
+}
+
+impl Show for Secret {
+    fn show(&self) -> String {
+        "[hidden]".into()
+    }
+}
+
+impl Show for LinkEncoder {
+    fn show(&self) -> String {
+        match self {
+            LinkEncoder::Pridge => "pridge",
+            LinkEncoder::Placeholder => "none",
+        }
+        .into()
+    }
+}
+
+impl Show for NonZeroU64 {
+    fn show(&self) -> String {
+        self.to_string()
+    }
+}
+
+impl Show for bool {
+    fn show(&self) -> String {
+        self.to_string()
+    }
+}
+
+impl Show for u16 {
+    fn show(&self) -> String {
+        self.to_string()
+    }
+}
+
+impl Show for String {
+    fn show(&self) -> String {
+        self.clone()
+    }
+}
+
+impl<T: Show> Show for Option<T> {
+    fn show(&self) -> String {
+        self.as_ref().map_or_else(|| "none".into(), Show::show)
+    }
+}
+
+impl<T: Show> Show for Vec<T> {
+    fn show(&self) -> String {
+        if self.is_empty() {
+            return "none".into();
+        }
+        self.iter().map(Show::show).collect::<Vec<_>>().join(", ")
+    }
+}
+
 trait Value: Sized {
     const EXPECTED: &'static str;
     fn parse(text: &str) -> Option<Self>;
     fn from_toml(value: &toml::Value) -> Option<Self>;
 }
 
-impl Value for Secret {
+impl Value for Vec<NonZeroU64> {
+    const EXPECTED: &'static str = "a list of Discord role IDs";
+    fn parse(text: &str) -> Option<Self> {
+        text.split(',')
+            .map(str::trim)
+            .filter(|id| !id.is_empty())
+            .map(|id| id.parse().ok())
+            .collect()
+    }
+    fn from_toml(value: &toml::Value) -> Option<Self> {
+        value
+            .as_array()?
+            .iter()
+            .map(NonZeroU64::from_toml)
+            .collect()
+    }
+}
+
+impl Value for String {
     const EXPECTED: &'static str = "a string that is not empty";
     fn parse(text: &str) -> Option<Self> {
-        (!text.is_empty()).then(|| Secret(text.to_string()))
+        (!text.is_empty()).then(|| text.to_string())
+    }
+    fn from_toml(value: &toml::Value) -> Option<Self> {
+        Self::parse(value.as_str()?)
+    }
+}
+
+impl Value for Secret {
+    const EXPECTED: &'static str = String::EXPECTED;
+    fn parse(text: &str) -> Option<Self> {
+        String::parse(text).map(Secret)
     }
     fn from_toml(value: &toml::Value) -> Option<Self> {
         Self::parse(value.as_str()?)
@@ -142,6 +313,50 @@ impl Value for NonZeroU64 {
     }
     fn from_toml(value: &toml::Value) -> Option<Self> {
         NonZeroU64::new(u64::try_from(value.as_integer()?).ok()?)
+    }
+}
+
+impl Value for LinkEncoder {
+    const EXPECTED: &'static str = "pridge or none";
+    fn parse(text: &str) -> Option<Self> {
+        match text {
+            "pridge" => Some(LinkEncoder::Pridge),
+            "none" => Some(LinkEncoder::Placeholder),
+            _ => None,
+        }
+    }
+    fn from_toml(value: &toml::Value) -> Option<Self> {
+        Self::parse(value.as_str()?)
+    }
+}
+
+impl Value for Vec<String> {
+    const EXPECTED: &'static str = "a list of words";
+    fn parse(text: &str) -> Option<Self> {
+        Some(
+            text.split(',')
+                .map(str::trim)
+                .filter(|word| !word.is_empty())
+                .map(String::from)
+                .collect(),
+        )
+    }
+    fn from_toml(value: &toml::Value) -> Option<Self> {
+        value
+            .as_array()?
+            .iter()
+            .map(|word| word.as_str().map(String::from))
+            .collect()
+    }
+}
+
+impl<T: Value> Value for Option<T> {
+    const EXPECTED: &'static str = T::EXPECTED;
+    fn parse(text: &str) -> Option<Self> {
+        T::parse(text).map(Some)
+    }
+    fn from_toml(value: &toml::Value) -> Option<Self> {
+        T::from_toml(value).map(Some)
     }
 }
 
@@ -378,7 +593,20 @@ pub fn resolve(
         errors,
     };
     let token = r.required("discord", "token");
+    let admin_channel = r.optional("discord", "admin_channel", None);
+    let officer_roles = r.optional("discord", "officer_roles", Vec::new());
+    let operator_roles = r.optional("discord", "operator_roles", Vec::new());
     let guild_channel = r.required("relay", "guild_channel");
+    let officer_channel = r.optional("relay", "officer_channel", None);
+    let link_encoder = r.optional("relay", "link_encoder", LinkEncoder::Pridge);
+    let blocked_words = r.optional("relay", "blocked_words", Vec::new());
+    let guild_activity = GuildActivity {
+        enabled: r.optional("guild_activity", "enabled", true),
+        channel: r.optional("guild_activity", "channel", None),
+    };
+    let commands = Commands {
+        prefix: r.optional("commands", "prefix", "!".to_string()),
+    };
     let metrics = Metrics {
         enabled: r.optional("metrics", "enabled", true),
         port: r.optional("metrics", "port", DEFAULT_METRICS_PORT),
@@ -393,8 +621,20 @@ pub fn resolve(
     }
     match (token, guild_channel) {
         (Some(token), Some(guild_channel)) if r.errors.is_empty() => Ok(Config {
-            discord: Discord { token },
-            relay: Relay { guild_channel },
+            discord: Discord {
+                token,
+                admin_channel,
+                officer_roles,
+                operator_roles,
+            },
+            relay: Relay {
+                guild_channel,
+                officer_channel,
+                link_encoder,
+                blocked_words,
+            },
+            guild_activity,
+            commands,
             metrics,
         }),
         _ => Err(r.errors),
@@ -627,10 +867,339 @@ mod tests {
                 },
                 ("987654321", file_source("relay.guild_channel")),
             ),
+            (
+                "no officer relay channel by default",
+                &[TOKEN, CHANNEL],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.relay.officer_channel.value),
+                        c.relay.officer_channel.source.clone(),
+                    )
+                },
+                ("None", Source::Default),
+            ),
+            (
+                "officer relay channel from variable",
+                &[TOKEN, CHANNEL, ("HYBRIDGE__RELAY__OFFICER_CHANNEL", "55")],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.relay.officer_channel.value),
+                        c.relay.officer_channel.source.clone(),
+                    )
+                },
+                ("Some(55)", env_source("HYBRIDGE__RELAY__OFFICER_CHANNEL")),
+            ),
+            (
+                "officer relay channel from config file",
+                &[TOKEN, CHANNEL],
+                Some("[relay]\nofficer_channel = 66\n"),
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.relay.officer_channel.value),
+                        c.relay.officer_channel.source.clone(),
+                    )
+                },
+                ("Some(66)", file_source("relay.officer_channel")),
+            ),
+            (
+                "pridge link encoder by default",
+                &[TOKEN, CHANNEL],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.relay.link_encoder.value),
+                        c.relay.link_encoder.source.clone(),
+                    )
+                },
+                ("Pridge", Source::Default),
+            ),
+            (
+                "link encoder none from variable",
+                &[TOKEN, CHANNEL, ("HYBRIDGE__RELAY__LINK_ENCODER", "none")],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.relay.link_encoder.value),
+                        c.relay.link_encoder.source.clone(),
+                    )
+                },
+                ("Placeholder", env_source("HYBRIDGE__RELAY__LINK_ENCODER")),
+            ),
+            (
+                "link encoder from config file",
+                &[TOKEN, CHANNEL],
+                Some("[relay]\nlink_encoder = \"none\"\n"),
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.relay.link_encoder.value),
+                        c.relay.link_encoder.source.clone(),
+                    )
+                },
+                ("Placeholder", file_source("relay.link_encoder")),
+            ),
+            (
+                "no admin channel by default",
+                &[TOKEN, CHANNEL],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.discord.admin_channel.value),
+                        c.discord.admin_channel.source.clone(),
+                    )
+                },
+                ("None", Source::Default),
+            ),
+            (
+                "admin channel from variable",
+                &[TOKEN, CHANNEL, ("HYBRIDGE__DISCORD__ADMIN_CHANNEL", "77")],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.discord.admin_channel.value),
+                        c.discord.admin_channel.source.clone(),
+                    )
+                },
+                ("Some(77)", env_source("HYBRIDGE__DISCORD__ADMIN_CHANNEL")),
+            ),
+            (
+                "no blocked words by default",
+                &[TOKEN, CHANNEL],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.relay.blocked_words.value),
+                        c.relay.blocked_words.source.clone(),
+                    )
+                },
+                ("[]", Source::Default),
+            ),
+            (
+                "blocked words from variable, comma-separated",
+                &[
+                    TOKEN,
+                    CHANNEL,
+                    ("HYBRIDGE__RELAY__BLOCKED_WORDS", "bad, very bad ,,worse"),
+                ],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.relay.blocked_words.value),
+                        c.relay.blocked_words.source.clone(),
+                    )
+                },
+                (
+                    r#"["bad", "very bad", "worse"]"#,
+                    env_source("HYBRIDGE__RELAY__BLOCKED_WORDS"),
+                ),
+            ),
+            (
+                "blocked words from config file",
+                &[TOKEN, CHANNEL],
+                Some("[relay]\nblocked_words = [\"bad\", \"worse\"]\n"),
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.relay.blocked_words.value),
+                        c.relay.blocked_words.source.clone(),
+                    )
+                },
+                (r#"["bad", "worse"]"#, file_source("relay.blocked_words")),
+            ),
+            (
+                "guild activity on by default",
+                &[TOKEN, CHANNEL],
+                None,
+                &[],
+                |c| {
+                    (
+                        c.guild_activity.enabled.value.to_string(),
+                        c.guild_activity.enabled.source.clone(),
+                    )
+                },
+                ("true", Source::Default),
+            ),
+            (
+                "guild activity channel from variable",
+                &[TOKEN, CHANNEL, ("HYBRIDGE__GUILD_ACTIVITY__CHANNEL", "88")],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.guild_activity.channel.value),
+                        c.guild_activity.channel.source.clone(),
+                    )
+                },
+                ("Some(88)", env_source("HYBRIDGE__GUILD_ACTIVITY__CHANNEL")),
+            ),
+            (
+                "no operator roles by default",
+                &[TOKEN, CHANNEL],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.discord.operator_roles.value),
+                        c.discord.operator_roles.source.clone(),
+                    )
+                },
+                ("[]", Source::Default),
+            ),
+            (
+                "officer roles from variable",
+                &[
+                    TOKEN,
+                    CHANNEL,
+                    ("HYBRIDGE__DISCORD__OFFICER_ROLES", "11, 12"),
+                ],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.discord.officer_roles.value),
+                        c.discord.officer_roles.source.clone(),
+                    )
+                },
+                ("[11, 12]", env_source("HYBRIDGE__DISCORD__OFFICER_ROLES")),
+            ),
+            (
+                "operator roles from config file",
+                &[TOKEN, CHANNEL],
+                Some("[discord]\noperator_roles = [13]\n"),
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.discord.operator_roles.value),
+                        c.discord.operator_roles.source.clone(),
+                    )
+                },
+                ("[13]", file_source("discord.operator_roles")),
+            ),
+            (
+                "command prefix by default",
+                &[TOKEN, CHANNEL],
+                None,
+                &[],
+                |c| {
+                    (
+                        c.commands.prefix.value.clone(),
+                        c.commands.prefix.source.clone(),
+                    )
+                },
+                ("!", Source::Default),
+            ),
+            (
+                "command prefix from config file",
+                &[TOKEN, CHANNEL],
+                Some("[commands]\nprefix = \"?\"\n"),
+                &[],
+                |c| {
+                    (
+                        c.commands.prefix.value.clone(),
+                        c.commands.prefix.source.clone(),
+                    )
+                },
+                ("?", file_source("commands.prefix")),
+            ),
         ];
         for (name, env, config_file, files, pick, (value, source)) in cases {
             let config = run(env, *config_file, files).unwrap_or_else(|e| panic!("{name}: {e:?}"));
             assert_eq!(pick(&config), (value.to_string(), source.clone()), "{name}");
+        }
+    }
+
+    #[test]
+    fn rows_show_values_and_sources_without_secrets() {
+        let config = run(&[TOKEN, CHANNEL], None, &[]).unwrap();
+        let rows = config.rows();
+        let row = |key: &str| {
+            rows.iter()
+                .find(|row| row.0 == key)
+                .map(|(_, value, source)| (value.as_str(), source.as_str()))
+        };
+        assert_eq!(
+            row("discord.token"),
+            Some(("[hidden]", "HYBRIDGE__DISCORD__TOKEN"))
+        );
+        assert_eq!(
+            row("relay.guild_channel"),
+            Some(("1234567890", "HYBRIDGE__RELAY__GUILD_CHANNEL"))
+        );
+        assert_eq!(row("metrics.port"), Some(("9090", "default")));
+        assert_eq!(row("commands.prefix"), Some(("!", "default")));
+        assert_eq!(row("relay.officer_channel"), Some(("none", "default")));
+        assert_eq!(row("relay.link_encoder"), Some(("pridge", "default")));
+        assert_eq!(row("relay.blocked_words"), Some(("none", "default")));
+        assert_eq!(rows.len(), 13);
+        assert!(!format!("{rows:?}").contains("t0ken"));
+    }
+
+    #[test]
+    fn rows_show_values_as_they_are_written() {
+        let env = [
+            TOKEN,
+            CHANNEL,
+            ("HYBRIDGE__RELAY__OFFICER_CHANNEL", "55"),
+            ("HYBRIDGE__RELAY__BLOCKED_WORDS", "bad,worse"),
+            ("HYBRIDGE__DISCORD__OPERATOR_ROLES", "7,8"),
+            ("HYBRIDGE__RELAY__LINK_ENCODER", "none"),
+        ];
+        let rows = run(&env, None, &[]).unwrap().rows();
+        let value = |key: &str| {
+            rows.iter()
+                .find(|row| row.0 == key)
+                .map(|row| row.1.clone())
+                .unwrap()
+        };
+        assert_eq!(value("relay.officer_channel"), "55");
+        assert_eq!(value("relay.blocked_words"), "bad, worse");
+        assert_eq!(value("discord.operator_roles"), "7, 8");
+        assert_eq!(value("relay.link_encoder"), "none");
+        assert_eq!(value("guild_activity.enabled"), "true");
+    }
+
+    #[test]
+    fn guild_activity_channel() {
+        let cases = [
+            (
+                "guild relay channel by default",
+                &[TOKEN, CHANNEL][..],
+                Some(1234567890),
+            ),
+            (
+                "own channel",
+                &[TOKEN, CHANNEL, ("HYBRIDGE__GUILD_ACTIVITY__CHANNEL", "88")][..],
+                Some(88),
+            ),
+            (
+                "turned off",
+                &[
+                    TOKEN,
+                    CHANNEL,
+                    ("HYBRIDGE__GUILD_ACTIVITY__CHANNEL", "88"),
+                    ("HYBRIDGE__GUILD_ACTIVITY__ENABLED", "false"),
+                ][..],
+                None,
+            ),
+        ];
+        for (name, env, expected) in cases {
+            let config = run(env, None, &[]).unwrap();
+            assert_eq!(
+                config.guild_activity_channel(),
+                expected.map(|id| NonZeroU64::new(id).unwrap()),
+                "{name}"
+            );
         }
     }
 
@@ -653,6 +1222,39 @@ mod tests {
         assert!(default_file.contains("# port = 9090"), "{default_file}");
         assert!(
             default_file.contains("# guild_channel = "),
+            "{default_file}"
+        );
+        assert!(
+            default_file.contains("# officer_channel = "),
+            "{default_file}"
+        );
+        assert_eq!(config.relay.officer_channel.source, Source::Default);
+        assert_eq!(config.relay.link_encoder.source, Source::Default);
+        assert_eq!(config.relay.blocked_words.source, Source::Default);
+        assert_eq!(config.discord.admin_channel.source, Source::Default);
+        assert_eq!(config.guild_activity.enabled.source, Source::Default);
+        assert_eq!(config.guild_activity.channel.source, Source::Default);
+        assert_eq!(config.commands.prefix.source, Source::Default);
+        assert!(default_file.contains("[guild_activity]"), "{default_file}");
+        assert!(
+            default_file.contains("# officer_roles = []"),
+            "{default_file}"
+        );
+        assert!(
+            default_file.contains("# operator_roles = []"),
+            "{default_file}"
+        );
+        assert!(default_file.contains("# prefix = \"!\""), "{default_file}");
+        assert!(
+            default_file.contains("# admin_channel = "),
+            "{default_file}"
+        );
+        assert!(
+            default_file.contains("# blocked_words = []"),
+            "{default_file}"
+        );
+        assert!(
+            default_file.contains("# link_encoder = \"pridge\""),
             "{default_file}"
         );
         assert!(default_file.contains("port 8080"), "{default_file}");
@@ -972,6 +1574,64 @@ mod tests {
                 &[ConfigError::Invalid {
                     source: env_source("HYBRIDGE__RELAY__GUILD_CHANNEL"),
                     expected: "a Discord channel ID",
+                }],
+            ),
+            (
+                "officer relay channel that is not an ID",
+                &[
+                    TOKEN,
+                    CHANNEL,
+                    ("HYBRIDGE__RELAY__OFFICER_CHANNEL", "officers"),
+                ],
+                None,
+                &[],
+                &[ConfigError::Invalid {
+                    source: env_source("HYBRIDGE__RELAY__OFFICER_CHANNEL"),
+                    expected: "a Discord channel ID",
+                }],
+            ),
+            (
+                "unknown link encoder",
+                &[TOKEN, CHANNEL, ("HYBRIDGE__RELAY__LINK_ENCODER", "stuf")],
+                None,
+                &[],
+                &[ConfigError::Invalid {
+                    source: env_source("HYBRIDGE__RELAY__LINK_ENCODER"),
+                    expected: "pridge or none",
+                }],
+            ),
+            (
+                "blocked words that are not a list of strings",
+                &[TOKEN, CHANNEL],
+                Some("[relay]\nblocked_words = [\"bad\", 3]\n"),
+                &[],
+                &[ConfigError::Invalid {
+                    source: file_source("relay.blocked_words"),
+                    expected: "a list of words",
+                }],
+            ),
+            (
+                "role that is not an ID",
+                &[
+                    TOKEN,
+                    CHANNEL,
+                    ("HYBRIDGE__DISCORD__OPERATOR_ROLES", "11,admins"),
+                ],
+                None,
+                &[],
+                &[ConfigError::Invalid {
+                    source: env_source("HYBRIDGE__DISCORD__OPERATOR_ROLES"),
+                    expected: "a list of Discord role IDs",
+                }],
+            ),
+            (
+                "empty command prefix",
+                &[TOKEN, CHANNEL, ("HYBRIDGE__COMMANDS__PREFIX", "")],
+                None,
+                &[],
+                &[ConfigError::Invalid {
+                    source: env_source("HYBRIDGE__COMMANDS__PREFIX"),
+                    expected: "a string that is not empty",
                 }],
             ),
             (

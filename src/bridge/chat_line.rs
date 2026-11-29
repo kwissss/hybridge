@@ -1,10 +1,174 @@
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Chat {
+    Guild,
+    Officer,
+}
+
+impl Chat {
+    // The Hypixel command that writes into this chat.
+    pub fn chat_prefix(self) -> &'static str {
+        match self {
+            Chat::Guild => "gc",
+            Chat::Officer => "oc",
+        }
+    }
+}
+
+// The lines of Hypixel's reply to /g online.
+#[derive(Debug, PartialEq)]
+pub enum ListLine {
+    Rank(String),
+    Members(Vec<String>),
+    Total(u32),
+    Online(u32),
+    End,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Rejection {
+    // The account can speak, but Hypixel refuses the same message twice.
+    Repeat,
+    Message,
+    Muted,
+    OutsideGuild,
+}
+
+// Hypixel's replies to a message that it does not deliver.
+const REJECTIONS: [(&str, Rejection); 8] = [
+    ("You cannot say the same message twice!", Rejection::Repeat),
+    ("Advertising is against the rules.", Rejection::Message),
+    ("We blocked your comment \"", Rejection::Message),
+    ("You are sending commands too fast!", Rejection::Message),
+    (
+        "You don't have access to the officer chat!",
+        Rejection::Message,
+    ),
+    ("Your mute will expire in ", Rejection::Muted),
+    ("You're currently guild muted for ", Rejection::Muted),
+    (
+        "You must be in a guild to use this command!",
+        Rejection::OutsideGuild,
+    ),
+];
+
 #[derive(Debug, PartialEq)]
 pub enum ChatLine {
-    Guild { name: String, message: String },
+    Message {
+        chat: Chat,
+        // The Hypixel rank and the byte offset of its opening bracket in the line.
+        rank: Option<(String, usize)>,
+        name: String,
+        message: String,
+    },
+    Rejected(Rejection),
+    GuildActivity {
+        text: String,
+        player: String,
+        good: bool,
+    },
+    List(ListLine),
+}
+
+fn parse_list(line: &str) -> Option<ListLine> {
+    let line = line.trim();
+    if let Some(rank) = line
+        .strip_prefix("-- ")
+        .and_then(|rest| rest.strip_suffix(" --"))
+    {
+        return Some(ListLine::Rank(rank.into()));
+    }
+    if line.contains('●') {
+        let members = line
+            .split('●')
+            .map(str::trim)
+            .filter(|member| !member.is_empty())
+            .map(String::from)
+            .collect();
+        return Some(ListLine::Members(members));
+    }
+    let count = |prefix: &str| line.strip_prefix(prefix)?.parse().ok();
+    if let Some(total) = count("Total Members: ") {
+        return Some(ListLine::Total(total));
+    }
+    if let Some(online) = count("Online Members: ") {
+        return Some(ListLine::Online(online));
+    }
+    line.starts_with("Offline Members: ")
+        .then_some(ListLine::End)
+}
+
+enum Subject {
+    First,
+    AfterMarker,
+}
+
+// Guild chat mutes come before player mutes, because both contain "has muted".
+const ACTIVITY: [(&str, bool, Subject); 9] = [
+    (" joined the guild!", true, Subject::First),
+    (" left the guild!", false, Subject::First),
+    (" was kicked from the guild by ", false, Subject::First),
+    (" was promoted from ", true, Subject::First),
+    (" was demoted from ", false, Subject::First),
+    (" has muted the guild chat for ", false, Subject::First),
+    (" has unmuted the guild chat!", true, Subject::First),
+    (" has muted ", false, Subject::AfterMarker),
+    (" has unmuted ", true, Subject::AfterMarker),
+];
+
+// Hypixel writes player names without colons, so a line with one is chat.
+fn parse_activity(line: &str) -> Option<ChatLine> {
+    if line.contains(':') {
+        return None;
+    }
+    let event = |text: &str, player: &str, good| {
+        Some(ChatLine::GuildActivity {
+            text: text.into(),
+            player: player.into(),
+            good,
+        })
+    };
+    if let Some(rest) = line.strip_prefix("Guild > ") {
+        if let Some(player) = rest.strip_suffix(" joined.") {
+            return event(rest, player, true);
+        }
+        return event(rest, rest.strip_suffix(" left.")?, false);
+    }
+    let (marker, good, subject) = ACTIVITY.iter().find(|(marker, ..)| line.contains(marker))?;
+    let named = match subject {
+        Subject::First => line,
+        Subject::AfterMarker => &line[line.find(marker)? + marker.len()..],
+    };
+    let player = skip_bracketed(named).split(' ').next()?;
+    event(line, player, *good)
 }
 
 pub fn parse(line: &str) -> Option<ChatLine> {
-    let rest = line.strip_prefix("Guild > ")?;
+    // Hypixel frames some replies with dashed lines in the same chat packet.
+    let rejection = line.lines().find_map(|part| {
+        REJECTIONS
+            .iter()
+            .find(|(start, _)| part.trim().starts_with(start))
+    });
+    if let Some(&(_, rejection)) = rejection {
+        return Some(ChatLine::Rejected(rejection));
+    }
+    if let Some(activity) = parse_activity(line) {
+        return Some(activity);
+    }
+    // A player's chat line can contain anything, so it goes before the list lines.
+    parse_message(line).or_else(|| parse_list(line).map(ChatLine::List))
+}
+
+fn parse_message(line: &str) -> Option<ChatLine> {
+    let (chat, rest) = if let Some(rest) = line.strip_prefix("Guild > ") {
+        (Chat::Guild, rest)
+    } else {
+        (Chat::Officer, line.strip_prefix("Officer > ")?)
+    };
+    let rank = rest
+        .strip_prefix('[')
+        .and_then(|inner| inner.split_once(']'))
+        .map(|(rank, _)| (rank.to_string(), line.len() - rest.len()));
     let rest = skip_bracketed(rest);
     let (name, rest) = rest.split_at(rest.find([' ', ':'])?);
     let rest = skip_bracketed(rest.strip_prefix(' ').unwrap_or(rest));
@@ -12,7 +176,9 @@ pub fn parse(line: &str) -> Option<ChatLine> {
     if name.is_empty() || message.is_empty() {
         return None;
     }
-    Some(ChatLine::Guild {
+    Some(ChatLine::Message {
+        chat,
+        rank,
         name: name.into(),
         message: message.into(),
     })

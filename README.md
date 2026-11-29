@@ -4,7 +4,37 @@ Hybridge relays chat between one Hypixel guild and one Discord server. It runs a
 
 ## Status
 
-Hybridge is in early development. It relays guild chat from the game to the guild relay channel on Discord. The relay from Discord into the game comes with [#6](https://github.com/kwissss/hybridge/issues/6). The [spec](https://github.com/kwissss/hybridge/issues/1) lists the planned features.
+Hybridge is in early development. It relays guild chat and officer chat in both directions, posts guild activity, and has commands for members and operators. SkyBlock lookups and moderation commands are planned. The [spec](https://github.com/kwissss/hybridge/issues/1) lists all planned features.
+
+## Features
+
+Relay:
+
+- Guild chat and officer chat go both ways, each with its own relay channel on Discord. The officer relay needs a bridge account with a guild rank that can use officer chat.
+- In-game lines appear on Discord as embeds with the player's rank, rank color, and skin head. A player's lines from about one second share one post. Discord loads the skin head from mc-heads.net.
+- Discord messages appear in the game as `<author>: <message>`. Mentions, emoji, stickers, and replies become readable text, and long messages split into parts that the [Pridge](https://modrinth.com/mod/pridge) mod joins again.
+- A Discord message that waits for the game gets ⏳. A message that Hypixel refuses gets ❌, and Hybridge does not send it again.
+- Everything Hybridge posts on Discord is an embed with a timestamp.
+
+Guild activity:
+
+- Joins, leaves, kicks, promotions, demotions, mutes, and members who log in or out appear as compact embeds in the guild relay channel, or in `guild_activity.channel`. Set `guild_activity.enabled` to `false` to turn them off.
+
+Commands:
+
+- `online` lists the online guild members, and `status` shows the connections. They work as slash commands on Discord and with the prefix in guild chat and officer chat, for example `!online`. Each member can use each command once every 10 seconds.
+- `/settings` shows each effective setting and its source, with secrets hidden. `/reconnect` starts a new Minecraft session. Only members with a role from `operator_roles` can use them, and only they see the replies. For operators, `/status` also shows the uptime and the length of the send queue.
+- A member with several roles gets the highest level. Discord's Administrator permission grants nothing in Hybridge.
+
+Notices:
+
+- After each login, the bridge account writes "The bridge is online." in guild chat. Hypixel's answer shows at once whether the account can speak.
+
+In the guild relay channel:
+
+- A green "The bridge is online." when both connections are up.
+- A red "The bridge is offline." when the Hypixel connection drops or Hybridge stops.
+- A yellow "The bridge is reconnecting." after `/reconnect`. If Hypixel is not back after a minute, "The bridge is offline." follows.
 
 ## Before you start
 
@@ -23,7 +53,7 @@ The bridge account is the Minecraft account that Hybridge logs in with. It reads
 Hypixel enforces its own rank limits on moderation commands. Hybridge keeps no copy of guild permissions. A command that Hypixel refuses gets Hypixel's reply.
 
 > [!WARNING]
-> If you use a bridge account, Hypixel can ban that account. Other Hypixel chat bridges give the same warning.
+> If you use a bridge account, Hypixel can ban that account.
 
 Hybridge logs in with the Microsoft device-code flow. In this flow, Hybridge shows a code and a web address in the container log. You open the address in a browser and enter the code to approve the login.
 
@@ -33,7 +63,7 @@ Hybridge logs in with the Microsoft device-code flow. In this flow, Hybridge sho
 2. On the Bot page, copy the bot token.
 3. On the Bot page, under "Privileged Gateway Intents", turn on the Message Content intent. Hybridge needs it to relay Discord messages into the game.
 4. Invite the bot to your Discord server with the OAuth2 scope `bot`. This scope also includes slash commands.
-5. In each relay channel, give the bot the permissions to view the channel and send messages.
+5. In each relay channel, give the bot the permissions to view the channel, send messages, read the message history, and add reactions. In the admin channel, it needs to view the channel and send messages.
 
 ### Hypixel API key
 
@@ -74,11 +104,22 @@ Each configuration key comes from an environment variable, from the configuratio
 | Key | Variable | Default |
 | --- | --- | --- |
 | `discord.token` | `HYBRIDGE__DISCORD__TOKEN` | required |
+| `discord.admin_channel` | `HYBRIDGE__DISCORD__ADMIN_CHANNEL` | none, so alerts go to the log only |
+| `discord.officer_roles` | `HYBRIDGE__DISCORD__OFFICER_ROLES` | none |
+| `discord.operator_roles` | `HYBRIDGE__DISCORD__OPERATOR_ROLES` | none |
 | `relay.guild_channel` | `HYBRIDGE__RELAY__GUILD_CHANNEL` | required |
+| `relay.officer_channel` | `HYBRIDGE__RELAY__OFFICER_CHANNEL` | none, so officer chat is not relayed |
+| `relay.link_encoder` | `HYBRIDGE__RELAY__LINK_ENCODER` | `pridge` |
+| `relay.blocked_words` | `HYBRIDGE__RELAY__BLOCKED_WORDS` | none |
+| `guild_activity.enabled` | `HYBRIDGE__GUILD_ACTIVITY__ENABLED` | `true` |
+| `guild_activity.channel` | `HYBRIDGE__GUILD_ACTIVITY__CHANNEL` | the guild relay channel |
+| `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!` |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |
 | `metrics.port` | `HYBRIDGE__METRICS__PORT` | `9090` |
 
 - Each variable also has a `_FILE` form, for example `HYBRIDGE__DISCORD__TOKEN_FILE=/run/secrets/discord-token`. Hybridge then reads the value from that file. Set either the variable or its `_FILE` form, not both.
+- Hypixel treats a link in chat as advertising, so Hybridge never sends a link as it is. With `link_encoder` set to `pridge`, each link becomes a token that the [Pridge](https://modrinth.com/mod/pridge) mod turns back into a clickable link. With `none`, each link becomes `[link]` or `[image]`.
+- `blocked_words` is a list in the configuration file, for example `["word", "two words"]`, and comma-separated in the variable. In a Discord message or a name, each one becomes `[censored]` before the message goes into the game. The match ignores case and finds whole words only.
 - Hybridge never changes an existing configuration file.
 - If a configuration key is wrong or missing, Hybridge does not start. It logs one list of all errors.
 - To print the commented default configuration file, run the image with the arguments `config init`.
@@ -87,8 +128,10 @@ Each configuration key comes from an environment variable, from the configuratio
 
 - Logs: JSON lines on stdout only.
 - Health: port 8080 serves `/health`, `/healthz/liveness`, and `/healthz/readiness`. Hybridge is ready only while both the Minecraft and the Discord connection are up.
-- Metrics: port 9090 serves Prometheus metrics at `/metrics`. Set `HYBRIDGE__METRICS__ENABLED=false` to turn them off.
-- Shutdown: SIGTERM stops Hybridge.
+- Metrics: port 9090 serves Prometheus metrics at `/metrics`. Set `HYBRIDGE__METRICS__ENABLED=false` to turn them off. `hybridge_bridge_account_muted` is 1 and `hybridge_bridge_account_in_guild` is 0 while Hypixel refuses messages for that reason. Both are NaN, which means unknown, until Hypixel answers the online line after a login. While Hypixel refuses messages for one of these reasons, the bridge writes the online line again every 5 minutes, so the gauges change soon after a mute ends.
+- Shutdown: on SIGTERM, Hybridge posts the in-game lines that still wait for Discord and the offline notice. Discord messages that are still in the send queue get ❌.
+- Admin channel: connects, disconnects, kick reasons, login errors, stops, and the Microsoft login prompt go to the log and to `discord.admin_channel`. The login prompt never goes to a relay channel.
+- Reconnects: after a kick or a lost connection, Hybridge reconnects after 5 seconds. Each failure in a row doubles the wait, up to 5 minutes, and a session that lasts a minute resets it. A failed login is retried the same way.
 
 ## Releases
 
