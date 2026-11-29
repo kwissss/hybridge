@@ -60,6 +60,12 @@ Hypixel enforces its own rank limits on moderation commands. Hybridge keeps no c
 
 To log in, Hybridge shows a Microsoft code and a web address in the container log. If an admin channel is set, Hybridge also shows them there. Open the address and enter the code.
 
+Hybridge keeps the Microsoft token in `microsoft-token.json` in the data volume. To log in with another account, or after a failed login, stop Hybridge, delete that file, and start Hybridge again.
+
+Keep the bridge account's game language on English, and its guild join and leave notifications on (`/guild notifications`), because Hybridge reads the English chat lines. If guild chat is turned off for the bridge account, Hybridge turns it on again.
+
+Hypixel refuses a message that repeats a recent one. It can mute an account for spam such as long pastes, for advertising, and for numbers that look like an IP address. Hybridge cuts a Discord message to four lines in the game, and it writes groups of digits with commas, so `192.168.0.1` becomes `192,168,0,1`.
+
 ### Discord bot
 
 1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications/select/bot).
@@ -136,7 +142,7 @@ Each configuration key comes from an environment variable, from the configuratio
 - Metrics: port 9090 serves Prometheus metrics at `/metrics`. `hybridge_bridge_account_muted` is 1 and `hybridge_bridge_account_in_guild` is 0 while Hypixel refuses messages for that reason. Both are NaN until the first login.
 - Shutdown: on SIGTERM, Hybridge posts the in-game lines that still wait for Discord and the offline notice. Discord messages that are still in the send queue get ❌.
 - Admin channel: connects, disconnects, kick reasons, login errors, stops, and the Microsoft login prompt go to the log and to `discord.admin_channel`. The login prompt never goes to a bridge channel.
-- Reconnects: after a kick, a lost connection, or a failed login, Hybridge waits 5 seconds. Each further failure doubles the wait, up to 5 minutes.
+- Reconnects: after a kick, a lost connection, or a failed login, Hybridge waits 5 seconds. Each further failure doubles the wait, up to 5 minutes. After a ban, Hybridge stops reconnecting until you restart it.
 
 ## Releases
 
