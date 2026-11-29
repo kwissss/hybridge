@@ -801,6 +801,7 @@ impl Core {
     // The slash reply already shows the answer on Discord, so it goes to the game only.
     fn answer_in_game(&mut self, chat: Option<Chat>, text: String) {
         if let Some(chat) = chat {
+            let (text, _) = in_game::censor(&text, &self.settings.blocked_words);
             self.send_queue.push_back(Outgoing {
                 text: format!("{} {text}", chat.chat_prefix()),
                 origin: None,
@@ -810,7 +811,9 @@ impl Core {
     }
 
     // The echo of the reply never reaches Discord, so the core posts it there itself.
+    // A reply can repeat a member's words, so it passes the blocked words too.
     fn reply_in_game(&mut self, chat: Chat, text: String, now: Instant) -> Vec<Action> {
+        let (text, _) = in_game::censor(&text, &self.settings.blocked_words);
         self.send_queue.push_back(Outgoing {
             text: format!("{} {text}", chat.chat_prefix()),
             origin: None,

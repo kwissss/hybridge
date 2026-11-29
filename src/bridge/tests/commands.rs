@@ -358,20 +358,28 @@ fn slash_online_in_a_bridge_channel_also_answers_in_game() {
 }
 
 #[test]
-fn slash_commands_stay_on_discord_outside_bridge_channels_and_for_operators() {
+fn slash_commands_show_in_game_only_from_bridge_channels_and_for_members() {
     let cases = [
-        (OTHER_CHANNEL, "status"),
-        (GUILD_CHANNEL, "settings"),
-        (GUILD_CHANNEL, "reconnect"),
+        (
+            GUILD_CHANNEL,
+            "status",
+            vec![
+                gc("Alice: /status"),
+                gc("Hypixel connected, Discord connected, up 0h 0m 2s"),
+            ],
+        ),
+        (OTHER_CHANNEL, "status", vec![]),
+        (GUILD_CHANNEL, "settings", vec![]),
+        (GUILD_CHANNEL, "reconnect", vec![]),
     ];
-    for (channel, command) in cases {
+    for (channel, command, expected) in cases {
         let (mut core, now) = ready_core();
         let actions = core.handle(slash_in(channel, command, None), now);
         let sent: Vec<Action> = sends_over_time(&mut core, actions, now)
             .into_iter()
             .filter(|action| *action != limbo())
             .collect();
-        assert_eq!(sent, [], "{command}");
+        assert_eq!(sent, expected, "{command}");
     }
 }
 

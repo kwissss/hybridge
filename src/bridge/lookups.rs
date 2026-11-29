@@ -154,12 +154,18 @@ impl Lookups {
         match (&fetch, response.status) {
             (_, 200) => {
                 self.cache.retain(|_, (expires, _)| now < *expires);
-                let ttl = match fetch {
-                    Fetch::Uuid(_) => UUID_TTL,
-                    Fetch::Profiles(_) => PROFILES_TTL,
+                // A body that cannot answer a lookup is not cached, so the next lookup asks again.
+                let (ttl, usable) = match &fetch {
+                    Fetch::Uuid(_) => (UUID_TTL, player_of(&response.body).is_some()),
+                    Fetch::Profiles(uuid) => (
+                        PROFILES_TTL,
+                        !matches!(profiles_of(&response.body, uuid), Profiles::NotAList),
+                    ),
                 };
-                self.cache
-                    .insert(fetch.clone(), (now + ttl, response.body.clone()));
+                if usable {
+                    self.cache
+                        .insert(fetch.clone(), (now + ttl, response.body.clone()));
+                }
                 waiters
                     .into_iter()
                     .flat_map(|waiter| self.use_body(&fetch, &response.body, waiter, now))

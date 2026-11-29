@@ -512,3 +512,61 @@ fn game_level_shows_the_progress_as_hundredths() {
         )]
     );
 }
+
+#[test]
+fn lookup_replies_censor_blocked_words() {
+    let (mut core, now) = connected_core_with(Settings {
+        blocked_words: vec!["badword".into()],
+        ..settings()
+    });
+    core.handle(Event::Connected(Side::Discord), now);
+    let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !level Badword"), now);
+    actions.extend(core.handle(fetched(uuid("badword"), 404, MOJANG_UNKNOWN), now));
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [gc("No player is named [censored].")]
+    );
+
+    let later = now + Duration::from_secs(20);
+    let mut actions = core.handle(slash_in(GUILD_CHANNEL, "level", Some("Badword")), later);
+    actions.extend(core.handle(fetched(uuid("badword"), 404, MOJANG_UNKNOWN), later));
+    assert_eq!(
+        sends_over_time(&mut core, actions, later),
+        [
+            gc("Alice: /level [censored]"),
+            gc("No player is named [censored]."),
+        ]
+    );
+}
+
+#[test]
+fn unusable_responses_are_not_cached() {
+    let (mut core, now) = ready_core();
+    core.handle(level_slash("polarblunk", "t1"), now);
+    assert_eq!(
+        core.handle(fetched(uuid("polarblunk"), 200, "not json"), now),
+        [edited(
+            "t1",
+            failed("The Mojang API is not available. Try again later.")
+        )]
+    );
+    assert_eq!(
+        fetches(core.handle(level_slash("polarblunk", "t2"), now)),
+        [Action::Fetch(uuid("polarblunk"))]
+    );
+    core.handle(fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
+    assert_eq!(
+        core.handle(
+            fetched(profiles(POLARBLUNK), 200, r#"{"success":false}"#),
+            now
+        ),
+        [edited(
+            "t2",
+            failed("The Hypixel API is not available. Try again later.")
+        )]
+    );
+    assert_eq!(
+        fetches(core.handle(level_slash("polarblunk", "t3"), now)),
+        [Action::Fetch(profiles(POLARBLUNK))]
+    );
+}
