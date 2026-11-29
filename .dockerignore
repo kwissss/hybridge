@@ -3,3 +3,6 @@
 !Cargo.lock
 !rust-toolchain.toml
 !src
+# The release build skips the tests, so test edits keep the build cache.
+src/bridge/tests
+src/config/tests.rs
