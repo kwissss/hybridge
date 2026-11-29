@@ -2,7 +2,7 @@ use super::chat_line::{self, ChatLine};
 use super::commands::Command;
 
 // Hypixel's rejections of a guild command. A line that holds a colon is chat.
-const COMMAND_REJECTIONS: [&str; 29] = [
+const COMMAND_REJECTIONS: [&str; 31] = [
     "You must be the Guild Master to use that command",
     "You do not have permission to use this command!",
     "Your guild rank does not have permission to use this!",
@@ -27,6 +27,8 @@ const COMMAND_REJECTIONS: [&str; 29] = [
     "You've already invited",
     "Your guild is full!",
     "Already in a guild!",
+    "You're already in a guild!",
+    "You cannot leave until you /guild disband or /guild transfer!",
     "Can't find a player by the name of",
     "Invalid usage!",
     "is not muted!",

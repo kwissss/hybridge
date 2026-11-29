@@ -140,3 +140,36 @@ fn title(command: &str) -> String {
     title[..1].make_ascii_uppercase();
     title
 }
+
+#[test]
+fn hypixels_refusals_of_join_and_leave_come_back() {
+    // Captured from Hypixel, with the bridge account as Guild Master.
+    let already = "You're already in a guild!";
+    let (mut core, now) = ready_core();
+    core.handle(operator_slash("join", &["SomeGuild"]), now);
+    assert_eq!(
+        core.handle(line(already), now),
+        [
+            Action::EditResponse {
+                token: "t1".into(),
+                embed: answer("Join", already, RED),
+            },
+            audit("Join", "/join SomeGuild", already, RED),
+        ]
+    );
+    let master =
+        "You are the Guild Master! You cannot leave until you /guild disband or /guild transfer!";
+    let (mut core, now) = ready_core();
+    core.handle(operator_slash("leave", &[]), now);
+    core.handle(press("confirm:600", "b1"), now);
+    assert_eq!(
+        core.handle(line(master), now),
+        [
+            Action::EditResponse {
+                token: "b1".into(),
+                embed: answer("Leave", master, RED),
+            },
+            audit("Leave", "/leave", master, RED),
+        ]
+    );
+}
