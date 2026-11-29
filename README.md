@@ -75,6 +75,8 @@ Each configuration key comes from an environment variable, from the configuratio
 | --- | --- | --- |
 | `discord.token` | `HYBRIDGE__DISCORD__TOKEN` | required |
 | `discord.admin_channel` | `HYBRIDGE__DISCORD__ADMIN_CHANNEL` | none, so alerts go to the log only |
+| `discord.officer_roles` | `HYBRIDGE__DISCORD__OFFICER_ROLES` | none |
+| `discord.operator_roles` | `HYBRIDGE__DISCORD__OPERATOR_ROLES` | none |
 | `relay.guild_channel` | `HYBRIDGE__RELAY__GUILD_CHANNEL` | required |
 | `relay.officer_channel` | `HYBRIDGE__RELAY__OFFICER_CHANNEL` | none, so officer chat is not relayed |
 | `relay.link_encoder` | `HYBRIDGE__RELAY__LINK_ENCODER` | `pridge` |
@@ -102,6 +104,9 @@ Each configuration key comes from an environment variable, from the configuratio
 - Embeds: everything Hybridge posts on Discord is an embed with a timestamp. In-game lines show the player's rank, rank color, and skin head, and a player's lines from about one second share one post. Discord loads the skin head from mc-heads.net.
 - Guild events: joins, leaves, kicks, promotions, demotions, mutes, and members going online or offline appear as compact embeds in the guild relay channel, or in `events.channel`. Set `events.enabled` to `false` to turn them off.
 - Commands: `online` lists the online guild members, and `status` shows the connections. They work as slash commands on Discord and with the prefix in guild chat and officer chat, for example `!online`. Each member can use each command once every 10 seconds.
+- Operator commands: `/settings` shows each effective setting and its source, with secrets hidden. `/reconnect` starts a new Minecraft session. Only members with a role from `operator_roles` can use them, and only they see the replies. For operators, `/status` also shows the uptime and the length of the send queue. A member with several roles gets the highest level, and Discord's Administrator permission grants nothing.
+- Admin channel: connects, disconnects, kick reasons, login errors, stops, and the Microsoft login prompt go to the log and to `discord.admin_channel`. The login prompt never goes to a relay channel.
+- Reconnects: after a kick or a lost connection, Hybridge reconnects after 5 seconds. Each failure in a row doubles the wait, up to 5 minutes, and a session that lasts a minute resets it.
 - Notices: the guild relay channel gets a green "The bridge is online." when both connections are up, and a red "The bridge is offline." when the Hypixel connection drops or Hybridge stops.
 
 ## Releases

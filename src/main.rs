@@ -28,6 +28,7 @@ use tracing_subscriber::EnvFilter;
 use crate::bridge::{AccountState, Action, Core, Event, Settings};
 use crate::config::{CONFIG_FILE, Config, HEALTH_PORT, default_file};
 use crate::discord::Poster;
+use crate::minecraft::ToMinecraft;
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -70,7 +71,7 @@ async fn main() -> ExitCode {
 
     let readiness = Arc::new(AtomicBool::new(false));
     let (events, events_rx) = mpsc::unbounded_channel();
-    let (in_game, in_game_rx) = mpsc::unbounded_channel();
+    let (to_minecraft, to_minecraft_rx) = mpsc::unbounded_channel();
     let token = config.discord.token.value.expose().to_string();
     let poster = Poster::new(token.clone());
     let core = Core::new(Settings {
@@ -80,6 +81,9 @@ async fn main() -> ExitCode {
         link_encoder: config.relay.link_encoder.value,
         blocked_words: config.relay.blocked_words.value.clone(),
         command_prefix: config.commands.prefix.value.clone(),
+        officer_roles: config.discord.officer_roles.value.clone(),
+        operator_roles: config.discord.operator_roles.value.clone(),
+        settings_rows: config.rows(),
     });
     let shutdown = events.clone();
     tokio::spawn(discord::run_gateway(token, events.clone()));
@@ -89,7 +93,7 @@ async fn main() -> ExitCode {
             .enable_all()
             .build()
             .expect("building the Minecraft runtime")
-            .block_on(minecraft::run(events, in_game_rx));
+            .block_on(minecraft::run(events, to_minecraft_rx));
     });
     let account_muted = Gauge::default();
     let account_in_guild = Gauge::default();
@@ -111,7 +115,7 @@ async fn main() -> ExitCode {
         account_in_guild.clone(),
     );
     let effects = Effects {
-        in_game,
+        to_minecraft,
         poster,
         readiness: readiness.clone(),
         admin_channel: config.discord.admin_channel.value,
@@ -184,32 +188,13 @@ fn write_default_file() {
 }
 
 fn log_config(config: &Config) {
-    let token = &config.discord.token;
-    info!(setting = "discord.token", value = ?token.value, source = %token.source, "configuration");
-    let channel = &config.relay.guild_channel;
-    info!(setting = "relay.guild_channel", value = channel.value, source = %channel.source, "configuration");
-    let officer = &config.relay.officer_channel;
-    info!(setting = "relay.officer_channel", value = ?officer.value, source = %officer.source, "configuration");
-    let admin = &config.discord.admin_channel;
-    info!(setting = "discord.admin_channel", value = ?admin.value, source = %admin.source, "configuration");
-    let blocked = &config.relay.blocked_words;
-    info!(setting = "relay.blocked_words", value = ?blocked.value, source = %blocked.source, "configuration");
-    let events = &config.events.enabled;
-    info!(setting = "events.enabled", value = events.value, source = %events.source, "configuration");
-    let events_channel = &config.events.channel;
-    info!(setting = "events.channel", value = ?events_channel.value, source = %events_channel.source, "configuration");
-    let prefix = &config.commands.prefix;
-    info!(setting = "commands.prefix", value = prefix.value, source = %prefix.source, "configuration");
-    let encoder = &config.relay.link_encoder;
-    info!(setting = "relay.link_encoder", value = ?encoder.value, source = %encoder.source, "configuration");
-    let enabled = &config.metrics.enabled;
-    info!(setting = "metrics.enabled", value = enabled.value, source = %enabled.source, "configuration");
-    let port = &config.metrics.port;
-    info!(setting = "metrics.port", value = port.value, source = %port.source, "configuration");
+    for (setting, value, source) in config.rows() {
+        info!(setting, value, source, "configuration");
+    }
 }
 
 struct Effects {
-    in_game: mpsc::UnboundedSender<String>,
+    to_minecraft: mpsc::UnboundedSender<ToMinecraft>,
     poster: Poster,
     readiness: Arc<AtomicBool>,
     admin_channel: Option<NonZeroU64>,
@@ -224,8 +209,12 @@ impl Effects {
                 self.poster.post_embeds(channel, &embeds).await
             }
             Action::SendInGame(text) => {
-                let _ = self.in_game.send(text);
+                let _ = self.to_minecraft.send(ToMinecraft::Send(text));
             }
+            Action::ReconnectMinecraft => {
+                let _ = self.to_minecraft.send(ToMinecraft::Reconnect);
+            }
+            Action::FollowUp { token, embed } => self.poster.follow_up(&token, embed).await,
             Action::AddReaction {
                 channel,
                 message,
@@ -237,7 +226,7 @@ impl Effects {
                 emoji,
             } => self.poster.remove_reaction(channel, message, emoji).await,
             Action::Alert(alert) => {
-                warn!(alert = alert.description, "alert");
+                warn!(alert = alert.description, title = alert.author, "alert");
                 if let Some(channel) = self.admin_channel {
                     self.poster.post_embeds(channel, &[alert]).await;
                 }

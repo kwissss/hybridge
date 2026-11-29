@@ -2,9 +2,11 @@ use std::fs::{OpenOptions, Permissions};
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use azalea::auth::cache::ExpiringValue;
 use azalea::auth::{self, AccessTokenResponse};
+use azalea::auto_reconnect::AutoReconnectDelay;
 use azalea::prelude::*;
 use azalea::{ClientBuilder, Event as GameEvent, FormattedText};
 use tokio::sync::mpsc;
@@ -16,57 +18,150 @@ const SERVER: &str = "mc.hypixel.net";
 const TOKEN_CACHE: &str = "/data/microsoft-token.json";
 const TOKEN_CACHE_TEMP: &str = "/data/microsoft-token.json.tmp";
 
+// Each failure in a row doubles the wait, from FIRST_DELAY up to MAX_DELAY. A session
+// that lasts STABLE_SESSION counts as a success.
+const FIRST_DELAY: Duration = Duration::from_secs(5);
+const MAX_DELAY: Duration = Duration::from_secs(300);
+const STABLE_SESSION: Duration = Duration::from_secs(60);
+const FORCED_DELAY: Duration = Duration::from_secs(1);
+// azalea refreshes the Microsoft token only in memory, so the cache needs its own refresh.
+const TOKEN_REFRESH_INTERVAL: Duration = Duration::from_secs(3600);
+
+pub enum ToMinecraft {
+    Send(String),
+    Reconnect,
+}
+
+#[derive(Default)]
+struct Session {
+    failures: u32,
+    since: Option<Instant>,
+    forced: bool,
+}
+
 // azalea needs a Default state, so the channels are optional although run always sets them.
 #[derive(Clone, Component, Default)]
 struct State {
     events: Option<mpsc::UnboundedSender<Event>>,
-    in_game: Option<Arc<Mutex<mpsc::UnboundedReceiver<String>>>>,
+    to_minecraft: Option<Arc<Mutex<mpsc::UnboundedReceiver<ToMinecraft>>>>,
+    session: Arc<Mutex<Session>>,
 }
 
-pub async fn run(events: mpsc::UnboundedSender<Event>, in_game: mpsc::UnboundedReceiver<String>) {
-    let token = match microsoft_token().await {
-        Ok(token) => token,
-        Err(err) => {
-            error!(error = %err, "the Microsoft login failed");
-            return;
-        }
-    };
-    let account = match Account::with_microsoft_access_token(token).await {
-        Ok(account) => account,
-        Err(err) => {
-            error!(error = %err, "the Minecraft login failed");
-            return;
+fn backoff(failures: u32) -> Duration {
+    FIRST_DELAY
+        .saturating_mul(2u32.saturating_pow(failures))
+        .min(MAX_DELAY)
+}
+
+pub async fn run(
+    events: mpsc::UnboundedSender<Event>,
+    to_minecraft: mpsc::UnboundedReceiver<ToMinecraft>,
+) {
+    let mut failures = 0;
+    let account = loop {
+        match login(&events).await {
+            Ok(account) => break account,
+            Err(problem) => {
+                error!(error = problem, "the login failed");
+                let _ = events.send(Event::Problem(problem));
+                tokio::time::sleep(backoff(failures)).await;
+                failures += 1;
+            }
         }
     };
     info!(username = account.username(), "logged in to Minecraft");
     let _ = events.send(Event::BridgeAccount(account.username().to_string()));
+    tokio::spawn(refresh_token_cache(events.clone()));
     ClientBuilder::new()
         .set_handler(handle)
+        .reconnect_after(FIRST_DELAY)
         .set_state(State {
             events: Some(events),
-            in_game: Some(Arc::new(Mutex::new(in_game))),
+            to_minecraft: Some(Arc::new(Mutex::new(to_minecraft))),
+            session: Arc::default(),
         })
         .start(account, SERVER)
         .await;
 }
 
+async fn login(events: &mpsc::UnboundedSender<Event>) -> Result<Account, String> {
+    let token = microsoft_token(events)
+        .await
+        .map_err(|err| format!("The Microsoft login failed: {err}"))?;
+    Account::with_microsoft_access_token(token)
+        .await
+        .map_err(|err| format!("The Minecraft login failed: {err}"))
+}
+
+async fn refresh_token_cache(events: mpsc::UnboundedSender<Event>) {
+    let client = reqwest::Client::new();
+    loop {
+        tokio::time::sleep(TOKEN_REFRESH_INTERVAL).await;
+        let Some(cached) = read_token_cache().filter(ExpiringValue::is_expired) else {
+            continue;
+        };
+        match auth::refresh_ms_auth_token(&client, &cached.data.refresh_token, None, None).await {
+            Ok(fresh) => write_token_cache(&fresh),
+            Err(err) => {
+                warn!(error = %err, "cannot refresh the cached Microsoft token");
+                let _ = events.send(Event::Problem(format!(
+                    "Cannot refresh the cached Microsoft token, so the next start may need a new login: {err}"
+                )));
+            }
+        }
+    }
+}
+
+// azalea reads the delay when the disconnect happens, so it is set ahead of time.
+fn set_reconnect_delay(client: &Client, delay: Duration) {
+    client
+        .ecs
+        .write()
+        .insert_resource(AutoReconnectDelay::new(delay));
+}
+
 async fn handle(client: Client, event: GameEvent, state: State) {
-    let (Some(events), Some(in_game)) = (state.events, state.in_game) else {
+    let (Some(events), Some(to_minecraft)) = (state.events, state.to_minecraft) else {
         return;
     };
+    let mut session = state
+        .session
+        .lock()
+        .expect("no handler panics while it holds the lock");
     let event = match event {
         GameEvent::Tick => {
-            let mut in_game = in_game
+            if session.failures > 0
+                && session
+                    .since
+                    .is_some_and(|since| since.elapsed() >= STABLE_SESSION)
+            {
+                session.failures = 0;
+                set_reconnect_delay(&client, FIRST_DELAY);
+            }
+            let mut to_minecraft = to_minecraft
                 .lock()
                 .expect("no handler panics while it holds the lock");
-            // A command packet carries no signature, so the bridge sends unsigned chat.
-            while let Ok(command) = in_game.try_recv() {
-                debug!(command, "sending a command");
-                client.write_command_packet(&command);
+            while let Ok(message) = to_minecraft.try_recv() {
+                match message {
+                    // A command packet carries no signature, so the bridge sends unsigned chat.
+                    ToMinecraft::Send(command) => {
+                        debug!(command, "sending a command");
+                        client.write_command_packet(&command);
+                    }
+                    ToMinecraft::Reconnect => {
+                        info!("starting a new Minecraft session");
+                        session.forced = true;
+                        set_reconnect_delay(&client, FORCED_DELAY);
+                        client.disconnect();
+                    }
+                }
             }
             return;
         }
-        GameEvent::Login => Event::Connected(Side::Minecraft),
+        GameEvent::Login => {
+            session.since = Some(Instant::now());
+            Event::Connected(Side::Minecraft)
+        }
         GameEvent::Chat(packet) => {
             let mut line = ChatText {
                 text: String::new(),
@@ -79,11 +174,27 @@ async fn handle(client: Client, event: GameEvent, state: State) {
         GameEvent::Disconnect(reason) => {
             let reason = reason.map(|text| text.to_string()).unwrap_or_default();
             warn!(reason, "disconnected from Minecraft");
+            let short = session
+                .since
+                .is_none_or(|since| since.elapsed() < STABLE_SESSION);
+            if !session.forced {
+                session.failures = if short { session.failures + 1 } else { 0 };
+            }
+            session.forced = false;
+            session.since = None;
+            set_reconnect_delay(&client, backoff(session.failures));
+            if !reason.is_empty() {
+                let _ = events.send(Event::Problem(format!(
+                    "Hypixel closed the connection: {reason}"
+                )));
+            }
             Event::Disconnected(Side::Minecraft)
         }
         GameEvent::ConnectionFailed(err) => {
             warn!(error = %err, "cannot connect to Minecraft");
-            return;
+            session.failures += 1;
+            set_reconnect_delay(&client, backoff(session.failures));
+            Event::Problem(format!("Cannot connect to Hypixel: {err}"))
         }
         _ => return,
     };
@@ -120,8 +231,11 @@ fn flatten_chat(component: &FormattedText, parent_color: Option<u32>, line: &mut
     }
 }
 
-// azalea's own login flow prints the device code as plain text, so this flow logs it as JSON instead.
-async fn microsoft_token() -> Result<ExpiringValue<AccessTokenResponse>, String> {
+// azalea's own login flow prints the device code as plain text, so this flow logs it as JSON
+// and sends it to the admin channel instead.
+async fn microsoft_token(
+    events: &mpsc::UnboundedSender<Event>,
+) -> Result<ExpiringValue<AccessTokenResponse>, String> {
     let client = reqwest::Client::new();
     if let Some(cached) = read_token_cache() {
         if !cached.is_expired() {
@@ -140,12 +254,14 @@ async fn microsoft_token() -> Result<ExpiringValue<AccessTokenResponse>, String>
     let code = auth::get_ms_link_code(&client, None, None)
         .await
         .map_err(|err| err.to_string())?;
+    let link = format!("{}?otc={}", code.verification_uri, code.user_code);
     info!(
-        link = format!("{}?otc={}", code.verification_uri, code.user_code),
+        link,
         verification_uri = code.verification_uri,
         user_code = code.user_code,
         "Microsoft login: open the link and log in with the bridge account"
     );
+    let _ = events.send(Event::LoginPrompt(link));
     let token = auth::get_ms_auth_token(&client, code, None)
         .await
         .map_err(|err| err.to_string())?;

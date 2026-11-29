@@ -13,6 +13,7 @@ const NO_RANK_COLOR: u32 = 0xAAAAAA;
 // Discord's own green and red.
 pub const GREEN: u32 = 0x57F287;
 pub const RED: u32 = 0xED4245;
+pub const YELLOW: u32 = 0xFEE75C;
 
 #[derive(Debug, PartialEq)]
 pub struct Embed {
@@ -50,6 +51,15 @@ pub fn event_embed(text: &str, player: &str, color: u32) -> Embed {
 
 fn head(player: &str) -> String {
     format!("https://mc-heads.net/avatar/{player}")
+}
+
+pub fn login_prompt(link: &str) -> Embed {
+    Embed {
+        author: Some("Microsoft login".into()),
+        icon_url: None,
+        color: YELLOW,
+        description: format!("Log in the bridge account here: {link}"),
+    }
 }
 
 pub fn alert(text: String, color: u32) -> Embed {

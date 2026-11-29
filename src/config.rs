@@ -26,6 +26,11 @@ pub fn default_file() -> String {
 # The ID of the Discord channel for alerts to operators, such as a muted
 # bridge account. Without it, alerts go to the log only.
 # admin_channel = 0
+# The IDs of the Discord roles for officers and for operators. A member
+# with several roles gets the highest level. Discord's Administrator
+# permission grants nothing in the bridge.
+# officer_roles = []
+# operator_roles = []
 
 [relay]
 # The ID of the Discord channel for guild chat. Required.
@@ -71,6 +76,27 @@ pub struct Config {
 }
 
 impl Config {
+    pub fn rows(&self) -> Vec<(String, String, String)> {
+        fn row<T: Show>(key: &str, setting: &Setting<T>) -> (String, String, String) {
+            (key.into(), setting.value.show(), setting.source.to_string())
+        }
+        vec![
+            row("discord.token", &self.discord.token),
+            row("discord.admin_channel", &self.discord.admin_channel),
+            row("discord.officer_roles", &self.discord.officer_roles),
+            row("discord.operator_roles", &self.discord.operator_roles),
+            row("relay.guild_channel", &self.relay.guild_channel),
+            row("relay.officer_channel", &self.relay.officer_channel),
+            row("relay.link_encoder", &self.relay.link_encoder),
+            row("relay.blocked_words", &self.relay.blocked_words),
+            row("events.enabled", &self.events.enabled),
+            row("events.channel", &self.events.channel),
+            row("commands.prefix", &self.commands.prefix),
+            row("metrics.enabled", &self.metrics.enabled),
+            row("metrics.port", &self.metrics.port),
+        ]
+    }
+
     // Guild events go to the guild relay channel unless an events channel is set.
     pub fn events_channel(&self) -> Option<NonZeroU64> {
         self.events.enabled.value.then(|| {
@@ -97,6 +123,8 @@ pub struct Commands {
 pub struct Discord {
     pub token: Setting<Secret>,
     pub admin_channel: Setting<Option<NonZeroU64>>,
+    pub officer_roles: Setting<Vec<NonZeroU64>>,
+    pub operator_roles: Setting<Vec<NonZeroU64>>,
 }
 
 #[derive(Debug)]
@@ -152,10 +180,88 @@ impl std::fmt::Debug for Secret {
     }
 }
 
+// A value as an operator writes it in the configuration, with secrets hidden.
+trait Show {
+    fn show(&self) -> String;
+}
+
+impl Show for Secret {
+    fn show(&self) -> String {
+        "[hidden]".into()
+    }
+}
+
+impl Show for LinkEncoder {
+    fn show(&self) -> String {
+        match self {
+            LinkEncoder::Pridge => "pridge",
+            LinkEncoder::Placeholder => "none",
+        }
+        .into()
+    }
+}
+
+impl Show for NonZeroU64 {
+    fn show(&self) -> String {
+        self.to_string()
+    }
+}
+
+impl Show for bool {
+    fn show(&self) -> String {
+        self.to_string()
+    }
+}
+
+impl Show for u16 {
+    fn show(&self) -> String {
+        self.to_string()
+    }
+}
+
+impl Show for String {
+    fn show(&self) -> String {
+        self.clone()
+    }
+}
+
+impl<T: Show> Show for Option<T> {
+    fn show(&self) -> String {
+        self.as_ref().map_or_else(|| "none".into(), Show::show)
+    }
+}
+
+impl<T: Show> Show for Vec<T> {
+    fn show(&self) -> String {
+        if self.is_empty() {
+            return "none".into();
+        }
+        self.iter().map(Show::show).collect::<Vec<_>>().join(", ")
+    }
+}
+
 trait Value: Sized {
     const EXPECTED: &'static str;
     fn parse(text: &str) -> Option<Self>;
     fn from_toml(value: &toml::Value) -> Option<Self>;
+}
+
+impl Value for Vec<NonZeroU64> {
+    const EXPECTED: &'static str = "a list of Discord role IDs";
+    fn parse(text: &str) -> Option<Self> {
+        text.split(',')
+            .map(str::trim)
+            .filter(|id| !id.is_empty())
+            .map(|id| id.parse().ok())
+            .collect()
+    }
+    fn from_toml(value: &toml::Value) -> Option<Self> {
+        value
+            .as_array()?
+            .iter()
+            .map(NonZeroU64::from_toml)
+            .collect()
+    }
 }
 
 impl Value for String {
@@ -488,6 +594,8 @@ pub fn resolve(
     };
     let token = r.required("discord", "token");
     let admin_channel = r.optional("discord", "admin_channel", None);
+    let officer_roles = r.optional("discord", "officer_roles", Vec::new());
+    let operator_roles = r.optional("discord", "operator_roles", Vec::new());
     let guild_channel = r.required("relay", "guild_channel");
     let officer_channel = r.optional("relay", "officer_channel", None);
     let link_encoder = r.optional("relay", "link_encoder", LinkEncoder::Pridge);
@@ -516,6 +624,8 @@ pub fn resolve(
             discord: Discord {
                 token,
                 admin_channel,
+                officer_roles,
+                operator_roles,
             },
             relay: Relay {
                 guild_channel,
@@ -934,6 +1044,49 @@ mod tests {
                 ("Some(88)", env_source("HYBRIDGE__EVENTS__CHANNEL")),
             ),
             (
+                "no operator roles by default",
+                &[TOKEN, CHANNEL],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.discord.operator_roles.value),
+                        c.discord.operator_roles.source.clone(),
+                    )
+                },
+                ("[]", Source::Default),
+            ),
+            (
+                "officer roles from variable",
+                &[
+                    TOKEN,
+                    CHANNEL,
+                    ("HYBRIDGE__DISCORD__OFFICER_ROLES", "11, 12"),
+                ],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.discord.officer_roles.value),
+                        c.discord.officer_roles.source.clone(),
+                    )
+                },
+                ("[11, 12]", env_source("HYBRIDGE__DISCORD__OFFICER_ROLES")),
+            ),
+            (
+                "operator roles from config file",
+                &[TOKEN, CHANNEL],
+                Some("[discord]\noperator_roles = [13]\n"),
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.discord.operator_roles.value),
+                        c.discord.operator_roles.source.clone(),
+                    )
+                },
+                ("[13]", file_source("discord.operator_roles")),
+            ),
+            (
                 "command prefix by default",
                 &[TOKEN, CHANNEL],
                 None,
@@ -964,6 +1117,56 @@ mod tests {
             let config = run(env, *config_file, files).unwrap_or_else(|e| panic!("{name}: {e:?}"));
             assert_eq!(pick(&config), (value.to_string(), source.clone()), "{name}");
         }
+    }
+
+    #[test]
+    fn rows_show_values_and_sources_without_secrets() {
+        let config = run(&[TOKEN, CHANNEL], None, &[]).unwrap();
+        let rows = config.rows();
+        let row = |key: &str| {
+            rows.iter()
+                .find(|row| row.0 == key)
+                .map(|(_, value, source)| (value.as_str(), source.as_str()))
+        };
+        assert_eq!(
+            row("discord.token"),
+            Some(("[hidden]", "HYBRIDGE__DISCORD__TOKEN"))
+        );
+        assert_eq!(
+            row("relay.guild_channel"),
+            Some(("1234567890", "HYBRIDGE__RELAY__GUILD_CHANNEL"))
+        );
+        assert_eq!(row("metrics.port"), Some(("9090", "default")));
+        assert_eq!(row("commands.prefix"), Some(("!", "default")));
+        assert_eq!(row("relay.officer_channel"), Some(("none", "default")));
+        assert_eq!(row("relay.link_encoder"), Some(("pridge", "default")));
+        assert_eq!(row("relay.blocked_words"), Some(("none", "default")));
+        assert_eq!(rows.len(), 13);
+        assert!(!format!("{rows:?}").contains("t0ken"));
+    }
+
+    #[test]
+    fn rows_show_values_as_they_are_written() {
+        let env = [
+            TOKEN,
+            CHANNEL,
+            ("HYBRIDGE__RELAY__OFFICER_CHANNEL", "55"),
+            ("HYBRIDGE__RELAY__BLOCKED_WORDS", "bad,worse"),
+            ("HYBRIDGE__DISCORD__OPERATOR_ROLES", "7,8"),
+            ("HYBRIDGE__RELAY__LINK_ENCODER", "none"),
+        ];
+        let rows = run(&env, None, &[]).unwrap().rows();
+        let value = |key: &str| {
+            rows.iter()
+                .find(|row| row.0 == key)
+                .map(|row| row.1.clone())
+                .unwrap()
+        };
+        assert_eq!(value("relay.officer_channel"), "55");
+        assert_eq!(value("relay.blocked_words"), "bad, worse");
+        assert_eq!(value("discord.operator_roles"), "7, 8");
+        assert_eq!(value("relay.link_encoder"), "none");
+        assert_eq!(value("events.enabled"), "true");
     }
 
     #[test]
@@ -1033,6 +1236,14 @@ mod tests {
         assert_eq!(config.events.channel.source, Source::Default);
         assert_eq!(config.commands.prefix.source, Source::Default);
         assert!(default_file.contains("[events]"), "{default_file}");
+        assert!(
+            default_file.contains("# officer_roles = []"),
+            "{default_file}"
+        );
+        assert!(
+            default_file.contains("# operator_roles = []"),
+            "{default_file}"
+        );
         assert!(default_file.contains("# prefix = \"!\""), "{default_file}");
         assert!(
             default_file.contains("# admin_channel = "),
@@ -1397,6 +1608,20 @@ mod tests {
                 &[ConfigError::Invalid {
                     source: file_source("relay.blocked_words"),
                     expected: "a list of words",
+                }],
+            ),
+            (
+                "role that is not an ID",
+                &[
+                    TOKEN,
+                    CHANNEL,
+                    ("HYBRIDGE__DISCORD__OPERATOR_ROLES", "11,admins"),
+                ],
+                None,
+                &[],
+                &[ConfigError::Invalid {
+                    source: env_source("HYBRIDGE__DISCORD__OPERATOR_ROLES"),
+                    expected: "a list of Discord role IDs",
                 }],
             ),
             (

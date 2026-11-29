@@ -12,7 +12,9 @@ use chat_line::{Chat, ChatLine, ListLine, Rejection};
 pub use commands::DEFINITIONS as COMMANDS;
 use commands::{Command, Level, OnlineList};
 pub use embeds::Embed;
-use embeds::{BATCH_WINDOW, Batch, GREEN, RED, alert, chat_embed, event_embed, notice};
+use embeds::{
+    BATCH_WINDOW, Batch, GREEN, RED, YELLOW, alert, chat_embed, event_embed, login_prompt, notice,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Side {
@@ -28,6 +30,9 @@ pub enum Event {
     BridgeAccount(String),
     Tick,
     ShuttingDown,
+    // Something an operator needs to know, such as a kick reason or a login error.
+    Problem(String),
+    LoginPrompt(String),
     DiscordMessage(Box<DiscordMessage>),
     SlashCommand(SlashCommand),
 }
@@ -43,6 +48,7 @@ pub struct SlashCommand {
     pub interaction: Interaction,
     pub name: String,
     pub user: NonZeroU64,
+    pub roles: Vec<NonZeroU64>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -139,6 +145,12 @@ pub enum Action {
         token: String,
         embed: Embed,
     },
+    // An ephemeral message after the first response to a slash command.
+    FollowUp {
+        token: String,
+        embed: Embed,
+    },
+    ReconnectMinecraft,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -196,6 +208,7 @@ impl MessageRef {
 
 const ONLINE: &str = "The bridge is online.";
 const OFFLINE: &str = "The bridge is offline.";
+const RECONNECTING: &str = "The bridge is reconnecting.";
 
 const WAITING: &str = "⏳";
 const REJECTED: &str = "❌";
@@ -216,6 +229,9 @@ pub struct Settings {
     pub link_encoder: LinkEncoder,
     pub blocked_words: Vec<String>,
     pub command_prefix: String,
+    pub officer_roles: Vec<NonZeroU64>,
+    pub operator_roles: Vec<NonZeroU64>,
+    pub settings_rows: Vec<(String, String, String)>,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -235,6 +251,9 @@ pub struct Core {
     batches: Vec<Batch>,
     cooldowns: HashMap<(Caller, Command), Instant>,
     online_request: Option<OnlineRequest>,
+    started: Option<Instant>,
+    // Set by /reconnect, so members see a planned reconnect instead of an outage.
+    reconnecting: bool,
 }
 
 impl Core {
@@ -253,10 +272,13 @@ impl Core {
             batches: Vec::new(),
             cooldowns: HashMap::new(),
             online_request: None,
+            started: None,
+            reconnecting: false,
         }
     }
 
     pub fn handle(&mut self, event: Event, now: Instant) -> Vec<Action> {
+        self.started.get_or_insert(now);
         let mut actions = self.apply(event, now);
         if let Some(request) = self
             .online_request
@@ -333,6 +355,7 @@ impl Core {
                             definition,
                             Caller::Game(name),
                             Requester::Game(chat),
+                            Level::Everyone,
                             now,
                         ));
                     }
@@ -344,26 +367,38 @@ impl Core {
                 interaction,
                 name,
                 user,
-            }) => match commands::find(&name)
-                .filter(|definition| definition.level == Level::Everyone)
-            {
-                Some(definition) => self.run_command(
+                roles,
+            }) => {
+                let refusal = |title: &str, text: String| {
+                    vec![Action::Respond {
+                        interaction: interaction.clone(),
+                        response: Response::Embed {
+                            embed: commands::failure_embed(title, &text),
+                            ephemeral: true,
+                        },
+                    }]
+                };
+                let Some(definition) = commands::find(&name) else {
+                    return refusal(
+                        "Unknown command",
+                        format!("Hybridge has no /{name} command."),
+                    );
+                };
+                let level = self.level_of(&roles);
+                if level < definition.level {
+                    return refusal(
+                        "Not allowed",
+                        format!("Only {} can use /{name}.", definition.level.members()),
+                    );
+                }
+                self.run_command(
                     definition,
                     Caller::Discord(user),
                     Requester::Slash(interaction),
+                    level,
                     now,
-                ),
-                None => vec![Action::Respond {
-                    interaction,
-                    response: Response::Embed {
-                        embed: commands::failure_embed(
-                            "Unknown command",
-                            &format!("Hybridge has no /{name} command."),
-                        ),
-                        ephemeral: true,
-                    },
-                }],
-            },
+                )
+            }
             Event::Connected(side) => self.set_connection(side, true),
             Event::Disconnected(side) => self.set_connection(side, false),
             Event::BridgeAccount(name) => {
@@ -371,8 +406,25 @@ impl Core {
                 vec![]
             }
             Event::Tick => vec![],
+            Event::Problem(problem) => vec![Action::Alert(alert(problem, RED))],
+            Event::LoginPrompt(link) => vec![Action::Alert(login_prompt(&link))],
             Event::ShuttingDown => {
-                let mut actions: Vec<Action> = self.batches.drain(..).map(Batch::post).collect();
+                let mut actions =
+                    vec![Action::Alert(alert("Hybridge is stopping.".into(), YELLOW))];
+                actions.extend(self.batches.drain(..).map(Batch::post));
+                // Queued messages never reach the game, so their senders learn it.
+                let mut unsent: Vec<MessageRef> = Vec::new();
+                for origin in self.send_queue.drain(..).filter_map(|out| out.origin) {
+                    if !unsent.contains(&origin) {
+                        unsent.push(origin);
+                    }
+                }
+                for origin in unsent {
+                    actions.push(origin.react(REJECTED));
+                    if self.waiting.remove(&origin) {
+                        actions.push(origin.unreact(WAITING));
+                    }
+                }
                 if self.minecraft_up && self.discord_up {
                     actions.extend(self.notice(OFFLINE, RED));
                 }
@@ -416,6 +468,23 @@ impl Core {
         }
     }
 
+    // Discord's Administrator permission counts for nothing; only the configured roles do.
+    fn level_of(&self, roles: &[NonZeroU64]) -> Level {
+        if roles
+            .iter()
+            .any(|role| self.settings.operator_roles.contains(role))
+        {
+            Level::Operator
+        } else if roles
+            .iter()
+            .any(|role| self.settings.officer_roles.contains(role))
+        {
+            Level::Officer
+        } else {
+            Level::Everyone
+        }
+    }
+
     fn relay_line(
         &mut self,
         chat: Chat,
@@ -444,6 +513,7 @@ impl Core {
         definition: &commands::Definition,
         caller: Caller,
         requester: Requester,
+        level: Level,
         now: Instant,
     ) -> Vec<Action> {
         let key = (caller, definition.command);
@@ -480,14 +550,49 @@ impl Core {
                     Requester::Game(chat) => {
                         self.reply_in_game(chat, commands::status_line(minecraft, discord), now)
                     }
-                    Requester::Slash(interaction) => vec![Action::Respond {
-                        interaction,
-                        response: Response::Embed {
-                            embed: commands::status_embed(minecraft, discord),
-                            ephemeral: false,
-                        },
-                    }],
+                    Requester::Slash(interaction) => {
+                        let mut actions = vec![Action::Respond {
+                            interaction: interaction.clone(),
+                            response: Response::Embed {
+                                embed: commands::status_embed(minecraft, discord),
+                                ephemeral: false,
+                            },
+                        }];
+                        if level == Level::Operator {
+                            let uptime = now.duration_since(self.started.unwrap_or(now));
+                            actions.push(Action::FollowUp {
+                                token: interaction.token,
+                                embed: commands::operator_status_embed(
+                                    uptime,
+                                    self.send_queue.len(),
+                                ),
+                            });
+                        }
+                        actions
+                    }
                 }
+            }
+            // Operator commands exist only on Discord, so the requester is a slash command.
+            Command::Settings | Command::Reconnect => {
+                let Requester::Slash(interaction) = requester else {
+                    return vec![];
+                };
+                let mut actions = vec![Action::Respond {
+                    interaction,
+                    response: Response::Embed {
+                        embed: if definition.command == Command::Settings {
+                            commands::settings_embed(&self.settings.settings_rows)
+                        } else {
+                            commands::reconnect_embed(self.minecraft_up)
+                        },
+                        ephemeral: true,
+                    },
+                }];
+                if definition.command == Command::Reconnect && self.minecraft_up {
+                    self.reconnecting = true;
+                    actions.push(Action::ReconnectMinecraft);
+                }
+                actions
             }
             Command::Online if !self.minecraft_up => self.fail_online(
                 requester,
@@ -708,7 +813,14 @@ impl Core {
 
     fn set_connection(&mut self, side: Side, up: bool) -> Vec<Action> {
         let was_ready = self.minecraft_up && self.discord_up;
-        if side == Side::Minecraft && up && !self.minecraft_up {
+        let was_up = match side {
+            Side::Minecraft => self.minecraft_up,
+            Side::Discord => self.discord_up,
+        };
+        if was_up == up {
+            return vec![];
+        }
+        if side == Side::Minecraft && up {
             // Limbo has no lobby chat, so the chat lines are mostly guild chat.
             self.send_queue.push_front(Outgoing {
                 text: "limbo".into(),
@@ -720,16 +832,32 @@ impl Core {
             Side::Minecraft => self.minecraft_up = up,
             Side::Discord => self.discord_up = up,
         }
-        let ready = self.minecraft_up && self.discord_up;
-        let mut actions = match (was_ready, ready) {
-            (false, true) => vec![Action::SetReadiness(true)],
-            (true, false) => vec![Action::SetReadiness(false)],
-            _ => return vec![],
+        let name = match side {
+            Side::Minecraft => "Hypixel",
+            Side::Discord => "Discord",
         };
+        let planned = side == Side::Minecraft && !up && std::mem::take(&mut self.reconnecting);
+        let mut actions = vec![Action::Alert(if up {
+            alert(format!("Connected to {name}."), GREEN)
+        } else if planned {
+            alert(
+                "Reconnecting to Hypixel, as requested with /reconnect.".into(),
+                YELLOW,
+            )
+        } else {
+            alert(format!("Disconnected from {name}."), RED)
+        })];
+        let ready = self.minecraft_up && self.discord_up;
+        if ready == was_ready {
+            return actions;
+        }
+        actions.push(Action::SetReadiness(ready));
         // Without Discord, the notice cannot reach the relay channel.
         if self.discord_up {
             actions.extend(if ready {
                 self.notice(ONLINE, GREEN)
+            } else if planned {
+                self.notice(RECONNECTING, YELLOW)
             } else {
                 self.notice(OFFLINE, RED)
             });
@@ -754,11 +882,25 @@ mod tests {
             link_encoder: LinkEncoder::Pridge,
             blocked_words: Vec::new(),
             command_prefix: "!".into(),
+            officer_roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
+            operator_roles: vec![NonZeroU64::new(OPERATOR_ROLE).unwrap()],
+            settings_rows: vec![
+                (
+                    "discord.token".into(),
+                    "[hidden]".into(),
+                    "HYBRIDGE__DISCORD__TOKEN".into(),
+                ),
+                ("metrics.port".into(), "9090".into(), "default".into()),
+            ],
         }
     }
 
+    const OFFICER_ROLE: u64 = 21;
+    const OPERATOR_ROLE: u64 = 22;
+
     const GREEN: u32 = 0x57F287;
     const RED: u32 = 0xED4245;
+    const YELLOW: u32 = 0xFEE75C;
 
     fn notice(text: &str, color: u32) -> Action {
         Action::PostEmbeds {
@@ -1135,11 +1277,163 @@ mod tests {
     }
 
     fn slash(name: &str, user: u64, token: &str) -> Event {
+        slash_with_roles(name, user, token, &[])
+    }
+
+    fn slash_with_roles(name: &str, user: u64, token: &str, roles: &[u64]) -> Event {
         Event::SlashCommand(SlashCommand {
             interaction: interaction(token),
             name: name.into(),
             user: NonZeroU64::new(user).unwrap(),
+            roles: roles
+                .iter()
+                .map(|&role| NonZeroU64::new(role).unwrap())
+                .collect(),
         })
+    }
+
+    #[test]
+    fn operator_commands_need_the_operator_role() {
+        let cases = [
+            ("no role", vec![]),
+            ("officer", vec![OFFICER_ROLE]),
+            ("unknown role", vec![99]),
+        ];
+        for (name, roles) in cases {
+            for command in ["settings", "reconnect"] {
+                let (mut core, now) = ready_core();
+                assert_eq!(
+                    core.handle(slash_with_roles(command, 7, "t1", &roles), now),
+                    [reply(
+                        "t1",
+                        answer(
+                            "Not allowed",
+                            &format!("Only operators can use /{command}."),
+                            RED
+                        ),
+                        true
+                    )],
+                    "{name}: {command}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn settings_show_values_and_sources_to_operators() {
+        let (mut core, now) = ready_core();
+        assert_eq!(
+            core.handle(
+                slash_with_roles("settings", 7, "t1", &[OFFICER_ROLE, OPERATOR_ROLE]),
+                now
+            ),
+            [reply(
+                "t1",
+                answer(
+                    "Settings",
+                    "`discord.token`: `[hidden]` (`HYBRIDGE__DISCORD__TOKEN`)\n`metrics.port`: `9090` (`default`)",
+                    GREEN
+                ),
+                true
+            )]
+        );
+    }
+
+    #[test]
+    fn reconnect_forces_a_new_session() {
+        let (mut core, now) = ready_core();
+        assert_eq!(
+            core.handle(
+                slash_with_roles("reconnect", 7, "t1", &[OPERATOR_ROLE]),
+                now
+            ),
+            [
+                reply(
+                    "t1",
+                    answer("Reconnect", "Reconnecting to Hypixel.", GREEN),
+                    true
+                ),
+                Action::ReconnectMinecraft,
+            ]
+        );
+    }
+
+    #[test]
+    fn a_forced_reconnect_tells_members() {
+        let (mut core, now) = ready_core();
+        core.handle(
+            slash_with_roles("reconnect", 7, "t1", &[OPERATOR_ROLE]),
+            now,
+        );
+        assert_eq!(
+            core.handle(Event::Disconnected(Side::Minecraft), now),
+            [
+                alert(
+                    "Reconnecting to Hypixel, as requested with /reconnect.",
+                    YELLOW
+                ),
+                Action::SetReadiness(false),
+                notice("The bridge is reconnecting.", YELLOW),
+            ]
+        );
+        assert_eq!(
+            without_alerts(core.handle(Event::Connected(Side::Minecraft), now)),
+            [
+                Action::SetReadiness(true),
+                notice("The bridge is online.", GREEN),
+                limbo(),
+            ]
+        );
+        assert_eq!(
+            without_alerts(core.handle(Event::Disconnected(Side::Minecraft), now)),
+            [
+                Action::SetReadiness(false),
+                notice("The bridge is offline.", RED),
+            ]
+        );
+    }
+
+    #[test]
+    fn reconnect_while_hypixel_is_down() {
+        let mut core = Core::new(settings());
+        let now = Instant::now();
+        core.handle(Event::Connected(Side::Discord), now);
+        assert_eq!(
+            core.handle(
+                slash_with_roles("reconnect", 7, "t1", &[OPERATOR_ROLE]),
+                now
+            ),
+            [reply(
+                "t1",
+                answer(
+                    "Reconnect",
+                    "The bridge is already reconnecting to Hypixel.",
+                    GREEN
+                ),
+                true
+            )]
+        );
+    }
+
+    #[test]
+    fn status_adds_operator_details_privately() {
+        let (mut core, now) = ready_core();
+        core.handle(discord_with_id(1, "one"), now);
+        core.handle(discord_with_id(2, "two"), now);
+        assert_eq!(
+            core.handle(slash_with_roles("status", 7, "t1", &[OPERATOR_ROLE]), now),
+            [
+                reply(
+                    "t1",
+                    answer("Status", "Hypixel: connected\nDiscord: connected", GREEN),
+                    false
+                ),
+                Action::FollowUp {
+                    token: "t1".into(),
+                    embed: answer("Operator details", "Uptime: 0h 0m 1s\nSend queue: 1", GREEN),
+                },
+            ]
+        );
     }
 
     fn reply(token: &str, embed: Embed, ephemeral: bool) -> Action {
@@ -1406,7 +1700,7 @@ mod tests {
             vec![embed(Some("VIP"), "Steve", GRAY, &["bye"])],
         );
         assert_eq!(
-            core.handle(Event::Disconnected(Side::Minecraft), now),
+            without_alerts(core.handle(Event::Disconnected(Side::Minecraft), now)),
             [
                 Action::SetReadiness(false),
                 steve,
@@ -1423,6 +1717,7 @@ mod tests {
         assert_eq!(
             core.handle(Event::ShuttingDown, now),
             [
+                alert("Hybridge is stopping.", YELLOW),
                 embeds_to(
                     GUILD_CHANNEL,
                     vec![embed(Some("VIP"), "Steve", GRAY, &["last words"])],
@@ -1522,7 +1817,11 @@ mod tests {
             (Event::Connected(Side::Minecraft), 4000, vec![limbo()]),
         ];
         for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
-            assert_eq!(core.handle(event, at(ms)), expected, "step {step}");
+            assert_eq!(
+                without_alerts(core.handle(event, at(ms))),
+                expected,
+                "step {step}"
+            );
         }
     }
 
@@ -2038,7 +2337,11 @@ mod tests {
             (discord_with_id(3, "three"), 5000, vec![gc("Alice: three")]),
         ];
         for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
-            assert_eq!(core.handle(event, at(ms)), expected, "step {step}");
+            assert_eq!(
+                without_alerts(core.handle(event, at(ms))),
+                expected,
+                "step {step}"
+            );
         }
     }
 
@@ -2058,7 +2361,11 @@ mod tests {
             (Event::Tick, 6000, vec![]),
         ];
         for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
-            assert_eq!(core.handle(event, at(ms)), expected, "step {step}");
+            assert_eq!(
+                without_alerts(core.handle(event, at(ms))),
+                expected,
+                "step {step}"
+            );
         }
     }
 
@@ -2104,6 +2411,13 @@ mod tests {
             message: id,
             emoji: "⏳",
         }
+    }
+
+    fn without_alerts(actions: Vec<Action>) -> Vec<Action> {
+        actions
+            .into_iter()
+            .filter(|action| !matches!(action, Action::Alert(_)))
+            .collect()
     }
 
     fn sends(actions: Vec<Action>) -> Vec<Action> {
@@ -2254,7 +2568,11 @@ mod tests {
             (Event::Tick, 3, vec![]),
         ];
         for (step, (event, s, expected)) in steps.into_iter().enumerate() {
-            assert_eq!(core.handle(event, at(s)), expected, "step {step}");
+            assert_eq!(
+                without_alerts(core.handle(event, at(s))),
+                expected,
+                "step {step}"
+            );
         }
     }
 
@@ -2352,7 +2670,11 @@ mod tests {
         let mute = "Your mute will expire in 6d 23h 59m";
         let steps = [
             (Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), 0, vec![]),
-            (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
+            (
+                Event::Connected(Side::Minecraft),
+                0,
+                vec![alert("Connected to Hypixel.", GREEN), limbo()],
+            ),
             (discord_with_id(1, "one"), 1, vec![gc("Alice: one")]),
             (
                 line(mute),
@@ -2466,10 +2788,93 @@ mod tests {
         core.handle(Event::Connected(Side::Discord), now);
         assert_eq!(
             core.handle(Event::ShuttingDown, now),
-            [notice("The bridge is offline.", RED)]
+            [
+                alert("Hybridge is stopping.", YELLOW),
+                notice("The bridge is offline.", RED)
+            ]
         );
         let (mut core, now) = connected_core();
-        assert_eq!(core.handle(Event::ShuttingDown, now), []);
+        assert_eq!(
+            core.handle(Event::ShuttingDown, now),
+            [alert("Hybridge is stopping.", YELLOW)]
+        );
+    }
+
+    #[test]
+    fn connection_changes_raise_alerts() {
+        let mut core = Core::new(settings());
+        let now = Instant::now();
+        let alerts = |actions: Vec<Action>| -> Vec<Action> {
+            actions
+                .into_iter()
+                .filter(|action| matches!(action, Action::Alert(_)))
+                .collect()
+        };
+        let steps = [
+            (
+                Event::Connected(Side::Discord),
+                vec![alert("Connected to Discord.", GREEN)],
+            ),
+            (Event::Connected(Side::Discord), vec![]),
+            (
+                Event::Connected(Side::Minecraft),
+                vec![alert("Connected to Hypixel.", GREEN)],
+            ),
+            (
+                Event::Problem("Hypixel closed the connection: You were kicked for spam.".into()),
+                vec![alert(
+                    "Hypixel closed the connection: You were kicked for spam.",
+                    RED,
+                )],
+            ),
+            (
+                Event::Disconnected(Side::Minecraft),
+                vec![alert("Disconnected from Hypixel.", RED)],
+            ),
+            (Event::Disconnected(Side::Minecraft), vec![]),
+            (
+                Event::Disconnected(Side::Discord),
+                vec![alert("Disconnected from Discord.", RED)],
+            ),
+        ];
+        for (step, (event, expected)) in steps.into_iter().enumerate() {
+            assert_eq!(alerts(core.handle(event, now)), expected, "step {step}");
+        }
+    }
+
+    #[test]
+    fn the_login_prompt_goes_only_to_the_admin_channel() {
+        let mut core = Core::new(settings());
+        assert_eq!(
+            core.handle(
+                Event::LoginPrompt("https://www.microsoft.com/link?otc=ABCD1234".into()),
+                Instant::now()
+            ),
+            [Action::Alert(Embed {
+                author: Some("Microsoft login".into()),
+                icon_url: None,
+                color: YELLOW,
+                description:
+                    "Log in the bridge account here: https://www.microsoft.com/link?otc=ABCD1234"
+                        .into(),
+            })]
+        );
+    }
+
+    #[test]
+    fn shutdown_marks_queued_messages_as_not_sent() {
+        let (mut core, now) = connected_core();
+        let two = NonZeroU64::new(2).unwrap();
+        core.handle(discord_with_id(1, "one"), now);
+        core.handle(discord_with_id(2, "two"), now);
+        assert_eq!(
+            core.handle(Event::ShuttingDown, now),
+            [
+                alert("Hybridge is stopping.", YELLOW),
+                rejected(two),
+                not_waiting(two)
+            ]
+        );
     }
 
     #[test]
@@ -2509,7 +2914,11 @@ mod tests {
         ];
         for (step, (event, expected)) in steps.into_iter().enumerate() {
             let now = start + Duration::from_secs(step as u64);
-            assert_eq!(core.handle(event, now), expected, "step {step}");
+            assert_eq!(
+                without_alerts(core.handle(event, now)),
+                expected,
+                "step {step}"
+            );
         }
     }
 }

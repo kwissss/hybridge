@@ -6,11 +6,26 @@ use super::embeds::{Embed, GREEN, RED};
 pub enum Command {
     Online,
     Status,
+    Settings,
+    Reconnect,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+// Higher levels can use everything that lower levels can.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
     Everyone,
+    Officer,
+    Operator,
+}
+
+impl Level {
+    pub fn members(self) -> &'static str {
+        match self {
+            Level::Everyone => "members",
+            Level::Officer => "officers",
+            Level::Operator => "operators",
+        }
+    }
 }
 
 pub struct Definition {
@@ -40,7 +55,25 @@ pub const STATUS: Definition = Definition {
     cooldown: Duration::from_secs(10),
 };
 
-pub const DEFINITIONS: [Definition; 2] = [ONLINE, STATUS];
+pub const SETTINGS: Definition = Definition {
+    name: "settings",
+    title: "Settings",
+    description: "Show each effective setting and its source",
+    command: Command::Settings,
+    level: Level::Operator,
+    cooldown: Duration::from_secs(10),
+};
+
+pub const RECONNECT: Definition = Definition {
+    name: "reconnect",
+    title: "Reconnect",
+    description: "Start a new Minecraft session",
+    command: Command::Reconnect,
+    level: Level::Operator,
+    cooldown: Duration::from_secs(10),
+};
+
+pub const DEFINITIONS: [Definition; 4] = [ONLINE, STATUS, SETTINGS, RECONNECT];
 
 pub fn cooldown(command: Command) -> Duration {
     DEFINITIONS
@@ -120,6 +153,50 @@ pub fn online_embed(list: &OnlineList) -> Embed {
         icon_url: None,
         color: GREEN,
         description: groups.join("\n"),
+    }
+}
+
+pub fn operator_status_embed(uptime: Duration, queued: usize) -> Embed {
+    let seconds = uptime.as_secs();
+    Embed {
+        author: Some("Operator details".into()),
+        icon_url: None,
+        color: GREEN,
+        description: format!(
+            "Uptime: {}h {}m {}s\nSend queue: {queued}",
+            seconds / 3600,
+            seconds / 60 % 60,
+            seconds % 60
+        ),
+    }
+}
+
+pub fn settings_embed(rows: &[(String, String, String)]) -> Embed {
+    let lines: Vec<String> = rows
+        .iter()
+        // Code spans keep Markdown from eating the underscores in variable names.
+        .map(|(key, value, source)| format!("`{key}`: `{value}` (`{source}`)"))
+        .collect();
+    Embed {
+        author: Some(SETTINGS.title.into()),
+        icon_url: None,
+        color: GREEN,
+        description: lines.join("\n"),
+    }
+}
+
+// While Hypixel is down, the bridge already reconnects by itself.
+pub fn reconnect_embed(connected: bool) -> Embed {
+    Embed {
+        author: Some(RECONNECT.title.into()),
+        icon_url: None,
+        color: GREEN,
+        description: if connected {
+            "Reconnecting to Hypixel."
+        } else {
+            "The bridge is already reconnecting to Hypixel."
+        }
+        .into(),
     }
 }
 

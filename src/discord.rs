@@ -84,6 +84,17 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                     },
                     name: data.name.clone(),
                     user: user.into_nonzero(),
+                    roles: interaction
+                        .member
+                        .as_ref()
+                        .map(|member| {
+                            member
+                                .roles
+                                .iter()
+                                .map(|role| role.into_nonzero())
+                                .collect()
+                        })
+                        .unwrap_or_default(),
                 })
             }
             Ok(GatewayEvent::Resumed) => Event::Connected(Side::Discord),
@@ -298,6 +309,23 @@ impl Poster {
             .interaction(application_id)
             .update_response(token)
             .embeds(Some(&embeds))
+            .await;
+        if let Err(err) = result {
+            warn!(error = %err, "cannot answer a slash command");
+        }
+    }
+
+    pub async fn follow_up(&self, token: &str, embed: Embed) {
+        let Some(application_id) = self.application_id().await else {
+            return;
+        };
+        let embeds = [discord_embed(&embed)];
+        let result = self
+            .client
+            .interaction(application_id)
+            .create_followup(token)
+            .embeds(&embeds)
+            .flags(MessageFlags::EPHEMERAL)
             .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot answer a slash command");
