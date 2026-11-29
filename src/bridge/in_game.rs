@@ -263,11 +263,17 @@ fn emoji_names(text: &str) -> String {
     result
 }
 
+// The emoji without a marker that Hypixel removes from chat, found in a live test of all
+// 60 of them. The others, such as ⭐ and ☕, appear in the game as they are.
+const DROPPED_BY_HYPIXEL: &str =
+    "⏩⏪⏫⏬⏰⏳⚽⚾⛄⛅⛎⛔⛪⛲⛳⛵⛺⛽✅✊✋✨❌❎❓❔❕❗➕➖➗➰➿⭕";
+
 // Symbols such as © and ♥ also count as emoji, but Minecraft shows them as text.
 fn emoji_form(candidate: &str) -> bool {
     candidate
         .chars()
         .any(|c| c > '\u{ffff}' || c == '\u{fe0f}' || c == '\u{20e3}')
+        || (candidate.chars().count() == 1 && DROPPED_BY_HYPIXEL.contains(candidate))
 }
 
 // Emoji with a skin tone have no shortcode of their own.

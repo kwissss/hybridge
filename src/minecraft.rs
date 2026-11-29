@@ -15,6 +15,7 @@ use tracing::{debug, error, info, warn};
 use crate::bridge::{ChatText, Event, Side};
 
 const SERVER: &str = "mc.hypixel.net";
+const WHITE: u32 = 0xFFFFFF;
 const TOKEN_CACHE: &str = "/data/microsoft-token.json";
 const TOKEN_CACHE_TEMP: &str = "/data/microsoft-token.json.tmp";
 
@@ -211,12 +212,12 @@ fn flatten_chat(component: &FormattedText, parent_color: Option<u32>, line: &mut
         .as_ref()
         .map(|color| color.value)
         .or(parent_color);
+    // Minecraft shows text without a color in white, so a run starts there too.
+    let shown = color.unwrap_or(WHITE);
     match component {
         FormattedText::Text(text) => {
             if !text.text.is_empty() {
-                if let Some(color) = color {
-                    line.colors.push((line.text.len(), color));
-                }
+                line.colors.push((line.text.len(), shown));
                 line.text.push_str(&text.text);
             }
         }

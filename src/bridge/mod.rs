@@ -363,7 +363,10 @@ impl Core {
                         .and_then(commands::find)
                         .filter(|definition| definition.level == Level::Everyone);
                     let mut actions = self.relay_line(chat, rank, &name, message, &colors, now);
-                    if let Some(definition) = command {
+                    // A muted account cannot answer, and Discord must not show a reply the game never saw.
+                    if let Some(definition) = command
+                        && self.account_state == AccountState::Speaking
+                    {
                         actions.extend(self.run_command(
                             definition,
                             Caller::Game(name),
@@ -1705,6 +1708,27 @@ mod tests {
     }
 
     #[test]
+    fn game_commands_get_no_reply_while_the_bridge_account_cannot_speak() {
+        let (mut core, now) = ready_core();
+        core.handle(discord("Alice", "hi"), now);
+        core.handle(line("Your mute will expire in 6d 23h 59m"), now);
+        let actions = core.handle(
+            line("Guild > [VIP] Steve [Member]: !status"),
+            now + Duration::from_secs(2),
+        );
+        assert_eq!(sends(actions), []);
+        let actions = core.handle(Event::Tick, now + Duration::from_secs(3));
+        assert_eq!(
+            actions
+                .iter()
+                .filter(|action| matches!(action, Action::PostEmbeds { .. }))
+                .count(),
+            1,
+            "only Steve's line reaches Discord: {actions:?}"
+        );
+    }
+
+    #[test]
     fn refused_or_unknown_game_commands_get_no_reply() {
         let (mut core, now) = ready_core();
         core.handle(line("Guild > [VIP] Steve [Member]: !status"), now);
@@ -1915,7 +1939,16 @@ mod tests {
                 ":family_man_woman_girl:",
             ),
             ("flag", "🇳🇱", ":netherlands:"),
-            ("symbols the game shows", "© ™ ♥ ✔ 1 #", "© ™ ♥ ✔ 1 #"),
+            (
+                "symbols the game shows",
+                "© ™ ♥ ✔ 1 # ⭐ ☕ ⚡",
+                "© ™ ♥ ✔ 1 # ⭐ ☕ ⚡",
+            ),
+            (
+                "captured: symbols that Hypixel drops",
+                "✅ ❌ ❗ ⚽",
+                ":white_check_mark: :x: :exclamation: :soccer:",
+            ),
         ];
         for (name, content, expected) in cases {
             let (mut core, now) = connected_core();
