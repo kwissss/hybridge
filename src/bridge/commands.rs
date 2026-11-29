@@ -378,7 +378,7 @@ pub fn audit_embed(
         fields: vec![
             ("Officer".into(), format!("<@{officer}>")),
             ("Command".into(), command.into()),
-            ("Hypixel".into(), reply.into()),
+            ("Reply".into(), reply.into()),
         ],
         ..result_embed(title, "", color)
     }

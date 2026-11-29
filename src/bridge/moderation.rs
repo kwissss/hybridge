@@ -13,6 +13,7 @@ use super::{
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 // An officer who does not confirm a kick in this time runs /kick again.
 const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
+const EXPIRED: &str = "Nobody confirmed the kick within a minute.";
 
 // Hypixel's rejections of a guild command. A line that holds a colon is chat.
 const COMMAND_REJECTIONS: [&str; 21] = [
@@ -69,14 +70,21 @@ impl Core {
         interaction: Interaction,
         now: Instant,
     ) -> Vec<Action> {
+        let command = std::iter::once(format!("/{}", definition.name))
+            .chain(arguments.iter().cloned())
+            .collect::<Vec<_>>()
+            .join(" ");
         let refuse = |text: &str| {
-            vec![Action::Respond {
-                interaction: interaction.clone(),
-                response: Response::Embed {
-                    embed: commands::failure_embed(definition.title, text),
-                    ephemeral: true,
+            vec![
+                Action::Respond {
+                    interaction: interaction.clone(),
+                    response: Response::Embed {
+                        embed: commands::failure_embed(definition.title, text),
+                        ephemeral: true,
+                    },
                 },
-            }]
+                Action::Audit(audit_embed(definition.title, officer, &command, text, RED)),
+            ]
         };
         if !self.minecraft_up {
             return refuse("The bridge is not connected to Hypixel.");
@@ -109,18 +117,12 @@ impl Core {
             reply_token: interaction.token.clone(),
             officer,
             officer_name: author.display_name.clone(),
-            command: std::iter::once(format!("/{}", definition.name))
-                .chain(arguments)
-                .collect::<Vec<_>>()
-                .join(" "),
+            command,
             player,
             line,
             deadline: None,
         };
         if definition.command == Command::Kick {
-            self.moderation
-                .kicks
-                .retain(|_, (_, expires)| now < *expires);
             let embed = result_embed(
                 definition.title,
                 &format!("Kick {}? Reason: {duration_or_reason}", request.player),
@@ -169,29 +171,34 @@ impl Core {
             Some(("kick-cancel", id)) => (false, id),
             _ => return vec![],
         };
+        let expired =
+            commands::failure_embed(commands::KICK.title, "This kick expired. Run /kick again.");
         let kick = id
             .parse()
             .ok()
-            .and_then(|id| self.moderation.kicks.remove(&id))
-            .filter(|(_, expires)| now < *expires);
-        let Some((mut request, _)) = kick else {
-            return update(commands::failure_embed(
-                commands::KICK.title,
-                "This kick expired. Run /kick again.",
-            ));
+            .and_then(|id| self.moderation.kicks.remove(&id));
+        let Some((mut request, expires)) = kick else {
+            return update(expired);
         };
+        if now >= expires {
+            let mut actions = update(expired);
+            actions.push(audit(&request, EXPIRED, YELLOW));
+            return actions;
+        }
         if !confirmed {
-            return update(result_embed(
+            let mut actions = update(result_embed(
                 commands::KICK.title,
                 &format!("The kick of {} is cancelled.", request.player),
                 YELLOW,
             ));
+            actions.push(audit(&request, "The officer cancelled the kick.", YELLOW));
+            return actions;
         }
         if !self.minecraft_up {
-            return update(commands::failure_embed(
-                commands::KICK.title,
-                "The bridge is not connected to Hypixel.",
-            ));
+            let offline = "The bridge is not connected to Hypixel.";
+            let mut actions = update(commands::failure_embed(commands::KICK.title, offline));
+            actions.push(audit(&request, offline, RED));
+            return actions;
         }
         let embed = result_embed(
             commands::KICK.title,
@@ -269,7 +276,18 @@ impl Core {
     }
 
     pub(super) fn moderation_timeouts(&mut self, now: Instant) -> Vec<Action> {
-        let mut actions = Vec::new();
+        let expired: Vec<NonZeroU64> = self
+            .moderation
+            .kicks
+            .iter()
+            .filter(|(_, (_, expires))| now >= *expires)
+            .map(|(&id, _)| id)
+            .collect();
+        let mut actions: Vec<Action> = expired
+            .into_iter()
+            .filter_map(|id| self.moderation.kicks.remove(&id))
+            .map(|(request, _)| audit(&request, EXPIRED, YELLOW))
+            .collect();
         while let Some(request) = self.moderation.requests.pop_front() {
             if request.deadline.is_none_or(|deadline| now < deadline) {
                 self.moderation.requests.push_front(request);
@@ -304,15 +322,24 @@ fn mentions_player(line: &str, player: &str) -> bool {
 }
 
 fn finish(request: ModerationRequest, reply: String, color: u32) -> Vec<Action> {
-    let title = request.definition.title;
-    let audit = audit_embed(title, request.officer, &request.command, &reply, color);
+    let audit = audit(&request, &reply, color);
     vec![
         Action::EditResponse {
             token: request.reply_token,
-            embed: result_embed(title, &reply, color),
+            embed: result_embed(request.definition.title, &reply, color),
         },
-        Action::Audit(audit),
+        audit,
     ]
+}
+
+fn audit(request: &ModerationRequest, reply: &str, color: u32) -> Action {
+    Action::Audit(audit_embed(
+        request.definition.title,
+        request.officer,
+        &request.command,
+        reply,
+        color,
+    ))
 }
 
 fn officer_label(name: &str) -> String {

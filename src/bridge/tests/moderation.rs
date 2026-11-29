@@ -77,7 +77,7 @@ fn audit(title: &str, command: &str, reply: &str, color: u32) -> Action {
         fields: vec![
             ("Officer".into(), "<@7>".into()),
             ("Command".into(), command.into()),
-            ("Hypixel".into(), reply.into()),
+            ("Reply".into(), reply.into()),
         ],
         ..answer(title, "", color)
     })
@@ -225,7 +225,14 @@ fn moderation_commands_check_their_input() {
         let (mut core, now) = ready_core();
         let actions = core.handle(officer_slash(command, &arguments, "t1"), now);
         match refusal {
-            Some((title, text)) => assert_eq!(actions, [refused(title, text)], "{label}"),
+            Some((title, text)) => {
+                let command = format!("/{command} {}", arguments.join(" "));
+                assert_eq!(
+                    actions,
+                    [refused(title, text), audit(title, &command, text, RED)],
+                    "{label}"
+                );
+            }
             None => assert_eq!(
                 sends(actions),
                 [Action::SendInGame("g mute Steve 30m".into())],
@@ -250,7 +257,15 @@ fn members_cannot_moderate_and_nothing_runs_without_hypixel() {
     core.handle(Event::Disconnected(Side::Minecraft), now);
     assert_eq!(
         core.handle(officer_slash("invite", &["Steve"], "t1"), now),
-        [refused("Invite", "The bridge is not connected to Hypixel.")]
+        [
+            refused("Invite", "The bridge is not connected to Hypixel."),
+            audit(
+                "Invite",
+                "/invite Steve",
+                "The bridge is not connected to Hypixel.",
+                RED
+            ),
+        ]
     );
 }
 
@@ -304,31 +319,44 @@ fn a_kick_runs_only_after_the_officer_confirms() {
 }
 
 #[test]
-fn a_cancelled_or_expired_kick_sends_nothing() {
+fn a_cancelled_or_expired_kick_sends_nothing_but_leaves_an_audit_entry() {
+    let expired = "Nobody confirmed the kick within a minute.";
     let (mut core, now) = ready_core();
     core.handle(officer_slash("kick", &["Steve", "spam"], "t1"), now);
     assert_eq!(
         core.handle(press("kick-cancel:600", "b1"), now),
-        [updated(answer(
-            "Kick",
-            "The kick of Steve is cancelled.",
-            YELLOW
-        ))]
+        [
+            updated(answer("Kick", "The kick of Steve is cancelled.", YELLOW)),
+            audit(
+                "Kick",
+                "/kick Steve spam",
+                "The officer cancelled the kick.",
+                YELLOW
+            ),
+        ]
     );
-    let expired = updated(answer("Kick", "This kick expired. Run /kick again.", RED));
-    assert_eq!(core.handle(press("kick-confirm:600", "b1"), now), [expired]);
+    let gone = updated(answer("Kick", "This kick expired. Run /kick again.", RED));
+    assert_eq!(core.handle(press("kick-confirm:600", "b1"), now), [gone]);
 
+    // A press at the expiry, before the expiry check runs.
     let (mut core, now) = ready_core();
     core.handle(officer_slash("kick", &["Steve", "spam"], "t1"), now);
     let later = now + Duration::from_secs(60);
-    let actions = core.handle(press("kick-confirm:600", "b1"), later);
     assert_eq!(
-        actions,
-        [updated(answer(
-            "Kick",
-            "This kick expired. Run /kick again.",
-            RED
-        ))]
+        core.handle(press("kick-confirm:600", "b1"), later),
+        [
+            updated(answer("Kick", "This kick expired. Run /kick again.", RED)),
+            audit("Kick", "/kick Steve spam", expired, YELLOW),
+        ]
+    );
+
+    // Nobody presses a button.
+    let (mut core, now) = ready_core();
+    core.handle(officer_slash("kick", &["Steve", "spam"], "t1"), now);
+    assert_eq!(core.handle(Event::Tick, now + Duration::from_secs(59)), []);
+    assert_eq!(
+        core.handle(Event::Tick, now + Duration::from_secs(60)),
+        [audit("Kick", "/kick Steve spam", expired, YELLOW)]
     );
 }
 
