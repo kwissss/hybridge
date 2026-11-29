@@ -1,4 +1,5 @@
 use std::num::NonZeroU64;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use tokio::sync::mpsc;
 use tracing::{error, warn};
@@ -10,14 +11,15 @@ use twilight_http::Client;
 use twilight_http::request::channel::reaction::RequestReactionType;
 use twilight_model::channel::Message;
 use twilight_model::channel::message::embed::EmbedAuthor;
-use twilight_model::channel::message::{AllowedMentions, Embed, MessageType};
+use twilight_model::channel::message::{AllowedMentions, Embed as DiscordEmbed, MessageType};
 use twilight_model::guild::PartialMember;
 use twilight_model::id::Id;
 use twilight_model::id::marker::UserMarker;
 use twilight_model::user::User;
+use twilight_model::util::Timestamp;
 
 use crate::bridge::{
-    Attachment, ChatEmbed, DiscordMessage, DiscordUser, Event, MentionNames, Reply, Side,
+    Attachment, DiscordMessage, DiscordUser, Embed, Event, MentionNames, Reply, Side,
 };
 
 pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
@@ -165,32 +167,23 @@ impl Poster {
         }
     }
 
-    pub async fn post(&self, channel: NonZeroU64, content: &str) {
-        // The default allows no pings, so "@everyone" from the game pings nobody.
-        let no_pings = AllowedMentions::default();
-        let result = self
-            .client
-            .create_message(Id::new(channel.get()))
-            .content(content)
-            .allowed_mentions(Some(&no_pings))
-            .await;
-        if let Err(err) = result {
-            warn!(error = %err, "cannot post to the relay channel");
-        }
-    }
-
-    pub async fn post_embeds(&self, channel: NonZeroU64, embeds: &[ChatEmbed]) {
-        let embeds: Vec<Embed> = embeds
+    pub async fn post_embeds(&self, channel: NonZeroU64, embeds: &[Embed]) {
+        // Discord shows the timestamp in the footer, in each reader's own time zone.
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .ok()
+            .and_then(|since| Timestamp::from_micros(since.as_micros() as i64).ok());
+        let embeds: Vec<DiscordEmbed> = embeds
             .iter()
-            .map(|embed| Embed {
-                author: Some(EmbedAuthor {
-                    icon_url: Some(embed.icon_url.clone()),
-                    name: embed.author_line.clone(),
+            .map(|embed| DiscordEmbed {
+                author: embed.author.as_ref().map(|name| EmbedAuthor {
+                    icon_url: embed.icon_url.clone(),
+                    name: name.clone(),
                     proxy_icon_url: None,
                     url: None,
                 }),
                 color: Some(embed.color),
-                description: Some(embed.description.clone()),
+                description: Some(embed.description.clone()).filter(|text| !text.is_empty()),
                 fields: Vec::new(),
                 flags: None,
                 footer: None,
@@ -198,12 +191,13 @@ impl Poster {
                 kind: "rich".into(),
                 provider: None,
                 thumbnail: None,
-                timestamp: None,
+                timestamp: now,
                 title: None,
                 url: None,
                 video: None,
             })
             .collect();
+        // The default allows no pings, so "@everyone" from the game pings nobody.
         let no_pings = AllowedMentions::default();
         let result = self
             .client
@@ -212,7 +206,7 @@ impl Poster {
             .allowed_mentions(Some(&no_pings))
             .await;
         if let Err(err) = result {
-            warn!(error = %err, "cannot post to the relay channel");
+            warn!(error = %err, "cannot post to Discord");
         }
     }
 

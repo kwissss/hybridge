@@ -212,7 +212,6 @@ struct Effects {
 impl Effects {
     async fn apply(&self, action: Action) {
         match action {
-            Action::Post { channel, content } => self.poster.post(channel, &content).await,
             Action::PostEmbeds { channel, embeds } => {
                 self.poster.post_embeds(channel, &embeds).await
             }
@@ -230,9 +229,9 @@ impl Effects {
                 emoji,
             } => self.poster.remove_reaction(channel, message, emoji).await,
             Action::Alert(alert) => {
-                warn!(alert, "alert");
+                warn!(alert = alert.description, "alert");
                 if let Some(channel) = self.admin_channel {
-                    self.poster.post(channel, &alert).await;
+                    self.poster.post_embeds(channel, &[alert]).await;
                 }
             }
             Action::SetAccountState(state) => {

@@ -8,8 +8,8 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use chat_line::{Chat, ChatLine, Rejection};
-pub use embeds::ChatEmbed;
-use embeds::{BATCH_WINDOW, Batch, chat_embed};
+pub use embeds::Embed;
+use embeds::{BATCH_WINDOW, Batch, GREEN, RED, alert, chat_embed, notice};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Side {
@@ -83,13 +83,9 @@ pub enum LinkEncoder {
 
 #[derive(Debug, PartialEq)]
 pub enum Action {
-    Post {
-        channel: NonZeroU64,
-        content: String,
-    },
     PostEmbeds {
         channel: NonZeroU64,
-        embeds: Vec<ChatEmbed>,
+        embeds: Vec<Embed>,
     },
     SetReadiness(bool),
     SendInGame(String),
@@ -103,7 +99,7 @@ pub enum Action {
         message: NonZeroU64,
         emoji: &'static str,
     },
-    Alert(String),
+    Alert(Embed),
     SetAccountState(AccountState),
 }
 
@@ -138,8 +134,8 @@ impl MessageRef {
     }
 }
 
-const ONLINE: &str = "🟢 The bridge is online.";
-const OFFLINE: &str = "🔴 The bridge is offline.";
+const ONLINE: &str = "The bridge is online.";
+const OFFLINE: &str = "The bridge is offline.";
 
 const WAITING: &str = "⏳";
 const REJECTED: &str = "❌";
@@ -268,7 +264,7 @@ impl Core {
             Event::ShuttingDown => {
                 let mut actions: Vec<Action> = self.batches.drain(..).map(Batch::post).collect();
                 if self.minecraft_up && self.discord_up {
-                    actions.extend(self.notice(OFFLINE));
+                    actions.extend(self.notice(OFFLINE, RED));
                 }
                 actions
             }
@@ -310,7 +306,7 @@ impl Core {
         }
     }
 
-    fn add_to_batch(&mut self, channel: NonZeroU64, embed: ChatEmbed, now: Instant) -> Vec<Action> {
+    fn add_to_batch(&mut self, channel: NonZeroU64, embed: Embed, now: Instant) -> Vec<Action> {
         let index = match self
             .batches
             .iter()
@@ -377,28 +373,34 @@ impl Core {
         }
         self.account_state = state;
         let alert = match state {
-            AccountState::Speaking => "The bridge account can speak again.".to_string(),
-            AccountState::Muted => format!(
-                "The bridge account is muted, so Discord messages do not reach the game. Hypixel says: {reply}"
+            AccountState::Speaking => alert("The bridge account can speak again.".into(), GREEN),
+            AccountState::Muted => alert(
+                format!(
+                    "The bridge account is muted, so Discord messages do not reach the game. Hypixel says: {reply}"
+                ),
+                RED,
             ),
-            AccountState::OutsideGuild => format!(
-                "The bridge account is not in a guild, so Discord messages do not reach the game. Hypixel says: {reply}"
+            AccountState::OutsideGuild => alert(
+                format!(
+                    "The bridge account is not in a guild, so Discord messages do not reach the game. Hypixel says: {reply}"
+                ),
+                RED,
             ),
         };
         vec![Action::Alert(alert), Action::SetAccountState(state)]
     }
 
     // Lines that wait for their post go out first, so the notice keeps its place.
-    fn notice(&mut self, text: &str) -> Vec<Action> {
+    fn notice(&mut self, text: &str, color: u32) -> Vec<Action> {
         let channel = self.settings.guild_channel;
         let mut actions: Vec<Action> = self
             .batches
             .extract_if(.., |batch| batch.channel == channel)
             .map(Batch::post)
             .collect();
-        actions.push(Action::Post {
+        actions.push(Action::PostEmbeds {
             channel,
-            content: text.into(),
+            embeds: vec![notice(text, color)],
         });
         actions
     }
@@ -425,7 +427,11 @@ impl Core {
         };
         // Without Discord, the notice cannot reach the relay channel.
         if self.discord_up {
-            actions.extend(self.notice(if ready { ONLINE } else { OFFLINE }));
+            actions.extend(if ready {
+                self.notice(ONLINE, GREEN)
+            } else {
+                self.notice(OFFLINE, RED)
+            });
         }
         actions
     }
@@ -448,11 +454,28 @@ mod tests {
         }
     }
 
-    fn guild(content: &str) -> Action {
-        Action::Post {
+    const GREEN: u32 = 0x57F287;
+    const RED: u32 = 0xED4245;
+
+    fn notice(text: &str, color: u32) -> Action {
+        Action::PostEmbeds {
             channel: GUILD_CHANNEL,
-            content: content.into(),
+            embeds: vec![Embed {
+                author: Some(text.into()),
+                icon_url: None,
+                color,
+                description: String::new(),
+            }],
         }
+    }
+
+    fn alert(text: &str, color: u32) -> Action {
+        Action::Alert(Embed {
+            author: None,
+            icon_url: None,
+            color,
+            description: text.into(),
+        })
     }
 
     fn line(text: &str) -> Event {
@@ -464,19 +487,19 @@ mod tests {
 
     const GRAY: u32 = 0xAAAAAA;
 
-    fn embed(rank: Option<&str>, name: &str, color: u32, lines: &[&str]) -> ChatEmbed {
-        ChatEmbed {
-            author_line: match rank {
+    fn embed(rank: Option<&str>, name: &str, color: u32, lines: &[&str]) -> Embed {
+        Embed {
+            author: Some(match rank {
                 Some(rank) => format!("[{rank}] {name}"),
                 None => name.into(),
-            },
-            icon_url: format!("https://mc-heads.net/avatar/{name}"),
+            }),
+            icon_url: Some(format!("https://mc-heads.net/avatar/{name}")),
             color,
             description: lines.join("\n"),
         }
     }
 
-    fn embeds_to(channel: NonZeroU64, embeds: Vec<ChatEmbed>) -> Action {
+    fn embeds_to(channel: NonZeroU64, embeds: Vec<Embed>) -> Action {
         Action::PostEmbeds { channel, embeds }
     }
 
@@ -685,7 +708,7 @@ mod tests {
             [
                 Action::SetReadiness(false),
                 steve,
-                guild("🔴 The bridge is offline."),
+                notice("The bridge is offline.", RED),
             ]
         );
     }
@@ -702,7 +725,7 @@ mod tests {
                     GUILD_CHANNEL,
                     vec![embed(Some("VIP"), "Steve", GRAY, &["last words"])],
                 ),
-                guild("🔴 The bridge is offline."),
+                notice("The bridge is offline.", RED),
             ]
         );
     }
@@ -715,7 +738,7 @@ mod tests {
             let sent = core.handle(line(&format!("Guild > P{player}: hi")), now);
             assert_eq!(sent, [], "player {player}");
         }
-        let first: Vec<ChatEmbed> = (0..10)
+        let first: Vec<Embed> = (0..10)
             .map(|player| embed(None, &format!("P{player}"), GRAY, &["hi"]))
             .collect();
         assert_eq!(
@@ -1638,9 +1661,12 @@ mod tests {
                 1,
                 vec![
                     rejected(one),
-                    Action::Alert(format!(
-                        "The bridge account is muted, so Discord messages do not reach the game. Hypixel says: {mute}"
-                    )),
+                    alert(
+                        &format!(
+                            "The bridge account is muted, so Discord messages do not reach the game. Hypixel says: {mute}"
+                        ),
+                        RED,
+                    ),
                     Action::SetAccountState(AccountState::Muted),
                 ],
             ),
@@ -1666,7 +1692,7 @@ mod tests {
                 line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: three"),
                 3,
                 vec![
-                    Action::Alert("The bridge account can speak again.".into()),
+                    alert("The bridge account can speak again.", GREEN),
                     Action::SetAccountState(AccountState::Speaking),
                 ],
             ),
@@ -1685,9 +1711,12 @@ mod tests {
             core.handle(line(reply), now),
             [
                 rejected(MESSAGE_ID),
-                Action::Alert(format!(
-                    "The bridge account is not in a guild, so Discord messages do not reach the game. Hypixel says: {reply}"
-                )),
+                alert(
+                    &format!(
+                        "The bridge account is not in a guild, so Discord messages do not reach the game. Hypixel says: {reply}"
+                    ),
+                    RED,
+                ),
                 Action::SetAccountState(AccountState::OutsideGuild),
             ]
         );
@@ -1739,7 +1768,7 @@ mod tests {
         core.handle(Event::Connected(Side::Discord), now);
         assert_eq!(
             core.handle(Event::ShuttingDown, now),
-            [guild("🔴 The bridge is offline.")]
+            [notice("The bridge is offline.", RED)]
         );
         let (mut core, now) = connected_core();
         assert_eq!(core.handle(Event::ShuttingDown, now), []);
@@ -1755,7 +1784,7 @@ mod tests {
                 Event::Connected(Side::Discord),
                 vec![
                     Action::SetReadiness(true),
-                    guild("🟢 The bridge is online."),
+                    notice("The bridge is online.", GREEN),
                 ],
             ),
             (Event::Connected(Side::Discord), vec![]),
@@ -1763,7 +1792,7 @@ mod tests {
                 Event::Disconnected(Side::Minecraft),
                 vec![
                     Action::SetReadiness(false),
-                    guild("🔴 The bridge is offline."),
+                    notice("The bridge is offline.", RED),
                 ],
             ),
             (Event::Disconnected(Side::Discord), vec![]),
@@ -1772,7 +1801,7 @@ mod tests {
                 Event::Connected(Side::Discord),
                 vec![
                     Action::SetReadiness(true),
-                    guild("🟢 The bridge is online."),
+                    notice("The bridge is online.", GREEN),
                 ],
             ),
             (
