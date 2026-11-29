@@ -54,3 +54,25 @@ fn a_long_message_reaches_the_game_in_four_parts_at_most() {
         "{actions:?}"
     );
 }
+
+#[test]
+fn guild_chat_turned_off_is_turned_on_again() {
+    let (mut core, now) = connected_core();
+    core.handle(discord("Alice", "hi"), now);
+    // Captured from Hypixel after /guild toggle.
+    let reply =
+        "You cannot send guild chat with your guild chat disabled! Use /g toggle to enable it!";
+    let actions = core.handle(line(reply), now);
+    assert!(actions.contains(&rejected(MESSAGE_ID)), "{actions:?}");
+    assert!(
+        actions.contains(&alert(
+            "Guild chat was turned off for the bridge account, so Hybridge turned it on again.",
+            YELLOW
+        )),
+        "{actions:?}"
+    );
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [Action::SendInGame("g toggle".into()), online_line()]
+    );
+}

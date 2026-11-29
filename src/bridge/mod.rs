@@ -640,9 +640,25 @@ impl Core {
                     Rejection::Repeat | Rejection::Message => None,
                     Rejection::Muted => Some(AccountState::Muted),
                     Rejection::OutsideGuild => Some(AccountState::OutsideGuild),
+                    Rejection::GuildChatOff => None,
                 };
                 if let Some(state) = state {
                     actions.extend(self.set_account_state(state, &line, now));
+                }
+                // The bridge reads and writes guild chat, so it turns guild chat on again, and
+                // the online line after it shows whether it can speak.
+                if rejection == Rejection::GuildChatOff {
+                    for text in ["g toggle", ONLINE_LINE] {
+                        self.send_queue.push_back(Outgoing {
+                            text: text.into(),
+                            origin: None,
+                            last_part: true,
+                        });
+                    }
+                    actions.push(Action::Alert(alert(
+                        "Guild chat was turned off for the bridge account, so Hybridge turned it on again.".into(),
+                        YELLOW,
+                    )));
                 }
                 actions
             }

@@ -32,10 +32,12 @@ pub enum Rejection {
     Message,
     Muted,
     OutsideGuild,
+    // The bridge account turned guild chat off for itself, with /guild toggle.
+    GuildChatOff,
 }
 
 // Hypixel's replies to a message that it does not deliver.
-const REJECTIONS: [(&str, Rejection); 8] = [
+const REJECTIONS: [(&str, Rejection); 9] = [
     ("You cannot say the same message twice!", Rejection::Repeat),
     ("Advertising is against the rules.", Rejection::Message),
     ("We blocked your comment \"", Rejection::Message),
@@ -49,6 +51,10 @@ const REJECTIONS: [(&str, Rejection); 8] = [
     (
         "You must be in a guild to use this command!",
         Rejection::OutsideGuild,
+    ),
+    (
+        "You cannot send guild chat with your guild chat disabled!",
+        Rejection::GuildChatOff,
     ),
 ];
 
