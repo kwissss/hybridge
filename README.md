@@ -23,8 +23,9 @@ Commands work as slash commands on Discord, and with the prefix in the game and 
 | `status` | shows the connections and the uptime |
 | `/settings` | shows the configuration, for operators only |
 | `/reconnect` | starts a new Minecraft session, for operators only |
-| `/mute <player> <duration>`, `/unmute <player>` | mutes or unmutes a guild member, for officers |
+| `/mute <player> <duration>`, `/unmute <player>` | mutes or unmutes a guild member, or the whole guild chat with `everyone`, for officers |
 | `/invite`, `/kick`, `/promote`, `/demote` | runs the guild command for a player, for officers |
+| `/setrank <player> <rank>` | gives a guild member a guild rank, for officers |
 
 Officers are the members with a role from `officer_roles`, and operators the members with a role from `operator_roles`. Discord's Administrator permission does not count.
 

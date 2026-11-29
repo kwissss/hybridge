@@ -761,7 +761,8 @@ impl Core {
             | Command::Invite
             | Command::Kick
             | Command::Promote
-            | Command::Demote => vec![],
+            | Command::Demote
+            | Command::SetRank => vec![],
             Command::Online if !self.minecraft_up => self.fail_online(
                 requester,
                 "The bridge is not connected to Hypixel.",

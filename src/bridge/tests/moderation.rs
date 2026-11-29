@@ -424,6 +424,12 @@ fn hypixels_refusals_come_back_to_the_officer() {
         ),
         ("full guild", "invite", vec!["Steve"], "Your guild is full!"),
         (
+            "rank already held",
+            "setrank",
+            vec!["Steve", "Member"],
+            "They already have that rank!",
+        ),
+        (
             "captured: invite a member",
             "invite",
             vec!["KRISTIAAAAAAAAAN"],
@@ -467,6 +473,9 @@ fn a_confirmed_kick_of_the_bridge_account_is_refused() {
 }
 
 fn title(command: &str) -> String {
+    if command == "setrank" {
+        return "Set Rank".into();
+    }
     let mut title = command.to_string();
     title[..1].make_ascii_uppercase();
     title
@@ -484,4 +493,80 @@ fn a_line_that_rejects_any_send_also_rejects_the_command() {
             audit("Unmute", "/unmute Steve", rejection, RED),
         ]
     );
+}
+
+#[test]
+fn setrank_runs_and_names_the_officer() {
+    let (mut core, now) = ready_core();
+    let actions = core.handle(officer_slash("setrank", &["Steve", "Officer"], "t1"), now);
+    assert_eq!(
+        sends(actions),
+        [Action::SendInGame("g setrank Steve Officer".into())]
+    );
+    assert_eq!(
+        core.handle(line(PROMOTED), now),
+        [
+            result("t1", "Set Rank", PROMOTED, GREEN),
+            audit("Set Rank", "/setrank Steve Officer", PROMOTED, GREEN),
+            embeds_to(
+                GUILD_CHANNEL,
+                vec![activity(
+                    "[VIP] Steve was promoted from Member to Officer by Alice (Discord)",
+                    "Steve",
+                    GREEN
+                )]
+            ),
+        ]
+    );
+    let (mut core, now) = ready_core();
+    assert_eq!(
+        core.handle(officer_slash("setrank", &["Steve", "Off;cer"], "t1"), now)[0],
+        refused("Set Rank", "That is not a valid rank name.")
+    );
+}
+
+#[test]
+fn everyone_mutes_and_unmutes_the_whole_guild_chat() {
+    // From research of Hypixel's guild chat mute lines, not captured.
+    let cases = [
+        (
+            "mute",
+            vec!["everyone", "1h"],
+            "g mute everyone 1h",
+            "[MVP+] KRISTIAAAAAAAAAN has muted the guild chat for 1h",
+            "Alice (Discord) has muted the guild chat for 1h",
+            RED,
+        ),
+        (
+            "unmute",
+            vec!["everyone"],
+            "g unmute everyone",
+            "[MVP+] KRISTIAAAAAAAAAN has unmuted the guild chat!",
+            "Alice (Discord) has unmuted the guild chat!",
+            GREEN,
+        ),
+    ];
+    for (command, arguments, sent, reply, notice, color) in cases {
+        let (mut core, now) = ready_core();
+        let actions = core.handle(officer_slash(command, &arguments, "t1"), now);
+        assert_eq!(
+            sends(actions),
+            [Action::SendInGame(sent.into())],
+            "{command}"
+        );
+        let actions = core.handle(line(reply), now);
+        assert_eq!(
+            actions[0],
+            result("t1", &title(command), reply, GREEN),
+            "{command}"
+        );
+        assert_eq!(
+            actions.last(),
+            Some(&embeds_to(
+                GUILD_CHANNEL,
+                vec![activity(notice, "KRISTIAAAAAAAAAN", color)]
+            )),
+            "{command}"
+        );
+    }
 }

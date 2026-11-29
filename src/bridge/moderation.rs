@@ -16,7 +16,7 @@ const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
 const EXPIRED: &str = "Nobody confirmed the kick within a minute.";
 
 // Hypixel's rejections of a guild command. A line that holds a colon is chat.
-const COMMAND_REJECTIONS: [&str; 26] = [
+const COMMAND_REJECTIONS: [&str; 28] = [
     "You must be the Guild Master to use that command",
     "You do not have permission to use this command!",
     "Your guild rank does not have permission to use this!",
@@ -43,6 +43,8 @@ const COMMAND_REJECTIONS: [&str; 26] = [
     "Can't find a player by the name of",
     "Invalid usage!",
     "is not muted!",
+    "They already have that rank!",
+    "I couldn't find a rank by the name of",
 ];
 
 struct ModerationRequest {
@@ -96,17 +98,20 @@ impl Core {
         if !commands::valid_player_name(&player) {
             return refuse("That is not a valid player name.");
         }
-        let duration_or_reason = arguments.get(1).cloned().unwrap_or_default();
+        let second_argument = arguments.get(1).cloned().unwrap_or_default();
         let line = match definition.command {
-            Command::Mute if !valid_duration(&duration_or_reason) => {
+            Command::Mute if !valid_duration(&second_argument) => {
                 return refuse(
                     "Write the duration as a number and a unit, for example 30m, 12h, or 7d.",
                 );
             }
-            Command::Mute => format!("g mute {player} {duration_or_reason}"),
+            Command::Mute => format!("g mute {player} {second_argument}"),
+            Command::SetRank if !valid_rank(&second_argument) => {
+                return refuse("That is not a valid rank name.");
+            }
+            Command::SetRank => format!("g setrank {player} {second_argument}"),
             Command::Kick => {
-                let (reason, _) =
-                    in_game::censor(&duration_or_reason, &self.settings.blocked_words);
+                let (reason, _) = in_game::censor(&second_argument, &self.settings.blocked_words);
                 format!("g kick {player} {reason}")
             }
             _ => format!("g {} {player}", definition.name),
@@ -127,7 +132,7 @@ impl Core {
         if definition.command == Command::Kick {
             let embed = result_embed(
                 definition.title,
-                &format!("Kick {}? Reason: {duration_or_reason}", request.player),
+                &format!("Kick {}? Reason: {second_argument}", request.player),
                 YELLOW,
             );
             let buttons = vec![
@@ -304,17 +309,25 @@ impl Core {
 // A mute, unmute, or kick names who did it, so one by an officer in the game does not count.
 fn succeeded(request: &ModerationRequest, line: &str, bridge_account: Option<&str>) -> bool {
     let by_bridge = bridge_account.is_some_and(|account| mentions_player(line, account));
-    let marker = match request.definition.command {
-        Command::Mute if by_bridge => " has muted ",
-        Command::Unmute if by_bridge => " has unmuted ",
-        Command::Kick if by_bridge => " was kicked from the guild by ",
-        Command::Promote => " was promoted from ",
-        Command::Demote => " was demoted from ",
-        Command::Invite if line.starts_with("You invited ") => "You invited ",
-        Command::Invite => "You sent an offline invite to ",
+    let everyone = request.player.eq_ignore_ascii_case("everyone");
+    let markers: &[&str] = match request.definition.command {
+        Command::Mute if by_bridge && everyone => {
+            return line.contains(" has muted the guild chat for ");
+        }
+        Command::Unmute if by_bridge && everyone => {
+            return line.contains(" has unmuted the guild chat!");
+        }
+        Command::Mute if by_bridge => &[" has muted "],
+        Command::Unmute if by_bridge => &[" has unmuted "],
+        Command::Kick if by_bridge => &[" was kicked from the guild by "],
+        Command::Promote => &[" was promoted from "],
+        Command::Demote => &[" was demoted from "],
+        // Hypixel shows a new rank as a promotion or a demotion.
+        Command::SetRank => &[" was promoted from ", " was demoted from "],
+        Command::Invite => &["You invited ", "You sent an offline invite to "],
         _ => return false,
     };
-    line.contains(marker) && mentions_player(line, &request.player)
+    markers.iter().any(|marker| line.contains(marker)) && mentions_player(line, &request.player)
 }
 
 // Hypixel writes a player with a rank in brackets and ends a line with punctuation.
@@ -346,6 +359,14 @@ fn audit(request: &ModerationRequest, reply: &str, color: u32) -> Action {
 
 fn officer_label(name: &str) -> String {
     format!("{name} (Discord)")
+}
+
+// A rank name goes last in the guild command, so a space in it adds no argument.
+fn valid_rank(rank: &str) -> bool {
+    (1..=32).contains(&rank.len())
+        && rank
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b' ' || byte == b'_')
 }
 
 // Hypixel takes a number and a unit, such as 30m, 12h, or 7d.

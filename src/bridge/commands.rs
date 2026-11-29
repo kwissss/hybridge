@@ -16,6 +16,7 @@ pub enum Command {
     Kick,
     Promote,
     Demote,
+    SetRank,
 }
 
 // Higher levels can use everything that lower levels can.
@@ -57,6 +58,13 @@ pub struct Argument {
 const PLAYER: Argument = Argument {
     name: "player",
     description: "The Minecraft name of the player",
+    max_length: 16,
+};
+
+// Hypixel reads everyone as the whole guild chat.
+const PLAYER_OR_EVERYONE: Argument = Argument {
+    name: "player",
+    description: "The Minecraft name of the player, or everyone for the whole guild chat",
     max_length: 16,
 };
 
@@ -134,7 +142,7 @@ pub const MUTE: Definition = moderation(
     "Mute a guild member in guild chat",
     Command::Mute,
     &[
-        PLAYER,
+        PLAYER_OR_EVERYONE,
         Argument {
             name: "duration",
             description: "How long, for example 30m, 12h, or 7d",
@@ -148,7 +156,7 @@ pub const UNMUTE: Definition = moderation(
     "Unmute",
     "Unmute a guild member",
     Command::Unmute,
-    &[PLAYER],
+    &[PLAYER_OR_EVERYONE],
 );
 
 pub const INVITE: Definition = moderation(
@@ -190,8 +198,24 @@ pub const DEMOTE: Definition = moderation(
     &[PLAYER],
 );
 
-pub const DEFINITIONS: [Definition; 11] = [
+pub const SETRANK: Definition = moderation(
+    "setrank",
+    "Set Rank",
+    "Give a guild member a guild rank",
+    Command::SetRank,
+    &[
+        PLAYER,
+        Argument {
+            name: "rank",
+            description: "The name of the guild rank",
+            max_length: 32,
+        },
+    ],
+);
+
+pub const DEFINITIONS: [Definition; 12] = [
     LEVEL, ONLINE, STATUS, SETTINGS, RECONNECT, MUTE, UNMUTE, INVITE, KICK, PROMOTE, DEMOTE,
+    SETRANK,
 ];
 
 pub fn cooldown(command: Command) -> Duration {
