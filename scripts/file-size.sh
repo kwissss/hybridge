@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Fails a code file that crosses the size limit in .file-size.json, a new code file
-# that starts over it, and a change that makes the limit looser than on the base ref.
 # Usage: scripts/file-size.sh [base], where base defaults to origin/main.
 set -euo pipefail
 
@@ -13,18 +11,30 @@ if ! git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
 	exit 2
 fi
 
-now=$(jq --compact-output --exit-status 'select(.max_bytes > 0)' "$config")
+# A broken configuration would measure no files, so it fails the check.
+valid='select(type == "object" and (keys == ["extensions", "max_bytes", "skip"])
+	and (.max_bytes | type == "number" and . > 0)
+	and all(.extensions, .skip; type == "array" and all(.[]; type == "string" and . != "")))'
+if ! now=$(jq --compact-output --exit-status "$valid" "$config"); then
+	echo "file size: $config needs exactly max_bytes above 0, and extensions and skip as lists of names" >&2
+	exit 2
+fi
 max=$(jq '.max_bytes' <<<"$now")
 mapfile -t extensions < <(jq --raw-output '.extensions[]' <<<"$now")
 mapfile -t skips < <(jq --raw-output '.skip[]' <<<"$now")
 problems=()
 
 if was=$(git show "$base:$config" 2>/dev/null); then
-	mapfile -t looser < <(jq --raw-output --null-input --argjson now "$now" --argjson was "$was" --arg config "$config" '
+	if ! was=$(jq --compact-output --exit-status "$valid" <<<"$was"); then
+		echo "file size: $config at $base is not valid" >&2
+		exit 2
+	fi
+	looser=$(jq --raw-output --null-input --argjson now "$now" --argjson was "$was" --arg config "$config" '
 		(if $now.max_bytes > $was.max_bytes then "\($config): max_bytes grew from \($was.max_bytes) to \($now.max_bytes)." else empty end),
 		(($now.skip - $was.skip)[] | "\($config): skip has the new entry \(.)."),
 		(($was.extensions - $now.extensions)[] | "\($config): extensions lost the entry \(.).")')
-	if ((${#looser[@]} > 0)); then
+	if [[ -n $looser ]]; then
+		mapfile -t looser <<<"$looser"
 		problems+=("${looser[@]}" "$config: only a maintainer makes the limit looser, by hand. Take the change back, and move code out of the file that is too large. If the file is generated or the move needs design, stop and ask the maintainer. See \"File size\" in docs/standards/code.md.")
 	fi
 else
