@@ -1,5 +1,6 @@
 mod chat_line;
 mod commands;
+mod confirmations;
 mod embeds;
 mod in_game;
 mod links;
