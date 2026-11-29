@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use tokio::sync::mpsc;
+use tokio::sync::{OnceCell, mpsc};
 use tracing::{error, warn};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_gateway::{
@@ -9,21 +9,30 @@ use twilight_gateway::{
 };
 use twilight_http::Client;
 use twilight_http::request::channel::reaction::RequestReactionType;
+use twilight_model::application::command::{Command, CommandType};
+use twilight_model::application::interaction::{InteractionData, InteractionType};
 use twilight_model::channel::Message;
 use twilight_model::channel::message::embed::EmbedAuthor;
-use twilight_model::channel::message::{AllowedMentions, Embed as DiscordEmbed, MessageType};
+use twilight_model::channel::message::{
+    AllowedMentions, Embed as DiscordEmbed, MessageFlags, MessageType,
+};
 use twilight_model::guild::PartialMember;
+use twilight_model::http::interaction::{
+    InteractionResponse, InteractionResponseData, InteractionResponseType,
+};
 use twilight_model::id::Id;
-use twilight_model::id::marker::UserMarker;
+use twilight_model::id::marker::{ApplicationMarker, GuildMarker, UserMarker};
 use twilight_model::user::User;
 use twilight_model::util::Timestamp;
 
 use crate::bridge::{
-    Attachment, DiscordMessage, DiscordUser, Embed, Event, MentionNames, Reply, Side,
+    Attachment, COMMANDS, DiscordMessage, DiscordUser, Embed, Event, Interaction, MentionNames,
+    PostedEmbed, Reply, Response, Side, SlashCommand,
 };
 
 pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
     let intents = Intents::GUILDS | Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
+    let client = Client::new(token.clone());
     let mut shard = Shard::new(ShardId::ONE, token, intents);
     let cache = DefaultInMemoryCache::builder()
         .resource_types(ResourceType::CHANNEL | ResourceType::ROLE)
@@ -38,8 +47,10 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
         | EventTypeFlags::CHANNEL_DELETE
         | EventTypeFlags::ROLE_CREATE
         | EventTypeFlags::ROLE_UPDATE
-        | EventTypeFlags::ROLE_DELETE;
+        | EventTypeFlags::ROLE_DELETE
+        | EventTypeFlags::INTERACTION_CREATE;
     let mut own_id = None;
+    let mut application_id = None;
     while let Some(item) = shard.next_event(wanted).await {
         if let Ok(event) = &item {
             cache.update(event);
@@ -47,7 +58,33 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
         let event = match item {
             Ok(GatewayEvent::Ready(ready)) => {
                 own_id = Some(ready.user.id);
+                application_id = Some(ready.application.id);
                 Event::Connected(Side::Discord)
+            }
+            // Commands for one server appear at once, unlike global commands.
+            Ok(GatewayEvent::GuildCreate(guild)) => {
+                if let Some(application_id) = application_id {
+                    register_commands(&client, application_id, guild.id()).await;
+                }
+                continue;
+            }
+            Ok(GatewayEvent::InteractionCreate(interaction))
+                if interaction.kind == InteractionType::ApplicationCommand =>
+            {
+                let interaction = interaction.0;
+                let (Some(InteractionData::ApplicationCommand(data)), Some(user)) =
+                    (&interaction.data, interaction.author_id())
+                else {
+                    continue;
+                };
+                Event::SlashCommand(SlashCommand {
+                    interaction: Interaction {
+                        id: interaction.id.into_nonzero(),
+                        token: interaction.token.clone(),
+                    },
+                    name: data.name.clone(),
+                    user: user.into_nonzero(),
+                })
             }
             Ok(GatewayEvent::Resumed) => Event::Connected(Side::Discord),
             Ok(GatewayEvent::GatewayClose(_)) => Event::Disconnected(Side::Discord),
@@ -68,6 +105,43 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
     }
     error!("the Discord gateway closed for good, check the Discord token");
     let _ = events.send(Event::Disconnected(Side::Discord));
+}
+
+// twilight's Command still has the deprecated dm_permission field, and a literal must set it.
+#[allow(deprecated)]
+async fn register_commands(
+    client: &Client,
+    application_id: Id<ApplicationMarker>,
+    guild: Id<GuildMarker>,
+) {
+    let commands: Vec<Command> = COMMANDS
+        .iter()
+        .map(|definition| Command {
+            application_id: None,
+            contexts: None,
+            default_member_permissions: None,
+            description: definition.description.into(),
+            description_localizations: None,
+            dm_permission: None,
+            guild_id: None,
+            id: None,
+            integration_types: None,
+            kind: CommandType::ChatInput,
+            name: definition.name.into(),
+            name_localizations: None,
+            nsfw: None,
+            options: Vec::new(),
+            // Discord sets the version, so any value works on creation.
+            version: Id::new(1),
+        })
+        .collect();
+    let result = client
+        .interaction(application_id)
+        .set_guild_commands(guild, &commands)
+        .await;
+    if let Err(err) = result {
+        warn!(error = %err, "cannot register the slash commands");
+    }
 }
 
 fn discord_message(
@@ -110,16 +184,17 @@ fn discord_message(
             target.member.as_ref(),
             target.webhook_id.is_some(),
         ),
-        embed_authors: if Some(target.author.id) == own_id {
+        bridge_post: (Some(target.author.id) == own_id).then(|| {
             target
                 .embeds
                 .iter()
                 .filter_map(|embed| embed.author.as_ref())
-                .map(|author| author.name.clone())
+                .map(|author| PostedEmbed {
+                    author: author.name.clone(),
+                    icon_url: author.icon_url.clone(),
+                })
                 .collect()
-        } else {
-            Vec::new()
-        },
+        }),
     });
     DiscordMessage {
         id: message.id.into_nonzero(),
@@ -158,45 +233,19 @@ fn discord_user(user: &User, member: Option<&PartialMember>, webhook: bool) -> D
 
 pub struct Poster {
     client: Client,
+    application_id: OnceCell<Id<ApplicationMarker>>,
 }
 
 impl Poster {
     pub fn new(token: String) -> Self {
         Self {
             client: Client::new(token),
+            application_id: OnceCell::new(),
         }
     }
 
     pub async fn post_embeds(&self, channel: NonZeroU64, embeds: &[Embed]) {
-        // Discord shows the timestamp in the footer, in each reader's own time zone.
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .ok()
-            .and_then(|since| Timestamp::from_micros(since.as_micros() as i64).ok());
-        let embeds: Vec<DiscordEmbed> = embeds
-            .iter()
-            .map(|embed| DiscordEmbed {
-                author: embed.author.as_ref().map(|name| EmbedAuthor {
-                    icon_url: embed.icon_url.clone(),
-                    name: name.clone(),
-                    proxy_icon_url: None,
-                    url: None,
-                }),
-                color: Some(embed.color),
-                description: Some(embed.description.clone()).filter(|text| !text.is_empty()),
-                fields: Vec::new(),
-                flags: None,
-                footer: None,
-                image: None,
-                kind: "rich".into(),
-                provider: None,
-                thumbnail: None,
-                timestamp: now,
-                title: None,
-                url: None,
-                video: None,
-            })
-            .collect();
+        let embeds: Vec<DiscordEmbed> = embeds.iter().map(discord_embed).collect();
         // The default allows no pings, so "@everyone" from the game pings nobody.
         let no_pings = AllowedMentions::default();
         let result = self
@@ -207,6 +256,69 @@ impl Poster {
             .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot post to Discord");
+        }
+    }
+
+    pub async fn respond(&self, interaction: Interaction, response: Response) {
+        let Some(application_id) = self.application_id().await else {
+            return;
+        };
+        let response = match response {
+            Response::Deferred => InteractionResponse {
+                kind: InteractionResponseType::DeferredChannelMessageWithSource,
+                data: None,
+            },
+            Response::Embed { embed, ephemeral } => InteractionResponse {
+                kind: InteractionResponseType::ChannelMessageWithSource,
+                data: Some(InteractionResponseData {
+                    allowed_mentions: Some(AllowedMentions::default()),
+                    embeds: Some(vec![discord_embed(&embed)]),
+                    flags: ephemeral.then_some(MessageFlags::EPHEMERAL),
+                    ..InteractionResponseData::default()
+                }),
+            },
+        };
+        let result = self
+            .client
+            .interaction(application_id)
+            .create_response(Id::from(interaction.id), &interaction.token, &response)
+            .await;
+        if let Err(err) = result {
+            warn!(error = %err, "cannot answer a slash command");
+        }
+    }
+
+    pub async fn edit_response(&self, token: &str, embed: Embed) {
+        let Some(application_id) = self.application_id().await else {
+            return;
+        };
+        let embeds = [discord_embed(&embed)];
+        let result = self
+            .client
+            .interaction(application_id)
+            .update_response(token)
+            .embeds(Some(&embeds))
+            .await;
+        if let Err(err) = result {
+            warn!(error = %err, "cannot answer a slash command");
+        }
+    }
+
+    async fn application_id(&self) -> Option<Id<ApplicationMarker>> {
+        let fetched = self
+            .application_id
+            .get_or_try_init(|| async {
+                let response = self.client.current_user_application().await?;
+                let application = response.model().await?;
+                Ok::<_, Box<dyn std::error::Error + Send + Sync>>(application.id)
+            })
+            .await;
+        match fetched {
+            Ok(id) => Some(*id),
+            Err(err) => {
+                warn!(error = %err, "cannot read the Discord application");
+                None
+            }
         }
     }
 
@@ -230,5 +342,34 @@ impl Poster {
         if let Err(err) = result {
             warn!(error = %err, "cannot remove a reaction");
         }
+    }
+}
+
+// Discord shows the timestamp in the footer, in each reader's own time zone.
+fn discord_embed(embed: &Embed) -> DiscordEmbed {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|since| Timestamp::from_micros(since.as_micros() as i64).ok());
+    DiscordEmbed {
+        author: embed.author.as_ref().map(|name| EmbedAuthor {
+            icon_url: embed.icon_url.clone(),
+            name: name.clone(),
+            proxy_icon_url: None,
+            url: None,
+        }),
+        color: Some(embed.color),
+        description: Some(embed.description.clone()).filter(|text| !text.is_empty()),
+        fields: Vec::new(),
+        flags: None,
+        footer: None,
+        image: None,
+        kind: "rich".into(),
+        provider: None,
+        thumbnail: None,
+        timestamp: now,
+        title: None,
+        url: None,
+        video: None,
     }
 }

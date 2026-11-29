@@ -39,6 +39,19 @@ pub fn notice(text: &str, color: u32) -> Embed {
     }
 }
 
+pub fn event_embed(text: &str, player: &str, color: u32) -> Embed {
+    Embed {
+        author: Some(text.into()),
+        icon_url: Some(head(player)),
+        color,
+        description: String::new(),
+    }
+}
+
+fn head(player: &str) -> String {
+    format!("https://mc-heads.net/avatar/{player}")
+}
+
 pub fn alert(text: String, color: u32) -> Embed {
     Embed {
         author: None,
@@ -55,17 +68,19 @@ pub fn chat_embed(rank: Option<(&str, Option<u32>)>, name: &str, message: String
     };
     Embed {
         author: Some(author_line),
-        icon_url: Some(format!("https://mc-heads.net/avatar/{name}")),
+        icon_url: Some(head(name)),
         color: color.unwrap_or(NO_RANK_COLOR),
         description: message,
     }
 }
 
-// Reads the player name back from an author line that chat_embed wrote.
-pub fn relayed_player(author_line: &str) -> &str {
-    author_line
+// Reads the player name back from an embed that chat_embed wrote. Only a chat
+// embed has the head of the named player as its icon.
+pub fn relayed_player<'a>(author_line: &'a str, icon_url: Option<&str>) -> Option<&'a str> {
+    let name = author_line
         .split_once("] ")
-        .map_or(author_line, |(_, name)| name)
+        .map_or(author_line, |(_, name)| name);
+    (icon_url == Some(head(name).as_str())).then_some(name)
 }
 
 pub struct Batch {

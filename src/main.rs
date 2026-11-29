@@ -76,8 +76,10 @@ async fn main() -> ExitCode {
     let core = Core::new(Settings {
         guild_channel: config.relay.guild_channel.value,
         officer_channel: config.relay.officer_channel.value,
+        events_channel: config.events_channel(),
         link_encoder: config.relay.link_encoder.value,
         blocked_words: config.relay.blocked_words.value.clone(),
+        command_prefix: config.commands.prefix.value.clone(),
     });
     let shutdown = events.clone();
     tokio::spawn(discord::run_gateway(token, events.clone()));
@@ -192,6 +194,12 @@ fn log_config(config: &Config) {
     info!(setting = "discord.admin_channel", value = ?admin.value, source = %admin.source, "configuration");
     let blocked = &config.relay.blocked_words;
     info!(setting = "relay.blocked_words", value = ?blocked.value, source = %blocked.source, "configuration");
+    let events = &config.events.enabled;
+    info!(setting = "events.enabled", value = events.value, source = %events.source, "configuration");
+    let events_channel = &config.events.channel;
+    info!(setting = "events.channel", value = ?events_channel.value, source = %events_channel.source, "configuration");
+    let prefix = &config.commands.prefix;
+    info!(setting = "commands.prefix", value = prefix.value, source = %prefix.source, "configuration");
     let encoder = &config.relay.link_encoder;
     info!(setting = "relay.link_encoder", value = ?encoder.value, source = %encoder.source, "configuration");
     let enabled = &config.metrics.enabled;
@@ -240,6 +248,11 @@ impl Effects {
                 self.account_in_guild
                     .set(i64::from(state != AccountState::OutsideGuild));
             }
+            Action::Respond {
+                interaction,
+                response,
+            } => self.poster.respond(interaction, response).await,
+            Action::EditResponse { token, embed } => self.poster.edit_response(&token, embed).await,
             Action::SetReadiness(ready) => {
                 self.readiness.store(ready, Ordering::Relaxed);
                 info!(ready, "readiness changed");

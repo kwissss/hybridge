@@ -41,6 +41,17 @@ pub fn default_file() -> String {
 # whole words only.
 # blocked_words = []
 
+[events]
+# Post guild events, such as joins, kicks, and promotions, on Discord.
+# enabled = true
+# The ID of a Discord channel for guild events. Without it, they go to
+# the guild relay channel.
+# channel = 0
+
+[commands]
+# The prefix for commands in the game, such as !online.
+# prefix = "!"
+
 [metrics]
 # Serve Prometheus metrics on their own port.
 # enabled = true
@@ -54,7 +65,32 @@ pub fn default_file() -> String {
 pub struct Config {
     pub discord: Discord,
     pub relay: Relay,
+    pub events: Events,
+    pub commands: Commands,
     pub metrics: Metrics,
+}
+
+impl Config {
+    // Guild events go to the guild relay channel unless an events channel is set.
+    pub fn events_channel(&self) -> Option<NonZeroU64> {
+        self.events.enabled.value.then(|| {
+            self.events
+                .channel
+                .value
+                .unwrap_or(self.relay.guild_channel.value)
+        })
+    }
+}
+
+#[derive(Debug)]
+pub struct Events {
+    pub enabled: Setting<bool>,
+    pub channel: Setting<Option<NonZeroU64>>,
+}
+
+#[derive(Debug)]
+pub struct Commands {
+    pub prefix: Setting<String>,
 }
 
 #[derive(Debug)]
@@ -122,10 +158,20 @@ trait Value: Sized {
     fn from_toml(value: &toml::Value) -> Option<Self>;
 }
 
-impl Value for Secret {
+impl Value for String {
     const EXPECTED: &'static str = "a string that is not empty";
     fn parse(text: &str) -> Option<Self> {
-        (!text.is_empty()).then(|| Secret(text.to_string()))
+        (!text.is_empty()).then(|| text.to_string())
+    }
+    fn from_toml(value: &toml::Value) -> Option<Self> {
+        Self::parse(value.as_str()?)
+    }
+}
+
+impl Value for Secret {
+    const EXPECTED: &'static str = String::EXPECTED;
+    fn parse(text: &str) -> Option<Self> {
+        String::parse(text).map(Secret)
     }
     fn from_toml(value: &toml::Value) -> Option<Self> {
         Self::parse(value.as_str()?)
@@ -446,6 +492,13 @@ pub fn resolve(
     let officer_channel = r.optional("relay", "officer_channel", None);
     let link_encoder = r.optional("relay", "link_encoder", LinkEncoder::Pridge);
     let blocked_words = r.optional("relay", "blocked_words", Vec::new());
+    let events = Events {
+        enabled: r.optional("events", "enabled", true),
+        channel: r.optional("events", "channel", None),
+    };
+    let commands = Commands {
+        prefix: r.optional("commands", "prefix", "!".to_string()),
+    };
     let metrics = Metrics {
         enabled: r.optional("metrics", "enabled", true),
         port: r.optional("metrics", "port", DEFAULT_METRICS_PORT),
@@ -470,6 +523,8 @@ pub fn resolve(
                 link_encoder,
                 blocked_words,
             },
+            events,
+            commands,
             metrics,
         }),
         _ => Err(r.errors),
@@ -852,10 +907,96 @@ mod tests {
                 },
                 (r#"["bad", "worse"]"#, file_source("relay.blocked_words")),
             ),
+            (
+                "guild events on by default",
+                &[TOKEN, CHANNEL],
+                None,
+                &[],
+                |c| {
+                    (
+                        c.events.enabled.value.to_string(),
+                        c.events.enabled.source.clone(),
+                    )
+                },
+                ("true", Source::Default),
+            ),
+            (
+                "events channel from variable",
+                &[TOKEN, CHANNEL, ("HYBRIDGE__EVENTS__CHANNEL", "88")],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.events.channel.value),
+                        c.events.channel.source.clone(),
+                    )
+                },
+                ("Some(88)", env_source("HYBRIDGE__EVENTS__CHANNEL")),
+            ),
+            (
+                "command prefix by default",
+                &[TOKEN, CHANNEL],
+                None,
+                &[],
+                |c| {
+                    (
+                        c.commands.prefix.value.clone(),
+                        c.commands.prefix.source.clone(),
+                    )
+                },
+                ("!", Source::Default),
+            ),
+            (
+                "command prefix from config file",
+                &[TOKEN, CHANNEL],
+                Some("[commands]\nprefix = \"?\"\n"),
+                &[],
+                |c| {
+                    (
+                        c.commands.prefix.value.clone(),
+                        c.commands.prefix.source.clone(),
+                    )
+                },
+                ("?", file_source("commands.prefix")),
+            ),
         ];
         for (name, env, config_file, files, pick, (value, source)) in cases {
             let config = run(env, *config_file, files).unwrap_or_else(|e| panic!("{name}: {e:?}"));
             assert_eq!(pick(&config), (value.to_string(), source.clone()), "{name}");
+        }
+    }
+
+    #[test]
+    fn events_channel() {
+        let cases = [
+            (
+                "guild relay channel by default",
+                &[TOKEN, CHANNEL][..],
+                Some(1234567890),
+            ),
+            (
+                "own channel",
+                &[TOKEN, CHANNEL, ("HYBRIDGE__EVENTS__CHANNEL", "88")][..],
+                Some(88),
+            ),
+            (
+                "turned off",
+                &[
+                    TOKEN,
+                    CHANNEL,
+                    ("HYBRIDGE__EVENTS__CHANNEL", "88"),
+                    ("HYBRIDGE__EVENTS__ENABLED", "false"),
+                ][..],
+                None,
+            ),
+        ];
+        for (name, env, expected) in cases {
+            let config = run(env, None, &[]).unwrap();
+            assert_eq!(
+                config.events_channel(),
+                expected.map(|id| NonZeroU64::new(id).unwrap()),
+                "{name}"
+            );
         }
     }
 
@@ -888,6 +1029,11 @@ mod tests {
         assert_eq!(config.relay.link_encoder.source, Source::Default);
         assert_eq!(config.relay.blocked_words.source, Source::Default);
         assert_eq!(config.discord.admin_channel.source, Source::Default);
+        assert_eq!(config.events.enabled.source, Source::Default);
+        assert_eq!(config.events.channel.source, Source::Default);
+        assert_eq!(config.commands.prefix.source, Source::Default);
+        assert!(default_file.contains("[events]"), "{default_file}");
+        assert!(default_file.contains("# prefix = \"!\""), "{default_file}");
         assert!(
             default_file.contains("# admin_channel = "),
             "{default_file}"
@@ -1251,6 +1397,16 @@ mod tests {
                 &[ConfigError::Invalid {
                     source: file_source("relay.blocked_words"),
                     expected: "a list of words",
+                }],
+            ),
+            (
+                "empty command prefix",
+                &[TOKEN, CHANNEL, ("HYBRIDGE__COMMANDS__PREFIX", "")],
+                None,
+                &[],
+                &[ConfigError::Invalid {
+                    source: env_source("HYBRIDGE__COMMANDS__PREFIX"),
+                    expected: "a string that is not empty",
                 }],
             ),
             (

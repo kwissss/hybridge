@@ -79,6 +79,9 @@ Each configuration key comes from an environment variable, from the configuratio
 | `relay.officer_channel` | `HYBRIDGE__RELAY__OFFICER_CHANNEL` | none, so officer chat is not relayed |
 | `relay.link_encoder` | `HYBRIDGE__RELAY__LINK_ENCODER` | `pridge` |
 | `relay.blocked_words` | `HYBRIDGE__RELAY__BLOCKED_WORDS` | none |
+| `events.enabled` | `HYBRIDGE__EVENTS__ENABLED` | `true` |
+| `events.channel` | `HYBRIDGE__EVENTS__CHANNEL` | the guild relay channel |
+| `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!` |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |
 | `metrics.port` | `HYBRIDGE__METRICS__PORT` | `9090` |
 
@@ -97,6 +100,8 @@ Each configuration key comes from an environment variable, from the configuratio
 - Delivery: a Discord message that waits for the game gets ⏳. A message that Hypixel refuses gets ❌. Hybridge does not send it again.
 - Shutdown: SIGTERM stops Hybridge.
 - Embeds: everything Hybridge posts on Discord is an embed with a timestamp. In-game lines show the player's rank, rank color, and skin head, and a player's lines from about one second share one post. Discord loads the skin head from mc-heads.net.
+- Guild events: joins, leaves, kicks, promotions, demotions, mutes, and members going online or offline appear as compact embeds in the guild relay channel, or in `events.channel`. Set `events.enabled` to `false` to turn them off.
+- Commands: `online` lists the online guild members, and `status` shows the connections. They work as slash commands on Discord and with the prefix in guild chat and officer chat, for example `!online`. Each member can use each command once every 10 seconds.
 - Notices: the guild relay channel gets a green "The bridge is online." when both connections are up, and a red "The bridge is offline." when the Hypixel connection drops or Hybridge stops.
 
 ## Releases

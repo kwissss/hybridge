@@ -15,10 +15,7 @@ pub fn render(
     encoder: LinkEncoder,
     blocked_words: &[String],
 ) -> Rendered {
-    let prefix = match chat {
-        Chat::Guild => "gc",
-        Chat::Officer => "oc",
-    };
+    let prefix = chat.chat_prefix();
     let mut censored = false;
     let mut censor = |text: &str| {
         let (text, hit) = censor(text, blocked_words);
@@ -42,24 +39,31 @@ pub fn render(
         &message.author.username,
     );
     if let Some(reply) = &message.reply_to {
-        // Posts from older versions can hold several players, and a reply names no embed.
-        let target = match reply.embed_authors.as_slice() {
-            [] => Some(in_game_name(
+        // Only chat embeds name a player. Posts from older versions can hold several
+        // players, and a reply names no embed, so those get no target either.
+        let target = match &reply.bridge_post {
+            None => Some(in_game_name(
                 &censor(&reply.author.display_name),
                 &reply.author.username,
             )),
-            [first, rest @ ..] => {
-                let player = relayed_player(first);
-                rest.iter()
-                    .all(|other| relayed_player(other) == player)
-                    .then(|| censor(player))
+            Some(embeds) => {
+                let players: Option<Vec<&str>> = embeds
+                    .iter()
+                    .map(|embed| relayed_player(&embed.author, embed.icon_url.as_deref()))
+                    .collect();
+                match players.as_deref() {
+                    Some([first, rest @ ..]) if rest.iter().all(|other| other == first) => {
+                        Some(censor(first))
+                    }
+                    _ => None,
+                }
             }
         };
         if let Some(target) = target {
             speaker = format!("{speaker} [to] {target}");
         }
     }
-    let room = LINE_LIMIT - prefix.len() - 1;
+    let room = line_room(chat);
     let mut parts = split(format!("{speaker}: {text}").trim_end(), room);
     let last = parts.last_mut().expect("split returns at least one part");
     for link in &links {
@@ -142,6 +146,11 @@ fn censor(text: &str, blocked_words: &[String]) -> (String, bool) {
 const LINE_LIMIT: usize = 256;
 
 const SPLIT_MARKER: &str = "➩";
+
+// The bytes left for the text after the chat command and its space.
+pub fn line_room(chat: Chat) -> usize {
+    LINE_LIMIT - chat.chat_prefix().len() - 1
+}
 
 // Pridge joins a part that ends with the marker to the next part, and it shows
 // the joined message at a part that starts with the marker but does not end with

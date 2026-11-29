@@ -1,4 +1,5 @@
 mod chat_line;
+mod commands;
 mod embeds;
 mod in_game;
 mod links;
@@ -7,9 +8,11 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use chat_line::{Chat, ChatLine, Rejection};
+use chat_line::{Chat, ChatLine, ListLine, Rejection};
+pub use commands::DEFINITIONS as COMMANDS;
+use commands::{Command, Level, OnlineList};
 pub use embeds::Embed;
-use embeds::{BATCH_WINDOW, Batch, GREEN, RED, alert, chat_embed, notice};
+use embeds::{BATCH_WINDOW, Batch, GREEN, RED, alert, chat_embed, event_embed, notice};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Side {
@@ -26,6 +29,27 @@ pub enum Event {
     Tick,
     ShuttingDown,
     DiscordMessage(Box<DiscordMessage>),
+    SlashCommand(SlashCommand),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Interaction {
+    pub id: NonZeroU64,
+    pub token: String,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct SlashCommand {
+    pub interaction: Interaction,
+    pub name: String,
+    pub user: NonZeroU64,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Response {
+    // Discord shows "thinking" until EditResponse replaces it.
+    Deferred,
+    Embed { embed: Embed, ephemeral: bool },
 }
 
 // A chat line as the game shows it: the text, and the colors that start at
@@ -64,8 +88,14 @@ pub struct DiscordUser {
 #[derive(Debug, PartialEq)]
 pub struct Reply {
     pub author: DiscordUser,
-    // The author lines of the embeds in the post, when the bridge itself posted it.
-    pub embed_authors: Vec<String>,
+    // The embeds of the post, when the bridge itself posted it.
+    pub bridge_post: Option<Vec<PostedEmbed>>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct PostedEmbed {
+    pub author: String,
+    pub icon_url: Option<String>,
 }
 
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -101,6 +131,36 @@ pub enum Action {
     },
     Alert(Embed),
     SetAccountState(AccountState),
+    Respond {
+        interaction: Interaction,
+        response: Response,
+    },
+    EditResponse {
+        token: String,
+        embed: Embed,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+enum Caller {
+    Game(String),
+    Discord(NonZeroU64),
+}
+
+enum Requester {
+    Game(Chat),
+    Slash(Interaction),
+}
+
+// Hypixel answers /g online at once, so a longer wait means no answer.
+const ONLINE_TIMEOUT: Duration = Duration::from_secs(10);
+const ONLINE_QUERY: &str = "g online";
+
+struct OnlineRequest {
+    // Set once the query goes out, so time in the send queue does not count.
+    deadline: Option<Instant>,
+    requesters: Vec<Requester>,
+    list: OnlineList,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -152,8 +212,10 @@ struct Outgoing {
 pub struct Settings {
     pub guild_channel: NonZeroU64,
     pub officer_channel: Option<NonZeroU64>,
+    pub events_channel: Option<NonZeroU64>,
     pub link_encoder: LinkEncoder,
     pub blocked_words: Vec<String>,
+    pub command_prefix: String,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -171,6 +233,8 @@ pub struct Core {
     in_flight: Option<MessageRef>,
     account_state: AccountState,
     batches: Vec<Batch>,
+    cooldowns: HashMap<(Caller, Command), Instant>,
+    online_request: Option<OnlineRequest>,
 }
 
 impl Core {
@@ -187,11 +251,21 @@ impl Core {
             in_flight: None,
             account_state: AccountState::Speaking,
             batches: Vec::new(),
+            cooldowns: HashMap::new(),
+            online_request: None,
         }
     }
 
     pub fn handle(&mut self, event: Event, now: Instant) -> Vec<Action> {
         let mut actions = self.apply(event, now);
+        if let Some(request) = self
+            .online_request
+            .take_if(|request| request.deadline.is_some_and(|deadline| now >= deadline))
+        {
+            for requester in request.requesters {
+                actions.extend(self.fail_online(requester, "Hypixel did not answer.", true, now));
+            }
+        }
         let (due, open): (Vec<Batch>, _) = std::mem::take(&mut self.batches)
             .into_iter()
             .partition(|batch| now.duration_since(batch.opened) >= BATCH_WINDOW);
@@ -232,27 +306,63 @@ impl Core {
                     }
                     actions
                 }
+                Some(ChatLine::GuildEvent { text, player, good }) => {
+                    let Some(channel) = self.settings.events_channel else {
+                        return vec![];
+                    };
+                    self.post_now(
+                        channel,
+                        event_embed(&text, &player, if good { GREEN } else { RED }),
+                    )
+                }
+                Some(ChatLine::List(list_line)) => self.collect_online(list_line, now),
                 Some(ChatLine::Message {
                     chat,
                     rank,
                     name,
                     message,
                 }) => {
-                    let Some(channel) = self.relay_channel(chat) else {
-                        return vec![];
-                    };
-                    let rank = rank.as_ref().map(|(rank, offset)| {
-                        let color = colors
-                            .iter()
-                            .rev()
-                            .find(|&&(start, _)| start <= *offset)
-                            .map(|&(_, color)| color);
-                        (rank.as_str(), color)
-                    });
-                    let embed = chat_embed(rank, &name, message);
-                    self.add_to_batch(channel, embed, now)
+                    let command = message
+                        .strip_prefix(self.settings.command_prefix.as_str())
+                        .and_then(|rest| rest.split(' ').next())
+                        .and_then(commands::find)
+                        .filter(|definition| definition.level == Level::Everyone);
+                    let mut actions = self.relay_line(chat, rank, &name, message, &colors, now);
+                    if let Some(definition) = command {
+                        actions.extend(self.run_command(
+                            definition,
+                            Caller::Game(name),
+                            Requester::Game(chat),
+                            now,
+                        ));
+                    }
+                    actions
                 }
                 None => vec![],
+            },
+            Event::SlashCommand(SlashCommand {
+                interaction,
+                name,
+                user,
+            }) => match commands::find(&name)
+                .filter(|definition| definition.level == Level::Everyone)
+            {
+                Some(definition) => self.run_command(
+                    definition,
+                    Caller::Discord(user),
+                    Requester::Slash(interaction),
+                    now,
+                ),
+                None => vec![Action::Respond {
+                    interaction,
+                    response: Response::Embed {
+                        embed: commands::failure_embed(
+                            "Unknown command",
+                            &format!("Hybridge has no /{name} command."),
+                        ),
+                        ephemeral: true,
+                    },
+                }],
             },
             Event::Connected(side) => self.set_connection(side, true),
             Event::Disconnected(side) => self.set_connection(side, false),
@@ -306,6 +416,189 @@ impl Core {
         }
     }
 
+    fn relay_line(
+        &mut self,
+        chat: Chat,
+        rank: Option<(String, usize)>,
+        name: &str,
+        message: String,
+        colors: &[(usize, u32)],
+        now: Instant,
+    ) -> Vec<Action> {
+        let Some(channel) = self.relay_channel(chat) else {
+            return vec![];
+        };
+        let rank = rank.as_ref().map(|(rank, offset)| {
+            let color = colors
+                .iter()
+                .rev()
+                .find(|&&(start, _)| start <= *offset)
+                .map(|&(_, color)| color);
+            (rank.as_str(), color)
+        });
+        self.add_to_batch(channel, chat_embed(rank, name, message), now)
+    }
+
+    fn run_command(
+        &mut self,
+        definition: &commands::Definition,
+        caller: Caller,
+        requester: Requester,
+        now: Instant,
+    ) -> Vec<Action> {
+        let key = (caller, definition.command);
+        if self
+            .cooldowns
+            .get(&key)
+            .is_some_and(|last| now.duration_since(*last) < definition.cooldown)
+        {
+            // A refused game command gets no reply, so it cannot flood guild chat.
+            return match requester {
+                Requester::Game(_) => vec![],
+                Requester::Slash(interaction) => vec![Action::Respond {
+                    interaction,
+                    response: Response::Embed {
+                        embed: commands::failure_embed(
+                            definition.title,
+                            &format!(
+                                "Wait a few seconds before you use /{} again.",
+                                definition.name
+                            ),
+                        ),
+                        ephemeral: true,
+                    },
+                }],
+            };
+        }
+        self.cooldowns
+            .retain(|(_, command), last| now.duration_since(*last) < commands::cooldown(*command));
+        self.cooldowns.insert(key, now);
+        match definition.command {
+            Command::Status => {
+                let (minecraft, discord) = (self.minecraft_up, self.discord_up);
+                match requester {
+                    Requester::Game(chat) => {
+                        self.reply_in_game(chat, commands::status_line(minecraft, discord), now)
+                    }
+                    Requester::Slash(interaction) => vec![Action::Respond {
+                        interaction,
+                        response: Response::Embed {
+                            embed: commands::status_embed(minecraft, discord),
+                            ephemeral: false,
+                        },
+                    }],
+                }
+            }
+            Command::Online if !self.minecraft_up => self.fail_online(
+                requester,
+                "The bridge is not connected to Hypixel.",
+                false,
+                now,
+            ),
+            Command::Online => {
+                let mut actions = Vec::new();
+                if let Requester::Slash(interaction) = &requester {
+                    actions.push(Action::Respond {
+                        interaction: interaction.clone(),
+                        response: Response::Deferred,
+                    });
+                }
+                let request = self.online_request.get_or_insert_with(|| {
+                    self.send_queue.push_back(Outgoing {
+                        text: ONLINE_QUERY.into(),
+                        origin: None,
+                        last_part: true,
+                    });
+                    OnlineRequest {
+                        deadline: None,
+                        requesters: Vec::new(),
+                        list: OnlineList::default(),
+                    }
+                });
+                request.requesters.push(requester);
+                actions
+            }
+        }
+    }
+
+    fn collect_online(&mut self, list_line: ListLine, now: Instant) -> Vec<Action> {
+        let Some(request) = &mut self.online_request else {
+            return vec![];
+        };
+        let list = &mut request.list;
+        match list_line {
+            ListLine::Rank(rank) => list.groups.push((rank, Vec::new())),
+            ListLine::Members(members) => {
+                if let Some((_, group)) = list.groups.last_mut() {
+                    group.extend(members);
+                }
+            }
+            ListLine::Total(total) => list.total = total,
+            ListLine::Online(online) => list.online = online,
+            ListLine::End => {
+                let request = self
+                    .online_request
+                    .take()
+                    .expect("the request is still pending");
+                let mut actions = Vec::new();
+                for requester in request.requesters {
+                    actions.extend(match requester {
+                        Requester::Game(chat) => {
+                            let line =
+                                commands::online_line(&request.list, in_game::line_room(chat));
+                            self.reply_in_game(chat, line, now)
+                        }
+                        Requester::Slash(interaction) => vec![Action::EditResponse {
+                            token: interaction.token,
+                            embed: commands::online_embed(&request.list),
+                        }],
+                    });
+                }
+                return actions;
+            }
+        }
+        vec![]
+    }
+
+    // A deferred slash command already has its first response, so the answer edits it.
+    fn fail_online(
+        &mut self,
+        requester: Requester,
+        text: &str,
+        deferred: bool,
+        now: Instant,
+    ) -> Vec<Action> {
+        let embed = commands::failure_embed(commands::ONLINE.title, text);
+        match requester {
+            Requester::Game(chat) => self.reply_in_game(chat, text.into(), now),
+            Requester::Slash(interaction) if deferred => vec![Action::EditResponse {
+                token: interaction.token,
+                embed,
+            }],
+            Requester::Slash(interaction) => vec![Action::Respond {
+                interaction,
+                response: Response::Embed {
+                    embed,
+                    ephemeral: false,
+                },
+            }],
+        }
+    }
+
+    // The echo of the reply never reaches Discord, so the core posts it there itself.
+    fn reply_in_game(&mut self, chat: Chat, text: String, now: Instant) -> Vec<Action> {
+        self.send_queue.push_back(Outgoing {
+            text: format!("{} {text}", chat.chat_prefix()),
+            origin: None,
+            last_part: true,
+        });
+        let Some(channel) = self.relay_channel(chat) else {
+            return vec![];
+        };
+        let account = self.bridge_account.clone().unwrap_or_default();
+        self.add_to_batch(channel, chat_embed(None, &account, text), now)
+    }
+
     fn add_to_batch(&mut self, channel: NonZeroU64, embed: Embed, now: Instant) -> Vec<Action> {
         let index = match self
             .batches
@@ -345,6 +638,11 @@ impl Core {
         };
         self.last_send = Some(now);
         self.in_flight = out.origin;
+        if out.text == ONLINE_QUERY
+            && let Some(request) = &mut self.online_request
+        {
+            request.deadline = Some(now + ONLINE_TIMEOUT);
+        }
         let mut actions = vec![Action::SendInGame(out.text)];
         if let Some(origin) = out.origin
             && out.last_part
@@ -390,9 +688,12 @@ impl Core {
         vec![Action::Alert(alert), Action::SetAccountState(state)]
     }
 
-    // Lines that wait for their post go out first, so the notice keeps its place.
     fn notice(&mut self, text: &str, color: u32) -> Vec<Action> {
-        let channel = self.settings.guild_channel;
+        self.post_now(self.settings.guild_channel, notice(text, color))
+    }
+
+    // Lines that wait for their post go out first, so the new post keeps its place.
+    fn post_now(&mut self, channel: NonZeroU64, embed: Embed) -> Vec<Action> {
         let mut actions: Vec<Action> = self
             .batches
             .extract_if(.., |batch| batch.channel == channel)
@@ -400,7 +701,7 @@ impl Core {
             .collect();
         actions.push(Action::PostEmbeds {
             channel,
-            embeds: vec![notice(text, color)],
+            embeds: vec![embed],
         });
         actions
     }
@@ -449,8 +750,10 @@ mod tests {
         Settings {
             guild_channel: GUILD_CHANNEL,
             officer_channel: Some(OFFICER_CHANNEL),
+            events_channel: Some(GUILD_CHANNEL),
             link_encoder: LinkEncoder::Pridge,
             blocked_words: Vec::new(),
+            command_prefix: "!".into(),
         }
     }
 
@@ -578,7 +881,6 @@ mod tests {
                 "Officer > [VIP] Steve [Officer]: hi",
                 vec![embeds_to(OFFICER_CHANNEL, vec![steve("VIP", &["hi"])])],
             ),
-            ("guild event", "Guild > Steve joined.", vec![]),
             ("party chat", "Party > [VIP] Steve: hi", vec![]),
             ("private message", "From [VIP] Steve: hi", vec![]),
             (
@@ -692,6 +994,406 @@ mod tests {
         for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
             assert_eq!(core.handle(event, at(ms)), expected, "step {step}");
         }
+    }
+
+    fn event(text: &str, player: &str, color: u32) -> Embed {
+        Embed {
+            author: Some(text.into()),
+            icon_url: Some(format!("https://mc-heads.net/avatar/{player}")),
+            color,
+            description: String::new(),
+        }
+    }
+
+    #[test]
+    fn guild_events_become_compact_embeds() {
+        let cases = [
+            (
+                "Guild > Steve joined.",
+                event("Steve joined.", "Steve", GREEN),
+            ),
+            ("Guild > Steve left.", event("Steve left.", "Steve", RED)),
+            (
+                "[VIP] Steve joined the guild!",
+                event("[VIP] Steve joined the guild!", "Steve", GREEN),
+            ),
+            (
+                "[MVP+] Alex left the guild!",
+                event("[MVP+] Alex left the guild!", "Alex", RED),
+            ),
+            (
+                "[VIP] Steve was kicked from the guild by [MVP++] Boss!",
+                event(
+                    "[VIP] Steve was kicked from the guild by [MVP++] Boss!",
+                    "Steve",
+                    RED,
+                ),
+            ),
+            (
+                "[VIP] Steve was promoted from Member to Officer",
+                event(
+                    "[VIP] Steve was promoted from Member to Officer",
+                    "Steve",
+                    GREEN,
+                ),
+            ),
+            (
+                "[VIP] Steve was demoted from Officer to Member",
+                event(
+                    "[VIP] Steve was demoted from Officer to Member",
+                    "Steve",
+                    RED,
+                ),
+            ),
+            (
+                "[MVP++] Boss has muted [VIP] Steve for 1h",
+                event("[MVP++] Boss has muted [VIP] Steve for 1h", "Steve", RED),
+            ),
+            (
+                "[MVP++] Boss has unmuted [VIP] Steve",
+                event("[MVP++] Boss has unmuted [VIP] Steve", "Steve", GREEN),
+            ),
+            (
+                "[MVP++] Boss has muted the guild chat for 30m",
+                event("[MVP++] Boss has muted the guild chat for 30m", "Boss", RED),
+            ),
+            (
+                "[MVP++] Boss has unmuted the guild chat!",
+                event("[MVP++] Boss has unmuted the guild chat!", "Boss", GREEN),
+            ),
+        ];
+        for (text, expected) in cases {
+            let mut core = Core::new(settings());
+            assert_eq!(
+                core.handle(line(text), Instant::now()),
+                [embeds_to(GUILD_CHANNEL, vec![expected])],
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn guild_events_follow_the_settings() {
+        let events = NonZeroU64::new(77).unwrap();
+        let mut core = Core::new(Settings {
+            events_channel: Some(events),
+            ..settings()
+        });
+        assert_eq!(
+            core.handle(line("Guild > Steve joined."), Instant::now()),
+            [embeds_to(
+                events,
+                vec![event("Steve joined.", "Steve", GREEN)]
+            )]
+        );
+        let mut core = Core::new(Settings {
+            events_channel: None,
+            ..settings()
+        });
+        assert_eq!(
+            core.handle(line("Guild > Steve joined."), Instant::now()),
+            []
+        );
+    }
+
+    #[test]
+    fn guild_events_come_after_waiting_lines() {
+        let mut core = Core::new(settings());
+        let now = Instant::now();
+        core.handle(line("Guild > [VIP] Steve: bye all"), now);
+        assert_eq!(
+            core.handle(line("Guild > Steve left."), now),
+            [
+                embeds_to(
+                    GUILD_CHANNEL,
+                    vec![embed(Some("VIP"), "Steve", GRAY, &["bye all"])]
+                ),
+                embeds_to(GUILD_CHANNEL, vec![event("Steve left.", "Steve", RED)]),
+            ]
+        );
+    }
+
+    // Captured from the bridge account's /g online in the test guild.
+    const ONLINE_LIST: [&str; 10] = [
+        "-----------------------------------------------------",
+        "Guild Name: TEST Guild Pls Ignore",
+        "",
+        "                             -- Guild Master --",
+        "[VIP+] KRISTIAAAAAAAAAN ●  ",
+        "",
+        "Total Members: 1",
+        "Online Members: 1",
+        "Offline Members: 0",
+        "-----------------------------------------------------",
+    ];
+
+    fn interaction(token: &str) -> Interaction {
+        Interaction {
+            id: NonZeroU64::new(500).unwrap(),
+            token: token.into(),
+        }
+    }
+
+    fn slash(name: &str, user: u64, token: &str) -> Event {
+        Event::SlashCommand(SlashCommand {
+            interaction: interaction(token),
+            name: name.into(),
+            user: NonZeroU64::new(user).unwrap(),
+        })
+    }
+
+    fn reply(token: &str, embed: Embed, ephemeral: bool) -> Action {
+        Action::Respond {
+            interaction: interaction(token),
+            response: Response::Embed { embed, ephemeral },
+        }
+    }
+
+    fn answer(author: &str, description: &str, color: u32) -> Embed {
+        Embed {
+            author: Some(author.into()),
+            icon_url: None,
+            color,
+            description: description.into(),
+        }
+    }
+
+    // Both connections are up, and the bridge account is known.
+    fn ready_core() -> (Core, Instant) {
+        let (mut core, now) = connected_core();
+        core.handle(Event::Connected(Side::Discord), now);
+        core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
+        (core, now)
+    }
+
+    fn feed_online_list(core: &mut Core, now: Instant) -> Vec<Action> {
+        ONLINE_LIST
+            .iter()
+            .flat_map(|text| core.handle(line(text), now))
+            .collect()
+    }
+
+    #[test]
+    fn slash_status_answers_at_once() {
+        let (mut core, now) = ready_core();
+        assert_eq!(
+            core.handle(slash("status", 7, "t1"), now),
+            [reply(
+                "t1",
+                answer("Status", "Hypixel: connected\nDiscord: connected", GREEN),
+                false
+            )]
+        );
+    }
+
+    #[test]
+    fn slash_online_waits_for_the_guild_list() {
+        let (mut core, now) = ready_core();
+        assert_eq!(
+            core.handle(slash("online", 7, "t1"), now),
+            [
+                Action::Respond {
+                    interaction: interaction("t1"),
+                    response: Response::Deferred,
+                },
+                Action::SendInGame("g online".into()),
+            ]
+        );
+        assert_eq!(
+            feed_online_list(&mut core, now),
+            [Action::EditResponse {
+                token: "t1".into(),
+                embed: answer(
+                    "Online Members: 1 of 1",
+                    "**Guild Master**: `[VIP+] KRISTIAAAAAAAAAN`",
+                    GREEN
+                ),
+            }]
+        );
+    }
+
+    #[test]
+    fn slash_online_without_an_answer() {
+        let (mut core, now) = ready_core();
+        core.handle(slash("online", 7, "t1"), now);
+        assert_eq!(
+            core.handle(Event::Tick, now + Duration::from_millis(9999)),
+            []
+        );
+        assert_eq!(
+            core.handle(Event::Tick, now + Duration::from_secs(10)),
+            [Action::EditResponse {
+                token: "t1".into(),
+                embed: answer("Online Members", "Hypixel did not answer.", RED),
+            }]
+        );
+    }
+
+    #[test]
+    fn slash_online_while_hypixel_is_down() {
+        let mut core = Core::new(settings());
+        let now = Instant::now();
+        core.handle(Event::Connected(Side::Discord), now);
+        assert_eq!(
+            core.handle(slash("online", 7, "t1"), now),
+            [reply(
+                "t1",
+                answer(
+                    "Online Members",
+                    "The bridge is not connected to Hypixel.",
+                    RED
+                ),
+                false
+            )]
+        );
+    }
+
+    #[test]
+    fn slash_cooldown_answers_only_the_user() {
+        let (mut core, now) = ready_core();
+        core.handle(slash("status", 7, "t1"), now);
+        let refused = reply(
+            "t2",
+            answer(
+                "Status",
+                "Wait a few seconds before you use /status again.",
+                RED,
+            ),
+            true,
+        );
+        assert_eq!(
+            core.handle(slash("status", 7, "t2"), now + Duration::from_secs(9)),
+            [refused]
+        );
+        let other = core.handle(slash("status", 8, "t3"), now + Duration::from_secs(9));
+        assert!(
+            matches!(other.as_slice(), [Action::Respond { .. }]),
+            "{other:?}"
+        );
+        let later = core.handle(slash("status", 7, "t4"), now + Duration::from_secs(10));
+        assert_eq!(
+            later,
+            [reply(
+                "t4",
+                answer("Status", "Hypixel: connected\nDiscord: connected", GREEN),
+                false
+            )]
+        );
+    }
+
+    #[test]
+    fn game_commands_reply_in_the_same_chat_and_on_discord() {
+        let (mut core, now) = ready_core();
+        let mut actions = core.handle(line("Officer > [VIP] Steve [Officer]: !status"), now);
+        actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+        let (sent, posted): (Vec<Action>, Vec<Action>) = actions
+            .into_iter()
+            .partition(|action| matches!(action, Action::SendInGame(_)));
+        assert_eq!(
+            sent,
+            [Action::SendInGame(
+                "oc Hypixel connected, Discord connected".into()
+            )]
+        );
+        assert_eq!(
+            posted,
+            [
+                embeds_to(
+                    OFFICER_CHANNEL,
+                    vec![embed(Some("VIP"), "Steve", GRAY, &["!status"])]
+                ),
+                embeds_to(
+                    OFFICER_CHANNEL,
+                    vec![embed(
+                        None,
+                        "KRISTIAAAAAAAAAN",
+                        GRAY,
+                        &["Hypixel connected, Discord connected"]
+                    )]
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn game_online_lists_names_in_one_line() {
+        let (mut core, now) = ready_core();
+        let sent = sends(core.handle(line("Guild > [VIP] Steve [Member]: !online"), now));
+        assert_eq!(sent, [Action::SendInGame("g online".into())]);
+        feed_online_list(&mut core, now);
+        assert_eq!(
+            sends(core.handle(Event::Tick, now + Duration::from_secs(1))),
+            [Action::SendInGame("gc Online 1/1: KRISTIAAAAAAAAAN".into())]
+        );
+    }
+
+    #[test]
+    fn chat_with_a_list_dot_is_still_chat() {
+        let mut core = Core::new(settings());
+        assert_eq!(
+            relay(&mut core, line("Guild > [VIP] Steve [Member]: hi ● there")),
+            [embeds_to(
+                GUILD_CHANNEL,
+                vec![embed(Some("VIP"), "Steve", GRAY, &["hi ● there"])]
+            )]
+        );
+    }
+
+    #[test]
+    fn online_timeout_starts_when_the_query_is_sent() {
+        let (mut core, now) = ready_core();
+        let at = |s| now + Duration::from_secs(s);
+        core.handle(discord_with_id(1, "one"), now);
+        core.handle(discord_with_id(2, "two"), now);
+        core.handle(slash("online", 7, "t1"), now);
+        let mut sent = Vec::new();
+        for second in 1..=2 {
+            sent.extend(sends(core.handle(Event::Tick, at(second))));
+        }
+        assert_eq!(
+            sent,
+            [gc("Alice: two"), Action::SendInGame("g online".into())]
+        );
+        assert_eq!(core.handle(Event::Tick, at(11)), []);
+        let answered = core.handle(Event::Tick, at(12));
+        assert!(
+            matches!(answered.as_slice(), [Action::EditResponse { .. }]),
+            "{answered:?}"
+        );
+    }
+
+    #[test]
+    fn unknown_slash_commands_get_a_private_error() {
+        let (mut core, now) = ready_core();
+        assert_eq!(
+            core.handle(slash("dance", 7, "t1"), now),
+            [reply(
+                "t1",
+                answer("Unknown command", "Hybridge has no /dance command.", RED),
+                true
+            )]
+        );
+    }
+
+    #[test]
+    fn refused_or_unknown_game_commands_get_no_reply() {
+        let (mut core, now) = ready_core();
+        core.handle(line("Guild > [VIP] Steve [Member]: !status"), now);
+        let again = core.handle(
+            line("Guild > [VIP] Steve [Member]: !status"),
+            now + Duration::from_secs(2),
+        );
+        assert_eq!(sends(again), []);
+        let unknown = core.handle(
+            line("Guild > [VIP] Steve [Member]: !dance"),
+            now + Duration::from_secs(4),
+        );
+        assert_eq!(sends(unknown), []);
+        let spaced = core.handle(
+            line("Guild > [VIP] Alex [Member]: ! status"),
+            now + Duration::from_secs(6),
+        );
+        assert_eq!(sends(spaced), []);
     }
 
     #[test]
@@ -909,20 +1611,24 @@ mod tests {
 
     #[test]
     fn replies_name_the_target() {
-        let bridge_post = |authors: &[&str]| Reply {
+        let chat = |rank: &str, name: &str| PostedEmbed {
+            author: format!("{rank}{name}"),
+            icon_url: Some(format!("https://mc-heads.net/avatar/{name}")),
+        };
+        let bridge_post = |embeds: Vec<PostedEmbed>| Reply {
             author: DiscordUser {
                 display_name: "hybridge".into(),
                 username: "hybridge".into(),
                 bot: true,
             },
-            embed_authors: authors.iter().map(|author| author.to_string()).collect(),
+            bridge_post: Some(embeds),
         };
         let cases = [
             (
                 "reply to a Discord member",
                 Reply {
                     author: user("Bob"),
-                    embed_authors: Vec::new(),
+                    bridge_post: None,
                 },
                 "Alice [to] Bob: hi",
             ),
@@ -930,23 +1636,39 @@ mod tests {
                 "target name is cleaned",
                 Reply {
                     author: user("[Bob]"),
-                    embed_authors: Vec::new(),
+                    bridge_post: None,
                 },
                 "Alice [to] Bob: hi",
             ),
             (
                 "reply to a relayed guild chat line",
-                bridge_post(&["[MVP+] Steve_99"]),
+                bridge_post(vec![chat("[MVP+] ", "Steve_99")]),
                 "Alice [to] Steve_99: hi",
             ),
             (
                 "reply to a post with one player in two embeds",
-                bridge_post(&["[MVP+] Steve", "[MVP+] Steve"]),
+                bridge_post(vec![chat("[MVP+] ", "Steve"), chat("[MVP+] ", "Steve")]),
                 "Alice [to] Steve: hi",
             ),
             (
                 "reply to a post with several players",
-                bridge_post(&["[MVP+] Steve", "Alex"]),
+                bridge_post(vec![chat("[MVP+] ", "Steve"), chat("", "Alex")]),
+                "Alice: hi",
+            ),
+            (
+                "reply to a command answer of the bridge",
+                bridge_post(vec![PostedEmbed {
+                    author: "Online Members: 1 of 1".into(),
+                    icon_url: None,
+                }]),
+                "Alice: hi",
+            ),
+            (
+                "reply to a guild event of the bridge",
+                bridge_post(vec![PostedEmbed {
+                    author: "Steve joined.".into(),
+                    icon_url: Some("https://mc-heads.net/avatar/Steve".into()),
+                }]),
                 "Alice: hi",
             ),
             (
@@ -957,7 +1679,7 @@ mod tests {
                         username: "hybridge".into(),
                         bot: true,
                     },
-                    embed_authors: Vec::new(),
+                    bridge_post: None,
                 },
                 "Alice [to] hybridge: hi",
             ),
@@ -1611,7 +2333,7 @@ mod tests {
         let event = Event::DiscordMessage(Box::new(DiscordMessage {
             reply_to: Some(Reply {
                 author: user("Bad Bob"),
-                embed_authors: Vec::new(),
+                bridge_post: None,
             }),
             ..message("hi")
         }));

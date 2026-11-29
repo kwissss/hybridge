@@ -1,0 +1,133 @@
+use std::time::Duration;
+
+use super::embeds::{Embed, GREEN, RED};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Command {
+    Online,
+    Status,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Level {
+    Everyone,
+}
+
+pub struct Definition {
+    pub name: &'static str,
+    pub title: &'static str,
+    pub description: &'static str,
+    pub command: Command,
+    pub level: Level,
+    pub cooldown: Duration,
+}
+
+pub const ONLINE: Definition = Definition {
+    name: "online",
+    title: "Online Members",
+    description: "List the guild members who are online",
+    command: Command::Online,
+    level: Level::Everyone,
+    cooldown: Duration::from_secs(10),
+};
+
+pub const STATUS: Definition = Definition {
+    name: "status",
+    title: "Status",
+    description: "Show whether the bridge is connected to Hypixel and Discord",
+    command: Command::Status,
+    level: Level::Everyone,
+    cooldown: Duration::from_secs(10),
+};
+
+pub const DEFINITIONS: [Definition; 2] = [ONLINE, STATUS];
+
+pub fn cooldown(command: Command) -> Duration {
+    DEFINITIONS
+        .iter()
+        .find(|definition| definition.command == command)
+        .map_or(Duration::ZERO, |definition| definition.cooldown)
+}
+
+pub fn find(name: &str) -> Option<&'static Definition> {
+    DEFINITIONS
+        .iter()
+        .find(|definition| definition.name.eq_ignore_ascii_case(name))
+}
+
+#[derive(Debug, Default)]
+pub struct OnlineList {
+    pub groups: Vec<(String, Vec<String>)>,
+    pub online: u32,
+    pub total: u32,
+}
+
+fn state(up: bool) -> &'static str {
+    if up { "connected" } else { "disconnected" }
+}
+
+pub fn status_line(minecraft: bool, discord: bool) -> String {
+    format!("Hypixel {}, Discord {}", state(minecraft), state(discord))
+}
+
+pub fn status_embed(minecraft: bool, discord: bool) -> Embed {
+    Embed {
+        author: Some(STATUS.title.into()),
+        icon_url: None,
+        color: if minecraft && discord { GREEN } else { RED },
+        description: format!("Hypixel: {}\nDiscord: {}", state(minecraft), state(discord)),
+    }
+}
+
+// Names that do not fit in `room` bytes become a count, so the reply stays one line.
+pub fn online_line(list: &OnlineList, room: usize) -> String {
+    let names: Vec<&str> = list
+        .groups
+        .iter()
+        .flat_map(|(_, members)| members)
+        .map(|member| member.rsplit(' ').next().unwrap_or(member))
+        .collect();
+    let mut line = format!("Online {}/{}:", list.online, list.total);
+    for (shown, name) in names.iter().enumerate() {
+        let separator = if shown == 0 { " " } else { ", " };
+        let rest = names.len() - shown - 1;
+        let more = if rest == 0 {
+            0
+        } else {
+            format!(" and {rest} more").len()
+        };
+        if line.len() + separator.len() + name.len() + more > room {
+            line.push_str(&format!(" and {} more", names.len() - shown));
+            return line;
+        }
+        line.push_str(separator);
+        line.push_str(name);
+    }
+    line
+}
+
+pub fn online_embed(list: &OnlineList) -> Embed {
+    let groups: Vec<String> = list
+        .groups
+        .iter()
+        .map(|(rank, members)| {
+            let members: Vec<String> = members.iter().map(|member| format!("`{member}`")).collect();
+            format!("**{rank}**: {}", members.join(", "))
+        })
+        .collect();
+    Embed {
+        author: Some(format!("Online Members: {} of {}", list.online, list.total)),
+        icon_url: None,
+        color: GREEN,
+        description: groups.join("\n"),
+    }
+}
+
+pub fn failure_embed(title: &str, text: &str) -> Embed {
+    Embed {
+        author: Some(title.into()),
+        icon_url: None,
+        color: RED,
+        description: text.into(),
+    }
+}
