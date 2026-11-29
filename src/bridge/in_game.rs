@@ -1,30 +1,55 @@
 use emojis::SkinTone;
 
 use super::chat_line::Chat;
-use super::{DiscordMessage, DiscordUser, LinkEncoder, MentionNames, links, relayed_player};
+use super::{DiscordMessage, LinkEncoder, MentionNames, links, relayed_player};
 
-pub fn render(chat: Chat, message: &DiscordMessage, encoder: LinkEncoder) -> Vec<String> {
+pub struct Rendered {
+    pub lines: Vec<String>,
+    pub censored: bool,
+}
+
+pub fn render(
+    chat: Chat,
+    message: &DiscordMessage,
+    encoder: LinkEncoder,
+    blocked_words: &[String],
+) -> Rendered {
     let prefix = match chat {
         Chat::Guild => "gc",
         Chat::Officer => "oc",
+    };
+    let mut censored = false;
+    let mut censor = |text: &str| {
+        let (text, hit) = censor(text, blocked_words);
+        censored |= hit;
+        text
     };
     let content = emoji_names(&replace_tokens(&message.content, &message.names));
     let (mut text, links) = links::extract(&content, &message.attachments);
     if message.sticker {
         text.push_str(" [sticker]");
     }
-    let text = text.trim();
+    let text = censor(text.trim());
     if text.is_empty() && links.is_empty() {
-        return vec![];
+        return Rendered {
+            lines: vec![],
+            censored: false,
+        };
     }
-    let mut speaker = message.author.in_game_name();
+    let mut speaker = in_game_name(
+        &censor(&message.author.display_name),
+        &message.author.username,
+    );
     if let Some(reply) = &message.reply_to {
-        let target = reply
+        let target = match reply
             .author
             .bot
             .then(|| relayed_player(&reply.content))
             .flatten()
-            .unwrap_or_else(|| reply.author.in_game_name());
+        {
+            Some(player) => censor(&player),
+            None => in_game_name(&censor(&reply.author.display_name), &reply.author.username),
+        };
         speaker = format!("{speaker} [to] {target}");
     }
     let room = LINE_LIMIT - prefix.len() - 1;
@@ -41,10 +66,69 @@ pub fn render(chat: Chat, message: &DiscordMessage, encoder: LinkEncoder) -> Vec
             last.push_str(item);
         }
     }
-    parts
-        .into_iter()
-        .map(|part| format!("{prefix} {part}"))
-        .collect()
+    Rendered {
+        lines: parts
+            .into_iter()
+            .map(|part| format!("{prefix} {part}"))
+            .collect(),
+        censored,
+    }
+}
+
+// Replaces each blocked word or phrase, as whole words in any case, and says
+// whether it replaced anything.
+fn censor(text: &str, blocked_words: &[String]) -> (String, bool) {
+    let words = |text: &str| -> Vec<(usize, usize)> {
+        let mut words = Vec::new();
+        let mut start = None;
+        for (i, c) in text.char_indices().chain([(text.len(), ' ')]) {
+            match (start, c.is_alphanumeric()) {
+                (None, true) => start = Some(i),
+                (Some(begin), false) => {
+                    words.push((begin, i));
+                    start = None;
+                }
+                _ => {}
+            }
+        }
+        words
+    };
+    let lower = |text: &str, spans: &[(usize, usize)]| -> Vec<String> {
+        spans
+            .iter()
+            .map(|&(a, b)| text[a..b].to_lowercase())
+            .collect()
+    };
+    let phrases: Vec<Vec<String>> = blocked_words
+        .iter()
+        .map(|phrase| lower(phrase, &words(phrase)))
+        .filter(|phrase| !phrase.is_empty())
+        .collect();
+    let spans = words(text);
+    let found = lower(text, &spans);
+    let mut result = String::new();
+    let mut copied = 0;
+    let mut hit = false;
+    let mut i = 0;
+    while i < spans.len() {
+        let matched = phrases
+            .iter()
+            .filter(|phrase| found[i..].starts_with(phrase))
+            .map(Vec::len)
+            .max();
+        match matched {
+            Some(length) => {
+                result.push_str(&text[copied..spans[i].0]);
+                result.push_str("[censored]");
+                copied = spans[i + length - 1].1;
+                i += length;
+                hit = true;
+            }
+            None => i += 1,
+        }
+    }
+    result.push_str(&text[copied..]);
+    (result, hit)
 }
 
 // Hypixel disconnects the bridge account for a longer line, in bytes of UTF-8.
@@ -78,18 +162,15 @@ fn split(line: &str, room: usize) -> Vec<String> {
     }
 }
 
-impl DiscordUser {
-    // Bridge mods split a relayed line at these characters to find the author.
-    fn in_game_name(&self) -> String {
-        let name: String = self
-            .display_name
-            .chars()
-            .filter(|c| !matches!(c, ':' | '»' | '>' | '[' | ']'))
-            .collect();
-        match name.trim() {
-            "" => self.username.clone(),
-            name => name.to_string(),
-        }
+// Bridge mods split a relayed line at these characters to find the author.
+fn in_game_name(display_name: &str, username: &str) -> String {
+    let name: String = display_name
+        .chars()
+        .filter(|c| !matches!(c, ':' | '»' | '>' | '[' | ']'))
+        .collect();
+    match name.trim() {
+        "" => username.to_string(),
+        name => name.to_string(),
     }
 }
 

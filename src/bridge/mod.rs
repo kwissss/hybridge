@@ -2,11 +2,11 @@ mod chat_line;
 mod in_game;
 mod links;
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use chat_line::{Chat, ChatLine};
+use chat_line::{Chat, ChatLine, Rejection};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Side {
@@ -26,6 +26,7 @@ pub enum Event {
 
 #[derive(Debug, PartialEq)]
 pub struct DiscordMessage {
+    pub id: NonZeroU64,
     pub channel: NonZeroU64,
     pub author: DiscordUser,
     pub content: String,
@@ -75,43 +76,114 @@ pub enum Action {
     },
     SetReadiness(bool),
     SendInGame(String),
+    AddReaction {
+        channel: NonZeroU64,
+        message: NonZeroU64,
+        emoji: &'static str,
+    },
+    RemoveReaction {
+        channel: NonZeroU64,
+        message: NonZeroU64,
+        emoji: &'static str,
+    },
+    Alert(String),
+    SetAccountState(AccountState),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AccountState {
+    Speaking,
+    Muted,
+    OutsideGuild,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct MessageRef {
+    channel: NonZeroU64,
+    message: NonZeroU64,
+}
+
+impl MessageRef {
+    fn react(self, emoji: &'static str) -> Action {
+        Action::AddReaction {
+            channel: self.channel,
+            message: self.message,
+            emoji,
+        }
+    }
+
+    fn unreact(self, emoji: &'static str) -> Action {
+        Action::RemoveReaction {
+            channel: self.channel,
+            message: self.message,
+            emoji,
+        }
+    }
+}
+
+const WAITING: &str = "⏳";
+const REJECTED: &str = "❌";
+// Playful feedback that part of a message was censored. The message ID picks one,
+// so the core stays deterministic.
+const CENSORED: [&str; 9] = ["🫢", "🤐", "😳", "🧼", "👀", "🚨", "🤬", "🙅", "🪤"];
+
+struct Outgoing {
+    text: String,
+    origin: Option<MessageRef>,
+    last_part: bool,
+}
+
+pub struct Settings {
+    pub guild_channel: NonZeroU64,
+    pub officer_channel: Option<NonZeroU64>,
+    pub link_encoder: LinkEncoder,
+    pub blocked_words: Vec<String>,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
 const SEND_INTERVAL: Duration = Duration::from_secs(1);
 
 pub struct Core {
-    guild_channel: NonZeroU64,
-    officer_channel: Option<NonZeroU64>,
-    link_encoder: LinkEncoder,
+    settings: Settings,
     minecraft_up: bool,
     discord_up: bool,
     bridge_account: Option<String>,
-    send_queue: VecDeque<String>,
+    send_queue: VecDeque<Outgoing>,
     last_send: Option<Instant>,
+    just_queued: Option<MessageRef>,
+    waiting: HashSet<MessageRef>,
+    in_flight: Option<MessageRef>,
+    account_state: AccountState,
 }
 
 impl Core {
-    pub fn new(
-        guild_channel: NonZeroU64,
-        officer_channel: Option<NonZeroU64>,
-        link_encoder: LinkEncoder,
-    ) -> Self {
+    pub fn new(settings: Settings) -> Self {
         Self {
-            guild_channel,
-            officer_channel,
-            link_encoder,
+            settings,
             minecraft_up: false,
             discord_up: false,
             bridge_account: None,
             send_queue: VecDeque::new(),
             last_send: None,
+            just_queued: None,
+            waiting: HashSet::new(),
+            in_flight: None,
+            account_state: AccountState::Speaking,
         }
     }
 
     pub fn handle(&mut self, event: Event, now: Instant) -> Vec<Action> {
         let mut actions = self.apply(event);
         actions.extend(self.send_next(now));
+        if let Some(just_queued) = self.just_queued.take()
+            && self
+                .send_queue
+                .iter()
+                .any(|out| out.origin == Some(just_queued))
+        {
+            self.waiting.insert(just_queued);
+            actions.push(just_queued.react(WAITING));
+        }
         actions
     }
 
@@ -121,7 +193,21 @@ impl Core {
                 Some(ChatLine::Message { name, .. })
                     if self.bridge_account.as_ref() == Some(&name) =>
                 {
-                    vec![]
+                    self.in_flight = None;
+                    self.set_account_state(AccountState::Speaking, "")
+                }
+                // Hypixel answers a send at once, so a rejection belongs to the last send.
+                Some(ChatLine::Rejected(rejection)) => {
+                    let mut actions = self.reject_in_flight();
+                    let state = match rejection {
+                        Rejection::Message => None,
+                        Rejection::Muted => Some(AccountState::Muted),
+                        Rejection::OutsideGuild => Some(AccountState::OutsideGuild),
+                    };
+                    if let Some(state) = state {
+                        actions.extend(self.set_account_state(state, &line));
+                    }
+                    actions
                 }
                 Some(ChatLine::Message {
                     chat,
@@ -150,8 +236,30 @@ impl Core {
                     .find(|&chat| self.relay_channel(chat) == Some(message.channel));
                 match chat {
                     Some(chat) if !message.author.bot => {
+                        let origin = MessageRef {
+                            channel: message.channel,
+                            message: message.id,
+                        };
+                        let rendered = in_game::render(
+                            chat,
+                            &message,
+                            self.settings.link_encoder,
+                            &self.settings.blocked_words,
+                        );
+                        let count = rendered.lines.len();
                         self.send_queue
-                            .extend(in_game::render(chat, &message, self.link_encoder));
+                            .extend(rendered.lines.into_iter().enumerate().map(|(i, text)| {
+                                Outgoing {
+                                    text,
+                                    origin: Some(origin),
+                                    last_part: i + 1 == count,
+                                }
+                            }));
+                        self.just_queued = Some(origin);
+                        if rendered.censored {
+                            let pick = message.id.get() % CENSORED.len() as u64;
+                            return vec![origin.react(CENSORED[pick as usize])];
+                        }
                     }
                     _ => {}
                 }
@@ -162,28 +270,71 @@ impl Core {
 
     fn relay_channel(&self, chat: Chat) -> Option<NonZeroU64> {
         match chat {
-            Chat::Guild => Some(self.guild_channel),
-            Chat::Officer => self.officer_channel,
+            Chat::Guild => Some(self.settings.guild_channel),
+            Chat::Officer => self.settings.officer_channel,
         }
     }
 
-    fn send_next(&mut self, now: Instant) -> Option<Action> {
+    fn send_next(&mut self, now: Instant) -> Vec<Action> {
         let waited = self
             .last_send
             .is_none_or(|last| now.duration_since(last) >= SEND_INTERVAL);
         if !self.minecraft_up || !waited {
-            return None;
+            return vec![];
         }
-        let command = self.send_queue.pop_front()?;
+        let Some(out) = self.send_queue.pop_front() else {
+            return vec![];
+        };
         self.last_send = Some(now);
-        Some(Action::SendInGame(command))
+        self.in_flight = out.origin;
+        let mut actions = vec![Action::SendInGame(out.text)];
+        if let Some(origin) = out.origin
+            && out.last_part
+            && self.waiting.remove(&origin)
+        {
+            actions.push(origin.unreact(WAITING));
+        }
+        actions
+    }
+
+    fn reject_in_flight(&mut self) -> Vec<Action> {
+        let Some(origin) = self.in_flight.take() else {
+            return vec![];
+        };
+        self.send_queue.retain(|out| out.origin != Some(origin));
+        let mut actions = vec![origin.react(REJECTED)];
+        if self.waiting.remove(&origin) {
+            actions.push(origin.unreact(WAITING));
+        }
+        actions
+    }
+
+    fn set_account_state(&mut self, state: AccountState, reply: &str) -> Vec<Action> {
+        if state == self.account_state {
+            return vec![];
+        }
+        self.account_state = state;
+        let alert = match state {
+            AccountState::Speaking => "The bridge account can speak again.".to_string(),
+            AccountState::Muted => format!(
+                "The bridge account is muted, so Discord messages do not reach the game. Hypixel says: {reply}"
+            ),
+            AccountState::OutsideGuild => format!(
+                "The bridge account is not in a guild, so Discord messages do not reach the game. Hypixel says: {reply}"
+            ),
+        };
+        vec![Action::Alert(alert), Action::SetAccountState(state)]
     }
 
     fn set_connection(&mut self, side: Side, up: bool) -> Vec<Action> {
         let was_ready = self.minecraft_up && self.discord_up;
         if side == Side::Minecraft && up && !self.minecraft_up {
             // Limbo has no lobby chat, so the chat lines are mostly guild chat.
-            self.send_queue.push_front("limbo".into());
+            self.send_queue.push_front(Outgoing {
+                text: "limbo".into(),
+                origin: None,
+                last_part: true,
+            });
         }
         match side {
             Side::Minecraft => self.minecraft_up = up,
@@ -214,6 +365,16 @@ mod tests {
 
     const GUILD_CHANNEL: NonZeroU64 = NonZeroU64::new(42).unwrap();
     const OFFICER_CHANNEL: NonZeroU64 = NonZeroU64::new(43).unwrap();
+    const MESSAGE_ID: NonZeroU64 = NonZeroU64::new(1000).unwrap();
+
+    fn settings() -> Settings {
+        Settings {
+            guild_channel: GUILD_CHANNEL,
+            officer_channel: Some(OFFICER_CHANNEL),
+            link_encoder: LinkEncoder::Pridge,
+            blocked_words: Vec::new(),
+        }
+    }
 
     fn officer(content: &str) -> Action {
         Action::Post {
@@ -295,7 +456,7 @@ mod tests {
             ("empty message", "Guild > [VIP] Steve [Member]: ", vec![]),
         ];
         for (name, text, expected) in cases {
-            let mut core = Core::new(GUILD_CHANNEL, Some(OFFICER_CHANNEL), LinkEncoder::Pridge);
+            let mut core = Core::new(settings());
             assert_eq!(core.handle(line(text), Instant::now()), expected, "{name}");
         }
     }
@@ -310,6 +471,7 @@ mod tests {
 
     fn message(content: &str) -> DiscordMessage {
         DiscordMessage {
+            id: MESSAGE_ID,
             channel: GUILD_CHANNEL,
             author: user("Alice"),
             content: content.into(),
@@ -336,12 +498,12 @@ mod tests {
     }
 
     fn connected_core() -> (Core, Instant) {
-        connected_core_with(LinkEncoder::Pridge)
+        connected_core_with(settings())
     }
 
     // The bridge account went to Limbo one second ago, so the next send goes out at once.
-    fn connected_core_with(encoder: LinkEncoder) -> (Core, Instant) {
-        let mut core = Core::new(GUILD_CHANNEL, Some(OFFICER_CHANNEL), encoder);
+    fn connected_core_with(settings: Settings) -> (Core, Instant) {
+        let mut core = Core::new(settings);
         let start = Instant::now();
         core.handle(Event::Connected(Side::Minecraft), start);
         (core, start + Duration::from_secs(1))
@@ -349,7 +511,7 @@ mod tests {
 
     #[test]
     fn bridge_account_goes_to_limbo_on_connect() {
-        let mut core = Core::new(GUILD_CHANNEL, Some(OFFICER_CHANNEL), LinkEncoder::Pridge);
+        let mut core = Core::new(settings());
         let start = Instant::now();
         let at = |ms| start + Duration::from_millis(ms);
         let steps = [
@@ -514,12 +676,12 @@ mod tests {
         for (name, content, [first, second]) in cases {
             let (mut core, now) = connected_core();
             assert_eq!(
-                core.handle(discord("Alice", &content), now),
+                sends(core.handle(discord("Alice", &content), now)),
                 [gc(&first)],
                 "{name}"
             );
             assert_eq!(
-                core.handle(Event::Tick, now + Duration::from_secs(1)),
+                sends(core.handle(Event::Tick, now + Duration::from_secs(1))),
                 [gc(&second)],
                 "{name}"
             );
@@ -533,9 +695,11 @@ mod tests {
     fn middle_parts_carry_the_marker_at_both_ends() {
         let (mut core, now) = connected_core();
         let content = "e".repeat(600);
-        let mut sent = core.handle(discord("Alice", &content), now);
+        let mut sent = sends(core.handle(discord("Alice", &content), now));
         for second in 1..=2 {
-            sent.extend(core.handle(Event::Tick, now + Duration::from_secs(second)));
+            sent.extend(sends(
+                core.handle(Event::Tick, now + Duration::from_secs(second)),
+            ));
         }
         assert_eq!(
             sent,
@@ -552,11 +716,11 @@ mod tests {
         let (mut core, now) = connected_core();
         let content = "é".repeat(125);
         assert_eq!(
-            core.handle(discord("Alice", &content), now),
+            sends(core.handle(discord("Alice", &content), now)),
             [gc(&format!("Alice: {}➩", "é".repeat(121)))]
         );
         assert_eq!(
-            core.handle(Event::Tick, now + Duration::from_secs(1)),
+            sends(core.handle(Event::Tick, now + Duration::from_secs(1))),
             [gc(&format!("➩{}", "é".repeat(4)))]
         );
     }
@@ -679,7 +843,10 @@ mod tests {
             ),
         ];
         for (name, content, attachments, expected) in cases {
-            let (mut core, now) = connected_core_with(LinkEncoder::Placeholder);
+            let (mut core, now) = connected_core_with(Settings {
+                link_encoder: LinkEncoder::Placeholder,
+                ..settings()
+            });
             let event = Event::DiscordMessage(Box::new(DiscordMessage {
                 attachments,
                 ..message(content)
@@ -714,7 +881,10 @@ mod tests {
             ),
         ];
         for (name, content, expected) in cases {
-            let (mut core, now) = connected_core_with(LinkEncoder::Placeholder);
+            let (mut core, now) = connected_core_with(Settings {
+                link_encoder: LinkEncoder::Placeholder,
+                ..settings()
+            });
             assert_eq!(
                 core.handle(discord("Alice", content), now),
                 [gc(expected)],
@@ -754,8 +924,10 @@ mod tests {
         ];
         for (name, content, expected) in cases {
             let (mut core, now) = connected_core();
-            let mut sent = core.handle(discord("Alice", &content), now);
-            sent.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+            let mut sent = sends(core.handle(discord("Alice", &content), now));
+            sent.extend(sends(
+                core.handle(Event::Tick, now + Duration::from_secs(1)),
+            ));
             let expected: Vec<Action> = expected.iter().map(|line| gc(line)).collect();
             assert_eq!(sent, expected, "{name}");
         }
@@ -776,7 +948,10 @@ mod tests {
 
     #[test]
     fn no_officer_relay_without_an_officer_channel() {
-        let mut core = Core::new(GUILD_CHANNEL, None, LinkEncoder::Pridge);
+        let mut core = Core::new(Settings {
+            officer_channel: None,
+            ..settings()
+        });
         let now = Instant::now();
         assert_eq!(
             core.handle(line("Officer > [VIP] Steve [Officer]: hi"), now),
@@ -809,19 +984,20 @@ mod tests {
 
     #[test]
     fn send_queue_keeps_a_second_between_commands() {
-        let mut core = Core::new(GUILD_CHANNEL, Some(OFFICER_CHANNEL), LinkEncoder::Pridge);
+        let mut core = Core::new(settings());
         let start = Instant::now();
         let at = |ms| start + Duration::from_millis(ms);
+        let [one, two] = [1, 2].map(|id| NonZeroU64::new(id).unwrap());
         let steps = [
             (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
-            (discord("Alice", "one"), 10, vec![]),
-            (discord("Alice", "two"), 20, vec![]),
+            (discord_with_id(1, "one"), 10, vec![waiting(one)]),
+            (discord_with_id(2, "two"), 20, vec![waiting(two)]),
             (Event::Tick, 999, vec![]),
-            (Event::Tick, 1000, vec![gc("Alice: one")]),
+            (Event::Tick, 1000, vec![gc("Alice: one"), not_waiting(one)]),
             (Event::Tick, 1500, vec![]),
-            (Event::Tick, 2100, vec![gc("Alice: two")]),
+            (Event::Tick, 2100, vec![gc("Alice: two"), not_waiting(two)]),
             (Event::Tick, 5000, vec![]),
-            (discord("Alice", "three"), 5000, vec![gc("Alice: three")]),
+            (discord_with_id(3, "three"), 5000, vec![gc("Alice: three")]),
         ];
         for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
             assert_eq!(core.handle(event, at(ms)), expected, "step {step}");
@@ -830,16 +1006,17 @@ mod tests {
 
     #[test]
     fn send_queue_waits_for_minecraft() {
-        let mut core = Core::new(GUILD_CHANNEL, Some(OFFICER_CHANNEL), LinkEncoder::Pridge);
+        let mut core = Core::new(settings());
         let start = Instant::now();
         let at = |ms| start + Duration::from_millis(ms);
+        let [one, two] = [1, 2].map(|id| NonZeroU64::new(id).unwrap());
         let steps = [
-            (discord("Alice", "one"), 0, vec![]),
+            (discord_with_id(1, "one"), 0, vec![waiting(one)]),
             (Event::Tick, 2000, vec![]),
             (Event::Connected(Side::Minecraft), 3000, vec![limbo()]),
-            (Event::Tick, 4000, vec![gc("Alice: one")]),
+            (Event::Tick, 4000, vec![gc("Alice: one"), not_waiting(one)]),
             (Event::Disconnected(Side::Minecraft), 4100, vec![]),
-            (discord("Alice", "two"), 5000, vec![]),
+            (discord_with_id(2, "two"), 5000, vec![waiting(two)]),
             (Event::Tick, 6000, vec![]),
         ];
         for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
@@ -849,7 +1026,7 @@ mod tests {
 
     #[test]
     fn bridge_account_lines_stay_in_the_game() {
-        let mut core = Core::new(GUILD_CHANNEL, Some(OFFICER_CHANNEL), LinkEncoder::Pridge);
+        let mut core = Core::new(settings());
         let now = Instant::now();
         let steps = [
             (Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), vec![]),
@@ -869,6 +1046,320 @@ mod tests {
         for (step, (event, expected)) in steps.into_iter().enumerate() {
             assert_eq!(core.handle(event, now), expected, "step {step}");
         }
+    }
+
+    fn waiting(id: NonZeroU64) -> Action {
+        Action::AddReaction {
+            channel: GUILD_CHANNEL,
+            message: id,
+            emoji: "⏳",
+        }
+    }
+
+    fn not_waiting(id: NonZeroU64) -> Action {
+        Action::RemoveReaction {
+            channel: GUILD_CHANNEL,
+            message: id,
+            emoji: "⏳",
+        }
+    }
+
+    fn sends(actions: Vec<Action>) -> Vec<Action> {
+        actions
+            .into_iter()
+            .filter(|action| matches!(action, Action::SendInGame(_)))
+            .collect()
+    }
+
+    fn discord_with_id(id: u64, content: &str) -> Event {
+        Event::DiscordMessage(Box::new(DiscordMessage {
+            id: NonZeroU64::new(id).unwrap(),
+            ..message(content)
+        }))
+    }
+
+    #[test]
+    fn waiting_messages_get_an_hourglass() {
+        let (mut core, now) = connected_core();
+        let at = |ms| now + Duration::from_millis(ms);
+        let two = NonZeroU64::new(2).unwrap();
+        let steps = [
+            (discord_with_id(1, "one"), 0, vec![gc("Alice: one")]),
+            (discord_with_id(2, "two"), 10, vec![waiting(two)]),
+            (Event::Tick, 1000, vec![gc("Alice: two"), not_waiting(two)]),
+        ];
+        for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
+            assert_eq!(core.handle(event, at(ms)), expected, "step {step}");
+        }
+    }
+
+    #[test]
+    fn hourglass_stays_until_the_last_part_is_sent() {
+        let (mut core, now) = connected_core();
+        let a = "a".repeat(240);
+        let b = "b".repeat(20);
+        assert_eq!(
+            core.handle(discord("Alice", &format!("{a} {b}")), now),
+            [gc(&format!("Alice: {a} ➩")), waiting(MESSAGE_ID)]
+        );
+        assert_eq!(
+            core.handle(Event::Tick, now + Duration::from_secs(1)),
+            [gc(&format!("➩{b}")), not_waiting(MESSAGE_ID)]
+        );
+    }
+
+    fn rejected(id: NonZeroU64) -> Action {
+        Action::AddReaction {
+            channel: GUILD_CHANNEL,
+            message: id,
+            emoji: "❌",
+        }
+    }
+
+    const REJECTIONS: [&str; 8] = [
+        "You cannot say the same message twice!",
+        "Advertising is against the rules. You will receive a punishment on the server if you attempt to advertise.",
+        "We blocked your comment \"hi\" because it is not allowed!",
+        "You are sending commands too fast! Please slow down.",
+        "You don't have access to the officer chat!",
+        "Your mute will expire in 6d 23h 59m",
+        "You're currently guild muted for 59m 59s!",
+        "You must be in a guild to use this command!",
+    ];
+
+    #[test]
+    fn rejected_messages_get_a_cross() {
+        for reply in REJECTIONS {
+            let (mut core, now) = connected_core();
+            core.handle(discord("Alice", "hi"), now);
+            let reactions: Vec<Action> = core
+                .handle(line(reply), now)
+                .into_iter()
+                .filter(|action| matches!(action, Action::AddReaction { .. }))
+                .collect();
+            assert_eq!(reactions, [rejected(MESSAGE_ID)], "{reply}");
+        }
+    }
+
+    #[test]
+    fn rejections_inside_a_framed_reply() {
+        let dashes = "-----------------------------------------------------";
+        let cases = [
+            (
+                "guild error",
+                format!("{dashes}\nYou must be in a guild to use this command!\n{dashes}"),
+                Some(AccountState::OutsideGuild),
+            ),
+            (
+                "mute notice",
+                format!(
+                    "{dashes}\nYou are currently muted for Inappropriate Content.\nYour mute will expire in 6d 23h 59m\n\nFind out more here: www.hypixel.net/mutes\nMute ID: #12345678\n{dashes}"
+                ),
+                Some(AccountState::Muted),
+            ),
+            (
+                "guild mute",
+                format!("{dashes}\nYou're currently guild muted for 59m 59s!\n{dashes}"),
+                Some(AccountState::Muted),
+            ),
+        ];
+        for (name, packet, state) in cases {
+            let (mut core, now) = connected_core();
+            core.handle(discord("Alice", "hi"), now);
+            let actions = core.handle(line(&packet), now);
+            assert_eq!(actions.first(), Some(&rejected(MESSAGE_ID)), "{name}");
+            assert_eq!(
+                actions.last(),
+                state.map(Action::SetAccountState).as_ref(),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_rejected_part_drops_the_rest_of_the_message() {
+        let (mut core, now) = connected_core();
+        let content = format!("{} {}", "a".repeat(240), "b".repeat(20));
+        core.handle(discord("Alice", &content), now);
+        assert_eq!(
+            core.handle(line("You cannot say the same message twice!"), now),
+            [rejected(MESSAGE_ID), not_waiting(MESSAGE_ID)]
+        );
+        assert_eq!(core.handle(Event::Tick, now + Duration::from_secs(1)), []);
+    }
+
+    #[test]
+    fn a_rejection_blames_only_the_last_undelivered_message() {
+        let mut core = Core::new(settings());
+        let start = Instant::now();
+        let at = |s| start + Duration::from_secs(s);
+        let two = NonZeroU64::new(2).unwrap();
+        let repeat = "You cannot say the same message twice!";
+        let steps = [
+            (Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), 0, vec![]),
+            (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
+            (line(repeat), 0, vec![]),
+            (discord_with_id(1, "one"), 1, vec![gc("Alice: one")]),
+            (
+                line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: one"),
+                1,
+                vec![],
+            ),
+            (line(repeat), 1, vec![]),
+            (discord_with_id(2, "two"), 2, vec![gc("Alice: two")]),
+            (line(repeat), 2, vec![rejected(two)]),
+            (line(repeat), 2, vec![]),
+            (Event::Tick, 3, vec![]),
+        ];
+        for (step, (event, s, expected)) in steps.into_iter().enumerate() {
+            assert_eq!(core.handle(event, at(s)), expected, "step {step}");
+        }
+    }
+
+    fn censored(id: u64, emoji: &'static str) -> Action {
+        Action::AddReaction {
+            channel: GUILD_CHANNEL,
+            message: NonZeroU64::new(id).unwrap(),
+            emoji,
+        }
+    }
+
+    #[test]
+    fn censor_reactions_vary_by_message() {
+        for (id, emoji) in [(9, "🫢"), (10, "🤐"), (13, "👀"), (17, "🪤")] {
+            let (mut core, now) = connected_core_with(Settings {
+                blocked_words: vec!["bad".into()],
+                ..settings()
+            });
+            let actions = core.handle(discord_with_id(id, "bad"), now);
+            assert_eq!(actions.first(), Some(&censored(id, emoji)), "{id}");
+        }
+    }
+
+    #[test]
+    fn blocked_words_are_censored() {
+        let cases = [
+            (
+                "word in any case",
+                "Alice",
+                "this is Bad!",
+                Some("Alice: this is [censored]!"),
+            ),
+            (
+                "phrase across spaces",
+                "Alice",
+                "it is VERY   bad ok",
+                Some("Alice: it is [censored] ok"),
+            ),
+            (
+                "every match",
+                "Alice",
+                "bad, bad",
+                Some("Alice: [censored], [censored]"),
+            ),
+            (
+                "word in the author name",
+                "Bad Person",
+                "hello",
+                Some("censored Person: hello"),
+            ),
+            ("part of a longer word", "Alice", "nice badge", None),
+        ];
+        for (name, author, content, censored_line) in cases {
+            let (mut core, now) = connected_core_with(Settings {
+                blocked_words: vec!["bad".into(), "Very Bad".into()],
+                ..settings()
+            });
+            let expected = match censored_line {
+                Some(text) => vec![censored(1000, "🤐"), gc(text)],
+                None => vec![gc(&format!("{author}: {content}"))],
+            };
+            assert_eq!(
+                core.handle(discord(author, content), now),
+                expected,
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn blocked_words_in_a_reply_target_are_censored() {
+        let (mut core, now) = connected_core_with(Settings {
+            blocked_words: vec!["bad".into()],
+            ..settings()
+        });
+        let event = Event::DiscordMessage(Box::new(DiscordMessage {
+            reply_to: Some(Reply {
+                author: user("Bad Bob"),
+                content: "hey".into(),
+            }),
+            ..message("hi")
+        }));
+        assert_eq!(
+            core.handle(event, now),
+            [censored(1000, "🤐"), gc("Alice [to] censored Bob: hi")]
+        );
+    }
+
+    #[test]
+    fn a_muted_bridge_account_raises_one_alert() {
+        let mut core = Core::new(settings());
+        let start = Instant::now();
+        let at = |s| start + Duration::from_secs(s);
+        let [one, two] = [1, 2].map(|id| NonZeroU64::new(id).unwrap());
+        let mute = "Your mute will expire in 6d 23h 59m";
+        let steps = [
+            (Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), 0, vec![]),
+            (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
+            (discord_with_id(1, "one"), 1, vec![gc("Alice: one")]),
+            (
+                line(mute),
+                1,
+                vec![
+                    rejected(one),
+                    Action::Alert(format!(
+                        "The bridge account is muted, so Discord messages do not reach the game. Hypixel says: {mute}"
+                    )),
+                    Action::SetAccountState(AccountState::Muted),
+                ],
+            ),
+            (
+                line("Guild > [MVP+] Steve [Officer]: still here"),
+                1,
+                vec![guild("**Steve**: still here")],
+            ),
+            (discord_with_id(2, "two"), 2, vec![gc("Alice: two")]),
+            (line(mute), 2, vec![rejected(two)]),
+            (discord_with_id(3, "three"), 3, vec![gc("Alice: three")]),
+            (
+                line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: three"),
+                3,
+                vec![
+                    Action::Alert("The bridge account can speak again.".into()),
+                    Action::SetAccountState(AccountState::Speaking),
+                ],
+            ),
+        ];
+        for (step, (event, s, expected)) in steps.into_iter().enumerate() {
+            assert_eq!(core.handle(event, at(s)), expected, "step {step}");
+        }
+    }
+
+    #[test]
+    fn a_bridge_account_outside_the_guild_raises_an_alert() {
+        let (mut core, now) = connected_core();
+        core.handle(discord("Alice", "hi"), now);
+        let reply = "You must be in a guild to use this command!";
+        assert_eq!(
+            core.handle(line(reply), now),
+            [
+                rejected(MESSAGE_ID),
+                Action::Alert(format!(
+                    "The bridge account is not in a guild, so Discord messages do not reach the game. Hypixel says: {reply}"
+                )),
+                Action::SetAccountState(AccountState::OutsideGuild),
+            ]
+        );
     }
 
     #[test]
@@ -913,7 +1404,7 @@ mod tests {
 
     #[test]
     fn readiness_needs_both_connections() {
-        let mut core = Core::new(GUILD_CHANNEL, Some(OFFICER_CHANNEL), LinkEncoder::Pridge);
+        let mut core = Core::new(settings());
         let start = Instant::now();
         let steps = [
             (Event::Connected(Side::Minecraft), vec![limbo()]),

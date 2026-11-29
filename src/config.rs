@@ -23,6 +23,9 @@ pub fn default_file() -> String {
 [discord]
 # The Discord bot token. Required.
 # token = ""
+# The ID of the Discord channel for alerts to operators, such as a muted
+# bridge account. Without it, alerts go to the log only.
+# admin_channel = 0
 
 [relay]
 # The ID of the Discord channel for guild chat. Required.
@@ -33,6 +36,10 @@ pub fn default_file() -> String {
 # How links from Discord appear in the game: "pridge" for tokens that the
 # Pridge mod turns into clickable links, or "none" for [link] and [image].
 # link_encoder = "pridge"
+# Words and phrases that the game never sees. In Discord messages and
+# names, each one becomes [censored]. The match ignores case and finds
+# whole words only.
+# blocked_words = []
 
 [metrics]
 # Serve Prometheus metrics on their own port.
@@ -53,6 +60,7 @@ pub struct Config {
 #[derive(Debug)]
 pub struct Discord {
     pub token: Setting<Secret>,
+    pub admin_channel: Setting<Option<NonZeroU64>>,
 }
 
 #[derive(Debug)]
@@ -60,6 +68,7 @@ pub struct Relay {
     pub guild_channel: Setting<NonZeroU64>,
     pub officer_channel: Setting<Option<NonZeroU64>>,
     pub link_encoder: Setting<LinkEncoder>,
+    pub blocked_words: Setting<Vec<String>>,
 }
 
 #[derive(Debug)]
@@ -166,6 +175,26 @@ impl Value for LinkEncoder {
     }
     fn from_toml(value: &toml::Value) -> Option<Self> {
         Self::parse(value.as_str()?)
+    }
+}
+
+impl Value for Vec<String> {
+    const EXPECTED: &'static str = "a list of words";
+    fn parse(text: &str) -> Option<Self> {
+        Some(
+            text.split(',')
+                .map(str::trim)
+                .filter(|word| !word.is_empty())
+                .map(String::from)
+                .collect(),
+        )
+    }
+    fn from_toml(value: &toml::Value) -> Option<Self> {
+        value
+            .as_array()?
+            .iter()
+            .map(|word| word.as_str().map(String::from))
+            .collect()
     }
 }
 
@@ -412,9 +441,11 @@ pub fn resolve(
         errors,
     };
     let token = r.required("discord", "token");
+    let admin_channel = r.optional("discord", "admin_channel", None);
     let guild_channel = r.required("relay", "guild_channel");
     let officer_channel = r.optional("relay", "officer_channel", None);
     let link_encoder = r.optional("relay", "link_encoder", LinkEncoder::Pridge);
+    let blocked_words = r.optional("relay", "blocked_words", Vec::new());
     let metrics = Metrics {
         enabled: r.optional("metrics", "enabled", true),
         port: r.optional("metrics", "port", DEFAULT_METRICS_PORT),
@@ -429,11 +460,15 @@ pub fn resolve(
     }
     match (token, guild_channel) {
         (Some(token), Some(guild_channel)) if r.errors.is_empty() => Ok(Config {
-            discord: Discord { token },
+            discord: Discord {
+                token,
+                admin_channel,
+            },
             relay: Relay {
                 guild_channel,
                 officer_channel,
                 link_encoder,
+                blocked_words,
             },
             metrics,
         }),
@@ -745,6 +780,78 @@ mod tests {
                 },
                 ("Placeholder", file_source("relay.link_encoder")),
             ),
+            (
+                "no admin channel by default",
+                &[TOKEN, CHANNEL],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.discord.admin_channel.value),
+                        c.discord.admin_channel.source.clone(),
+                    )
+                },
+                ("None", Source::Default),
+            ),
+            (
+                "admin channel from variable",
+                &[TOKEN, CHANNEL, ("HYBRIDGE__DISCORD__ADMIN_CHANNEL", "77")],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.discord.admin_channel.value),
+                        c.discord.admin_channel.source.clone(),
+                    )
+                },
+                ("Some(77)", env_source("HYBRIDGE__DISCORD__ADMIN_CHANNEL")),
+            ),
+            (
+                "no blocked words by default",
+                &[TOKEN, CHANNEL],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.relay.blocked_words.value),
+                        c.relay.blocked_words.source.clone(),
+                    )
+                },
+                ("[]", Source::Default),
+            ),
+            (
+                "blocked words from variable, comma-separated",
+                &[
+                    TOKEN,
+                    CHANNEL,
+                    ("HYBRIDGE__RELAY__BLOCKED_WORDS", "bad, very bad ,,worse"),
+                ],
+                None,
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.relay.blocked_words.value),
+                        c.relay.blocked_words.source.clone(),
+                    )
+                },
+                (
+                    r#"["bad", "very bad", "worse"]"#,
+                    env_source("HYBRIDGE__RELAY__BLOCKED_WORDS"),
+                ),
+            ),
+            (
+                "blocked words from config file",
+                &[TOKEN, CHANNEL],
+                Some("[relay]\nblocked_words = [\"bad\", \"worse\"]\n"),
+                &[],
+                |c| {
+                    (
+                        format!("{:?}", c.relay.blocked_words.value),
+                        c.relay.blocked_words.source.clone(),
+                    )
+                },
+                (r#"["bad", "worse"]"#, file_source("relay.blocked_words")),
+            ),
         ];
         for (name, env, config_file, files, pick, (value, source)) in cases {
             let config = run(env, *config_file, files).unwrap_or_else(|e| panic!("{name}: {e:?}"));
@@ -779,6 +886,16 @@ mod tests {
         );
         assert_eq!(config.relay.officer_channel.source, Source::Default);
         assert_eq!(config.relay.link_encoder.source, Source::Default);
+        assert_eq!(config.relay.blocked_words.source, Source::Default);
+        assert_eq!(config.discord.admin_channel.source, Source::Default);
+        assert!(
+            default_file.contains("# admin_channel = "),
+            "{default_file}"
+        );
+        assert!(
+            default_file.contains("# blocked_words = []"),
+            "{default_file}"
+        );
         assert!(
             default_file.contains("# link_encoder = \"pridge\""),
             "{default_file}"
@@ -1124,6 +1241,16 @@ mod tests {
                 &[ConfigError::Invalid {
                     source: env_source("HYBRIDGE__RELAY__LINK_ENCODER"),
                     expected: "pridge or none",
+                }],
+            ),
+            (
+                "blocked words that are not a list of strings",
+                &[TOKEN, CHANNEL],
+                Some("[relay]\nblocked_words = [\"bad\", 3]\n"),
+                &[],
+                &[ConfigError::Invalid {
+                    source: file_source("relay.blocked_words"),
+                    expected: "a list of words",
                 }],
             ),
             (

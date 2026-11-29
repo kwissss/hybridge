@@ -33,7 +33,7 @@ Hybridge logs in with the Microsoft device-code flow. In this flow, Hybridge sho
 2. On the Bot page, copy the bot token.
 3. On the Bot page, under "Privileged Gateway Intents", turn on the Message Content intent. Hybridge needs it to relay Discord messages into the game.
 4. Invite the bot to your Discord server with the OAuth2 scope `bot`. This scope also includes slash commands.
-5. In each relay channel, give the bot the permissions to view the channel and send messages.
+5. In each relay channel, give the bot the permissions to view the channel, send messages, read the message history, and add reactions. In the admin channel, it needs to view the channel and send messages.
 
 ### Hypixel API key
 
@@ -74,14 +74,17 @@ Each configuration key comes from an environment variable, from the configuratio
 | Key | Variable | Default |
 | --- | --- | --- |
 | `discord.token` | `HYBRIDGE__DISCORD__TOKEN` | required |
+| `discord.admin_channel` | `HYBRIDGE__DISCORD__ADMIN_CHANNEL` | none, so alerts go to the log only |
 | `relay.guild_channel` | `HYBRIDGE__RELAY__GUILD_CHANNEL` | required |
 | `relay.officer_channel` | `HYBRIDGE__RELAY__OFFICER_CHANNEL` | none, so officer chat is not relayed |
 | `relay.link_encoder` | `HYBRIDGE__RELAY__LINK_ENCODER` | `pridge` |
+| `relay.blocked_words` | `HYBRIDGE__RELAY__BLOCKED_WORDS` | none |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |
 | `metrics.port` | `HYBRIDGE__METRICS__PORT` | `9090` |
 
 - Each variable also has a `_FILE` form, for example `HYBRIDGE__DISCORD__TOKEN_FILE=/run/secrets/discord-token`. Hybridge then reads the value from that file. Set either the variable or its `_FILE` form, not both.
 - Hypixel treats a link in chat as advertising, so Hybridge never sends a link as it is. With `link_encoder` set to `pridge`, each link becomes a token that the [Pridge](https://modrinth.com/mod/pridge) mod turns back into a clickable link. With `none`, each link becomes `[link]` or `[image]`.
+- `blocked_words` is a list in the configuration file, for example `["word", "two words"]`, and comma-separated in the variable. In a Discord message or a name, each one becomes `[censored]` before the message goes into the game. The match ignores case and finds whole words only.
 - Hybridge never changes an existing configuration file.
 - If a configuration key is wrong or missing, Hybridge does not start. It logs one list of all errors.
 - To print the commented default configuration file, run the image with the arguments `config init`.
@@ -90,7 +93,8 @@ Each configuration key comes from an environment variable, from the configuratio
 
 - Logs: JSON lines on stdout only.
 - Health: port 8080 serves `/health`, `/healthz/liveness`, and `/healthz/readiness`. Hybridge is ready only while both the Minecraft and the Discord connection are up.
-- Metrics: port 9090 serves Prometheus metrics at `/metrics`. Set `HYBRIDGE__METRICS__ENABLED=false` to turn them off.
+- Metrics: port 9090 serves Prometheus metrics at `/metrics`. Set `HYBRIDGE__METRICS__ENABLED=false` to turn them off. `hybridge_bridge_account_muted` is 1 and `hybridge_bridge_account_in_guild` is 0 while Hypixel refuses messages for that reason.
+- Delivery: a Discord message that waits for the game gets ⏳. A message that Hypixel refuses gets ❌. Hybridge does not send it again.
 - Shutdown: SIGTERM stops Hybridge.
 
 ## Releases

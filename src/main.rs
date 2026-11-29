@@ -5,6 +5,7 @@ mod minecraft;
 
 use std::fs::OpenOptions;
 use std::io::{self, Write};
+use std::num::NonZeroU64;
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -15,15 +16,16 @@ use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::get;
 use prometheus_client::encoding::text::encode;
+use prometheus_client::metrics::gauge::Gauge;
 use prometheus_client::metrics::info::Info;
 use prometheus_client::registry::Registry;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::mpsc;
-use tracing::{error, info};
+use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
-use crate::bridge::{Action, Core, Event};
+use crate::bridge::{AccountState, Action, Core, Event, Settings};
 use crate::config::{CONFIG_FILE, Config, HEALTH_PORT, default_file};
 use crate::discord::Poster;
 
@@ -71,11 +73,12 @@ async fn main() -> ExitCode {
     let (in_game, in_game_rx) = mpsc::unbounded_channel();
     let token = config.discord.token.value.expose().to_string();
     let poster = Poster::new(token.clone());
-    let core = Core::new(
-        config.relay.guild_channel.value,
-        config.relay.officer_channel.value,
-        config.relay.link_encoder.value,
-    );
+    let core = Core::new(Settings {
+        guild_channel: config.relay.guild_channel.value,
+        officer_channel: config.relay.officer_channel.value,
+        link_encoder: config.relay.link_encoder.value,
+        blocked_words: config.relay.blocked_words.value.clone(),
+    });
     tokio::spawn(discord::run_gateway(token, events.clone()));
     // azalea's client future is not Send, so it gets its own thread and runtime.
     std::thread::spawn(move || {
@@ -85,18 +88,43 @@ async fn main() -> ExitCode {
             .expect("building the Minecraft runtime")
             .block_on(minecraft::run(events, in_game_rx));
     });
-    tokio::spawn(run_core(
-        core,
-        events_rx,
+    let account_muted = Gauge::default();
+    let account_in_guild = Gauge::default();
+    account_in_guild.set(1);
+    let mut registry = Registry::default();
+    registry.register(
+        "hybridge_build",
+        "Build information",
+        Info::new(vec![("version", env!("CARGO_PKG_VERSION"))]),
+    );
+    registry.register(
+        "hybridge_bridge_account_muted",
+        "1 while Hypixel reports the bridge account as muted",
+        account_muted.clone(),
+    );
+    registry.register(
+        "hybridge_bridge_account_in_guild",
+        "0 while Hypixel reports the bridge account outside a guild",
+        account_in_guild.clone(),
+    );
+    let effects = Effects {
         in_game,
         poster,
-        readiness.clone(),
-    ));
+        readiness: readiness.clone(),
+        admin_channel: config.discord.admin_channel.value,
+        account_muted,
+        account_in_guild,
+    };
+    tokio::spawn(run_core(core, events_rx, effects));
 
     let servers = async {
         let health = serve("health", HEALTH_PORT, health_router(readiness));
         if config.metrics.enabled.value {
-            let metrics = serve("metrics", config.metrics.port.value, metrics_router());
+            let metrics = serve(
+                "metrics",
+                config.metrics.port.value,
+                metrics_router(registry),
+            );
             tokio::try_join!(health, metrics).map(|_| ())
         } else {
             health.await
@@ -156,6 +184,10 @@ fn log_config(config: &Config) {
     info!(setting = "relay.guild_channel", value = channel.value, source = %channel.source, "configuration");
     let officer = &config.relay.officer_channel;
     info!(setting = "relay.officer_channel", value = ?officer.value, source = %officer.source, "configuration");
+    let admin = &config.discord.admin_channel;
+    info!(setting = "discord.admin_channel", value = ?admin.value, source = %admin.source, "configuration");
+    let blocked = &config.relay.blocked_words;
+    info!(setting = "relay.blocked_words", value = ?blocked.value, source = %blocked.source, "configuration");
     let encoder = &config.relay.link_encoder;
     info!(setting = "relay.link_encoder", value = ?encoder.value, source = %encoder.source, "configuration");
     let enabled = &config.metrics.enabled;
@@ -164,13 +196,53 @@ fn log_config(config: &Config) {
     info!(setting = "metrics.port", value = port.value, source = %port.source, "configuration");
 }
 
-async fn run_core(
-    mut core: Core,
-    mut events: mpsc::UnboundedReceiver<Event>,
+struct Effects {
     in_game: mpsc::UnboundedSender<String>,
     poster: Poster,
     readiness: Arc<AtomicBool>,
-) {
+    admin_channel: Option<NonZeroU64>,
+    account_muted: Gauge,
+    account_in_guild: Gauge,
+}
+
+impl Effects {
+    async fn apply(&self, action: Action) {
+        match action {
+            Action::Post { channel, content } => self.poster.post(channel, &content).await,
+            Action::SendInGame(text) => {
+                let _ = self.in_game.send(text);
+            }
+            Action::AddReaction {
+                channel,
+                message,
+                emoji,
+            } => self.poster.add_reaction(channel, message, emoji).await,
+            Action::RemoveReaction {
+                channel,
+                message,
+                emoji,
+            } => self.poster.remove_reaction(channel, message, emoji).await,
+            Action::Alert(alert) => {
+                warn!(alert, "alert");
+                if let Some(channel) = self.admin_channel {
+                    self.poster.post(channel, &alert).await;
+                }
+            }
+            Action::SetAccountState(state) => {
+                self.account_muted
+                    .set(i64::from(state == AccountState::Muted));
+                self.account_in_guild
+                    .set(i64::from(state != AccountState::OutsideGuild));
+            }
+            Action::SetReadiness(ready) => {
+                self.readiness.store(ready, Ordering::Relaxed);
+                info!(ready, "readiness changed");
+            }
+        }
+    }
+}
+
+async fn run_core(mut core: Core, mut events: mpsc::UnboundedReceiver<Event>, effects: Effects) {
     let mut ticks = tokio::time::interval(Duration::from_millis(100));
     loop {
         let event = tokio::select! {
@@ -181,16 +253,7 @@ async fn run_core(
             _ = ticks.tick() => Event::Tick,
         };
         for action in core.handle(event, Instant::now()) {
-            match action {
-                Action::Post { channel, content } => poster.post(channel, &content).await,
-                Action::SendInGame(text) => {
-                    let _ = in_game.send(text);
-                }
-                Action::SetReadiness(ready) => {
-                    readiness.store(ready, Ordering::Relaxed);
-                    info!(ready, "readiness changed");
-                }
-            }
+            effects.apply(action).await;
         }
     }
 }
@@ -242,16 +305,16 @@ fn ready_code(ready: bool) -> StatusCode {
     }
 }
 
-fn metrics_router() -> Router {
-    let mut registry = Registry::default();
-    registry.register(
-        "hybridge_build",
-        "Build information",
-        Info::new(vec![("version", env!("CARGO_PKG_VERSION"))]),
-    );
-    let mut body = String::new();
-    encode(&mut body, &registry).expect("writing to a String does not fail");
-    Router::new().route("/metrics", get(move || metrics(body.clone())))
+fn metrics_router(registry: Registry) -> Router {
+    let registry = Arc::new(registry);
+    Router::new().route(
+        "/metrics",
+        get(move || {
+            let mut body = String::new();
+            encode(&mut body, &registry).expect("writing to a String does not fail");
+            metrics(body)
+        }),
+    )
 }
 
 async fn metrics(body: String) -> impl IntoResponse {

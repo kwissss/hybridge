@@ -7,6 +7,7 @@ use twilight_gateway::{
     Event as GatewayEvent, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _,
 };
 use twilight_http::Client;
+use twilight_http::request::channel::reaction::RequestReactionType;
 use twilight_model::channel::Message;
 use twilight_model::channel::message::{AllowedMentions, MessageType};
 use twilight_model::guild::PartialMember;
@@ -97,6 +98,7 @@ fn discord_message(message: Message, cache: &DefaultInMemoryCache) -> DiscordMes
         content: target.content,
     });
     DiscordMessage {
+        id: message.id.into_nonzero(),
         channel: message.channel_id.into_nonzero(),
         author: discord_user(
             &message.author,
@@ -152,6 +154,28 @@ impl Poster {
             .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot post to the relay channel");
+        }
+    }
+
+    pub async fn add_reaction(&self, channel: NonZeroU64, message: NonZeroU64, emoji: &str) {
+        let emoji = RequestReactionType::Unicode { name: emoji };
+        let result = self
+            .client
+            .create_reaction(Id::from(channel), Id::from(message), &emoji)
+            .await;
+        if let Err(err) = result {
+            warn!(error = %err, "cannot add a reaction");
+        }
+    }
+
+    pub async fn remove_reaction(&self, channel: NonZeroU64, message: NonZeroU64, emoji: &str) {
+        let emoji = RequestReactionType::Unicode { name: emoji };
+        let result = self
+            .client
+            .delete_current_user_reaction(Id::from(channel), Id::from(message), &emoji)
+            .await;
+        if let Err(err) = result {
+            warn!(error = %err, "cannot remove a reaction");
         }
     }
 }
