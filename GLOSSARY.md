@@ -99,3 +99,11 @@ _Avoid_: Mod log, action log
 **Lookup**:
 A command that answers with data from the Hypixel API, such as a player's SkyBlock profile.
 _Avoid_: Stats command, API command
+
+**Profile**:
+One SkyBlock save of a player. A player can have several profiles, and a co-op profile has several members. The selected profile is the one that the player plays now.
+_Avoid_: Save, island
+
+**SkyBlock level**:
+A player's level on one profile. Each level takes 100 SkyBlock experience.
+_Avoid_: SB level, Skyblock XP

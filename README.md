@@ -2,19 +2,20 @@
 
 Hybridge relays chat between one Hypixel guild and one Discord server. It runs as one container image.
 
+Hybridge is not affiliated with Hypixel, and Hypixel does not endorse it.
+
 ## Status
 
-Hybridge is in early development. It relays guild chat and officer chat in both directions, posts guild activity, and has commands for members and operators. SkyBlock lookups and moderation commands are planned. The [spec](https://github.com/kwissss/hybridge/issues/1) lists all planned features.
+Hybridge is in early development. More SkyBlock lookups and moderation commands are planned, and the [spec](https://github.com/kwissss/hybridge/issues/1) lists all planned features.
 
 ## Features
 
 Relay:
 
 - Guild chat and officer chat go both ways, each with its own relay channel on Discord. The officer relay needs a bridge account with a guild rank that can use officer chat.
-- In-game lines appear on Discord as embeds with the player's rank, rank color, and skin head. A player's lines from about one second share one post. Discord loads the skin head from mc-heads.net.
+- In-game lines appear on Discord as embeds with the player's rank, rank color, and skin head.
 - Discord messages appear in the game as `<author>: <message>`. Mentions, emoji, stickers, and replies become readable text, and long messages split into parts that the [Pridge](https://modrinth.com/mod/pridge) mod joins again.
 - A Discord message that waits for the game gets ⏳. A message that Hypixel refuses gets ❌, and Hybridge does not send it again.
-- Everything Hybridge posts on Discord is an embed with a timestamp.
 
 Guild activity:
 
@@ -23,18 +24,9 @@ Guild activity:
 Commands:
 
 - `online` lists the online guild members, and `status` shows the connections. They work as slash commands on Discord and with the prefix in guild chat and officer chat, for example `!online`. Each member can use each command once every 10 seconds.
+- `level` shows a player's SkyBlock level on their selected profile, for example `/level PolarBlunk`. In the game, `!level` alone shows your own level. The data can be up to an hour old.
 - `/settings` shows each effective setting and its source, with secrets hidden. `/reconnect` starts a new Minecraft session. Only members with a role from `operator_roles` can use them, and only they see the replies. For operators, `/status` also shows the uptime and the length of the send queue.
 - A member with several roles gets the highest level. Discord's Administrator permission grants nothing in Hybridge.
-
-Notices:
-
-- After each login, the bridge account writes "The bridge is online." in guild chat. Hypixel's answer shows at once whether the account can speak.
-
-In the guild relay channel:
-
-- A green "The bridge is online." when both connections are up.
-- A red "The bridge is offline." when the Hypixel connection drops or Hybridge stops.
-- A yellow "The bridge is reconnecting." after `/reconnect`. If Hypixel is not back after a minute, "The bridge is offline." follows.
 
 ## Before you start
 
@@ -55,7 +47,7 @@ Hypixel enforces its own rank limits on moderation commands. Hybridge keeps no c
 > [!WARNING]
 > If you use a bridge account, Hypixel can ban that account.
 
-Hybridge logs in with the Microsoft device-code flow. In this flow, Hybridge shows a code and a web address in the container log. You open the address in a browser and enter the code to approve the login.
+To log in, Hybridge shows a Microsoft code and a web address in the container log and in the admin channel, if one is set. Open the address and enter the code.
 
 ### Discord bot
 
@@ -71,8 +63,9 @@ The key is optional. Without it, everything except SkyBlock lookups works.
 
 1. Log in to the [Hypixel Developer Dashboard](https://developer.hypixel.net/).
 2. Register a Personal application for Hybridge.
+3. Set its key in `HYBRIDGE__HYPIXEL__API_KEY`, or write it into a file that `HYBRIDGE__HYPIXEL__API_KEY_FILE` names.
 
-A Personal application is the Hypixel API application type for projects that make no money. The [Hypixel API policy](https://developer.hypixel.net/policies) requires its own application for each project, so each operator registers their own key. Hybridge reads the Hypixel API key from the first lookup on, [#16](https://github.com/kwissss/hybridge/issues/16).
+The [Hypixel API policy](https://developer.hypixel.net/policies) requires its own application for each project, so each operator registers their own key.
 
 ## Run with Docker Compose
 
@@ -82,11 +75,11 @@ A Personal application is the Hypixel API application type for projects that mak
 4. Run `chmod 400 discord-token`, then `sudo chown 65532:65532 discord-token`.
 5. Run `docker compose up -d`.
 
-The container runs as user ID (UID) 65532, the default user of the image. Step 4 lets only that user read the token file. Run `chmod` first, because after `chown` you no longer own the file.
+Step 4 lets only the container user, UID 65532, read the token file. Run `chmod` first, because after `chown` you no longer own the file.
 
 On the first start, Hybridge writes a commented default configuration file to `/config/config.toml` in the `config` volume. To change a configuration key, edit that configuration file and restart the container.
 
-The example has a read-only root filesystem: the container can write only to its volumes. It also drops all Linux capabilities. Hybridge keeps its state in the `data` volume, mounted at `/data`. The health and metrics ports listen on `127.0.0.1` only.
+The example has a read-only root filesystem and drops all Linux capabilities. Hybridge keeps its state in the `data` volume. The health and metrics ports listen on `127.0.0.1` only.
 
 ## Run on Kubernetes
 
@@ -113,6 +106,7 @@ Each configuration key comes from an environment variable, from the configuratio
 | `relay.blocked_words` | `HYBRIDGE__RELAY__BLOCKED_WORDS` | none |
 | `guild_activity.enabled` | `HYBRIDGE__GUILD_ACTIVITY__ENABLED` | `true` |
 | `guild_activity.channel` | `HYBRIDGE__GUILD_ACTIVITY__CHANNEL` | the guild relay channel |
+| `hypixel.api_key` | `HYBRIDGE__HYPIXEL__API_KEY` | none, so lookups reply that they are not configured |
 | `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!` |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |
 | `metrics.port` | `HYBRIDGE__METRICS__PORT` | `9090` |
@@ -128,16 +122,14 @@ Each configuration key comes from an environment variable, from the configuratio
 
 - Logs: JSON lines on stdout only.
 - Health: port 8080 serves `/health`, `/healthz/liveness`, and `/healthz/readiness`. Hybridge is ready only while both the Minecraft and the Discord connection are up.
-- Metrics: port 9090 serves Prometheus metrics at `/metrics`. Set `HYBRIDGE__METRICS__ENABLED=false` to turn them off. `hybridge_bridge_account_muted` is 1 and `hybridge_bridge_account_in_guild` is 0 while Hypixel refuses messages for that reason. Both are NaN, which means unknown, until Hypixel answers the online line after a login. While Hypixel refuses messages for one of these reasons, the bridge writes the online line again every 5 minutes, so the gauges change soon after a mute ends.
+- Metrics: port 9090 serves Prometheus metrics at `/metrics`. `hybridge_bridge_account_muted` is 1 and `hybridge_bridge_account_in_guild` is 0 while Hypixel refuses messages for that reason. Both are NaN until the first login.
 - Shutdown: on SIGTERM, Hybridge posts the in-game lines that still wait for Discord and the offline notice. Discord messages that are still in the send queue get ❌.
 - Admin channel: connects, disconnects, kick reasons, login errors, stops, and the Microsoft login prompt go to the log and to `discord.admin_channel`. The login prompt never goes to a relay channel.
-- Reconnects: after a kick or a lost connection, Hybridge reconnects after 5 seconds. Each failure in a row doubles the wait, up to 5 minutes, and a session that lasts a minute resets it. A failed login is retried the same way.
+- Reconnects: after a kick, a lost connection, or a failed login, Hybridge waits 5 seconds, then twice as long after each further failure, up to 5 minutes.
 
 ## Releases
 
-Each release publishes one amd64 image to `ghcr.io/kwissss/hybridge`, with the tags `<version>` and `<major>.<minor>`. Each image has two attestations, signed statements about the image. One is an SBOM, the list of all software in the image. The other is the build provenance, the record of how the image was built.
-
-The release workflow signs the attestations with cosign keyless signing. This signing method uses the identity of the GitHub workflow instead of a stored key. The summary of each release run lists the `cosign verify` commands for that release.
+Each release publishes one amd64 image to `ghcr.io/kwissss/hybridge`, with the tags `<version>` and `<major>.<minor>`. Each image has an SBOM and a build provenance attestation, signed with cosign keyless signing. The summary of each release run lists the `cosign verify` commands.
 
 ## License
 

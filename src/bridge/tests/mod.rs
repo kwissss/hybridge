@@ -3,6 +3,7 @@ mod connection;
 mod delivery;
 mod guild_activity;
 mod links;
+mod lookups;
 mod to_discord;
 mod to_game;
 
@@ -32,6 +33,7 @@ fn settings() -> Settings {
             ),
             ("metrics.port".into(), "9090".into(), "default".into()),
         ],
+        lookups: true,
     }
 }
 
@@ -141,6 +143,7 @@ fn slash_with_roles(name: &str, user: u64, token: &str, roles: &[u64]) -> Event 
     Event::SlashCommand(SlashCommand {
         interaction: interaction(token),
         name: name.into(),
+        argument: None,
         user: NonZeroU64::new(user).unwrap(),
         roles: roles
             .iter()

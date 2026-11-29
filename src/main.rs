@@ -1,3 +1,4 @@
+mod api;
 mod bridge;
 mod config;
 mod discord;
@@ -25,6 +26,7 @@ use tokio::sync::mpsc;
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
+use crate::api::Api;
 use crate::bridge::{AccountState, Action, Core, Event, Settings};
 use crate::config::{CONFIG_FILE, Config, HEALTH_PORT, default_file};
 use crate::discord::Poster;
@@ -74,6 +76,12 @@ async fn main() -> ExitCode {
     let (to_minecraft, to_minecraft_rx) = mpsc::unbounded_channel();
     let token = config.discord.token.value.expose().to_string();
     let poster = Poster::new(token.clone());
+    let api_key = config
+        .hypixel
+        .api_key
+        .value
+        .as_ref()
+        .map(|key| key.expose().to_string());
     let core = Core::new(Settings {
         guild_channel: config.relay.guild_channel.value,
         officer_channel: config.relay.officer_channel.value,
@@ -84,8 +92,10 @@ async fn main() -> ExitCode {
         officer_roles: config.discord.officer_roles.value.clone(),
         operator_roles: config.discord.operator_roles.value.clone(),
         settings_rows: config.rows(),
+        lookups: api_key.is_some(),
     });
     let shutdown = events.clone();
+    let fetched = events.clone();
     tokio::spawn(discord::run_gateway(token, events.clone()));
     // azalea's client future is not Send, so it gets its own thread and runtime.
     std::thread::spawn(move || {
@@ -119,6 +129,8 @@ async fn main() -> ExitCode {
     let effects = Effects {
         to_minecraft,
         poster,
+        api: Api::new(api_key),
+        fetched,
         readiness: readiness.clone(),
         admin_channel: config.discord.admin_channel.value,
         account_muted,
@@ -200,6 +212,8 @@ type AccountGauge = Gauge<f64, AtomicU64>;
 struct Effects {
     to_minecraft: mpsc::UnboundedSender<ToMinecraft>,
     poster: Poster,
+    api: Api,
+    fetched: mpsc::UnboundedSender<Event>,
     readiness: Arc<AtomicBool>,
     admin_channel: Option<NonZeroU64>,
     account_muted: AccountGauge,
@@ -217,6 +231,13 @@ impl Effects {
             }
             Action::ReconnectMinecraft => {
                 let _ = self.to_minecraft.send(ToMinecraft::Reconnect);
+            }
+            // A slow API must not hold up the relay, so each fetch runs on its own.
+            Action::Fetch(fetch) => {
+                let (api, fetched) = (self.api.clone(), self.fetched.clone());
+                tokio::spawn(async move {
+                    let _ = fetched.send(Event::Fetched(api.fetch(fetch).await));
+                });
             }
             Action::FollowUp { token, embed } => self.poster.follow_up(&token, embed).await,
             Action::AddReaction {

@@ -3,6 +3,7 @@ mod commands;
 mod embeds;
 mod in_game;
 mod links;
+mod lookups;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
@@ -16,6 +17,8 @@ use embeds::{
     BATCH_WINDOW, Batch, GREEN, RED, YELLOW, activity_embed, alert, chat_embed, login_prompt,
     notice,
 };
+use lookups::Lookups;
+pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Side {
@@ -36,6 +39,7 @@ pub enum Event {
     LoginPrompt(String),
     DiscordMessage(Box<DiscordMessage>),
     SlashCommand(SlashCommand),
+    Fetched(Fetched),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -48,6 +52,7 @@ pub struct Interaction {
 pub struct SlashCommand {
     pub interaction: Interaction,
     pub name: String,
+    pub argument: Option<String>,
     pub user: NonZeroU64,
     pub roles: Vec<NonZeroU64>,
 }
@@ -152,6 +157,7 @@ pub enum Action {
         embed: Embed,
     },
     ReconnectMinecraft,
+    Fetch(Fetch),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -236,6 +242,8 @@ pub struct Settings {
     pub officer_roles: Vec<NonZeroU64>,
     pub operator_roles: Vec<NonZeroU64>,
     pub settings_rows: Vec<(String, String, String)>,
+    // Lookups need the operator's Hypixel API key.
+    pub lookups: bool,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -266,6 +274,7 @@ pub struct Core {
     reconnect_deadline: Option<Instant>,
     online_line_in_flight: bool,
     next_speak_check: Option<Instant>,
+    lookups: Lookups,
 }
 
 impl Core {
@@ -289,6 +298,7 @@ impl Core {
             reconnect_deadline: None,
             online_line_in_flight: false,
             next_speak_check: None,
+            lookups: Lookups::default(),
         }
     }
 
@@ -312,6 +322,8 @@ impl Core {
                 actions.extend(self.fail_online(requester, "Hypixel did not answer.", true, now));
             }
         }
+        let outcomes = self.lookups.tick(now);
+        actions.extend(self.lookup_outcomes(outcomes, now));
         let (due, open): (Vec<Batch>, _) = std::mem::take(&mut self.batches)
             .into_iter()
             .partition(|batch| now.duration_since(batch.opened) >= BATCH_WINDOW);
@@ -383,11 +395,17 @@ impl Core {
                     name,
                     message,
                 }) => {
-                    let command = message
+                    let mut words = message
                         .strip_prefix(self.settings.command_prefix.as_str())
-                        .and_then(|rest| rest.split(' ').next())
+                        .map(|rest| rest.split(' '));
+                    let command = words
+                        .as_mut()
+                        .and_then(Iterator::next)
                         .and_then(commands::find)
                         .filter(|definition| definition.level == Level::Everyone);
+                    let argument = words
+                        .and_then(|mut words| words.find(|word| !word.is_empty()))
+                        .map(String::from);
                     let mut actions = self.relay_line(chat, rank, &name, message, &colors, now);
                     // A muted account cannot answer, and Discord must not show a reply the game never saw.
                     if let Some(definition) = command
@@ -398,6 +416,7 @@ impl Core {
                     {
                         actions.extend(self.run_command(
                             definition,
+                            argument,
                             Caller::Game(name),
                             Requester::Game(chat),
                             Level::Everyone,
@@ -411,6 +430,7 @@ impl Core {
             Event::SlashCommand(SlashCommand {
                 interaction,
                 name,
+                argument,
                 user,
                 roles,
             }) => {
@@ -438,6 +458,7 @@ impl Core {
                 }
                 self.run_command(
                     definition,
+                    argument,
                     Caller::Discord(user),
                     Requester::Slash(interaction),
                     level,
@@ -451,6 +472,10 @@ impl Core {
                 vec![]
             }
             Event::Tick => vec![],
+            Event::Fetched(fetched) => {
+                let outcomes = self.lookups.fetched(fetched, now);
+                self.lookup_outcomes(outcomes, now)
+            }
             Event::Problem(problem) => vec![Action::Alert(alert(problem, RED))],
             Event::LoginPrompt(link) => vec![Action::Alert(login_prompt(&link))],
             Event::ShuttingDown => {
@@ -556,12 +581,13 @@ impl Core {
     fn run_command(
         &mut self,
         definition: &commands::Definition,
+        argument: Option<String>,
         caller: Caller,
         requester: Requester,
         level: Level,
         now: Instant,
     ) -> Vec<Action> {
-        let key = (caller, definition.command);
+        let key = (caller.clone(), definition.command);
         if self
             .cooldowns
             .get(&key)
@@ -639,6 +665,7 @@ impl Core {
                 }
                 actions
             }
+            Command::Level => self.start_level(argument, caller, requester, now),
             Command::Online if !self.minecraft_up => self.fail_online(
                 requester,
                 "The bridge is not connected to Hypixel.",

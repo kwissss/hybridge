@@ -9,7 +9,10 @@ use twilight_gateway::{
 };
 use twilight_http::Client;
 use twilight_http::request::channel::reaction::RequestReactionType;
-use twilight_model::application::command::{Command, CommandType};
+use twilight_model::application::command::{
+    Command, CommandOption, CommandOptionType, CommandType,
+};
+use twilight_model::application::interaction::application_command::CommandOptionValue;
 use twilight_model::application::interaction::{InteractionData, InteractionType};
 use twilight_model::channel::Message;
 use twilight_model::channel::message::embed::{EmbedAuthor, EmbedField};
@@ -83,6 +86,10 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                         token: interaction.token.clone(),
                     },
                     name: data.name.clone(),
+                    argument: data.options.iter().find_map(|option| match &option.value {
+                        CommandOptionValue::String(value) => Some(value.clone()),
+                        _ => None,
+                    }),
                     user: user.into_nonzero(),
                     roles: interaction
                         .member
@@ -141,7 +148,28 @@ async fn register_commands(
             name: definition.name.into(),
             name_localizations: None,
             nsfw: None,
-            options: Vec::new(),
+            options: definition
+                .argument
+                .iter()
+                .map(|&(name, description)| CommandOption {
+                    autocomplete: None,
+                    channel_types: None,
+                    choices: None,
+                    description: description.into(),
+                    description_localizations: None,
+                    kind: CommandOptionType::String,
+                    // Minecraft names have at most 16 characters.
+                    max_length: Some(16),
+                    max_value: None,
+                    min_length: None,
+                    min_value: None,
+                    name: name.into(),
+                    name_localizations: None,
+                    options: None,
+                    file_types: None,
+                    required: Some(true),
+                })
+                .collect(),
             // Discord sets the version, so any value works on creation.
             version: Id::new(1),
         })

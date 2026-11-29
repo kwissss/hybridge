@@ -53,6 +53,11 @@ pub fn default_file() -> String {
 # the guild relay channel.
 # channel = 0
 
+[hypixel]
+# Your Hypixel API key, from the Hypixel Developer Dashboard. Without it,
+# lookups such as /level reply that they are not configured.
+# api_key = ""
+
 [commands]
 # The prefix for commands in the game, such as !online.
 # prefix = "!"
@@ -71,6 +76,7 @@ pub struct Config {
     pub discord: Discord,
     pub relay: Relay,
     pub guild_activity: GuildActivity,
+    pub hypixel: Hypixel,
     pub commands: Commands,
     pub metrics: Metrics,
 }
@@ -91,6 +97,7 @@ impl Config {
             row("relay.blocked_words", &self.relay.blocked_words),
             row("guild_activity.enabled", &self.guild_activity.enabled),
             row("guild_activity.channel", &self.guild_activity.channel),
+            row("hypixel.api_key", &self.hypixel.api_key),
             row("commands.prefix", &self.commands.prefix),
             row("metrics.enabled", &self.metrics.enabled),
             row("metrics.port", &self.metrics.port),
@@ -112,6 +119,11 @@ impl Config {
 pub struct GuildActivity {
     pub enabled: Setting<bool>,
     pub channel: Setting<Option<NonZeroU64>>,
+}
+
+#[derive(Debug)]
+pub struct Hypixel {
+    pub api_key: Setting<Option<Secret>>,
 }
 
 #[derive(Debug)]
@@ -604,6 +616,9 @@ pub fn resolve(
         enabled: r.optional("guild_activity", "enabled", true),
         channel: r.optional("guild_activity", "channel", None),
     };
+    let hypixel = Hypixel {
+        api_key: r.optional("hypixel", "api_key", None),
+    };
     let commands = Commands {
         prefix: r.optional("commands", "prefix", "!".to_string()),
     };
@@ -634,6 +649,7 @@ pub fn resolve(
                 blocked_words,
             },
             guild_activity,
+            hypixel,
             commands,
             metrics,
         }),

@@ -496,8 +496,28 @@ fn rows_show_values_and_sources_without_secrets() {
     assert_eq!(row("relay.officer_channel"), Some(("none", "default")));
     assert_eq!(row("relay.link_encoder"), Some(("pridge", "default")));
     assert_eq!(row("relay.blocked_words"), Some(("none", "default")));
-    assert_eq!(rows.len(), 13);
+    assert_eq!(row("hypixel.api_key"), Some(("none", "default")));
+    assert_eq!(rows.len(), 14);
     assert!(!format!("{rows:?}").contains("t0ken"));
+}
+
+#[test]
+fn the_hypixel_api_key_is_optional_and_hidden() {
+    let config = run(&[TOKEN, CHANNEL], None, &[]).unwrap();
+    assert!(config.hypixel.api_key.value.is_none());
+    let key = ("HYBRIDGE__HYPIXEL__API_KEY", "k3y-value");
+    let config = run(&[TOKEN, CHANNEL, key], None, &[]).unwrap();
+    assert_eq!(
+        config.hypixel.api_key.value.as_ref().map(Secret::expose),
+        Some("k3y-value")
+    );
+    let rows = config.rows();
+    assert!(rows.contains(&(
+        "hypixel.api_key".into(),
+        "[hidden]".into(),
+        "HYBRIDGE__HYPIXEL__API_KEY".into()
+    )));
+    assert!(!format!("{rows:?} {config:?}").contains("k3y-value"));
 }
 
 #[test]
