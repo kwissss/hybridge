@@ -209,6 +209,7 @@ impl MessageRef {
 const ONLINE: &str = "The bridge is online.";
 const OFFLINE: &str = "The bridge is offline.";
 const RECONNECTING: &str = "The bridge is reconnecting.";
+const RECONNECT_GRACE: Duration = Duration::from_secs(60);
 
 const WAITING: &str = "⏳";
 const REJECTED: &str = "❌";
@@ -254,6 +255,8 @@ pub struct Core {
     started: Option<Instant>,
     // Set by /reconnect, so members see a planned reconnect instead of an outage.
     reconnecting: bool,
+    // A planned reconnect that takes longer than this becomes an outage for members.
+    reconnect_deadline: Option<Instant>,
 }
 
 impl Core {
@@ -274,12 +277,22 @@ impl Core {
             online_request: None,
             started: None,
             reconnecting: false,
+            reconnect_deadline: None,
         }
     }
 
     pub fn handle(&mut self, event: Event, now: Instant) -> Vec<Action> {
         self.started.get_or_insert(now);
         let mut actions = self.apply(event, now);
+        if self
+            .reconnect_deadline
+            .take_if(|deadline| now >= *deadline)
+            .is_some()
+            && !self.minecraft_up
+            && self.discord_up
+        {
+            actions.extend(self.notice(OFFLINE, RED));
+        }
         if let Some(request) = self
             .online_request
             .take_if(|request| request.deadline.is_some_and(|deadline| now >= deadline))
@@ -399,8 +412,8 @@ impl Core {
                     now,
                 )
             }
-            Event::Connected(side) => self.set_connection(side, true),
-            Event::Disconnected(side) => self.set_connection(side, false),
+            Event::Connected(side) => self.set_connection(side, true, now),
+            Event::Disconnected(side) => self.set_connection(side, false, now),
             Event::BridgeAccount(name) => {
                 self.bridge_account = Some(name);
                 vec![]
@@ -811,7 +824,7 @@ impl Core {
         actions
     }
 
-    fn set_connection(&mut self, side: Side, up: bool) -> Vec<Action> {
+    fn set_connection(&mut self, side: Side, up: bool, now: Instant) -> Vec<Action> {
         let was_ready = self.minecraft_up && self.discord_up;
         let was_up = match side {
             Side::Minecraft => self.minecraft_up,
@@ -837,6 +850,9 @@ impl Core {
             Side::Discord => "Discord",
         };
         let planned = side == Side::Minecraft && !up && std::mem::take(&mut self.reconnecting);
+        if side == Side::Minecraft {
+            self.reconnect_deadline = planned.then(|| now + RECONNECT_GRACE);
+        }
         let mut actions = vec![Action::Alert(if up {
             alert(format!("Connected to {name}."), GREEN)
         } else if planned {
@@ -1391,6 +1407,25 @@ mod tests {
                 notice("The bridge is offline.", RED),
             ]
         );
+    }
+
+    #[test]
+    fn a_reconnect_that_takes_too_long_becomes_an_outage() {
+        let (mut core, now) = ready_core();
+        let at = |s| now + Duration::from_secs(s);
+        core.handle(
+            slash_with_roles("reconnect", 7, "t1", &[OPERATOR_ROLE]),
+            now,
+        );
+        core.handle(Event::Disconnected(Side::Minecraft), now);
+        core.handle(Event::Disconnected(Side::Discord), at(10));
+        core.handle(Event::Connected(Side::Discord), at(20));
+        assert_eq!(without_alerts(core.handle(Event::Tick, at(59))), []);
+        assert_eq!(
+            without_alerts(core.handle(Event::Tick, at(60))),
+            [notice("The bridge is offline.", RED)]
+        );
+        assert_eq!(without_alerts(core.handle(Event::Tick, at(61))), []);
     }
 
     #[test]
