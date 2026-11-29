@@ -33,6 +33,8 @@ const REJECTIONS: [(&str, Rejection); 8] = [
 pub enum ChatLine {
     Message {
         chat: Chat,
+        // The Hypixel rank and the byte offset of its opening bracket in the line.
+        rank: Option<(String, usize)>,
         name: String,
         message: String,
     },
@@ -54,6 +56,10 @@ pub fn parse(line: &str) -> Option<ChatLine> {
     } else {
         (Chat::Officer, line.strip_prefix("Officer > ")?)
     };
+    let rank = rest
+        .strip_prefix('[')
+        .and_then(|inner| inner.split_once(']'))
+        .map(|(rank, _)| (rank.to_string(), line.len() - rest.len()));
     let rest = skip_bracketed(rest);
     let (name, rest) = rest.split_at(rest.find([' ', ':'])?);
     let rest = skip_bracketed(rest.strip_prefix(' ').unwrap_or(rest));
@@ -63,6 +69,7 @@ pub fn parse(line: &str) -> Option<ChatLine> {
     }
     Some(ChatLine::Message {
         chat,
+        rank,
         name: name.into(),
         message: message.into(),
     })

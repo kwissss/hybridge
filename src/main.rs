@@ -213,6 +213,9 @@ impl Effects {
     async fn apply(&self, action: Action) {
         match action {
             Action::Post { channel, content } => self.poster.post(channel, &content).await,
+            Action::PostEmbeds { channel, embeds } => {
+                self.poster.post_embeds(channel, &embeds).await
+            }
             Action::SendInGame(text) => {
                 let _ = self.in_game.send(text);
             }

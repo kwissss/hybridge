@@ -1,7 +1,8 @@
 use emojis::SkinTone;
 
 use super::chat_line::Chat;
-use super::{DiscordMessage, LinkEncoder, MentionNames, links, relayed_player};
+use super::embeds::relayed_player;
+use super::{DiscordMessage, LinkEncoder, MentionNames, links};
 
 pub struct Rendered {
     pub lines: Vec<String>,
@@ -41,16 +42,22 @@ pub fn render(
         &message.author.username,
     );
     if let Some(reply) = &message.reply_to {
-        let target = match reply
-            .author
-            .bot
-            .then(|| relayed_player(&reply.content))
-            .flatten()
-        {
-            Some(player) => censor(&player),
-            None => in_game_name(&censor(&reply.author.display_name), &reply.author.username),
+        // A post of the bridge can hold several players, and a reply names no embed.
+        let target = match reply.embed_authors.as_slice() {
+            [] => Some(in_game_name(
+                &censor(&reply.author.display_name),
+                &reply.author.username,
+            )),
+            [first, rest @ ..] => {
+                let player = relayed_player(first);
+                rest.iter()
+                    .all(|other| relayed_player(other) == player)
+                    .then(|| censor(player))
+            }
         };
-        speaker = format!("{speaker} [to] {target}");
+        if let Some(target) = target {
+            speaker = format!("{speaker} [to] {target}");
+        }
     }
     let room = LINE_LIMIT - prefix.len() - 1;
     let mut parts = split(format!("{speaker}: {text}").trim_end(), room);

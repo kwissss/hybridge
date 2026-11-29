@@ -1,4 +1,5 @@
 mod chat_line;
+mod embeds;
 mod in_game;
 mod links;
 
@@ -7,6 +8,8 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use chat_line::{Chat, ChatLine, Rejection};
+pub use embeds::ChatEmbed;
+use embeds::{BATCH_WINDOW, Batch, chat_embed};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Side {
@@ -16,13 +19,21 @@ pub enum Side {
 
 #[derive(Debug, PartialEq)]
 pub enum Event {
-    ChatLine(String),
+    ChatLine(ChatText),
     Connected(Side),
     Disconnected(Side),
     BridgeAccount(String),
     Tick,
     ShuttingDown,
     DiscordMessage(Box<DiscordMessage>),
+}
+
+// A chat line as the game shows it: the text, and the colors that start at
+// byte offsets in it.
+#[derive(Debug, PartialEq)]
+pub struct ChatText {
+    pub text: String,
+    pub colors: Vec<(usize, u32)>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -53,7 +64,8 @@ pub struct DiscordUser {
 #[derive(Debug, PartialEq)]
 pub struct Reply {
     pub author: DiscordUser,
-    pub content: String,
+    // The author lines of the embeds in the post, when the bridge itself posted it.
+    pub embed_authors: Vec<String>,
 }
 
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -74,6 +86,10 @@ pub enum Action {
     Post {
         channel: NonZeroU64,
         content: String,
+    },
+    PostEmbeds {
+        channel: NonZeroU64,
+        embeds: Vec<ChatEmbed>,
     },
     SetReadiness(bool),
     SendInGame(String),
@@ -158,6 +174,7 @@ pub struct Core {
     waiting: HashSet<MessageRef>,
     in_flight: Option<MessageRef>,
     account_state: AccountState,
+    batches: Vec<Batch>,
 }
 
 impl Core {
@@ -173,11 +190,17 @@ impl Core {
             waiting: HashSet::new(),
             in_flight: None,
             account_state: AccountState::Speaking,
+            batches: Vec::new(),
         }
     }
 
     pub fn handle(&mut self, event: Event, now: Instant) -> Vec<Action> {
-        let mut actions = self.apply(event);
+        let mut actions = self.apply(event, now);
+        let (due, open): (Vec<Batch>, _) = std::mem::take(&mut self.batches)
+            .into_iter()
+            .partition(|batch| now.duration_since(batch.opened) >= BATCH_WINDOW);
+        self.batches = open;
+        actions.extend(due.into_iter().map(Batch::post));
         actions.extend(self.send_next(now));
         if let Some(just_queued) = self.just_queued.take()
             && self
@@ -191,9 +214,9 @@ impl Core {
         actions
     }
 
-    fn apply(&mut self, event: Event) -> Vec<Action> {
+    fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
         match event {
-            Event::ChatLine(line) => match chat_line::parse(&line) {
+            Event::ChatLine(ChatText { text: line, colors }) => match chat_line::parse(&line) {
                 Some(ChatLine::Message { name, .. })
                     if self.bridge_account.as_ref() == Some(&name) =>
                 {
@@ -215,16 +238,24 @@ impl Core {
                 }
                 Some(ChatLine::Message {
                     chat,
+                    rank,
                     name,
                     message,
-                }) => self
-                    .relay_channel(chat)
-                    .map(|channel| Action::Post {
-                        channel,
-                        content: relay_text(&name, &message),
-                    })
-                    .into_iter()
-                    .collect(),
+                }) => {
+                    let Some(channel) = self.relay_channel(chat) else {
+                        return vec![];
+                    };
+                    let rank = rank.as_ref().map(|(rank, offset)| {
+                        let color = colors
+                            .iter()
+                            .rev()
+                            .find(|&&(start, _)| start <= *offset)
+                            .map(|&(_, color)| color);
+                        (rank.as_str(), color)
+                    });
+                    let embed = chat_embed(rank, &name, message);
+                    self.add_to_batch(channel, embed, now)
+                }
                 None => vec![],
             },
             Event::Connected(side) => self.set_connection(side, true),
@@ -234,10 +265,13 @@ impl Core {
                 vec![]
             }
             Event::Tick => vec![],
-            Event::ShuttingDown if self.minecraft_up && self.discord_up => {
-                vec![self.notice(OFFLINE)]
+            Event::ShuttingDown => {
+                let mut actions: Vec<Action> = self.batches.drain(..).map(Batch::post).collect();
+                if self.minecraft_up && self.discord_up {
+                    actions.extend(self.notice(OFFLINE));
+                }
+                actions
             }
-            Event::ShuttingDown => vec![],
             Event::DiscordMessage(message) => {
                 let chat = [Chat::Guild, Chat::Officer]
                     .into_iter()
@@ -274,6 +308,26 @@ impl Core {
                 vec![]
             }
         }
+    }
+
+    fn add_to_batch(&mut self, channel: NonZeroU64, embed: ChatEmbed, now: Instant) -> Vec<Action> {
+        let index = match self
+            .batches
+            .iter()
+            .position(|batch| batch.channel == channel)
+        {
+            Some(index) => index,
+            None => {
+                self.batches.push(Batch::new(channel, now));
+                self.batches.len() - 1
+            }
+        };
+        let Err(embed) = self.batches[index].add(embed) else {
+            return vec![];
+        };
+        let mut fresh = Batch::new(channel, now);
+        let _ = fresh.add(embed);
+        vec![std::mem::replace(&mut self.batches[index], fresh).post()]
     }
 
     fn relay_channel(&self, chat: Chat) -> Option<NonZeroU64> {
@@ -334,11 +388,19 @@ impl Core {
         vec![Action::Alert(alert), Action::SetAccountState(state)]
     }
 
-    fn notice(&self, text: &str) -> Action {
-        Action::Post {
-            channel: self.settings.guild_channel,
+    // Lines that wait for their post go out first, so the notice keeps its place.
+    fn notice(&mut self, text: &str) -> Vec<Action> {
+        let channel = self.settings.guild_channel;
+        let mut actions: Vec<Action> = self
+            .batches
+            .extract_if(.., |batch| batch.channel == channel)
+            .map(Batch::post)
+            .collect();
+        actions.push(Action::Post {
+            channel,
             content: text.into(),
-        }
+        });
+        actions
     }
 
     fn set_connection(&mut self, side: Side, up: bool) -> Vec<Action> {
@@ -356,26 +418,17 @@ impl Core {
             Side::Discord => self.discord_up = up,
         }
         let ready = self.minecraft_up && self.discord_up;
-        match (was_ready, ready) {
-            (false, true) => vec![Action::SetReadiness(true), self.notice(ONLINE)],
-            // Without Discord, the notice cannot reach the relay channel.
-            (true, false) if self.discord_up => {
-                vec![Action::SetReadiness(false), self.notice(OFFLINE)]
-            }
+        let mut actions = match (was_ready, ready) {
+            (false, true) => vec![Action::SetReadiness(true)],
             (true, false) => vec![Action::SetReadiness(false)],
-            _ => vec![],
+            _ => return vec![],
+        };
+        // Without Discord, the notice cannot reach the relay channel.
+        if self.discord_up {
+            actions.extend(self.notice(if ready { ONLINE } else { OFFLINE }));
         }
+        actions
     }
-}
-
-// Minecraft names may contain "_", which Discord would read as italics.
-fn relay_text(name: &str, message: &str) -> String {
-    format!("**{}**: {message}", name.replace('_', "\\_"))
-}
-
-fn relayed_player(post: &str) -> Option<String> {
-    let (name, _) = post.strip_prefix("**")?.split_once("**: ")?;
-    Some(name.replace("\\_", "_"))
 }
 
 #[cfg(test)]
@@ -395,13 +448,6 @@ mod tests {
         }
     }
 
-    fn officer(content: &str) -> Action {
-        Action::Post {
-            channel: OFFICER_CHANNEL,
-            content: content.into(),
-        }
-    }
-
     fn guild(content: &str) -> Action {
         Action::Post {
             channel: GUILD_CHANNEL,
@@ -410,17 +456,53 @@ mod tests {
     }
 
     fn line(text: &str) -> Event {
-        Event::ChatLine(text.into())
+        Event::ChatLine(ChatText {
+            text: text.into(),
+            colors: Vec::new(),
+        })
+    }
+
+    const GRAY: u32 = 0xAAAAAA;
+
+    fn embed(rank: Option<&str>, name: &str, color: u32, lines: &[&str]) -> ChatEmbed {
+        ChatEmbed {
+            author_line: match rank {
+                Some(rank) => format!("[{rank}] {name}"),
+                None => name.into(),
+            },
+            icon_url: format!("https://mc-heads.net/avatar/{name}"),
+            color,
+            description: lines.join("\n"),
+        }
+    }
+
+    fn embeds_to(channel: NonZeroU64, embeds: Vec<ChatEmbed>) -> Action {
+        Action::PostEmbeds { channel, embeds }
+    }
+
+    // Lines wait up to a second for more lines, so the post comes with a tick.
+    fn relay(core: &mut Core, event: Event) -> Vec<Action> {
+        let now = Instant::now();
+        let mut actions = core.handle(event, now);
+        actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+        actions
     }
 
     #[test]
     fn chat_lines() {
+        let steve = |rank, lines: &[&str]| embed(Some(rank), "Steve", GRAY, lines);
         let cases = [
             (
                 "captured: own guild chat line",
                 "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: hybridge test 1795900973: guild chat at 10:30",
-                vec![guild(
-                    "**KRISTIAAAAAAAAAN**: hybridge test 1795900973: guild chat at 10:30",
+                vec![embeds_to(
+                    GUILD_CHANNEL,
+                    vec![embed(
+                        Some("VIP+"),
+                        "KRISTIAAAAAAAAAN",
+                        GRAY,
+                        &["hybridge test 1795900973: guild chat at 10:30"],
+                    )],
                 )],
             ),
             (
@@ -442,27 +524,36 @@ mod tests {
             (
                 "rank and guild rank",
                 "Guild > [MVP+] Steve [Officer]: hello there",
-                vec![guild("**Steve**: hello there")],
+                vec![embeds_to(
+                    GUILD_CHANNEL,
+                    vec![steve("MVP+", &["hello there"])],
+                )],
             ),
             (
                 "no Hypixel rank",
                 "Guild > Alex_99 [Member]: hi",
-                vec![guild("**Alex\\_99**: hi")],
+                vec![embeds_to(
+                    GUILD_CHANNEL,
+                    vec![embed(None, "Alex_99", GRAY, &["hi"])],
+                )],
             ),
             (
                 "no guild rank",
                 "Guild > [VIP] Steve: hi",
-                vec![guild("**Steve**: hi")],
+                vec![embeds_to(GUILD_CHANNEL, vec![steve("VIP", &["hi"])])],
             ),
             (
                 "colon in the message",
                 "Guild > [MVP++] Steve [GM]: time: 10:30",
-                vec![guild("**Steve**: time: 10:30")],
+                vec![embeds_to(
+                    GUILD_CHANNEL,
+                    vec![steve("MVP++", &["time: 10:30"])],
+                )],
             ),
             (
                 "officer chat",
                 "Officer > [VIP] Steve [Officer]: hi",
-                vec![officer("**Steve**: hi")],
+                vec![embeds_to(OFFICER_CHANNEL, vec![steve("VIP", &["hi"])])],
             ),
             ("guild event", "Guild > Steve joined.", vec![]),
             ("party chat", "Party > [VIP] Steve: hi", vec![]),
@@ -476,8 +567,198 @@ mod tests {
         ];
         for (name, text, expected) in cases {
             let mut core = Core::new(settings());
-            assert_eq!(core.handle(line(text), Instant::now()), expected, "{name}");
+            assert_eq!(relay(&mut core, line(text)), expected, "{name}");
         }
+    }
+
+    #[test]
+    fn embed_color_is_the_rank_color() {
+        let captured = |text: &str, colors: &[(usize, u32)]| {
+            Event::ChatLine(ChatText {
+                text: text.into(),
+                colors: colors.to_vec(),
+            })
+        };
+        let cases = [
+            (
+                "captured: guild chat",
+                captured(
+                    "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: kris: color test 0102",
+                    &[
+                        (0, 43520),
+                        (8, 5635925),
+                        (12, 16755200),
+                        (13, 5635925),
+                        (32, 11184810),
+                        (36, 16777215),
+                    ],
+                ),
+                GUILD_CHANNEL,
+                "kris: color test 0102",
+            ),
+            (
+                "captured: officer chat",
+                captured(
+                    "Officer > [VIP+] KRISTIAAAAAAAAAN [GM]: kris: officer color 0102",
+                    &[
+                        (0, 43690),
+                        (10, 5635925),
+                        (14, 16755200),
+                        (15, 5635925),
+                        (34, 11184810),
+                        (38, 16777215),
+                    ],
+                ),
+                OFFICER_CHANNEL,
+                "kris: officer color 0102",
+            ),
+        ];
+        for (name, event, channel, text) in cases {
+            let mut core = Core::new(settings());
+            assert_eq!(
+                relay(&mut core, event),
+                [embeds_to(
+                    channel,
+                    vec![embed(Some("VIP+"), "KRISTIAAAAAAAAAN", 0x55FF55, &[text])]
+                )],
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn lines_within_a_second_share_a_post() {
+        let mut core = Core::new(settings());
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let steps = [
+            (line("Guild > [VIP] Steve: one"), 0, vec![]),
+            (line("Guild > [VIP] Steve: two"), 300, vec![]),
+            (line("Guild > Alex: three"), 600, vec![]),
+            (line("Officer > Alex: secret"), 700, vec![]),
+            (Event::Tick, 999, vec![]),
+            (
+                Event::Tick,
+                1000,
+                vec![embeds_to(
+                    GUILD_CHANNEL,
+                    vec![
+                        embed(Some("VIP"), "Steve", GRAY, &["one", "two"]),
+                        embed(None, "Alex", GRAY, &["three"]),
+                    ],
+                )],
+            ),
+            (
+                Event::Tick,
+                1700,
+                vec![embeds_to(
+                    OFFICER_CHANNEL,
+                    vec![embed(None, "Alex", GRAY, &["secret"])],
+                )],
+            ),
+            (line("Guild > [VIP] Steve: four"), 1800, vec![]),
+            (
+                Event::Tick,
+                2800,
+                vec![embeds_to(
+                    GUILD_CHANNEL,
+                    vec![embed(Some("VIP"), "Steve", GRAY, &["four"])],
+                )],
+            ),
+        ];
+        for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
+            assert_eq!(core.handle(event, at(ms)), expected, "step {step}");
+        }
+    }
+
+    #[test]
+    fn notices_come_after_waiting_lines() {
+        let (mut core, now) = connected_core();
+        core.handle(Event::Connected(Side::Discord), now);
+        core.handle(line("Guild > [VIP] Steve: bye"), now);
+        let steve = embeds_to(
+            GUILD_CHANNEL,
+            vec![embed(Some("VIP"), "Steve", GRAY, &["bye"])],
+        );
+        assert_eq!(
+            core.handle(Event::Disconnected(Side::Minecraft), now),
+            [
+                Action::SetReadiness(false),
+                steve,
+                guild("🔴 The bridge is offline."),
+            ]
+        );
+    }
+
+    #[test]
+    fn shutdown_posts_waiting_lines_first() {
+        let (mut core, now) = connected_core();
+        core.handle(Event::Connected(Side::Discord), now);
+        core.handle(line("Guild > [VIP] Steve: last words"), now);
+        assert_eq!(
+            core.handle(Event::ShuttingDown, now),
+            [
+                embeds_to(
+                    GUILD_CHANNEL,
+                    vec![embed(Some("VIP"), "Steve", GRAY, &["last words"])],
+                ),
+                guild("🔴 The bridge is offline."),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_post_holds_at_most_ten_embeds() {
+        let mut core = Core::new(settings());
+        let now = Instant::now();
+        for player in 0..10 {
+            let sent = core.handle(line(&format!("Guild > P{player}: hi")), now);
+            assert_eq!(sent, [], "player {player}");
+        }
+        let first: Vec<ChatEmbed> = (0..10)
+            .map(|player| embed(None, &format!("P{player}"), GRAY, &["hi"]))
+            .collect();
+        assert_eq!(
+            core.handle(line("Guild > P10: hi"), now),
+            [embeds_to(GUILD_CHANNEL, first)]
+        );
+        assert_eq!(
+            core.handle(Event::Tick, now + Duration::from_secs(1)),
+            [embeds_to(
+                GUILD_CHANNEL,
+                vec![embed(None, "P10", GRAY, &["hi"])]
+            )]
+        );
+    }
+
+    #[test]
+    fn long_runs_respect_discord_text_limits() {
+        let mut core = Core::new(settings());
+        let now = Instant::now();
+        let text = "x".repeat(250);
+        let chat = format!("Guild > Steve: {text}");
+        for n in 1..=23 {
+            assert_eq!(core.handle(line(&chat), now), [], "line {n}");
+        }
+        let lines = |count| vec![text.as_str(); count];
+        assert_eq!(
+            core.handle(line(&chat), now),
+            [embeds_to(
+                GUILD_CHANNEL,
+                vec![
+                    embed(None, "Steve", GRAY, &lines(16)),
+                    embed(None, "Steve", GRAY, &lines(7)),
+                ],
+            )]
+        );
+        core.handle(line(&chat), now);
+        assert_eq!(
+            core.handle(Event::Tick, now + Duration::from_secs(1)),
+            [embeds_to(
+                GUILD_CHANNEL,
+                vec![embed(None, "Steve", GRAY, &lines(2))]
+            )]
+        );
     }
 
     fn user(display_name: &str) -> DiscordUser {
@@ -629,20 +910,20 @@ mod tests {
 
     #[test]
     fn replies_name_the_target() {
-        let bridge_post = |content: &str| Reply {
+        let bridge_post = |authors: &[&str]| Reply {
             author: DiscordUser {
                 display_name: "hybridge".into(),
                 username: "hybridge".into(),
                 bot: true,
             },
-            content: content.into(),
+            embed_authors: authors.iter().map(|author| author.to_string()).collect(),
         };
         let cases = [
             (
                 "reply to a Discord member",
                 Reply {
                     author: user("Bob"),
-                    content: "hello".into(),
+                    embed_authors: Vec::new(),
                 },
                 "Alice [to] Bob: hi",
             ),
@@ -650,18 +931,35 @@ mod tests {
                 "target name is cleaned",
                 Reply {
                     author: user("[Bob]"),
-                    content: "hello".into(),
+                    embed_authors: Vec::new(),
                 },
                 "Alice [to] Bob: hi",
             ),
             (
                 "reply to a relayed guild chat line",
-                bridge_post("**Steve\\_99**: hello"),
+                bridge_post(&["[MVP+] Steve_99"]),
                 "Alice [to] Steve_99: hi",
             ),
             (
+                "reply to a post with one player in two embeds",
+                bridge_post(&["[MVP+] Steve", "[MVP+] Steve"]),
+                "Alice [to] Steve: hi",
+            ),
+            (
+                "reply to a post with several players",
+                bridge_post(&["[MVP+] Steve", "Alex"]),
+                "Alice: hi",
+            ),
+            (
                 "reply to another bot",
-                bridge_post("Server restart at 10:00"),
+                Reply {
+                    author: DiscordUser {
+                        display_name: "hybridge".into(),
+                        username: "hybridge".into(),
+                        bot: true,
+                    },
+                    embed_authors: Vec::new(),
+                },
                 "Alice [to] hybridge: hi",
             ),
         ];
@@ -1057,14 +1355,18 @@ mod tests {
                 line("Officer > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hello"),
                 vec![],
             ),
-            (
-                line("Guild > [MVP+] Steve [Officer]: hello"),
-                vec![guild("**Steve**: hello")],
-            ),
+            (line("Guild > [MVP+] Steve [Officer]: hello"), vec![]),
         ];
         for (step, (event, expected)) in steps.into_iter().enumerate() {
             assert_eq!(core.handle(event, now), expected, "step {step}");
         }
+        assert_eq!(
+            core.handle(Event::Tick, now + Duration::from_secs(1)),
+            [embeds_to(
+                GUILD_CHANNEL,
+                vec![embed(Some("MVP+"), "Steve", GRAY, &["hello"])]
+            )]
+        );
     }
 
     fn waiting(id: NonZeroU64) -> Action {
@@ -1310,7 +1612,7 @@ mod tests {
         let event = Event::DiscordMessage(Box::new(DiscordMessage {
             reply_to: Some(Reply {
                 author: user("Bad Bob"),
-                content: "hey".into(),
+                embed_authors: Vec::new(),
             }),
             ..message("hi")
         }));
@@ -1345,9 +1647,19 @@ mod tests {
             (
                 line("Guild > [MVP+] Steve [Officer]: still here"),
                 1,
-                vec![guild("**Steve**: still here")],
+                vec![],
             ),
-            (discord_with_id(2, "two"), 2, vec![gc("Alice: two")]),
+            (
+                discord_with_id(2, "two"),
+                2,
+                vec![
+                    embeds_to(
+                        GUILD_CHANNEL,
+                        vec![embed(Some("MVP+"), "Steve", GRAY, &["still here"])],
+                    ),
+                    gc("Alice: two"),
+                ],
+            ),
             (line(mute), 2, vec![rejected(two)]),
             (discord_with_id(3, "three"), 3, vec![gc("Alice: three")]),
             (

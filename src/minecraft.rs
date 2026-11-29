@@ -6,11 +6,11 @@ use std::sync::{Arc, Mutex};
 use azalea::auth::cache::ExpiringValue;
 use azalea::auth::{self, AccessTokenResponse};
 use azalea::prelude::*;
-use azalea::{ClientBuilder, Event as GameEvent};
+use azalea::{ClientBuilder, Event as GameEvent, FormattedText};
 use tokio::sync::mpsc;
 use tracing::{debug, error, info, warn};
 
-use crate::bridge::{Event, Side};
+use crate::bridge::{ChatText, Event, Side};
 
 const SERVER: &str = "mc.hypixel.net";
 const TOKEN_CACHE: &str = "/data/microsoft-token.json";
@@ -68,8 +68,12 @@ async fn handle(client: Client, event: GameEvent, state: State) {
         }
         GameEvent::Login => Event::Connected(Side::Minecraft),
         GameEvent::Chat(packet) => {
-            let line = packet.message().to_string();
-            debug!(line, "chat line");
+            let mut line = ChatText {
+                text: String::new(),
+                colors: Vec::new(),
+            };
+            flatten_chat(&packet.message(), None, &mut line);
+            debug!(line = line.text, colors = ?line.colors, "chat line");
             Event::ChatLine(line)
         }
         GameEvent::Disconnect(reason) => {
@@ -85,6 +89,35 @@ async fn handle(client: Client, event: GameEvent, state: State) {
     };
     // azalea starts the handlers in order on one thread, so a send without await keeps the order.
     let _ = events.send(event);
+}
+
+// Walks the components in the order that azalea's own text conversion uses.
+fn flatten_chat(component: &FormattedText, parent_color: Option<u32>, line: &mut ChatText) {
+    let base = component.get_base();
+    let color = base
+        .style
+        .color
+        .as_ref()
+        .map(|color| color.value)
+        .or(parent_color);
+    match component {
+        FormattedText::Text(text) => {
+            if !text.text.is_empty() {
+                if let Some(color) = color {
+                    line.colors.push((line.text.len(), color));
+                }
+                line.text.push_str(&text.text);
+            }
+        }
+        FormattedText::Translatable(translatable) => {
+            if let Ok(text) = translatable.read() {
+                flatten_chat(&FormattedText::Text(text), color, line);
+            }
+        }
+    }
+    for sibling in &base.siblings {
+        flatten_chat(sibling, color, line);
+    }
 }
 
 // azalea's own login flow prints the device code as plain text, so this flow logs it as JSON instead.

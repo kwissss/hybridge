@@ -9,12 +9,16 @@ use twilight_gateway::{
 use twilight_http::Client;
 use twilight_http::request::channel::reaction::RequestReactionType;
 use twilight_model::channel::Message;
-use twilight_model::channel::message::{AllowedMentions, MessageType};
+use twilight_model::channel::message::embed::EmbedAuthor;
+use twilight_model::channel::message::{AllowedMentions, Embed, MessageType};
 use twilight_model::guild::PartialMember;
 use twilight_model::id::Id;
+use twilight_model::id::marker::UserMarker;
 use twilight_model::user::User;
 
-use crate::bridge::{Attachment, DiscordMessage, DiscordUser, Event, MentionNames, Reply, Side};
+use crate::bridge::{
+    Attachment, ChatEmbed, DiscordMessage, DiscordUser, Event, MentionNames, Reply, Side,
+};
 
 pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
     let intents = Intents::GUILDS | Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
@@ -33,17 +37,22 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
         | EventTypeFlags::ROLE_CREATE
         | EventTypeFlags::ROLE_UPDATE
         | EventTypeFlags::ROLE_DELETE;
+    let mut own_id = None;
     while let Some(item) = shard.next_event(wanted).await {
         if let Ok(event) = &item {
             cache.update(event);
         }
         let event = match item {
-            Ok(GatewayEvent::Ready(_) | GatewayEvent::Resumed) => Event::Connected(Side::Discord),
+            Ok(GatewayEvent::Ready(ready)) => {
+                own_id = Some(ready.user.id);
+                Event::Connected(Side::Discord)
+            }
+            Ok(GatewayEvent::Resumed) => Event::Connected(Side::Discord),
             Ok(GatewayEvent::GatewayClose(_)) => Event::Disconnected(Side::Discord),
             Ok(GatewayEvent::MessageCreate(message))
                 if matches!(message.kind, MessageType::Regular | MessageType::Reply) =>
             {
-                Event::DiscordMessage(Box::new(discord_message(message.message, &cache)))
+                Event::DiscordMessage(Box::new(discord_message(message.message, &cache, own_id)))
             }
             Ok(_) => continue,
             Err(err) => {
@@ -59,7 +68,11 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
     let _ = events.send(Event::Disconnected(Side::Discord));
 }
 
-fn discord_message(message: Message, cache: &DefaultInMemoryCache) -> DiscordMessage {
+fn discord_message(
+    message: Message,
+    cache: &DefaultInMemoryCache,
+    own_id: Option<Id<UserMarker>>,
+) -> DiscordMessage {
     let users = message.mentions.iter().map(|mention| {
         let nick = mention
             .member
@@ -95,7 +108,16 @@ fn discord_message(message: Message, cache: &DefaultInMemoryCache) -> DiscordMes
             target.member.as_ref(),
             target.webhook_id.is_some(),
         ),
-        content: target.content,
+        embed_authors: if Some(target.author.id) == own_id {
+            target
+                .embeds
+                .iter()
+                .filter_map(|embed| embed.author.as_ref())
+                .map(|author| author.name.clone())
+                .collect()
+        } else {
+            Vec::new()
+        },
     });
     DiscordMessage {
         id: message.id.into_nonzero(),
@@ -150,6 +172,43 @@ impl Poster {
             .client
             .create_message(Id::new(channel.get()))
             .content(content)
+            .allowed_mentions(Some(&no_pings))
+            .await;
+        if let Err(err) = result {
+            warn!(error = %err, "cannot post to the relay channel");
+        }
+    }
+
+    pub async fn post_embeds(&self, channel: NonZeroU64, embeds: &[ChatEmbed]) {
+        let embeds: Vec<Embed> = embeds
+            .iter()
+            .map(|embed| Embed {
+                author: Some(EmbedAuthor {
+                    icon_url: Some(embed.icon_url.clone()),
+                    name: embed.author_line.clone(),
+                    proxy_icon_url: None,
+                    url: None,
+                }),
+                color: Some(embed.color),
+                description: Some(embed.description.clone()),
+                fields: Vec::new(),
+                flags: None,
+                footer: None,
+                image: None,
+                kind: "rich".into(),
+                provider: None,
+                thumbnail: None,
+                timestamp: None,
+                title: None,
+                url: None,
+                video: None,
+            })
+            .collect();
+        let no_pings = AllowedMentions::default();
+        let result = self
+            .client
+            .create_message(Id::from(channel))
+            .embeds(&embeds)
             .allowed_mentions(Some(&no_pings))
             .await;
         if let Err(err) = result {
