@@ -1,0 +1,19 @@
+# Test standards
+
+## Seams
+
+- Tests drive two seams only: `Core::handle` for the bridge core, and `config::resolve` for configuration. A test checks the actions or the configuration that come back, and never a private function or internal state.
+- Time is passed in. A test builds its times as an `Instant` plus a `Duration` and never sleeps.
+- The adapters and the HTTP server have no test seam. A live run against real Hypixel and Discord checks them.
+
+## Expected values
+
+- An expected value comes from a source that is independent of the code under test. Examples are a line captured from Hypixel, a literal worked out by hand, or a vector from Pridge's code. A test never computes its expected value with the code that it tests.
+- A table row with a line captured from real Hypixel starts its label with `captured:`.
+- A test for new behavior fails before the change and passes after it.
+- A table that expects no output for some rows also has a row that produces output, so the table cannot pass for the wrong reason.
+
+## Location
+
+- The core tests live in `src/bridge/tests/`, one file for each topic, with the shared helpers in `src/bridge/tests/mod.rs`. A new test goes into the file of its topic.
+- The configuration tests live in `src/config/tests.rs`.

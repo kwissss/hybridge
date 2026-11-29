@@ -1,0 +1,266 @@
+use super::*;
+
+#[test]
+fn chat_lines() {
+    let steve = |rank, lines: &[&str]| embed(Some(rank), "Steve", GRAY, lines);
+    let cases = [
+        (
+            "captured: own guild chat line",
+            "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: hybridge test 1795900973: guild chat at 10:30",
+            vec![embeds_to(
+                GUILD_CHANNEL,
+                vec![embed(
+                    Some("VIP+"),
+                    "KRISTIAAAAAAAAAN",
+                    GRAY,
+                    &["hybridge test 1795900973: guild chat at 10:30"],
+                )],
+            )],
+        ),
+        (
+            "captured: repeated message rejection",
+            "You cannot say the same message twice!",
+            vec![],
+        ),
+        (
+            "captured: lobby join",
+            "[MVP+] KnightBoxer joined the lobby!",
+            vec![],
+        ),
+        ("captured: busy status", "You are currently BUSY", vec![]),
+        (
+            "captured: status reminder",
+            "REMINDER: Your Online Status is currently set to Busy",
+            vec![],
+        ),
+        (
+            "rank and guild rank",
+            "Guild > [MVP+] Steve [Officer]: hello there",
+            vec![embeds_to(
+                GUILD_CHANNEL,
+                vec![steve("MVP+", &["hello there"])],
+            )],
+        ),
+        (
+            "no Hypixel rank",
+            "Guild > Alex_99 [Member]: hi",
+            vec![embeds_to(
+                GUILD_CHANNEL,
+                vec![embed(None, "Alex_99", GRAY, &["hi"])],
+            )],
+        ),
+        (
+            "no guild rank",
+            "Guild > [VIP] Steve: hi",
+            vec![embeds_to(GUILD_CHANNEL, vec![steve("VIP", &["hi"])])],
+        ),
+        (
+            "colon in the message",
+            "Guild > [MVP++] Steve [GM]: time: 10:30",
+            vec![embeds_to(
+                GUILD_CHANNEL,
+                vec![steve("MVP++", &["time: 10:30"])],
+            )],
+        ),
+        (
+            "officer chat",
+            "Officer > [VIP] Steve [Officer]: hi",
+            vec![embeds_to(OFFICER_CHANNEL, vec![steve("VIP", &["hi"])])],
+        ),
+        ("party chat", "Party > [VIP] Steve: hi", vec![]),
+        ("private message", "From [VIP] Steve: hi", vec![]),
+        (
+            "lobby line",
+            "You are currently connected to server mini123A",
+            vec![],
+        ),
+        ("empty message", "Guild > [VIP] Steve [Member]: ", vec![]),
+    ];
+    for (name, text, expected) in cases {
+        let mut core = Core::new(settings());
+        assert_eq!(relay(&mut core, line(text)), expected, "{name}");
+    }
+}
+
+#[test]
+fn embed_color_is_the_rank_color() {
+    let captured = |text: &str, colors: &[(usize, u32)]| {
+        Event::ChatLine(ChatText {
+            text: text.into(),
+            colors: colors.to_vec(),
+        })
+    };
+    let cases = [
+        (
+            "captured: guild chat",
+            captured(
+                "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: kris: color test 0102",
+                &[
+                    (0, 43520),
+                    (8, 5635925),
+                    (12, 16755200),
+                    (13, 5635925),
+                    (32, 11184810),
+                    (36, 16777215),
+                ],
+            ),
+            GUILD_CHANNEL,
+            "kris: color test 0102",
+        ),
+        (
+            "captured: officer chat",
+            captured(
+                "Officer > [VIP+] KRISTIAAAAAAAAAN [GM]: kris: officer color 0102",
+                &[
+                    (0, 43690),
+                    (10, 5635925),
+                    (14, 16755200),
+                    (15, 5635925),
+                    (34, 11184810),
+                    (38, 16777215),
+                ],
+            ),
+            OFFICER_CHANNEL,
+            "kris: officer color 0102",
+        ),
+    ];
+    for (name, event, channel, text) in cases {
+        let mut core = Core::new(settings());
+        assert_eq!(
+            relay(&mut core, event),
+            [embeds_to(
+                channel,
+                vec![embed(Some("VIP+"), "KRISTIAAAAAAAAAN", 0x55FF55, &[text])]
+            )],
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn each_post_holds_one_player() {
+    let mut core = Core::new(settings());
+    let start = Instant::now();
+    let at = |ms| start + Duration::from_millis(ms);
+    let steve = |lines: &[&str]| {
+        embeds_to(
+            GUILD_CHANNEL,
+            vec![embed(Some("VIP"), "Steve", GRAY, lines)],
+        )
+    };
+    let steps = [
+        (line("Guild > [VIP] Steve: one"), 0, vec![]),
+        (line("Guild > [VIP] Steve: two"), 300, vec![]),
+        (
+            line("Guild > Alex: three"),
+            600,
+            vec![steve(&["one", "two"])],
+        ),
+        (line("Officer > Alex: secret"), 700, vec![]),
+        (Event::Tick, 1599, vec![]),
+        (
+            Event::Tick,
+            1600,
+            vec![embeds_to(
+                GUILD_CHANNEL,
+                vec![embed(None, "Alex", GRAY, &["three"])],
+            )],
+        ),
+        (
+            Event::Tick,
+            1700,
+            vec![embeds_to(
+                OFFICER_CHANNEL,
+                vec![embed(None, "Alex", GRAY, &["secret"])],
+            )],
+        ),
+        (line("Guild > [VIP] Steve: four"), 1800, vec![]),
+        (Event::Tick, 2800, vec![steve(&["four"])]),
+    ];
+    for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
+        assert_eq!(core.handle(event, at(ms)), expected, "step {step}");
+    }
+}
+
+#[test]
+fn chat_with_a_list_dot_is_still_chat() {
+    let mut core = Core::new(settings());
+    assert_eq!(
+        relay(&mut core, line("Guild > [VIP] Steve [Member]: hi ● there")),
+        [embeds_to(
+            GUILD_CHANNEL,
+            vec![embed(Some("VIP"), "Steve", GRAY, &["hi ● there"])]
+        )]
+    );
+}
+
+#[test]
+fn long_runs_respect_discord_text_limits() {
+    let mut core = Core::new(settings());
+    let now = Instant::now();
+    let text = "x".repeat(250);
+    let chat = format!("Guild > Steve: {text}");
+    for n in 1..=23 {
+        assert_eq!(core.handle(line(&chat), now), [], "line {n}");
+    }
+    let lines = |count| vec![text.as_str(); count];
+    assert_eq!(
+        core.handle(line(&chat), now),
+        [embeds_to(
+            GUILD_CHANNEL,
+            vec![
+                embed(None, "Steve", GRAY, &lines(16)),
+                embed(None, "Steve", GRAY, &lines(7)),
+            ],
+        )]
+    );
+    core.handle(line(&chat), now);
+    assert_eq!(
+        core.handle(Event::Tick, now + Duration::from_secs(1)),
+        [embeds_to(
+            GUILD_CHANNEL,
+            vec![embed(None, "Steve", GRAY, &lines(2))]
+        )]
+    );
+}
+
+#[test]
+fn no_officer_relay_without_an_officer_channel() {
+    let mut core = Core::new(Settings {
+        officer_channel: None,
+        ..settings()
+    });
+    let now = Instant::now();
+    assert_eq!(
+        core.handle(line("Officer > [VIP] Steve [Officer]: hi"), now),
+        []
+    );
+}
+
+#[test]
+fn bridge_account_lines_stay_in_the_game() {
+    let mut core = Core::new(settings());
+    let now = Instant::now();
+    let steps = [
+        (Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), vec![]),
+        (
+            line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hello"),
+            vec![Action::SetAccountState(AccountState::Speaking)],
+        ),
+        (
+            line("Officer > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hello"),
+            vec![],
+        ),
+        (line("Guild > [MVP+] Steve [Officer]: hello"), vec![]),
+    ];
+    for (step, (event, expected)) in steps.into_iter().enumerate() {
+        assert_eq!(core.handle(event, now), expected, "step {step}");
+    }
+    assert_eq!(
+        core.handle(Event::Tick, now + Duration::from_secs(1)),
+        [embeds_to(
+            GUILD_CHANNEL,
+            vec![embed(Some("MVP+"), "Steve", GRAY, &["hello"])]
+        )]
+    );
+}

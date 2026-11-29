@@ -26,3 +26,23 @@ run = "zizmor ."
 [tasks.image-test]
 description = "Build the image and start it as another UID with a read-only root filesystem"
 run = ["docker build -t hybridge:test .", "scripts/image-test.sh"]
+
+[tasks."live:start"]
+description = "Build the image and run the bridge against real Hypixel and Discord with .env, then wait until it is ready"
+run = "scripts/live.sh start"
+
+[tasks."live:stop"]
+description = "Stop the live bridge with SIGTERM, so it posts its offline notice"
+run = "scripts/live.sh stop"
+
+[tasks."live:log"]
+description = "Show chat lines, sends, alerts, and warnings of the live bridge (optional: number of lines)"
+run = "scripts/live.sh log"
+
+[tasks."live:metrics"]
+description = "Show the Prometheus metrics of the live bridge"
+run = "scripts/live.sh metrics"
+
+[tasks."live:discord"]
+description = "Show the latest messages of a Discord channel as the bot sees them (guild, officer, admin, or an ID; optional count)"
+run = "scripts/discord-tail.sh"

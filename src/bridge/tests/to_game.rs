@@ -1,0 +1,332 @@
+use super::*;
+
+#[test]
+fn discord_message_goes_to_guild_chat() {
+    let (mut core, now) = connected_core();
+    assert_eq!(
+        core.handle(discord("Alice", "hello there"), now),
+        [gc("Alice: hello there")]
+    );
+}
+
+#[test]
+fn mentions_become_names() {
+    let names = MentionNames {
+        users: HashMap::from([(1, "Bob".into())]),
+        roles: HashMap::from([(2, "Officers".into())]),
+        channels: HashMap::from([(3, "general".into())]),
+    };
+    let cases = [
+        ("user", "hi <@1>", "hi @Bob"),
+        ("user with nickname form", "hi <@!1>", "hi @Bob"),
+        ("role", "<@&2> look", "@Officers look"),
+        ("channel", "see <#3>", "see #general"),
+        ("unknown user", "hi <@9>", "hi @unknown"),
+        ("unknown channel", "see <#9>", "see #unknown"),
+        ("everyone stays text", "@everyone hi", "@everyone hi"),
+        ("not a mention", "a <b> c <@x>", "a <b> c <@x>"),
+    ];
+    for (name, content, expected) in cases {
+        let (mut core, now) = connected_core();
+        let event = Event::DiscordMessage(Box::new(DiscordMessage {
+            names: names.clone(),
+            ..message(content)
+        }));
+        assert_eq!(
+            core.handle(event, now),
+            [gc(&format!("Alice: {expected}"))],
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn emoji_become_names() {
+    let cases = [
+        ("custom emoji", "nice <:pepega:123>", "nice :pepega:"),
+        ("animated custom emoji", "<a:dance:456>!", ":dance:!"),
+        ("unicode emoji", "hi 😄", "hi :smile:"),
+        ("emoji between letters", "a😄b", "a:smile:b"),
+        ("emoji presentation", "❤️ it", ":heart: it"),
+        ("skin tone", "👍🏽", ":+1:"),
+        (
+            "joined sequence",
+            "👨\u{200d}👩\u{200d}👧",
+            ":family_man_woman_girl:",
+        ),
+        ("flag", "🇳🇱", ":netherlands:"),
+        (
+            "symbols the game shows",
+            "© ™ ♥ ✔ 1 # ⭐ ☕ ⚡",
+            "© ™ ♥ ✔ 1 # ⭐ ☕ ⚡",
+        ),
+        (
+            "captured: symbols that Hypixel drops",
+            "✅ ❌ ❗ ⚽",
+            ":white_check_mark: :x: :exclamation: :soccer:",
+        ),
+    ];
+    for (name, content, expected) in cases {
+        let (mut core, now) = connected_core();
+        assert_eq!(
+            core.handle(discord("Alice", content), now),
+            [gc(&format!("Alice: {expected}"))],
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn stickers_become_a_placeholder() {
+    let cases = [
+        ("sticker alone", "", "Alice: [sticker]"),
+        ("sticker with text", "look", "Alice: look [sticker]"),
+    ];
+    for (name, content, expected) in cases {
+        let (mut core, now) = connected_core();
+        let event = Event::DiscordMessage(Box::new(DiscordMessage {
+            sticker: true,
+            ..message(content)
+        }));
+        assert_eq!(core.handle(event, now), [gc(expected)], "{name}");
+    }
+}
+
+#[test]
+fn replies_name_the_target() {
+    let chat = |rank: &str, name: &str| PostedEmbed {
+        author: format!("{rank}{name}"),
+        icon_url: Some(format!("https://mc-heads.net/avatar/{name}")),
+    };
+    let bridge_post = |embeds: Vec<PostedEmbed>| Reply {
+        author: DiscordUser {
+            display_name: "hybridge".into(),
+            username: "hybridge".into(),
+            bot: true,
+        },
+        bridge_post: Some(embeds),
+    };
+    let cases = [
+        (
+            "reply to a Discord member",
+            Reply {
+                author: user("Bob"),
+                bridge_post: None,
+            },
+            "Alice [to] Bob: hi",
+        ),
+        (
+            "target name is cleaned",
+            Reply {
+                author: user("[Bob]"),
+                bridge_post: None,
+            },
+            "Alice [to] Bob: hi",
+        ),
+        (
+            "reply to a relayed guild chat line",
+            bridge_post(vec![chat("[MVP+] ", "Steve_99")]),
+            "Alice [to] Steve_99: hi",
+        ),
+        (
+            "reply to a post with one player in two embeds",
+            bridge_post(vec![chat("[MVP+] ", "Steve"), chat("[MVP+] ", "Steve")]),
+            "Alice [to] Steve: hi",
+        ),
+        (
+            "reply to a post with several players",
+            bridge_post(vec![chat("[MVP+] ", "Steve"), chat("", "Alex")]),
+            "Alice: hi",
+        ),
+        (
+            "reply to a command answer of the bridge",
+            bridge_post(vec![PostedEmbed {
+                author: "Online Members: 1 of 1".into(),
+                icon_url: None,
+            }]),
+            "Alice: hi",
+        ),
+        (
+            "reply to guild activity of the bridge",
+            bridge_post(vec![PostedEmbed {
+                author: "Steve joined.".into(),
+                icon_url: Some("https://mc-heads.net/avatar/Steve".into()),
+            }]),
+            "Alice: hi",
+        ),
+        (
+            "reply to another bot",
+            Reply {
+                author: DiscordUser {
+                    display_name: "hybridge".into(),
+                    username: "hybridge".into(),
+                    bot: true,
+                },
+                bridge_post: None,
+            },
+            "Alice [to] hybridge: hi",
+        ),
+    ];
+    for (name, reply, expected) in cases {
+        let (mut core, now) = connected_core();
+        let event = Event::DiscordMessage(Box::new(DiscordMessage {
+            reply_to: Some(reply),
+            ..message("hi")
+        }));
+        assert_eq!(core.handle(event, now), [gc(expected)], "{name}");
+    }
+}
+
+#[test]
+fn long_messages_split_into_parts() {
+    let a = "a".repeat(240);
+    let b = "b".repeat(20);
+    let c = "c".repeat(300);
+    let cases = [
+        (
+            "split at the last space that fits",
+            format!("{a} {b}"),
+            [format!("Alice: {a} ➩"), format!("➩{b}")],
+        ),
+        (
+            "a word longer than a line",
+            c.clone(),
+            [format!("Alice: {}➩", &c[..243]), format!("➩{}", &c[243..])],
+        ),
+    ];
+    for (name, content, [first, second]) in cases {
+        let (mut core, now) = connected_core();
+        assert_eq!(
+            sends(core.handle(discord("Alice", &content), now)),
+            [gc(&first)],
+            "{name}"
+        );
+        assert_eq!(
+            sends(core.handle(Event::Tick, now + Duration::from_secs(1))),
+            [gc(&second)],
+            "{name}"
+        );
+    }
+}
+
+// Hypixel disconnects the bridge account for a line over 256 bytes of UTF-8.
+// Pridge joins a part that ends with the marker to the next one, and shows the
+// whole message at a part that starts with the marker but does not end with it.
+#[test]
+fn middle_parts_carry_the_marker_at_both_ends() {
+    let (mut core, now) = connected_core();
+    let content = "e".repeat(600);
+    let mut sent = sends(core.handle(discord("Alice", &content), now));
+    for second in 1..=2 {
+        sent.extend(sends(
+            core.handle(Event::Tick, now + Duration::from_secs(second)),
+        ));
+    }
+    assert_eq!(
+        sent,
+        [
+            gc(&format!("Alice: {}➩", "e".repeat(243))),
+            gc(&format!("➩{}➩", "e".repeat(247))),
+            gc(&format!("➩{}", "e".repeat(110))),
+        ]
+    );
+}
+
+#[test]
+fn line_budget_counts_bytes() {
+    let (mut core, now) = connected_core();
+    let content = "é".repeat(125);
+    assert_eq!(
+        sends(core.handle(discord("Alice", &content), now)),
+        [gc(&format!("Alice: {}➩", "é".repeat(121)))]
+    );
+    assert_eq!(
+        sends(core.handle(Event::Tick, now + Duration::from_secs(1))),
+        [gc(&format!("➩{}", "é".repeat(4)))]
+    );
+}
+
+#[test]
+fn a_message_that_fills_one_line_stays_whole() {
+    let (mut core, now) = connected_core();
+    let text = "d".repeat(246);
+    let sent = core.handle(discord("Alice", &text), now);
+    assert_eq!(sent, [gc(&format!("Alice: {text}"))]);
+    assert_eq!(format!("gc Alice: {text}").len(), 256);
+}
+
+#[test]
+fn officer_relay_channel_goes_to_officer_chat() {
+    let (mut core, now) = connected_core();
+    let message = Event::DiscordMessage(Box::new(DiscordMessage {
+        channel: OFFICER_CHANNEL,
+        ..message("hello officers")
+    }));
+    assert_eq!(
+        core.handle(message, now),
+        [Action::SendInGame("oc Alice: hello officers".into())]
+    );
+}
+
+#[test]
+fn author_names_lose_separators() {
+    let cases = [
+        ("plain name", "Alice", "Alice"),
+        ("colon", "Ali:ce", "Alice"),
+        ("guillemet", "Ali»ce", "Alice"),
+        ("angle bracket", "Ali>ce", "Alice"),
+        ("square brackets", "[Mod] Alice", "Mod Alice"),
+        ("all separators", "[a]:b»c>d", "abcd"),
+        ("only separators", "[»>:]", "alice"),
+        ("space left at the end", "Alice ]", "Alice"),
+        ("only spaces left", "[ ]", "alice"),
+    ];
+    for (name, author, expected) in cases {
+        let (mut core, now) = connected_core();
+        assert_eq!(
+            core.handle(discord(author, "hi"), now),
+            [gc(&format!("{expected}: hi"))],
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn line_breaks_become_spaces() {
+    let (mut core, now) = connected_core();
+    assert_eq!(
+        core.handle(discord("Alice", "one\ntwo\r\nthree"), now),
+        [gc("Alice: one two three")]
+    );
+}
+
+#[test]
+fn discord_messages_that_stay_on_discord() {
+    let other_channel = NonZeroU64::new(7).unwrap();
+    let cases = [
+        (
+            "a Discord bot, such as the bridge's own posts",
+            Event::DiscordMessage(Box::new(DiscordMessage {
+                author: DiscordUser {
+                    display_name: "hybridge".into(),
+                    username: "hybridge".into(),
+                    bot: true,
+                },
+                ..message("**Steve**: hi")
+            })),
+        ),
+        (
+            "another channel",
+            Event::DiscordMessage(Box::new(DiscordMessage {
+                channel: other_channel,
+                ..message("hi")
+            })),
+        ),
+        ("no text and nothing attached", discord("Alice", "")),
+        ("only spaces", discord("Alice", "  ")),
+    ];
+    for (name, event) in cases {
+        let (mut core, now) = connected_core();
+        assert_eq!(core.handle(event, now), [], "{name}");
+    }
+}

@@ -1,0 +1,328 @@
+mod commands;
+mod connection;
+mod delivery;
+mod guild_activity;
+mod links;
+mod to_discord;
+mod to_game;
+
+use super::*;
+
+const GUILD_CHANNEL: NonZeroU64 = NonZeroU64::new(42).unwrap();
+
+const OFFICER_CHANNEL: NonZeroU64 = NonZeroU64::new(43).unwrap();
+
+const MESSAGE_ID: NonZeroU64 = NonZeroU64::new(1000).unwrap();
+
+fn settings() -> Settings {
+    Settings {
+        guild_channel: GUILD_CHANNEL,
+        officer_channel: Some(OFFICER_CHANNEL),
+        activity_channel: Some(GUILD_CHANNEL),
+        link_encoder: LinkEncoder::Pridge,
+        blocked_words: Vec::new(),
+        command_prefix: "!".into(),
+        officer_roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
+        operator_roles: vec![NonZeroU64::new(OPERATOR_ROLE).unwrap()],
+        settings_rows: vec![
+            (
+                "discord.token".into(),
+                "[hidden]".into(),
+                "HYBRIDGE__DISCORD__TOKEN".into(),
+            ),
+            ("metrics.port".into(), "9090".into(), "default".into()),
+        ],
+    }
+}
+
+const OFFICER_ROLE: u64 = 21;
+
+const OPERATOR_ROLE: u64 = 22;
+
+const GREEN: u32 = 0x57F287;
+
+const RED: u32 = 0xED4245;
+
+const YELLOW: u32 = 0xFEE75C;
+
+fn notice(text: &str, color: u32) -> Action {
+    Action::PostEmbeds {
+        channel: GUILD_CHANNEL,
+        embeds: vec![Embed {
+            author: Some(text.into()),
+            icon_url: None,
+            color,
+            description: String::new(),
+            fields: Vec::new(),
+        }],
+    }
+}
+
+fn alert(text: &str, color: u32) -> Action {
+    Action::Alert(Embed {
+        author: None,
+        icon_url: None,
+        color,
+        description: text.into(),
+        fields: Vec::new(),
+    })
+}
+
+fn line(text: &str) -> Event {
+    Event::ChatLine(ChatText {
+        text: text.into(),
+        colors: Vec::new(),
+    })
+}
+
+const GRAY: u32 = 0xAAAAAA;
+
+fn embed(rank: Option<&str>, name: &str, color: u32, lines: &[&str]) -> Embed {
+    Embed {
+        author: Some(match rank {
+            Some(rank) => format!("[{rank}] {name}"),
+            None => name.into(),
+        }),
+        icon_url: Some(format!("https://mc-heads.net/avatar/{name}")),
+        color,
+        description: lines.join("\n"),
+        fields: Vec::new(),
+    }
+}
+
+fn embeds_to(channel: NonZeroU64, embeds: Vec<Embed>) -> Action {
+    Action::PostEmbeds { channel, embeds }
+}
+
+// Lines wait up to a second for more lines, so the post comes with a tick.
+fn relay(core: &mut Core, event: Event) -> Vec<Action> {
+    let now = Instant::now();
+    let mut actions = core.handle(event, now);
+    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+    actions
+}
+
+fn activity(text: &str, player: &str, color: u32) -> Embed {
+    Embed {
+        author: Some(text.into()),
+        icon_url: Some(format!("https://mc-heads.net/avatar/{player}")),
+        color,
+        description: String::new(),
+        fields: Vec::new(),
+    }
+}
+
+// Captured from the bridge account's /g online in the test guild.
+const ONLINE_LIST: [&str; 10] = [
+    "-----------------------------------------------------",
+    "Guild Name: TEST Guild Pls Ignore",
+    "",
+    "                             -- Guild Master --",
+    "[VIP+] KRISTIAAAAAAAAAN ●  ",
+    "",
+    "Total Members: 1",
+    "Online Members: 1",
+    "Offline Members: 0",
+    "-----------------------------------------------------",
+];
+
+fn interaction(token: &str) -> Interaction {
+    Interaction {
+        id: NonZeroU64::new(500).unwrap(),
+        token: token.into(),
+    }
+}
+
+fn slash(name: &str, user: u64, token: &str) -> Event {
+    slash_with_roles(name, user, token, &[])
+}
+
+fn slash_with_roles(name: &str, user: u64, token: &str, roles: &[u64]) -> Event {
+    Event::SlashCommand(SlashCommand {
+        interaction: interaction(token),
+        name: name.into(),
+        user: NonZeroU64::new(user).unwrap(),
+        roles: roles
+            .iter()
+            .map(|&role| NonZeroU64::new(role).unwrap())
+            .collect(),
+    })
+}
+
+fn reply(token: &str, embed: Embed, ephemeral: bool) -> Action {
+    Action::Respond {
+        interaction: interaction(token),
+        response: Response::Embed { embed, ephemeral },
+    }
+}
+
+fn answer(author: &str, description: &str, color: u32) -> Embed {
+    Embed {
+        author: Some(author.into()),
+        icon_url: None,
+        color,
+        description: description.into(),
+        fields: Vec::new(),
+    }
+}
+
+// Both connections are up, and the bridge account is known.
+fn ready_core() -> (Core, Instant) {
+    let (mut core, now) = connected_core();
+    core.handle(Event::Connected(Side::Discord), now);
+    core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
+    (core, now)
+}
+
+fn feed_online_list(core: &mut Core, now: Instant) -> Vec<Action> {
+    ONLINE_LIST
+        .iter()
+        .flat_map(|text| core.handle(line(text), now))
+        .collect()
+}
+
+fn user(display_name: &str) -> DiscordUser {
+    DiscordUser {
+        display_name: display_name.into(),
+        username: "alice".into(),
+        bot: false,
+    }
+}
+
+fn message(content: &str) -> DiscordMessage {
+    DiscordMessage {
+        id: MESSAGE_ID,
+        channel: GUILD_CHANNEL,
+        author: user("Alice"),
+        content: content.into(),
+        reply_to: None,
+        sticker: false,
+        attachments: Vec::new(),
+        names: MentionNames::default(),
+    }
+}
+
+fn discord(author: &str, content: &str) -> Event {
+    Event::DiscordMessage(Box::new(DiscordMessage {
+        author: user(author),
+        ..message(content)
+    }))
+}
+
+fn gc(text: &str) -> Action {
+    Action::SendInGame(format!("gc {text}"))
+}
+
+fn limbo() -> Action {
+    Action::SendInGame("limbo".into())
+}
+
+fn connected_core() -> (Core, Instant) {
+    connected_core_with(settings())
+}
+
+// The bridge account went to Limbo and sent its online line, a second apart, so the
+// next send goes out at once.
+fn connected_core_with(settings: Settings) -> (Core, Instant) {
+    let mut core = Core::new(settings);
+    let start = Instant::now();
+    core.handle(Event::Connected(Side::Minecraft), start);
+    core.handle(Event::Tick, start + Duration::from_secs(1));
+    (core, start + Duration::from_secs(2))
+}
+
+// Made with a Java port of UrlFormatter.kt from shrimple-guild/pridge at 480d447.
+const PRIDGE_VECTORS: [(&str, &str); 5] = [
+    ("https://example.com", "bõъфs#юÌãá5GćáU]Aяжzs&CJQ[+9vщἱ"),
+    (
+        "https://tenor.com/view/cat-dance-gif-12345",
+        "xцъMἶч2зchŸÎÙćqHêVCÍьÛyĉ#тòçй#Üòa#7tÕljbxÌ0ÕFTPёqэvyἶz9]",
+    ),
+    (
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        "QÙô1ÜâWÍñŒF?чiõLйÑÜéщἳk+qяôxAHquюèóp{XT]нèйùoфDYúмтÙÌõZ42",
+    ),
+    (
+        "https://cdn.discordapp.com/attachments/1555310394518540460/1444000000000000000/image.png?ex=692b1c3e&is=6929cabe&hm=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef&",
+        "щ|8улœrëçяgÎыW+0fἶwцÍёeщqëh]ùыиюHnŒ|zoN-ÎἶйôòжaSюvL9{üãзἲйôÌἰ-ъXJĉнÏQ&ç]RrC25ù=ëзZyv{ÚdTкzäJvûGшõÜ-WLYἴOÌn[v7ÚDéÚK0éÏ=&ZÖ3ушÍдἷуÖ",
+    ),
+    (
+        "https://de.wikipedia.org/wiki/Größe",
+        "ÕyÚSNhJAiF1êe4+ûf025u2шÛZhŸἷòDἴ4ἰэ+ÑñqἵDŸ&ÑцLu1ĉ",
+    ),
+];
+
+fn waiting(id: NonZeroU64) -> Action {
+    Action::AddReaction {
+        channel: GUILD_CHANNEL,
+        message: id,
+        emoji: "⏳",
+    }
+}
+
+fn not_waiting(id: NonZeroU64) -> Action {
+    Action::RemoveReaction {
+        channel: GUILD_CHANNEL,
+        message: id,
+        emoji: "⏳",
+    }
+}
+
+fn without_alerts(actions: Vec<Action>) -> Vec<Action> {
+    actions
+        .into_iter()
+        .filter(|action| !matches!(action, Action::Alert(_)))
+        .collect()
+}
+
+fn without_sends(actions: Vec<Action>) -> Vec<Action> {
+    actions
+        .into_iter()
+        .filter(|action| !matches!(action, Action::SendInGame(_)))
+        .collect()
+}
+
+fn sends(actions: Vec<Action>) -> Vec<Action> {
+    actions
+        .into_iter()
+        .filter(|action| matches!(action, Action::SendInGame(_)))
+        .collect()
+}
+
+fn discord_with_id(id: u64, content: &str) -> Event {
+    Event::DiscordMessage(Box::new(DiscordMessage {
+        id: NonZeroU64::new(id).unwrap(),
+        ..message(content)
+    }))
+}
+
+fn rejected(id: NonZeroU64) -> Action {
+    Action::AddReaction {
+        channel: GUILD_CHANNEL,
+        message: id,
+        emoji: "❌",
+    }
+}
+
+const REJECTIONS: [&str; 8] = [
+    "You cannot say the same message twice!",
+    "Advertising is against the rules. You will receive a punishment on the server if you attempt to advertise.",
+    "We blocked your comment \"hi\" because it is not allowed!",
+    "You are sending commands too fast! Please slow down.",
+    "You don't have access to the officer chat!",
+    "Your mute will expire in 6d 23h 59m",
+    "You're currently guild muted for 59m 59s!",
+    "You must be in a guild to use this command!",
+];
+
+fn censored(id: u64, emoji: &'static str) -> Action {
+    Action::AddReaction {
+        channel: GUILD_CHANNEL,
+        message: NonZeroU64::new(id).unwrap(),
+        emoji,
+    }
+}
+
+fn online_line() -> Action {
+    gc("The bridge is online.")
+}

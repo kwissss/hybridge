@@ -11,3 +11,11 @@ The five default triage labels are used unchanged: `needs-triage`, `needs-info`,
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Coding standards
+
+Before you write or review code, read `CODING_STANDARDS.md`. When the maintainer corrects a repeated mistake, add its row there.
+
+## Live tests
+
+Live checks against real Hypixel and Discord run through the `live:*` mise tasks, with the accounts in `.env`. `mise run live:discord <guild|officer|admin>` shows what the bot posted, so check embeds, notices, and alerts there before you ask the maintainer. Stop the bridge with `mise run live:stop`, which sends SIGTERM.
