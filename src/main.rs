@@ -239,7 +239,6 @@ impl Effects {
                     let _ = fetched.send(Event::Fetched(api.fetch(fetch).await));
                 });
             }
-            Action::FollowUp { token, embed } => self.poster.follow_up(&token, embed).await,
             Action::AddReaction {
                 channel,
                 message,

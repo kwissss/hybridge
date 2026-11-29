@@ -12,7 +12,7 @@ fn reconnect_forces_a_new_session() {
             reply(
                 "t1",
                 answer("Reconnect", "Reconnecting to Hypixel.", GREEN),
-                true
+                false
             ),
             Action::ReconnectMinecraft,
         ]
@@ -90,7 +90,7 @@ fn reconnect_while_hypixel_is_down() {
                 "The bridge is already reconnecting to Hypixel.",
                 GREEN
             ),
-            true
+            false
         )]
     );
 }

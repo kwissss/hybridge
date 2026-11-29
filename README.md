@@ -10,23 +10,21 @@ Hybridge is in early development. More SkyBlock lookups and moderation commands 
 
 ## Features
 
-Relay:
+- Guild chat and officer chat go both ways, each with its own bridge channel on Discord.
+- Long Discord messages split into parts that the [Pridge](https://modrinth.com/mod/pridge) mod joins again.
+- Joins, leaves, promotions, and other guild activity show in the guild bridge channel.
 
-- Guild chat and officer chat go both ways, each with its own bridge channel on Discord. The officer relay needs a bridge account with a guild rank that can use officer chat.
-- In-game lines appear on Discord as embeds with the player's rank, rank color, and skin head.
-- Discord messages appear in the game as `<author>: <message>`. Mentions, emoji, stickers, and replies become readable text, and long messages split into parts that the [Pridge](https://modrinth.com/mod/pridge) mod joins again.
-- A Discord message that waits for the game gets ⏳. A message that Hypixel refuses gets ❌, and Hybridge does not send it again.
+Commands work as slash commands on Discord, and with the prefix in the game and in the bridge channels, for example `!online`. A slash command in a bridge channel also shows in the game.
 
-Guild activity:
+| Command | What it does |
+| --- | --- |
+| `level [player]` | shows a player's SkyBlock level, or your own in the game |
+| `online` | lists the online guild members |
+| `status` | shows the connections and the uptime |
+| `/settings` | shows the configuration, for operators only |
+| `/reconnect` | starts a new Minecraft session, for operators only |
 
-- Joins, leaves, kicks, promotions, demotions, mutes, and members who log in or out appear as compact embeds in the guild bridge channel, or in `guild_activity.channel`. Set `guild_activity.enabled` to `false` to turn them off.
-
-Commands:
-
-- `online` lists the online guild members, and `status` shows the connections. They work as slash commands on Discord and with the prefix in guild chat and officer chat, for example `!online`. Each member can use each command once every 10 seconds.
-- `level` shows a player's SkyBlock level on their selected profile, for example `/level PolarBlunk`. In the game, `!level` alone shows your own level. The data can be up to an hour old.
-- `/settings` shows each effective setting and its source, with secrets hidden. `/reconnect` starts a new Minecraft session. Only members with a role from `operator_roles` can use them, and only they see the replies. For operators, `/status` also shows the uptime and the length of the send queue.
-- A member with several roles gets the highest level. Discord's Administrator permission grants nothing in Hybridge.
+Operators are the members with a role from `operator_roles`. Discord's Administrator permission does not count.
 
 ## Before you start
 
@@ -47,7 +45,7 @@ Hypixel enforces its own rank limits on moderation commands. Hybridge keeps no c
 > [!WARNING]
 > If you use a bridge account, Hypixel can ban that account.
 
-To log in, Hybridge shows a Microsoft code and a web address in the container log and in the admin channel, if one is set. Open the address and enter the code.
+To log in, Hybridge shows a Microsoft code and a web address in the container log. If an admin channel is set, Hybridge also shows them there. Open the address and enter the code.
 
 ### Discord bot
 
@@ -125,7 +123,7 @@ Each configuration key comes from an environment variable, from the configuratio
 - Metrics: port 9090 serves Prometheus metrics at `/metrics`. `hybridge_bridge_account_muted` is 1 and `hybridge_bridge_account_in_guild` is 0 while Hypixel refuses messages for that reason. Both are NaN until the first login.
 - Shutdown: on SIGTERM, Hybridge posts the in-game lines that still wait for Discord and the offline notice. Discord messages that are still in the send queue get ❌.
 - Admin channel: connects, disconnects, kick reasons, login errors, stops, and the Microsoft login prompt go to the log and to `discord.admin_channel`. The login prompt never goes to a bridge channel.
-- Reconnects: after a kick, a lost connection, or a failed login, Hybridge waits 5 seconds, then twice as long after each further failure, up to 5 minutes.
+- Reconnects: after a kick, a lost connection, or a failed login, Hybridge waits 5 seconds. Each further failure doubles the wait, up to 5 minutes.
 
 ## Releases
 

@@ -318,25 +318,23 @@ impl Core {
         requester: Requester,
         now: Instant,
     ) -> Vec<Action> {
+        // Only a prefix command from Discord can name no player, as a slash command requires one.
         let player = match (argument, caller) {
             (Some(player), _) | (None, Caller::Game(player)) => player,
-            (None, Caller::Discord(_)) => String::new(),
+            (None, Caller::Discord(_)) => {
+                let text = format!(
+                    "Name a player, for example {}level PolarBlunk.",
+                    self.settings.command_prefix
+                );
+                return self.level_failure(requester, text, now);
+            }
         };
         if !self.settings.lookups {
             let text = "Lookups are not configured on this bridge.";
-            return match requester {
-                Requester::Game(chat) => self.reply_in_game(chat, text.into(), now),
-                Requester::Slash(interaction) => vec![Action::Respond {
-                    interaction,
-                    response: Response::Embed {
-                        embed: commands::failure_embed(commands::LEVEL.title, text),
-                        ephemeral: false,
-                    },
-                }],
-            };
+            return self.level_failure(requester, text.into(), now);
         }
         let mut actions = Vec::new();
-        if let Requester::Slash(interaction) = &requester {
+        if let Requester::Slash(interaction, _) = &requester {
             actions.push(Action::Respond {
                 interaction: interaction.clone(),
                 response: Response::Deferred,
@@ -347,6 +345,23 @@ impl Core {
         actions
     }
 
+    fn level_failure(&mut self, requester: Requester, text: String, now: Instant) -> Vec<Action> {
+        match requester {
+            Requester::Game(chat) => self.reply_in_game(chat, text, now),
+            Requester::Slash(interaction, chat) => {
+                let embed = commands::failure_embed(commands::LEVEL.title, &text);
+                self.answer_in_game(chat, text);
+                vec![Action::Respond {
+                    interaction,
+                    response: Response::Embed {
+                        embed,
+                        ephemeral: false,
+                    },
+                }]
+            }
+        }
+    }
+
     // A slash lookup is always deferred, so its answer edits the first response.
     pub(super) fn lookup_outcomes(&mut self, outcomes: Vec<Outcome>, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
@@ -354,22 +369,27 @@ impl Core {
             match outcome {
                 Outcome::Fetch(fetch) => actions.push(Action::Fetch(fetch)),
                 Outcome::Alert(text) => actions.push(Action::Alert(alert(text, RED))),
-                Outcome::Answer(waiter, answer) => actions.extend(match waiter.requester {
-                    Requester::Game(chat) => {
-                        let text = match &answer {
-                            Ok(level) => level_line(level),
-                            Err(text) => text.clone(),
-                        };
-                        self.reply_in_game(chat, text, now)
-                    }
-                    Requester::Slash(interaction) => vec![Action::EditResponse {
-                        token: interaction.token,
-                        embed: match &answer {
-                            Ok(level) => level_embed(level),
-                            Err(text) => commands::failure_embed(commands::LEVEL.title, text),
-                        },
-                    }],
-                }),
+                Outcome::Answer(waiter, answer) => {
+                    let text = match &answer {
+                        Ok(level) => level_line(level),
+                        Err(text) => text.clone(),
+                    };
+                    actions.extend(match waiter.requester {
+                        Requester::Game(chat) => self.reply_in_game(chat, text, now),
+                        Requester::Slash(interaction, chat) => {
+                            self.answer_in_game(chat, text);
+                            vec![Action::EditResponse {
+                                token: interaction.token,
+                                embed: match &answer {
+                                    Ok(level) => level_embed(level),
+                                    Err(text) => {
+                                        commands::failure_embed(commands::LEVEL.title, text)
+                                    }
+                                },
+                            }]
+                        }
+                    })
+                }
             }
         }
         actions

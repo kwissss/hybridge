@@ -17,7 +17,9 @@ fn level_slash(player: &str, token: &str) -> Event {
         interaction: interaction(token),
         name: "level".into(),
         argument: Some(player.into()),
+        channel: OTHER_CHANNEL,
         user: NonZeroU64::new(user).unwrap(),
+        author: super::user("Alice"),
         roles: Vec::new(),
     })
 }
@@ -118,7 +120,7 @@ fn game_level_replies_in_one_line_and_on_discord() {
         .into_iter()
         .filter(|action| !matches!(action, Action::Fetch(_)))
         .partition(|action| matches!(action, Action::SendInGame(_)));
-    let reply = "PolarBlunk is SkyBlock level 539 on Apple";
+    let reply = "SkyBlock level for PolarBlunk (Apple) is 539.23 | 77 XP to level 540";
     assert_eq!(sent, [gc(reply)]);
     assert_eq!(
         posted,
@@ -461,5 +463,52 @@ fn fetches_in_flight_count_against_the_rate_limit() {
             now,
         )),
         [Action::Fetch(profiles("fedcba9876543210fedcba9876543210"))]
+    );
+}
+
+#[test]
+fn slash_level_in_a_bridge_channel_also_answers_in_game() {
+    let (mut core, now) = ready_core();
+    let mut actions = core.handle(slash_in(GUILD_CHANNEL, "level", Some("PolarBlunk")), now);
+    actions.extend(core.handle(fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now));
+    actions.extend(core.handle(fetched(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now));
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [
+            gc("Alice: /level PolarBlunk"),
+            gc("SkyBlock level for PolarBlunk (Apple) is 539.23 | 77 XP to level 540"),
+        ]
+    );
+
+    let later = now + Duration::from_secs(20);
+    let mut actions = core.handle(
+        slash_in(GUILD_CHANNEL, "level", Some("NoSuchPlayer123")),
+        later,
+    );
+    actions.extend(core.handle(fetched(uuid("nosuchplayer123"), 404, MOJANG_UNKNOWN), later));
+    assert_eq!(
+        sends_over_time(&mut core, actions, later),
+        [
+            gc("Alice: /level NoSuchPlayer123"),
+            gc("No player is named NoSuchPlayer123."),
+        ]
+    );
+}
+
+#[test]
+fn game_level_shows_the_progress_as_hundredths() {
+    // Hand-made: 5 XP into level 539.
+    let body = r#"{"success":true,"profiles":[
+        {"cute_name":"Apple","selected":true,"members":{"02dc5178f7ec425484011a57a7442a2f":
+            {"leveling":{"experience":53905},"profile":{}}}}]}"#;
+    let (mut core, now) = ready_core();
+    let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !level PolarBlunk"), now);
+    actions.extend(core.handle(fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now));
+    actions.extend(core.handle(fetched(profiles(POLARBLUNK), 200, body), now));
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [gc(
+            "SkyBlock level for PolarBlunk (Apple) is 539.05 | 95 XP to level 540"
+        )]
     );
 }

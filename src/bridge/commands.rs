@@ -116,16 +116,40 @@ fn state(up: bool) -> &'static str {
     if up { "connected" } else { "disconnected" }
 }
 
-pub fn status_line(minecraft: bool, discord: bool) -> String {
-    format!("Hypixel {}, Discord {}", state(minecraft), state(discord))
+pub fn status_line(minecraft: bool, discord: bool, uptime: Duration) -> String {
+    format!(
+        "Hypixel {}, Discord {}, up {}",
+        state(minecraft),
+        state(discord),
+        hours_minutes_seconds(uptime)
+    )
 }
 
-pub fn status_embed(minecraft: bool, discord: bool) -> Embed {
+fn hours_minutes_seconds(duration: Duration) -> String {
+    let seconds = duration.as_secs();
+    format!(
+        "{}h {}m {}s",
+        seconds / 3600,
+        seconds / 60 % 60,
+        seconds % 60
+    )
+}
+
+pub fn status_embed(minecraft: bool, discord: bool, uptime: Duration, queued: usize) -> Embed {
+    let mut description = format!(
+        "Hypixel: {}\nDiscord: {}\nUptime: {}",
+        state(minecraft),
+        state(discord),
+        hours_minutes_seconds(uptime)
+    );
+    if queued > 0 {
+        description.push_str(&format!("\nSend queue: {queued}"));
+    }
     Embed {
         author: Some(STATUS.title.into()),
         icon_url: None,
         color: if minecraft && discord { GREEN } else { RED },
-        description: format!("Hypixel: {}\nDiscord: {}", state(minecraft), state(discord)),
+        description,
         fields: Vec::new(),
     }
 }
@@ -171,22 +195,6 @@ pub fn online_embed(list: &OnlineList) -> Embed {
         icon_url: None,
         color: GREEN,
         description: groups.join("\n"),
-        fields: Vec::new(),
-    }
-}
-
-pub fn operator_status_embed(uptime: Duration, queued: usize) -> Embed {
-    let seconds = uptime.as_secs();
-    Embed {
-        author: Some("Operator details".into()),
-        icon_url: None,
-        color: GREEN,
-        description: format!(
-            "Uptime: {}h {}m {}s\nSend queue: {queued}",
-            seconds / 3600,
-            seconds / 60 % 60,
-            seconds % 60
-        ),
         fields: Vec::new(),
     }
 }
@@ -260,13 +268,16 @@ impl SkyBlockLevel {
     }
 }
 
-// "<name>: <text>" would read as a Discord message to mods that parse bridge lines.
+// A colon would make mods that parse bridge lines read the line as a Discord message.
 pub fn level_line(level: &SkyBlockLevel) -> String {
+    let progress = level.experience % XP_PER_LEVEL;
     format!(
-        "{} is SkyBlock level {} on {}",
+        "SkyBlock level for {} ({}) is {}.{progress:02} | {} XP to level {}",
         level.player,
+        level.profile,
         level.level(),
-        level.profile
+        XP_PER_LEVEL - progress,
+        level.level() + 1
     )
 }
 

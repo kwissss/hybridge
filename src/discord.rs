@@ -75,9 +75,11 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                 if interaction.kind == InteractionType::ApplicationCommand =>
             {
                 let interaction = interaction.0;
-                let (Some(InteractionData::ApplicationCommand(data)), Some(user)) =
-                    (&interaction.data, interaction.author_id())
-                else {
+                let (Some(InteractionData::ApplicationCommand(data)), Some(user), Some(channel)) = (
+                    &interaction.data,
+                    interaction.author(),
+                    interaction.channel.as_ref(),
+                ) else {
                     continue;
                 };
                 Event::SlashCommand(SlashCommand {
@@ -90,7 +92,9 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                         CommandOptionValue::String(value) => Some(value.clone()),
                         _ => None,
                     }),
-                    user: user.into_nonzero(),
+                    channel: channel.id.into_nonzero(),
+                    user: user.id.into_nonzero(),
+                    author: discord_user(user, interaction.member.as_ref(), false),
                     roles: interaction
                         .member
                         .as_ref()
@@ -238,6 +242,7 @@ fn discord_message(
     DiscordMessage {
         id: message.id.into_nonzero(),
         channel: message.channel_id.into_nonzero(),
+        user: message.author.id.into_nonzero(),
         author: discord_user(
             &message.author,
             message.member.as_ref(),
@@ -337,23 +342,6 @@ impl Poster {
             .interaction(application_id)
             .update_response(token)
             .embeds(Some(&embeds))
-            .await;
-        if let Err(err) = result {
-            warn!(error = %err, "cannot answer a slash command");
-        }
-    }
-
-    pub async fn follow_up(&self, token: &str, embed: Embed) {
-        let Some(application_id) = self.application_id().await else {
-            return;
-        };
-        let embeds = [discord_embed(&embed)];
-        let result = self
-            .client
-            .interaction(application_id)
-            .create_followup(token)
-            .embeds(&embeds)
-            .flags(MessageFlags::EPHEMERAL)
             .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot answer a slash command");
