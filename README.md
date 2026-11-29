@@ -12,7 +12,7 @@ Hybridge is in early development. More SkyBlock lookups and moderation commands 
 
 - Guild chat and officer chat go both ways, each with its own bridge channel on Discord.
 - Long Discord messages split into parts that the [Pridge](https://modrinth.com/mod/pridge) mod joins again.
-- Joins, leaves, promotions, and other guild activity show in the guild bridge channel.
+- Joins, leaves, promotions, guild level-ups, and other guild activity show in the guild bridge channel.
 
 Commands work as slash commands on Discord, and with the prefix in the game and in the bridge channels, for example `!online`. A slash command in a bridge channel also shows in the game.
 

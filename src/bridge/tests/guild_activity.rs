@@ -56,6 +56,31 @@ fn guild_activity_becomes_compact_embeds() {
             "[MVP++] Boss has unmuted the guild chat!",
             activity("[MVP++] Boss has unmuted the guild chat!", "Boss", GREEN),
         ),
+        // From research of Hypixel's guild news lines, not captured.
+        (
+            "-----------------------------------------------------\n                  The Guild has reached Level 12!\n-----------------------------------------------------",
+            guild_news("The Guild has reached Level 12!"),
+        ),
+        (
+            "GUILD QUEST TIER 2 COMPLETED!",
+            guild_news("GUILD QUEST TIER 2 COMPLETED!"),
+        ),
+        (
+            "Guild > [MVP++] Boss gifted the MVP+ rank to Steve!",
+            activity(
+                "[MVP++] Boss gifted the MVP+ rank to Steve!",
+                "Steve",
+                GREEN,
+            ),
+        ),
+        (
+            "[MVP++] Boss gifted 30 Days of MVP++ to Steve!",
+            activity(
+                "[MVP++] Boss gifted 30 Days of MVP++ to Steve!",
+                "Steve",
+                GREEN,
+            ),
+        ),
     ];
     for (text, expected) in cases {
         let mut core = Core::new(settings());
@@ -106,4 +131,11 @@ fn guild_activity_comes_after_waiting_lines() {
             embeds_to(GUILD_CHANNEL, vec![activity("Steve left.", "Steve", RED)]),
         ]
     );
+}
+
+fn guild_news(text: &str) -> Embed {
+    Embed {
+        icon_url: None,
+        ..activity(text, "", GREEN)
+    }
 }

@@ -63,7 +63,8 @@ pub enum ChatLine {
     Rejected(Rejection),
     GuildActivity {
         text: String,
-        player: String,
+        // None for news about the whole guild, such as a level-up.
+        player: Option<String>,
         good: bool,
     },
     List(ListLine),
@@ -123,10 +124,13 @@ fn parse_activity(line: &str) -> Option<ChatLine> {
     let event = |text: &str, player: &str, good| {
         Some(ChatLine::GuildActivity {
             text: text.into(),
-            player: player.into(),
+            player: Some(player.into()),
             good,
         })
     };
+    if let Some(news) = guild_news(line) {
+        return Some(news);
+    }
     if let Some(rest) = line.strip_prefix("Guild > ") {
         if let Some(player) = rest.strip_suffix(" joined.") {
             return event(rest, player, true);
@@ -140,6 +144,30 @@ fn parse_activity(line: &str) -> Option<ChatLine> {
     };
     let player = skip_bracketed(named).split(' ').next()?;
     event(line, player, *good)
+}
+
+// Hypixel frames guild news with dashed lines, sometimes in the same chat packet.
+fn guild_news(line: &str) -> Option<ChatLine> {
+    let news = |text: &str, player: Option<&str>| {
+        Some(ChatLine::GuildActivity {
+            text: text.into(),
+            player: player.map(String::from),
+            good: true,
+        })
+    };
+    for part in line.lines().map(str::trim) {
+        if part.starts_with("The Guild has reached Level ")
+            || (part.starts_with("GUILD QUEST TIER ") && part.ends_with(" COMPLETED!"))
+        {
+            return news(part, None);
+        }
+        let text = part.strip_prefix("Guild > ").unwrap_or(part);
+        if text.contains(" gifted ") && (text.contains(" rank to ") || text.contains(" Days of ")) {
+            let giftee = text.rsplit(" to ").next()?.trim_end_matches(['!', ' ']);
+            return news(text, Some(giftee));
+        }
+    }
+    None
 }
 
 pub fn parse(line: &str) -> Option<ChatLine> {

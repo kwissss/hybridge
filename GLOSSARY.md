@@ -37,7 +37,7 @@ A Discord channel that is paired with exactly one in-game chat: one for guild ch
 _Avoid_: Relay channel, mirror channel
 
 **Guild activity**:
-A change in the guild that Hypixel announces in chat, such as a member who joins, leaves, logs in, logs out, is kicked, promoted, demoted, or muted.
+A change in the guild that Hypixel announces in chat, such as a member who joins, leaves, logs in, logs out, is kicked, promoted, demoted, muted, or gifted a rank, or a guild level-up or completed guild quest tier.
 _Avoid_: Guild event (events are SkyBlock events, such as the Spooky Festival), guild log, notification
 
 **Officer**:

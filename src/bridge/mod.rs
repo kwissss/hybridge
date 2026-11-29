@@ -602,7 +602,7 @@ impl Core {
                 };
                 self.post_now(
                     channel,
-                    activity_embed(&text, &player, if good { GREEN } else { RED }),
+                    activity_embed(&text, player.as_deref(), if good { GREEN } else { RED }),
                 )
             }
             Some(ChatLine::List(list_line)) => self.collect_online(list_line, now),
