@@ -14,7 +14,7 @@ Hybridge is in early development. More SkyBlock lookups and moderation commands 
 - Long Discord messages split into parts that the [Pridge](https://modrinth.com/mod/pridge) mod joins again.
 - Joins, leaves, promotions, guild level-ups, and other guild activity show in the guild bridge channel.
 
-Commands work as slash commands on Discord, and with the prefix in the game and in the bridge channels, for example `!online`. A slash command in a bridge channel also shows in the game.
+Commands work as slash commands on Discord, and with the prefix in the game and in the bridge channels, for example `!online`. Commands that show Hypixel's guild output, such as `/quest`, work as slash commands only. A slash command in a bridge channel also shows in the game.
 
 | Command | What it does |
 | --- | --- |
@@ -28,6 +28,10 @@ Commands work as slash commands on Discord, and with the prefix in the game and 
 | `/setrank <player> <rank>` | gives a guild member a guild rank, for officers |
 | `/accept <player>` | accepts a player's request to join the guild, for officers |
 | `/join <guild>`, `/leave` | makes the bridge account ask to join a guild, or leave its guild after you type the guild name, for operators |
+| `/guildinfo`, `/quest`, `/top`, `/member <player>` | shows the guild's info, the guild quest, today's top members, or a member's details |
+| `/history`, `/log` | shows the guild events of the last 24 hours or the guild's audit log, for officers |
+| `/motd preview`, `list`, `add`, `set`, `clear` | shows or changes the guild's MOTD, for officers |
+| `/slow` | turns slow chat on or off, for officers |
 
 Officers are the members with a role from `officer_roles`, and operators the members with a role from `operator_roles`. Discord's Administrator permission does not count.
 

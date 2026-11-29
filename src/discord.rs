@@ -32,7 +32,7 @@ use crate::bridge::{
     Attachment, Button, ButtonPress, DiscordMessage, DiscordUser, Embed, Event, Interaction,
     MentionNames, ModalSubmit, PostedEmbed, Reply, Response, Side, SlashCommand,
 };
-use crate::slash_commands::{arguments, register_commands};
+use crate::slash_commands::{read, register_commands};
 
 pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
     let intents = Intents::GUILDS | Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
@@ -83,13 +83,14 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                 ) else {
                     continue;
                 };
+                let (name, arguments) = read(&data.name, &data.options);
                 Event::SlashCommand(SlashCommand {
                     interaction: Interaction {
                         id: interaction.id.into_nonzero(),
                         token: interaction.token.clone(),
                     },
-                    name: data.name.clone(),
-                    arguments: arguments(&data.name, &data.options),
+                    name,
+                    arguments,
                     channel: channel.id.into_nonzero(),
                     user: user.id.into_nonzero(),
                     author: discord_user(user, interaction.member.as_ref(), false),

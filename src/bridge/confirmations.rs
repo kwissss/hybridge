@@ -108,7 +108,11 @@ impl Core {
             actions.push(audit(&request, offline, RED));
             return actions;
         }
-        let embed = result_embed(title, &format!("Kicking {}…", request.player), YELLOW);
+        let doing = match request.definition.command {
+            Command::MotdClear => "Clearing the MOTD…".to_string(),
+            _ => format!("Kicking {}…", request.player),
+        };
+        let embed = result_embed(title, &doing, YELLOW);
         request.reply_token = interaction.token.clone();
         self.queue_moderation(request);
         update(embed)

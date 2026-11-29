@@ -6,6 +6,7 @@ mod in_game;
 mod links;
 mod lookups;
 mod moderation;
+mod queries;
 mod replies;
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -13,7 +14,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use chat_line::{Chat, ChatLine, ListLine, Rejection};
-pub use commands::DEFINITIONS as COMMANDS;
+pub use commands::{Argument, DEFINITIONS as COMMANDS, Definition};
 use commands::{Command, Level, OnlineList};
 pub use embeds::Embed;
 use embeds::{
@@ -23,6 +24,7 @@ use embeds::{
 use lookups::Lookups;
 pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit};
 use moderation::Moderation;
+use queries::Queries;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Side {
@@ -336,6 +338,7 @@ pub struct Core {
     next_speak_check: Option<Instant>,
     lookups: Lookups,
     moderation: Moderation,
+    queries: Queries,
 }
 
 impl Core {
@@ -362,6 +365,7 @@ impl Core {
             next_speak_check: None,
             lookups: Lookups::default(),
             moderation: Moderation::default(),
+            queries: Queries::default(),
         }
     }
 
@@ -386,6 +390,7 @@ impl Core {
             }
         }
         actions.extend(self.moderation_timeouts(now));
+        actions.extend(self.query_timeouts(now));
         let outcomes = self.lookups.tick(now);
         actions.extend(self.lookup_outcomes(outcomes, now));
         let (due, open): (Vec<Batch>, _) = std::mem::take(&mut self.batches)
@@ -422,6 +427,9 @@ impl Core {
     fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
         match event {
             Event::ChatLine(ChatText { text: line, colors }) => {
+                if let Some(actions) = self.query_line(&line) {
+                    return actions;
+                }
                 let (mut actions, officer) = self.moderation_reply(&line);
                 actions.extend(self.chat_line(line, &colors, officer, now));
                 actions
@@ -454,7 +462,7 @@ impl Core {
                 if level < definition.level {
                     let text = format!("Only {} can use /{name}.", definition.level.members());
                     let mut actions = refusal("Not allowed", text.clone());
-                    if definition.guild_command {
+                    if definition.kind == commands::Kind::GuildCommand {
                         actions.push(Action::Audit(commands::audit_embed(
                             definition.title,
                             user,
@@ -465,7 +473,7 @@ impl Core {
                     }
                     return actions;
                 }
-                if definition.guild_command {
+                if definition.kind == commands::Kind::GuildCommand {
                     return self.start_moderation(
                         definition,
                         arguments,
@@ -477,9 +485,11 @@ impl Core {
                 }
                 let argument = arguments.into_iter().next();
                 let caller = Caller::Discord(user);
-                let chat = self
-                    .chat_of(channel)
-                    .filter(|_| definition.level == Level::Everyone && self.can_speak());
+                let chat = self.chat_of(channel).filter(|_| {
+                    definition.level == Level::Everyone
+                        && definition.kind == commands::Kind::Member
+                        && self.can_speak()
+                });
                 if let Some(chat) = chat
                     && !self.cooling_down(&caller, definition, now)
                 {
@@ -723,7 +733,7 @@ impl Core {
 
     fn run_command(
         &mut self,
-        definition: &commands::Definition,
+        definition: &'static commands::Definition,
         argument: Option<String>,
         caller: Caller,
         requester: Requester,
@@ -814,7 +824,25 @@ impl Core {
             | Command::SetRank
             | Command::Accept
             | Command::Leave
-            | Command::Join => vec![],
+            | Command::Join
+            | Command::MotdAdd
+            | Command::MotdSet
+            | Command::MotdClear
+            | Command::Slow => vec![],
+            Command::GuildInfo
+            | Command::Quest
+            | Command::Top
+            | Command::Member
+            | Command::History
+            | Command::Log
+            | Command::MotdPreview
+            | Command::MotdList => match requester {
+                Requester::Slash(interaction, _) => {
+                    self.start_query(definition, argument, interaction)
+                }
+                // Queries are slash commands only, because their output spans many lines.
+                Requester::Game(_) => vec![],
+            },
             Command::Online if !self.minecraft_up => self.fail_online(
                 requester,
                 "The bridge is not connected to Hypixel.",
@@ -982,8 +1010,9 @@ impl Core {
         let mut words = text
             .strip_prefix(self.settings.command_prefix.as_str())?
             .split(' ');
-        let definition = commands::find(words.next()?)
-            .filter(|definition| definition.level == Level::Everyone)?;
+        let definition = commands::find(words.next()?).filter(|definition| {
+            definition.level == Level::Everyone && definition.kind == commands::Kind::Member
+        })?;
         let argument = words.find(|word| !word.is_empty()).map(String::from);
         Some((definition, argument))
     }
@@ -1033,6 +1062,7 @@ impl Core {
         self.in_flight = out.origin;
         self.online_line_in_flight = out.text == ONLINE_LINE;
         self.moderation_sent(&out.text, now);
+        self.query_sent(&out.text, now);
         if out.text == ONLINE_QUERY
             && let Some(request) = &mut self.online_request
         {

@@ -2,11 +2,13 @@ mod commands;
 mod connection;
 mod delivery;
 mod guild_activity;
+mod guild_settings;
 mod join_requests;
 mod links;
 mod lookups;
 mod membership;
 mod moderation;
+mod queries;
 mod to_discord;
 mod to_game;
 

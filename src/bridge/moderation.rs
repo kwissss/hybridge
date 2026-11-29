@@ -76,6 +76,24 @@ impl Core {
                 return refuse("That is not a valid guild name.");
             }
             Command::Join => format!("g join {player}"),
+            // MOTD text shows in the game, so it passes the blocked words.
+            Command::MotdAdd => {
+                let (text, _) = in_game::censor(&player, &self.settings.blocked_words);
+                format!("g motd add {text}")
+            }
+            // The line number comes before the text, so a space in it would shift the text.
+            Command::MotdSet
+                if !(1..=2).contains(&player.len())
+                    || !player.bytes().all(|b| b.is_ascii_digit()) =>
+            {
+                return refuse("Write the line as a number, as /motd list shows it.");
+            }
+            Command::MotdSet => {
+                let (text, _) = in_game::censor(&second_argument, &self.settings.blocked_words);
+                format!("g motd set {player} {text}")
+            }
+            Command::MotdClear => "g motd clear".into(),
+            Command::Slow => "g slow".into(),
             // The player and the duration go into a guild command, so a space would add arguments.
             _ if !commands::valid_player_name(&player) => {
                 return refuse("That is not a valid player name.");
@@ -109,9 +127,13 @@ impl Core {
             line,
             deadline: None,
         };
-        if matches!(definition.command, Command::Kick | Command::Leave) {
+        if matches!(
+            definition.command,
+            Command::Kick | Command::Leave | Command::MotdClear
+        ) {
             let question = match definition.command {
                 Command::Kick => format!("Kick {}? Reason: {second_argument}", request.player),
+                Command::MotdClear => "Clear the MOTD? All its lines go away.".into(),
                 _ => format!(
                     "Leave **{}**? Nothing is relayed until the bridge account joins a guild again.",
                     request.player

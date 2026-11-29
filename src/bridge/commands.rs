@@ -20,6 +20,30 @@ pub enum Command {
     Accept,
     Leave,
     Join,
+    GuildInfo,
+    Quest,
+    Top,
+    Member,
+    History,
+    Log,
+    MotdPreview,
+    MotdList,
+    MotdAdd,
+    MotdSet,
+    MotdClear,
+    Slow,
+}
+
+// How a command runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    // The core answers from what it knows.
+    Member,
+    // The bridge account runs a guild command, and the reply goes into an audit entry.
+    GuildCommand,
+    // The bridge account runs a guild command that only shows something, and the member sees
+    // Hypixel's output.
+    Query,
 }
 
 // Higher levels can use everything that lower levels can.
@@ -49,8 +73,7 @@ pub struct Definition {
     pub cooldown: Duration,
     // A slash command requires all its arguments.
     pub arguments: &'static [Argument],
-    // The bridge account carries it out as a guild command, with an audit entry.
-    pub guild_command: bool,
+    pub kind: Kind,
 }
 
 pub struct Argument {
@@ -81,7 +104,7 @@ pub const LEVEL: Definition = Definition {
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
     arguments: &[PLAYER],
-    guild_command: false,
+    kind: Kind::Member,
 };
 
 pub const ONLINE: Definition = Definition {
@@ -92,7 +115,7 @@ pub const ONLINE: Definition = Definition {
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
     arguments: &[],
-    guild_command: false,
+    kind: Kind::Member,
 };
 
 pub const STATUS: Definition = Definition {
@@ -103,7 +126,7 @@ pub const STATUS: Definition = Definition {
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
     arguments: &[],
-    guild_command: false,
+    kind: Kind::Member,
 };
 
 pub const SETTINGS: Definition = Definition {
@@ -114,7 +137,7 @@ pub const SETTINGS: Definition = Definition {
     level: Level::Operator,
     cooldown: Duration::from_secs(10),
     arguments: &[],
-    guild_command: false,
+    kind: Kind::Member,
 };
 
 pub const RECONNECT: Definition = Definition {
@@ -125,7 +148,7 @@ pub const RECONNECT: Definition = Definition {
     level: Level::Operator,
     cooldown: Duration::from_secs(10),
     arguments: &[],
-    guild_command: false,
+    kind: Kind::Member,
 };
 
 const fn moderation(
@@ -143,7 +166,7 @@ const fn moderation(
         level: Level::Officer,
         cooldown: Duration::ZERO,
         arguments,
-        guild_command: true,
+        kind: Kind::GuildCommand,
     }
 }
 
@@ -258,9 +281,166 @@ pub const JOIN: Definition = Definition {
     )
 };
 
-pub const DEFINITIONS: [Definition; 15] = [
-    LEVEL, ONLINE, STATUS, SETTINGS, RECONNECT, MUTE, UNMUTE, INVITE, KICK, PROMOTE, DEMOTE,
-    SETRANK, ACCEPT, LEAVE, JOIN,
+const fn query(
+    name: &'static str,
+    title: &'static str,
+    description: &'static str,
+    command: Command,
+    level: Level,
+) -> Definition {
+    Definition {
+        name,
+        title,
+        description,
+        command,
+        level,
+        cooldown: Duration::from_secs(10),
+        arguments: &[],
+        kind: Kind::Query,
+    }
+}
+
+pub const GUILD_INFO: Definition = query(
+    "guildinfo",
+    "Guild Info",
+    "Show the guild's level, experience, and members",
+    Command::GuildInfo,
+    Level::Everyone,
+);
+
+pub const QUEST: Definition = query(
+    "quest",
+    "Guild Quest",
+    "Show the progress of this week's guild quest",
+    Command::Quest,
+    Level::Everyone,
+);
+
+pub const TOP: Definition = query(
+    "top",
+    "Top Members",
+    "List the members with the most guild experience today",
+    Command::Top,
+    Level::Everyone,
+);
+
+pub const MEMBER: Definition = Definition {
+    arguments: &[PLAYER],
+    ..query(
+        "member",
+        "Guild Member",
+        "Show a guild member's rank, join date, and guild experience",
+        Command::Member,
+        Level::Everyone,
+    )
+};
+
+pub const HISTORY: Definition = query(
+    "history",
+    "Guild History",
+    "Show the guild events of the last 24 hours",
+    Command::History,
+    Level::Officer,
+);
+
+pub const LOG: Definition = query(
+    "log",
+    "Guild Log",
+    "Show the guild's audit log",
+    Command::Log,
+    Level::Officer,
+);
+
+// A name with a space is a subcommand on Discord.
+pub const MOTD_PREVIEW: Definition = query(
+    "motd preview",
+    "MOTD",
+    "Show the MOTD as players see it",
+    Command::MotdPreview,
+    Level::Officer,
+);
+
+pub const MOTD_LIST: Definition = query(
+    "motd list",
+    "MOTD",
+    "List the lines of the MOTD",
+    Command::MotdList,
+    Level::Officer,
+);
+
+const MOTD_TEXT: Argument = Argument {
+    name: "text",
+    description: "The text of the line",
+    max_length: 100,
+};
+
+pub const MOTD_ADD: Definition = moderation(
+    "motd add",
+    "MOTD",
+    "Add a line to the MOTD",
+    Command::MotdAdd,
+    &[MOTD_TEXT],
+);
+
+pub const MOTD_SET: Definition = moderation(
+    "motd set",
+    "MOTD",
+    "Replace a line of the MOTD",
+    Command::MotdSet,
+    &[
+        Argument {
+            name: "line",
+            description: "The number of the line, as /motd list shows it",
+            max_length: 2,
+        },
+        MOTD_TEXT,
+    ],
+);
+
+pub const MOTD_CLEAR: Definition = moderation(
+    "motd clear",
+    "MOTD",
+    "Clear the MOTD",
+    Command::MotdClear,
+    &[],
+);
+
+pub const SLOW: Definition = moderation(
+    "slow",
+    "Slow Chat",
+    "Turn slow chat on or off, so members wait 10 seconds between messages",
+    Command::Slow,
+    &[],
+);
+
+pub const DEFINITIONS: [Definition; 27] = [
+    LEVEL,
+    ONLINE,
+    STATUS,
+    SETTINGS,
+    RECONNECT,
+    MUTE,
+    UNMUTE,
+    INVITE,
+    KICK,
+    PROMOTE,
+    DEMOTE,
+    SETRANK,
+    ACCEPT,
+    LEAVE,
+    JOIN,
+    GUILD_INFO,
+    QUEST,
+    TOP,
+    MEMBER,
+    HISTORY,
+    LOG,
+    MOTD_PREVIEW,
+    MOTD_LIST,
+    MOTD_ADD,
+    MOTD_SET,
+    MOTD_CLEAR,
+    SLOW,
 ];
 
 pub fn cooldown(command: Command) -> Duration {

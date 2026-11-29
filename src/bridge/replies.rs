@@ -36,6 +36,14 @@ const COMMAND_REJECTIONS: [&str; 31] = [
     "I couldn't find a rank by the name of",
 ];
 
+// A line that rejects any send, such as one sent too fast, also rejects a guild command.
+pub(super) fn rejects(line: &str) -> bool {
+    COMMAND_REJECTIONS
+        .iter()
+        .any(|rejection| line.contains(rejection))
+        || matches!(chat_line::parse(line), Some(ChatLine::Rejected(_)))
+}
+
 // The reply among the parts of a chat line, and whether the command succeeded.
 pub(super) fn answer(
     command: Command,
@@ -52,12 +60,7 @@ pub(super) fn answer(
         if succeeded(command, player, part, bridge_account) {
             return Some((part.to_string(), true));
         }
-        // A line that rejects any send, such as one sent too fast, also rejects the command.
-        if COMMAND_REJECTIONS
-            .iter()
-            .any(|rejection| part.contains(rejection))
-            || matches!(chat_line::parse(part), Some(ChatLine::Rejected(_)))
-        {
+        if rejects(part) {
             return Some((part.to_string(), false));
         }
     }
