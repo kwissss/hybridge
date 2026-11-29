@@ -31,8 +31,11 @@ pub struct Queries {
     requests: VecDeque<QueryRequest>,
 }
 
-fn dashes(line: &str) -> bool {
-    line.len() >= 20 && line.chars().all(|c| c == '-')
+// A frame line is dashes, or dashes around a title, as in "-----  Guild: MOTD  -----".
+fn frame(line: &str) -> Option<&str> {
+    let line = line.trim();
+    line.starts_with("----------")
+        .then(|| line.trim_matches(|c| c == '-' || c == ' '))
 }
 
 impl Core {
@@ -110,19 +113,25 @@ impl Core {
         let request = self.queries.requests.front_mut()?;
         request.deadline?;
         let parts: Vec<&str> = line.lines().map(str::trim_end).collect();
-        let packet = parts.len() > 1 && dashes(parts[0].trim());
-        if packet {
-            let output = parts[1..]
-                .iter()
-                .take_while(|part| !dashes(part.trim()))
-                .map(|part| part.to_string())
+        if parts.len() > 1
+            && let Some(title) = frame(parts[0])
+        {
+            let output = std::iter::once(title)
+                .chain(
+                    parts[1..]
+                        .iter()
+                        .copied()
+                        .take_while(|part| frame(part).is_none()),
+                )
+                .map(String::from)
                 .collect();
             return Some(self.finish_query(output));
         }
         let trimmed = line.trim();
-        if dashes(trimmed) {
+        if let Some(title) = frame(trimmed) {
             if !request.open {
                 request.open = true;
+                request.output.push(title.to_string());
                 return Some(vec![]);
             }
             let output = std::mem::take(&mut request.output);

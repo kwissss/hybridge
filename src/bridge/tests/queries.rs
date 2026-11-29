@@ -155,3 +155,25 @@ fn queries_run_only_as_slash_commands() {
         }]
     );
 }
+
+#[test]
+fn a_framed_title_starts_the_output() {
+    let (mut core, now) = ready_core();
+    core.handle(slash_with_roles("motd list", 7, "t1", &[OFFICER_ROLE]), now);
+    // Captured from Hypixel's /g motd list.
+    let mut actions = Vec::new();
+    for text in [
+        "----------  Guild: Message Of The Day (Preview)  ----------",
+        "| 1. Hello from Discord",
+        "-----------------------------------------------------",
+    ] {
+        actions.extend(core.handle(line(text), now));
+    }
+    assert_eq!(
+        actions,
+        [shown(
+            "MOTD",
+            "```\nGuild: Message Of The Day (Preview)\n| 1. Hello from Discord\n```"
+        )]
+    );
+}

@@ -147,6 +147,16 @@ fn parse_activity(line: &str) -> Option<ChatLine> {
         if let Some(player) = rest.strip_suffix(" joined.") {
             return event(rest, player, true);
         }
+        // Slow chat, which /guild slow turns on and off.
+        let throttle = [
+            (" enabled the chat throttle!", false),
+            (" disabled the chat throttle!", true),
+        ]
+        .into_iter()
+        .find_map(|(marker, good)| Some((rest.split_once(marker)?.0, good)));
+        if let Some((named, good)) = throttle {
+            return event(rest, skip_bracketed(named).trim(), good);
+        }
         return event(rest, rest.strip_suffix(" left.")?, false);
     }
     let (marker, good, subject) = ACTIVITY.iter().find(|(marker, ..)| line.contains(marker))?;

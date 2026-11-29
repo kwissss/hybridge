@@ -2,7 +2,7 @@ use super::chat_line::{self, ChatLine};
 use super::commands::Command;
 
 // Hypixel's rejections of a guild command. A line that holds a colon is chat.
-const COMMAND_REJECTIONS: [&str; 31] = [
+const COMMAND_REJECTIONS: [&str; 32] = [
     "You must be the Guild Master to use that command",
     "You do not have permission to use this command!",
     "Your guild rank does not have permission to use this!",
@@ -33,6 +33,7 @@ const COMMAND_REJECTIONS: [&str; 31] = [
     "Invalid usage!",
     "is not muted!",
     "They already have that rank!",
+    "There is no line #",
     "I couldn't find a rank by the name of",
 ];
 
@@ -58,7 +59,9 @@ pub(super) fn answer(
         .filter(|part| !part.is_empty() && !part.contains(':'));
     for part in parts {
         if succeeded(command, player, part, bridge_account) {
-            return Some((part.to_string(), true));
+            // A reply in guild chat, such as slow chat's, keeps only its text.
+            let text = part.strip_prefix("Guild > ").unwrap_or(part);
+            return Some((text.to_string(), true));
         }
         if rejects(part) {
             return Some((part.to_string(), false));
@@ -77,6 +80,13 @@ fn succeeded(command: Command, player: &str, line: &str, bridge_account: Option<
         }
         Command::Unmute if by_bridge && everyone => {
             return line.contains(" has unmuted the guild chat!");
+        }
+        // These name no player, so the marker alone answers.
+        Command::MotdAdd | Command::MotdSet => return line.starts_with("Set line #"),
+        Command::MotdClear => return line == "Cleared Guild MOTD",
+        Command::Slow if by_bridge => {
+            return line.contains(" enabled the chat throttle!")
+                || line.contains(" disabled the chat throttle!");
         }
         Command::Mute if by_bridge => &[" has muted "],
         Command::Unmute if by_bridge => &[" has unmuted "],

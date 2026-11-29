@@ -64,3 +64,88 @@ fn clearing_the_motd_asks_first() {
         ]
     );
 }
+
+#[test]
+fn hypixels_motd_and_slow_chat_replies_come_back() {
+    let dashes = "-----------------------------------------------------";
+    // Captured from Hypixel.
+    let cases = [
+        (
+            "motd add",
+            vec!["Hello from Discord"],
+            "Set line #1 to 'Hello from Discord'!",
+            GREEN,
+        ),
+        (
+            "motd set",
+            vec!["2", "Hello again"],
+            "There is no line #2! Try /guild motd add",
+            RED,
+        ),
+        ("motd clear", vec![], "Cleared Guild MOTD", GREEN),
+    ];
+    for (command, arguments, reply, color) in cases {
+        let (mut core, now) = ready_core();
+        core.handle(officer_slash(command, &arguments, "t1"), now);
+        let token = if command == "motd clear" {
+            core.handle(press("confirm:600", "b1"), now);
+            "b1"
+        } else {
+            "t1"
+        };
+        assert_eq!(core.handle(line(dashes), now), [], "{command}");
+        assert_eq!(
+            core.handle(line(reply), now)[0],
+            Action::EditResponse {
+                token: token.into(),
+                embed: answer("MOTD", reply, color),
+            },
+            "{command}"
+        );
+    }
+}
+
+#[test]
+fn slow_chat_answers_and_names_the_officer_in_the_notice() {
+    // Captured from Hypixel.
+    let cases = [
+        (
+            "Guild > [VIP+] KRISTIAAAAAAAAAN enabled the chat throttle! You can only send messages every 10 seconds",
+            "Alice (Discord) enabled the chat throttle! You can only send messages every 10 seconds",
+            RED,
+        ),
+        (
+            "Guild > [VIP+] KRISTIAAAAAAAAAN disabled the chat throttle!",
+            "Alice (Discord) disabled the chat throttle!",
+            GREEN,
+        ),
+    ];
+    for (reply, notice, color) in cases {
+        let (mut core, now) = ready_core();
+        core.handle(officer_slash("slow", &[], "t1"), now);
+        let actions = core.handle(line(reply), now);
+        assert_eq!(
+            actions[0],
+            Action::EditResponse {
+                token: "t1".into(),
+                embed: answer(
+                    "Slow Chat",
+                    reply.strip_prefix("Guild > ").unwrap_or(reply),
+                    GREEN
+                ),
+            },
+            "{reply}"
+        );
+        assert_eq!(
+            actions.last(),
+            Some(&embeds_to(
+                GUILD_CHANNEL,
+                vec![Embed {
+                    icon_url: None,
+                    ..activity(notice, "", color)
+                }]
+            )),
+            "{reply}"
+        );
+    }
+}
