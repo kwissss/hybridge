@@ -5,6 +5,7 @@ mod in_game;
 mod links;
 mod lookups;
 mod moderation;
+mod replies;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
