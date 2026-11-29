@@ -1,0 +1,18 @@
+# Code standards
+
+## Core and adapters
+
+- The bridge core in `src/bridge/` is pure. It takes an event and the current time, and it returns actions. It does no I/O, reads no clock, and uses no randomness. When it needs variety, it takes it from the event, as the censor reaction takes it from the message ID.
+- The adapters in `src/discord.rs` and `src/minecraft.rs`, and the effects in `src/main.rs`, only translate between the core and the outside. A decision about what members see, such as which messages relay, how a line looks, or which color an embed gets, belongs in the core.
+- Each module in `src/bridge/` has one responsibility, for example `chat_line.rs` parses lines and `embeds.rs` builds embeds. A new responsibility gets a new module.
+- A change that contradicts an ADR in `docs/adr/` names the ADR and says why.
+
+## Names
+
+- Code uses the terms of `GLOSSARY.md`. A term under _Avoid_ names no code. For example, "command" names only a command that members run, so an outgoing in-game line is not a command in the code.
+- A new domain term goes into `GLOSSARY.md` in the same change.
+
+## Comments
+
+- A comment states a constraint that the code cannot show. Examples are a limit of Hypixel or Discord, a contract with a client mod, or the reason for an order.
+- A comment that only repeats what the code does is removed. A comment about earlier behavior belongs in the commit message.

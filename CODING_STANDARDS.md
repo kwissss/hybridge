@@ -1,0 +1,23 @@
+# Coding standards
+
+This file is an index. The rules live in `docs/standards/`, and checks enforce more rules.
+
+- When you write or review Rust code, read `docs/standards/code.md`. It covers the core and the adapters, names, and comments.
+- When you write or review a test, read `docs/standards/tests.md`.
+
+## Rules and their checks
+
+Each repeated mistake gets a rule and, where it can, a check that fails on it. When a rule marked "judgment" breaks a second time, the same change adds a check for it. A row goes away once its mistake cannot happen.
+
+| Rule | Check |
+| --- | --- |
+| rustfmt formats the code | `mise run fmt`, the `hk` pre-commit hook, CI |
+| clippy has no warnings | `mise run clippy`, the `hk` pre-commit hook, CI |
+| All tests pass | `mise run test`, CI |
+| Dependencies pass the license and advisory rules | `mise run deny`, CI |
+| Workflows pass actionlint and zizmor | `mise run actionlint`, `mise run zizmor`, the `hk` pre-commit hook, CI |
+| The image starts as another user with a read-only root filesystem | `mise run image-test`, CI |
+| The core does no I/O and reads no clock | judgment |
+| Code uses the terms of `GLOSSARY.md` | judgment |
+| A comment states a constraint, not what the code does | judgment |
+| Tests drive only `Core::handle` and `config::resolve` | judgment |
