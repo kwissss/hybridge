@@ -37,7 +37,7 @@ A Discord channel that is paired with exactly one in-game chat: one for guild ch
 _Avoid_: Bridge channel, mirror channel
 
 **Guild event**:
-A change in the guild that Hypixel announces in chat, such as a member who joins, leaves, is kicked, promoted, demoted, or muted.
+A change in the guild that Hypixel announces in chat, such as a member who joins, leaves, logs in, logs out, is kicked, promoted, demoted, or muted.
 _Avoid_: Guild log, notification
 
 **Officer**:
@@ -49,12 +49,38 @@ A person who deploys and runs a bridge for their guild.
 _Avoid_: Admin, owner, host
 
 **Admin channel**:
-A Discord channel, visible only to operators, where the bridge reports its own status and login prompts.
+A Discord channel, visible only to operators, where the bridge posts its alerts.
 _Avoid_: Log channel, officer channel
 
 **Link encoding**:
 The way that a URL from Discord is written into in-game chat. Hypixel does not filter the result, and a client mod can restore the URL.
 _Avoid_: Link obfuscation, URL shortening
+
+## Delivery and status
+
+**Send queue**:
+The Discord messages that wait, in order, to go into the game from the bridge account.
+_Avoid_: Outbox, buffer
+
+**Echo**:
+A line in guild chat or officer chat that the bridge account wrote itself, as Hypixel shows it back.
+_Avoid_: Loopback, mirror line
+
+**Rejection**:
+A reply from Hypixel that it did not deliver a message from the bridge account, for example because it repeats the last message.
+_Avoid_: Error, bounce
+
+**Blocked word**:
+A word or phrase from the operator's list that the game never sees. The bridge censors it in messages and names.
+_Avoid_: Bad word, filter word
+
+**Notice**:
+A post in a relay channel about the bridge itself, such as that it is online, offline, or reconnecting.
+_Avoid_: Announcement, status message
+
+**Alert**:
+A message in the admin channel that tells operators about the state of the bridge, such as a connect, a kick, or a login prompt.
+_Avoid_: Log message, notification
 
 ## Commands
 
