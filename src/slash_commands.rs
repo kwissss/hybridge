@@ -78,15 +78,17 @@ fn arguments_of(definition: &Definition) -> Vec<CommandOption> {
     definition
         .arguments
         .iter()
-        .map(|argument: &Argument| CommandOption {
-            max_length: Some(argument.max_length),
-            required: Some(true),
-            ..option(
-                argument.name,
-                argument.description,
-                CommandOptionType::String,
-                None,
-            )
+        .map(|argument: &Argument| {
+            let kind = if argument.flag {
+                CommandOptionType::Boolean
+            } else {
+                CommandOptionType::String
+            };
+            CommandOption {
+                max_length: (!argument.flag).then_some(argument.max_length),
+                required: Some(argument.required),
+                ..option(argument.name, argument.description, kind, None)
+            }
         })
         .collect()
 }
@@ -130,7 +132,8 @@ pub fn read(name: &str, options: &[CommandDataOption]) -> (String, Vec<String>) 
     (name.clone(), arguments(&name, options))
 }
 
-// Discord may send the options in any order, so they follow the definition.
+// Discord may send the options in any order, so they follow the definition. A missing
+// optional argument is an empty text.
 fn arguments(name: &str, options: &[CommandDataOption]) -> Vec<String> {
     let Some(definition) = COMMANDS.iter().find(|definition| definition.name == name) else {
         return Vec::new();
@@ -138,13 +141,16 @@ fn arguments(name: &str, options: &[CommandDataOption]) -> Vec<String> {
     definition
         .arguments
         .iter()
-        .filter_map(|argument| {
-            options.iter().find_map(|option| match &option.value {
-                CommandOptionValue::String(value) if option.name == argument.name => {
-                    Some(value.clone())
-                }
-                _ => None,
-            })
+        .map(|argument| {
+            options
+                .iter()
+                .find_map(|option| match &option.value {
+                    _ if option.name != argument.name => None,
+                    CommandOptionValue::String(value) => Some(value.clone()),
+                    CommandOptionValue::Boolean(value) => Some(value.to_string()),
+                    _ => None,
+                })
+                .unwrap_or_default()
         })
         .collect()
 }

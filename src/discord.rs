@@ -420,6 +420,23 @@ impl Poster {
         }
     }
 
+    pub async fn follow_up(&self, token: &str, embed: Embed) {
+        let Some(application_id) = self.application_id().await else {
+            return;
+        };
+        let embeds = [discord_embed(&embed)];
+        let result = self
+            .client
+            .interaction(application_id)
+            .create_followup(token)
+            .embeds(&embeds)
+            .allowed_mentions(Some(&AllowedMentions::default()))
+            .await;
+        if let Err(err) = result {
+            warn!(error = %err, "cannot answer a slash command");
+        }
+    }
+
     pub async fn edit_response(&self, token: &str, embed: Embed) {
         let Some(application_id) = self.application_id().await else {
             return;

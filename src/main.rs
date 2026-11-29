@@ -262,6 +262,7 @@ impl Effects {
                 embed,
                 buttons,
             } => self.poster.post_buttons(channel, &embed, &buttons).await,
+            Action::FollowUp { token, embed } => self.poster.follow_up(&token, embed).await,
             Action::Audit(entry) => {
                 info!(audit = ?entry.fields, title = entry.author, "audit entry");
                 if let Some(channel) = self.admin_channel {

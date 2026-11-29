@@ -214,6 +214,11 @@ pub enum Action {
         token: String,
         embed: Embed,
     },
+    // Another message after the reply to a slash command, as public as the reply.
+    FollowUp {
+        token: String,
+        embed: Embed,
+    },
     ReconnectMinecraft,
     Fetch(Fetch),
 }
@@ -239,7 +244,7 @@ const ONLINE_LINE: &str = "gc The bridge is online.";
 struct OnlineRequest {
     // Set once the query goes out, so time in the send queue does not count.
     deadline: Option<Instant>,
-    requesters: Vec<Requester>,
+    requesters: Vec<(Requester, commands::OnlineOptions)>,
     list: OnlineList,
 }
 
@@ -387,7 +392,7 @@ impl Core {
             .online_request
             .take_if(|request| request.deadline.is_some_and(|deadline| now >= deadline))
         {
-            for requester in request.requesters {
+            for (requester, _) in request.requesters {
                 actions.extend(self.fail_online(requester, "Hypixel did not answer.", true, now));
             }
         }
@@ -485,7 +490,7 @@ impl Core {
                         now,
                     );
                 }
-                let argument = arguments.into_iter().next();
+                let argument = arguments.first().cloned();
                 let caller = Caller::Discord(user);
                 let chat = self.chat_of(channel).filter(|_| {
                     definition.level == Level::Everyone
@@ -525,7 +530,7 @@ impl Core {
                 }
                 self.run_command(
                     definition,
-                    argument,
+                    arguments,
                     caller,
                     Requester::Slash(interaction, chat),
                     now,
@@ -605,7 +610,7 @@ impl Core {
                         {
                             actions.extend(self.run_command(
                                 definition,
-                                argument,
+                                argument.into_iter().collect(),
                                 Caller::Discord(message.user),
                                 Requester::Game(chat),
                                 now,
@@ -700,7 +705,7 @@ impl Core {
                 {
                     actions.extend(self.run_command(
                         definition,
-                        argument,
+                        argument.into_iter().collect(),
                         Caller::Game(name),
                         Requester::Game(chat),
                         now,
@@ -755,11 +760,12 @@ impl Core {
     fn run_command(
         &mut self,
         definition: &'static commands::Definition,
-        argument: Option<String>,
+        arguments: Vec<String>,
         caller: Caller,
         requester: Requester,
         now: Instant,
     ) -> Vec<Action> {
+        let argument = arguments.first().cloned();
         if self.cooling_down(&caller, definition, now) {
             // A refused game command gets no reply, so it cannot flood guild chat.
             return match requester {
@@ -890,7 +896,10 @@ impl Core {
                         list: OnlineList::default(),
                     }
                 });
-                request.requesters.push(requester);
+                request.requesters.push((
+                    requester,
+                    commands::OnlineOptions::from_arguments(&arguments),
+                ));
                 actions
             }
         }
@@ -922,7 +931,7 @@ impl Core {
                     .take()
                     .expect("the request is still pending");
                 let mut actions = Vec::new();
-                for requester in request.requesters {
+                for (requester, options) in request.requesters {
                     actions.extend(match requester {
                         Requester::Game(chat) => {
                             let line =
@@ -935,10 +944,18 @@ impl Core {
                                     commands::online_line(&request.list, in_game::line_room(chat));
                                 self.answer_in_game(Some(chat), line);
                             }
-                            vec![Action::EditResponse {
-                                token: interaction.token,
-                                embed: commands::online_embed(&request.list),
-                            }]
+                            let mut embeds =
+                                commands::online_embeds(&request.list, &options).into_iter();
+                            let first = embeds.next().expect("one embed at least");
+                            std::iter::once(Action::EditResponse {
+                                token: interaction.token.clone(),
+                                embed: first,
+                            })
+                            .chain(embeds.map(|embed| Action::FollowUp {
+                                token: interaction.token.clone(),
+                                embed,
+                            }))
+                            .collect()
                         }
                     });
                 }

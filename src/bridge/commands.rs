@@ -80,6 +80,10 @@ pub struct Argument {
     pub name: &'static str,
     pub description: &'static str,
     pub max_length: u16,
+    // A missing optional argument comes as an empty text.
+    pub required: bool,
+    // A yes or no choice, which comes as "true" or "false".
+    pub flag: bool,
 }
 
 // Minecraft names have at most 16 characters.
@@ -87,6 +91,8 @@ const PLAYER: Argument = Argument {
     name: "player",
     description: "The Minecraft name of the player",
     max_length: 16,
+    required: true,
+    flag: false,
 };
 
 // Hypixel reads everyone as the whole guild chat.
@@ -94,6 +100,8 @@ const PLAYER_OR_EVERYONE: Argument = Argument {
     name: "player",
     description: "The Minecraft name of the player, or everyone for the whole guild chat",
     max_length: 16,
+    required: true,
+    flag: false,
 };
 
 pub const LEVEL: Definition = Definition {
@@ -114,7 +122,22 @@ pub const ONLINE: Definition = Definition {
     command: Command::Online,
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
-    arguments: &[],
+    arguments: &[
+        Argument {
+            name: "rank",
+            description: "Only members with this guild rank",
+            max_length: 32,
+            required: false,
+            flag: false,
+        },
+        Argument {
+            name: "count",
+            description: "Only the number of online members",
+            max_length: 5,
+            required: false,
+            flag: true,
+        },
+    ],
     kind: Kind::Member,
 };
 
@@ -181,6 +204,8 @@ pub const MUTE: Definition = moderation(
             name: "duration",
             description: "How long, for example 30m, 12h, or 7d",
             max_length: 8,
+            required: true,
+            flag: false,
         },
     ],
 );
@@ -212,6 +237,8 @@ pub const KICK: Definition = moderation(
             name: "reason",
             description: "Why the member is kicked",
             max_length: 100,
+            required: true,
+            flag: false,
         },
     ],
 );
@@ -243,6 +270,8 @@ pub const SETRANK: Definition = moderation(
             name: "rank",
             description: "The name of the guild rank",
             max_length: 32,
+            required: true,
+            flag: false,
         },
     ],
 );
@@ -277,6 +306,8 @@ pub const JOIN: Definition = Definition {
             name: "guild",
             description: "The name of the guild",
             max_length: 32,
+            required: true,
+            flag: false,
         }],
     )
 };
@@ -372,6 +403,8 @@ const MOTD_TEXT: Argument = Argument {
     name: "text",
     description: "The text of the line",
     max_length: 100,
+    required: true,
+    flag: false,
 };
 
 pub const MOTD_ADD: Definition = moderation(
@@ -392,6 +425,8 @@ pub const MOTD_SET: Definition = moderation(
             name: "line",
             description: "The number of the line, as /motd list shows it",
             max_length: 2,
+            required: true,
+            flag: false,
         },
         MOTD_TEXT,
     ],
@@ -548,22 +583,80 @@ pub fn online_line(list: &OnlineList, room: usize) -> String {
     line
 }
 
-pub fn online_embed(list: &OnlineList) -> Embed {
-    let groups: Vec<String> = list
-        .groups
-        .iter()
-        .map(|(rank, members)| {
-            let members: Vec<String> = members.iter().map(|member| format!("`{member}`")).collect();
-            format!("**{rank}**: {}", members.join(", "))
-        })
-        .collect();
-    Embed {
-        author: Some(format!("Online Members: {} of {}", list.online, list.total)),
+pub struct OnlineOptions {
+    pub rank: Option<String>,
+    pub count: bool,
+}
+
+impl OnlineOptions {
+    pub fn from_arguments(arguments: &[String]) -> Self {
+        Self {
+            rank: arguments.first().filter(|rank| !rank.is_empty()).cloned(),
+            count: arguments.get(1).is_some_and(|count| count == "true"),
+        }
+    }
+}
+
+// Discord shows at most 4096 characters in an embed's description.
+const MAX_DESCRIPTION: usize = 4000;
+
+// A list too long for one embed goes over several, so a big guild never fails.
+pub fn online_embeds(list: &OnlineList, options: &OnlineOptions) -> Vec<Embed> {
+    let embed = |author: Option<String>, description: String| Embed {
+        author,
         icon_url: None,
         color: GREEN,
-        description: groups.join("\n"),
+        description,
         fields: Vec::new(),
+    };
+    let title = format!("Online Members: {} of {}", list.online, list.total);
+    let groups: Vec<&(String, Vec<String>)> = list
+        .groups
+        .iter()
+        .filter(|(rank, _)| {
+            options
+                .rank
+                .as_ref()
+                .is_none_or(|wanted| rank.eq_ignore_ascii_case(wanted))
+        })
+        .collect();
+    if let Some(rank) = &options.rank
+        && groups.is_empty()
+    {
+        return vec![embed(
+            Some(title),
+            format!("Nobody with the rank {rank} is online."),
+        )];
     }
+    if options.count {
+        let online: usize = groups.iter().map(|(_, members)| members.len()).sum();
+        let text = match &options.rank {
+            Some(rank) => format!("{online} with the rank {rank} online."),
+            None => format!("{} of {} online.", list.online, list.total),
+        };
+        return vec![embed(Some(title), text)];
+    }
+    let lines = groups.iter().map(|(rank, members)| {
+        let members: Vec<String> = members.iter().map(|member| format!("`{member}`")).collect();
+        format!("**{rank}**: {}", members.join(", "))
+    });
+    let mut descriptions = vec![String::new()];
+    for line in lines {
+        let current = descriptions.last_mut().expect("starts with one");
+        if !current.is_empty() && current.len() + 1 + line.len() > MAX_DESCRIPTION {
+            descriptions.push(String::new());
+        }
+        let current = descriptions.last_mut().expect("starts with one");
+        if !current.is_empty() {
+            current.push('\n');
+        }
+        current.push_str(&line);
+    }
+    descriptions
+        .into_iter()
+        .enumerate()
+        .map(|(i, description)| embed((i == 0).then(|| title.clone()), description))
+        .collect()
 }
 
 // Discord allows at most this many characters in a field value.

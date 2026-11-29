@@ -10,6 +10,7 @@ mod links;
 mod lookups;
 mod membership;
 mod moderation;
+mod online;
 mod queries;
 mod to_discord;
 mod to_game;

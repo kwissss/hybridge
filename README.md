@@ -19,7 +19,7 @@ Commands work as slash commands on Discord, and with the prefix in the game and 
 | Command | What it does |
 | --- | --- |
 | `level [player]` | shows a player's SkyBlock level, or your own in the game |
-| `online` | lists the online guild members |
+| `online [rank] [count]` | lists the online guild members, only one rank, or only the number |
 | `status` | shows the connections and the uptime |
 | `/settings` | shows the configuration, for operators only |
 | `/reconnect` | starts a new Minecraft session, for operators only |

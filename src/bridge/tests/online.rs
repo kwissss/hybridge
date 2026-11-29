@@ -1,0 +1,113 @@
+use super::*;
+
+fn online_slash(rank: &str, count: &str) -> Event {
+    let mut event = slash("online", 7, "t1");
+    if let Event::SlashCommand(slash) = &mut event {
+        slash.arguments = vec![rank.into(), count.into()];
+    }
+    event
+}
+
+// The captured list, with a second rank and member added.
+fn feed(core: &mut Core, now: Instant) -> Vec<Action> {
+    let mut lines: Vec<&str> = ONLINE_LIST[..5].to_vec();
+    lines.extend([
+        "",
+        "                             -- Officer --",
+        "[MVP] Steve ●  ",
+    ]);
+    lines.extend([
+        "",
+        "Total Members: 2",
+        "Online Members: 2",
+        "Offline Members: 0",
+        "-----------------------------------------------------",
+    ]);
+    lines
+        .iter()
+        .flat_map(|text| core.handle(line(text), now))
+        .collect()
+}
+
+fn edited(description: &str) -> Action {
+    Action::EditResponse {
+        token: "t1".into(),
+        embed: Embed {
+            author: Some("Online Members: 2 of 2".into()),
+            icon_url: None,
+            color: GREEN,
+            description: description.into(),
+            fields: Vec::new(),
+        },
+    }
+}
+
+#[test]
+fn online_filters_by_rank_and_counts() {
+    let cases = [
+        (
+            "",
+            "",
+            "**Guild Master**: `[VIP+] KRISTIAAAAAAAAAN`\n**Officer**: `[MVP] Steve`",
+        ),
+        ("officer", "", "**Officer**: `[MVP] Steve`"),
+        ("Member", "", "Nobody with the rank Member is online."),
+        ("", "true", "2 of 2 online."),
+        ("Officer", "true", "1 with the rank Officer online."),
+    ];
+    for (rank, count, description) in cases {
+        let (mut core, now) = ready_core();
+        core.handle(online_slash(rank, count), now);
+        let actions = feed(&mut core, now + Duration::from_secs(1));
+        assert_eq!(
+            actions
+                .into_iter()
+                .filter(|action| matches!(action, Action::EditResponse { .. }))
+                .collect::<Vec<_>>(),
+            [edited(description)],
+            "{rank} {count}"
+        );
+    }
+}
+
+#[test]
+fn a_long_online_list_goes_over_several_embeds() {
+    let (mut core, now) = ready_core();
+    core.handle(online_slash("", ""), now);
+    let names: Vec<String> = (0..125)
+        .map(|n| format!("[MVP++] Player_{n:02}_with_a_long_name ●  "))
+        .collect();
+    let mut lines = vec![
+        "-----------------------------------------------------".to_string(),
+        "Guild Name: Big Guild".into(),
+    ];
+    for (rank, chunk) in names.chunks(25).enumerate() {
+        lines.push(format!("                 -- Rank {rank} --"));
+        lines.push(chunk.concat());
+    }
+    lines.extend([
+        "Total Members: 125".into(),
+        "Online Members: 125".into(),
+        "Offline Members: 0".into(),
+    ]);
+    let mut actions = Vec::new();
+    for text in &lines {
+        actions.extend(core.handle(line(text), now + Duration::from_secs(1)));
+    }
+    let descriptions: Vec<&str> = actions
+        .iter()
+        .filter_map(|action| match action {
+            Action::EditResponse { embed, .. } | Action::FollowUp { embed, .. } => {
+                Some(embed.description.as_str())
+            }
+            _ => None,
+        })
+        .collect();
+    assert!(descriptions.len() >= 2, "{}", descriptions.len());
+    assert!(descriptions.iter().all(|text| text.len() <= 4096));
+    let shown: usize = descriptions
+        .iter()
+        .map(|text| text.matches("_with_a_long_name").count())
+        .sum();
+    assert_eq!(shown, 125);
+}
