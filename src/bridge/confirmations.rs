@@ -111,7 +111,7 @@ impl Core {
         // Only clearing the MOTD runs on Confirm alone; a kick or a leave asks for a name first.
         let embed = result_embed(title, "Clearing the MOTD…", YELLOW);
         request.reply_token = interaction.token.clone();
-        self.queue_moderation(request);
+        self.read_motd_then_clear(request);
         update(embed)
     }
 

@@ -25,6 +25,8 @@ pub(super) struct ModerationRequest {
     line: String,
     // Set once the line goes out, so time in the send queue does not count.
     deadline: Option<Instant>,
+    // What the command replaces, such as the MOTD before /motd clear, for the audit entry.
+    pub(super) before: Option<String>,
 }
 
 #[derive(Default)]
@@ -126,6 +128,7 @@ impl Core {
             player,
             line,
             deadline: None,
+            before: None,
         };
         if matches!(
             definition.command,
@@ -238,6 +241,7 @@ impl Core {
             line: format!("g accept {player}"),
             player,
             deadline: None,
+            before: None,
         });
         vec![Action::Respond {
             interaction,
@@ -327,13 +331,27 @@ fn finish(request: ModerationRequest, reply: String, color: u32) -> Vec<Action> 
 }
 
 pub(super) fn audit(request: &ModerationRequest, reply: &str, color: u32) -> Action {
-    Action::Audit(audit_embed(
+    let mut embed = audit_embed(
         request.definition.title,
         request.officer,
         &request.command,
         reply,
         color,
-    ))
+    );
+    // Discord refuses an embed field over 1024 characters.
+    if let Some(before) = &request.before {
+        let mut before = before.clone();
+        if before.len() > 1000 {
+            let cut = (0..=1000)
+                .rev()
+                .find(|&end| before.is_char_boundary(end))
+                .unwrap_or(0);
+            before.truncate(cut);
+            before.push('…');
+        }
+        embed.fields.push(("Before".into(), before));
+    }
+    Action::Audit(embed)
 }
 
 fn officer_label(name: &str) -> String {

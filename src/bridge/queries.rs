@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use super::commands::{self, Command, Definition, Level, result_embed};
 use super::embeds::{GREEN, YELLOW};
+use super::moderation::ModerationRequest;
 use super::{Action, Core, Interaction, Outgoing, Response, replies};
 
 // Hypixel answers a guild command at once, so a longer wait means no answer.
@@ -24,6 +25,8 @@ struct QueryRequest {
     // Hypixel frames the output with dashed lines, which arrive one by one or in one packet.
     open: bool,
     output: Vec<String>,
+    // A clear that waits for the MOTD it removes, which its audit entry keeps.
+    then: Option<ModerationRequest>,
 }
 
 #[derive(Default)]
@@ -87,6 +90,7 @@ impl Core {
             deadline: None,
             open: false,
             output: Vec::new(),
+            then: None,
         });
         // Officers' queries can show the guild's internals, so only they see them.
         vec![Action::Respond {
@@ -95,6 +99,24 @@ impl Core {
                 ephemeral: definition.level != Level::Everyone,
             },
         }]
+    }
+
+    pub(super) fn read_motd_then_clear(&mut self, clear: ModerationRequest) {
+        let line = "g motd list".to_string();
+        self.send_queue.push_back(Outgoing {
+            text: line.clone(),
+            origin: None,
+            last_part: true,
+        });
+        self.queries.requests.push_back(QueryRequest {
+            definition: &commands::MOTD_LIST,
+            reply_token: String::new(),
+            line,
+            deadline: None,
+            open: false,
+            output: Vec::new(),
+            then: Some(clear),
+        });
     }
 
     pub(super) fn query_sent(&mut self, line: &str, now: Instant) {
@@ -181,6 +203,11 @@ impl Core {
                 format!("```\n{text}\n```")
             }
         };
+        if let Some(mut clear) = request.then {
+            clear.before = Some(text);
+            self.queue_moderation(clear);
+            return vec![];
+        }
         vec![Action::EditResponse {
             token: request.reply_token,
             embed: result_embed(request.definition.title, &text, GREEN),
@@ -195,6 +222,12 @@ impl Core {
             }
             if request.output.is_empty() {
                 let request = self.queries.requests.pop_front().expect("checked above");
+                // The clear still runs; its audit entry says that the MOTD is unknown.
+                if let Some(mut clear) = request.then {
+                    clear.before = Some("Hypixel did not show the MOTD.".into());
+                    self.queue_moderation(clear);
+                    continue;
+                }
                 actions.push(Action::EditResponse {
                     token: request.reply_token,
                     embed: result_embed(
