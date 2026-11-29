@@ -100,6 +100,10 @@ _Avoid_: Mod log, action log
 A player's request to join the guild, which an officer accepts in the game or on Discord.
 _Avoid_: Application, guild application
 
+**Link**:
+The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile.
+_Avoid_: Verification, connection
+
 **Lookup**:
 A command that answers with data from the Hypixel API, such as a player's SkyBlock profile.
 _Avoid_: Stats command, API command

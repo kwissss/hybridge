@@ -2,6 +2,7 @@ mod api;
 mod bridge;
 mod config;
 mod discord;
+mod link_store;
 mod minecraft;
 mod slash_commands;
 
@@ -95,6 +96,7 @@ async fn main() -> ExitCode {
         operator_roles: config.discord.operator_roles.value.clone(),
         settings_rows: config.rows(),
         lookups: api_key.is_some(),
+        links: link_store::load(),
     });
     let shutdown = events.clone();
     let fetched = events.clone();
@@ -263,6 +265,7 @@ impl Effects {
                 buttons,
             } => self.poster.post_buttons(channel, &embed, &buttons).await,
             Action::FollowUp { token, embed } => self.poster.follow_up(&token, embed).await,
+            Action::SaveLinks(links) => link_store::save(&links),
             Action::Audit(entry) => {
                 info!(audit = ?entry.fields, title = entry.author, "audit entry");
                 if let Some(channel) = self.admin_channel {

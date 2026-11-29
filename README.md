@@ -32,6 +32,7 @@ Commands work as slash commands on Discord, and with the prefix in the game and 
 | `/history`, `/log` | shows the guild events of the last 24 hours or the guild's audit log, for officers |
 | `/motd preview`, `list`, `add`, `set`, `clear` | shows or changes the guild's MOTD, for officers |
 | `/slow` | turns slow chat on or off, for officers |
+| `/link`, `/unlink` | links your Discord account to your Minecraft account with a code that you type in guild chat, or removes the link |
 
 Officers are the members with a role from `officer_roles`, and operators the members with a role from `operator_roles`. Discord's Administrator permission does not count.
 

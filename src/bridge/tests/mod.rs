@@ -1,3 +1,4 @@
+mod accounts;
 mod commands;
 mod connection;
 mod delivery;
@@ -48,6 +49,7 @@ fn settings() -> Settings {
             ("metrics.port".into(), "9090".into(), "default".into()),
         ],
         lookups: true,
+        links: Vec::new(),
     }
 }
 

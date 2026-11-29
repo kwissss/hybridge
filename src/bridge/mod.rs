@@ -1,3 +1,4 @@
+mod accounts;
 mod chat_line;
 mod commands;
 mod confirmations;
@@ -14,6 +15,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+pub use accounts::Link;
+use accounts::Links;
 use chat_line::{Chat, ChatLine, ListLine, Rejection};
 pub use commands::{Argument, DEFINITIONS as COMMANDS, Definition};
 use commands::{Command, Level};
@@ -202,6 +205,8 @@ pub enum Action {
     },
     Alert(Embed),
     Audit(Embed),
+    // The links changed, so the link store gets written.
+    SaveLinks(Vec<Link>),
     PostButtons {
         channel: NonZeroU64,
         embed: Embed,
@@ -313,6 +318,8 @@ pub struct Settings {
     pub settings_rows: Vec<(String, String, String)>,
     // Lookups need the operator's Hypixel API key.
     pub lookups: bool,
+    // As the link store held them at start.
+    pub links: Vec<Link>,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -346,13 +353,15 @@ pub struct Core {
     online_line_in_flight: bool,
     next_speak_check: Option<Instant>,
     lookups: Lookups,
+    links: Links,
     moderation: Moderation,
     queries: Queries,
 }
 
 impl Core {
-    pub fn new(settings: Settings) -> Self {
+    pub fn new(mut settings: Settings) -> Self {
         Self {
+            links: Links::new(std::mem::take(&mut settings.links)),
             settings,
             minecraft_up: false,
             discord_up: false,
@@ -481,6 +490,17 @@ impl Core {
                         )));
                     }
                     return actions;
+                }
+                // Linking is about the member's own accounts, so it never shows in the game.
+                if definition.command == Command::Link {
+                    return self.start_link(user, interaction, now);
+                }
+                if definition.command == Command::Unlink {
+                    let player = arguments
+                        .into_iter()
+                        .next()
+                        .filter(|player| !player.is_empty());
+                    return self.unlink(user, level, player, interaction);
                 }
                 if definition.kind == commands::Kind::GuildCommand {
                     return self.start_moderation(
@@ -857,7 +877,16 @@ impl Core {
             | Command::MotdAdd
             | Command::MotdSet
             | Command::MotdClear
-            | Command::Slow => vec![],
+            | Command::Slow
+            | Command::Unlink => vec![],
+            // From the game, !link redeems a code for the account of whoever wrote it.
+            Command::Link => match (requester, caller) {
+                (Requester::Game(chat), Caller::Game(player)) => {
+                    let code = argument.unwrap_or_default();
+                    self.redeem_link_code(&player, &code, chat, now)
+                }
+                _ => vec![],
+            },
             Command::GuildInfo
             | Command::Quest
             | Command::Top

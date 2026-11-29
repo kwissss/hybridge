@@ -32,6 +32,8 @@ pub enum Command {
     MotdSet,
     MotdClear,
     Slow,
+    Link,
+    Unlink,
 }
 
 // How a command runs.
@@ -448,7 +450,34 @@ pub const SLOW: Definition = moderation(
     &[],
 );
 
-pub const DEFINITIONS: [Definition; 27] = [
+const OPTIONAL_PLAYER: Argument = Argument {
+    required: false,
+    ..PLAYER
+};
+
+pub const LINK: Definition = Definition {
+    name: "link",
+    title: "Link",
+    description: "Link your Discord account to your Minecraft account",
+    command: Command::Link,
+    level: Level::Everyone,
+    cooldown: Duration::from_secs(10),
+    arguments: &[OPTIONAL_PLAYER],
+    kind: Kind::Member,
+};
+
+pub const UNLINK: Definition = Definition {
+    name: "unlink",
+    title: "Unlink",
+    description: "Remove your link, or as an operator a player's link",
+    command: Command::Unlink,
+    level: Level::Everyone,
+    cooldown: Duration::ZERO,
+    arguments: &[OPTIONAL_PLAYER],
+    kind: Kind::Member,
+};
+
+pub const DEFINITIONS: [Definition; 29] = [
     LEVEL,
     ONLINE,
     STATUS,
@@ -476,6 +505,8 @@ pub const DEFINITIONS: [Definition; 27] = [
     MOTD_SET,
     MOTD_CLEAR,
     SLOW,
+    LINK,
+    UNLINK,
 ];
 
 pub fn cooldown(command: Command) -> Duration {
