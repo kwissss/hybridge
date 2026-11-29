@@ -116,7 +116,7 @@ impl Core {
             let question = match definition.command {
                 Command::Kick => format!("Kick {}? Reason: {second_argument}", request.player),
                 _ => format!(
-                    "Leave {}? Nothing is relayed until the bridge account joins a guild again.",
+                    "Leave **{}**? Nothing is relayed until the bridge account joins a guild again.",
                     request.player
                 ),
             };
@@ -359,7 +359,7 @@ impl Core {
         }
         if !value.trim().eq_ignore_ascii_case(&request.player) {
             let text = format!(
-                "That is not the guild's name. Type {} to leave it.",
+                "That is not the guild's name. Type **{}** to leave it.",
                 request.player
             );
             self.moderation.confirmations.insert(id, (request, expires));
@@ -369,7 +369,7 @@ impl Core {
             let offline = "The bridge is not connected to Hypixel.";
             return vec![refuse(offline, interaction), audit(&request, offline, RED)];
         }
-        let embed = result_embed(title, &format!("Leaving {}…", request.player), YELLOW);
+        let embed = result_embed(title, &format!("Leaving **{}**…", request.player), YELLOW);
         request.reply_token = interaction.token.clone();
         self.queue_moderation(request);
         vec![Action::Respond {

@@ -85,7 +85,7 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
     };
     assert_eq!(
         embed.description,
-        "Leave TEST Guild Pls Ignore? Nothing is relayed until the bridge account joins a guild again."
+        "Leave **TEST Guild Pls Ignore**? Nothing is relayed until the bridge account joins a guild again."
     );
     assert_eq!(
         core.handle(press("confirm:600", "b1"), now),
@@ -109,7 +109,7 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
             response: Response::Embed {
                 embed: answer(
                     "Leave",
-                    "That is not the guild's name. Type TEST Guild Pls Ignore to leave it.",
+                    "That is not the guild's name. Type **TEST Guild Pls Ignore** to leave it.",
                     RED
                 ),
                 ephemeral: true,
@@ -122,7 +122,7 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
             Action::Respond {
                 interaction: modal_interaction(),
                 response: Response::Update {
-                    embed: answer("Leave", "Leaving TEST Guild Pls Ignore…", YELLOW),
+                    embed: answer("Leave", "Leaving **TEST Guild Pls Ignore**…", YELLOW),
                 },
             },
             Action::SendInGame("g leave".into()),
