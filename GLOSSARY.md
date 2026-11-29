@@ -32,9 +32,9 @@ _Avoid_: Bot (ambiguous between the Minecraft and Discord sides)
 The Minecraft account that the bridge logs in with to read and write guild chat and officer chat. It is a member of the guild.
 _Avoid_: Bot account, alt
 
-**Relay channel**:
+**Bridge channel**:
 A Discord channel that is paired with exactly one in-game chat: one for guild chat, one for officer chat.
-_Avoid_: Bridge channel, mirror channel
+_Avoid_: Relay channel, mirror channel
 
 **Guild activity**:
 A change in the guild that Hypixel announces in chat, such as a member who joins, leaves, logs in, logs out, is kicked, promoted, demoted, or muted.
@@ -75,7 +75,7 @@ A word or phrase from the operator's list that the game never sees. The bridge c
 _Avoid_: Bad word, filter word
 
 **Notice**:
-A post in a relay channel about the bridge itself, such as that it is online, offline, or reconnecting.
+A post in a bridge channel about the bridge itself, such as that it is online, offline, or reconnecting.
 _Avoid_: Announcement, status message
 
 **Alert**:
@@ -99,3 +99,11 @@ _Avoid_: Mod log, action log
 **Lookup**:
 A command that answers with data from the Hypixel API, such as a player's SkyBlock profile.
 _Avoid_: Stats command, API command
+
+**Profile**:
+One SkyBlock save of a player. A player can have several profiles, and a co-op profile has several members. The selected profile is the one that the player plays now.
+_Avoid_: Save, island
+
+**SkyBlock level**:
+A player's level on one profile. Each level takes 100 SkyBlock experience.
+_Avoid_: SB level, Skyblock XP

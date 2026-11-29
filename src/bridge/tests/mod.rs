@@ -3,6 +3,7 @@ mod connection;
 mod delivery;
 mod guild_activity;
 mod links;
+mod lookups;
 mod to_discord;
 mod to_game;
 
@@ -11,6 +12,9 @@ use super::*;
 const GUILD_CHANNEL: NonZeroU64 = NonZeroU64::new(42).unwrap();
 
 const OFFICER_CHANNEL: NonZeroU64 = NonZeroU64::new(43).unwrap();
+
+// A channel that is no bridge channel, such as the admin channel.
+const OTHER_CHANNEL: NonZeroU64 = NonZeroU64::new(44).unwrap();
 
 const MESSAGE_ID: NonZeroU64 = NonZeroU64::new(1000).unwrap();
 
@@ -32,6 +36,7 @@ fn settings() -> Settings {
             ),
             ("metrics.port".into(), "9090".into(), "default".into()),
         ],
+        lookups: true,
     }
 }
 
@@ -141,7 +146,10 @@ fn slash_with_roles(name: &str, user: u64, token: &str, roles: &[u64]) -> Event 
     Event::SlashCommand(SlashCommand {
         interaction: interaction(token),
         name: name.into(),
+        argument: None,
+        channel: OTHER_CHANNEL,
         user: NonZeroU64::new(user).unwrap(),
+        author: self::user("Alice"),
         roles: roles
             .iter()
             .map(|&role| NonZeroU64::new(role).unwrap())
@@ -193,6 +201,7 @@ fn message(content: &str) -> DiscordMessage {
     DiscordMessage {
         id: MESSAGE_ID,
         channel: GUILD_CHANNEL,
+        user: NonZeroU64::new(9).unwrap(),
         author: user("Alice"),
         content: content.into(),
         reply_to: None,
@@ -325,4 +334,27 @@ fn censored(id: u64, emoji: &'static str) -> Action {
 
 fn online_line() -> Action {
     gc("The bridge is online.")
+}
+
+fn slash_in(channel: NonZeroU64, name: &str, argument: Option<&str>) -> Event {
+    Event::SlashCommand(SlashCommand {
+        interaction: interaction("t1"),
+        name: name.into(),
+        argument: argument.map(String::from),
+        channel,
+        user: NonZeroU64::new(7).unwrap(),
+        author: user("Alice"),
+        roles: vec![NonZeroU64::new(OPERATOR_ROLE).unwrap()],
+    })
+}
+
+// The send queue lets one line out each second.
+fn sends_over_time(core: &mut Core, actions: Vec<Action>, now: Instant) -> Vec<Action> {
+    let mut sent = sends(actions);
+    for second in 1..=5 {
+        sent.extend(sends(
+            core.handle(Event::Tick, now + Duration::from_secs(second)),
+        ));
+    }
+    sent
 }

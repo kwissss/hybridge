@@ -52,24 +52,23 @@ fn settings_show_values_and_sources_to_operators() {
     );
 }
 
+// The first message goes out at once, and the second waits in the send queue.
 #[test]
-fn status_adds_operator_details_privately() {
+fn status_counts_the_discord_messages_that_wait() {
     let (mut core, now) = ready_core();
     core.handle(discord_with_id(1, "one"), now);
     core.handle(discord_with_id(2, "two"), now);
     assert_eq!(
-        core.handle(slash_with_roles("status", 7, "t1", &[OPERATOR_ROLE]), now),
-        [
-            reply(
-                "t1",
-                answer("Status", "Hypixel: connected\nDiscord: connected", GREEN),
-                false
+        core.handle(slash("status", 7, "t1"), now + Duration::from_secs(3725))[0],
+        reply(
+            "t1",
+            answer(
+                "Status",
+                "Hypixel: connected\nDiscord: connected\nUptime: 1h 2m 7s\nSend queue: 1",
+                GREEN
             ),
-            Action::FollowUp {
-                token: "t1".into(),
-                embed: answer("Operator details", "Uptime: 0h 0m 2s\nSend queue: 1", GREEN),
-            },
-        ]
+            false
+        )
     );
 }
 
@@ -80,7 +79,11 @@ fn slash_status_answers_at_once() {
         core.handle(slash("status", 7, "t1"), now),
         [reply(
             "t1",
-            answer("Status", "Hypixel: connected\nDiscord: connected", GREEN),
+            answer(
+                "Status",
+                "Hypixel: connected\nDiscord: connected\nUptime: 0h 0m 2s",
+                GREEN
+            ),
             false
         )]
     );
@@ -175,7 +178,11 @@ fn slash_cooldown_answers_only_the_user() {
         later,
         [reply(
             "t4",
-            answer("Status", "Hypixel: connected\nDiscord: connected", GREEN),
+            answer(
+                "Status",
+                "Hypixel: connected\nDiscord: connected\nUptime: 0h 0m 12s",
+                GREEN
+            ),
             false
         )]
     );
@@ -192,7 +199,7 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
     assert_eq!(
         sent,
         [Action::SendInGame(
-            "oc Hypixel connected, Discord connected".into()
+            "oc Hypixel connected, Discord connected, up 0h 0m 2s".into()
         )]
     );
     assert_eq!(
@@ -208,7 +215,7 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
                     None,
                     "KRISTIAAAAAAAAAN",
                     GRAY,
-                    &["Hypixel connected, Discord connected"]
+                    &["Hypixel connected, Discord connected, up 0h 0m 2s"]
                 )]
             ),
         ]
@@ -303,4 +310,155 @@ fn refused_or_unknown_game_commands_get_no_reply() {
         now + Duration::from_secs(6),
     );
     assert_eq!(sends(spaced), []);
+}
+
+#[test]
+fn slash_commands_in_a_bridge_channel_also_answer_in_game() {
+    for (channel, prefix) in [(GUILD_CHANNEL, "gc"), (OFFICER_CHANNEL, "oc")] {
+        let (mut core, now) = ready_core();
+        let actions = core.handle(slash_in(channel, "status", None), now);
+        assert_eq!(
+            actions[0],
+            reply(
+                "t1",
+                answer(
+                    "Status",
+                    "Hypixel: connected\nDiscord: connected\nUptime: 0h 0m 2s",
+                    GREEN
+                ),
+                false
+            )
+        );
+        assert_eq!(
+            sends_over_time(&mut core, actions, now),
+            [
+                Action::SendInGame(format!("{prefix} Alice: /status")),
+                Action::SendInGame(format!(
+                    "{prefix} Hypixel connected, Discord connected, up 0h 0m 2s"
+                )),
+            ]
+        );
+    }
+}
+
+#[test]
+fn slash_online_in_a_bridge_channel_also_answers_in_game() {
+    let (mut core, now) = ready_core();
+    let mut actions = core.handle(slash_in(GUILD_CHANNEL, "online", None), now);
+    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+    actions.extend(feed_online_list(&mut core, now + Duration::from_secs(1)));
+    assert_eq!(
+        sends_over_time(&mut core, actions, now + Duration::from_secs(1)),
+        [
+            gc("Alice: /online"),
+            Action::SendInGame(ONLINE_QUERY.into()),
+            gc("Online 1/1: KRISTIAAAAAAAAAN"),
+        ]
+    );
+}
+
+#[test]
+fn slash_commands_show_in_game_only_from_bridge_channels_and_for_members() {
+    let cases = [
+        (
+            GUILD_CHANNEL,
+            "status",
+            vec![
+                gc("Alice: /status"),
+                gc("Hypixel connected, Discord connected, up 0h 0m 2s"),
+            ],
+        ),
+        (OTHER_CHANNEL, "status", vec![]),
+        (GUILD_CHANNEL, "settings", vec![]),
+        (GUILD_CHANNEL, "reconnect", vec![]),
+    ];
+    for (channel, command, expected) in cases {
+        let (mut core, now) = ready_core();
+        let actions = core.handle(slash_in(channel, command, None), now);
+        let sent: Vec<Action> = sends_over_time(&mut core, actions, now)
+            .into_iter()
+            .filter(|action| *action != limbo())
+            .collect();
+        assert_eq!(sent, expected, "{command}");
+    }
+}
+
+#[test]
+fn refused_or_muted_slash_commands_send_nothing_in_game() {
+    let (mut core, now) = ready_core();
+    let first = core.handle(slash_in(GUILD_CHANNEL, "status", None), now);
+    assert_eq!(sends_over_time(&mut core, first, now).len(), 2);
+    let later = now + Duration::from_secs(6);
+    let again = core.handle(slash_in(GUILD_CHANNEL, "status", None), later);
+    assert_eq!(sends_over_time(&mut core, again, later), []);
+
+    let (mut core, now) = ready_core();
+    core.handle(line("Your mute will expire in 6d 23h 59m"), now);
+    let muted = core.handle(slash_in(GUILD_CHANNEL, "status", None), now);
+    assert_eq!(sends_over_time(&mut core, muted, now), []);
+}
+
+#[test]
+fn prefix_commands_from_discord_run_after_the_relayed_message() {
+    let (mut core, now) = ready_core();
+    let actions = core.handle(discord("Alice", "!status"), now);
+    let mut posted = Vec::new();
+    let mut sent = sends(actions);
+    for second in 1..=5 {
+        let actions = core.handle(Event::Tick, now + Duration::from_secs(second));
+        posted.extend(
+            actions
+                .iter()
+                .filter(|action| matches!(action, Action::PostEmbeds { .. }))
+                .map(|action| format!("{action:?}")),
+        );
+        sent.extend(sends(actions));
+    }
+    let answer = "Hypixel connected, Discord connected, up 0h 0m 2s";
+    assert_eq!(sent, [gc("Alice: !status"), gc(answer)]);
+    assert_eq!(
+        posted,
+        [format!(
+            "{:?}",
+            embeds_to(
+                GUILD_CHANNEL,
+                vec![embed(None, "KRISTIAAAAAAAAAN", GRAY, &[answer])]
+            )
+        )]
+    );
+}
+
+#[test]
+fn prefix_level_from_discord_needs_a_player_name() {
+    let (mut core, now) = ready_core();
+    let actions = core.handle(discord("Alice", "!level"), now);
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [
+            gc("Alice: !level"),
+            gc("Name a player, for example !level PolarBlunk."),
+        ]
+    );
+}
+
+#[test]
+fn prefix_commands_from_discord_respect_the_cooldown_and_a_mute() {
+    let (mut core, now) = ready_core();
+    let first = core.handle(discord("Alice", "!status"), now);
+    assert_eq!(sends_over_time(&mut core, first, now).len(), 2);
+    let later = now + Duration::from_secs(6);
+    let again = core.handle(discord_with_id(2, "!status"), later);
+    assert_eq!(
+        sends_over_time(&mut core, again, later),
+        [gc("Alice: !status")]
+    );
+
+    let (mut core, now) = ready_core();
+    core.handle(line("Your mute will expire in 6d 23h 59m"), now);
+    let muted = core.handle(discord("Alice", "!status"), now);
+    assert!(
+        !sends_over_time(&mut core, muted, now)
+            .iter()
+            .any(|action| matches!(action, Action::SendInGame(text) if text.contains("connected"))),
+    );
 }

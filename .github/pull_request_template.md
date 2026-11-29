@@ -4,7 +4,7 @@
 
 ## Breaking change
 
-<!-- Does this PR change behavior, configuration, or output that operators or players depend on? If it does not, write "None". If it does, describe the change and add "!" to the PR title, for example "feat!: rename the relay channel variable". -->
+<!-- Does this PR change behavior, configuration, or output that operators or players depend on? If it does not, write "None". If it does, describe the change and add "!" to the PR title, for example "feat!: rename the bridge channel variable". -->
 
 ## AI disclosure
 

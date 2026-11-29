@@ -1,6 +1,6 @@
 # No echo goes back to Discord
 
-The bridge drops every guild chat and officer chat line that the bridge account wrote, its echo. Relayed Discord messages and command replies therefore never return to a relay channel through the game. When a reply to an in-game command must appear on Discord, the core posts it there itself.
+The bridge drops every guild chat and officer chat line that the bridge account wrote, its echo. Relayed Discord messages and command replies therefore never return to a bridge channel through the game. When a reply to an in-game command must appear on Discord, the core posts it there itself.
 
 ## Considered Options
 

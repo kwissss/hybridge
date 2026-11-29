@@ -99,7 +99,7 @@ pub fn render(
 
 // Replaces each blocked word or phrase, as whole words in any case, and says
 // whether it replaced anything.
-fn censor(text: &str, blocked_words: &[String]) -> (String, bool) {
+pub fn censor(text: &str, blocked_words: &[String]) -> (String, bool) {
     let words = |text: &str| -> Vec<(usize, usize)> {
         let mut words = Vec::new();
         let mut start = None;

@@ -27,7 +27,7 @@ fn run(
 }
 
 const TOKEN: (&str, &str) = ("HYBRIDGE__DISCORD__TOKEN", "t0ken");
-const CHANNEL: (&str, &str) = ("HYBRIDGE__RELAY__GUILD_CHANNEL", "1234567890");
+const CHANNEL: (&str, &str) = ("HYBRIDGE__DISCORD__GUILD_CHANNEL", "1234567890");
 
 fn env_source(var: &str) -> Source {
     Source::Env { var: var.into() }
@@ -197,69 +197,69 @@ fn values_and_sources() {
             ),
         ),
         (
-            "guild relay channel from variable",
+            "guild bridge channel from variable",
             &[TOKEN, CHANNEL],
             None,
             &[],
             |c| {
                 (
-                    c.relay.guild_channel.value.to_string(),
-                    c.relay.guild_channel.source.clone(),
+                    c.discord.guild_channel.value.to_string(),
+                    c.discord.guild_channel.source.clone(),
                 )
             },
-            ("1234567890", env_source("HYBRIDGE__RELAY__GUILD_CHANNEL")),
+            ("1234567890", env_source("HYBRIDGE__DISCORD__GUILD_CHANNEL")),
         ),
         (
-            "guild relay channel from config file",
+            "guild bridge channel from config file",
             &[TOKEN],
-            Some("[relay]\nguild_channel = 987654321\n"),
+            Some("[discord]\nguild_channel = 987654321\n"),
             &[],
             |c| {
                 (
-                    c.relay.guild_channel.value.to_string(),
-                    c.relay.guild_channel.source.clone(),
+                    c.discord.guild_channel.value.to_string(),
+                    c.discord.guild_channel.source.clone(),
                 )
             },
-            ("987654321", file_source("relay.guild_channel")),
+            ("987654321", file_source("discord.guild_channel")),
         ),
         (
-            "no officer relay channel by default",
+            "no officer bridge channel by default",
             &[TOKEN, CHANNEL],
             None,
             &[],
             |c| {
                 (
-                    format!("{:?}", c.relay.officer_channel.value),
-                    c.relay.officer_channel.source.clone(),
+                    format!("{:?}", c.discord.officer_channel.value),
+                    c.discord.officer_channel.source.clone(),
                 )
             },
             ("None", Source::Default),
         ),
         (
-            "officer relay channel from variable",
-            &[TOKEN, CHANNEL, ("HYBRIDGE__RELAY__OFFICER_CHANNEL", "55")],
+            "officer bridge channel from variable",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__DISCORD__OFFICER_CHANNEL", "55")],
             None,
             &[],
             |c| {
                 (
-                    format!("{:?}", c.relay.officer_channel.value),
-                    c.relay.officer_channel.source.clone(),
+                    format!("{:?}", c.discord.officer_channel.value),
+                    c.discord.officer_channel.source.clone(),
                 )
             },
-            ("Some(55)", env_source("HYBRIDGE__RELAY__OFFICER_CHANNEL")),
+            ("Some(55)", env_source("HYBRIDGE__DISCORD__OFFICER_CHANNEL")),
         ),
         (
-            "officer relay channel from config file",
+            "officer bridge channel from config file",
             &[TOKEN, CHANNEL],
-            Some("[relay]\nofficer_channel = 66\n"),
+            Some("[discord]\nofficer_channel = 66\n"),
             &[],
             |c| {
                 (
-                    format!("{:?}", c.relay.officer_channel.value),
-                    c.relay.officer_channel.source.clone(),
+                    format!("{:?}", c.discord.officer_channel.value),
+                    c.discord.officer_channel.source.clone(),
                 )
             },
-            ("Some(66)", file_source("relay.officer_channel")),
+            ("Some(66)", file_source("discord.officer_channel")),
         ),
         (
             "pridge link encoder by default",
@@ -488,16 +488,36 @@ fn rows_show_values_and_sources_without_secrets() {
         Some(("[hidden]", "HYBRIDGE__DISCORD__TOKEN"))
     );
     assert_eq!(
-        row("relay.guild_channel"),
-        Some(("1234567890", "HYBRIDGE__RELAY__GUILD_CHANNEL"))
+        row("discord.guild_channel"),
+        Some(("1234567890", "HYBRIDGE__DISCORD__GUILD_CHANNEL"))
     );
     assert_eq!(row("metrics.port"), Some(("9090", "default")));
     assert_eq!(row("commands.prefix"), Some(("!", "default")));
-    assert_eq!(row("relay.officer_channel"), Some(("none", "default")));
+    assert_eq!(row("discord.officer_channel"), Some(("none", "default")));
     assert_eq!(row("relay.link_encoder"), Some(("pridge", "default")));
     assert_eq!(row("relay.blocked_words"), Some(("none", "default")));
-    assert_eq!(rows.len(), 13);
+    assert_eq!(row("hypixel.api_key"), Some(("none", "default")));
+    assert_eq!(rows.len(), 14);
     assert!(!format!("{rows:?}").contains("t0ken"));
+}
+
+#[test]
+fn the_hypixel_api_key_is_optional_and_hidden() {
+    let config = run(&[TOKEN, CHANNEL], None, &[]).unwrap();
+    assert!(config.hypixel.api_key.value.is_none());
+    let key = ("HYBRIDGE__HYPIXEL__API_KEY", "k3y-value");
+    let config = run(&[TOKEN, CHANNEL, key], None, &[]).unwrap();
+    assert_eq!(
+        config.hypixel.api_key.value.as_ref().map(Secret::expose),
+        Some("k3y-value")
+    );
+    let rows = config.rows();
+    assert!(rows.contains(&(
+        "hypixel.api_key".into(),
+        "[hidden]".into(),
+        "HYBRIDGE__HYPIXEL__API_KEY".into()
+    )));
+    assert!(!format!("{rows:?} {config:?}").contains("k3y-value"));
 }
 
 #[test]
@@ -505,7 +525,7 @@ fn rows_show_values_as_they_are_written() {
     let env = [
         TOKEN,
         CHANNEL,
-        ("HYBRIDGE__RELAY__OFFICER_CHANNEL", "55"),
+        ("HYBRIDGE__DISCORD__OFFICER_CHANNEL", "55"),
         ("HYBRIDGE__RELAY__BLOCKED_WORDS", "bad,worse"),
         ("HYBRIDGE__DISCORD__OPERATOR_ROLES", "7,8"),
         ("HYBRIDGE__RELAY__LINK_ENCODER", "none"),
@@ -517,7 +537,7 @@ fn rows_show_values_as_they_are_written() {
             .map(|row| row.1.clone())
             .unwrap()
     };
-    assert_eq!(value("relay.officer_channel"), "55");
+    assert_eq!(value("discord.officer_channel"), "55");
     assert_eq!(value("relay.blocked_words"), "bad, worse");
     assert_eq!(value("discord.operator_roles"), "7, 8");
     assert_eq!(value("relay.link_encoder"), "none");
@@ -528,7 +548,7 @@ fn rows_show_values_as_they_are_written() {
 fn guild_activity_channel() {
     let cases = [
         (
-            "guild relay channel by default",
+            "guild bridge channel by default",
             &[TOKEN, CHANNEL][..],
             Some(1234567890),
         ),
@@ -583,7 +603,7 @@ fn default_file_changes_nothing() {
         default_file.contains("# officer_channel = "),
         "{default_file}"
     );
-    assert_eq!(config.relay.officer_channel.source, Source::Default);
+    assert_eq!(config.discord.officer_channel.source, Source::Default);
     assert_eq!(config.relay.link_encoder.source, Source::Default);
     assert_eq!(config.relay.blocked_words.source, Source::Default);
     assert_eq!(config.discord.admin_channel.source, Source::Default);
@@ -623,7 +643,7 @@ fn variables_that_are_not_utf8() {
             OsString::from("t0ken"),
         ),
         (
-            OsString::from("HYBRIDGE__RELAY__GUILD_CHANNEL"),
+            OsString::from("HYBRIDGE__DISCORD__GUILD_CHANNEL"),
             OsString::from("1234567890"),
         ),
         (
@@ -913,35 +933,35 @@ fn errors() {
             }],
         ),
         (
-            "missing guild relay channel",
+            "missing guild bridge channel",
             &[TOKEN],
             None,
             &[],
             &[ConfigError::Missing {
-                var: "HYBRIDGE__RELAY__GUILD_CHANNEL".into(),
+                var: "HYBRIDGE__DISCORD__GUILD_CHANNEL".into(),
             }],
         ),
         (
-            "guild relay channel that is not an ID",
-            &[TOKEN, ("HYBRIDGE__RELAY__GUILD_CHANNEL", "general")],
+            "guild bridge channel that is not an ID",
+            &[TOKEN, ("HYBRIDGE__DISCORD__GUILD_CHANNEL", "general")],
             None,
             &[],
             &[ConfigError::Invalid {
-                source: env_source("HYBRIDGE__RELAY__GUILD_CHANNEL"),
+                source: env_source("HYBRIDGE__DISCORD__GUILD_CHANNEL"),
                 expected: "a Discord channel ID",
             }],
         ),
         (
-            "officer relay channel that is not an ID",
+            "officer bridge channel that is not an ID",
             &[
                 TOKEN,
                 CHANNEL,
-                ("HYBRIDGE__RELAY__OFFICER_CHANNEL", "officers"),
+                ("HYBRIDGE__DISCORD__OFFICER_CHANNEL", "officers"),
             ],
             None,
             &[],
             &[ConfigError::Invalid {
-                source: env_source("HYBRIDGE__RELAY__OFFICER_CHANNEL"),
+                source: env_source("HYBRIDGE__DISCORD__OFFICER_CHANNEL"),
                 expected: "a Discord channel ID",
             }],
         ),
@@ -990,12 +1010,12 @@ fn errors() {
             }],
         ),
         (
-            "guild relay channel zero",
-            &[TOKEN, ("HYBRIDGE__RELAY__GUILD_CHANNEL", "0")],
+            "guild bridge channel zero",
+            &[TOKEN, ("HYBRIDGE__DISCORD__GUILD_CHANNEL", "0")],
             None,
             &[],
             &[ConfigError::Invalid {
-                source: env_source("HYBRIDGE__RELAY__GUILD_CHANNEL"),
+                source: env_source("HYBRIDGE__DISCORD__GUILD_CHANNEL"),
                 expected: "a Discord channel ID",
             }],
         ),

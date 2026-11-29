@@ -53,7 +53,7 @@ pub fn activity_embed(text: &str, player: &str, color: u32) -> Embed {
     }
 }
 
-fn head(player: &str) -> String {
+pub fn head(player: &str) -> String {
     format!("https://mc-heads.net/avatar/{player}")
 }
 

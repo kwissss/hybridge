@@ -3,6 +3,7 @@ mod commands;
 mod embeds;
 mod in_game;
 mod links;
+mod lookups;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
@@ -16,6 +17,8 @@ use embeds::{
     BATCH_WINDOW, Batch, GREEN, RED, YELLOW, activity_embed, alert, chat_embed, login_prompt,
     notice,
 };
+use lookups::Lookups;
+pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Side {
@@ -36,6 +39,7 @@ pub enum Event {
     LoginPrompt(String),
     DiscordMessage(Box<DiscordMessage>),
     SlashCommand(SlashCommand),
+    Fetched(Fetched),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -48,7 +52,10 @@ pub struct Interaction {
 pub struct SlashCommand {
     pub interaction: Interaction,
     pub name: String,
+    pub argument: Option<String>,
+    pub channel: NonZeroU64,
     pub user: NonZeroU64,
+    pub author: DiscordUser,
     pub roles: Vec<NonZeroU64>,
 }
 
@@ -71,6 +78,7 @@ pub struct ChatText {
 pub struct DiscordMessage {
     pub id: NonZeroU64,
     pub channel: NonZeroU64,
+    pub user: NonZeroU64,
     pub author: DiscordUser,
     pub content: String,
     pub reply_to: Option<Reply>,
@@ -146,12 +154,8 @@ pub enum Action {
         token: String,
         embed: Embed,
     },
-    // An ephemeral message after the first response to a slash command.
-    FollowUp {
-        token: String,
-        embed: Embed,
-    },
     ReconnectMinecraft,
+    Fetch(Fetch),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -162,7 +166,8 @@ enum Caller {
 
 enum Requester {
     Game(Chat),
-    Slash(Interaction),
+    // A member command from a bridge channel also answers in the paired chat.
+    Slash(Interaction, Option<Chat>),
 }
 
 // Hypixel answers /g online at once, so a longer wait means no answer.
@@ -236,6 +241,8 @@ pub struct Settings {
     pub officer_roles: Vec<NonZeroU64>,
     pub operator_roles: Vec<NonZeroU64>,
     pub settings_rows: Vec<(String, String, String)>,
+    // Lookups need the operator's Hypixel API key.
+    pub lookups: bool,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -266,6 +273,7 @@ pub struct Core {
     reconnect_deadline: Option<Instant>,
     online_line_in_flight: bool,
     next_speak_check: Option<Instant>,
+    lookups: Lookups,
 }
 
 impl Core {
@@ -289,6 +297,7 @@ impl Core {
             reconnect_deadline: None,
             online_line_in_flight: false,
             next_speak_check: None,
+            lookups: Lookups::default(),
         }
     }
 
@@ -312,6 +321,8 @@ impl Core {
                 actions.extend(self.fail_online(requester, "Hypixel did not answer.", true, now));
             }
         }
+        let outcomes = self.lookups.tick(now);
+        actions.extend(self.lookup_outcomes(outcomes, now));
         let (due, open): (Vec<Batch>, _) = std::mem::take(&mut self.batches)
             .into_iter()
             .partition(|batch| now.duration_since(batch.opened) >= BATCH_WINDOW);
@@ -383,24 +394,17 @@ impl Core {
                     name,
                     message,
                 }) => {
-                    let command = message
-                        .strip_prefix(self.settings.command_prefix.as_str())
-                        .and_then(|rest| rest.split(' ').next())
-                        .and_then(commands::find)
-                        .filter(|definition| definition.level == Level::Everyone);
+                    let command = self.prefix_command(&message);
                     let mut actions = self.relay_line(chat, rank, &name, message, &colors, now);
                     // A muted account cannot answer, and Discord must not show a reply the game never saw.
-                    if let Some(definition) = command
-                        && !matches!(
-                            self.account_state,
-                            Some(AccountState::Muted | AccountState::OutsideGuild)
-                        )
+                    if let Some((definition, argument)) = command
+                        && self.can_speak()
                     {
                         actions.extend(self.run_command(
                             definition,
+                            argument,
                             Caller::Game(name),
                             Requester::Game(chat),
-                            Level::Everyone,
                             now,
                         ));
                     }
@@ -411,7 +415,10 @@ impl Core {
             Event::SlashCommand(SlashCommand {
                 interaction,
                 name,
+                argument,
+                channel,
                 user,
+                author,
                 roles,
             }) => {
                 let refusal = |title: &str, text: String| {
@@ -436,11 +443,46 @@ impl Core {
                         format!("Only {} can use /{name}.", definition.level.members()),
                     );
                 }
+                let caller = Caller::Discord(user);
+                let chat = self
+                    .chat_of(channel)
+                    .filter(|_| definition.level == Level::Everyone && self.can_speak());
+                if let Some(chat) = chat
+                    && !self.cooling_down(&caller, definition, now)
+                {
+                    let content = match &argument {
+                        Some(argument) => format!("/{name} {argument}"),
+                        None => format!("/{name}"),
+                    };
+                    let message = DiscordMessage {
+                        id: interaction.id,
+                        channel,
+                        user,
+                        author,
+                        content,
+                        reply_to: None,
+                        sticker: false,
+                        attachments: Vec::new(),
+                        names: MentionNames::default(),
+                    };
+                    let rendered = in_game::render(
+                        chat,
+                        &message,
+                        self.settings.link_encoder,
+                        &self.settings.blocked_words,
+                    );
+                    self.send_queue
+                        .extend(rendered.lines.into_iter().map(|text| Outgoing {
+                            text,
+                            origin: None,
+                            last_part: true,
+                        }));
+                }
                 self.run_command(
                     definition,
-                    Caller::Discord(user),
-                    Requester::Slash(interaction),
-                    level,
+                    argument,
+                    caller,
+                    Requester::Slash(interaction, chat),
                     now,
                 )
             }
@@ -451,6 +493,10 @@ impl Core {
                 vec![]
             }
             Event::Tick => vec![],
+            Event::Fetched(fetched) => {
+                let outcomes = self.lookups.fetched(fetched, now);
+                self.lookup_outcomes(outcomes, now)
+            }
             Event::Problem(problem) => vec![Action::Alert(alert(problem, RED))],
             Event::LoginPrompt(link) => vec![Action::Alert(login_prompt(&link))],
             Event::ShuttingDown => {
@@ -476,10 +522,7 @@ impl Core {
                 actions
             }
             Event::DiscordMessage(message) => {
-                let chat = [Chat::Guild, Chat::Officer]
-                    .into_iter()
-                    .find(|&chat| self.relay_channel(chat) == Some(message.channel));
-                match chat {
+                match self.chat_of(message.channel) {
                     Some(chat) if !message.author.bot => {
                         let origin = MessageRef {
                             channel: message.channel,
@@ -501,14 +544,27 @@ impl Core {
                                 }
                             }));
                         self.just_queued = Some(origin);
+                        let mut actions = Vec::new();
                         if rendered.censored {
                             let pick = message.id.get() % CENSORED.len() as u64;
-                            return vec![origin.react(CENSORED[pick as usize])];
+                            actions.push(origin.react(CENSORED[pick as usize]));
                         }
+                        // The command runs after the relayed message, as if it came from the game.
+                        if let Some((definition, argument)) = self.prefix_command(&message.content)
+                            && self.can_speak()
+                        {
+                            actions.extend(self.run_command(
+                                definition,
+                                argument,
+                                Caller::Discord(message.user),
+                                Requester::Game(chat),
+                                now,
+                            ));
+                        }
+                        actions
                     }
-                    _ => {}
+                    _ => vec![],
                 }
-                vec![]
             }
         }
     }
@@ -539,7 +595,7 @@ impl Core {
         colors: &[(usize, u32)],
         now: Instant,
     ) -> Vec<Action> {
-        let Some(channel) = self.relay_channel(chat) else {
+        let Some(channel) = self.bridge_channel(chat) else {
             return vec![];
         };
         let rank = rank.as_ref().map(|(rank, offset)| {
@@ -556,21 +612,16 @@ impl Core {
     fn run_command(
         &mut self,
         definition: &commands::Definition,
+        argument: Option<String>,
         caller: Caller,
         requester: Requester,
-        level: Level,
         now: Instant,
     ) -> Vec<Action> {
-        let key = (caller, definition.command);
-        if self
-            .cooldowns
-            .get(&key)
-            .is_some_and(|last| now.duration_since(*last) < definition.cooldown)
-        {
+        if self.cooling_down(&caller, definition, now) {
             // A refused game command gets no reply, so it cannot flood guild chat.
             return match requester {
                 Requester::Game(_) => vec![],
-                Requester::Slash(interaction) => vec![Action::Respond {
+                Requester::Slash(interaction, _) => vec![Action::Respond {
                     interaction,
                     response: Response::Embed {
                         embed: commands::failure_embed(
@@ -587,39 +638,39 @@ impl Core {
         }
         self.cooldowns
             .retain(|(_, command), last| now.duration_since(*last) < commands::cooldown(*command));
-        self.cooldowns.insert(key, now);
+        self.cooldowns
+            .insert((caller.clone(), definition.command), now);
         match definition.command {
             Command::Status => {
                 let (minecraft, discord) = (self.minecraft_up, self.discord_up);
+                let uptime = now.duration_since(self.started.unwrap_or(now));
+                let line = commands::status_line(minecraft, discord, uptime);
                 match requester {
-                    Requester::Game(chat) => {
-                        self.reply_in_game(chat, commands::status_line(minecraft, discord), now)
-                    }
-                    Requester::Slash(interaction) => {
-                        let mut actions = vec![Action::Respond {
-                            interaction: interaction.clone(),
+                    Requester::Game(chat) => self.reply_in_game(chat, line, now),
+                    Requester::Slash(interaction, chat) => {
+                        self.answer_in_game(chat, line);
+                        vec![Action::Respond {
+                            interaction,
                             response: Response::Embed {
-                                embed: commands::status_embed(minecraft, discord),
+                                embed: commands::status_embed(
+                                    minecraft,
+                                    discord,
+                                    uptime,
+                                    // A message in parts counts once.
+                                    self.send_queue
+                                        .iter()
+                                        .filter(|out| out.origin.is_some() && out.last_part)
+                                        .count(),
+                                ),
                                 ephemeral: false,
                             },
-                        }];
-                        if level == Level::Operator {
-                            let uptime = now.duration_since(self.started.unwrap_or(now));
-                            actions.push(Action::FollowUp {
-                                token: interaction.token,
-                                embed: commands::operator_status_embed(
-                                    uptime,
-                                    self.send_queue.len(),
-                                ),
-                            });
-                        }
-                        actions
+                        }]
                     }
                 }
             }
             // Operator commands exist only on Discord, so the requester is a slash command.
             Command::Settings | Command::Reconnect => {
-                let Requester::Slash(interaction) = requester else {
+                let Requester::Slash(interaction, _) = requester else {
                     return vec![];
                 };
                 let mut actions = vec![Action::Respond {
@@ -630,7 +681,8 @@ impl Core {
                         } else {
                             commands::reconnect_embed(self.minecraft_up)
                         },
-                        ephemeral: true,
+                        // Settings can show private values, and a reconnect concerns everyone.
+                        ephemeral: definition.command == Command::Settings,
                     },
                 }];
                 if definition.command == Command::Reconnect && self.minecraft_up {
@@ -639,6 +691,7 @@ impl Core {
                 }
                 actions
             }
+            Command::Level => self.start_level(argument, caller, requester, now),
             Command::Online if !self.minecraft_up => self.fail_online(
                 requester,
                 "The bridge is not connected to Hypixel.",
@@ -647,7 +700,7 @@ impl Core {
             ),
             Command::Online => {
                 let mut actions = Vec::new();
-                if let Requester::Slash(interaction) = &requester {
+                if let Requester::Slash(interaction, _) = &requester {
                     actions.push(Action::Respond {
                         interaction: interaction.clone(),
                         response: Response::Deferred,
@@ -698,10 +751,17 @@ impl Core {
                                 commands::online_line(&request.list, in_game::line_room(chat));
                             self.reply_in_game(chat, line, now)
                         }
-                        Requester::Slash(interaction) => vec![Action::EditResponse {
-                            token: interaction.token,
-                            embed: commands::online_embed(&request.list),
-                        }],
+                        Requester::Slash(interaction, chat) => {
+                            if let Some(chat) = chat {
+                                let line =
+                                    commands::online_line(&request.list, in_game::line_room(chat));
+                                self.answer_in_game(Some(chat), line);
+                            }
+                            vec![Action::EditResponse {
+                                token: interaction.token,
+                                embed: commands::online_embed(&request.list),
+                            }]
+                        }
                     });
                 }
                 return actions;
@@ -719,13 +779,16 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let embed = commands::failure_embed(commands::ONLINE.title, text);
+        if let Requester::Slash(_, chat) = &requester {
+            self.answer_in_game(*chat, text.into());
+        }
         match requester {
             Requester::Game(chat) => self.reply_in_game(chat, text.into(), now),
-            Requester::Slash(interaction) if deferred => vec![Action::EditResponse {
+            Requester::Slash(interaction, _) if deferred => vec![Action::EditResponse {
                 token: interaction.token,
                 embed,
             }],
-            Requester::Slash(interaction) => vec![Action::Respond {
+            Requester::Slash(interaction, _) => vec![Action::Respond {
                 interaction,
                 response: Response::Embed {
                     embed,
@@ -735,14 +798,28 @@ impl Core {
         }
     }
 
+    // The slash reply already shows the answer on Discord, so it goes to the game only.
+    fn answer_in_game(&mut self, chat: Option<Chat>, text: String) {
+        if let Some(chat) = chat {
+            let (text, _) = in_game::censor(&text, &self.settings.blocked_words);
+            self.send_queue.push_back(Outgoing {
+                text: format!("{} {text}", chat.chat_prefix()),
+                origin: None,
+                last_part: true,
+            });
+        }
+    }
+
     // The echo of the reply never reaches Discord, so the core posts it there itself.
+    // A reply can repeat a member's words, so it passes the blocked words too.
     fn reply_in_game(&mut self, chat: Chat, text: String, now: Instant) -> Vec<Action> {
+        let (text, _) = in_game::censor(&text, &self.settings.blocked_words);
         self.send_queue.push_back(Outgoing {
             text: format!("{} {text}", chat.chat_prefix()),
             origin: None,
             last_part: true,
         });
-        let Some(channel) = self.relay_channel(chat) else {
+        let Some(channel) = self.bridge_channel(chat) else {
             return vec![];
         };
         let account = self.bridge_account.clone().unwrap_or_default();
@@ -769,7 +846,44 @@ impl Core {
         vec![std::mem::replace(&mut self.batches[index], fresh).post()]
     }
 
-    fn relay_channel(&self, chat: Chat) -> Option<NonZeroU64> {
+    fn prefix_command(
+        &self,
+        text: &str,
+    ) -> Option<(&'static commands::Definition, Option<String>)> {
+        let mut words = text
+            .strip_prefix(self.settings.command_prefix.as_str())?
+            .split(' ');
+        let definition = commands::find(words.next()?)
+            .filter(|definition| definition.level == Level::Everyone)?;
+        let argument = words.find(|word| !word.is_empty()).map(String::from);
+        Some((definition, argument))
+    }
+
+    fn chat_of(&self, channel: NonZeroU64) -> Option<Chat> {
+        [Chat::Guild, Chat::Officer]
+            .into_iter()
+            .find(|&chat| self.bridge_channel(chat) == Some(channel))
+    }
+
+    fn can_speak(&self) -> bool {
+        !matches!(
+            self.account_state,
+            Some(AccountState::Muted | AccountState::OutsideGuild)
+        )
+    }
+
+    fn cooling_down(
+        &self,
+        caller: &Caller,
+        definition: &commands::Definition,
+        now: Instant,
+    ) -> bool {
+        self.cooldowns
+            .get(&(caller.clone(), definition.command))
+            .is_some_and(|last| now.duration_since(*last) < definition.cooldown)
+    }
+
+    fn bridge_channel(&self, chat: Chat) -> Option<NonZeroU64> {
         match chat {
             Chat::Guild => Some(self.settings.guild_channel),
             Chat::Officer => self.settings.officer_channel,
@@ -915,7 +1029,7 @@ impl Core {
             return actions;
         }
         actions.push(Action::SetReadiness(ready));
-        // Without Discord, the notice cannot reach the relay channel.
+        // Without Discord, the notice cannot reach the bridge channel.
         if self.discord_up {
             actions.extend(if ready {
                 self.notice(ONLINE, GREEN)

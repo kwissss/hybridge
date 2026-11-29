@@ -1,9 +1,10 @@
 use std::time::Duration;
 
-use super::embeds::{Embed, GREEN, RED};
+use super::embeds::{Embed, GREEN, RED, head};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Command {
+    Level,
     Online,
     Status,
     Settings,
@@ -35,7 +36,19 @@ pub struct Definition {
     pub command: Command,
     pub level: Level,
     pub cooldown: Duration,
+    // A slash command requires its argument.
+    pub argument: Option<(&'static str, &'static str)>,
 }
+
+pub const LEVEL: Definition = Definition {
+    name: "level",
+    title: "SkyBlock Level",
+    description: "Show a player's SkyBlock level",
+    command: Command::Level,
+    level: Level::Everyone,
+    cooldown: Duration::from_secs(10),
+    argument: Some(("player", "The Minecraft name of the player")),
+};
 
 pub const ONLINE: Definition = Definition {
     name: "online",
@@ -44,6 +57,7 @@ pub const ONLINE: Definition = Definition {
     command: Command::Online,
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
+    argument: None,
 };
 
 pub const STATUS: Definition = Definition {
@@ -53,6 +67,7 @@ pub const STATUS: Definition = Definition {
     command: Command::Status,
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
+    argument: None,
 };
 
 pub const SETTINGS: Definition = Definition {
@@ -62,6 +77,7 @@ pub const SETTINGS: Definition = Definition {
     command: Command::Settings,
     level: Level::Operator,
     cooldown: Duration::from_secs(10),
+    argument: None,
 };
 
 pub const RECONNECT: Definition = Definition {
@@ -71,9 +87,10 @@ pub const RECONNECT: Definition = Definition {
     command: Command::Reconnect,
     level: Level::Operator,
     cooldown: Duration::from_secs(10),
+    argument: None,
 };
 
-pub const DEFINITIONS: [Definition; 4] = [ONLINE, STATUS, SETTINGS, RECONNECT];
+pub const DEFINITIONS: [Definition; 5] = [LEVEL, ONLINE, STATUS, SETTINGS, RECONNECT];
 
 pub fn cooldown(command: Command) -> Duration {
     DEFINITIONS
@@ -99,16 +116,40 @@ fn state(up: bool) -> &'static str {
     if up { "connected" } else { "disconnected" }
 }
 
-pub fn status_line(minecraft: bool, discord: bool) -> String {
-    format!("Hypixel {}, Discord {}", state(minecraft), state(discord))
+pub fn status_line(minecraft: bool, discord: bool, uptime: Duration) -> String {
+    format!(
+        "Hypixel {}, Discord {}, up {}",
+        state(minecraft),
+        state(discord),
+        hours_minutes_seconds(uptime)
+    )
 }
 
-pub fn status_embed(minecraft: bool, discord: bool) -> Embed {
+fn hours_minutes_seconds(duration: Duration) -> String {
+    let seconds = duration.as_secs();
+    format!(
+        "{}h {}m {}s",
+        seconds / 3600,
+        seconds / 60 % 60,
+        seconds % 60
+    )
+}
+
+pub fn status_embed(minecraft: bool, discord: bool, uptime: Duration, queued: usize) -> Embed {
+    let mut description = format!(
+        "Hypixel: {}\nDiscord: {}\nUptime: {}",
+        state(minecraft),
+        state(discord),
+        hours_minutes_seconds(uptime)
+    );
+    if queued > 0 {
+        description.push_str(&format!("\nSend queue: {queued}"));
+    }
     Embed {
         author: Some(STATUS.title.into()),
         icon_url: None,
         color: if minecraft && discord { GREEN } else { RED },
-        description: format!("Hypixel: {}\nDiscord: {}", state(minecraft), state(discord)),
+        description,
         fields: Vec::new(),
     }
 }
@@ -154,22 +195,6 @@ pub fn online_embed(list: &OnlineList) -> Embed {
         icon_url: None,
         color: GREEN,
         description: groups.join("\n"),
-        fields: Vec::new(),
-    }
-}
-
-pub fn operator_status_embed(uptime: Duration, queued: usize) -> Embed {
-    let seconds = uptime.as_secs();
-    Embed {
-        author: Some("Operator details".into()),
-        icon_url: None,
-        color: GREEN,
-        description: format!(
-            "Uptime: {}h {}m {}s\nSend queue: {queued}",
-            seconds / 3600,
-            seconds / 60 % 60,
-            seconds % 60
-        ),
         fields: Vec::new(),
     }
 }
@@ -225,5 +250,50 @@ pub fn failure_embed(title: &str, text: &str) -> Embed {
         color: RED,
         description: text.into(),
         fields: Vec::new(),
+    }
+}
+
+// SkyBlock levels each need 100 experience.
+const XP_PER_LEVEL: u64 = 100;
+
+pub struct SkyBlockLevel {
+    pub player: String,
+    pub experience: u64,
+    pub profile: String,
+}
+
+impl SkyBlockLevel {
+    fn level(&self) -> u64 {
+        self.experience / XP_PER_LEVEL
+    }
+}
+
+// A colon would make mods that parse bridge lines read the line as a Discord message.
+pub fn level_line(level: &SkyBlockLevel) -> String {
+    let progress = level.experience % XP_PER_LEVEL;
+    format!(
+        "SkyBlock level for {} ({}) is {}.{progress:02} | {} XP to level {}",
+        level.player,
+        level.profile,
+        level.level(),
+        XP_PER_LEVEL - progress,
+        level.level() + 1
+    )
+}
+
+pub fn level_embed(level: &SkyBlockLevel) -> Embed {
+    Embed {
+        author: Some(level.player.clone()),
+        icon_url: Some(head(&level.player)),
+        color: GREEN,
+        description: String::new(),
+        fields: vec![
+            ("SkyBlock Level".into(), level.level().to_string()),
+            (
+                "Progress".into(),
+                format!("{}/{XP_PER_LEVEL} XP", level.experience % XP_PER_LEVEL),
+            ),
+            ("Profile".into(), level.profile.clone()),
+        ],
     }
 }

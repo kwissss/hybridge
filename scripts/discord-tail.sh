@@ -12,8 +12,8 @@ env_value() {
 }
 
 case $target in
-guild) channel=$(env_value HYBRIDGE__RELAY__GUILD_CHANNEL) ;;
-officer) channel=$(env_value HYBRIDGE__RELAY__OFFICER_CHANNEL) ;;
+guild) channel=$(env_value HYBRIDGE__DISCORD__GUILD_CHANNEL) ;;
+officer) channel=$(env_value HYBRIDGE__DISCORD__OFFICER_CHANNEL) ;;
 admin) channel=$(env_value HYBRIDGE__DISCORD__ADMIN_CHANNEL) ;;
 *) channel=$target ;;
 esac

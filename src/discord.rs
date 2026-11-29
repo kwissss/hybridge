@@ -9,7 +9,10 @@ use twilight_gateway::{
 };
 use twilight_http::Client;
 use twilight_http::request::channel::reaction::RequestReactionType;
-use twilight_model::application::command::{Command, CommandType};
+use twilight_model::application::command::{
+    Command, CommandOption, CommandOptionType, CommandType,
+};
+use twilight_model::application::interaction::application_command::CommandOptionValue;
 use twilight_model::application::interaction::{InteractionData, InteractionType};
 use twilight_model::channel::Message;
 use twilight_model::channel::message::embed::{EmbedAuthor, EmbedField};
@@ -72,9 +75,11 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                 if interaction.kind == InteractionType::ApplicationCommand =>
             {
                 let interaction = interaction.0;
-                let (Some(InteractionData::ApplicationCommand(data)), Some(user)) =
-                    (&interaction.data, interaction.author_id())
-                else {
+                let (Some(InteractionData::ApplicationCommand(data)), Some(user), Some(channel)) = (
+                    &interaction.data,
+                    interaction.author(),
+                    interaction.channel.as_ref(),
+                ) else {
                     continue;
                 };
                 Event::SlashCommand(SlashCommand {
@@ -83,7 +88,13 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                         token: interaction.token.clone(),
                     },
                     name: data.name.clone(),
-                    user: user.into_nonzero(),
+                    argument: data.options.iter().find_map(|option| match &option.value {
+                        CommandOptionValue::String(value) => Some(value.clone()),
+                        _ => None,
+                    }),
+                    channel: channel.id.into_nonzero(),
+                    user: user.id.into_nonzero(),
+                    author: discord_user(user, interaction.member.as_ref(), false),
                     roles: interaction
                         .member
                         .as_ref()
@@ -141,7 +152,28 @@ async fn register_commands(
             name: definition.name.into(),
             name_localizations: None,
             nsfw: None,
-            options: Vec::new(),
+            options: definition
+                .argument
+                .iter()
+                .map(|&(name, description)| CommandOption {
+                    autocomplete: None,
+                    channel_types: None,
+                    choices: None,
+                    description: description.into(),
+                    description_localizations: None,
+                    kind: CommandOptionType::String,
+                    // Minecraft names have at most 16 characters.
+                    max_length: Some(16),
+                    max_value: None,
+                    min_length: None,
+                    min_value: None,
+                    name: name.into(),
+                    name_localizations: None,
+                    options: None,
+                    file_types: None,
+                    required: Some(true),
+                })
+                .collect(),
             // Discord sets the version, so any value works on creation.
             version: Id::new(1),
         })
@@ -210,6 +242,7 @@ fn discord_message(
     DiscordMessage {
         id: message.id.into_nonzero(),
         channel: message.channel_id.into_nonzero(),
+        user: message.author.id.into_nonzero(),
         author: discord_user(
             &message.author,
             message.member.as_ref(),
@@ -309,23 +342,6 @@ impl Poster {
             .interaction(application_id)
             .update_response(token)
             .embeds(Some(&embeds))
-            .await;
-        if let Err(err) = result {
-            warn!(error = %err, "cannot answer a slash command");
-        }
-    }
-
-    pub async fn follow_up(&self, token: &str, embed: Embed) {
-        let Some(application_id) = self.application_id().await else {
-            return;
-        };
-        let embeds = [discord_embed(&embed)];
-        let result = self
-            .client
-            .interaction(application_id)
-            .create_followup(token)
-            .embeds(&embeds)
-            .flags(MessageFlags::EPHEMERAL)
             .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot answer a slash command");
