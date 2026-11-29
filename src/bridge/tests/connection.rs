@@ -1,0 +1,342 @@
+use super::*;
+
+#[test]
+fn reconnect_forces_a_new_session() {
+    let (mut core, now) = ready_core();
+    assert_eq!(
+        core.handle(
+            slash_with_roles("reconnect", 7, "t1", &[OPERATOR_ROLE]),
+            now
+        ),
+        [
+            reply(
+                "t1",
+                answer("Reconnect", "Reconnecting to Hypixel.", GREEN),
+                true
+            ),
+            Action::ReconnectMinecraft,
+        ]
+    );
+}
+
+#[test]
+fn a_forced_reconnect_tells_members() {
+    let (mut core, now) = ready_core();
+    core.handle(
+        slash_with_roles("reconnect", 7, "t1", &[OPERATOR_ROLE]),
+        now,
+    );
+    assert_eq!(
+        core.handle(Event::Disconnected(Side::Minecraft), now),
+        [
+            alert(
+                "Reconnecting to Hypixel, as requested with /reconnect.",
+                YELLOW
+            ),
+            Action::SetReadiness(false),
+            notice("The bridge is reconnecting.", YELLOW),
+        ]
+    );
+    assert_eq!(
+        without_alerts(core.handle(Event::Connected(Side::Minecraft), now)),
+        [
+            Action::SetReadiness(true),
+            notice("The bridge is online.", GREEN),
+            limbo(),
+        ]
+    );
+    assert_eq!(
+        without_alerts(core.handle(Event::Disconnected(Side::Minecraft), now)),
+        [
+            Action::SetReadiness(false),
+            notice("The bridge is offline.", RED),
+        ]
+    );
+}
+
+#[test]
+fn a_reconnect_that_takes_too_long_becomes_an_outage() {
+    let (mut core, now) = ready_core();
+    let at = |s| now + Duration::from_secs(s);
+    core.handle(
+        slash_with_roles("reconnect", 7, "t1", &[OPERATOR_ROLE]),
+        now,
+    );
+    core.handle(Event::Disconnected(Side::Minecraft), now);
+    core.handle(Event::Disconnected(Side::Discord), at(10));
+    core.handle(Event::Connected(Side::Discord), at(20));
+    assert_eq!(without_alerts(core.handle(Event::Tick, at(59))), []);
+    assert_eq!(
+        without_alerts(core.handle(Event::Tick, at(60))),
+        [notice("The bridge is offline.", RED)]
+    );
+    assert_eq!(without_alerts(core.handle(Event::Tick, at(61))), []);
+}
+
+#[test]
+fn reconnect_while_hypixel_is_down() {
+    let mut core = Core::new(settings());
+    let now = Instant::now();
+    core.handle(Event::Connected(Side::Discord), now);
+    assert_eq!(
+        core.handle(
+            slash_with_roles("reconnect", 7, "t1", &[OPERATOR_ROLE]),
+            now
+        ),
+        [reply(
+            "t1",
+            answer(
+                "Reconnect",
+                "The bridge is already reconnecting to Hypixel.",
+                GREEN
+            ),
+            true
+        )]
+    );
+}
+
+#[test]
+fn notices_come_after_waiting_lines() {
+    let (mut core, now) = connected_core();
+    core.handle(Event::Connected(Side::Discord), now);
+    core.handle(line("Guild > [VIP] Steve: bye"), now);
+    let steve = embeds_to(
+        GUILD_CHANNEL,
+        vec![embed(Some("VIP"), "Steve", GRAY, &["bye"])],
+    );
+    assert_eq!(
+        without_alerts(core.handle(Event::Disconnected(Side::Minecraft), now)),
+        [
+            Action::SetReadiness(false),
+            steve,
+            notice("The bridge is offline.", RED),
+        ]
+    );
+}
+
+#[test]
+fn shutdown_posts_waiting_lines_first() {
+    let (mut core, now) = connected_core();
+    core.handle(Event::Connected(Side::Discord), now);
+    core.handle(line("Guild > [VIP] Steve: last words"), now);
+    assert_eq!(
+        core.handle(Event::ShuttingDown, now),
+        [
+            alert("Hybridge is stopping.", YELLOW),
+            embeds_to(
+                GUILD_CHANNEL,
+                vec![embed(Some("VIP"), "Steve", GRAY, &["last words"])],
+            ),
+            notice("The bridge is offline.", RED),
+        ]
+    );
+}
+
+#[test]
+fn bridge_account_goes_to_limbo_on_connect() {
+    let mut core = Core::new(settings());
+    let start = Instant::now();
+    let at = |ms| start + Duration::from_millis(ms);
+    let steps = [
+        (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
+        (Event::Connected(Side::Minecraft), 2000, vec![online_line()]),
+        (Event::Disconnected(Side::Minecraft), 3000, vec![]),
+        (Event::Connected(Side::Minecraft), 4000, vec![limbo()]),
+    ];
+    for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
+        assert_eq!(
+            without_alerts(core.handle(event, at(ms))),
+            expected,
+            "step {step}"
+        );
+    }
+}
+
+#[test]
+fn each_login_sends_the_online_line_after_limbo() {
+    let mut core = Core::new(settings());
+    let start = Instant::now();
+    assert_eq!(
+        sends(core.handle(Event::Connected(Side::Minecraft), start)),
+        [limbo()]
+    );
+    assert_eq!(
+        sends(core.handle(Event::Tick, start + Duration::from_secs(1))),
+        [online_line()]
+    );
+}
+
+#[test]
+fn the_answer_to_the_online_line_shows_the_account_state() {
+    let echo = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
+    let cases = [
+        ("echo", echo, AccountState::Speaking),
+        (
+            "repeat after a quick restart",
+            "You cannot say the same message twice!",
+            AccountState::Speaking,
+        ),
+        (
+            "mute",
+            "Your mute will expire in 6d 23h 59m",
+            AccountState::Muted,
+        ),
+        (
+            "outside a guild",
+            "You must be in a guild to use this command!",
+            AccountState::OutsideGuild,
+        ),
+    ];
+    for (name, reply, state) in cases {
+        let mut core = Core::new(settings());
+        let start = Instant::now();
+        core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), start);
+        core.handle(Event::Connected(Side::Minecraft), start);
+        core.handle(Event::Tick, start + Duration::from_secs(1));
+        let actions = core.handle(line(reply), start + Duration::from_secs(1));
+        assert!(
+            actions.contains(&Action::SetAccountState(state)),
+            "{name}: {actions:?}"
+        );
+    }
+}
+
+#[test]
+fn shutdown_announces_offline_while_ready() {
+    let (mut core, now) = connected_core();
+    core.handle(Event::Connected(Side::Discord), now);
+    assert_eq!(
+        core.handle(Event::ShuttingDown, now),
+        [
+            alert("Hybridge is stopping.", YELLOW),
+            notice("The bridge is offline.", RED)
+        ]
+    );
+    let (mut core, now) = connected_core();
+    assert_eq!(
+        core.handle(Event::ShuttingDown, now),
+        [alert("Hybridge is stopping.", YELLOW)]
+    );
+}
+
+#[test]
+fn connection_changes_raise_alerts() {
+    let mut core = Core::new(settings());
+    let now = Instant::now();
+    let alerts = |actions: Vec<Action>| -> Vec<Action> {
+        actions
+            .into_iter()
+            .filter(|action| matches!(action, Action::Alert(_)))
+            .collect()
+    };
+    let steps = [
+        (
+            Event::Connected(Side::Discord),
+            vec![alert("Connected to Discord.", GREEN)],
+        ),
+        (Event::Connected(Side::Discord), vec![]),
+        (
+            Event::Connected(Side::Minecraft),
+            vec![alert("Connected to Hypixel.", GREEN)],
+        ),
+        (
+            Event::Problem("Hypixel closed the connection: You were kicked for spam.".into()),
+            vec![alert(
+                "Hypixel closed the connection: You were kicked for spam.",
+                RED,
+            )],
+        ),
+        (
+            Event::Disconnected(Side::Minecraft),
+            vec![alert("Disconnected from Hypixel.", RED)],
+        ),
+        (Event::Disconnected(Side::Minecraft), vec![]),
+        (
+            Event::Disconnected(Side::Discord),
+            vec![alert("Disconnected from Discord.", RED)],
+        ),
+    ];
+    for (step, (event, expected)) in steps.into_iter().enumerate() {
+        assert_eq!(alerts(core.handle(event, now)), expected, "step {step}");
+    }
+}
+
+#[test]
+fn the_login_prompt_goes_only_to_the_admin_channel() {
+    let mut core = Core::new(settings());
+    assert_eq!(
+        core.handle(
+            Event::LoginPrompt("https://www.microsoft.com/link?otc=ABCD1234".into()),
+            Instant::now()
+        ),
+        [Action::Alert(Embed {
+            author: Some("Microsoft login".into()),
+            icon_url: None,
+            color: YELLOW,
+            description:
+                "Log in the bridge account here: https://www.microsoft.com/link?otc=ABCD1234".into(),
+            fields: Vec::new(),
+        })]
+    );
+}
+
+#[test]
+fn shutdown_marks_queued_messages_as_not_sent() {
+    let (mut core, now) = connected_core();
+    let two = NonZeroU64::new(2).unwrap();
+    core.handle(discord_with_id(1, "one"), now);
+    core.handle(discord_with_id(2, "two"), now);
+    assert_eq!(
+        core.handle(Event::ShuttingDown, now),
+        [
+            alert("Hybridge is stopping.", YELLOW),
+            rejected(two),
+            not_waiting(two)
+        ]
+    );
+}
+
+#[test]
+fn readiness_needs_both_connections() {
+    let mut core = Core::new(settings());
+    let start = Instant::now();
+    let steps = [
+        (Event::Connected(Side::Minecraft), vec![]),
+        (
+            Event::Connected(Side::Discord),
+            vec![
+                Action::SetReadiness(true),
+                notice("The bridge is online.", GREEN),
+            ],
+        ),
+        (Event::Connected(Side::Discord), vec![]),
+        (
+            Event::Disconnected(Side::Minecraft),
+            vec![
+                Action::SetReadiness(false),
+                notice("The bridge is offline.", RED),
+            ],
+        ),
+        (Event::Disconnected(Side::Discord), vec![]),
+        (Event::Connected(Side::Minecraft), vec![]),
+        (
+            Event::Connected(Side::Discord),
+            vec![
+                Action::SetReadiness(true),
+                notice("The bridge is online.", GREEN),
+            ],
+        ),
+        (
+            Event::Disconnected(Side::Discord),
+            vec![Action::SetReadiness(false)],
+        ),
+    ];
+    for (step, (event, expected)) in steps.into_iter().enumerate() {
+        let now = start + Duration::from_secs(step as u64);
+        assert_eq!(
+            without_sends(without_alerts(core.handle(event, now))),
+            expected,
+            "step {step}"
+        );
+    }
+}

@@ -1,0 +1,233 @@
+use super::*;
+
+#[test]
+fn a_link_keeps_its_placeholder_on_a_full_line() {
+    let (mut core, now) = connected_core_with(Settings {
+        link_encoder: LinkEncoder::Placeholder,
+        ..settings()
+    });
+    let text = "d".repeat(246);
+    let content = format!("{text} https://example.com");
+    let mut sent = sends(core.handle(discord("Alice", &content), now));
+    sent.extend(sends(
+        core.handle(Event::Tick, now + Duration::from_secs(1)),
+    ));
+    assert_eq!(
+        sent,
+        [
+            gc(&format!("Alice: {}➩", "d".repeat(243))),
+            gc("➩ddd [link]"),
+        ]
+    );
+}
+
+#[test]
+fn links_become_pridge_tokens() {
+    for (url, token) in PRIDGE_VECTORS {
+        let (mut core, now) = connected_core();
+        assert_eq!(
+            core.handle(discord("Alice", url), now),
+            [gc(&format!("Alice: [LINK]({token})"))],
+            "{url}"
+        );
+    }
+}
+
+#[test]
+fn tracking_parameters_are_removed() {
+    let cases = [
+        (
+            "si",
+            "https://youtu.be/dQw4w9WgXcQ?si=Xy12abCD",
+            "bÖ3Ì|Rн-kœ7ĉÙмÕvь8PfäPOçчe8эXкYŒьznBngἳыć",
+        ),
+        (
+            "utm parameters around a real one",
+            "https://example.com/a?utm_source=x&id=5&utm_medium=y",
+            "ÕaòŸä}йцaё]q7D1œjoдἱWйûἰeлuἶмèд+ьÑтVôй",
+        ),
+        (
+            "fbclid before a fragment",
+            "https://example.com/a?fbclid=IwAR0#top",
+            "QZйюэÖmÛнóἲj[6ἵDWvpцйâдyt|s2ä%qćè{ùÿć",
+        ),
+        (
+            "Discord attachment parameters stay",
+            PRIDGE_VECTORS[3].0,
+            PRIDGE_VECTORS[3].1,
+        ),
+    ];
+    for (name, url, token) in cases {
+        let (mut core, now) = connected_core();
+        assert_eq!(
+            core.handle(discord("Alice", url), now),
+            [gc(&format!("Alice: [LINK]({token})"))],
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn none_encoder_writes_placeholders_at_the_end() {
+    let attachment = |url: &str, content_type: &str| Attachment {
+        url: url.into(),
+        content_type: Some(content_type.into()),
+    };
+    let cases = [
+        (
+            "link in the text",
+            "see https://example.com now",
+            vec![],
+            "Alice: see now [link]",
+        ),
+        (
+            "tenor gif",
+            "https://tenor.com/view/cat-dance-gif-12345",
+            vec![],
+            "Alice: [image]",
+        ),
+        (
+            "image file",
+            "https://example.com/cat.PNG?x=1",
+            vec![],
+            "Alice: [image]",
+        ),
+        (
+            "attachments after the links in the text",
+            "here https://example.com",
+            vec![
+                attachment(
+                    "https://cdn.discordapp.com/attachments/1/2/cat",
+                    "image/png",
+                ),
+                attachment(
+                    "https://cdn.discordapp.com/attachments/1/3/notes",
+                    "application/pdf",
+                ),
+            ],
+            "Alice: here [link] [image] [link]",
+        ),
+    ];
+    for (name, content, attachments, expected) in cases {
+        let (mut core, now) = connected_core_with(Settings {
+            link_encoder: LinkEncoder::Placeholder,
+            ..settings()
+        });
+        let event = Event::DiscordMessage(Box::new(DiscordMessage {
+            attachments,
+            ..message(content)
+        }));
+        assert_eq!(core.handle(event, now), [gc(expected)], "{name}");
+    }
+}
+
+#[test]
+fn links_in_discord_markup_never_go_out_raw() {
+    let cases = [
+        (
+            "link without embed",
+            "<https://example.com> nice",
+            "Alice: nice [link]",
+        ),
+        (
+            "masked link",
+            "see [my site](https://example.com)",
+            "Alice: see [my site] [link]",
+        ),
+        ("spoiler", "||https://example.com||", "Alice: [link]"),
+        (
+            "in parentheses",
+            "(https://example.com) ok",
+            "Alice: ok [link]",
+        ),
+        (
+            "two links in one word",
+            "https://a.com|https://b.com",
+            "Alice: [link] [link]",
+        ),
+    ];
+    for (name, content, expected) in cases {
+        let (mut core, now) = connected_core_with(Settings {
+            link_encoder: LinkEncoder::Placeholder,
+            ..settings()
+        });
+        assert_eq!(
+            core.handle(discord("Alice", content), now),
+            [gc(expected)],
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn links_fit_on_the_last_line_or_become_placeholders() {
+    let [example, tenor, youtube, discord_image] = [0, 1, 2, 3].map(|i| PRIDGE_VECTORS[i]);
+    let a = "a".repeat(200);
+    let b = "b".repeat(240);
+    let c = "c".repeat(20);
+    let x = "x".repeat(187);
+    let cases = [
+        (
+            "one line with the links that fit",
+            format!("hi {} {} {}", discord_image.0, youtube.0, tenor.0),
+            vec![format!(
+                "Alice: hi [LINK]({}) [link] [image]",
+                discord_image.1
+            )],
+        ),
+        (
+            "a link too long for the line",
+            format!("{a} {}", discord_image.0),
+            vec![format!("Alice: {a} [image]")],
+        ),
+        (
+            "only text splits",
+            format!("{b} {c} {}", example.0),
+            vec![
+                format!("Alice: {b} ➩"),
+                format!("➩{c} [LINK]({})", example.1),
+            ],
+        ),
+        (
+            "a link leaves room for the placeholder of the next",
+            format!("{x} {} {}", example.0, tenor.0),
+            vec![format!("Alice: {x} [link] [image]")],
+        ),
+    ];
+    for (name, content, expected) in cases {
+        let (mut core, now) = connected_core();
+        let mut sent = sends(core.handle(discord("Alice", &content), now));
+        sent.extend(sends(
+            core.handle(Event::Tick, now + Duration::from_secs(1)),
+        ));
+        let expected: Vec<Action> = expected.iter().map(|line| gc(line)).collect();
+        assert_eq!(sent, expected, "{name}");
+    }
+}
+
+#[test]
+fn links_keep_the_parentheses_of_their_path() {
+    let url = "https://en.wikipedia.org/wiki/Rust_(programming_language)";
+    let token = "шLнöGFRćhDJöjtŒOLDёDgN|gOuзя|êцYcągYÏSçюἰĉ7ŸÌOщnüfiчNpÛъуÑчжOÙгmчiggз";
+    let cases = [
+        ("bare", url.to_string(), format!("Alice: [LINK]({token})")),
+        (
+            "masked",
+            format!("[Rust]({url})"),
+            format!("Alice: [Rust] [LINK]({token})"),
+        ),
+        (
+            "in parentheses",
+            format!("({url})"),
+            format!("Alice: [LINK]({token})"),
+        ),
+    ];
+    for (name, content, expected) in cases {
+        let (mut core, now) = connected_core();
+        assert_eq!(
+            core.handle(discord("Alice", &content), now),
+            [gc(&expected)],
+            "{name}"
+        );
+    }
+}
