@@ -16,17 +16,21 @@ const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
 const EXPIRED: &str = "Nobody confirmed the kick within a minute.";
 
 // Hypixel's rejections of a guild command. A line that holds a colon is chat.
-const COMMAND_REJECTIONS: [&str; 21] = [
-    "You must be the Guild Master to use that command!",
+const COMMAND_REJECTIONS: [&str; 26] = [
+    "You must be the Guild Master to use that command",
     "You do not have permission to use this command!",
+    "Your guild rank does not have permission to use this!",
     "You do not have permission to kick people from the guild!",
+    "You do not have permission to invite players!",
     "You cannot mute a guild member with a higher guild rank!",
     "You cannot mute yourself from the guild!",
     "You cannot mute someone for more than one month",
+    "You cannot mute someone for less than a minute",
     "This player is already muted!",
     "You cannot kick this player!",
     "You cannot kick yourself from the guild!",
-    "You can only promote up to your own rank!",
+    "You can only promote up to your own rank",
+    "You can only demote up to your own rank",
     "is the guild master so can't be promoted anymore!",
     "is the guild master so can't be demoted!",
     "is already the lowest rank you've created!",
@@ -35,6 +39,7 @@ const COMMAND_REJECTIONS: [&str; 21] = [
     "is already in your guild!",
     "You cannot invite this player to your guild!",
     "You've already invited",
+    "Your guild is full!",
     "Can't find a player by the name of",
     "Invalid usage!",
     "is not muted!",

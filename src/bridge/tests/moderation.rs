@@ -403,6 +403,13 @@ fn hypixels_refusals_come_back_to_the_officer() {
             "[VIP+] KRISTIAAAAAAAAAN is the guild master so can't be demoted!",
         ),
         (
+            "rank limit on a demotion",
+            "demote",
+            vec!["Boss"],
+            "You can only demote up to your own rank!",
+        ),
+        ("full guild", "invite", vec!["Steve"], "Your guild is full!"),
+        (
             "captured: invite a member",
             "invite",
             vec!["KRISTIAAAAAAAAAN"],
