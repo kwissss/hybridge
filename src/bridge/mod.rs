@@ -424,7 +424,7 @@ impl Core {
                 if level < definition.level {
                     let text = format!("Only {} can use /{name}.", definition.level.members());
                     let mut actions = refusal("Not allowed", text.clone());
-                    if definition.level == Level::Officer {
+                    if definition.guild_command {
                         actions.push(Action::Audit(commands::audit_embed(
                             definition.title,
                             user,
@@ -435,7 +435,7 @@ impl Core {
                     }
                     return actions;
                 }
-                if definition.level == Level::Officer {
+                if definition.guild_command {
                     return self.start_moderation(
                         definition,
                         arguments,
@@ -601,6 +601,7 @@ impl Core {
                 actions
             }
             Some(ChatLine::JoinRequest { player }) => self.join_request(&player),
+            Some(ChatLine::Invitation { inviter, guild }) => self.invited(&inviter, &guild),
             Some(ChatLine::GuildActivity { text, player, good }) => {
                 let Some(channel) = self.settings.activity_channel else {
                     return vec![];
@@ -780,7 +781,9 @@ impl Core {
             | Command::Promote
             | Command::Demote
             | Command::SetRank
-            | Command::Accept => vec![],
+            | Command::Accept
+            | Command::Leave
+            | Command::Join => vec![],
             Command::Online if !self.minecraft_up => self.fail_online(
                 requester,
                 "The bridge is not connected to Hypixel.",
@@ -1041,7 +1044,10 @@ impl Core {
             ),
             AccountState::OutsideGuild => alert(
                 format!(
-                    "The bridge account is not in a guild, so Discord messages do not reach the game. Hypixel says: {reply}"
+                    "The bridge account is not in a guild, so Discord messages do not reach the game. Invite {} to your guild in the game, or run /join <guild>. Hypixel says: {reply}",
+                    self.bridge_account
+                        .as_deref()
+                        .unwrap_or("the bridge account")
                 ),
                 RED,
             ),

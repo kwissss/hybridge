@@ -89,7 +89,7 @@ An action that a member invokes by name, either in guild chat or in the Discord 
 _Avoid_: Bot command, chat command
 
 **Moderation command**:
-A command that an officer runs on Discord. The bridge account then carries out a guild action, such as a mute, kick, or invite.
+A command that an officer or operator runs on Discord. The bridge account then carries out a guild action, such as a mute, kick, invite, or leaving the guild.
 _Avoid_: Admin command, staff command
 
 **Audit entry**:

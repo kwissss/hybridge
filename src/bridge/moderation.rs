@@ -3,17 +3,19 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::commands::{self, Command, Definition, Level, audit_embed, result_embed};
+use super::embeds::alert;
 use super::embeds::{GREEN, RED, YELLOW};
 use super::replies;
 use super::{
-    Action, Button, ButtonPress, Core, DiscordUser, Interaction, Outgoing, Response, in_game,
+    AccountState, Action, Button, ButtonPress, Core, DiscordUser, Interaction, ONLINE_LINE,
+    Outgoing, Response, in_game,
 };
 
 // Hypixel answers a guild command at once, so a longer wait means no answer.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 // An officer who does not confirm a kick in this time runs /kick again.
 const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
-const EXPIRED: &str = "Nobody confirmed the kick within a minute.";
+const EXPIRED: &str = "Nobody confirmed it within a minute.";
 
 struct ModerationRequest {
     definition: &'static Definition,
@@ -32,7 +34,7 @@ struct ModerationRequest {
 pub struct Moderation {
     requests: VecDeque<ModerationRequest>,
     // Kicks that wait for the officer's confirmation, by the slash command's ID.
-    kicks: HashMap<NonZeroU64, (ModerationRequest, Instant)>,
+    confirmations: HashMap<NonZeroU64, (ModerationRequest, Instant)>,
 }
 
 impl Core {
@@ -62,19 +64,25 @@ impl Core {
             return refuse("The bridge is not connected to Hypixel.");
         }
         let player = arguments.first().cloned().unwrap_or_default();
-        // The player and the duration go into a guild command, so a space would add arguments.
-        if !commands::valid_player_name(&player) {
-            return refuse("That is not a valid player name.");
-        }
         let second_argument = arguments.get(1).cloned().unwrap_or_default();
         let line = match definition.command {
+            Command::Leave => "g leave".into(),
+            // A guild name goes last in the guild command, so a space in it adds no argument.
+            Command::Join if !valid_name(&player) => {
+                return refuse("That is not a valid guild name.");
+            }
+            Command::Join => format!("g join {player}"),
+            // The player and the duration go into a guild command, so a space would add arguments.
+            _ if !commands::valid_player_name(&player) => {
+                return refuse("That is not a valid player name.");
+            }
             Command::Mute if !valid_duration(&second_argument) => {
                 return refuse(
                     "Write the duration as a number and a unit, for example 30m, 12h, or 7d.",
                 );
             }
             Command::Mute => format!("g mute {player} {second_argument}"),
-            Command::SetRank if !valid_rank(&second_argument) => {
+            Command::SetRank if !valid_name(&second_argument) => {
                 return refuse("That is not a valid rank name.");
             }
             Command::SetRank => format!("g setrank {player} {second_argument}"),
@@ -97,26 +105,26 @@ impl Core {
             line,
             deadline: None,
         };
-        if definition.command == Command::Kick {
-            let embed = result_embed(
-                definition.title,
-                &format!("Kick {}? Reason: {second_argument}", request.player),
-                YELLOW,
-            );
+        if matches!(definition.command, Command::Kick | Command::Leave) {
+            let question = match definition.command {
+                Command::Kick => format!("Kick {}? Reason: {second_argument}", request.player),
+                _ => "Leave the guild? Nothing is relayed until the bridge account joins a guild again.".into(),
+            };
+            let embed = result_embed(definition.title, &question, YELLOW);
             let buttons = vec![
                 Button {
-                    id: format!("kick-confirm:{}", interaction.id),
+                    id: format!("confirm:{}", interaction.id),
                     label: "Confirm",
                     danger: true,
                 },
                 Button {
-                    id: format!("kick-cancel:{}", interaction.id),
+                    id: format!("cancel:{}", interaction.id),
                     label: "Cancel",
                     danger: false,
                 },
             ];
             self.moderation
-                .kicks
+                .confirmations
                 .insert(interaction.id, (request, now + CONFIRM_TIMEOUT));
             return vec![Action::Respond {
                 interaction,
@@ -128,6 +136,30 @@ impl Core {
             interaction,
             response: Response::Deferred { ephemeral: true },
         }]
+    }
+
+    // An account in no guild has nothing to relay, so it takes the first invitation at once:
+    // Hypixel lets an invitation expire after 5 minutes. /leave undoes a wrong one.
+    pub(super) fn invited(&mut self, inviter: &str, guild: &str) -> Vec<Action> {
+        let in_guild = matches!(
+            self.account_state,
+            Some(AccountState::Speaking | AccountState::Muted)
+        );
+        if in_guild || !commands::valid_player_name(inviter) {
+            return vec![];
+        }
+        // The online line right after shows at once whether the account joined.
+        for text in [format!("g accept {inviter}"), ONLINE_LINE.into()] {
+            self.send_queue.push_back(Outgoing {
+                text,
+                origin: None,
+                last_part: true,
+            });
+        }
+        vec![Action::Alert(alert(
+            format!("The bridge account accepts {inviter}'s invitation to join {guild}."),
+            YELLOW,
+        ))]
     }
 
     // Officers see join requests where they talk, or else where alerts go.
@@ -167,44 +199,46 @@ impl Core {
             }]
         };
         let (confirmed, id) = match button.split_once(':') {
-            Some(("kick-confirm", id)) => (true, id),
-            Some(("kick-cancel", id)) => (false, id),
+            Some(("confirm", id)) => (true, id),
+            Some(("cancel", id)) => (false, id),
             _ => return vec![],
         };
-        let expired =
-            commands::failure_embed(commands::KICK.title, "This kick expired. Run /kick again.");
-        let kick = id
+        let confirmation = id
             .parse()
             .ok()
-            .and_then(|id| self.moderation.kicks.remove(&id));
-        let Some((mut request, expires)) = kick else {
-            return update(expired);
+            .and_then(|id| self.moderation.confirmations.remove(&id));
+        let Some((mut request, expires)) = confirmation else {
+            return update(commands::failure_embed(
+                "Expired",
+                "This confirmation expired. Run the command again.",
+            ));
         };
+        let title = request.definition.title;
         if now >= expires {
-            let mut actions = update(expired);
+            let text = format!(
+                "This confirmation expired. Run /{} again.",
+                request.definition.name
+            );
+            let mut actions = update(commands::failure_embed(title, &text));
             actions.push(audit(&request, EXPIRED, YELLOW));
             return actions;
         }
         if !confirmed {
-            let mut actions = update(result_embed(
-                commands::KICK.title,
-                &format!("The kick of {} is cancelled.", request.player),
-                YELLOW,
-            ));
-            actions.push(audit(&request, "The officer cancelled the kick.", YELLOW));
+            let mut actions = update(result_embed(title, "Cancelled.", YELLOW));
+            actions.push(audit(&request, "Cancelled before it ran.", YELLOW));
             return actions;
         }
         if !self.minecraft_up {
             let offline = "The bridge is not connected to Hypixel.";
-            let mut actions = update(commands::failure_embed(commands::KICK.title, offline));
+            let mut actions = update(commands::failure_embed(title, offline));
             actions.push(audit(&request, offline, RED));
             return actions;
         }
-        let embed = result_embed(
-            commands::KICK.title,
-            &format!("Kicking {}…", request.player),
-            YELLOW,
-        );
+        let doing = match request.definition.command {
+            Command::Kick => format!("Kicking {}…", request.player),
+            _ => "Leaving the guild…".into(),
+        };
+        let embed = result_embed(title, &doing, YELLOW);
         request.reply_token = interaction.token.clone();
         self.queue_moderation(request);
         update(embed)
@@ -323,14 +357,14 @@ impl Core {
     pub(super) fn moderation_timeouts(&mut self, now: Instant) -> Vec<Action> {
         let expired: Vec<NonZeroU64> = self
             .moderation
-            .kicks
+            .confirmations
             .iter()
             .filter(|(_, (_, expires))| now >= *expires)
             .map(|(&id, _)| id)
             .collect();
         let mut actions: Vec<Action> = expired
             .into_iter()
-            .filter_map(|id| self.moderation.kicks.remove(&id))
+            .filter_map(|id| self.moderation.confirmations.remove(&id))
             .map(|(request, _)| audit(&request, EXPIRED, YELLOW))
             .collect();
         while let Some(request) = self.moderation.requests.pop_front() {
@@ -369,10 +403,10 @@ fn officer_label(name: &str) -> String {
     format!("{name} (Discord)")
 }
 
-// A rank name goes last in the guild command, so a space in it adds no argument.
-fn valid_rank(rank: &str) -> bool {
-    (1..=32).contains(&rank.len())
-        && rank
+// A rank or guild name goes last in the guild command, so a space in it adds no argument.
+fn valid_name(name: &str) -> bool {
+    (1..=32).contains(&name.len())
+        && name
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b' ' || byte == b'_')
 }

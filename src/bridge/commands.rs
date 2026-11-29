@@ -18,6 +18,8 @@ pub enum Command {
     Demote,
     SetRank,
     Accept,
+    Leave,
+    Join,
 }
 
 // Higher levels can use everything that lower levels can.
@@ -47,6 +49,8 @@ pub struct Definition {
     pub cooldown: Duration,
     // A slash command requires all its arguments.
     pub arguments: &'static [Argument],
+    // The bridge account carries it out as a guild command, with an audit entry.
+    pub guild_command: bool,
 }
 
 pub struct Argument {
@@ -77,6 +81,7 @@ pub const LEVEL: Definition = Definition {
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
     arguments: &[PLAYER],
+    guild_command: false,
 };
 
 pub const ONLINE: Definition = Definition {
@@ -87,6 +92,7 @@ pub const ONLINE: Definition = Definition {
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
     arguments: &[],
+    guild_command: false,
 };
 
 pub const STATUS: Definition = Definition {
@@ -97,6 +103,7 @@ pub const STATUS: Definition = Definition {
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
     arguments: &[],
+    guild_command: false,
 };
 
 pub const SETTINGS: Definition = Definition {
@@ -107,6 +114,7 @@ pub const SETTINGS: Definition = Definition {
     level: Level::Operator,
     cooldown: Duration::from_secs(10),
     arguments: &[],
+    guild_command: false,
 };
 
 pub const RECONNECT: Definition = Definition {
@@ -117,6 +125,7 @@ pub const RECONNECT: Definition = Definition {
     level: Level::Operator,
     cooldown: Duration::from_secs(10),
     arguments: &[],
+    guild_command: false,
 };
 
 const fn moderation(
@@ -134,6 +143,7 @@ const fn moderation(
         level: Level::Officer,
         cooldown: Duration::ZERO,
         arguments,
+        guild_command: true,
     }
 }
 
@@ -222,9 +232,35 @@ pub const ACCEPT: Definition = moderation(
     &[PLAYER],
 );
 
-pub const DEFINITIONS: [Definition; 13] = [
+pub const LEAVE: Definition = Definition {
+    level: Level::Operator,
+    ..moderation(
+        "leave",
+        "Leave",
+        "Make the bridge account leave its guild",
+        Command::Leave,
+        &[],
+    )
+};
+
+pub const JOIN: Definition = Definition {
+    level: Level::Operator,
+    ..moderation(
+        "join",
+        "Join",
+        "Make the bridge account ask to join a guild",
+        Command::Join,
+        &[Argument {
+            name: "guild",
+            description: "The name of the guild",
+            max_length: 32,
+        }],
+    )
+};
+
+pub const DEFINITIONS: [Definition; 15] = [
     LEVEL, ONLINE, STATUS, SETTINGS, RECONNECT, MUTE, UNMUTE, INVITE, KICK, PROMOTE, DEMOTE,
-    SETRANK, ACCEPT,
+    SETRANK, ACCEPT, LEAVE, JOIN,
 ];
 
 pub fn cooldown(command: Command) -> Duration {

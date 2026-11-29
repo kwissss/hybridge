@@ -56,6 +56,11 @@ pub enum ChatLine {
     JoinRequest {
         player: String,
     },
+    // Another guild invites the bridge account.
+    Invitation {
+        inviter: String,
+        guild: String,
+    },
     Message {
         chat: Chat,
         // The Hypixel rank and the byte offset of its opening bracket in the line.
@@ -192,6 +197,17 @@ pub fn parse(line: &str) -> Option<ChatLine> {
     if let Some(player) = request.and_then(|named| skip_bracketed(named).split(' ').next()) {
         return Some(ChatLine::JoinRequest {
             player: player.into(),
+        });
+    }
+    let invitation = line
+        .lines()
+        .map(str::trim)
+        .find_map(|part| part.split_once(" has invited you to join their guild, "))
+        .filter(|_| !line.contains(':'));
+    if let Some((inviter, guild)) = invitation {
+        return Some(ChatLine::Invitation {
+            inviter: skip_bracketed(inviter).trim().into(),
+            guild: guild.trim_end_matches('!').into(),
         });
     }
     if let Some(activity) = parse_activity(line) {

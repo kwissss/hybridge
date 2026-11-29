@@ -5,6 +5,7 @@ mod guild_activity;
 mod join_requests;
 mod links;
 mod lookups;
+mod membership;
 mod moderation;
 mod to_discord;
 mod to_game;

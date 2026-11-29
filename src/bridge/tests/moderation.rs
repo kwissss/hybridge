@@ -298,12 +298,12 @@ fn a_kick_runs_only_after_the_officer_confirms() {
                 embed: answer("Kick", "Kick Steve? Reason: spam", YELLOW),
                 buttons: vec![
                     Button {
-                        id: "kick-confirm:600".into(),
+                        id: "confirm:600".into(),
                         label: "Confirm",
                         danger: true,
                     },
                     Button {
-                        id: "kick-cancel:600".into(),
+                        id: "cancel:600".into(),
                         label: "Cancel",
                         danger: false,
                     },
@@ -312,7 +312,7 @@ fn a_kick_runs_only_after_the_officer_confirms() {
         }]
     );
     assert_eq!(
-        core.handle(press("kick-confirm:600", "b1"), now),
+        core.handle(press("confirm:600", "b1"), now),
         [
             updated(answer("Kick", "Kicking Steve…", YELLOW)),
             Action::SendInGame("g kick Steve spam".into()),
@@ -337,32 +337,40 @@ fn a_kick_runs_only_after_the_officer_confirms() {
 
 #[test]
 fn a_cancelled_or_expired_kick_sends_nothing_but_leaves_an_audit_entry() {
-    let expired = "Nobody confirmed the kick within a minute.";
+    let expired = "Nobody confirmed it within a minute.";
     let (mut core, now) = ready_core();
     core.handle(officer_slash("kick", &["Steve", "spam"], "t1"), now);
     assert_eq!(
-        core.handle(press("kick-cancel:600", "b1"), now),
+        core.handle(press("cancel:600", "b1"), now),
         [
-            updated(answer("Kick", "The kick of Steve is cancelled.", YELLOW)),
+            updated(answer("Kick", "Cancelled.", YELLOW)),
             audit(
                 "Kick",
                 "/kick Steve spam",
-                "The officer cancelled the kick.",
+                "Cancelled before it ran.",
                 YELLOW
             ),
         ]
     );
-    let gone = updated(answer("Kick", "This kick expired. Run /kick again.", RED));
-    assert_eq!(core.handle(press("kick-confirm:600", "b1"), now), [gone]);
+    let gone = updated(answer(
+        "Expired",
+        "This confirmation expired. Run the command again.",
+        RED,
+    ));
+    assert_eq!(core.handle(press("confirm:600", "b1"), now), [gone]);
 
     // A press at the expiry, before the expiry check runs.
     let (mut core, now) = ready_core();
     core.handle(officer_slash("kick", &["Steve", "spam"], "t1"), now);
     let later = now + Duration::from_secs(60);
     assert_eq!(
-        core.handle(press("kick-confirm:600", "b1"), later),
+        core.handle(press("confirm:600", "b1"), later),
         [
-            updated(answer("Kick", "This kick expired. Run /kick again.", RED)),
+            updated(answer(
+                "Kick",
+                "This confirmation expired. Run /kick again.",
+                RED
+            )),
             audit("Kick", "/kick Steve spam", expired, YELLOW),
         ]
     );
@@ -386,7 +394,7 @@ fn a_kick_reason_passes_the_blocked_words() {
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(officer_slash("kick", &["Steve", "badword spam"], "t1"), now);
     assert_eq!(
-        sends(core.handle(press("kick-confirm:600", "b1"), now)),
+        sends(core.handle(press("confirm:600", "b1"), now)),
         [Action::SendInGame("g kick Steve [censored] spam".into())]
     );
 }
@@ -469,7 +477,7 @@ fn a_confirmed_kick_of_the_bridge_account_is_refused() {
         officer_slash("kick", &["KRISTIAAAAAAAAAN", "test"], "t1"),
         now,
     );
-    core.handle(press("kick-confirm:600", "b1"), now);
+    core.handle(press("confirm:600", "b1"), now);
     // Captured from Hypixel.
     let refusal = "You cannot kick yourself from the guild!";
     assert_eq!(

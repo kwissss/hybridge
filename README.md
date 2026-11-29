@@ -27,12 +27,13 @@ Commands work as slash commands on Discord, and with the prefix in the game and 
 | `/invite`, `/kick`, `/promote`, `/demote` | runs the guild command for a player, for officers |
 | `/setrank <player> <rank>` | gives a guild member a guild rank, for officers |
 | `/accept <player>` | accepts a player's request to join the guild, for officers |
+| `/join <guild>`, `/leave` | makes the bridge account ask to join a guild, or leave its guild after a confirmation, for operators |
 
 Officers are the members with a role from `officer_roles`, and operators the members with a role from `operator_roles`. Discord's Administrator permission does not count.
 
 A request to join the guild shows in the officer bridge channel, or in the admin channel if there is none, with an Accept button for officers.
 
-Officer commands run through the bridge account, so Hypixel's rank limits apply. Only the officer sees Hypixel's reply. `/kick` needs a reason and a confirmation. Each officer command posts an audit entry in the admin channel.
+Officer commands run through the bridge account, so Hypixel's rank limits apply. Only the officer sees Hypixel's reply. `/kick` needs a reason and a confirmation. Each of these commands posts an audit entry in the admin channel.
 
 ## Before you start
 
@@ -43,7 +44,7 @@ You need three things: a bridge account, a Discord bot, and, for lookups, a Hypi
 The bridge account is the Minecraft account that Hybridge logs in with. It reads and writes guild chat.
 
 1. Use a separate Minecraft account for the bridge account, not your own account.
-2. Invite the bridge account to your guild.
+2. Invite the bridge account to your guild. While Hybridge runs and the bridge account is in no guild, it accepts the invitation at once. You can also run `/join <guild>` to send a join request from the bridge account.
 3. For officer chat, give the bridge account a guild rank with access to officer chat.
 4. For moderation commands, give the bridge account the highest guild rank below Guild Master.
 5. Give that rank the guild permissions to mute, kick, invite, promote, and demote members.
