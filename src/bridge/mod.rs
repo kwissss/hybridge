@@ -239,7 +239,10 @@ pub struct Settings {
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
-const SEND_INTERVAL: Duration = Duration::from_secs(1);
+pub const SEND_INTERVAL: Duration = Duration::from_secs(1);
+// A mute can end without a line in chat, so a bridge account that cannot speak
+// writes the online line again after this long.
+const SPEAK_CHECK_INTERVAL: Duration = Duration::from_secs(300);
 
 pub struct Core {
     settings: Settings,
@@ -262,6 +265,7 @@ pub struct Core {
     // A planned reconnect that takes longer than this becomes an outage for members.
     reconnect_deadline: Option<Instant>,
     online_line_in_flight: bool,
+    next_speak_check: Option<Instant>,
 }
 
 impl Core {
@@ -284,6 +288,7 @@ impl Core {
             reconnecting: false,
             reconnect_deadline: None,
             online_line_in_flight: false,
+            next_speak_check: None,
         }
     }
 
@@ -312,6 +317,19 @@ impl Core {
             .partition(|batch| now.duration_since(batch.opened) >= BATCH_WINDOW);
         self.batches = open;
         actions.extend(due.into_iter().map(Batch::post));
+        if self.minecraft_up
+            && self
+                .next_speak_check
+                .take_if(|check| now >= *check)
+                .is_some()
+            && !self.send_queue.iter().any(|out| out.text == ONLINE_LINE)
+        {
+            self.send_queue.push_back(Outgoing {
+                text: ONLINE_LINE.into(),
+                origin: None,
+                last_part: true,
+            });
+        }
         actions.extend(self.send_next(now));
         if let Some(just_queued) = self.just_queued.take()
             && self
@@ -332,7 +350,7 @@ impl Core {
                     if self.bridge_account.as_ref() == Some(&name) =>
                 {
                     self.in_flight = None;
-                    self.set_account_state(AccountState::Speaking, "")
+                    self.set_account_state(AccountState::Speaking, "", now)
                 }
                 // Hypixel answers a send at once, so a rejection belongs to the last send.
                 Some(ChatLine::Rejected(rejection)) => {
@@ -345,7 +363,7 @@ impl Core {
                         Rejection::OutsideGuild => Some(AccountState::OutsideGuild),
                     };
                     if let Some(state) = state {
-                        actions.extend(self.set_account_state(state, &line));
+                        actions.extend(self.set_account_state(state, &line, now));
                     }
                     actions
                 }
@@ -798,7 +816,9 @@ impl Core {
         actions
     }
 
-    fn set_account_state(&mut self, state: AccountState, reply: &str) -> Vec<Action> {
+    fn set_account_state(&mut self, state: AccountState, reply: &str, now: Instant) -> Vec<Action> {
+        self.next_speak_check =
+            (state != AccountState::Speaking).then(|| now + SPEAK_CHECK_INTERVAL);
         let before = self.account_state.replace(state);
         if before == Some(state) {
             return vec![];
@@ -2361,6 +2381,7 @@ mod tests {
         let a = "a".repeat(200);
         let b = "b".repeat(240);
         let c = "c".repeat(20);
+        let x = "x".repeat(187);
         let cases = [
             (
                 "one line with the links that fit",
@@ -2383,6 +2404,11 @@ mod tests {
                     format!("➩{c} [LINK]({})", example.1),
                 ],
             ),
+            (
+                "a link leaves room for the placeholder of the next",
+                format!("{x} {} {}", example.0, tenor.0),
+                vec![format!("Alice: {x} [link] [image]")],
+            ),
         ];
         for (name, content, expected) in cases {
             let (mut core, now) = connected_core();
@@ -2392,6 +2418,33 @@ mod tests {
             ));
             let expected: Vec<Action> = expected.iter().map(|line| gc(line)).collect();
             assert_eq!(sent, expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn links_keep_the_parentheses_of_their_path() {
+        let url = "https://en.wikipedia.org/wiki/Rust_(programming_language)";
+        let token = "шLнöGFRćhDJöjtŒOLDёDgN|gOuзя|êцYcągYÏSçюἰĉ7ŸÌOщnüfiчNpÛъуÑчжOÙгmчiggз";
+        let cases = [
+            ("bare", url.to_string(), format!("Alice: [LINK]({token})")),
+            (
+                "masked",
+                format!("[Rust]({url})"),
+                format!("Alice: [Rust] [LINK]({token})"),
+            ),
+            (
+                "in parentheses",
+                format!("({url})"),
+                format!("Alice: [LINK]({token})"),
+            ),
+        ];
+        for (name, content, expected) in cases {
+            let (mut core, now) = connected_core();
+            assert_eq!(
+                core.handle(discord("Alice", &content), now),
+                [gc(&expected)],
+                "{name}"
+            );
         }
     }
 
@@ -2759,6 +2812,12 @@ mod tests {
                 "hello",
                 Some("censored Person: hello"),
             ),
+            (
+                "word hidden by separators",
+                "b:a:d",
+                "hello",
+                Some("censored: hello"),
+            ),
             ("part of a longer word", "Alice", "nice badge", None),
         ];
         for (name, author, content, censored_line) in cases {
@@ -2779,22 +2838,37 @@ mod tests {
     }
 
     #[test]
-    fn blocked_words_in_a_reply_target_are_censored() {
+    fn a_blocked_username_is_censored_when_it_stands_in_for_the_name() {
         let (mut core, now) = connected_core_with(Settings {
-            blocked_words: vec!["bad".into()],
+            blocked_words: vec!["alice".into()],
             ..settings()
         });
-        let event = Event::DiscordMessage(Box::new(DiscordMessage {
-            reply_to: Some(Reply {
-                author: user("Bad Bob"),
-                bridge_post: None,
-            }),
-            ..message("hi")
-        }));
         assert_eq!(
-            core.handle(event, now),
-            [censored(1000, "🤐"), gc("Alice [to] censored Bob: hi")]
+            core.handle(discord("[]", "hi"), now),
+            [censored(1000, "🤐"), gc("censored: hi")]
         );
+    }
+
+    #[test]
+    fn blocked_words_in_a_reply_target_are_censored() {
+        for target in ["Bad Bob", "B:a:d Bob"] {
+            let (mut core, now) = connected_core_with(Settings {
+                blocked_words: vec!["bad".into()],
+                ..settings()
+            });
+            let event = Event::DiscordMessage(Box::new(DiscordMessage {
+                reply_to: Some(Reply {
+                    author: user(target),
+                    bridge_post: None,
+                }),
+                ..message("hi")
+            }));
+            assert_eq!(
+                core.handle(event, now),
+                [censored(1000, "🤐"), gc("Alice [to] censored Bob: hi")],
+                "{target}"
+            );
+        }
     }
 
     #[test]
@@ -2857,6 +2931,36 @@ mod tests {
         for (step, (event, s, expected)) in steps.into_iter().enumerate() {
             assert_eq!(core.handle(event, at(s)), expected, "step {step}");
         }
+    }
+
+    #[test]
+    fn a_muted_bridge_account_checks_again_every_five_minutes() {
+        let mut core = Core::new(settings());
+        let start = Instant::now();
+        let at = |s| start + Duration::from_secs(s);
+        let mute = "Your mute will expire in 6d 23h 59m";
+        core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), at(0));
+        core.handle(Event::Connected(Side::Minecraft), at(0));
+        core.handle(Event::Tick, at(1));
+        core.handle(line(mute), at(1));
+        assert_eq!(sends(core.handle(Event::Tick, at(300))), []);
+        assert_eq!(sends(core.handle(Event::Tick, at(301))), [online_line()]);
+        core.handle(line(mute), at(301));
+        assert_eq!(sends(core.handle(Event::Tick, at(600))), []);
+        assert_eq!(sends(core.handle(Event::Tick, at(601))), [online_line()]);
+        assert_eq!(
+            core.handle(
+                line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online."),
+                at(601)
+            ),
+            [
+                alert("The bridge account can speak again.", GREEN),
+                Action::SetAccountState(AccountState::Speaking),
+            ]
+        );
+        assert_eq!(sends(core.handle(Event::Tick, at(901))), []);
+        let answer = sends(core.handle(line("Guild > [VIP] Steve [Member]: !status"), at(902)));
+        assert_eq!(answer.len(), 1, "{answer:?}");
     }
 
     fn online_line() -> Action {

@@ -25,9 +25,7 @@ pub fn extract(text: &str, attachments: &[Attachment]) -> (String, Vec<Link>) {
             .min()
         {
             kept.push_str(rest[..start].trim_end_matches(['<', '(', '|']));
-            let end = rest[start..]
-                .find(['<', '>', ')', '|'])
-                .map_or(rest.len(), |length| start + length);
+            let end = url_end(&rest[start..]).map_or(rest.len(), |length| start + length);
             let url = &rest[start..end];
             links.push(Link {
                 url: without_tracking(url),
@@ -50,6 +48,22 @@ pub fn extract(text: &str, attachments: &[Attachment]) -> (String, Vec<Link>) {
         }
     }));
     (words.join(" "), links)
+}
+
+// A path can hold parentheses, as Wikipedia titles do, so only a `)` without
+// its `(` ends the URL.
+fn url_end(text: &str) -> Option<usize> {
+    let mut open = 0;
+    for (i, c) in text.char_indices() {
+        match c {
+            '<' | '>' | '|' => return Some(i),
+            '(' => open += 1,
+            ')' if open == 0 => return Some(i),
+            ')' => open -= 1,
+            _ => {}
+        }
+    }
+    None
 }
 
 fn is_image(url: &str) -> bool {

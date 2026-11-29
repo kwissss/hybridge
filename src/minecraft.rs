@@ -12,7 +12,7 @@ use azalea::{ClientBuilder, Event as GameEvent, FormattedText};
 use tokio::sync::mpsc;
 use tracing::{debug, error, info, warn};
 
-use crate::bridge::{ChatText, Event, Side};
+use crate::bridge::{ChatText, Event, SEND_INTERVAL, Side};
 
 const SERVER: &str = "mc.hypixel.net";
 const WHITE: u32 = 0xFFFFFF;
@@ -38,6 +38,10 @@ struct Session {
     failures: u32,
     since: Option<Instant>,
     forced: bool,
+    // The core spaces its sends, but a slow Discord request can delay one send
+    // until the next is due, so the gap is kept here too.
+    last_command: Option<Instant>,
+    held: Option<String>,
 }
 
 // azalea needs a Default state, so the channels are optional although run always sets them.
@@ -142,11 +146,27 @@ async fn handle(client: Client, event: GameEvent, state: State) {
             let mut to_minecraft = to_minecraft
                 .lock()
                 .expect("no handler panics while it holds the lock");
-            while let Ok(message) = to_minecraft.try_recv() {
+            loop {
+                let message = match session.held.take() {
+                    Some(command) => ToMinecraft::Send(command),
+                    None => match to_minecraft.try_recv() {
+                        Ok(message) => message,
+                        Err(_) => break,
+                    },
+                };
                 match message {
+                    ToMinecraft::Send(command)
+                        if session
+                            .last_command
+                            .is_some_and(|last| last.elapsed() < SEND_INTERVAL) =>
+                    {
+                        session.held = Some(command);
+                        break;
+                    }
                     // A command packet carries no signature, so the bridge sends unsigned chat.
                     ToMinecraft::Send(command) => {
                         debug!(command, "sending a command");
+                        session.last_command = Some(Instant::now());
                         client.write_command_packet(&command);
                     }
                     ToMinecraft::Reconnect => {

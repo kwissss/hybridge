@@ -128,7 +128,7 @@ Each configuration key comes from an environment variable, from the configuratio
 
 - Logs: JSON lines on stdout only.
 - Health: port 8080 serves `/health`, `/healthz/liveness`, and `/healthz/readiness`. Hybridge is ready only while both the Minecraft and the Discord connection are up.
-- Metrics: port 9090 serves Prometheus metrics at `/metrics`. Set `HYBRIDGE__METRICS__ENABLED=false` to turn them off. `hybridge_bridge_account_muted` is 1 and `hybridge_bridge_account_in_guild` is 0 while Hypixel refuses messages for that reason. Both are NaN, which means unknown, until Hypixel answers the online line after a login.
+- Metrics: port 9090 serves Prometheus metrics at `/metrics`. Set `HYBRIDGE__METRICS__ENABLED=false` to turn them off. `hybridge_bridge_account_muted` is 1 and `hybridge_bridge_account_in_guild` is 0 while Hypixel refuses messages for that reason. Both are NaN, which means unknown, until Hypixel answers the online line after a login. While Hypixel refuses messages for one of these reasons, the bridge writes the online line again every 5 minutes, so the gauges change soon after a mute ends.
 - Shutdown: on SIGTERM, Hybridge posts the in-game lines that still wait for Discord and the offline notice. Discord messages that are still in the send queue get ❌.
 - Admin channel: connects, disconnects, kick reasons, login errors, stops, and the Microsoft login prompt go to the log and to `discord.admin_channel`. The login prompt never goes to a relay channel.
 - Reconnects: after a kick or a lost connection, Hybridge reconnects after 5 seconds. Each failure in a row doubles the wait, up to 5 minutes, and a session that lasts a minute resets it. A failed login is retried the same way.

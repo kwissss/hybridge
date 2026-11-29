@@ -34,18 +34,19 @@ pub fn render(
             censored: false,
         };
     }
-    let mut speaker = in_game_name(
-        &censor(&message.author.display_name),
-        &message.author.username,
-    );
+    // Censoring comes after cleaning, so separators cannot hide a word, and
+    // the separators of the censor mark go again.
+    let mut clean = |name: &str| without_separators(&censor(name));
+    let author = &message.author;
+    let mut speaker = clean(&in_game_name(&author.display_name, &author.username));
     if let Some(reply) = &message.reply_to {
         // Only chat embeds name a player. Posts from older versions can hold several
         // players, and a reply names no embed, so those get no target either.
         let target = match &reply.bridge_post {
-            None => Some(in_game_name(
-                &censor(&reply.author.display_name),
+            None => Some(clean(&in_game_name(
+                &reply.author.display_name,
                 &reply.author.username,
-            )),
+            ))),
             Some(embeds) => {
                 let players: Option<Vec<&str>> = embeds
                     .iter()
@@ -53,7 +54,7 @@ pub fn render(
                     .collect();
                 match players.as_deref() {
                     Some([first, rest @ ..]) if rest.iter().all(|other| other == first) => {
-                        Some(censor(first))
+                        Some(clean(first))
                     }
                     _ => None,
                 }
@@ -72,9 +73,13 @@ pub fn render(
         .min(room / 2);
     let mut parts = split(format!("{speaker}: {text}").trim_end(), room, reserve);
     let last = parts.last_mut().expect("split returns at least one part");
-    for link in &links {
+    for (i, link) in links.iter().enumerate() {
         let token = links::encode(link, encoder);
-        let free = room - last.len();
+        let later: usize = links[i + 1..]
+            .iter()
+            .map(|link| 1 + links::placeholder(link).len())
+            .sum();
+        let free = (room - last.len()).saturating_sub(later);
         let fitting = [token.as_str(), links::placeholder(link)]
             .into_iter()
             .find(|item| item.len() < free);
@@ -189,14 +194,16 @@ fn split(line: &str, room: usize, reserve: usize) -> Vec<String> {
 
 // Bridge mods split a relayed line at these characters to find the author.
 fn in_game_name(display_name: &str, username: &str) -> String {
-    let name: String = display_name
-        .chars()
-        .filter(|c| !matches!(c, ':' | '»' | '>' | '[' | ']'))
-        .collect();
-    match name.trim() {
+    match without_separators(display_name).trim() {
         "" => username.to_string(),
         name => name.to_string(),
     }
+}
+
+fn without_separators(name: &str) -> String {
+    name.chars()
+        .filter(|c| !matches!(c, ':' | '»' | '>' | '[' | ']'))
+        .collect()
 }
 
 // Discord writes mentions as tokens such as <@123>, which the game cannot resolve.
