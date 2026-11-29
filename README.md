@@ -96,7 +96,7 @@ Each configuration key comes from an environment variable, from the configuratio
 - Metrics: port 9090 serves Prometheus metrics at `/metrics`. Set `HYBRIDGE__METRICS__ENABLED=false` to turn them off. `hybridge_bridge_account_muted` is 1 and `hybridge_bridge_account_in_guild` is 0 while Hypixel refuses messages for that reason.
 - Delivery: a Discord message that waits for the game gets ⏳. A message that Hypixel refuses gets ❌. Hybridge does not send it again.
 - Shutdown: SIGTERM stops Hybridge.
-- Embeds: everything Hybridge posts on Discord is an embed with a timestamp. In-game lines show the player's rank, rank color, and skin head, and lines from about one second share one post. Discord loads the skin head from mc-heads.net.
+- Embeds: everything Hybridge posts on Discord is an embed with a timestamp. In-game lines show the player's rank, rank color, and skin head, and a player's lines from about one second share one post. Discord loads the skin head from mc-heads.net.
 - Notices: the guild relay channel gets a green "The bridge is online." when both connections are up, and a red "The bridge is offline." when the Hypixel connection drops or Hybridge stops.
 
 ## Releases

@@ -42,7 +42,7 @@ pub fn render(
         &message.author.username,
     );
     if let Some(reply) = &message.reply_to {
-        // A post of the bridge can hold several players, and a reply names no embed.
+        // Posts from older versions can hold several players, and a reply names no embed.
         let target = match reply.embed_authors.as_slice() {
             [] => Some(in_game_name(
                 &censor(&reply.author.display_name),

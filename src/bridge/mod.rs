@@ -650,25 +650,32 @@ mod tests {
     }
 
     #[test]
-    fn lines_within_a_second_share_a_post() {
+    fn each_post_holds_one_player() {
         let mut core = Core::new(settings());
         let start = Instant::now();
         let at = |ms| start + Duration::from_millis(ms);
+        let steve = |lines: &[&str]| {
+            embeds_to(
+                GUILD_CHANNEL,
+                vec![embed(Some("VIP"), "Steve", GRAY, lines)],
+            )
+        };
         let steps = [
             (line("Guild > [VIP] Steve: one"), 0, vec![]),
             (line("Guild > [VIP] Steve: two"), 300, vec![]),
-            (line("Guild > Alex: three"), 600, vec![]),
+            (
+                line("Guild > Alex: three"),
+                600,
+                vec![steve(&["one", "two"])],
+            ),
             (line("Officer > Alex: secret"), 700, vec![]),
-            (Event::Tick, 999, vec![]),
+            (Event::Tick, 1599, vec![]),
             (
                 Event::Tick,
-                1000,
+                1600,
                 vec![embeds_to(
                     GUILD_CHANNEL,
-                    vec![
-                        embed(Some("VIP"), "Steve", GRAY, &["one", "two"]),
-                        embed(None, "Alex", GRAY, &["three"]),
-                    ],
+                    vec![embed(None, "Alex", GRAY, &["three"])],
                 )],
             ),
             (
@@ -680,14 +687,7 @@ mod tests {
                 )],
             ),
             (line("Guild > [VIP] Steve: four"), 1800, vec![]),
-            (
-                Event::Tick,
-                2800,
-                vec![embeds_to(
-                    GUILD_CHANNEL,
-                    vec![embed(Some("VIP"), "Steve", GRAY, &["four"])],
-                )],
-            ),
+            (Event::Tick, 2800, vec![steve(&["four"])]),
         ];
         for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
             assert_eq!(core.handle(event, at(ms)), expected, "step {step}");
@@ -727,30 +727,6 @@ mod tests {
                 ),
                 notice("The bridge is offline.", RED),
             ]
-        );
-    }
-
-    #[test]
-    fn a_post_holds_at_most_ten_embeds() {
-        let mut core = Core::new(settings());
-        let now = Instant::now();
-        for player in 0..10 {
-            let sent = core.handle(line(&format!("Guild > P{player}: hi")), now);
-            assert_eq!(sent, [], "player {player}");
-        }
-        let first: Vec<Embed> = (0..10)
-            .map(|player| embed(None, &format!("P{player}"), GRAY, &["hi"]))
-            .collect();
-        assert_eq!(
-            core.handle(line("Guild > P10: hi"), now),
-            [embeds_to(GUILD_CHANNEL, first)]
-        );
-        assert_eq!(
-            core.handle(Event::Tick, now + Duration::from_secs(1)),
-            [embeds_to(
-                GUILD_CHANNEL,
-                vec![embed(None, "P10", GRAY, &["hi"])]
-            )]
         );
     }
 

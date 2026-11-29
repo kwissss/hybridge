@@ -6,7 +6,6 @@ use super::Action;
 // Lines from about this long go into one Discord post, to stay under Discord's rate limit.
 pub const BATCH_WINDOW: Duration = Duration::from_secs(1);
 // Discord's limits for the embeds of one message.
-const MAX_EMBEDS: usize = 10;
 const MAX_DESCRIPTION: usize = 4096;
 const MAX_POST_TEXT: usize = 6000;
 // Hypixel shows players without a rank in gray.
@@ -84,13 +83,16 @@ impl Batch {
         }
     }
 
-    // A player's next line joins their embed, so each embed keeps one author and color.
+    // A post holds one player, so a reply to it names that player.
     pub fn add(&mut self, embed: Embed) -> Result<(), Embed> {
+        if let Some(first) = self.embeds.first()
+            && (first.author != embed.author || first.color != embed.color)
+        {
+            return Err(embed);
+        }
         let text = self.text_length();
         let length = embed.description.chars().count();
         if let Some(last) = self.embeds.last_mut()
-            && last.author == embed.author
-            && last.color == embed.color
             && last.description.chars().count() + 1 + length <= MAX_DESCRIPTION
             && text + 1 + length <= MAX_POST_TEXT
         {
@@ -98,8 +100,7 @@ impl Batch {
             last.description.push_str(&embed.description);
             return Ok(());
         }
-        if self.embeds.len() < MAX_EMBEDS && text + embed.author_length() + length <= MAX_POST_TEXT
-        {
+        if text + embed.author_length() + length <= MAX_POST_TEXT {
             self.embeds.push(embed);
             return Ok(());
         }
