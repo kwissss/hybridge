@@ -251,6 +251,16 @@ pub fn censor(text: &str, blocked_words: &[String]) -> (String, bool) {
 // Hypixel disconnects the bridge account for a longer line, in bytes of UTF-8.
 pub const LINE_LIMIT: usize = 256;
 
+// The rewrite for Hypixel's filters can make a sized reply longer, so the line is cut again.
+pub fn fit_line(prefix: &str, text: &str) -> String {
+    let line = format!("{prefix} {text}");
+    if line.len() <= LINE_LIMIT {
+        return line;
+    }
+    let end = line.floor_char_boundary(LINE_LIMIT - '…'.len_utf8());
+    format!("{}…", &line[..end])
+}
+
 const SPLIT_MARKER: &str = "➩";
 
 // The bytes left for the text after the chat command and its space.

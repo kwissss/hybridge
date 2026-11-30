@@ -237,3 +237,21 @@ fn a_replaced_link_takes_the_roles_of_the_old_member() {
         "{actions:?}"
     );
 }
+
+#[test]
+fn a_reconnect_reads_the_member_list_again() {
+    let (mut core, now) = core_with_roster();
+    let later = now + Duration::from_secs(3600);
+    core.handle(Event::Disconnected(Side::Minecraft), later);
+    core.handle(Event::Connected(Side::Minecraft), later);
+    let mut sent = Vec::new();
+    for second in 0..4 {
+        sent.extend(sends(
+            core.handle(Event::Tick, later + Duration::from_secs(second)),
+        ));
+    }
+    assert!(
+        sent.contains(&Action::SendInGame("g members".into())),
+        "{sent:?}"
+    );
+}

@@ -41,6 +41,10 @@ pub struct Roster {
 }
 
 impl Core {
+    pub(super) fn roster_on_login(&mut self) {
+        self.roster.next_refresh = None;
+    }
+
     pub(super) fn roster_due(&mut self, now: Instant) -> bool {
         let due = self.settings.roles.enabled()
             && self.minecraft_up

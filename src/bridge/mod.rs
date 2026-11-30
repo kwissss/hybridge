@@ -1049,13 +1049,20 @@ impl Core {
                 for (requester, options) in request.requesters {
                     actions.extend(match requester {
                         Requester::Game(chat) => {
-                            let line = online::online_line(&request.list, in_game::line_room(chat));
+                            let line = online::online_line(
+                                &request.list,
+                                &options,
+                                in_game::line_room(chat),
+                            );
                             self.reply_in_game(chat, line, now)
                         }
                         Requester::Slash(interaction, chat) => {
                             if let Some(chat) = chat {
-                                let line =
-                                    online::online_line(&request.list, in_game::line_room(chat));
+                                let line = online::online_line(
+                                    &request.list,
+                                    &options,
+                                    in_game::line_room(chat),
+                                );
                                 self.answer_in_game(Some(chat), line);
                             }
                             let links = &self.links;
@@ -1117,7 +1124,7 @@ impl Core {
             let (text, _) = in_game::censor(&text, &self.settings.blocked_words);
             let text = in_game::hypixel_safe(&text);
             self.send_queue.push_back(Outgoing {
-                text: format!("{} {text}", chat.chat_prefix()),
+                text: in_game::fit_line(chat.chat_prefix(), &text),
                 origin: None,
                 last_part: true,
             });
@@ -1130,7 +1137,7 @@ impl Core {
         let (text, _) = in_game::censor(&text, &self.settings.blocked_words);
         let text = in_game::hypixel_safe(&text);
         self.send_queue.push_back(Outgoing {
-            text: format!("{} {text}", chat.chat_prefix()),
+            text: in_game::fit_line(chat.chat_prefix(), &text),
             origin: None,
             last_part: true,
         });
@@ -1308,6 +1315,8 @@ impl Core {
             return vec![];
         }
         if side == Side::Minecraft && up {
+            // Ranks and members can change while the bridge is away.
+            self.roster_on_login();
             // Limbo has no lobby chat, so the chat lines are mostly guild chat.
             self.send_queue.push_front(Outgoing {
                 text: "limbo".into(),

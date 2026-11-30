@@ -129,3 +129,113 @@ fn linked_members_show_their_discord_name() {
         "{actions:?}"
     );
 }
+
+fn feed_lines(core: &mut Core, lines: &[String], now: Instant) -> Vec<Action> {
+    lines
+        .iter()
+        .flat_map(|text| core.handle(line(text), now))
+        .collect()
+}
+
+fn big_list(names: &[String], rank: &str) -> Vec<String> {
+    let mut lines = vec![
+        "-----------------------------------------------------".to_string(),
+        "Guild Name: Big Guild".into(),
+        format!("                 -- {rank} --"),
+        names
+            .iter()
+            .map(|name| format!("[MVP++] {name} ●  "))
+            .collect::<String>(),
+    ];
+    lines.extend([
+        format!("Total Members: {}", names.len()),
+        format!("Online Members: {}", names.len()),
+        "Offline Members: 0".into(),
+    ]);
+    lines
+}
+
+#[test]
+fn one_rank_too_long_for_an_embed_goes_over_several() {
+    let names: Vec<String> = (0..125).map(|n| format!("Linked_Player_{n:02}")).collect();
+    let links = names
+        .iter()
+        .enumerate()
+        .map(|(n, name)| Link {
+            discord: NonZeroU64::new(100_000_000_000_000_000 + n as u64).unwrap(),
+            minecraft: name.clone(),
+        })
+        .collect();
+    let (mut core, now) = connected_core_with(Settings {
+        links,
+        ..settings()
+    });
+    core.handle(Event::Connected(Side::Discord), now);
+    core.handle(online_slash("", ""), now);
+    let actions = feed_lines(
+        &mut core,
+        &big_list(&names, "Member"),
+        now + Duration::from_secs(1),
+    );
+    let descriptions: Vec<&str> = actions
+        .iter()
+        .filter_map(|action| match action {
+            Action::EditResponse { embed, .. } | Action::FollowUp { embed, .. } => {
+                Some(embed.description.as_str())
+            }
+            _ => None,
+        })
+        .collect();
+    assert!(descriptions.len() >= 2, "{}", descriptions.len());
+    assert!(descriptions.iter().all(|text| text.len() <= 4096));
+    assert!(descriptions[1].starts_with("**Member** (continued):"));
+    let shown: usize = descriptions
+        .iter()
+        .map(|text| text.matches("Linked_Player_").count())
+        .sum();
+    assert_eq!(shown, 125);
+}
+
+#[test]
+fn the_game_gets_the_same_online_facts_as_discord() {
+    let cases = [
+        ("Officer", "", "Officer online: Steve"),
+        ("Officer", "true", "1 with the rank Officer online."),
+        ("", "true", "2 of 2 online."),
+        ("Member", "", "Nobody with the rank Member is online."),
+    ];
+    for (rank, count, expected) in cases {
+        let (mut core, now) = ready_core();
+        let mut event = online_slash(rank, count);
+        if let Event::SlashCommand(slash) = &mut event {
+            slash.channel = GUILD_CHANNEL;
+        }
+        let mut actions = core.handle(event, now);
+        actions.extend(feed(&mut core, now + Duration::from_secs(1)));
+        let sent = sends_over_time(&mut core, actions, now + Duration::from_secs(1));
+        assert!(sent.contains(&gc(expected)), "{rank} {count}: {sent:?}");
+    }
+}
+
+#[test]
+fn a_line_that_the_filter_guard_lengthens_still_fits() {
+    // Twelve digits are a valid name, and the guard writes them with commas.
+    let names: Vec<String> = (0..60).map(|n| format!("1234567890{n:02}")).collect();
+    let (mut core, now) = ready_core();
+    let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);
+    actions.extend(feed_lines(
+        &mut core,
+        &big_list(&names, "Member"),
+        now + Duration::from_secs(1),
+    ));
+    let sent = sends_over_time(&mut core, actions, now + Duration::from_secs(1));
+    let online = sent
+        .iter()
+        .find_map(|action| match action {
+            Action::SendInGame(text) if text.starts_with("gc Online") => Some(text.clone()),
+            _ => None,
+        })
+        .expect("the answer goes to the game");
+    assert!(online.contains("123,456,789,0"), "{online}");
+    assert!(online.len() <= 256, "{} bytes: {online}", online.len());
+}
