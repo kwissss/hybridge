@@ -946,6 +946,8 @@ impl Core {
                     let code = argument.unwrap_or_default();
                     self.redeem_link_code(&player, &code, chat, now)
                 }
+                // Only a line from the game proves who owns the account, so Discord gets a hint.
+                (Requester::Game(chat), Caller::Discord(_)) => self.link_hint(chat),
                 _ => vec![],
             },
             Command::GuildInfo

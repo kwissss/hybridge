@@ -113,7 +113,15 @@ impl Core {
             .remove(&code.to_ascii_uppercase())
             .filter(|(_, _, expires)| now < *expires);
         let Some((member, token, _)) = waiting else {
-            return self.reply_in_game(chat, "That link code is wrong or expired.".into(), now);
+            let text = if code.is_empty() {
+                format!(
+                    "Run /link on Discord to get a code, then type {}link <code> here.",
+                    self.settings.command_prefix
+                )
+            } else {
+                "That link code is wrong or expired.".into()
+            };
+            return self.reply_in_game(chat, text, now);
         };
         let link = Link {
             discord: member,
@@ -133,6 +141,17 @@ impl Core {
         });
         actions.push(self.save_links());
         actions
+    }
+
+    pub(super) fn link_hint(&mut self, chat: Chat) -> Vec<Action> {
+        let Some(channel) = self.bridge_channel(chat) else {
+            return vec![];
+        };
+        let text = format!(
+            "To link, run /link here on Discord. It gives a code that you type as `{}link <code>` in guild chat in the game.",
+            self.settings.command_prefix
+        );
+        self.post_now(channel, result_embed(commands::LINK.title, &text, YELLOW))
     }
 
     // An operator can remove anyone's link; a member only their own.

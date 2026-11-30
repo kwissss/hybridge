@@ -265,3 +265,25 @@ fn the_hypixel_profile_refuses_another_or_no_discord_account() {
         "{actions:?}"
     );
 }
+
+#[test]
+fn a_link_attempt_without_a_code_or_from_discord_explains_the_way() {
+    let (mut core, now) = ready_core();
+    let actions = core.handle(discord("Alice", "!link"), now);
+    assert!(
+        actions.contains(&embeds_to(
+            GUILD_CHANNEL,
+            vec![answer(
+                "Link",
+                "To link, run /link here on Discord. It gives a code that you type as `!link <code>` in guild chat in the game.",
+                YELLOW
+            )]
+        )),
+        "{actions:?}"
+    );
+    let (mut core, now) = ready_core();
+    let actions = core.handle(line("Guild > [VIP] Steve [Member]: !link"), now);
+    assert!(sends_over_time(&mut core, actions, now).contains(&gc(
+        "Run /link on Discord to get a code, then type !link <code> here."
+    )),);
+}
