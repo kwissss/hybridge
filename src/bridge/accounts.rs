@@ -36,6 +36,10 @@ impl Links {
         }
     }
 
+    pub fn all(&self) -> &[Link] {
+        &self.links
+    }
+
     pub fn of_discord(&self, discord: NonZeroU64) -> Option<&Link> {
         self.links.iter().find(|link| link.discord == discord)
     }
@@ -111,12 +115,14 @@ impl Core {
         let Some((member, token, _)) = waiting else {
             return self.reply_in_game(chat, "That link code is wrong or expired.".into(), now);
         };
-        self.links.set(Link {
+        let link = Link {
             discord: member,
             minecraft: player.to_string(),
-        });
+        };
+        self.links.set(link.clone());
         let mut actions =
             self.reply_in_game(chat, format!("{player} is now linked to Discord."), now);
+        actions.extend(self.sync_link(&link));
         actions.push(Action::EditResponse {
             token,
             embed: result_embed(
@@ -158,13 +164,15 @@ impl Core {
             return vec![respond("There is no such link.", super::embeds::RED)];
         };
         self.links.links.retain(|other| *other != link);
-        vec![
+        let mut actions = vec![
             respond(
                 &format!("The link to {} is removed.", link.minecraft),
                 GREEN,
             ),
             self.save_links(),
-        ]
+        ];
+        actions.extend(self.unsync(link.discord));
+        actions
     }
 
     // Linking through the Hypixel profile reads the Discord name that the player set there.
@@ -209,11 +217,12 @@ impl Core {
         else {
             return vec![];
         };
-        self.links.set(Link {
+        let link = Link {
             discord: check.member,
             minecraft: waiter.player.clone(),
-        });
-        vec![
+        };
+        self.links.set(link.clone());
+        let mut actions = vec![
             Action::EditResponse {
                 token: interaction.token,
                 embed: result_embed(
@@ -223,7 +232,9 @@ impl Core {
                 ),
             },
             self.save_links(),
-        ]
+        ];
+        actions.extend(self.sync_link(&link));
+        actions
     }
 
     pub(super) fn save_links(&self) -> Action {

@@ -13,6 +13,7 @@ mod membership;
 mod moderation;
 mod online;
 mod queries;
+mod roles;
 mod to_discord;
 mod to_game;
 
@@ -50,6 +51,7 @@ fn settings() -> Settings {
         ],
         lookups: true,
         links: Vec::new(),
+        roles: RoleSync::default(),
     }
 }
 

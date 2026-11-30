@@ -7,7 +7,7 @@ use crate::bridge::LinkEncoder;
 
 mod values;
 
-pub use values::Secret;
+pub use values::{RankRoles, Secret};
 use values::{Show, Value};
 
 pub const HEALTH_PORT: u16 = 8080;
@@ -41,6 +41,17 @@ pub fn default_file() -> String {
 # permission grants nothing in the bridge.
 # officer_roles = []
 # operator_roles = []
+# Role sync for members who linked their Minecraft account. Each one is
+# off without its key. The bot needs Manage Roles, with its own role above
+# these roles, and Manage Nicknames for the nickname sync.
+# The ID of a role for every linked member.
+# linked_role = 0
+# The ID of a role while the linked player is in the guild.
+# member_role = 0
+# A Discord role ID for each guild rank, by the rank's name.
+# rank_roles = {{ Officer = 0, Member = 0 }}
+# Set each linked member's nickname to their Minecraft name.
+# sync_nicknames = false
 
 [relay]
 # How links from Discord appear in the game: "pridge" for tokens that the
@@ -98,6 +109,10 @@ impl Config {
             row("discord.operator_roles", &self.discord.operator_roles),
             row("discord.guild_channel", &self.discord.guild_channel),
             row("discord.officer_channel", &self.discord.officer_channel),
+            row("discord.linked_role", &self.discord.linked_role),
+            row("discord.member_role", &self.discord.member_role),
+            row("discord.rank_roles", &self.discord.rank_roles),
+            row("discord.sync_nicknames", &self.discord.sync_nicknames),
             row("relay.link_encoder", &self.relay.link_encoder),
             row("relay.blocked_words", &self.relay.blocked_words),
             row("guild_activity.enabled", &self.guild_activity.enabled),
@@ -144,6 +159,10 @@ pub struct Discord {
     pub admin_channel: Setting<Option<NonZeroU64>>,
     pub officer_roles: Setting<Vec<NonZeroU64>>,
     pub operator_roles: Setting<Vec<NonZeroU64>>,
+    pub linked_role: Setting<Option<NonZeroU64>>,
+    pub member_role: Setting<Option<NonZeroU64>>,
+    pub rank_roles: Setting<RankRoles>,
+    pub sync_nicknames: Setting<bool>,
 }
 
 #[derive(Debug)]
@@ -431,6 +450,10 @@ pub fn resolve(
     let admin_channel = r.optional("discord", "admin_channel", None);
     let officer_roles = r.optional("discord", "officer_roles", Vec::new());
     let operator_roles = r.optional("discord", "operator_roles", Vec::new());
+    let linked_role = r.optional("discord", "linked_role", None);
+    let member_role = r.optional("discord", "member_role", None);
+    let rank_roles = r.optional("discord", "rank_roles", RankRoles::default());
+    let sync_nicknames = r.optional("discord", "sync_nicknames", false);
     let link_encoder = r.optional("relay", "link_encoder", LinkEncoder::Pridge);
     let blocked_words = r.optional("relay", "blocked_words", Vec::new());
     let guild_activity = GuildActivity {
@@ -464,6 +487,10 @@ pub fn resolve(
                 admin_channel,
                 officer_roles,
                 operator_roles,
+                linked_role,
+                member_role,
+                rank_roles,
+                sync_nicknames,
             },
             relay: Relay {
                 link_encoder,

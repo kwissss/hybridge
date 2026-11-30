@@ -10,6 +10,7 @@ mod moderation;
 mod online;
 mod queries;
 mod replies;
+mod roles;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
@@ -30,6 +31,8 @@ pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit};
 use moderation::Moderation;
 use online::OnlineList;
 use queries::Queries;
+pub use roles::RoleSync;
+use roles::Roster;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Side {
@@ -207,6 +210,13 @@ pub enum Action {
     Audit(Embed),
     // The links changed, so the link store gets written.
     SaveLinks(Vec<Link>),
+    // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname.
+    SyncRoles {
+        member: NonZeroU64,
+        add: Vec<NonZeroU64>,
+        remove: Vec<NonZeroU64>,
+        nickname: Option<String>,
+    },
     PostButtons {
         channel: NonZeroU64,
         embed: Embed,
@@ -320,6 +330,7 @@ pub struct Settings {
     pub lookups: bool,
     // As the link store held them at start.
     pub links: Vec<Link>,
+    pub roles: RoleSync,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -354,6 +365,7 @@ pub struct Core {
     next_speak_check: Option<Instant>,
     lookups: Lookups,
     links: Links,
+    roster: Roster,
     moderation: Moderation,
     queries: Queries,
 }
@@ -362,6 +374,7 @@ impl Core {
     pub fn new(mut settings: Settings) -> Self {
         Self {
             links: Links::new(std::mem::take(&mut settings.links)),
+            roster: Roster::default(),
             settings,
             minecraft_up: false,
             discord_up: false,
@@ -409,6 +422,9 @@ impl Core {
         }
         actions.extend(self.moderation_timeouts(now));
         actions.extend(self.query_timeouts(now));
+        if self.roster_due(now) {
+            self.query_roster();
+        }
         let outcomes = self.lookups.tick(now);
         actions.extend(self.lookup_outcomes(outcomes, now));
         let (due, open): (Vec<Batch>, _) = std::mem::take(&mut self.batches)
@@ -705,8 +721,13 @@ impl Core {
             Some(ChatLine::JoinRequest { player }) => self.join_request(&player),
             Some(ChatLine::Invitation { inviter, guild }) => self.invited(&inviter, &guild),
             Some(ChatLine::GuildActivity { text, player, good }) => {
+                // The member list follows guild activity, also without activity notices.
+                let mut actions = player
+                    .as_deref()
+                    .map(|player| self.roster_activity(&text, player))
+                    .unwrap_or_default();
                 let Some(channel) = self.settings.activity_channel else {
-                    return vec![];
+                    return actions;
                 };
                 let (text, player) = match officer {
                     Some(officer) => {
@@ -720,10 +741,11 @@ impl Core {
                     }
                     None => (text, player),
                 };
-                self.post_now(
+                actions.extend(self.post_now(
                     channel,
                     activity_embed(&text, player.as_deref(), if good { GREEN } else { RED }),
-                )
+                ));
+                actions
             }
             Some(ChatLine::List(list_line)) => self.collect_online(list_line, now),
             Some(ChatLine::Message {

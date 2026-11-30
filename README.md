@@ -74,6 +74,7 @@ Hypixel refuses a message that repeats a recent one. It can mute an account for 
 3. On the Bot page, under "Privileged Gateway Intents", turn on the Message Content intent. Hybridge needs it to relay Discord messages into the game.
 4. Invite the bot to your Discord server with the OAuth2 scope `bot`. This scope also includes slash commands.
 5. In each bridge channel, give the bot the permissions to view the channel, send messages, read the message history, and add reactions. In the admin channel, it needs to view the channel and send messages.
+6. For the role sync, give the bot the permissions to manage roles and manage nicknames, and move its role above the roles that it syncs.
 
 ### Hypixel API key
 
@@ -120,6 +121,10 @@ Each configuration key comes from an environment variable, from the configuratio
 | `discord.operator_roles` | `HYBRIDGE__DISCORD__OPERATOR_ROLES` | none |
 | `discord.guild_channel` | `HYBRIDGE__DISCORD__GUILD_CHANNEL` | required |
 | `discord.officer_channel` | `HYBRIDGE__DISCORD__OFFICER_CHANNEL` | none, so officer chat is not relayed |
+| `discord.linked_role` | `HYBRIDGE__DISCORD__LINKED_ROLE` | none, so no role for linked members |
+| `discord.member_role` | `HYBRIDGE__DISCORD__MEMBER_ROLE` | none, so no role for guild members |
+| `discord.rank_roles` | `HYBRIDGE__DISCORD__RANK_ROLES` | none, so no role for guild ranks |
+| `discord.sync_nicknames` | `HYBRIDGE__DISCORD__SYNC_NICKNAMES` | `false` |
 | `relay.link_encoder` | `HYBRIDGE__RELAY__LINK_ENCODER` | `pridge` |
 | `relay.blocked_words` | `HYBRIDGE__RELAY__BLOCKED_WORDS` | none |
 | `guild_activity.enabled` | `HYBRIDGE__GUILD_ACTIVITY__ENABLED` | `true` |
@@ -131,6 +136,7 @@ Each configuration key comes from an environment variable, from the configuratio
 
 - Each variable also has a `_FILE` form, for example `HYBRIDGE__DISCORD__TOKEN_FILE=/run/secrets/discord-token`. Hybridge then reads the value from that file. Set either the variable or its `_FILE` form, not both.
 - Hypixel treats a link in chat as advertising, so Hybridge never sends a link as it is. With `link_encoder` set to `pridge`, each link becomes a token that the [Pridge](https://modrinth.com/mod/pridge) mod turns back into a clickable link. With `none`, each link becomes `[link]` or `[image]`.
+- The role sync works for members who linked their accounts with `/link`. `linked_role` goes to every linked member, and `member_role` to linked members in the guild. `rank_roles` gives a role for each guild rank, as a table in the configuration file, for example `{ Officer = 123, Member = 456 }`, and as `Officer=123,Member=456` in the variable. `sync_nicknames` sets each linked member's nickname to their Minecraft name. Hybridge reads the guild's member list after each login and every 6 hours.
 - `blocked_words` is a list in the configuration file, for example `["word", "two words"]`, and comma-separated in the variable. In a Discord message or a name, each one becomes `[censored]` before the message goes into the game. The match ignores case and finds whole words only.
 - Hybridge never changes an existing configuration file.
 - If a configuration key is wrong or missing, Hybridge does not start. It logs one list of all errors.

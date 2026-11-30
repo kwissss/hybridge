@@ -185,3 +185,47 @@ impl Value for Vec<String> {
             .collect()
     }
 }
+
+// A Discord role for each guild rank. In a variable: Officer=123,Member=456.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RankRoles(pub Vec<(String, NonZeroU64)>);
+
+impl Show for RankRoles {
+    fn show(&self) -> String {
+        if self.0.is_empty() {
+            return "none".into();
+        }
+        let pairs: Vec<String> = self
+            .0
+            .iter()
+            .map(|(rank, role)| format!("{rank}={role}"))
+            .collect();
+        pairs.join(",")
+    }
+}
+
+impl Value for RankRoles {
+    const EXPECTED: &'static str = "rank names with role IDs, such as Officer=123,Member=456";
+    fn parse(text: &str) -> Option<Self> {
+        text.split(',')
+            .map(str::trim)
+            .filter(|pair| !pair.is_empty())
+            .map(|pair| {
+                let (rank, role) = pair.split_once('=')?;
+                Some((rank.trim().to_string(), role.trim().parse().ok()?))
+            })
+            .collect::<Option<Vec<_>>>()
+            .map(RankRoles)
+    }
+    fn from_toml(value: &toml::Value) -> Option<Self> {
+        value
+            .as_table()?
+            .iter()
+            .map(|(rank, role)| {
+                let role = u64::try_from(role.as_integer()?).ok()?;
+                Some((rank.clone(), NonZeroU64::new(role)?))
+            })
+            .collect::<Option<Vec<_>>>()
+            .map(RankRoles)
+    }
+}

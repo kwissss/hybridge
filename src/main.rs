@@ -4,6 +4,7 @@ mod config;
 mod discord;
 mod link_store;
 mod minecraft;
+mod role_sync;
 mod slash_commands;
 
 use std::fs::OpenOptions;
@@ -29,10 +30,11 @@ use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
 use crate::api::Api;
-use crate::bridge::{AccountState, Action, Core, Event, Settings};
+use crate::bridge::{AccountState, Action, Core, Event, RoleSync, Settings};
 use crate::config::{CONFIG_FILE, Config, HEALTH_PORT, default_file};
 use crate::discord::Poster;
 use crate::minecraft::ToMinecraft;
+use crate::role_sync::RoleSyncer;
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -78,6 +80,7 @@ async fn main() -> ExitCode {
     let (to_minecraft, to_minecraft_rx) = mpsc::unbounded_channel();
     let token = config.discord.token.value.expose().to_string();
     let poster = Poster::new(token.clone());
+    let role_syncer = RoleSyncer::new(token.clone(), config.discord.guild_channel.value);
     let api_key = config
         .hypixel
         .api_key
@@ -97,6 +100,12 @@ async fn main() -> ExitCode {
         settings_rows: config.rows(),
         lookups: api_key.is_some(),
         links: link_store::load(),
+        roles: RoleSync {
+            linked: config.discord.linked_role.value,
+            member: config.discord.member_role.value,
+            ranks: config.discord.rank_roles.value.0.clone(),
+            nicknames: config.discord.sync_nicknames.value,
+        },
     });
     let shutdown = events.clone();
     let fetched = events.clone();
@@ -137,6 +146,7 @@ async fn main() -> ExitCode {
         fetched,
         readiness: readiness.clone(),
         admin_channel: config.discord.admin_channel.value,
+        role_syncer,
         account_muted,
         account_in_guild,
     };
@@ -220,6 +230,7 @@ struct Effects {
     fetched: mpsc::UnboundedSender<Event>,
     readiness: Arc<AtomicBool>,
     admin_channel: Option<NonZeroU64>,
+    role_syncer: RoleSyncer,
     account_muted: AccountGauge,
     account_in_guild: AccountGauge,
 }
@@ -266,6 +277,16 @@ impl Effects {
             } => self.poster.post_buttons(channel, &embed, &buttons).await,
             Action::FollowUp { token, embed } => self.poster.follow_up(&token, embed).await,
             Action::SaveLinks(links) => link_store::save(&links),
+            Action::SyncRoles {
+                member,
+                add,
+                remove,
+                nickname,
+            } => {
+                self.role_syncer
+                    .sync(member, &add, &remove, nickname.as_deref())
+                    .await
+            }
             Action::Audit(entry) => {
                 info!(audit = ?entry.fields, title = entry.author, "audit entry");
                 if let Some(channel) = self.admin_channel {

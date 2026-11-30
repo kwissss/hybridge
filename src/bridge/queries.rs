@@ -27,6 +27,8 @@ struct QueryRequest {
     output: Vec<String>,
     // A clear that waits for the MOTD it removes, which its audit entry keeps.
     then: Option<ModerationRequest>,
+    // The member list for the role sync, which no member asked for.
+    roster: bool,
 }
 
 #[derive(Default)]
@@ -91,6 +93,7 @@ impl Core {
             open: false,
             output: Vec::new(),
             then: None,
+            roster: false,
         });
         // Officers' queries can show the guild's internals, so only they see them.
         vec![Action::Respond {
@@ -116,6 +119,26 @@ impl Core {
             open: false,
             output: Vec::new(),
             then: Some(clear),
+            roster: false,
+        });
+    }
+
+    pub(super) fn query_roster(&mut self) {
+        let line = "g members".to_string();
+        self.send_queue.push_back(Outgoing {
+            text: line.clone(),
+            origin: None,
+            last_part: true,
+        });
+        self.queries.requests.push_back(QueryRequest {
+            definition: &commands::ONLINE,
+            reply_token: String::new(),
+            line,
+            deadline: None,
+            open: false,
+            output: Vec::new(),
+            then: None,
+            roster: true,
         });
     }
 
@@ -181,6 +204,9 @@ impl Core {
             .map(|line| line.trim())
             .filter(|line| !line.is_empty())
             .collect();
+        if request.roster {
+            return self.roster_received(&lines);
+        }
         // Hypixel centers the guild's name at the top of its info.
         if request.definition.command == Command::GuildInfo
             && let Some(name) = lines.first()
@@ -222,6 +248,9 @@ impl Core {
             }
             if request.output.is_empty() {
                 let request = self.queries.requests.pop_front().expect("checked above");
+                if request.roster {
+                    continue;
+                }
                 // The clear still runs; its audit entry says that the MOTD is unknown.
                 if let Some(mut clear) = request.then {
                     clear.before = Some("Hypixel did not show the MOTD.".into());
