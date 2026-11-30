@@ -166,3 +166,74 @@ fn a_join_before_the_member_list_keeps_the_member_roles_as_they_are() {
     let actions = core.handle(line("[VIP] Steve joined the guild!"), now);
     assert!(actions.contains(&sync(&[LINKED], &[])), "{actions:?}");
 }
+
+#[test]
+fn a_refused_member_list_keeps_the_old_one_and_tries_again() {
+    let (mut core, now) = core_with_roster();
+    let due = now + Duration::from_secs(6 * 3600 - 2);
+    let mut sent = sends(core.handle(Event::Tick, due));
+    sent.extend(sends(
+        core.handle(Event::Tick, due + Duration::from_secs(1)),
+    ));
+    assert!(
+        sent.contains(&Action::SendInGame("g members".into())),
+        "{sent:?}"
+    );
+    let later = due + Duration::from_secs(1);
+    let refused = core.handle(line("You are sending commands too fast!"), later);
+    assert!(
+        !refused
+            .iter()
+            .any(|action| matches!(action, Action::SyncRoles { .. })),
+        "{refused:?}"
+    );
+    // Steve is still known as an officer, so his demotion still syncs.
+    let actions = core.handle(
+        line("[VIP] Steve was demoted from Officer to Member"),
+        later,
+    );
+    assert_eq!(actions[0], sync(&[LINKED, MEMBER, PLAIN], &[OFFICER]));
+    let retry = later + Duration::from_secs(60);
+    let mut sent = sends(core.handle(Event::Tick, retry));
+    sent.extend(sends(
+        core.handle(Event::Tick, retry + Duration::from_secs(1)),
+    ));
+    assert!(
+        sent.contains(&Action::SendInGame("g members".into())),
+        "{sent:?}"
+    );
+}
+
+#[test]
+fn a_replaced_link_takes_the_roles_of_the_old_member() {
+    let (mut core, now) = core_with_roster();
+    let mut link = slash("link", 8, "t2");
+    if let Event::SlashCommand(slash) = &mut link {
+        slash.arguments = vec![String::new()];
+    }
+    let reply = without_sends(core.handle(link, now));
+    let [
+        Action::Respond {
+            response: Response::Embed { embed, .. },
+            ..
+        },
+    ] = reply.as_slice()
+    else {
+        panic!("{reply:?}");
+    };
+    let start = embed.description.find("!link ").unwrap() + 6;
+    let code = embed.description[start..start + 6].to_string();
+    let actions = core.handle(
+        line(&format!("Guild > [VIP] Steve [Officer]: !link {code}")),
+        now,
+    );
+    assert!(
+        actions.contains(&Action::SyncRoles {
+            member: role(7),
+            add: Vec::new(),
+            remove: [LINKED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
+            nickname: None,
+        }),
+        "{actions:?}"
+    );
+}

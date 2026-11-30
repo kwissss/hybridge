@@ -177,3 +177,30 @@ fn a_framed_title_starts_the_output() {
         )]
     );
 }
+
+#[test]
+fn chat_during_a_query_takes_its_usual_way() {
+    let (mut core, now) = ready_core();
+    core.handle(slash("guildinfo", 7, "t1"), now);
+    let mut actions = core.handle(line(INFO[0]), now);
+    actions.extend(core.handle(
+        line("Officer > [VIP] Steve [Officer]: the secret plan"),
+        now,
+    ));
+    for text in &INFO[1..] {
+        actions.extend(core.handle(line(text), now));
+    }
+    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+    let answer = actions
+        .iter()
+        .find_map(|action| match action {
+            Action::EditResponse { embed, .. } => Some(embed.description.clone()),
+            _ => None,
+        })
+        .expect("the query answers");
+    assert!(!answer.contains("secret"), "{answer}");
+    assert!(
+        actions.iter().any(|action| matches!(action, Action::PostEmbeds { channel, .. } if *channel == OFFICER_CHANNEL)),
+        "the officer chat line reaches its bridge channel: {actions:?}"
+    );
+}

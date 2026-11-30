@@ -51,11 +51,20 @@ impl Links {
     }
 
     // One Discord member has one Minecraft account, and the other way round.
-    fn set(&mut self, link: Link) {
-        self.links.retain(|other| {
-            other.discord != link.discord && !other.minecraft.eq_ignore_ascii_case(&link.minecraft)
-        });
-        self.links.push(link);
+    // The links it replaces, whose members lose what only a link gives.
+    fn set(&mut self, link: Link) -> Vec<Link> {
+        let (kept, replaced) = std::mem::take(&mut self.links)
+            .into_iter()
+            .partition(|other| {
+                other.discord != link.discord
+                    && !other.minecraft.eq_ignore_ascii_case(&link.minecraft)
+            });
+        self.links = kept;
+        self.links.push(link.clone());
+        replaced
+            .into_iter()
+            .filter(|old: &Link| old.discord != link.discord)
+            .collect()
     }
 }
 
@@ -135,10 +144,11 @@ impl Core {
             discord: member,
             minecraft: player.to_string(),
         };
-        self.links.set(link.clone());
+        let replaced = self.links.set(link.clone());
         let mut actions =
             self.reply_in_game(chat, format!("{player} is now linked to Discord."), now);
         actions.extend(self.sync_link(&link));
+        actions.extend(replaced.iter().filter_map(|old| self.unsync(old.discord)));
         actions.push(Action::EditResponse {
             token,
             embed: result_embed(
@@ -283,7 +293,7 @@ impl Core {
             discord: check.member,
             minecraft: waiter.player.clone(),
         };
-        self.links.set(link.clone());
+        let replaced = self.links.set(link.clone());
         let mut actions = vec![
             Action::EditResponse {
                 token: interaction.token,
@@ -296,6 +306,7 @@ impl Core {
             self.save_links(),
         ];
         actions.extend(self.sync_link(&link));
+        actions.extend(replaced.iter().filter_map(|old| self.unsync(old.discord)));
         actions
     }
 

@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
+use super::chat_line::{self, ChatLine};
 use super::commands::{self, Command, Definition, Level, result_embed};
 use super::embeds::{GREEN, RED, YELLOW};
 use super::moderation::{ModerationRequest, audit};
@@ -213,9 +214,18 @@ impl Core {
             let output = std::mem::take(&mut request.output);
             return Some(self.finish_query(output, now));
         }
-        if request.open {
+        // Chat and guild activity between the frames are no output: they take their usual way,
+        // so officer chat never shows in a public answer.
+        let chat = matches!(
+            chat_line::parse(line),
+            Some(ChatLine::Message { .. } | ChatLine::GuildActivity { .. })
+        );
+        if request.open && !chat {
             request.output.push(line.trim_end().to_string());
             return Some(vec![]);
+        }
+        if chat {
+            return None;
         }
         let single = NOTHING_TO_SHOW
             .iter()
@@ -236,7 +246,7 @@ impl Core {
             .filter(|line| !line.is_empty())
             .collect();
         if request.roster {
-            return self.roster_received(&lines);
+            return self.roster_received(&lines, now);
         }
         // Hypixel centers the guild's name at the top of its info.
         if request.definition.command == Command::GuildInfo
@@ -290,6 +300,7 @@ impl Core {
             if request.output.is_empty() {
                 let request = self.queries.requests.pop_front().expect("checked above");
                 if request.roster {
+                    self.roster_failed(now);
                     continue;
                 }
                 match request.then {

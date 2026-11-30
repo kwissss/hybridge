@@ -7,6 +7,7 @@ use super::{Action, Core, Link};
 
 // A full look at the member list catches changes that guild activity missed.
 const ROSTER_REFRESH: Duration = Duration::from_secs(6 * 3600);
+const ROSTER_RETRY: Duration = Duration::from_secs(60);
 
 // Which Discord roles and names follow the links; each one is off without its setting.
 #[derive(Debug, Clone, Default)]
@@ -50,8 +51,23 @@ impl Core {
         due
     }
 
+    // A refusal or a cut list would look like a guild without members, so the old list stays.
+    pub(super) fn roster_failed(&mut self, now: Instant) {
+        self.roster.next_refresh = Some(now + ROSTER_RETRY);
+    }
+
     // The member list comes as Hypixel's online list format, rank by rank.
-    pub(super) fn roster_received(&mut self, lines: &[&str]) -> Vec<Action> {
+    pub(super) fn roster_received(&mut self, lines: &[&str], now: Instant) -> Vec<Action> {
+        let complete = lines.iter().any(|line| {
+            matches!(
+                chat_line::parse(line),
+                Some(ChatLine::List(ListLine::Total(_)))
+            )
+        });
+        if !complete {
+            self.roster_failed(now);
+            return vec![];
+        }
         let mut members = HashMap::new();
         let mut rank = None;
         for line in lines {
