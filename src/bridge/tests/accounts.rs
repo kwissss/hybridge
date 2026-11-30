@@ -276,7 +276,7 @@ fn a_link_attempt_without_a_code_or_from_discord_explains_the_way() {
             message: MESSAGE_ID,
             embed: answer(
                 "Link",
-                "To link, run /link here on Discord. It gives a code that you type as `!link <code>` in guild chat in the game, or in a private message to the bridge account.",
+                "To link, run /link here on Discord. It gives a code that you type as `!link <code>` in guild chat in the game.",
                 YELLOW
             ),
             buttons: vec![Button {
@@ -389,51 +389,4 @@ fn the_unlink_button_removes_only_the_pressers_link() {
     });
     let actions = core.handle(press, now);
     assert!(actions.contains(&Action::SaveLinks(vec![link(9, "PolarBlunk")])));
-}
-
-#[test]
-fn a_private_message_links_a_player_outside_the_guild() {
-    let (mut core, now) = ready_core();
-    let reply = core.handle(link_slash(7, "t1", &[""]), now);
-    let code = code_of(&reply);
-    let [
-        Action::Respond {
-            response: Response::Embed { embed, .. },
-            ..
-        },
-    ] = reply.as_slice()
-    else {
-        panic!("{reply:?}");
-    };
-    assert!(
-        embed.description.contains(&format!(
-            "or privately with `/msg KRISTIAAAAAAAAAN !link {code}`"
-        )),
-        "{}",
-        embed.description
-    );
-    // The format of Hypixel's private messages, not captured.
-    let actions = core.handle(line(&format!("From [MVP+] Notch: !link {code}")), now);
-    assert!(actions.contains(&Action::SaveLinks(vec![link(7, "Notch")])));
-    assert_eq!(
-        sends_over_time(&mut core, actions, now),
-        [Action::SendInGame(
-            "msg Notch Notch is now linked to Discord.".into()
-        )]
-    );
-}
-
-#[test]
-fn other_private_messages_reach_no_one() {
-    let (mut core, now) = ready_core();
-    let actions = core.handle(line("From [MVP+] Notch: hello there"), now);
-    assert_eq!(actions, []);
-    assert_eq!(sends_over_time(&mut core, actions, now), []);
-    let wrong = core.handle(line("From [MVP+] Notch: !link AAAAAA"), now);
-    assert_eq!(
-        sends_over_time(&mut core, wrong, now),
-        [Action::SendInGame(
-            "msg Notch That link code is wrong or expired.".into()
-        )]
-    );
 }
