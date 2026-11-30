@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::commands::{self, Command, result_embed};
+use super::commands::{self, Command, Level, result_embed};
 use super::embeds::Embed;
 use super::embeds::{RED, YELLOW};
 use super::moderation::{ModerationRequest, audit};
@@ -72,6 +72,9 @@ impl Core {
         // The button under the link hint, which anyone in the channel can press.
         if press.button == "link-code" {
             return self.start_link(press.user, press.interaction, now);
+        }
+        if press.button == "unlink" {
+            return self.unlink(press.user, Level::Everyone, None, press.interaction);
         }
         if let Some(player) = press.button.strip_prefix("join-accept:") {
             let player = player.to_string();

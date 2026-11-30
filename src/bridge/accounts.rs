@@ -150,14 +150,26 @@ impl Core {
         actions
     }
 
-    // A linked member needs no code, so only an unlinked one gets the button.
+    // The buttons act for whoever presses them, so each member changes only their own link.
     pub(super) fn link_hint(&self, member: NonZeroU64) -> (Embed, Vec<Button>) {
         if let Some(link) = self.links.of_discord(member) {
             let text = format!(
-                "You are linked to {}. Run /link to link another account, or /unlink to remove the link.",
+                "You are linked to {}. Run /link to link another account, or /unlink to remove the link. The buttons below do the same.",
                 link.minecraft
             );
-            return (result_embed(commands::LINK.title, &text, GREEN), Vec::new());
+            let buttons = vec![
+                Button {
+                    id: "link-code".into(),
+                    label: "Link another account",
+                    danger: false,
+                },
+                Button {
+                    id: "unlink".into(),
+                    label: "Unlink",
+                    danger: true,
+                },
+            ];
+            return (result_embed(commands::LINK.title, &text, GREEN), buttons);
         }
         let text = format!(
             "To link, run /link here on Discord. It gives a code that you type as `{}link <code>` in guild chat in the game. The button below gives you one too.",

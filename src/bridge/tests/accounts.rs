@@ -330,10 +330,21 @@ fn a_linked_member_hears_about_their_link() {
             message: MESSAGE_ID,
             embed: answer(
                 "Link",
-                "You are linked to PolarBlunk. Run /link to link another account, or /unlink to remove the link.",
+                "You are linked to PolarBlunk. Run /link to link another account, or /unlink to remove the link. The buttons below do the same.",
                 GREEN
             ),
-            buttons: Vec::new(),
+            buttons: vec![
+                Button {
+                    id: "link-code".into(),
+                    label: "Link another account",
+                    danger: false,
+                },
+                Button {
+                    id: "unlink".into(),
+                    label: "Unlink",
+                    danger: true,
+                },
+            ],
         }),
         "{actions:?}"
     );
@@ -357,4 +368,25 @@ fn a_linked_member_hears_about_their_link() {
             .description
             .ends_with("to link another account instead.")
     );
+}
+
+#[test]
+fn the_unlink_button_removes_only_the_pressers_link() {
+    let settings = Settings {
+        links: vec![link(9, "PolarBlunk"), link(8, "Alex")],
+        ..settings()
+    };
+    let (mut core, now) = connected_core_with(settings);
+    let press = Event::ButtonPress(ButtonPress {
+        interaction: Interaction {
+            id: NonZeroU64::new(700).unwrap(),
+            token: "b1".into(),
+        },
+        button: "unlink".into(),
+        user: NonZeroU64::new(8).unwrap(),
+        author: user("Bob"),
+        roles: Vec::new(),
+    });
+    let actions = core.handle(press, now);
+    assert!(actions.contains(&Action::SaveLinks(vec![link(9, "PolarBlunk")])));
 }
