@@ -7,7 +7,12 @@ use super::{DiscordMessage, LinkEncoder, MentionNames, links};
 pub struct Rendered {
     pub lines: Vec<String>,
     pub censored: bool,
+    // The message had more parts than the game gets.
+    pub cut: bool,
 }
+
+// A long paste would flood guild chat from the bridge account, and Hypixel mutes for spam.
+const MAX_PARTS: usize = 4;
 
 pub fn render(
     chat: Chat,
@@ -32,6 +37,7 @@ pub fn render(
         return Rendered {
             lines: vec![],
             censored: false,
+            cut: false,
         };
     }
     // Censoring comes after cleaning, so separators cannot hide a word, and
@@ -71,8 +77,16 @@ pub fn render(
         .map(|link| 1 + links::placeholder(link).len())
         .sum::<usize>()
         .min(room / 2);
-    let mut parts = split(format!("{speaker}: {text}").trim_end(), room, reserve);
+    let line = hypixel_safe(format!("{speaker}: {text}").trim_end());
+    let mut parts = split(&line, room, reserve);
+    let cut = parts.len() > MAX_PARTS;
+    if cut {
+        parts.truncate(MAX_PARTS);
+    }
     let last = parts.last_mut().expect("split returns at least one part");
+    if cut && let Some(kept) = last.strip_suffix(SPLIT_MARKER) {
+        *last = format!("{kept}…");
+    }
     for (i, link) in links.iter().enumerate() {
         let token = links::encode(link, encoder);
         let later: usize = links[i + 1..]
@@ -94,7 +108,88 @@ pub fn render(
             .map(|part| format!("{prefix} {part}"))
             .collect(),
         censored,
+        cut,
     }
+}
+
+// Hypixel rewrites "ez" and mutes for a number that looks like an IP address, so such text
+// goes into the game in a form that Hypixel lets through.
+pub fn hypixel_safe(text: &str) -> String {
+    break_number_groups(text)
+        .split(' ')
+        .map(|word| {
+            let bare = word.trim_matches(|c: char| !c.is_ascii_alphanumeric());
+            if bare.eq_ignore_ascii_case("ez") {
+                word.replacen(bare, &format!("_{bare}"), 1)
+            } else if let Some(at) = word.to_ascii_lowercase().find("ezpz") {
+                format!("{}_{}", &word[..at + 3], &word[at + 3..])
+            } else {
+                word.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+// Hypixel treats four groups of digits, split by dots or spaces, as an IP address. Commas
+// keep the number readable.
+fn break_number_groups(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut result = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if !bytes[i].is_ascii_digit() {
+            let next = text[i..]
+                .char_indices()
+                .nth(1)
+                .map_or(text.len(), |(offset, _)| i + offset);
+            result.push_str(&text[i..next]);
+            i = next;
+            continue;
+        }
+        // The groups of digits from here, and the end of the last one.
+        let mut groups = Vec::new();
+        let mut end = i;
+        loop {
+            let start = end;
+            while end < bytes.len() && bytes[end].is_ascii_digit() {
+                end += 1;
+            }
+            groups.push((start, end));
+            let joined = end + 1 < bytes.len()
+                && matches!(bytes[end], b'.' | b' ')
+                && bytes[end + 1].is_ascii_digit();
+            if !joined {
+                break;
+            }
+            end += 1;
+        }
+        let long_run = groups.len() == 1 && end - i >= 12;
+        if groups.len() >= 4 {
+            let parts: Vec<&str> = groups
+                .iter()
+                .map(|&(start, stop)| &text[start..stop])
+                .collect();
+            result.push_str(&parts.join(","));
+        } else if long_run {
+            let digits = &text[i..end];
+            let first = digits.len() % 3;
+            let mut pieces = Vec::new();
+            if first > 0 {
+                pieces.push(&digits[..first]);
+            }
+            pieces.extend(
+                digits.as_bytes()[first..]
+                    .chunks(3)
+                    .map(|chunk| std::str::from_utf8(chunk).expect("digits are ASCII")),
+            );
+            result.push_str(&pieces.join(","));
+        } else {
+            result.push_str(&text[i..end]);
+        }
+        i = end;
+    }
+    result
 }
 
 // Replaces each blocked word or phrase, as whole words in any case, and says
@@ -154,7 +249,17 @@ pub fn censor(text: &str, blocked_words: &[String]) -> (String, bool) {
 }
 
 // Hypixel disconnects the bridge account for a longer line, in bytes of UTF-8.
-const LINE_LIMIT: usize = 256;
+pub const LINE_LIMIT: usize = 256;
+
+// The rewrite for Hypixel's filters can make a sized reply longer, so the line is cut again.
+pub fn fit_line(prefix: &str, text: &str) -> String {
+    let line = format!("{prefix} {text}");
+    if line.len() <= LINE_LIMIT {
+        return line;
+    }
+    let end = line.floor_char_boundary(LINE_LIMIT - '…'.len_utf8());
+    format!("{}…", &line[..end])
+}
 
 const SPLIT_MARKER: &str = "➩";
 

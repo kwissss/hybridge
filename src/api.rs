@@ -32,6 +32,10 @@ impl Api {
             Fetch::Uuid(name) => self.client.get(format!(
                 "https://api.minecraftservices.com/minecraft/profile/lookup/name/{name}"
             )),
+            Fetch::Player(uuid) => self
+                .client
+                .get(format!("https://api.hypixel.net/v2/player?uuid={uuid}"))
+                .header("API-Key", &self.key),
             Fetch::Profiles(uuid) => self
                 .client
                 .get(format!(

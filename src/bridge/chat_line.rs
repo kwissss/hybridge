@@ -17,6 +17,7 @@ impl Chat {
 // The lines of Hypixel's reply to /g online.
 #[derive(Debug, PartialEq)]
 pub enum ListLine {
+    Name(String),
     Rank(String),
     Members(Vec<String>),
     Total(u32),
@@ -31,10 +32,12 @@ pub enum Rejection {
     Message,
     Muted,
     OutsideGuild,
+    // The bridge account turned guild chat off for itself, with /guild toggle.
+    GuildChatOff,
 }
 
 // Hypixel's replies to a message that it does not deliver.
-const REJECTIONS: [(&str, Rejection); 8] = [
+const REJECTIONS: [(&str, Rejection); 9] = [
     ("You cannot say the same message twice!", Rejection::Repeat),
     ("Advertising is against the rules.", Rejection::Message),
     ("We blocked your comment \"", Rejection::Message),
@@ -49,10 +52,22 @@ const REJECTIONS: [(&str, Rejection); 8] = [
         "You must be in a guild to use this command!",
         Rejection::OutsideGuild,
     ),
+    (
+        "You cannot send guild chat with your guild chat disabled!",
+        Rejection::GuildChatOff,
+    ),
 ];
 
 #[derive(Debug, PartialEq)]
 pub enum ChatLine {
+    JoinRequest {
+        player: String,
+    },
+    // Another guild invites the bridge account.
+    Invitation {
+        inviter: String,
+        guild: String,
+    },
     Message {
         chat: Chat,
         // The Hypixel rank and the byte offset of its opening bracket in the line.
@@ -63,7 +78,8 @@ pub enum ChatLine {
     Rejected(Rejection),
     GuildActivity {
         text: String,
-        player: String,
+        // None for news about the whole guild, such as a level-up.
+        player: Option<String>,
         good: bool,
     },
     List(ListLine),
@@ -71,6 +87,9 @@ pub enum ChatLine {
 
 fn parse_list(line: &str) -> Option<ListLine> {
     let line = line.trim();
+    if let Some(name) = line.strip_prefix("Guild Name: ") {
+        return Some(ListLine::Name(name.into()));
+    }
     if let Some(rank) = line
         .strip_prefix("-- ")
         .and_then(|rest| rest.strip_suffix(" --"))
@@ -123,13 +142,26 @@ fn parse_activity(line: &str) -> Option<ChatLine> {
     let event = |text: &str, player: &str, good| {
         Some(ChatLine::GuildActivity {
             text: text.into(),
-            player: player.into(),
+            player: Some(player.into()),
             good,
         })
     };
+    if let Some(news) = guild_news(line) {
+        return Some(news);
+    }
     if let Some(rest) = line.strip_prefix("Guild > ") {
         if let Some(player) = rest.strip_suffix(" joined.") {
             return event(rest, player, true);
+        }
+        // Slow chat, which /guild slow turns on and off.
+        let throttle = [
+            (" enabled the chat throttle!", false),
+            (" disabled the chat throttle!", true),
+        ]
+        .into_iter()
+        .find_map(|(marker, good)| Some((rest.split_once(marker)?.0, good)));
+        if let Some((named, good)) = throttle {
+            return event(rest, skip_bracketed(named).trim(), good);
         }
         return event(rest, rest.strip_suffix(" left.")?, false);
     }
@@ -142,6 +174,30 @@ fn parse_activity(line: &str) -> Option<ChatLine> {
     event(line, player, *good)
 }
 
+// Hypixel frames guild news with dashed lines, sometimes in the same chat packet.
+fn guild_news(line: &str) -> Option<ChatLine> {
+    let news = |text: &str, player: Option<&str>| {
+        Some(ChatLine::GuildActivity {
+            text: text.into(),
+            player: player.map(String::from),
+            good: true,
+        })
+    };
+    for part in line.lines().map(str::trim) {
+        if part.starts_with("The Guild has reached Level ")
+            || (part.starts_with("GUILD QUEST TIER ") && part.ends_with(" COMPLETED!"))
+        {
+            return news(part, None);
+        }
+        let text = part.strip_prefix("Guild > ").unwrap_or(part);
+        if text.contains(" gifted ") && (text.contains(" rank to ") || text.contains(" Days of ")) {
+            let giftee = text.rsplit(" to ").next()?.trim_end_matches(['!', ' ']);
+            return news(text, Some(giftee));
+        }
+    }
+    None
+}
+
 pub fn parse(line: &str) -> Option<ChatLine> {
     // Hypixel frames some replies with dashed lines in the same chat packet.
     let rejection = line.lines().find_map(|part| {
@@ -151,6 +207,28 @@ pub fn parse(line: &str) -> Option<ChatLine> {
     });
     if let Some(&(_, rejection)) = rejection {
         return Some(ChatLine::Rejected(rejection));
+    }
+    // Hypixel frames a join request with dashed lines and a hint to accept it.
+    let request = line
+        .lines()
+        .map(str::trim)
+        .find_map(|part| part.strip_suffix(" has requested to join the Guild!"))
+        .filter(|_| !line.contains(':'));
+    if let Some(player) = request.and_then(|named| skip_bracketed(named).split(' ').next()) {
+        return Some(ChatLine::JoinRequest {
+            player: player.into(),
+        });
+    }
+    let invitation = line
+        .lines()
+        .map(str::trim)
+        .find_map(|part| part.split_once(" has invited you to join their guild, "))
+        .filter(|_| !line.contains(':'));
+    if let Some((inviter, guild)) = invitation {
+        return Some(ChatLine::Invitation {
+            inviter: skip_bracketed(inviter).trim().into(),
+            guild: guild.trim_end_matches('!').into(),
+        });
     }
     if let Some(activity) = parse_activity(line) {
         return Some(activity);

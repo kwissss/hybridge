@@ -209,6 +209,16 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                     "Hypixel closed the connection: {reason}"
                 )));
             }
+            // Each login of a banned account only shows the ban again, so the bridge stops.
+            if ["You are permanently banned", "You are temporarily banned"]
+                .iter()
+                .any(|ban| reason.contains(ban))
+            {
+                client.ecs.write().remove_resource::<AutoReconnectDelay>();
+                let _ = events.send(Event::Problem(
+                    "The bridge account is banned, so Hybridge stops reconnecting. Restart Hybridge after the ban ends.".into(),
+                ));
+            }
             Event::Disconnected(Side::Minecraft)
         }
         GameEvent::ConnectionFailed(err) => {

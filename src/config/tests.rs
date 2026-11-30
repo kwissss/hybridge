@@ -497,7 +497,8 @@ fn rows_show_values_and_sources_without_secrets() {
     assert_eq!(row("relay.link_encoder"), Some(("pridge", "default")));
     assert_eq!(row("relay.blocked_words"), Some(("none", "default")));
     assert_eq!(row("hypixel.api_key"), Some(("none", "default")));
-    assert_eq!(rows.len(), 14);
+    assert_eq!(row("discord.rank_roles"), Some(("none", "default")));
+    assert_eq!(rows.len(), 18);
     assert!(!format!("{rows:?}").contains("t0ken"));
 }
 
@@ -1027,4 +1028,33 @@ fn errors() {
             "{name}"
         );
     }
+}
+
+#[test]
+fn rank_roles_come_from_a_table_or_a_list() {
+    let roles = |pairs: &[(&str, u64)]| {
+        RankRoles(
+            pairs
+                .iter()
+                .map(|&(rank, role)| (rank.to_string(), NonZeroU64::new(role).unwrap()))
+                .collect(),
+        )
+    };
+    let file = "[discord]\nrank_roles = { Officer = 11, Member = 12 }\n";
+    let config = run(&[TOKEN, CHANNEL], Some(file), &[]).unwrap();
+    assert_eq!(
+        config.discord.rank_roles.value,
+        roles(&[("Member", 12), ("Officer", 11)])
+    );
+    let variable = (
+        "HYBRIDGE__DISCORD__RANK_ROLES",
+        "Officer=11, Guild Master=13",
+    );
+    let config = run(&[TOKEN, CHANNEL, variable], None, &[]).unwrap();
+    assert_eq!(
+        config.discord.rank_roles.value,
+        roles(&[("Officer", 11), ("Guild Master", 13)])
+    );
+    let broken = ("HYBRIDGE__DISCORD__RANK_ROLES", "Officer");
+    assert!(run(&[TOKEN, CHANNEL, broken], None, &[]).is_err());
 }

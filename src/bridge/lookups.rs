@@ -1,4 +1,5 @@
 use std::collections::{HashMap, VecDeque};
+use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -22,6 +23,15 @@ pub enum Fetch {
     Uuid(String),
     // A player UUID without dashes, for the Hypixel API.
     Profiles(String),
+    // A player UUID without dashes, for the Discord name on the player's Hypixel profile.
+    Player(String),
+}
+
+impl Fetch {
+    // Hypixel's rate limit counts these fetches, and Mojang's does not.
+    fn hypixel(&self) -> bool {
+        matches!(self, Fetch::Profiles(_) | Fetch::Player(_))
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -46,11 +56,21 @@ pub struct RateLimit {
 pub struct Waiter {
     pub requester: Requester,
     pub player: String,
+    // A link check instead of a lookup.
+    pub link: Option<LinkCheck>,
+}
+
+pub struct LinkCheck {
+    pub member: NonZeroU64,
+    // The Discord username, which the Hypixel profile must name.
+    pub username: String,
 }
 
 pub enum Outcome {
     Fetch(Fetch),
     Answer(Waiter, Result<SkyBlockLevel, String>),
+    // The Hypixel profile names the member's Discord account.
+    Linked(Waiter),
     Alert(String),
 }
 
@@ -72,15 +92,19 @@ enum Profiles {
 }
 
 impl Lookups {
-    pub fn start(&mut self, player: String, requester: Requester, now: Instant) -> Vec<Outcome> {
-        let waiter = Waiter { requester, player };
-        // The name goes into a URL, so only a valid Minecraft name gets that far.
-        let valid = (1..=16).contains(&waiter.player.len())
-            && waiter
-                .player
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_');
-        if !valid {
+    pub fn start(
+        &mut self,
+        player: String,
+        requester: Requester,
+        link: Option<LinkCheck>,
+        now: Instant,
+    ) -> Vec<Outcome> {
+        let waiter = Waiter {
+            requester,
+            player,
+            link,
+        };
+        if !commands::valid_player_name(&waiter.player) {
             return vec![Outcome::Answer(
                 waiter,
                 Err("That is not a valid player name.".into()),
@@ -122,7 +146,7 @@ impl Lookups {
         let Fetched { fetch, result } = fetched;
         let waiters = self.waiting.remove(&fetch).unwrap_or_default();
         let mut outcomes = Vec::new();
-        if matches!(fetch, Fetch::Profiles(_)) {
+        if fetch.hypixel() {
             self.in_flight = self.in_flight.saturating_sub(1);
             if let Ok(ApiResponse {
                 rate_limit: Some(limit),
@@ -161,6 +185,8 @@ impl Lookups {
                         PROFILES_TTL,
                         !matches!(profiles_of(&response.body, uuid), Profiles::NotAList),
                     ),
+                    // A member may have just set their Discord name in the game.
+                    Fetch::Player(_) => (Duration::ZERO, false),
                 };
                 if usable {
                     self.cache
@@ -178,7 +204,7 @@ impl Lookups {
                     Outcome::Answer(waiter, Err(text))
                 })
                 .collect(),
-            (Fetch::Profiles(_), 429) => {
+            (_, 429) if fetch.hypixel() => {
                 if self.paused_until.is_none_or(|until| until <= now) {
                     self.paused_until = Some(now + THROTTLE_PAUSE);
                 }
@@ -186,7 +212,7 @@ impl Lookups {
                 self.held.push_front(fetch);
                 vec![]
             }
-            (Fetch::Profiles(_), 403) => {
+            (_, 403) if fetch.hypixel() => {
                 let mut outcomes = vec![Outcome::Alert(format!(
                     "The Hypixel API refuses the API key, so lookups fail. Hypixel says: {}",
                     cause(&response.body)
@@ -210,7 +236,7 @@ impl Lookups {
         if waiters.len() > 1 {
             return vec![];
         }
-        if matches!(fetch, Fetch::Profiles(_)) {
+        if fetch.hypixel() {
             self.held.push_back(fetch);
             return self.release(now);
         }
@@ -227,10 +253,44 @@ impl Lookups {
         match fetch {
             Fetch::Uuid(_) => match player_of(body) {
                 Some((uuid, player)) => {
-                    self.need(Fetch::Profiles(uuid), Waiter { player, ..waiter }, now)
+                    let next = if waiter.link.is_some() {
+                        Fetch::Player(uuid)
+                    } else {
+                        Fetch::Profiles(uuid)
+                    };
+                    self.need(next, Waiter { player, ..waiter }, now)
                 }
                 None => vec![Outcome::Answer(waiter, Err(unavailable(fetch)))],
             },
+            Fetch::Player(_) => {
+                let json: Value = serde_json::from_str(body).unwrap_or_default();
+                if json["success"] != Value::Bool(true) {
+                    return vec![Outcome::Answer(waiter, Err(unavailable(fetch)))];
+                }
+                let named = json["player"]["socialMedia"]["links"]["DISCORD"].as_str();
+                let username = waiter.link.as_ref().map(|link| link.username.as_str());
+                match named {
+                    Some(named)
+                        if username.is_some_and(|name| named.eq_ignore_ascii_case(name)) =>
+                    {
+                        vec![Outcome::Linked(waiter)]
+                    }
+                    Some(_) => {
+                        let text = format!(
+                            "{}'s Hypixel profile names another Discord account.",
+                            waiter.player
+                        );
+                        vec![Outcome::Answer(waiter, Err(text))]
+                    }
+                    None => {
+                        let text = format!(
+                            "{}'s Hypixel profile names no Discord account. Set it in the game in the profile menu under Social Media, then try again.",
+                            waiter.player
+                        );
+                        vec![Outcome::Answer(waiter, Err(text))]
+                    }
+                }
+            }
             Fetch::Profiles(uuid) => {
                 let answer = match profiles_of(body, uuid) {
                     Profiles::NotAList => Err(unavailable(fetch)),
@@ -262,7 +322,7 @@ fn fail(waiters: Vec<Waiter>, text: String) -> Vec<Outcome> {
 fn unavailable(fetch: &Fetch) -> String {
     let api = match fetch {
         Fetch::Uuid(_) => "Mojang",
-        Fetch::Profiles(_) => "Hypixel",
+        Fetch::Profiles(_) | Fetch::Player(_) => "Hypixel",
     };
     format!("The {api} API is not available. Try again later.")
 }
@@ -343,10 +403,10 @@ impl Core {
         if let Requester::Slash(interaction, _) = &requester {
             actions.push(Action::Respond {
                 interaction: interaction.clone(),
-                response: Response::Deferred,
+                response: Response::Deferred { ephemeral: false },
             });
         }
-        let outcomes = self.lookups.start(player, requester, now);
+        let outcomes = self.lookups.start(player, requester, None, now);
         actions.extend(self.lookup_outcomes(outcomes, now));
         actions
     }
@@ -375,6 +435,15 @@ impl Core {
             match outcome {
                 Outcome::Fetch(fetch) => actions.push(Action::Fetch(fetch)),
                 Outcome::Alert(text) => actions.push(Action::Alert(alert(text, RED))),
+                Outcome::Linked(waiter) => actions.extend(self.linked_by_profile(waiter)),
+                Outcome::Answer(waiter, Err(text)) if waiter.link.is_some() => {
+                    if let Requester::Slash(interaction, _) = waiter.requester {
+                        actions.push(Action::EditResponse {
+                            token: interaction.token,
+                            embed: commands::failure_embed(commands::LINK.title, &text),
+                        });
+                    }
+                }
                 Outcome::Answer(waiter, answer) => {
                     let text = match &answer {
                         Ok(level) => level_line(level),

@@ -1,0 +1,263 @@
+use std::num::NonZeroU64;
+use std::time::{Duration, Instant};
+
+use super::commands::{self, Command, Level, result_embed};
+use super::embeds::Embed;
+use super::embeds::{RED, YELLOW};
+use super::moderation::{ModerationRequest, audit};
+use super::{Action, Button, ButtonPress, Core, Interaction, ModalSubmit, Response};
+
+// An officer who does not confirm a kick in this time runs /kick again.
+const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
+const EXPIRED: &str = "Nobody confirmed it within a minute.";
+
+impl Core {
+    pub(super) fn ask_to_confirm(
+        &mut self,
+        request: ModerationRequest,
+        question: &str,
+        interaction: Interaction,
+        now: Instant,
+    ) -> Vec<Action> {
+        let (embed, buttons) = self.confirmation(request, question, interaction.id, now);
+        vec![Action::Respond {
+            interaction,
+            response: Response::Buttons { embed, buttons },
+        }]
+    }
+
+    // The slash command was deferred while Hypixel showed the guild's name.
+    pub(super) fn confirm_leave(
+        &mut self,
+        request: ModerationRequest,
+        interaction: Interaction,
+        now: Instant,
+    ) -> Vec<Action> {
+        let question = leave_question(&request.player);
+        let (embed, buttons) = self.confirmation(request, &question, interaction.id, now);
+        vec![Action::EditButtons {
+            token: interaction.token,
+            embed,
+            buttons,
+        }]
+    }
+
+    fn confirmation(
+        &mut self,
+        request: ModerationRequest,
+        question: &str,
+        id: NonZeroU64,
+        now: Instant,
+    ) -> (Embed, Vec<Button>) {
+        let embed = result_embed(request.definition.title, question, YELLOW);
+        let buttons = vec![
+            Button {
+                id: format!("confirm:{id}"),
+                label: "Confirm",
+                danger: true,
+            },
+            Button {
+                id: format!("cancel:{id}"),
+                label: "Cancel",
+                danger: false,
+            },
+        ];
+        self.moderation
+            .confirmations
+            .insert(id, (request, now + CONFIRM_TIMEOUT));
+        (embed, buttons)
+    }
+
+    pub(super) fn button_pressed(&mut self, press: ButtonPress, now: Instant) -> Vec<Action> {
+        // The button under the link hint, which anyone in the channel can press.
+        if press.button == "link-code" {
+            return self.start_link(press.user, press.interaction, now);
+        }
+        if press.button == "unlink" {
+            return self.unlink(press.user, Level::Everyone, None, press.interaction);
+        }
+        if let Some(player) = press.button.strip_prefix("join-accept:") {
+            let player = player.to_string();
+            return self.accept_pressed(press, player);
+        }
+        let ButtonPress {
+            interaction,
+            button,
+            ..
+        } = press;
+        let update = |embed| {
+            vec![Action::Respond {
+                interaction: interaction.clone(),
+                response: Response::Update { embed },
+            }]
+        };
+        let (confirmed, id) = match button.split_once(':') {
+            Some(("confirm", id)) => (true, id),
+            Some(("cancel", id)) => (false, id),
+            _ => return vec![],
+        };
+        let confirmation = id
+            .parse()
+            .ok()
+            .and_then(|id| self.moderation.confirmations.remove(&id));
+        let Some((mut request, expires)) = confirmation else {
+            return update(commands::failure_embed(
+                "Expired",
+                "This confirmation expired. Run the command again.",
+            ));
+        };
+        let title = request.definition.title;
+        if now >= expires {
+            let text = format!(
+                "This confirmation expired. Run /{} again.",
+                request.definition.name
+            );
+            let mut actions = update(commands::failure_embed(title, &text));
+            actions.push(audit(&request, EXPIRED, YELLOW));
+            return actions;
+        }
+        if !confirmed {
+            let mut actions = update(result_embed(title, "Cancelled.", YELLOW));
+            actions.push(audit(&request, "Cancelled before it ran.", YELLOW));
+            return actions;
+        }
+        // A kick or a leave cannot be undone from Discord, so the member types the name.
+        if let Some(check) = name_check(request.definition.command) {
+            let response = Response::Modal {
+                id: format!("check:{id}"),
+                title: check.title.into(),
+                label: check.label.into(),
+                description: format!("Type {} to {}.", request.player, check.action),
+            };
+            self.moderation
+                .confirmations
+                .insert(id.parse().expect("the ID parsed above"), (request, expires));
+            return vec![Action::Respond {
+                interaction,
+                response,
+            }];
+        }
+        if !self.minecraft_up {
+            let offline = "The bridge is not connected to Hypixel.";
+            let mut actions = update(commands::failure_embed(title, offline));
+            actions.push(audit(&request, offline, RED));
+            return actions;
+        }
+        // Only clearing the MOTD runs on Confirm alone; a kick or a leave asks for a name first.
+        let embed = result_embed(title, "Clearing the MOTD…", YELLOW);
+        request.reply_token = interaction.token.clone();
+        self.read_motd_then_clear(request);
+        update(embed)
+    }
+
+    pub(super) fn modal_submitted(&mut self, submit: ModalSubmit, now: Instant) -> Vec<Action> {
+        let ModalSubmit {
+            interaction,
+            modal,
+            value,
+        } = submit;
+        let Some(id) = modal
+            .strip_prefix("check:")
+            .and_then(|id| id.parse::<NonZeroU64>().ok())
+        else {
+            return vec![];
+        };
+        let Some((mut request, expires)) = self.moderation.confirmations.remove(&id) else {
+            return vec![Action::Respond {
+                interaction,
+                response: Response::Update {
+                    embed: commands::failure_embed(
+                        "Expired",
+                        "This confirmation expired. Run the command again.",
+                    ),
+                },
+            }];
+        };
+        let title = request.definition.title;
+        let refuse = |text: &str, interaction: Interaction| Action::Respond {
+            interaction,
+            response: Response::Embed {
+                embed: commands::failure_embed(title, text),
+                ephemeral: true,
+            },
+        };
+        if now >= expires {
+            let text = format!(
+                "This confirmation expired. Run /{} again.",
+                request.definition.name
+            );
+            return vec![refuse(&text, interaction), audit(&request, EXPIRED, YELLOW)];
+        }
+        let check = name_check(request.definition.command).expect("only name checks open a modal");
+        if !value.trim().eq_ignore_ascii_case(&request.player) {
+            let text = format!(
+                "That is not the {}. Type **{}** to {}.",
+                check.wrong, request.player, check.action
+            );
+            self.moderation.confirmations.insert(id, (request, expires));
+            return vec![refuse(&text, interaction)];
+        }
+        if !self.minecraft_up {
+            let offline = "The bridge is not connected to Hypixel.";
+            return vec![refuse(offline, interaction), audit(&request, offline, RED)];
+        }
+        let embed = result_embed(
+            title,
+            &format!("{} **{}**…", check.doing, request.player),
+            YELLOW,
+        );
+        request.reply_token = interaction.token.clone();
+        self.queue_moderation(request);
+        vec![Action::Respond {
+            interaction,
+            response: Response::Update { embed },
+        }]
+    }
+
+    pub(super) fn expired_confirmations(&mut self, now: Instant) -> Vec<Action> {
+        let expired: Vec<NonZeroU64> = self
+            .moderation
+            .confirmations
+            .iter()
+            .filter(|(_, (_, expires))| now >= *expires)
+            .map(|(&id, _)| id)
+            .collect();
+        expired
+            .into_iter()
+            .filter_map(|id| self.moderation.confirmations.remove(&id))
+            .map(|(request, _)| audit(&request, EXPIRED, YELLOW))
+            .collect()
+    }
+}
+
+struct NameCheck {
+    title: &'static str,
+    label: &'static str,
+    action: &'static str,
+    wrong: &'static str,
+    doing: &'static str,
+}
+
+fn name_check(command: Command) -> Option<NameCheck> {
+    match command {
+        Command::Kick => Some(NameCheck {
+            title: "Kick the player",
+            label: "Player name",
+            action: "kick them",
+            wrong: "player's name",
+            doing: "Kicking",
+        }),
+        Command::Leave => Some(NameCheck {
+            title: "Leave the guild",
+            label: "Guild name",
+            action: "leave it",
+            wrong: "guild's name",
+            doing: "Leaving",
+        }),
+        _ => None,
+    }
+}
+
+pub(super) fn leave_question(guild: &str) -> String {
+    format!("Leave **{guild}**? Nothing is relayed until the bridge account joins a guild again.")
+}

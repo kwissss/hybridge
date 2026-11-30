@@ -2,7 +2,10 @@ mod api;
 mod bridge;
 mod config;
 mod discord;
+mod link_store;
 mod minecraft;
+mod role_sync;
+mod slash_commands;
 
 use std::fs::OpenOptions;
 use std::io::{self, Write};
@@ -27,10 +30,11 @@ use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
 use crate::api::Api;
-use crate::bridge::{AccountState, Action, Core, Event, Settings};
+use crate::bridge::{AccountState, Action, Core, Event, RoleSync, Settings};
 use crate::config::{CONFIG_FILE, Config, HEALTH_PORT, default_file};
 use crate::discord::Poster;
 use crate::minecraft::ToMinecraft;
+use crate::role_sync::RoleJob;
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -76,6 +80,8 @@ async fn main() -> ExitCode {
     let (to_minecraft, to_minecraft_rx) = mpsc::unbounded_channel();
     let token = config.discord.token.value.expose().to_string();
     let poster = Poster::new(token.clone());
+    let (role_jobs, role_worker) =
+        role_sync::spawn(token.clone(), config.discord.guild_channel.value);
     let api_key = config
         .hypixel
         .api_key
@@ -86,6 +92,7 @@ async fn main() -> ExitCode {
         guild_channel: config.discord.guild_channel.value,
         officer_channel: config.discord.officer_channel.value,
         activity_channel: config.guild_activity_channel(),
+        admin_channel: config.discord.admin_channel.value,
         link_encoder: config.relay.link_encoder.value,
         blocked_words: config.relay.blocked_words.value.clone(),
         command_prefix: config.commands.prefix.value.clone(),
@@ -93,6 +100,14 @@ async fn main() -> ExitCode {
         operator_roles: config.discord.operator_roles.value.clone(),
         settings_rows: config.rows(),
         lookups: api_key.is_some(),
+        links: link_store::load(),
+        mutes: link_store::load_mutes(),
+        roles: RoleSync {
+            linked: config.discord.linked_role.value,
+            member: config.discord.member_role.value,
+            ranks: config.discord.rank_roles.value.0.clone(),
+            nicknames: config.discord.sync_nicknames.value,
+        },
     });
     let shutdown = events.clone();
     let fetched = events.clone();
@@ -133,6 +148,7 @@ async fn main() -> ExitCode {
         fetched,
         readiness: readiness.clone(),
         admin_channel: config.discord.admin_channel.value,
+        role_jobs,
         account_muted,
         account_in_guild,
     };
@@ -158,6 +174,9 @@ async fn main() -> ExitCode {
             let _ = shutdown.send(Event::ShuttingDown);
             // The offline notice must not hold up the stop for long.
             let _ = tokio::time::timeout(Duration::from_secs(5), core_task).await;
+            // A role removal after /unlink is saved nowhere else, so the queue empties first.
+            // Docker and Kubernetes wait 30 seconds before they kill the process.
+            let _ = tokio::time::timeout(Duration::from_secs(10), role_worker).await;
             Ok(())
         }
     };
@@ -216,6 +235,7 @@ struct Effects {
     fetched: mpsc::UnboundedSender<Event>,
     readiness: Arc<AtomicBool>,
     admin_channel: Option<NonZeroU64>,
+    role_jobs: mpsc::UnboundedSender<RoleJob>,
     account_muted: AccountGauge,
     account_in_guild: AccountGauge,
 }
@@ -224,7 +244,17 @@ impl Effects {
     async fn apply(&self, action: Action) {
         match action {
             Action::PostEmbeds { channel, embeds } => {
-                self.poster.post_embeds(channel, &embeds).await
+                self.poster.post(channel, &embeds, &[], None).await
+            }
+            Action::Reply {
+                channel,
+                message,
+                embed,
+                buttons,
+            } => {
+                self.poster
+                    .post(channel, &[embed], &buttons, Some(message))
+                    .await
             }
             Action::SendInGame(text) => {
                 let _ = self.to_minecraft.send(ToMinecraft::Send(text));
@@ -252,7 +282,34 @@ impl Effects {
             Action::Alert(alert) => {
                 warn!(alert = alert.description, title = alert.author, "alert");
                 if let Some(channel) = self.admin_channel {
-                    self.poster.post_embeds(channel, &[alert]).await;
+                    self.poster.post(channel, &[alert], &[], None).await;
+                }
+            }
+            Action::PostButtons {
+                channel,
+                embed,
+                buttons,
+            } => self.poster.post(channel, &[embed], &buttons, None).await,
+            Action::FollowUp { token, embed } => self.poster.follow_up(&token, embed).await,
+            Action::SaveLinks(links) => link_store::save(&links),
+            Action::SaveMutes(mutes) => link_store::save_mutes(&mutes),
+            Action::SyncRoles {
+                member,
+                add,
+                remove,
+                nickname,
+            } => {
+                let _ = self.role_jobs.send(RoleJob {
+                    member,
+                    add,
+                    remove,
+                    nickname,
+                });
+            }
+            Action::Audit(entry) => {
+                info!(audit = ?entry.fields, title = entry.author, "audit entry");
+                if let Some(channel) = self.admin_channel {
+                    self.poster.post(channel, &[entry], &[], None).await;
                 }
             }
             Action::SetAccountState(state) => {
@@ -265,7 +322,14 @@ impl Effects {
                 interaction,
                 response,
             } => self.poster.respond(interaction, response).await,
-            Action::EditResponse { token, embed } => self.poster.edit_response(&token, embed).await,
+            Action::EditResponse { token, embed } => {
+                self.poster.edit_response(&token, embed, &[]).await
+            }
+            Action::EditButtons {
+                token,
+                embed,
+                buttons,
+            } => self.poster.edit_response(&token, embed, &buttons).await,
             Action::SetReadiness(ready) => {
                 self.readiness.store(ready, Ordering::Relaxed);
                 info!(ready, "readiness changed");

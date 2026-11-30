@@ -16,7 +16,7 @@ fn level_slash(player: &str, token: &str) -> Event {
     Event::SlashCommand(SlashCommand {
         interaction: interaction(token),
         name: "level".into(),
-        argument: Some(player.into()),
+        arguments: vec![player.into()],
         channel: OTHER_CHANNEL,
         user: NonZeroU64::new(user).unwrap(),
         author: super::user("Alice"),
@@ -62,7 +62,7 @@ fn fetches(actions: Vec<Action>) -> Vec<Action> {
 fn deferred(token: &str) -> Action {
     Action::Respond {
         interaction: interaction(token),
-        response: Response::Deferred,
+        response: Response::Deferred { ephemeral: false },
     }
 }
 

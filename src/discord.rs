@@ -9,12 +9,12 @@ use twilight_gateway::{
 };
 use twilight_http::Client;
 use twilight_http::request::channel::reaction::RequestReactionType;
-use twilight_model::application::command::{
-    Command, CommandOption, CommandOptionType, CommandType,
-};
-use twilight_model::application::interaction::application_command::CommandOptionValue;
+use twilight_model::application::interaction::modal::ModalInteractionComponent;
 use twilight_model::application::interaction::{InteractionData, InteractionType};
 use twilight_model::channel::Message;
+use twilight_model::channel::message::component::{
+    ActionRow, Button as DiscordButton, ButtonStyle, Component, Label, TextInput, TextInputStyle,
+};
 use twilight_model::channel::message::embed::{EmbedAuthor, EmbedField};
 use twilight_model::channel::message::{
     AllowedMentions, Embed as DiscordEmbed, MessageFlags, MessageType,
@@ -24,14 +24,15 @@ use twilight_model::http::interaction::{
     InteractionResponse, InteractionResponseData, InteractionResponseType,
 };
 use twilight_model::id::Id;
-use twilight_model::id::marker::{ApplicationMarker, GuildMarker, UserMarker};
+use twilight_model::id::marker::{ApplicationMarker, UserMarker};
 use twilight_model::user::User;
 use twilight_model::util::Timestamp;
 
 use crate::bridge::{
-    Attachment, COMMANDS, DiscordMessage, DiscordUser, Embed, Event, Interaction, MentionNames,
-    PostedEmbed, Reply, Response, Side, SlashCommand,
+    Attachment, Button, ButtonPress, DiscordMessage, DiscordUser, Embed, Event, Interaction,
+    MentionNames, ModalSubmit, PostedEmbed, Reply, Response, Side, SlashCommand,
 };
+use crate::slash_commands::{read, register_commands};
 
 pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
     let intents = Intents::GUILDS | Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
@@ -82,29 +83,57 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                 ) else {
                     continue;
                 };
+                let (name, arguments) = read(&data.name, &data.options);
                 Event::SlashCommand(SlashCommand {
                     interaction: Interaction {
                         id: interaction.id.into_nonzero(),
                         token: interaction.token.clone(),
                     },
-                    name: data.name.clone(),
-                    argument: data.options.iter().find_map(|option| match &option.value {
-                        CommandOptionValue::String(value) => Some(value.clone()),
-                        _ => None,
-                    }),
+                    name,
+                    arguments,
                     channel: channel.id.into_nonzero(),
                     user: user.id.into_nonzero(),
                     author: discord_user(user, interaction.member.as_ref(), false),
-                    roles: interaction
-                        .member
-                        .as_ref()
-                        .map(|member| {
-                            member
-                                .roles
-                                .iter()
-                                .map(|role| role.into_nonzero())
-                                .collect()
-                        })
+                    roles: member_roles(interaction.member.as_ref()),
+                })
+            }
+            Ok(GatewayEvent::InteractionCreate(interaction))
+                if interaction.kind == InteractionType::MessageComponent =>
+            {
+                let interaction = interaction.0;
+                let (Some(InteractionData::MessageComponent(data)), Some(user)) =
+                    (&interaction.data, interaction.author())
+                else {
+                    continue;
+                };
+                Event::ButtonPress(ButtonPress {
+                    interaction: Interaction {
+                        id: interaction.id.into_nonzero(),
+                        token: interaction.token.clone(),
+                    },
+                    button: data.custom_id.clone(),
+                    user: user.id.into_nonzero(),
+                    author: discord_user(user, interaction.member.as_ref(), false),
+                    roles: member_roles(interaction.member.as_ref()),
+                })
+            }
+            Ok(GatewayEvent::InteractionCreate(interaction))
+                if interaction.kind == InteractionType::ModalSubmit =>
+            {
+                let interaction = interaction.0;
+                let Some(InteractionData::ModalSubmit(data)) = &interaction.data else {
+                    continue;
+                };
+                Event::ModalSubmit(ModalSubmit {
+                    interaction: Interaction {
+                        id: interaction.id.into_nonzero(),
+                        token: interaction.token.clone(),
+                    },
+                    modal: data.custom_id.clone(),
+                    value: data
+                        .components
+                        .iter()
+                        .find_map(typed_text)
                         .unwrap_or_default(),
                 })
             }
@@ -127,64 +156,6 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
     }
     error!("the Discord gateway closed for good, check the Discord token");
     let _ = events.send(Event::Disconnected(Side::Discord));
-}
-
-// twilight's Command still has the deprecated dm_permission field, and a literal must set it.
-#[allow(deprecated)]
-async fn register_commands(
-    client: &Client,
-    application_id: Id<ApplicationMarker>,
-    guild: Id<GuildMarker>,
-) {
-    let commands: Vec<Command> = COMMANDS
-        .iter()
-        .map(|definition| Command {
-            application_id: None,
-            contexts: None,
-            default_member_permissions: None,
-            description: definition.description.into(),
-            description_localizations: None,
-            dm_permission: None,
-            guild_id: None,
-            id: None,
-            integration_types: None,
-            kind: CommandType::ChatInput,
-            name: definition.name.into(),
-            name_localizations: None,
-            nsfw: None,
-            options: definition
-                .argument
-                .iter()
-                .map(|&(name, description)| CommandOption {
-                    autocomplete: None,
-                    channel_types: None,
-                    choices: None,
-                    description: description.into(),
-                    description_localizations: None,
-                    kind: CommandOptionType::String,
-                    // Minecraft names have at most 16 characters.
-                    max_length: Some(16),
-                    max_value: None,
-                    min_length: None,
-                    min_value: None,
-                    name: name.into(),
-                    name_localizations: None,
-                    options: None,
-                    file_types: None,
-                    required: Some(true),
-                })
-                .collect(),
-            // Discord sets the version, so any value works on creation.
-            version: Id::new(1),
-        })
-        .collect();
-    let result = client
-        .interaction(application_id)
-        .set_guild_commands(guild, &commands)
-        .await;
-    if let Err(err) = result {
-        warn!(error = %err, "cannot register the slash commands");
-    }
 }
 
 fn discord_message(
@@ -263,6 +234,75 @@ fn discord_message(
     }
 }
 
+// twilight's TextInput still has the deprecated label field, and a literal must set it.
+#[allow(deprecated)]
+fn text_input() -> Component {
+    Component::TextInput(TextInput {
+        custom_id: "value".into(),
+        id: None,
+        label: None,
+        max_length: Some(64),
+        min_length: Some(1),
+        placeholder: None,
+        required: Some(true),
+        style: TextInputStyle::Short,
+        value: None,
+    })
+}
+
+fn typed_text(component: &ModalInteractionComponent) -> Option<String> {
+    match component {
+        ModalInteractionComponent::TextInput(input) => Some(input.value.clone()),
+        ModalInteractionComponent::Label(label) => typed_text(&label.component),
+        ModalInteractionComponent::ActionRow(row) => row.components.iter().find_map(typed_text),
+        _ => None,
+    }
+}
+
+fn member_roles(member: Option<&PartialMember>) -> Vec<NonZeroU64> {
+    member
+        .map(|member| {
+            member
+                .roles
+                .iter()
+                .map(|role| role.into_nonzero())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn button_row(buttons: &[Button]) -> Component {
+    Component::ActionRow(ActionRow {
+        components: buttons.iter().map(discord_button).collect(),
+        id: None,
+    })
+}
+
+fn embed_data(embed: &Embed) -> InteractionResponseData {
+    InteractionResponseData {
+        allowed_mentions: Some(AllowedMentions::default()),
+        embeds: Some(vec![discord_embed(embed)]),
+        ..InteractionResponseData::default()
+    }
+}
+
+fn discord_button(button: &Button) -> Component {
+    Component::Button(DiscordButton {
+        custom_id: Some(button.id.clone()),
+        disabled: false,
+        emoji: None,
+        id: None,
+        label: Some(button.label.into()),
+        sku_id: None,
+        style: if button.danger {
+            ButtonStyle::Danger
+        } else {
+            ButtonStyle::Secondary
+        },
+        url: None,
+    })
+}
+
 fn discord_user(user: &User, member: Option<&PartialMember>, webhook: bool) -> DiscordUser {
     let display_name = member
         .and_then(|member| member.nick.clone())
@@ -288,17 +328,29 @@ impl Poster {
         }
     }
 
-    pub async fn post_embeds(&self, channel: NonZeroU64, embeds: &[Embed]) {
+    pub async fn post(
+        &self,
+        channel: NonZeroU64,
+        embeds: &[Embed],
+        buttons: &[Button],
+        reply: Option<NonZeroU64>,
+    ) {
         let embeds: Vec<DiscordEmbed> = embeds.iter().map(discord_embed).collect();
+        let components = [button_row(buttons)];
         // The default allows no pings, so "@everyone" from the game pings nobody.
         let no_pings = AllowedMentions::default();
-        let result = self
+        let mut request = self
             .client
             .create_message(Id::from(channel))
             .embeds(&embeds)
-            .allowed_mentions(Some(&no_pings))
-            .await;
-        if let Err(err) = result {
+            .allowed_mentions(Some(&no_pings));
+        if !buttons.is_empty() {
+            request = request.components(&components);
+        }
+        if let Some(message) = reply {
+            request = request.reply(Id::from(message));
+        }
+        if let Err(err) = request.await {
             warn!(error = %err, "cannot post to Discord");
         }
     }
@@ -308,17 +360,52 @@ impl Poster {
             return;
         };
         let response = match response {
-            Response::Deferred => InteractionResponse {
+            Response::Deferred { ephemeral } => InteractionResponse {
                 kind: InteractionResponseType::DeferredChannelMessageWithSource,
-                data: None,
+                data: Some(InteractionResponseData {
+                    flags: ephemeral.then_some(MessageFlags::EPHEMERAL),
+                    ..InteractionResponseData::default()
+                }),
+            },
+            Response::Buttons { embed, buttons } => InteractionResponse {
+                kind: InteractionResponseType::ChannelMessageWithSource,
+                data: Some(InteractionResponseData {
+                    components: Some(vec![button_row(&buttons)]),
+                    flags: Some(MessageFlags::EPHEMERAL),
+                    ..embed_data(&embed)
+                }),
+            },
+            Response::Modal {
+                id,
+                title,
+                label,
+                description,
+            } => InteractionResponse {
+                kind: InteractionResponseType::Modal,
+                data: Some(InteractionResponseData {
+                    components: Some(vec![Component::Label(Label {
+                        component: Box::new(text_input()),
+                        description: Some(description),
+                        id: None,
+                        label,
+                    })]),
+                    custom_id: Some(id),
+                    title: Some(title),
+                    ..InteractionResponseData::default()
+                }),
+            },
+            Response::Update { embed } => InteractionResponse {
+                kind: InteractionResponseType::UpdateMessage,
+                data: Some(InteractionResponseData {
+                    components: Some(Vec::new()),
+                    ..embed_data(&embed)
+                }),
             },
             Response::Embed { embed, ephemeral } => InteractionResponse {
                 kind: InteractionResponseType::ChannelMessageWithSource,
                 data: Some(InteractionResponseData {
-                    allowed_mentions: Some(AllowedMentions::default()),
-                    embeds: Some(vec![discord_embed(&embed)]),
                     flags: ephemeral.then_some(MessageFlags::EPHEMERAL),
-                    ..InteractionResponseData::default()
+                    ..embed_data(&embed)
                 }),
             },
         };
@@ -332,7 +419,7 @@ impl Poster {
         }
     }
 
-    pub async fn edit_response(&self, token: &str, embed: Embed) {
+    pub async fn follow_up(&self, token: &str, embed: Embed) {
         let Some(application_id) = self.application_id().await else {
             return;
         };
@@ -340,8 +427,28 @@ impl Poster {
         let result = self
             .client
             .interaction(application_id)
+            .create_followup(token)
+            .embeds(&embeds)
+            .allowed_mentions(Some(&AllowedMentions::default()))
+            .await;
+        if let Err(err) = result {
+            warn!(error = %err, "cannot answer a slash command");
+        }
+    }
+
+    // Without buttons, the reply keeps the components it has.
+    pub async fn edit_response(&self, token: &str, embed: Embed, buttons: &[Button]) {
+        let Some(application_id) = self.application_id().await else {
+            return;
+        };
+        let embeds = [discord_embed(&embed)];
+        let row = [button_row(buttons)];
+        let result = self
+            .client
+            .interaction(application_id)
             .update_response(token)
             .embeds(Some(&embeds))
+            .components((!buttons.is_empty()).then_some(&row[..]))
             .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot answer a slash command");

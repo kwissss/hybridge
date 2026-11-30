@@ -1,9 +1,20 @@
+mod accounts;
 mod commands;
 mod connection;
 mod delivery;
 mod guild_activity;
+mod guild_settings;
+mod hypixel_filters;
+mod join_requests;
+mod kicks;
 mod links;
 mod lookups;
+mod membership;
+mod moderation;
+mod mute_sync;
+mod online;
+mod queries;
+mod roles;
 mod to_discord;
 mod to_game;
 
@@ -16,6 +27,8 @@ const OFFICER_CHANNEL: NonZeroU64 = NonZeroU64::new(43).unwrap();
 // A channel that is no bridge channel, such as the admin channel.
 const OTHER_CHANNEL: NonZeroU64 = NonZeroU64::new(44).unwrap();
 
+const ADMIN_CHANNEL: NonZeroU64 = NonZeroU64::new(45).unwrap();
+
 const MESSAGE_ID: NonZeroU64 = NonZeroU64::new(1000).unwrap();
 
 fn settings() -> Settings {
@@ -23,6 +36,7 @@ fn settings() -> Settings {
         guild_channel: GUILD_CHANNEL,
         officer_channel: Some(OFFICER_CHANNEL),
         activity_channel: Some(GUILD_CHANNEL),
+        admin_channel: Some(ADMIN_CHANNEL),
         link_encoder: LinkEncoder::Pridge,
         blocked_words: Vec::new(),
         command_prefix: "!".into(),
@@ -37,6 +51,9 @@ fn settings() -> Settings {
             ("metrics.port".into(), "9090".into(), "default".into()),
         ],
         lookups: true,
+        links: Vec::new(),
+        roles: RoleSync::default(),
+        mutes: Vec::new(),
     }
 }
 
@@ -146,7 +163,7 @@ fn slash_with_roles(name: &str, user: u64, token: &str, roles: &[u64]) -> Event 
     Event::SlashCommand(SlashCommand {
         interaction: interaction(token),
         name: name.into(),
-        argument: None,
+        arguments: Vec::new(),
         channel: OTHER_CHANNEL,
         user: NonZeroU64::new(user).unwrap(),
         author: self::user("Alice"),
@@ -340,7 +357,7 @@ fn slash_in(channel: NonZeroU64, name: &str, argument: Option<&str>) -> Event {
     Event::SlashCommand(SlashCommand {
         interaction: interaction("t1"),
         name: name.into(),
-        argument: argument.map(String::from),
+        arguments: argument.into_iter().map(String::from).collect(),
         channel,
         user: NonZeroU64::new(7).unwrap(),
         author: user("Alice"),

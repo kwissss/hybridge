@@ -97,7 +97,7 @@ fn slash_online_waits_for_the_guild_list() {
         [
             Action::Respond {
                 interaction: interaction("t1"),
-                response: Response::Deferred,
+                response: Response::Deferred { ephemeral: false },
             },
             Action::SendInGame("g online".into()),
         ]

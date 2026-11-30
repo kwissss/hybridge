@@ -37,11 +37,11 @@ A Discord channel that is paired with exactly one in-game chat: one for guild ch
 _Avoid_: Relay channel, mirror channel
 
 **Guild activity**:
-A change in the guild that Hypixel announces in chat, such as a member who joins, leaves, logs in, logs out, is kicked, promoted, demoted, or muted.
+A change in the guild that Hypixel announces in chat, such as a member who joins, leaves, logs in, logs out, is kicked, promoted, demoted, muted, or gifted a rank, or a guild level-up or completed guild quest tier.
 _Avoid_: Guild event (events are SkyBlock events, such as the Spooky Festival), guild log, notification
 
 **Officer**:
-A guild member whose guild rank gives access to officer chat.
+A guild member whose guild rank gives access to officer chat. On Discord, a member with a role from the officer roles, who can run moderation commands.
 _Avoid_: Staff, moderator
 
 **Operator**:
@@ -67,7 +67,7 @@ A line in guild chat or officer chat that the bridge account wrote itself, as Hy
 _Avoid_: Loopback, mirror line
 
 **Rejection**:
-A reply from Hypixel that it did not deliver a message from the bridge account, for example because it repeats the last message.
+A reply from Hypixel that it did not deliver a message or carry out a guild command from the bridge account, for example because it repeats the last message or the player outranks the bridge account.
 _Avoid_: Error, bounce
 
 **Blocked word**:
@@ -89,12 +89,20 @@ An action that a member invokes by name, either in guild chat or in the Discord 
 _Avoid_: Bot command, chat command
 
 **Moderation command**:
-A command that an officer runs on Discord. The bridge account then carries out a guild action, such as a mute, kick, or invite.
+A command that an officer or operator runs on Discord. The bridge account then carries out a guild action, such as a mute, kick, invite, or leaving the guild.
 _Avoid_: Admin command, staff command
 
 **Audit entry**:
 A record in Discord of one moderation command: who ran it, what it did, and how Hypixel replied.
 _Avoid_: Mod log, action log
+
+**Join request**:
+A player's request to join the guild, which an officer accepts in the game or on Discord.
+_Avoid_: Application, guild application
+
+**Link**:
+The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile.
+_Avoid_: Verification, connection
 
 **Lookup**:
 A command that answers with data from the Hypixel API, such as a player's SkyBlock profile.

@@ -402,7 +402,7 @@ fn a_bridge_account_outside_the_guild_raises_an_alert() {
             rejected(MESSAGE_ID),
             alert(
                 &format!(
-                    "The bridge account is not in a guild, so Discord messages do not reach the game. Hypixel says: {reply}"
+                    "The bridge account is not in a guild, so Discord messages do not reach the game. Invite the bridge account to your guild in the game, or run /join <guild>. Hypixel says: {reply}"
                 ),
                 RED,
             ),
