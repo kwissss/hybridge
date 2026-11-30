@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use super::chat_line::Chat;
 use super::commands::{self, Level, result_embed};
-use super::embeds::{GREEN, YELLOW};
+use super::embeds::{Embed, GREEN, YELLOW};
 use super::lookups::{LinkCheck, Waiter};
 use super::{Action, Core, Interaction, Requester, Response};
 
@@ -143,15 +143,12 @@ impl Core {
         actions
     }
 
-    pub(super) fn link_hint(&mut self, chat: Chat) -> Vec<Action> {
-        let Some(channel) = self.bridge_channel(chat) else {
-            return vec![];
-        };
+    pub(super) fn link_hint(&self) -> Embed {
         let text = format!(
             "To link, run /link here on Discord. It gives a code that you type as `{}link <code>` in guild chat in the game.",
             self.settings.command_prefix
         );
-        self.post_now(channel, result_embed(commands::LINK.title, &text, YELLOW))
+        result_embed(commands::LINK.title, &text, YELLOW)
     }
 
     // An operator can remove anyone's link; a member only their own.

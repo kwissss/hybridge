@@ -328,16 +328,24 @@ impl Poster {
         }
     }
 
-    pub async fn post_embeds(&self, channel: NonZeroU64, embeds: &[Embed]) {
+    pub async fn post_embeds(
+        &self,
+        channel: NonZeroU64,
+        embeds: &[Embed],
+        reply: Option<NonZeroU64>,
+    ) {
         let embeds: Vec<DiscordEmbed> = embeds.iter().map(discord_embed).collect();
         // The default allows no pings, so "@everyone" from the game pings nobody.
         let no_pings = AllowedMentions::default();
-        let result = self
+        let mut request = self
             .client
             .create_message(Id::from(channel))
             .embeds(&embeds)
-            .allowed_mentions(Some(&no_pings))
-            .await;
+            .allowed_mentions(Some(&no_pings));
+        if let Some(message) = reply {
+            request = request.reply(Id::from(message));
+        }
+        let result = request.await;
         if let Err(err) = result {
             warn!(error = %err, "cannot post to Discord");
         }

@@ -271,14 +271,15 @@ fn a_link_attempt_without_a_code_or_from_discord_explains_the_way() {
     let (mut core, now) = ready_core();
     let actions = core.handle(discord("Alice", "!link"), now);
     assert!(
-        actions.contains(&embeds_to(
-            GUILD_CHANNEL,
-            vec![answer(
+        actions.contains(&Action::Reply {
+            channel: GUILD_CHANNEL,
+            message: MESSAGE_ID,
+            embed: answer(
                 "Link",
                 "To link, run /link here on Discord. It gives a code that you type as `!link <code>` in guild chat in the game.",
                 YELLOW
-            )]
-        )),
+            ),
+        }),
         "{actions:?}"
     );
     let (mut core, now) = ready_core();

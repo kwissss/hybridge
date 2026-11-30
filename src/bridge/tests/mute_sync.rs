@@ -25,16 +25,17 @@ fn a_game_mute_keeps_the_linked_members_messages_out_of_the_game() {
     let actions = core.handle(discord("Alice", "hi"), now);
     assert!(blocked(&actions), "{actions:?}");
     assert!(
-        actions.contains(&embeds_to(
-            GUILD_CHANNEL,
-            vec![Embed {
+        actions.contains(&Action::Reply {
+            channel: GUILD_CHANNEL,
+            message: MESSAGE_ID,
+            embed: Embed {
                 author: None,
                 icon_url: None,
                 color: RED,
                 description: "Alice, Steve is muted in guild chat for 1h 0m more, so this message did not reach the game.".into(),
                 fields: Vec::new(),
-            }]
-        )),
+            },
+        }),
         "{actions:?}"
     );
     let later = now + Duration::from_secs(3600);
@@ -50,7 +51,7 @@ fn an_unmute_ends_the_block_at_once() {
     core.handle(line("[MVP++] Boss has muted [VIP] Steve for 2h 30m"), now);
     let actions = core.handle(discord("Alice", "hi"), now);
     assert!(
-        actions.iter().any(|action| matches!(action, Action::PostEmbeds { embeds, .. } if embeds[0].description.contains("for 2h 30m more"))),
+        actions.iter().any(|action| matches!(action, Action::Reply { embed, .. } if embed.description.contains("for 2h 30m more"))),
         "{actions:?}"
     );
     assert_eq!(

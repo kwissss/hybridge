@@ -198,6 +198,12 @@ pub enum Action {
     },
     SetReadiness(bool),
     SendInGame(String),
+    // An embed that answers one Discord message, as a Discord reply to it.
+    Reply {
+        channel: NonZeroU64,
+        message: NonZeroU64,
+        embed: Embed,
+    },
     AddReaction {
         channel: NonZeroU64,
         message: NonZeroU64,
@@ -289,6 +295,14 @@ struct MessageRef {
 }
 
 impl MessageRef {
+    fn reply(self, embed: Embed) -> Action {
+        Action::Reply {
+            channel: self.channel,
+            message: self.message,
+            embed,
+        }
+    }
+
     fn react(self, emoji: &'static str) -> Action {
         Action::AddReaction {
             channel: self.channel,
@@ -653,7 +667,7 @@ impl Core {
                             let notice =
                                 Self::muted_notice(&name, &message.author.display_name, left);
                             let mut actions = vec![origin.react(REJECTED)];
-                            actions.extend(self.post_now(message.channel, notice));
+                            actions.push(origin.reply(notice));
                             return actions;
                         }
                         let rendered = in_game::render(
@@ -681,7 +695,14 @@ impl Core {
                             actions.push(origin.react(CUT));
                         }
                         // The command runs after the relayed message, as if it came from the game.
-                        if let Some((definition, argument)) = self.prefix_command(&message.content)
+                        let command = self.prefix_command(&message.content);
+                        // Only a line from the game proves who owns the account, so a link
+                        // attempt on Discord gets a hint instead.
+                        if let Some((definition, _)) = &command
+                            && definition.command == Command::Link
+                        {
+                            actions.push(origin.reply(self.link_hint()));
+                        } else if let Some((definition, argument)) = command
                             && self.can_speak()
                         {
                             actions.extend(self.run_command(
@@ -946,8 +967,6 @@ impl Core {
                     let code = argument.unwrap_or_default();
                     self.redeem_link_code(&player, &code, chat, now)
                 }
-                // Only a line from the game proves who owns the account, so Discord gets a hint.
-                (Requester::Game(chat), Caller::Discord(_)) => self.link_hint(chat),
                 _ => vec![],
             },
             Command::GuildInfo

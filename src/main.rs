@@ -240,7 +240,16 @@ impl Effects {
     async fn apply(&self, action: Action) {
         match action {
             Action::PostEmbeds { channel, embeds } => {
-                self.poster.post_embeds(channel, &embeds).await
+                self.poster.post_embeds(channel, &embeds, None).await
+            }
+            Action::Reply {
+                channel,
+                message,
+                embed,
+            } => {
+                self.poster
+                    .post_embeds(channel, &[embed], Some(message))
+                    .await
             }
             Action::SendInGame(text) => {
                 let _ = self.to_minecraft.send(ToMinecraft::Send(text));
@@ -268,7 +277,7 @@ impl Effects {
             Action::Alert(alert) => {
                 warn!(alert = alert.description, title = alert.author, "alert");
                 if let Some(channel) = self.admin_channel {
-                    self.poster.post_embeds(channel, &[alert]).await;
+                    self.poster.post_embeds(channel, &[alert], None).await;
                 }
             }
             Action::PostButtons {
@@ -292,7 +301,7 @@ impl Effects {
             Action::Audit(entry) => {
                 info!(audit = ?entry.fields, title = entry.author, "audit entry");
                 if let Some(channel) = self.admin_channel {
-                    self.poster.post_embeds(channel, &[entry]).await;
+                    self.poster.post_embeds(channel, &[entry], None).await;
                 }
             }
             Action::SetAccountState(state) => {
