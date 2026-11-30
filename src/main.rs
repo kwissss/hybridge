@@ -34,7 +34,7 @@ use crate::bridge::{AccountState, Action, Core, Event, RoleSync, Settings};
 use crate::config::{CONFIG_FILE, Config, HEALTH_PORT, default_file};
 use crate::discord::Poster;
 use crate::minecraft::ToMinecraft;
-use crate::role_sync::RoleSyncer;
+use crate::role_sync::RoleJob;
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -80,7 +80,7 @@ async fn main() -> ExitCode {
     let (to_minecraft, to_minecraft_rx) = mpsc::unbounded_channel();
     let token = config.discord.token.value.expose().to_string();
     let poster = Poster::new(token.clone());
-    let role_syncer = RoleSyncer::new(token.clone(), config.discord.guild_channel.value);
+    let role_jobs = role_sync::spawn(token.clone(), config.discord.guild_channel.value);
     let api_key = config
         .hypixel
         .api_key
@@ -147,7 +147,7 @@ async fn main() -> ExitCode {
         fetched,
         readiness: readiness.clone(),
         admin_channel: config.discord.admin_channel.value,
-        role_syncer,
+        role_jobs,
         account_muted,
         account_in_guild,
     };
@@ -231,7 +231,7 @@ struct Effects {
     fetched: mpsc::UnboundedSender<Event>,
     readiness: Arc<AtomicBool>,
     admin_channel: Option<NonZeroU64>,
-    role_syncer: RoleSyncer,
+    role_jobs: mpsc::UnboundedSender<RoleJob>,
     account_muted: AccountGauge,
     account_in_guild: AccountGauge,
 }
@@ -295,9 +295,12 @@ impl Effects {
                 remove,
                 nickname,
             } => {
-                self.role_syncer
-                    .sync(member, &add, &remove, nickname.as_deref())
-                    .await
+                let _ = self.role_jobs.send(RoleJob {
+                    member,
+                    add,
+                    remove,
+                    nickname,
+                });
             }
             Action::Audit(entry) => {
                 info!(audit = ?entry.fields, title = entry.author, "audit entry");

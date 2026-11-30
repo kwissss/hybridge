@@ -1,6 +1,6 @@
 use std::num::NonZeroU64;
 
-use tokio::sync::OnceCell;
+use tokio::sync::{OnceCell, mpsc};
 use tracing::warn;
 use twilight_http::Client;
 use twilight_model::id::Id;
@@ -83,4 +83,26 @@ impl RoleSyncer {
             }
         }
     }
+}
+
+pub struct RoleJob {
+    pub member: NonZeroU64,
+    pub add: Vec<NonZeroU64>,
+    pub remove: Vec<NonZeroU64>,
+    pub nickname: Option<String>,
+}
+
+// Role calls run in their own task, one after another, so a full sync of a big guild never
+// holds up chat and commands.
+pub fn spawn(token: String, channel: NonZeroU64) -> mpsc::UnboundedSender<RoleJob> {
+    let (jobs, mut queue) = mpsc::unbounded_channel::<RoleJob>();
+    let syncer = RoleSyncer::new(token, channel);
+    tokio::spawn(async move {
+        while let Some(job) = queue.recv().await {
+            syncer
+                .sync(job.member, &job.add, &job.remove, job.nickname.as_deref())
+                .await;
+        }
+    });
+    jobs
 }
