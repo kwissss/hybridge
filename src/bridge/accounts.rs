@@ -145,7 +145,7 @@ impl Core {
 
     pub(super) fn link_hint(&self) -> Embed {
         let text = format!(
-            "To link, run /link here on Discord. It gives a code that you type as `{}link <code>` in guild chat in the game.",
+            "To link, run /link here on Discord. It gives a code that you type as `{}link <code>` in guild chat in the game. The button below gives you one too.",
             self.settings.command_prefix
         );
         result_embed(commands::LINK.title, &text, YELLOW)

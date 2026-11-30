@@ -203,6 +203,7 @@ pub enum Action {
         channel: NonZeroU64,
         message: NonZeroU64,
         embed: Embed,
+        buttons: Vec<Button>,
     },
     AddReaction {
         channel: NonZeroU64,
@@ -295,11 +296,12 @@ struct MessageRef {
 }
 
 impl MessageRef {
-    fn reply(self, embed: Embed) -> Action {
+    fn reply(self, embed: Embed, buttons: Vec<Button>) -> Action {
         Action::Reply {
             channel: self.channel,
             message: self.message,
             embed,
+            buttons,
         }
     }
 
@@ -667,7 +669,7 @@ impl Core {
                             let notice =
                                 Self::muted_notice(&name, &message.author.display_name, left);
                             let mut actions = vec![origin.react(REJECTED)];
-                            actions.push(origin.reply(notice));
+                            actions.push(origin.reply(notice, Vec::new()));
                             return actions;
                         }
                         let rendered = in_game::render(
@@ -701,7 +703,14 @@ impl Core {
                         if let Some((definition, _)) = &command
                             && definition.command == Command::Link
                         {
-                            actions.push(origin.reply(self.link_hint()));
+                            actions.push(origin.reply(
+                                self.link_hint(),
+                                vec![Button {
+                                    id: "link-code".into(),
+                                    label: "Get a link code",
+                                    danger: false,
+                                }],
+                            ));
                         } else if let Some((definition, argument)) = command
                             && self.can_speak()
                         {

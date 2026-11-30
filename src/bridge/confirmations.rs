@@ -69,6 +69,10 @@ impl Core {
     }
 
     pub(super) fn button_pressed(&mut self, press: ButtonPress, now: Instant) -> Vec<Action> {
+        // The button under the link hint, which anyone in the channel can press.
+        if press.button == "link-code" {
+            return self.start_link(press.user, press.interaction, now);
+        }
         if let Some(player) = press.button.strip_prefix("join-accept:") {
             let player = player.to_string();
             return self.accept_pressed(press, player);

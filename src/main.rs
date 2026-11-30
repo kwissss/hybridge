@@ -240,15 +240,16 @@ impl Effects {
     async fn apply(&self, action: Action) {
         match action {
             Action::PostEmbeds { channel, embeds } => {
-                self.poster.post_embeds(channel, &embeds, None).await
+                self.poster.post(channel, &embeds, &[], None).await
             }
             Action::Reply {
                 channel,
                 message,
                 embed,
+                buttons,
             } => {
                 self.poster
-                    .post_embeds(channel, &[embed], Some(message))
+                    .post(channel, &[embed], &buttons, Some(message))
                     .await
             }
             Action::SendInGame(text) => {
@@ -277,14 +278,14 @@ impl Effects {
             Action::Alert(alert) => {
                 warn!(alert = alert.description, title = alert.author, "alert");
                 if let Some(channel) = self.admin_channel {
-                    self.poster.post_embeds(channel, &[alert], None).await;
+                    self.poster.post(channel, &[alert], &[], None).await;
                 }
             }
             Action::PostButtons {
                 channel,
                 embed,
                 buttons,
-            } => self.poster.post_buttons(channel, &embed, &buttons).await,
+            } => self.poster.post(channel, &[embed], &buttons, None).await,
             Action::FollowUp { token, embed } => self.poster.follow_up(&token, embed).await,
             Action::SaveLinks(links) => link_store::save(&links),
             Action::SaveMutes(mutes) => link_store::save_mutes(&mutes),
@@ -301,7 +302,7 @@ impl Effects {
             Action::Audit(entry) => {
                 info!(audit = ?entry.fields, title = entry.author, "audit entry");
                 if let Some(channel) = self.admin_channel {
-                    self.poster.post_embeds(channel, &[entry], None).await;
+                    self.poster.post(channel, &[entry], &[], None).await;
                 }
             }
             Action::SetAccountState(state) => {

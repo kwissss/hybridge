@@ -35,6 +35,7 @@ fn a_game_mute_keeps_the_linked_members_messages_out_of_the_game() {
                 description: "Alice, Steve is muted in guild chat for 1h 0m more, so this message did not reach the game.".into(),
                 fields: Vec::new(),
             },
+            buttons: Vec::new(),
         }),
         "{actions:?}"
     );

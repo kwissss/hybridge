@@ -276,9 +276,14 @@ fn a_link_attempt_without_a_code_or_from_discord_explains_the_way() {
             message: MESSAGE_ID,
             embed: answer(
                 "Link",
-                "To link, run /link here on Discord. It gives a code that you type as `!link <code>` in guild chat in the game.",
+                "To link, run /link here on Discord. It gives a code that you type as `!link <code>` in guild chat in the game. The button below gives you one too.",
                 YELLOW
             ),
+            buttons: vec![Button {
+                id: "link-code".into(),
+                label: "Get a link code",
+                danger: false,
+            }],
         }),
         "{actions:?}"
     );
@@ -287,4 +292,25 @@ fn a_link_attempt_without_a_code_or_from_discord_explains_the_way() {
     assert!(sends_over_time(&mut core, actions, now).contains(&gc(
         "Run /link on Discord to get a code, then type !link <code> here."
     )),);
+}
+
+#[test]
+fn the_button_under_the_link_hint_gives_the_presser_a_code() {
+    let (mut core, now) = ready_core();
+    let press = Event::ButtonPress(ButtonPress {
+        interaction: Interaction {
+            id: NonZeroU64::new(700).unwrap(),
+            token: "b1".into(),
+        },
+        button: "link-code".into(),
+        user: NonZeroU64::new(8).unwrap(),
+        author: user("Bob"),
+        roles: Vec::new(),
+    });
+    let code = code_of(&core.handle(press, now));
+    let actions = core.handle(
+        line(&format!("Guild > [VIP] Alex [Member]: !link {code}")),
+        now,
+    );
+    assert!(actions.contains(&Action::SaveLinks(vec![link(8, "Alex")])));
 }
