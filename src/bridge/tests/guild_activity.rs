@@ -84,8 +84,13 @@ fn guild_activity_becomes_compact_embeds() {
     ];
     for (text, expected) in cases {
         let mut core = Core::new(settings());
+        let actions: Vec<Action> = core
+            .handle(line(text), Instant::now())
+            .into_iter()
+            .filter(|action| !matches!(action, Action::SaveMutes(_)))
+            .collect();
         assert_eq!(
-            core.handle(line(text), Instant::now()),
+            actions,
             [embeds_to(GUILD_CHANNEL, vec![expected])],
             "{text}"
         );

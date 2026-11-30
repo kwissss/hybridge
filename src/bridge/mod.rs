@@ -7,6 +7,7 @@ mod in_game;
 mod links;
 mod lookups;
 mod moderation;
+mod mute_sync;
 mod online;
 mod queries;
 mod replies;
@@ -29,6 +30,7 @@ use embeds::{
 use lookups::Lookups;
 pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit};
 use moderation::Moderation;
+use mute_sync::Mutes;
 use online::OnlineList;
 use queries::Queries;
 pub use roles::RoleSync;
@@ -210,6 +212,8 @@ pub enum Action {
     Audit(Embed),
     // The links changed, so the link store gets written.
     SaveLinks(Vec<Link>),
+    // The game mutes changed, so the store gets them with the time left on each.
+    SaveMutes(Vec<(String, Duration)>),
     // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname.
     SyncRoles {
         member: NonZeroU64,
@@ -331,6 +335,8 @@ pub struct Settings {
     // As the link store held them at start.
     pub links: Vec<Link>,
     pub roles: RoleSync,
+    // Game mutes of guild members as the store held them, with the time left.
+    pub mutes: Vec<(String, Duration)>,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -366,6 +372,7 @@ pub struct Core {
     lookups: Lookups,
     links: Links,
     roster: Roster,
+    mutes: Mutes,
     moderation: Moderation,
     queries: Queries,
 }
@@ -375,6 +382,7 @@ impl Core {
         Self {
             links: Links::new(std::mem::take(&mut settings.links)),
             roster: Roster::default(),
+            mutes: Mutes::new(std::mem::take(&mut settings.mutes)),
             settings,
             minecraft_up: false,
             discord_up: false,
@@ -401,6 +409,9 @@ impl Core {
     }
 
     pub fn handle(&mut self, event: Event, now: Instant) -> Vec<Action> {
+        if self.started.is_none() {
+            self.start_mutes(now);
+        }
         self.started.get_or_insert(now);
         let mut actions = self.apply(event, now);
         if self
@@ -631,6 +642,14 @@ impl Core {
                             channel: message.channel,
                             message: message.id,
                         };
+                        // A mute in guild chat holds for the player's Discord account too.
+                        if let Some((name, left)) = self.muted_for(message.user, now) {
+                            let notice =
+                                Self::muted_notice(&name, &message.author.display_name, left);
+                            let mut actions = vec![origin.react(REJECTED)];
+                            actions.extend(self.post_now(message.channel, notice));
+                            return actions;
+                        }
                         let rendered = in_game::render(
                             chat,
                             &message,
@@ -722,10 +741,11 @@ impl Core {
             Some(ChatLine::Invitation { inviter, guild }) => self.invited(&inviter, &guild),
             Some(ChatLine::GuildActivity { text, player, good }) => {
                 // The member list follows guild activity, also without activity notices.
-                let mut actions = player
-                    .as_deref()
-                    .map(|player| self.roster_activity(&text, player))
-                    .unwrap_or_default();
+                let mut actions = Vec::new();
+                if let Some(player) = player.as_deref() {
+                    actions.extend(self.roster_activity(&text, player));
+                    actions.extend(self.mute_activity(&text, player, now));
+                }
                 let Some(channel) = self.settings.activity_channel else {
                     return actions;
                 };

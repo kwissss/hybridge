@@ -1,0 +1,112 @@
+use std::collections::HashMap;
+use std::num::NonZeroU64;
+use std::time::{Duration, Instant};
+
+use super::embeds::{Embed, RED};
+use super::{Action, Core};
+
+#[derive(Default)]
+pub struct Mutes {
+    // By lowercase name: the name as Hypixel writes it, and the end of the mute.
+    until: HashMap<String, (String, Instant)>,
+    // As the store held them at start, with the time left, until the first event gives a time.
+    pending: Vec<(String, Duration)>,
+}
+
+impl Mutes {
+    pub fn new(pending: Vec<(String, Duration)>) -> Self {
+        Self {
+            until: HashMap::new(),
+            pending,
+        }
+    }
+}
+
+// Hypixel writes a mute's length as "1h", "30m", or "7d", sometimes as several parts.
+fn length(text: &str) -> Option<Duration> {
+    let mut total = 0;
+    for part in text.split_whitespace() {
+        let (number, unit) = part.split_at(part.len().checked_sub(1)?);
+        let number: u64 = number.parse().ok()?;
+        total += number
+            * match unit {
+                "s" => 1,
+                "m" => 60,
+                "h" => 3600,
+                "d" => 86_400,
+                _ => return None,
+            };
+    }
+    (total > 0).then(|| Duration::from_secs(total))
+}
+
+fn left(duration: Duration) -> String {
+    let minutes = duration.as_secs().div_ceil(60);
+    match (minutes / 1440, minutes / 60 % 24, minutes % 60) {
+        (0, 0, minutes) => format!("{minutes}m"),
+        (0, hours, minutes) => format!("{hours}h {minutes}m"),
+        (days, hours, _) => format!("{days}d {hours}h"),
+    }
+}
+
+impl Core {
+    pub(super) fn start_mutes(&mut self, now: Instant) {
+        for (player, left) in std::mem::take(&mut self.mutes.pending) {
+            self.mutes
+                .until
+                .insert(player.to_ascii_lowercase(), (player, now + left));
+        }
+    }
+
+    // A player mute in guild chat holds for their linked Discord account too.
+    pub(super) fn mute_activity(&mut self, text: &str, player: &str, now: Instant) -> Vec<Action> {
+        let key = player.to_ascii_lowercase();
+        if text.contains(" has muted ") && !text.contains(" the guild chat ") {
+            let Some(length) = text.rsplit_once(" for ").and_then(|(_, rest)| length(rest)) else {
+                return vec![];
+            };
+            self.mutes
+                .until
+                .insert(key, (player.to_string(), now + length));
+        } else if text.contains(" has unmuted ") && !text.contains(" the guild chat") {
+            if self.mutes.until.remove(&key).is_none() {
+                return vec![];
+            }
+        } else {
+            return vec![];
+        }
+        vec![self.save_mutes(now)]
+    }
+
+    // The time left on the mute of a Discord member's linked account.
+    pub(super) fn muted_for(&self, member: NonZeroU64, now: Instant) -> Option<(String, Duration)> {
+        let link = self.links.of_discord(member)?;
+        let (name, until) = self.mutes.until.get(&link.minecraft.to_ascii_lowercase())?;
+        (now < *until).then(|| (name.clone(), *until - now))
+    }
+
+    pub(super) fn muted_notice(name: &str, display: &str, left_for: Duration) -> Embed {
+        Embed {
+            author: None,
+            icon_url: None,
+            color: RED,
+            description: format!(
+                "{display}, {name} is muted in guild chat for {} more, so this message did not reach the game.",
+                left(left_for)
+            ),
+            fields: Vec::new(),
+        }
+    }
+
+    fn save_mutes(&mut self, now: Instant) -> Action {
+        self.mutes.until.retain(|_, (_, until)| now < *until);
+        let mut mutes: Vec<(String, Duration)> = self
+            .mutes
+            .until
+            .values()
+            .map(|(name, until)| (name.clone(), *until - now))
+            .collect();
+        mutes.sort();
+        Action::SaveMutes(mutes)
+    }
+}

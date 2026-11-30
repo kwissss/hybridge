@@ -11,6 +11,7 @@ mod links;
 mod lookups;
 mod membership;
 mod moderation;
+mod mute_sync;
 mod online;
 mod queries;
 mod roles;
@@ -52,6 +53,7 @@ fn settings() -> Settings {
         lookups: true,
         links: Vec::new(),
         roles: RoleSync::default(),
+        mutes: Vec::new(),
     }
 }
 

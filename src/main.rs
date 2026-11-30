@@ -100,6 +100,7 @@ async fn main() -> ExitCode {
         settings_rows: config.rows(),
         lookups: api_key.is_some(),
         links: link_store::load(),
+        mutes: link_store::load_mutes(),
         roles: RoleSync {
             linked: config.discord.linked_role.value,
             member: config.discord.member_role.value,
@@ -277,6 +278,7 @@ impl Effects {
             } => self.poster.post_buttons(channel, &embed, &buttons).await,
             Action::FollowUp { token, embed } => self.poster.follow_up(&token, embed).await,
             Action::SaveLinks(links) => link_store::save(&links),
+            Action::SaveMutes(mutes) => link_store::save_mutes(&mutes),
             Action::SyncRoles {
                 member,
                 add,
