@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use super::commands::{self, Command, Level, result_embed};
 use super::embeds::Embed;
-use super::embeds::{RED, YELLOW};
+use super::embeds::{GREEN, RED, YELLOW};
 use super::moderation::{ModerationRequest, audit};
 use super::{Action, Button, ButtonPress, Core, Interaction, ModalSubmit, Response};
 
@@ -121,7 +121,7 @@ impl Core {
             actions.push(audit(&request, "Cancelled before it ran.", YELLOW));
             return actions;
         }
-        // A kick or a leave cannot be undone from Discord, so the member types the name.
+        // A kick, a leave, or a logout cannot be undone from Discord, so the member types the name.
         if let Some(check) = name_check(request.definition.command) {
             let response = Response::Modal {
                 id: format!("check:{id}"),
@@ -197,6 +197,9 @@ impl Core {
             self.moderation.confirmations.insert(id, (request, expires));
             return vec![refuse(&text, interaction)];
         }
+        if request.definition.command == Command::Logout {
+            return self.log_out(request, interaction);
+        }
         if !self.minecraft_up {
             let offline = "The bridge is not connected to Hypixel.";
             return vec![refuse(offline, interaction), audit(&request, offline, RED)];
@@ -212,6 +215,28 @@ impl Core {
             interaction,
             response: Response::Update { embed },
         }]
+    }
+
+    // The login link goes to this reply too, so the operator can stay in their channel.
+    fn log_out(&mut self, request: ModerationRequest, interaction: Interaction) -> Vec<Action> {
+        if self.minecraft_up {
+            self.reconnecting = true;
+        }
+        self.bridge_account = None;
+        self.logout_reply = Some(interaction.token.clone());
+        let text = format!(
+            "Logging out **{}**. The login link follows here and in the admin channel.",
+            request.player
+        );
+        let embed = result_embed(request.definition.title, &text, YELLOW);
+        vec![
+            Action::Respond {
+                interaction,
+                response: Response::Update { embed },
+            },
+            audit(&request, "Logged out. A new login starts.", GREEN),
+            Action::Logout,
+        ]
     }
 
     pub(super) fn expired_confirmations(&mut self, now: Instant) -> Vec<Action> {
@@ -246,6 +271,13 @@ fn name_check(command: Command) -> Option<NameCheck> {
             action: "kick them",
             wrong: "player's name",
             doing: "Kicking",
+        }),
+        Command::Logout => Some(NameCheck {
+            title: "Log out the bridge account",
+            label: "Account name",
+            action: "log it out",
+            wrong: "bridge account's name",
+            doing: "Logging out",
         }),
         Command::Leave => Some(NameCheck {
             title: "Leave the guild",

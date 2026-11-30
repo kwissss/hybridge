@@ -409,3 +409,154 @@ fn a_quick_discord_resume_posts_no_notice_for_members() {
         ]
     );
 }
+
+fn operator_slash(name: &str, token: &str) -> Event {
+    let Event::SlashCommand(slash) = super::moderation::officer_slash(name, &[], token) else {
+        unreachable!("officer_slash builds a slash command");
+    };
+    Event::SlashCommand(SlashCommand {
+        roles: vec![NonZeroU64::new(OPERATOR_ROLE).unwrap()],
+        ..slash
+    })
+}
+
+#[test]
+fn logout_asks_for_the_account_name_then_starts_a_new_login() {
+    use super::moderation::{audit, modal_interaction, press, slash_interaction, submit};
+    let (mut core, now) = ready_core();
+    core.handle(Event::BridgeAccount("Bridgy".into()), now);
+    let refused = core.handle(super::moderation::officer_slash("logout", &[], "t0"), now);
+    assert!(
+        matches!(
+            refused.as_slice(),
+            [Action::Respond { .. }, Action::Audit(_)]
+        ),
+        "{refused:?}"
+    );
+    assert_eq!(
+        core.handle(operator_slash("logout", "t1"), now),
+        [Action::Respond {
+            interaction: slash_interaction("t1"),
+            response: Response::Buttons {
+                embed: answer(
+                    "Log out",
+                    "Log out **Bridgy**? Nothing is relayed until someone logs in again with \
+                     the link that follows.",
+                    YELLOW
+                ),
+                buttons: vec![
+                    Button {
+                        id: "confirm:600".into(),
+                        label: "Confirm",
+                        danger: true,
+                    },
+                    Button {
+                        id: "cancel:600".into(),
+                        label: "Cancel",
+                        danger: false,
+                    },
+                ],
+            },
+        }]
+    );
+    assert_eq!(
+        core.handle(press("confirm:600", "b1"), now),
+        [Action::Respond {
+            interaction: Interaction {
+                id: NonZeroU64::new(700).unwrap(),
+                token: "b1".into(),
+            },
+            response: Response::Modal {
+                id: "check:600".into(),
+                title: "Log out the bridge account".into(),
+                label: "Account name".into(),
+                description: "Type Bridgy to log it out.".into(),
+            },
+        }]
+    );
+    assert_eq!(
+        core.handle(submit("Steve"), now),
+        [Action::Respond {
+            interaction: modal_interaction(),
+            response: Response::Embed {
+                embed: answer(
+                    "Log out",
+                    "That is not the bridge account's name. Type **Bridgy** to log it out.",
+                    RED
+                ),
+                ephemeral: true,
+            },
+        }]
+    );
+    assert_eq!(
+        core.handle(submit("bridgy"), now),
+        [
+            Action::Respond {
+                interaction: modal_interaction(),
+                response: Response::Update {
+                    embed: answer(
+                        "Log out",
+                        "Logging out **Bridgy**. The login link follows here and in the admin \
+                         channel.",
+                        YELLOW
+                    ),
+                },
+            },
+            audit(
+                "Log out",
+                "/logout",
+                "Logged out. A new login starts.",
+                GREEN
+            ),
+            Action::Logout,
+        ]
+    );
+    let logged_out = core.handle(Event::Disconnected(Side::Minecraft), now);
+    assert_eq!(
+        logged_out[0],
+        alert("Logging out of Hypixel, as requested with /logout.", YELLOW)
+    );
+    let link = "https://www.microsoft.com/link?otc=ABCD1234";
+    let prompted = core.handle(Event::LoginPrompt(link.into()), now);
+    assert_eq!(
+        prompted.last(),
+        Some(&Action::EditResponse {
+            token: "m1".into(),
+            embed: answer(
+                "Log out",
+                "Open https://www.microsoft.com/link?otc=ABCD1234 and log in with the bridge account.",
+                YELLOW
+            ),
+        })
+    );
+    assert_eq!(core.handle(Event::LoginPrompt(link.into()), now).len(), 1);
+    // Until the new login names the account, there is nothing to log out.
+    let again = core.handle(operator_slash("logout", "t2"), now);
+    let [
+        Action::Respond {
+            response: Response::Embed { embed, .. },
+            ..
+        },
+        Action::Audit(_),
+    ] = again.as_slice()
+    else {
+        panic!("{again:?}");
+    };
+    assert_eq!(
+        embed.description,
+        "No bridge account is logged in. The login link is in the admin channel."
+    );
+}
+
+#[test]
+fn logout_works_while_hypixel_is_down() {
+    use super::moderation::{press, submit};
+    let mut core = Core::new(settings());
+    let now = Instant::now();
+    core.handle(Event::Connected(Side::Discord), now);
+    core.handle(Event::BridgeAccount("Bridgy".into()), now);
+    core.handle(operator_slash("logout", "t1"), now);
+    core.handle(press("confirm:600", "b1"), now);
+    let actions = core.handle(submit("Bridgy"), now);
+    assert_eq!(actions.last(), Some(&Action::Logout), "{actions:?}");
+}

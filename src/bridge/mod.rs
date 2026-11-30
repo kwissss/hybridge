@@ -254,6 +254,8 @@ pub enum Action {
         embed: Embed,
     },
     ReconnectMinecraft,
+    // Log the bridge account out and start a new Microsoft login.
+    Logout,
     Fetch(Fetch),
 }
 
@@ -392,6 +394,8 @@ pub struct Core {
     reconnecting: bool,
     // A planned reconnect that takes longer than this becomes an outage for members.
     reconnect_deadline: Option<Instant>,
+    // The reply to a confirmed /logout, which gets the login link too.
+    logout_reply: Option<String>,
     discord_down_since: Option<Instant>,
     discord_down_alerted: bool,
     // The last notice that members saw in the guild bridge channel said the bridge is online.
@@ -429,6 +433,7 @@ impl Core {
             started: None,
             reconnecting: false,
             reconnect_deadline: None,
+            logout_reply: None,
             discord_down_since: None,
             discord_down_alerted: false,
             announced_online: false,
@@ -655,7 +660,17 @@ impl Core {
                 self.lookup_outcomes(outcomes, now)
             }
             Event::Problem(problem) => vec![Action::Alert(alert(problem, RED))],
-            Event::LoginPrompt(link) => vec![Action::Alert(login_prompt(&link))],
+            Event::LoginPrompt(link) => {
+                let mut actions = vec![Action::Alert(login_prompt(&link))];
+                if let Some(token) = self.logout_reply.take() {
+                    let text = format!("Open {link} and log in with the bridge account.");
+                    actions.push(Action::EditResponse {
+                        token,
+                        embed: commands::result_embed(commands::LOGOUT.title, &text, YELLOW),
+                    });
+                }
+                actions
+            }
             Event::ShuttingDown => {
                 let mut actions =
                     vec![Action::Alert(alert("Hybridge is stopping.".into(), YELLOW))];
@@ -984,6 +999,7 @@ impl Core {
             | Command::MotdSet
             | Command::MotdClear
             | Command::Slow
+            | Command::Logout
             | Command::Unlink => vec![],
             // From the game, !link redeems a code for the account of whoever wrote it.
             Command::Link => match (requester, caller) {
@@ -1386,6 +1402,11 @@ impl Core {
         if !quiet {
             actions.push(Action::Alert(if up {
                 alert(format!("Connected to {name}."), GREEN)
+            } else if planned && self.logout_reply.is_some() {
+                alert(
+                    "Logging out of Hypixel, as requested with /logout.".into(),
+                    YELLOW,
+                )
             } else if planned {
                 alert(
                     "Reconnecting to Hypixel, as requested with /reconnect.".into(),

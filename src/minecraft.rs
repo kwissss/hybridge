@@ -38,6 +38,8 @@ struct Session {
     // until the next is due, so the gap is kept here too.
     last_command: Option<Instant>,
     held: Option<String>,
+    // A handle for /logout, which stops the client from outside its handler.
+    client: Option<Client>,
 }
 
 // azalea needs a Default state, so the channels are optional although run always sets them.
@@ -57,33 +59,66 @@ fn backoff(failures: u32) -> Duration {
 pub async fn run(
     events: mpsc::UnboundedSender<Event>,
     to_minecraft: mpsc::UnboundedReceiver<ToMinecraft>,
+    mut logout: mpsc::UnboundedReceiver<()>,
     store: Store,
 ) {
-    let mut failures = 0;
-    let account = loop {
-        match login(&events, &store).await {
-            Ok(account) => break account,
-            Err(problem) => {
-                error!(error = problem, "the login failed");
-                let _ = events.send(Event::Problem(problem));
-                tokio::time::sleep(backoff(failures)).await;
-                failures += 1;
+    tokio::spawn(refresh_token_cache(events.clone(), store.clone()));
+    let to_minecraft = Arc::new(Mutex::new(to_minecraft));
+    loop {
+        let mut failures = 0;
+        let account = loop {
+            match login(&events, &store).await {
+                Ok(account) => break account,
+                Err(problem) => {
+                    error!(error = problem, "the login failed");
+                    let _ = events.send(Event::Problem(problem));
+                    tokio::time::sleep(backoff(failures)).await;
+                    failures += 1;
+                }
             }
+        };
+        info!(username = account.username(), "logged in to Minecraft");
+        let _ = events.send(Event::BridgeAccount(account.username().to_string()));
+        let session: Arc<Mutex<Session>> = Arc::default();
+        let client = ClientBuilder::new()
+            .set_handler(handle)
+            .reconnect_after(FIRST_DELAY)
+            .set_state(State {
+                events: Some(events.clone()),
+                to_minecraft: Some(to_minecraft.clone()),
+                session: session.clone(),
+            })
+            .start(account, SERVER);
+        tokio::pin!(client);
+        tokio::select! {
+            _ = &mut client => {
+                error!("the Minecraft client stopped, logging in again");
+                continue;
+            }
+            Some(()) = logout.recv() => info!("logging out of Minecraft for /logout"),
         }
-    };
-    info!(username = account.username(), "logged in to Minecraft");
-    let _ = events.send(Event::BridgeAccount(account.username().to_string()));
-    tokio::spawn(refresh_token_cache(events.clone(), store));
-    ClientBuilder::new()
-        .set_handler(handle)
-        .reconnect_after(FIRST_DELAY)
-        .set_state(State {
-            events: Some(events),
-            to_minecraft: Some(Arc::new(Mutex::new(to_minecraft))),
-            session: Arc::default(),
-        })
-        .start(account, SERVER)
-        .await;
+        // azalea stops the client between reconnects too, also for a banned account.
+        let running = session
+            .lock()
+            .expect("no handler panics while it holds the lock")
+            .client
+            .take();
+        match running {
+            Some(running) => {
+                running.exit();
+                if tokio::time::timeout(Duration::from_secs(10), client)
+                    .await
+                    .is_err()
+                {
+                    warn!("the Minecraft client did not stop within 10 seconds");
+                }
+            }
+            None => warn!("no Minecraft client to stop"),
+        }
+        store.clear_microsoft_token();
+        info!("logged out of Minecraft, starting a new login");
+        let _ = events.send(Event::Disconnected(Side::Minecraft));
+    }
 }
 
 async fn login(events: &mpsc::UnboundedSender<Event>, store: &Store) -> Result<Account, String> {
@@ -130,6 +165,9 @@ async fn handle(client: Client, event: GameEvent, state: State) {
         .session
         .lock()
         .expect("no handler panics while it holds the lock");
+    if session.client.is_none() {
+        session.client = Some(client.clone());
+    }
     let event = match event {
         GameEvent::Tick => {
             if session.failures > 0

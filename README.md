@@ -23,6 +23,7 @@ Commands work as slash commands on Discord, and with the prefix in the game and 
 | `status` | shows the connections and the uptime |
 | `/settings` | shows the configuration, for operators only |
 | `/reconnect` | starts a new Minecraft session, for operators only |
+| `/logout` | logs the bridge account out and starts a new Microsoft login, for operators only |
 | `/mute <player> <duration>`, `/unmute <player>` | mutes or unmutes a guild member, or the whole guild chat with `everyone`, for officers |
 | `/invite`, `/kick`, `/promote`, `/demote` | runs the guild command for a player, for officers |
 | `/setrank <player> <rank>` | gives a guild member a guild rank, for officers |
@@ -61,7 +62,7 @@ Hypixel enforces its own rank limits on moderation commands. Hybridge keeps no c
 
 To log in, Hybridge shows a Microsoft code and a web address in the container log. If an admin channel is set, Hybridge also shows them there. Open the address and enter the code.
 
-Hybridge keeps the Microsoft token in its database, `hybridge.db` in the `/config` volume. To log in with another account, or after a failed login, stop Hybridge, delete the database, and start Hybridge again. The database also holds the links and mutes, so deleting it removes them too.
+Hybridge keeps the Microsoft token in its database, `hybridge.db` in the `/config` volume. To log in with another account, run `/logout`.
 
 Keep the bridge account's game language on English, and its guild join and leave notifications on (`/guild notifications`), because Hybridge reads the English chat lines. If guild chat is turned off for the bridge account, Hybridge turns it on again.
 

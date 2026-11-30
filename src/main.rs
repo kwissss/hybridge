@@ -82,6 +82,7 @@ async fn main() -> ExitCode {
     let readiness = Arc::new(AtomicBool::new(false));
     let (events, events_rx) = mpsc::unbounded_channel();
     let (to_minecraft, to_minecraft_rx) = mpsc::unbounded_channel();
+    let (logout, logout_rx) = mpsc::unbounded_channel();
     let token = config.discord.token.value.expose().to_string();
     let poster = Poster::new(token.clone());
     let (role_jobs, role_worker) =
@@ -123,7 +124,7 @@ async fn main() -> ExitCode {
             .enable_all()
             .build()
             .expect("building the Minecraft runtime")
-            .block_on(minecraft::run(events, to_minecraft_rx, store));
+            .block_on(minecraft::run(events, to_minecraft_rx, logout_rx, store));
     });
     // NaN means unknown until Hypixel shows how the bridge account stands.
     let account_muted = AccountGauge::default();
@@ -155,6 +156,7 @@ async fn main() -> ExitCode {
         admin_channel: config.discord.admin_channel.value,
         role_jobs,
         store_jobs,
+        logout,
         account_muted,
         account_in_guild,
     };
@@ -213,6 +215,7 @@ struct Effects {
     admin_channel: Option<NonZeroU64>,
     role_jobs: mpsc::UnboundedSender<RoleJob>,
     store_jobs: mpsc::UnboundedSender<StoreJob>,
+    logout: mpsc::UnboundedSender<()>,
     account_muted: AccountGauge,
     account_in_guild: AccountGauge,
 }
@@ -235,6 +238,9 @@ impl Effects {
             }
             Action::SendInGame(text) => {
                 let _ = self.to_minecraft.send(ToMinecraft::Send(text));
+            }
+            Action::Logout => {
+                let _ = self.logout.send(());
             }
             Action::ReconnectMinecraft => {
                 let _ = self.to_minecraft.send(ToMinecraft::Reconnect);

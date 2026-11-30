@@ -10,6 +10,7 @@ pub enum Command {
     Status,
     Settings,
     Reconnect,
+    Logout,
     Mute,
     Unmute,
     Invite,
@@ -174,6 +175,18 @@ pub const RECONNECT: Definition = Definition {
     cooldown: Duration::from_secs(10),
     arguments: &[],
     kind: Kind::Member,
+};
+
+// Like a moderation command, a logout asks for a typed name first and leaves an audit entry.
+pub const LOGOUT: Definition = Definition {
+    name: "logout",
+    title: "Log out",
+    description: "Log the bridge account out and start a new Microsoft login",
+    command: Command::Logout,
+    level: Level::Operator,
+    cooldown: Duration::ZERO,
+    arguments: &[],
+    kind: Kind::GuildCommand,
 };
 
 const fn moderation(
@@ -477,12 +490,13 @@ pub const UNLINK: Definition = Definition {
     kind: Kind::Member,
 };
 
-pub const DEFINITIONS: [Definition; 29] = [
+pub const DEFINITIONS: [Definition; 30] = [
     LEVEL,
     ONLINE,
     STATUS,
     SETTINGS,
     RECONNECT,
+    LOGOUT,
     MUTE,
     UNMUTE,
     INVITE,

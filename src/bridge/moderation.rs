@@ -59,7 +59,8 @@ impl Core {
                 Action::Audit(audit_embed(definition.title, officer, &command, text, RED)),
             ]
         };
-        if !self.minecraft_up {
+        // A new login is the way out of a broken session, so it works without Hypixel.
+        if !self.minecraft_up && definition.command != Command::Logout {
             return refuse("The bridge is not connected to Hypixel.");
         }
         let mut player = arguments.first().cloned().unwrap_or_default();
@@ -93,6 +94,18 @@ impl Core {
             }
             Command::MotdClear => "g motd clear".into(),
             Command::Slow => "g slow".into(),
+            // A login in progress already waits for its link, so there is nothing to log out.
+            Command::Logout => match &self.bridge_account {
+                Some(account) => {
+                    player = account.clone();
+                    String::new()
+                }
+                None => {
+                    return refuse(
+                        "No bridge account is logged in. The login link is in the admin channel.",
+                    );
+                }
+            },
             // The player and the duration go into a guild command, so a space would add arguments.
             _ if !commands::valid_player_name(&player) => {
                 return refuse("That is not a valid player name.");
@@ -136,9 +149,14 @@ impl Core {
         }
         if matches!(
             definition.command,
-            Command::Kick | Command::Leave | Command::MotdClear
+            Command::Kick | Command::Leave | Command::MotdClear | Command::Logout
         ) {
             let question = match definition.command {
+                Command::Logout => format!(
+                    "Log out **{}**? Nothing is relayed until someone logs in again with the \
+                     link that follows.",
+                    request.player
+                ),
                 Command::Kick => format!("Kick {}? Reason: {second_argument}", request.player),
                 Command::MotdClear => "Clear the MOTD? All its lines go away.".into(),
                 _ => confirmations::leave_question(&request.player),

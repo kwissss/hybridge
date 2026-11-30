@@ -177,6 +177,13 @@ impl Store {
         });
     }
 
+    pub fn clear_microsoft_token(&self) {
+        self.write("the Microsoft token", |transaction| {
+            transaction.execute("DELETE FROM microsoft_token", [])?;
+            Ok(())
+        });
+    }
+
     #[cfg_attr(
         not(test),
         expect(dead_code, reason = "the /config panel reads and writes settings")
