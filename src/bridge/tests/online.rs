@@ -228,8 +228,10 @@ fn a_line_that_the_filter_guard_lengthens_still_fits() {
         &big_list(&names, "Member"),
         now + Duration::from_secs(1),
     ));
-    let sent = sends_over_time(&mut core, actions, now + Duration::from_secs(1));
-    let online = sent
+    for second in 1..=5 {
+        actions.extend(core.handle(Event::Tick, now + Duration::from_secs(second)));
+    }
+    let online = actions
         .iter()
         .find_map(|action| match action {
             Action::SendInGame(text) if text.starts_with("gc Online") => Some(text.clone()),
@@ -238,4 +240,16 @@ fn a_line_that_the_filter_guard_lengthens_still_fits() {
         .expect("the answer goes to the game");
     assert!(online.contains("123,456,789,0"), "{online}");
     assert!(online.len() <= 256, "{} bytes: {online}", online.len());
+    // The bridge channel shows the answer as the game got it.
+    let shown = actions
+        .iter()
+        .find_map(|action| match action {
+            Action::PostEmbeds { embeds, .. } => embeds
+                .iter()
+                .find(|embed| embed.description.starts_with("Online"))
+                .map(|embed| embed.description.clone()),
+            _ => None,
+        })
+        .expect("the answer reaches the bridge channel");
+    assert_eq!(shown, online["gc ".len()..]);
 }

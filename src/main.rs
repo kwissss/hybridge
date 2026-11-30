@@ -80,7 +80,8 @@ async fn main() -> ExitCode {
     let (to_minecraft, to_minecraft_rx) = mpsc::unbounded_channel();
     let token = config.discord.token.value.expose().to_string();
     let poster = Poster::new(token.clone());
-    let role_jobs = role_sync::spawn(token.clone(), config.discord.guild_channel.value);
+    let (role_jobs, role_worker) =
+        role_sync::spawn(token.clone(), config.discord.guild_channel.value);
     let api_key = config
         .hypixel
         .api_key
@@ -173,6 +174,9 @@ async fn main() -> ExitCode {
             let _ = shutdown.send(Event::ShuttingDown);
             // The offline notice must not hold up the stop for long.
             let _ = tokio::time::timeout(Duration::from_secs(5), core_task).await;
+            // A role removal after /unlink is saved nowhere else, so the queue empties first.
+            // Docker and Kubernetes wait 30 seconds before they kill the process.
+            let _ = tokio::time::timeout(Duration::from_secs(10), role_worker).await;
             Ok(())
         }
     };

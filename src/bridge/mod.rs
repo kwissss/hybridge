@@ -1135,9 +1135,11 @@ impl Core {
     // A reply can repeat a member's words, so it passes the blocked words too.
     fn reply_in_game(&mut self, chat: Chat, text: String, now: Instant) -> Vec<Action> {
         let (text, _) = in_game::censor(&text, &self.settings.blocked_words);
-        let text = in_game::hypixel_safe(&text);
+        let line = in_game::fit_line(chat.chat_prefix(), &in_game::hypixel_safe(&text));
+        // The bridge channel shows the answer as the game got it.
+        let text = line[chat.chat_prefix().len() + 1..].to_string();
         self.send_queue.push_back(Outgoing {
-            text: in_game::fit_line(chat.chat_prefix(), &text),
+            text: line,
             origin: None,
             last_part: true,
         });
