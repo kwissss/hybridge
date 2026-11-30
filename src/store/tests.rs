@@ -1,0 +1,155 @@
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
+
+use super::*;
+
+// Each test gets its own folder, so the tests can run at the same time.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new(name: &str) -> Self {
+        let path =
+            std::env::temp_dir().join(format!("hybridge-store-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).unwrap();
+        Folder(path)
+    }
+
+    fn database(&self) -> PathBuf {
+        self.0.join("hybridge.db")
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn link(discord: u64, minecraft: &str) -> Link {
+    Link {
+        discord: NonZeroU64::new(discord).unwrap(),
+        minecraft: minecraft.into(),
+    }
+}
+
+fn member(id: u64) -> NonZeroU64 {
+    NonZeroU64::new(id).unwrap()
+}
+
+#[test]
+fn links_survive_a_restart() {
+    let folder = Folder::new("links");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.links(), []);
+    // A Discord ID above the range of a JavaScript number keeps every digit.
+    store.save_links(&[link(1_234_567_890_123_456_789, "Steve"), link(7, "Alex")]);
+    store.save_links(&[link(1_234_567_890_123_456_789, "Steve")]);
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.links(), [link(1_234_567_890_123_456_789, "Steve")]);
+}
+
+#[test]
+fn mutes_keep_their_end_across_a_restart() {
+    let folder = Folder::new("mutes");
+    let start = UNIX_EPOCH + Duration::from_secs(1_000_000);
+    let store = Store::open(&folder.database()).unwrap();
+    store.save_mutes(
+        &[
+            ("Steve".into(), Duration::from_secs(3600)),
+            ("Alex".into(), Duration::from_secs(60)),
+        ],
+        start,
+    );
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    let later = start + Duration::from_secs(600);
+    assert_eq!(
+        store.mutes(later),
+        [("Steve".to_string(), Duration::from_secs(3000))]
+    );
+}
+
+#[test]
+fn the_microsoft_token_is_replaced_and_kept() {
+    let folder = Folder::new("token");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token(), None);
+    store.save_microsoft_token("first");
+    store.save_microsoft_token("second");
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().as_deref(), Some("second"));
+}
+
+#[test]
+fn a_setting_change_keeps_the_value_and_a_history_row() {
+    let folder = Folder::new("settings");
+    let store = Store::open(&folder.database()).unwrap();
+    let at = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    let set = Change {
+        at,
+        member: member(42),
+        setting: "discord.officer_channel".into(),
+        old: None,
+        new: Some("55".into()),
+    };
+    let reset = Change {
+        at: at + Duration::from_secs(60),
+        old: Some("55".into()),
+        new: None,
+        ..set.clone()
+    };
+    let prefix = Change {
+        setting: "commands.prefix".into(),
+        new: Some("?".into()),
+        ..set.clone()
+    };
+    store.change_setting(&set);
+    store.change_setting(&prefix);
+    assert_eq!(
+        store.settings(),
+        [
+            ("commands.prefix".to_string(), "?".to_string()),
+            ("discord.officer_channel".to_string(), "55".to_string()),
+        ]
+    );
+    store.change_setting(&reset);
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(
+        store.settings(),
+        [("commands.prefix".to_string(), "?".to_string())]
+    );
+    assert_eq!(store.history(2), [reset, prefix]);
+}
+
+#[test]
+fn a_database_from_a_newer_version_stops_the_start() {
+    let folder = Folder::new("newer");
+    drop(Store::open(&folder.database()).unwrap());
+    let connection = Connection::open(folder.database()).unwrap();
+    connection.pragma_update(None, "user_version", 2).unwrap();
+    drop(connection);
+    let Err(err) = Store::open(&folder.database()) else {
+        panic!("a newer database opened");
+    };
+    assert_eq!(
+        err.to_string(),
+        "/config/hybridge.db has schema version 2, but this Hybridge knows only up to 1. A \
+         newer Hybridge wrote it, so start that version again."
+    );
+}
+
+#[test]
+fn only_the_bridge_user_can_read_the_database() {
+    let folder = Folder::new("mode");
+    let store = Store::open(&folder.database()).unwrap();
+    store.save_microsoft_token("secret");
+    let mode = std::fs::metadata(folder.database())
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o600);
+}

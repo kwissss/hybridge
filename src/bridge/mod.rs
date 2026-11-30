@@ -326,6 +326,9 @@ const ONLINE: &str = "The bridge is online.";
 const OFFLINE: &str = "The bridge is offline.";
 const RECONNECTING: &str = "The bridge is reconnecting.";
 const RECONNECT_GRACE: Duration = Duration::from_secs(60);
+// Discord closes gateway sessions now and then and the session resumes within a second, so
+// only a longer outage reaches the operators.
+const DISCORD_ALERT_DELAY: Duration = Duration::from_secs(30);
 
 const WAITING: &str = "⏳";
 const REJECTED: &str = "❌";
@@ -342,7 +345,7 @@ struct Outgoing {
 }
 
 pub struct Settings {
-    pub guild_channel: NonZeroU64,
+    pub guild_channel: Option<NonZeroU64>,
     pub officer_channel: Option<NonZeroU64>,
     pub activity_channel: Option<NonZeroU64>,
     pub admin_channel: Option<NonZeroU64>,
@@ -389,6 +392,10 @@ pub struct Core {
     reconnecting: bool,
     // A planned reconnect that takes longer than this becomes an outage for members.
     reconnect_deadline: Option<Instant>,
+    discord_down_since: Option<Instant>,
+    discord_down_alerted: bool,
+    // The last notice that members saw in the guild bridge channel said the bridge is online.
+    announced_online: bool,
     online_line_in_flight: bool,
     next_speak_check: Option<Instant>,
     lookups: Lookups,
@@ -422,6 +429,9 @@ impl Core {
             started: None,
             reconnecting: false,
             reconnect_deadline: None,
+            discord_down_since: None,
+            discord_down_alerted: false,
+            announced_online: false,
             online_line_in_flight: false,
             next_speak_check: None,
             lookups: Lookups::default(),
@@ -444,6 +454,17 @@ impl Core {
             && self.discord_up
         {
             actions.extend(self.notice(OFFLINE, RED));
+        }
+        if !self.discord_down_alerted
+            && self
+                .discord_down_since
+                .is_some_and(|since| now.duration_since(since) >= DISCORD_ALERT_DELAY)
+        {
+            self.discord_down_alerted = true;
+            actions.push(Action::Alert(alert(
+                "Disconnected from Discord.".into(),
+                RED,
+            )));
         }
         if let Some(request) = self
             .online_request
@@ -1210,7 +1231,7 @@ impl Core {
 
     fn bridge_channel(&self, chat: Chat) -> Option<NonZeroU64> {
         match chat {
-            Chat::Guild => Some(self.settings.guild_channel),
+            Chat::Guild => self.settings.guild_channel,
             Chat::Officer => self.settings.officer_channel,
         }
     }
@@ -1290,7 +1311,11 @@ impl Core {
     }
 
     fn notice(&mut self, text: &str, color: u32) -> Vec<Action> {
-        self.post_now(self.settings.guild_channel, notice(text, color))
+        self.announced_online = text == ONLINE;
+        match self.settings.guild_channel {
+            Some(channel) => self.post_now(channel, notice(text, color)),
+            None => vec![],
+        }
     }
 
     // Lines that wait for their post go out first, so the new post keeps its place.
@@ -1346,23 +1371,39 @@ impl Core {
         if side == Side::Minecraft {
             self.reconnect_deadline = planned.then(|| now + RECONNECT_GRACE);
         }
-        let mut actions = vec![Action::Alert(if up {
-            alert(format!("Connected to {name}."), GREEN)
-        } else if planned {
-            alert(
-                "Reconnecting to Hypixel, as requested with /reconnect.".into(),
-                YELLOW,
-            )
-        } else {
-            alert(format!("Disconnected from {name}."), RED)
-        })];
+        let quiet = match (side, up) {
+            (Side::Discord, false) => {
+                self.discord_down_since = Some(now);
+                true
+            }
+            (Side::Discord, true) => {
+                self.discord_down_since.take().is_some()
+                    && !std::mem::take(&mut self.discord_down_alerted)
+            }
+            (Side::Minecraft, _) => false,
+        };
+        let mut actions = Vec::new();
+        if !quiet {
+            actions.push(Action::Alert(if up {
+                alert(format!("Connected to {name}."), GREEN)
+            } else if planned {
+                alert(
+                    "Reconnecting to Hypixel, as requested with /reconnect.".into(),
+                    YELLOW,
+                )
+            } else {
+                alert(format!("Disconnected from {name}."), RED)
+            }));
+        }
         let ready = self.minecraft_up && self.discord_up;
         if ready == was_ready {
             return actions;
         }
         actions.push(Action::SetReadiness(ready));
-        // Without Discord, the notice cannot reach the bridge channel.
-        if self.discord_up {
+        // Without Discord, the notice cannot reach the bridge channel. Members never saw a quick
+        // Discord resume, so it gets no notice when their last notice said online.
+        let unseen = side == Side::Discord && quiet && self.announced_online;
+        if self.discord_up && !unseen {
             actions.extend(if ready {
                 self.notice(ONLINE, GREEN)
             } else if planned {

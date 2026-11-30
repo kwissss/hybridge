@@ -28,7 +28,7 @@ start)
 	# The published port and live:metrics expect the default metrics port.
 	docker run --detach --name "$name" --env-file .env "${log_level[@]}" \
 		--env HYBRIDGE__METRICS__PORT=9090 --read-only --cap-drop ALL \
-		--volume hybridge-data:/data \
+		--volume hybridge-config:/config \
 		--publish 127.0.0.1:8080:8080 --publish 127.0.0.1:9090:9090 \
 		"$image" >/dev/null
 	for _ in $(seq 60); do

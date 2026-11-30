@@ -1,6 +1,6 @@
 FROM rust:1.100.0-alpine@sha256:8d0e82abfdf9a38071e07cabc5afba4ddbe077631a80e4e742a760c38beadc33 AS build
 WORKDIR /src
-RUN mkdir -p /dirs/config /dirs/data
+RUN mkdir -p /dirs/config
 # The dependencies build in their own layer, which stays cached until Cargo.lock changes.
 COPY rust-toolchain.toml Cargo.toml Cargo.lock ./
 RUN mkdir src && echo 'fn main() {}' > src/main.rs && cargo build --release --locked

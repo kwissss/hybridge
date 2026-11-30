@@ -79,7 +79,6 @@ impl<T: Show> Show for Vec<T> {
 pub(super) trait Value: Sized {
     const EXPECTED: &'static str;
     fn parse(text: &str) -> Option<Self>;
-    fn from_toml(value: &toml::Value) -> Option<Self>;
 }
 
 impl Value for Vec<NonZeroU64> {
@@ -91,22 +90,12 @@ impl Value for Vec<NonZeroU64> {
             .map(|id| id.parse().ok())
             .collect()
     }
-    fn from_toml(value: &toml::Value) -> Option<Self> {
-        value
-            .as_array()?
-            .iter()
-            .map(NonZeroU64::from_toml)
-            .collect()
-    }
 }
 
 impl Value for String {
     const EXPECTED: &'static str = "a string that is not empty";
     fn parse(text: &str) -> Option<Self> {
         (!text.is_empty()).then(|| text.to_string())
-    }
-    fn from_toml(value: &toml::Value) -> Option<Self> {
-        Self::parse(value.as_str()?)
     }
 }
 
@@ -115,18 +104,12 @@ impl Value for Secret {
     fn parse(text: &str) -> Option<Self> {
         String::parse(text).map(Secret)
     }
-    fn from_toml(value: &toml::Value) -> Option<Self> {
-        Self::parse(value.as_str()?)
-    }
 }
 
 impl Value for bool {
     const EXPECTED: &'static str = "true or false";
     fn parse(text: &str) -> Option<Self> {
         text.parse().ok()
-    }
-    fn from_toml(value: &toml::Value) -> Option<Self> {
-        value.as_bool()
     }
 }
 
@@ -135,20 +118,12 @@ impl Value for u16 {
     fn parse(text: &str) -> Option<Self> {
         text.parse().ok().filter(|&port| port != 0)
     }
-    fn from_toml(value: &toml::Value) -> Option<Self> {
-        u16::try_from(value.as_integer()?)
-            .ok()
-            .filter(|&port| port != 0)
-    }
 }
 
 impl Value for NonZeroU64 {
     const EXPECTED: &'static str = "a Discord channel ID";
     fn parse(text: &str) -> Option<Self> {
         text.parse().ok()
-    }
-    fn from_toml(value: &toml::Value) -> Option<Self> {
-        NonZeroU64::new(u64::try_from(value.as_integer()?).ok()?)
     }
 }
 
@@ -160,9 +135,6 @@ impl Value for LinkEncoder {
             "none" => Some(LinkEncoder::Placeholder),
             _ => None,
         }
-    }
-    fn from_toml(value: &toml::Value) -> Option<Self> {
-        Self::parse(value.as_str()?)
     }
 }
 
@@ -176,13 +148,6 @@ impl Value for Vec<String> {
                 .map(String::from)
                 .collect(),
         )
-    }
-    fn from_toml(value: &toml::Value) -> Option<Self> {
-        value
-            .as_array()?
-            .iter()
-            .map(|word| word.as_str().map(String::from))
-            .collect()
     }
 }
 
@@ -213,17 +178,6 @@ impl Value for RankRoles {
             .map(|pair| {
                 let (rank, role) = pair.split_once('=')?;
                 Some((rank.trim().to_string(), role.trim().parse().ok()?))
-            })
-            .collect::<Option<Vec<_>>>()
-            .map(RankRoles)
-    }
-    fn from_toml(value: &toml::Value) -> Option<Self> {
-        value
-            .as_table()?
-            .iter()
-            .map(|(rank, role)| {
-                let role = u64::try_from(role.as_integer()?).ok()?;
-                Some((rank.clone(), NonZeroU64::new(role)?))
             })
             .collect::<Option<Vec<_>>>()
             .map(RankRoles)

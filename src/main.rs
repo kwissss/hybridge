@@ -2,18 +2,17 @@ mod api;
 mod bridge;
 mod config;
 mod discord;
-mod link_store;
 mod minecraft;
 mod role_sync;
 mod slash_commands;
+mod store;
 
-use std::fs::OpenOptions;
-use std::io::{self, Write};
 use std::num::NonZeroU64;
+use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use axum::Router;
 use axum::http::{StatusCode, header};
@@ -31,18 +30,15 @@ use tracing_subscriber::EnvFilter;
 
 use crate::api::Api;
 use crate::bridge::{AccountState, Action, Core, Event, RoleSync, Settings};
-use crate::config::{CONFIG_FILE, Config, HEALTH_PORT, default_file};
+use crate::config::{Config, HEALTH_PORT};
 use crate::discord::Poster;
 use crate::minecraft::ToMinecraft;
 use crate::role_sync::RoleJob;
+use crate::store::{Store, StoreJob};
 
 #[tokio::main]
 async fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args == ["config", "init"] {
-        print!("{}", default_file());
-        return ExitCode::SUCCESS;
-    }
     tracing_subscriber::fmt()
         .json()
         .with_env_filter(
@@ -50,27 +46,35 @@ async fn main() -> ExitCode {
         )
         .init();
     if !args.is_empty() {
-        error!(?args, "unknown command, the only command is `config init`");
+        error!(
+            ?args,
+            "Hybridge takes no arguments, only environment variables"
+        );
         return ExitCode::from(2);
     }
 
-    let mut errors = Vec::new();
-    let config_file = read_or_create_config_file().unwrap_or_else(|err| {
-        errors.push(err);
-        None
-    });
-    let resolved = config::resolve(std::env::vars_os(), config_file.as_deref(), |path| {
-        std::fs::read_to_string(path)
-    });
+    let resolved = config::resolve(std::env::vars_os(), |path| std::fs::read_to_string(path));
     let config = match resolved {
-        Ok(config) if errors.is_empty() => config,
-        resolved => {
-            errors.extend(resolved.err().into_iter().flatten().map(|e| e.to_string()));
+        Ok(config) => config,
+        Err(errors) => {
+            let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
             error!(errors = errors.join("; "), "invalid configuration");
             return ExitCode::FAILURE;
         }
     };
     log_config(&config);
+    let store = match Store::open(Path::new(store::DATABASE)) {
+        Ok(store) => store,
+        Err(err) => {
+            error!(error = %err, "cannot open the database");
+            return ExitCode::FAILURE;
+        }
+    };
+    if config.discord.guild_channel.value.is_none() {
+        warn!(
+            "no guild bridge channel is set, so nothing is relayed. Run /config in Discord to finish the setup"
+        );
+    }
     rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
         .expect("no other crypto provider is installed");
@@ -100,8 +104,8 @@ async fn main() -> ExitCode {
         operator_roles: config.discord.operator_roles.value.clone(),
         settings_rows: config.rows(),
         lookups: api_key.is_some(),
-        links: link_store::load(),
-        mutes: link_store::load_mutes(),
+        links: store.links(),
+        mutes: store.mutes(SystemTime::now()),
         roles: RoleSync {
             linked: config.discord.linked_role.value,
             member: config.discord.member_role.value,
@@ -109,6 +113,7 @@ async fn main() -> ExitCode {
             nicknames: config.discord.sync_nicknames.value,
         },
     });
+    let (store_jobs, store_worker) = store::spawn(store.clone());
     let shutdown = events.clone();
     let fetched = events.clone();
     tokio::spawn(discord::run_gateway(token, events.clone()));
@@ -118,7 +123,7 @@ async fn main() -> ExitCode {
             .enable_all()
             .build()
             .expect("building the Minecraft runtime")
-            .block_on(minecraft::run(events, to_minecraft_rx));
+            .block_on(minecraft::run(events, to_minecraft_rx, store));
     });
     // NaN means unknown until Hypixel shows how the bridge account stands.
     let account_muted = AccountGauge::default();
@@ -149,6 +154,7 @@ async fn main() -> ExitCode {
         readiness: readiness.clone(),
         admin_channel: config.discord.admin_channel.value,
         role_jobs,
+        store_jobs,
         account_muted,
         account_in_guild,
     };
@@ -177,6 +183,7 @@ async fn main() -> ExitCode {
             // A role removal after /unlink is saved nowhere else, so the queue empties first.
             // Docker and Kubernetes wait 30 seconds before they kill the process.
             let _ = tokio::time::timeout(Duration::from_secs(10), role_worker).await;
+            let _ = tokio::time::timeout(Duration::from_secs(5), store_worker).await;
             Ok(())
         }
     };
@@ -186,37 +193,6 @@ async fn main() -> ExitCode {
             error!(error = %err, "server failed");
             ExitCode::FAILURE
         }
-    }
-}
-
-fn read_or_create_config_file() -> Result<Option<String>, String> {
-    match std::fs::read_to_string(CONFIG_FILE) {
-        Ok(text) => Ok(Some(text)),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => {
-            write_default_file();
-            Ok(None)
-        }
-        Err(err) => Err(format!("cannot read {CONFIG_FILE}: {err}")),
-    }
-}
-
-fn write_default_file() {
-    // create_new fails on an existing file, so an operator's file is never changed.
-    let written = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(CONFIG_FILE)
-        .and_then(|mut file| file.write_all(default_file().as_bytes()));
-    match written {
-        Ok(()) => info!(
-            path = CONFIG_FILE,
-            "wrote a commented default configuration file"
-        ),
-        Err(err) => info!(
-            path = CONFIG_FILE,
-            reason = %err,
-            "no configuration file and none can be written, using environment variables only"
-        ),
     }
 }
 
@@ -236,6 +212,7 @@ struct Effects {
     readiness: Arc<AtomicBool>,
     admin_channel: Option<NonZeroU64>,
     role_jobs: mpsc::UnboundedSender<RoleJob>,
+    store_jobs: mpsc::UnboundedSender<StoreJob>,
     account_muted: AccountGauge,
     account_in_guild: AccountGauge,
 }
@@ -291,8 +268,12 @@ impl Effects {
                 buttons,
             } => self.poster.post(channel, &[embed], &buttons, None).await,
             Action::FollowUp { token, embed } => self.poster.follow_up(&token, embed).await,
-            Action::SaveLinks(links) => link_store::save(&links),
-            Action::SaveMutes(mutes) => link_store::save_mutes(&mutes),
+            Action::SaveLinks(links) => {
+                let _ = self.store_jobs.send(StoreJob::Links(links));
+            }
+            Action::SaveMutes(mutes) => {
+                let _ = self.store_jobs.send(StoreJob::Mutes(mutes));
+            }
             Action::SyncRoles {
                 member,
                 add,

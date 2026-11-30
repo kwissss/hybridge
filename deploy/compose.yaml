@@ -8,12 +8,10 @@ services:
     security_opt: [no-new-privileges:true]
     environment:
       HYBRIDGE__DISCORD__TOKEN_FILE: /run/secrets/discord-token
-      HYBRIDGE__DISCORD__GUILD_CHANNEL: "123456789012345678"
     secrets:
       - discord-token
     volumes:
       - config:/config
-      - data:/data
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:9090:9090"
@@ -24,4 +22,3 @@ secrets:
 
 volumes:
   config:
-  data:

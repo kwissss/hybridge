@@ -11,81 +11,7 @@ pub use values::{RankRoles, Secret};
 use values::{Show, Value};
 
 pub const HEALTH_PORT: u16 = 8080;
-pub const CONFIG_FILE: &str = "/config/config.toml";
 const DEFAULT_METRICS_PORT: u16 = 9090;
-
-pub fn default_file() -> String {
-    format!(
-        r##"# Hybridge configuration
-#
-# Each key maps to an environment variable, and the variable wins over
-# this file. For example, port in [metrics] is HYBRIDGE__METRICS__PORT.
-# A secret can also come from a file that a variable names, for example
-# HYBRIDGE__DISCORD__TOKEN_FILE=/run/secrets/discord-token.
-#
-# To set a value, remove the "#" in front of its key.
-
-[discord]
-# The Discord bot token. Required.
-# token = ""
-# The ID of the Discord channel for guild chat. Required.
-# guild_channel = 0
-# The ID of the Discord channel for officer chat. Without it, officer
-# chat is not relayed.
-# officer_channel = 0
-# The ID of the Discord channel for alerts to operators, such as a muted
-# bridge account. Without it, alerts go to the log only.
-# admin_channel = 0
-# The IDs of the Discord roles for officers and for operators. A member
-# with several roles gets the highest level. Discord's Administrator
-# permission grants nothing in the bridge.
-# officer_roles = []
-# operator_roles = []
-# Role sync for members who linked their Minecraft account. Each one is
-# off without its key. The bot needs Manage Roles, with its own role above
-# these roles, and Manage Nicknames for the nickname sync.
-# The ID of a role for every linked member.
-# linked_role = 0
-# The ID of a role while the linked player is in the guild.
-# member_role = 0
-# A Discord role ID for each guild rank, by the rank's name.
-# rank_roles = {{ Officer = 0, Member = 0 }}
-# Set each linked member's nickname to their Minecraft name.
-# sync_nicknames = false
-
-[relay]
-# How links from Discord appear in the game: "pridge" for tokens that the
-# Pridge mod turns into clickable links, or "none" for [link] and [image].
-# link_encoder = "pridge"
-# Words and phrases that the game never sees. In Discord messages and
-# names, each one becomes [censored]. The match ignores case and finds
-# whole words only.
-# blocked_words = []
-
-[guild_activity]
-# Post guild activity, such as joins, kicks, and promotions, on Discord.
-# enabled = true
-# The ID of a Discord channel for guild activity. Without it, they go to
-# the guild bridge channel.
-# channel = 0
-
-[hypixel]
-# Your Hypixel API key, from the Hypixel Developer Dashboard. Without it,
-# lookups such as /level reply that they are not configured.
-# api_key = ""
-
-[commands]
-# The prefix for commands in the game, such as !online.
-# prefix = "!"
-
-[metrics]
-# Serve Prometheus metrics on their own port.
-# enabled = true
-# The metrics port. The health endpoints use port {HEALTH_PORT}.
-# port = {DEFAULT_METRICS_PORT}
-"##
-    )
-}
 
 #[derive(Debug)]
 pub struct Config {
@@ -126,12 +52,16 @@ impl Config {
 
     // Guild activity goes to the guild bridge channel unless it has its own channel.
     pub fn guild_activity_channel(&self) -> Option<NonZeroU64> {
-        self.guild_activity.enabled.value.then(|| {
-            self.guild_activity
-                .channel
-                .value
-                .unwrap_or(self.discord.guild_channel.value)
-        })
+        self.guild_activity
+            .enabled
+            .value
+            .then(|| {
+                self.guild_activity
+                    .channel
+                    .value
+                    .or(self.discord.guild_channel.value)
+            })
+            .flatten()
     }
 }
 
@@ -154,7 +84,7 @@ pub struct Commands {
 #[derive(Debug)]
 pub struct Discord {
     pub token: Setting<Secret>,
-    pub guild_channel: Setting<NonZeroU64>,
+    pub guild_channel: Setting<Option<NonZeroU64>>,
     pub officer_channel: Setting<Option<NonZeroU64>>,
     pub admin_channel: Setting<Option<NonZeroU64>>,
     pub officer_roles: Setting<Vec<NonZeroU64>>,
@@ -188,7 +118,6 @@ pub enum Source {
     Default,
     Env { var: String },
     SecretFile { var: String, path: String },
-    ConfigFile { key: String },
 }
 
 impl std::fmt::Display for Source {
@@ -197,7 +126,6 @@ impl std::fmt::Display for Source {
             Source::Default => f.write_str("default"),
             Source::Env { var } => f.write_str(var),
             Source::SecretFile { var, path } => write!(f, "{var} ({path})"),
-            Source::ConfigFile { key } => write!(f, "{key} in {CONFIG_FILE}"),
         }
     }
 }
@@ -206,9 +134,6 @@ impl<T: Value> Value for Option<T> {
     const EXPECTED: &'static str = T::EXPECTED;
     fn parse(text: &str) -> Option<Self> {
         T::parse(text).map(Some)
-    }
-    fn from_toml(value: &toml::Value) -> Option<Self> {
-        T::from_toml(value).map(Some)
     }
 }
 
@@ -236,10 +161,6 @@ pub enum ConfigError {
     Unknown {
         source: Source,
     },
-    Syntax {
-        line: usize,
-        reason: String,
-    },
     NotUtf8 {
         var: String,
     },
@@ -261,9 +182,6 @@ impl std::fmt::Display for ConfigError {
                 write!(f, "{var}: cannot read {path}: {reason}")
             }
             ConfigError::Unknown { source } => write!(f, "{source} is not a known setting"),
-            ConfigError::Syntax { line, reason } => {
-                write!(f, "{CONFIG_FILE}, line {line}: {reason}")
-            }
             ConfigError::NotUtf8 { var } => write!(f, "{var} is not valid UTF-8"),
         }
     }
@@ -273,11 +191,6 @@ enum Lookup<T> {
     Unset,
     Failed,
     Found(Setting<T>),
-}
-
-enum Raw {
-    Text(String),
-    Toml(toml::Value),
 }
 
 fn var_name(section: &str, key: &str) -> String {
@@ -290,40 +203,30 @@ fn var_name(section: &str, key: &str) -> String {
 
 struct Resolver<F> {
     env: BTreeMap<String, String>,
-    file: toml::Table,
     read_file: F,
     known_vars: BTreeSet<String>,
-    known_keys: BTreeSet<String>,
     errors: Vec<ConfigError>,
 }
 
 impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
-    fn raw(&mut self, section: &str, key: &str) -> Lookup<Raw> {
+    fn raw(&mut self, section: &str, key: &str) -> Lookup<String> {
         let var = var_name(section, key);
         let file_var = format!("{var}_FILE");
-        let file_key = format!("{section}.{key}");
         self.known_vars.insert(var.clone());
         self.known_vars.insert(file_var.clone());
-        self.known_keys.insert(file_key.clone());
         match (self.env.get(&var), self.env.get(&file_var)) {
-            (None, None) => match self.file.get(section).and_then(|table| table.get(key)) {
-                None => Lookup::Unset,
-                Some(value) => Lookup::Found(Setting {
-                    value: Raw::Toml(value.clone()),
-                    source: Source::ConfigFile { key: file_key },
-                }),
-            },
+            (None, None) => Lookup::Unset,
             (Some(_), Some(_)) => {
                 self.errors.push(ConfigError::Conflict { var, file_var });
                 Lookup::Failed
             }
             (Some(text), None) => Lookup::Found(Setting {
-                value: Raw::Text(text.clone()),
+                value: text.clone(),
                 source: Source::Env { var },
             }),
             (None, Some(path)) => match (self.read_file)(path) {
                 Ok(text) => Lookup::Found(Setting {
-                    value: Raw::Text(text.trim_end_matches(['\r', '\n']).to_string()),
+                    value: text.trim_end_matches(['\r', '\n']).to_string(),
                     source: Source::SecretFile {
                         var: file_var,
                         path: path.clone(),
@@ -347,11 +250,7 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
             Lookup::Unset => return Lookup::Unset,
             Lookup::Failed => return Lookup::Failed,
         };
-        let parsed = match &raw.value {
-            Raw::Text(text) => T::parse(text),
-            Raw::Toml(value) => T::from_toml(value),
-        };
-        match parsed {
+        match T::parse(&raw.value) {
             Some(value) => Lookup::Found(Setting {
                 value,
                 source: raw.source,
@@ -390,27 +289,16 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
     }
 
     fn unknown_sources(&self) -> Vec<Source> {
-        let vars = self
-            .env
+        self.env
             .keys()
             .filter(|var| var.starts_with("HYBRIDGE__") && !self.known_vars.contains(*var))
-            .map(|var| Source::Env { var: var.clone() });
-        let keys = self.file.iter().flat_map(|(section, value)| match value {
-            toml::Value::Table(table) => table
-                .keys()
-                .map(|key| format!("{section}.{key}"))
-                .filter(|key| !self.known_keys.contains(key))
-                .collect(),
-            _ => vec![section.clone()],
-        });
-        vars.chain(keys.map(|key| Source::ConfigFile { key }))
+            .map(|var| Source::Env { var: var.clone() })
             .collect()
     }
 }
 
 pub fn resolve(
     env: impl IntoIterator<Item = (OsString, OsString)>,
-    config_file: Option<&str>,
     read_file: impl Fn(&str) -> io::Result<String>,
 ) -> Result<Config, Vec<ConfigError>> {
     let mut errors = Vec::new();
@@ -425,27 +313,14 @@ pub fn resolve(
             _ => {}
         }
     }
-    let file = match config_file {
-        None => toml::Table::new(),
-        Some(text) => text.parse().unwrap_or_else(|error: toml::de::Error| {
-            let start = error.span().map_or(0, |span| span.start);
-            errors.push(ConfigError::Syntax {
-                line: text[..start].matches('\n').count() + 1,
-                reason: error.message().to_string(),
-            });
-            toml::Table::new()
-        }),
-    };
     let mut r = Resolver {
         env: vars,
-        file,
         read_file,
         known_vars: BTreeSet::new(),
-        known_keys: BTreeSet::new(),
         errors,
     };
     let token = r.required("discord", "token");
-    let guild_channel = r.required("discord", "guild_channel");
+    let guild_channel = r.optional("discord", "guild_channel", None);
     let officer_channel = r.optional("discord", "officer_channel", None);
     let admin_channel = r.optional("discord", "admin_channel", None);
     let officer_roles = r.optional("discord", "officer_roles", Vec::new());
@@ -478,8 +353,8 @@ pub fn resolve(
     for source in r.unknown_sources() {
         r.errors.push(ConfigError::Unknown { source });
     }
-    match (token, guild_channel) {
-        (Some(token), Some(guild_channel)) if r.errors.is_empty() => Ok(Config {
+    match token {
+        Some(token) if r.errors.is_empty() => Ok(Config {
             discord: Discord {
                 token,
                 guild_channel,

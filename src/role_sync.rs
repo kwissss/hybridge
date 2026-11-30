@@ -11,12 +11,12 @@ use twilight_model::id::marker::GuildMarker;
 pub struct RoleSyncer {
     client: Client,
     // The server of the guild bridge channel, which the role calls need.
-    channel: NonZeroU64,
+    channel: Option<NonZeroU64>,
     server: OnceCell<Id<GuildMarker>>,
 }
 
 impl RoleSyncer {
-    pub fn new(token: String, channel: NonZeroU64) -> Self {
+    pub fn new(token: String, channel: Option<NonZeroU64>) -> Self {
         Self {
             client: Client::new(token),
             channel,
@@ -35,9 +35,10 @@ impl RoleSyncer {
         let server = self
             .server
             .get_or_try_init(|| async {
+                let channel = self.channel.ok_or("no guild bridge channel is set")?;
                 let channel = self
                     .client
-                    .channel(Id::from(self.channel))
+                    .channel(Id::from(channel))
                     .await?
                     .model()
                     .await?;
@@ -98,7 +99,7 @@ pub struct RoleJob {
 // The task ends once the sender is gone and the queue is empty, so a stop can wait for it.
 pub fn spawn(
     token: String,
-    channel: NonZeroU64,
+    channel: Option<NonZeroU64>,
 ) -> (mpsc::UnboundedSender<RoleJob>, JoinHandle<()>) {
     let (jobs, mut queue) = mpsc::unbounded_channel::<RoleJob>();
     let syncer = RoleSyncer::new(token, channel);

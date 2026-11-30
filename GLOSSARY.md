@@ -56,6 +56,14 @@ _Avoid_: Log channel, officer channel
 The way that a URL from Discord is written into in-game chat. Hypixel does not filter the result, and a client mod can restore the URL.
 _Avoid_: Link obfuscation, URL shortening
 
+**Setting**:
+One choice that controls how the bridge behaves, such as a bridge channel, an officer role, or the command prefix. An environment variable can lock a setting, so it cannot change on Discord.
+_Avoid_: Option, config value
+
+**Change history**:
+The record of each setting change made on Discord: who changed which setting, from what, to what, and when.
+_Avoid_: Settings log, config log
+
 ## Delivery and status
 
 **Send queue**:

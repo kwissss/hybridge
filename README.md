@@ -61,7 +61,7 @@ Hypixel enforces its own rank limits on moderation commands. Hybridge keeps no c
 
 To log in, Hybridge shows a Microsoft code and a web address in the container log. If an admin channel is set, Hybridge also shows them there. Open the address and enter the code.
 
-Hybridge keeps the Microsoft token in `microsoft-token.json` in the data volume. To log in with another account, or after a failed login, stop Hybridge, delete that file, and start Hybridge again.
+Hybridge keeps the Microsoft token in its database, `hybridge.db` in the `/config` volume. To log in with another account, or after a failed login, stop Hybridge, delete the database, and start Hybridge again. The database also holds the links and mutes, so deleting it removes them too.
 
 Keep the bridge account's game language on English, and its guild join and leave notifications on (`/guild notifications`), because Hybridge reads the English chat lines. If guild chat is turned off for the bridge account, Hybridge turns it on again.
 
@@ -96,30 +96,33 @@ The [Hypixel API policy](https://developer.hypixel.net/policies) requires its ow
 
 Step 4 lets only the container user, UID 65532, read the token file. Run `chmod` first, because after `chown` you no longer own the file.
 
-On the first start, Hybridge writes a commented default configuration file to `/config/config.toml` in the `config` volume. To change a configuration key, edit that configuration file and restart the container.
+The example has a read-only root filesystem and drops all Linux capabilities. Hybridge keeps all of its state in one SQLite database, `hybridge.db`, in the `config` volume. The health and metrics ports listen on `127.0.0.1` only.
 
-The example has a read-only root filesystem and drops all Linux capabilities. Hybridge keeps its state in the `data` volume. The health and metrics ports listen on `127.0.0.1` only.
+> [!WARNING]
+> Put the `config` volume on a local disk. SQLite can corrupt a database on a network file system such as NFS.
 
 ## Run on Kubernetes
 
 1. Write the bot token into a file named `discord-token`.
 2. Create the secret: `kubectl create secret generic hybridge --from-file=discord-token=./discord-token`.
-3. In the ConfigMap of `deploy/kubernetes/hybridge.yaml`, set `guild_channel` to the ID of your guild bridge channel.
+3. In `deploy/kubernetes/hybridge.yaml`, set `HYBRIDGE__DISCORD__GUILD_CHANNEL` to the ID of your guild bridge channel.
 4. Apply the example: `kubectl apply -f deploy/kubernetes/hybridge.yaml`.
 
-The example runs one replica with the `Recreate` strategy, because two instances for one guild must never run at the same time. It runs under UID 10001 to show that any non-root UID works. It has a read-only root filesystem. The ConfigMap holds the configuration file, and a PersistentVolumeClaim holds `/data`.
+The example runs one replica with the `Recreate` strategy, because two instances for one guild must never run at the same time. It runs under UID 10001 to show that any non-root UID works. It has a read-only root filesystem. A PersistentVolumeClaim holds `/config`, with the database.
 
 ## Configuration
 
-Each configuration key comes from an environment variable, from the configuration file `/config/config.toml`, or from its default, in that order. Each `[section]` key in the configuration file maps to one variable: `port` in `[metrics]` is `HYBRIDGE__METRICS__PORT`.
+Each setting comes from an environment variable, or from its default. `/settings` shows each setting by the name in the first column.
 
-| Key | Variable | Default |
+Hybridge needs only the Discord bot token to start.
+
+| Setting | Variable | Default |
 | --- | --- | --- |
 | `discord.token` | `HYBRIDGE__DISCORD__TOKEN` | required |
 | `discord.admin_channel` | `HYBRIDGE__DISCORD__ADMIN_CHANNEL` | none, so alerts go to the log only |
 | `discord.officer_roles` | `HYBRIDGE__DISCORD__OFFICER_ROLES` | none |
 | `discord.operator_roles` | `HYBRIDGE__DISCORD__OPERATOR_ROLES` | none |
-| `discord.guild_channel` | `HYBRIDGE__DISCORD__GUILD_CHANNEL` | required |
+| `discord.guild_channel` | `HYBRIDGE__DISCORD__GUILD_CHANNEL` | none, so nothing is relayed |
 | `discord.officer_channel` | `HYBRIDGE__DISCORD__OFFICER_CHANNEL` | none, so officer chat is not relayed |
 | `discord.linked_role` | `HYBRIDGE__DISCORD__LINKED_ROLE` | none, so no role for linked members |
 | `discord.member_role` | `HYBRIDGE__DISCORD__MEMBER_ROLE` | none, so no role for guild members |
@@ -136,12 +139,10 @@ Each configuration key comes from an environment variable, from the configuratio
 
 - Each variable also has a `_FILE` form, for example `HYBRIDGE__DISCORD__TOKEN_FILE=/run/secrets/discord-token`. Hybridge then reads the value from that file. Set either the variable or its `_FILE` form, not both.
 - Hypixel treats a link in chat as advertising, so Hybridge never sends a link as it is. With `link_encoder` set to `pridge`, each link becomes a token that the [Pridge](https://modrinth.com/mod/pridge) mod turns back into a clickable link. With `none`, each link becomes `[link]` or `[image]`.
-- A guild member who is muted in guild chat cannot write through a bridge channel with their linked Discord account until the mute ends. Their message gets ❌ and a note with the time left. Hybridge keeps the mutes in `mutes.json` in the data volume, so a restart keeps them.
-- The role sync works for members who linked their accounts with `/link`. `linked_role` goes to every linked member, and `member_role` to linked members in the guild. `rank_roles` gives a role for each guild rank, as a table in the configuration file, for example `{ Officer = 123, Member = 456 }`, and as `Officer=123,Member=456` in the variable. `sync_nicknames` sets each linked member's nickname to their Minecraft name. Hybridge reads the guild's member list after each login and every 6 hours.
-- `blocked_words` is a list in the configuration file, for example `["word", "two words"]`, and comma-separated in the variable. In a Discord message or a name, each one becomes `[censored]` before the message goes into the game. The match ignores case and finds whole words only.
-- Hybridge never changes an existing configuration file.
-- If a configuration key is wrong or missing, Hybridge does not start. It logs one list of all errors.
-- To print the commented default configuration file, run the image with the arguments `config init`.
+- A guild member who is muted in guild chat cannot write through a bridge channel with their linked Discord account until the mute ends. Their message gets ❌ and a note with the time left. Hybridge keeps the mutes in its database, so a restart keeps them.
+- The role sync works for members who linked their accounts with `/link`. `linked_role` goes to every linked member, and `member_role` to linked members in the guild. `rank_roles` gives a role for each guild rank, written as `Officer=123,Member=456`. `sync_nicknames` sets each linked member's nickname to their Minecraft name. Hybridge reads the guild's member list after each login and every 6 hours.
+- `blocked_words` is a comma-separated list, for example `word,two words`. In a Discord message or a name, each one becomes `[censored]` before the message goes into the game. The match ignores case and finds whole words only.
+- If a variable is wrong, unknown, or the token is missing, Hybridge does not start. It logs one list of all errors.
 
 ## Operations
 

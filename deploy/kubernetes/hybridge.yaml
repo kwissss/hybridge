@@ -1,17 +1,7 @@
 apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: hybridge
-data:
-  # Run the image with the arguments "config init" for the commented default file.
-  config.toml: |
-    [discord]
-    guild_channel = 123456789012345678
----
-apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: hybridge-data
+  name: hybridge-config
 spec:
   accessModes: [ReadWriteOnce]
   resources:
@@ -49,6 +39,8 @@ spec:
           env:
             - name: HYBRIDGE__DISCORD__TOKEN_FILE
               value: /run/secrets/hybridge/discord-token
+            - name: HYBRIDGE__DISCORD__GUILD_CHANNEL
+              value: "123456789012345678"
           ports:
             - name: health
               containerPort: 8080
@@ -70,19 +62,13 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /config
-              readOnly: true
-            - name: data
-              mountPath: /data
             - name: secrets
               mountPath: /run/secrets/hybridge
               readOnly: true
       volumes:
         - name: config
-          configMap:
-            name: hybridge
-        - name: data
           persistentVolumeClaim:
-            claimName: hybridge-data
+            claimName: hybridge-config
         - name: secrets
           secret:
             secretName: hybridge

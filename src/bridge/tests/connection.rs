@@ -251,13 +251,55 @@ fn connection_changes_raise_alerts() {
             vec![alert("Disconnected from Hypixel.", RED)],
         ),
         (Event::Disconnected(Side::Minecraft), vec![]),
-        (
-            Event::Disconnected(Side::Discord),
-            vec![alert("Disconnected from Discord.", RED)],
-        ),
+        // Discord resumes most closed sessions within a second, so its alert waits.
+        (Event::Disconnected(Side::Discord), vec![]),
     ];
     for (step, (event, expected)) in steps.into_iter().enumerate() {
         assert_eq!(alerts(core.handle(event, now)), expected, "step {step}");
+    }
+}
+
+#[test]
+fn a_discord_session_that_resumes_quickly_posts_no_alerts() {
+    let mut core = Core::new(settings());
+    let start = Instant::now();
+    let at = |seconds: u64| start + Duration::from_secs(seconds);
+    let alerts = |actions: Vec<Action>| -> Vec<Action> {
+        actions
+            .into_iter()
+            .filter(|action| matches!(action, Action::Alert(_)))
+            .collect()
+    };
+    let steps = [
+        (
+            Event::Connected(Side::Discord),
+            0,
+            vec![alert("Connected to Discord.", GREEN)],
+        ),
+        (Event::Disconnected(Side::Discord), 10, vec![]),
+        (Event::Tick, 39, vec![]),
+        (Event::Connected(Side::Discord), 39, vec![]),
+        (Event::Tick, 70, vec![]),
+        (Event::Disconnected(Side::Discord), 100, vec![]),
+        (Event::Tick, 129, vec![]),
+        (
+            Event::Tick,
+            130,
+            vec![alert("Disconnected from Discord.", RED)],
+        ),
+        (Event::Tick, 131, vec![]),
+        (
+            Event::Connected(Side::Discord),
+            200,
+            vec![alert("Connected to Discord.", GREEN)],
+        ),
+    ];
+    for (step, (event, seconds, expected)) in steps.into_iter().enumerate() {
+        assert_eq!(
+            alerts(core.handle(event, at(seconds))),
+            expected,
+            "step {step}"
+        );
     }
 }
 
@@ -339,4 +381,31 @@ fn readiness_needs_both_connections() {
             "step {step}"
         );
     }
+}
+
+#[test]
+fn a_quick_discord_resume_posts_no_notice_for_members() {
+    let mut core = Core::new(settings());
+    let start = Instant::now();
+    let at = |seconds: u64| start + Duration::from_secs(seconds);
+    core.handle(Event::Connected(Side::Discord), at(0));
+    core.handle(Event::Connected(Side::Minecraft), at(0));
+    core.handle(Event::Disconnected(Side::Discord), at(10));
+    assert_eq!(
+        without_sends(without_alerts(
+            core.handle(Event::Connected(Side::Discord), at(11))
+        )),
+        [Action::SetReadiness(true)]
+    );
+    core.handle(Event::Disconnected(Side::Discord), at(100));
+    core.handle(Event::Tick, at(130));
+    assert_eq!(
+        without_sends(without_alerts(
+            core.handle(Event::Connected(Side::Discord), at(140))
+        )),
+        [
+            Action::SetReadiness(true),
+            notice("The bridge is online.", GREEN),
+        ]
+    );
 }

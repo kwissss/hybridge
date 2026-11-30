@@ -1,0 +1,344 @@
+use std::fs::OpenOptions;
+use std::num::NonZeroU64;
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::Path;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use rusqlite::{Connection, OptionalExtension, params};
+use tokio::sync::mpsc;
+use tokio::task::JoinHandle;
+use tracing::warn;
+
+use crate::bridge::Link;
+
+pub const DATABASE: &str = "/config/hybridge.db";
+
+// Each entry moves the schema one version up. An entry never changes after a release, and
+// SQLite's user_version holds the number of entries applied.
+const MIGRATIONS: &[&str] = &["
+    CREATE TABLE links (discord INTEGER PRIMARY KEY, minecraft TEXT NOT NULL);
+    CREATE TABLE mutes (player TEXT PRIMARY KEY, until INTEGER NOT NULL);
+    CREATE TABLE microsoft_token (id INTEGER PRIMARY KEY CHECK (id = 1), token TEXT NOT NULL);
+    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE history (
+        id INTEGER PRIMARY KEY,
+        at INTEGER NOT NULL,
+        member INTEGER NOT NULL,
+        setting TEXT NOT NULL,
+        old TEXT,
+        new TEXT
+    );
+"];
+
+#[derive(Debug)]
+pub enum OpenError {
+    Newer { found: usize, known: usize },
+    Sqlite(rusqlite::Error),
+    File(std::io::Error),
+}
+
+impl std::fmt::Display for OpenError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            OpenError::Newer { found, known } => write!(
+                f,
+                "{DATABASE} has schema version {found}, but this Hybridge knows only up to \
+                 {known}. A newer Hybridge wrote it, so start that version again."
+            ),
+            OpenError::Sqlite(err) => write!(f, "cannot open {DATABASE}: {err}"),
+            OpenError::File(err) => write!(f, "cannot create {DATABASE}: {err}"),
+        }
+    }
+}
+
+impl From<rusqlite::Error> for OpenError {
+    fn from(err: rusqlite::Error) -> Self {
+        OpenError::Sqlite(err)
+    }
+}
+
+// A setting changed on Discord, as the change history keeps it. None is the default.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the /config panel reads and writes settings")
+)]
+#[derive(Debug, Clone, PartialEq)]
+pub struct Change {
+    pub at: SystemTime,
+    pub member: NonZeroU64,
+    pub setting: String,
+    pub old: Option<String>,
+    pub new: Option<String>,
+}
+
+#[derive(Clone)]
+pub struct Store {
+    connection: Arc<Mutex<Connection>>,
+}
+
+impl Store {
+    pub fn open(path: &Path) -> Result<Self, OpenError> {
+        // The database holds a refresh token, so only the bridge user may read it. SQLite
+        // gives its journal the same mode.
+        OpenOptions::new()
+            .create(true)
+            .append(true)
+            .mode(0o600)
+            .open(path)
+            .map_err(OpenError::File)?;
+        let mut connection = Connection::open(path)?;
+        migrate(&mut connection)?;
+        Ok(Self {
+            connection: Arc::new(Mutex::new(connection)),
+        })
+    }
+
+    fn connection(&self) -> MutexGuard<'_, Connection> {
+        self.connection
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    pub fn links(&self) -> Vec<Link> {
+        self.rows(
+            "links",
+            "SELECT discord, minecraft FROM links ORDER BY rowid",
+            [],
+            |row| {
+                let minecraft = row.get(1)?;
+                Ok(discord_id(row.get(0)?).map(|discord| Link { discord, minecraft }))
+            },
+        )
+    }
+
+    pub fn save_links(&self, links: &[Link]) {
+        self.write("links", |transaction| {
+            transaction.execute("DELETE FROM links", [])?;
+            for link in links {
+                transaction.execute(
+                    "INSERT OR REPLACE INTO links (discord, minecraft) VALUES (?1, ?2)",
+                    params![sql_id(link.discord), link.minecraft],
+                )?;
+            }
+            Ok(())
+        });
+    }
+
+    // The core has no clock of its own, so the store keeps each mute's end as Unix time and
+    // the core gets the time left.
+    pub fn mutes(&self, now: SystemTime) -> Vec<(String, Duration)> {
+        let now = unix(now);
+        self.rows(
+            "mutes",
+            "SELECT player, until FROM mutes WHERE until > ?1",
+            [now],
+            |row| {
+                let until: i64 = row.get(1)?;
+                Ok(Some((
+                    row.get(0)?,
+                    Duration::from_secs(until.saturating_sub(now).unsigned_abs()),
+                )))
+            },
+        )
+    }
+
+    pub fn save_mutes(&self, mutes: &[(String, Duration)], now: SystemTime) {
+        let now = unix(now);
+        self.write("mutes", |transaction| {
+            transaction.execute("DELETE FROM mutes", [])?;
+            for (player, left) in mutes {
+                let left = i64::try_from(left.as_secs()).unwrap_or(i64::MAX);
+                transaction.execute(
+                    "INSERT OR REPLACE INTO mutes (player, until) VALUES (?1, ?2)",
+                    params![player, now.saturating_add(left)],
+                )?;
+            }
+            Ok(())
+        });
+    }
+
+    pub fn microsoft_token(&self) -> Option<String> {
+        self.connection()
+            .query_row("SELECT token FROM microsoft_token", [], |row| row.get(0))
+            .optional()
+            .inspect_err(|err| warn!(error = %err, "cannot read the Microsoft token"))
+            .ok()
+            .flatten()
+    }
+
+    pub fn save_microsoft_token(&self, token: &str) {
+        self.write("the Microsoft token", |transaction| {
+            transaction.execute(
+                "INSERT OR REPLACE INTO microsoft_token (id, token) VALUES (1, ?1)",
+                [token],
+            )?;
+            Ok(())
+        });
+    }
+
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the /config panel reads and writes settings")
+    )]
+    pub fn settings(&self) -> Vec<(String, String)> {
+        self.rows(
+            "settings",
+            "SELECT key, value FROM settings ORDER BY key",
+            [],
+            |row| Ok(Some((row.get(0)?, row.get(1)?))),
+        )
+    }
+
+    // The setting and its history row change together, so the history never misses a change.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the /config panel reads and writes settings")
+    )]
+    pub fn change_setting(&self, change: &Change) {
+        self.write("a setting", |transaction| {
+            match &change.new {
+                Some(value) => transaction.execute(
+                    "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
+                    [&change.setting, value],
+                )?,
+                None => {
+                    transaction.execute("DELETE FROM settings WHERE key = ?1", [&change.setting])?
+                }
+            };
+            transaction.execute(
+                "INSERT INTO history (at, member, setting, old, new) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    unix(change.at),
+                    sql_id(change.member),
+                    change.setting,
+                    change.old,
+                    change.new
+                ],
+            )?;
+            Ok(())
+        });
+    }
+
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the /config panel reads and writes settings")
+    )]
+    pub fn history(&self, limit: usize) -> Vec<Change> {
+        self.rows(
+            "the change history",
+            "SELECT at, member, setting, old, new FROM history ORDER BY id DESC LIMIT ?1",
+            [i64::try_from(limit).unwrap_or(i64::MAX)],
+            |row| {
+                let at = u64::try_from(row.get::<_, i64>(0)?).unwrap_or_default();
+                let (setting, old, new) = (row.get(2)?, row.get(3)?, row.get(4)?);
+                Ok(discord_id(row.get(1)?).map(|member| Change {
+                    at: UNIX_EPOCH + Duration::from_secs(at),
+                    member,
+                    setting,
+                    old,
+                    new,
+                }))
+            },
+        )
+    }
+
+    // A failed read starts the bridge without that state instead of stopping it.
+    fn rows<T>(
+        &self,
+        what: &str,
+        sql: &str,
+        params: impl rusqlite::Params,
+        mut row: impl FnMut(&rusqlite::Row<'_>) -> rusqlite::Result<Option<T>>,
+    ) -> Vec<T> {
+        let connection = self.connection();
+        let read = connection.prepare(sql).and_then(|mut statement| {
+            statement
+                .query_map(params, |found| row(found))?
+                .filter_map(Result::transpose)
+                .collect::<rusqlite::Result<Vec<T>>>()
+        });
+        read.unwrap_or_else(|err| {
+            warn!(error = %err, what, "cannot read from the database");
+            Vec::new()
+        })
+    }
+
+    // A failed write keeps the old state whole, because each write is one transaction.
+    fn write(
+        &self,
+        what: &str,
+        change: impl FnOnce(&rusqlite::Transaction<'_>) -> rusqlite::Result<()>,
+    ) {
+        let mut connection = self.connection();
+        let written = connection.transaction().and_then(|transaction| {
+            change(&transaction)?;
+            transaction.commit()
+        });
+        if let Err(err) = written {
+            warn!(error = %err, what, "cannot write to the database");
+        }
+    }
+}
+
+fn migrate(connection: &mut Connection) -> Result<(), OpenError> {
+    let found: usize = connection
+        .query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))
+        .map(|version| usize::try_from(version).unwrap_or(usize::MAX))?;
+    if found > MIGRATIONS.len() {
+        return Err(OpenError::Newer {
+            found,
+            known: MIGRATIONS.len(),
+        });
+    }
+    for (applied, migration) in MIGRATIONS.iter().enumerate().skip(found) {
+        let transaction = connection.transaction()?;
+        transaction.execute_batch(migration)?;
+        transaction.pragma_update(
+            None,
+            "user_version",
+            i64::try_from(applied + 1).unwrap_or(i64::MAX),
+        )?;
+        transaction.commit()?;
+    }
+    Ok(())
+}
+
+// Discord IDs stay below 2^63, so they fit SQLite's signed integers.
+fn sql_id(id: NonZeroU64) -> i64 {
+    i64::try_from(id.get()).unwrap_or(i64::MAX)
+}
+
+fn discord_id(id: i64) -> Option<NonZeroU64> {
+    NonZeroU64::new(u64::try_from(id).ok()?)
+}
+
+fn unix(time: SystemTime) -> i64 {
+    time.duration_since(UNIX_EPOCH).map_or(0, |since| {
+        i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
+    })
+}
+
+pub enum StoreJob {
+    Links(Vec<Link>),
+    Mutes(Vec<(String, Duration)>),
+}
+
+// SQLite blocks, so the writes leave the core's task, one at a time and in order.
+pub fn spawn(store: Store) -> (mpsc::UnboundedSender<StoreJob>, JoinHandle<()>) {
+    let (jobs, mut queue) = mpsc::unbounded_channel();
+    let worker = tokio::spawn(async move {
+        while let Some(job) = queue.recv().await {
+            let store = store.clone();
+            let _ = tokio::task::spawn_blocking(move || match job {
+                StoreJob::Links(links) => store.save_links(&links),
+                StoreJob::Mutes(mutes) => store.save_mutes(&mutes, SystemTime::now()),
+            })
+            .await;
+        }
+    });
+    (jobs, worker)
+}
+
+#[cfg(test)]
+mod tests;

@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tokio::sync::{OnceCell, mpsc};
-use tracing::{error, warn};
+use tracing::{error, info, warn};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_gateway::{
     Event as GatewayEvent, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _,
@@ -138,7 +138,11 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                 })
             }
             Ok(GatewayEvent::Resumed) => Event::Connected(Side::Discord),
-            Ok(GatewayEvent::GatewayClose(_)) => Event::Disconnected(Side::Discord),
+            Ok(GatewayEvent::GatewayClose(frame)) => {
+                let (code, reason) = frame.map_or((None, None), |f| (Some(f.code), Some(f.reason)));
+                info!(?code, ?reason, "Discord closed the gateway connection");
+                Event::Disconnected(Side::Discord)
+            }
             Ok(GatewayEvent::MessageCreate(message))
                 if matches!(message.kind, MessageType::Regular | MessageType::Reply) =>
             {

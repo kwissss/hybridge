@@ -33,7 +33,7 @@ const MESSAGE_ID: NonZeroU64 = NonZeroU64::new(1000).unwrap();
 
 fn settings() -> Settings {
     Settings {
-        guild_channel: GUILD_CHANNEL,
+        guild_channel: Some(GUILD_CHANNEL),
         officer_channel: Some(OFFICER_CHANNEL),
         activity_channel: Some(GUILD_CHANNEL),
         admin_channel: Some(ADMIN_CHANNEL),

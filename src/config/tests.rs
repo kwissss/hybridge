@@ -4,11 +4,7 @@ use std::ffi::OsString;
 use std::io;
 use std::os::unix::ffi::OsStringExt;
 
-fn run(
-    env: &[(&str, &str)],
-    config_file: Option<&str>,
-    files: &[(&str, &str)],
-) -> Result<Config, Vec<ConfigError>> {
+fn run(env: &[(&str, &str)], files: &[(&str, &str)]) -> Result<Config, Vec<ConfigError>> {
     let files: HashMap<String, String> = files
         .iter()
         .map(|(path, text)| (path.to_string(), text.to_string()))
@@ -16,7 +12,6 @@ fn run(
     resolve(
         env.iter()
             .map(|(k, v)| (OsString::from(k), OsString::from(v))),
-        config_file,
         |path| {
             files
                 .get(path)
@@ -33,16 +28,11 @@ fn env_source(var: &str) -> Source {
     Source::Env { var: var.into() }
 }
 
-fn file_source(key: &str) -> Source {
-    Source::ConfigFile { key: key.into() }
-}
-
 #[test]
 fn values_and_sources() {
     type Case<'a> = (
         &'a str,
         &'a [(&'a str, &'a str)],
-        Option<&'a str>,
         &'a [(&'a str, &'a str)],
         fn(&Config) -> (String, Source),
         (&'a str, Source),
@@ -51,7 +41,6 @@ fn values_and_sources() {
         (
             "token from variable",
             &[TOKEN, CHANNEL],
-            None,
             &[],
             |c| {
                 (
@@ -64,7 +53,6 @@ fn values_and_sources() {
         (
             "metrics on by default",
             &[TOKEN, CHANNEL],
-            None,
             &[],
             |c| {
                 (
@@ -77,7 +65,6 @@ fn values_and_sources() {
         (
             "metrics port default",
             &[TOKEN, CHANNEL],
-            None,
             &[],
             |c| {
                 (
@@ -90,7 +77,6 @@ fn values_and_sources() {
         (
             "variable overrides default",
             &[TOKEN, CHANNEL, ("HYBRIDGE__METRICS__PORT", "9100")],
-            None,
             &[],
             |c| {
                 (
@@ -103,7 +89,6 @@ fn values_and_sources() {
         (
             "metrics turned off",
             &[TOKEN, CHANNEL, ("HYBRIDGE__METRICS__ENABLED", "false")],
-            None,
             &[],
             |c| {
                 (
@@ -119,69 +104,7 @@ fn values_and_sources() {
                 CHANNEL,
                 ("HYBRIDGE__DISCORD__TOKEN_FILE", "/run/secrets/token"),
             ],
-            None,
             &[("/run/secrets/token", "s3cret\n")],
-            |c| {
-                (
-                    c.discord.token.value.expose().into(),
-                    c.discord.token.source.clone(),
-                )
-            },
-            (
-                "s3cret",
-                Source::SecretFile {
-                    var: "HYBRIDGE__DISCORD__TOKEN_FILE".into(),
-                    path: "/run/secrets/token".into(),
-                },
-            ),
-        ),
-        (
-            "value from config file",
-            &[TOKEN, CHANNEL],
-            Some("[metrics]\nport = 9100\n"),
-            &[],
-            |c| {
-                (
-                    c.metrics.port.value.to_string(),
-                    c.metrics.port.source.clone(),
-                )
-            },
-            ("9100", file_source("metrics.port")),
-        ),
-        (
-            "token from config file",
-            &[CHANNEL],
-            Some("[discord]\ntoken = \"f1le\"\n"),
-            &[],
-            |c| {
-                (
-                    c.discord.token.value.expose().into(),
-                    c.discord.token.source.clone(),
-                )
-            },
-            ("f1le", file_source("discord.token")),
-        ),
-        (
-            "variable overrides config file",
-            &[TOKEN, CHANNEL, ("HYBRIDGE__METRICS__ENABLED", "true")],
-            Some("[metrics]\nenabled = false\n"),
-            &[],
-            |c| {
-                (
-                    c.metrics.enabled.value.to_string(),
-                    c.metrics.enabled.source.clone(),
-                )
-            },
-            ("true", env_source("HYBRIDGE__METRICS__ENABLED")),
-        ),
-        (
-            "secret file overrides config file",
-            &[
-                CHANNEL,
-                ("HYBRIDGE__DISCORD__TOKEN_FILE", "/run/secrets/token"),
-            ],
-            Some("[discord]\ntoken = \"f1le\"\n"),
-            &[("/run/secrets/token", "s3cret")],
             |c| {
                 (
                     c.discord.token.value.expose().into(),
@@ -199,33 +122,33 @@ fn values_and_sources() {
         (
             "guild bridge channel from variable",
             &[TOKEN, CHANNEL],
-            None,
             &[],
             |c| {
                 (
-                    c.discord.guild_channel.value.to_string(),
+                    format!("{:?}", c.discord.guild_channel.value),
                     c.discord.guild_channel.source.clone(),
                 )
             },
-            ("1234567890", env_source("HYBRIDGE__DISCORD__GUILD_CHANNEL")),
+            (
+                "Some(1234567890)",
+                env_source("HYBRIDGE__DISCORD__GUILD_CHANNEL"),
+            ),
         ),
         (
-            "guild bridge channel from config file",
+            "no guild bridge channel by default",
             &[TOKEN],
-            Some("[discord]\nguild_channel = 987654321\n"),
             &[],
             |c| {
                 (
-                    c.discord.guild_channel.value.to_string(),
+                    format!("{:?}", c.discord.guild_channel.value),
                     c.discord.guild_channel.source.clone(),
                 )
             },
-            ("987654321", file_source("discord.guild_channel")),
+            ("None", Source::Default),
         ),
         (
             "no officer bridge channel by default",
             &[TOKEN, CHANNEL],
-            None,
             &[],
             |c| {
                 (
@@ -238,7 +161,6 @@ fn values_and_sources() {
         (
             "officer bridge channel from variable",
             &[TOKEN, CHANNEL, ("HYBRIDGE__DISCORD__OFFICER_CHANNEL", "55")],
-            None,
             &[],
             |c| {
                 (
@@ -249,22 +171,8 @@ fn values_and_sources() {
             ("Some(55)", env_source("HYBRIDGE__DISCORD__OFFICER_CHANNEL")),
         ),
         (
-            "officer bridge channel from config file",
-            &[TOKEN, CHANNEL],
-            Some("[discord]\nofficer_channel = 66\n"),
-            &[],
-            |c| {
-                (
-                    format!("{:?}", c.discord.officer_channel.value),
-                    c.discord.officer_channel.source.clone(),
-                )
-            },
-            ("Some(66)", file_source("discord.officer_channel")),
-        ),
-        (
             "pridge link encoder by default",
             &[TOKEN, CHANNEL],
-            None,
             &[],
             |c| {
                 (
@@ -277,7 +185,6 @@ fn values_and_sources() {
         (
             "link encoder none from variable",
             &[TOKEN, CHANNEL, ("HYBRIDGE__RELAY__LINK_ENCODER", "none")],
-            None,
             &[],
             |c| {
                 (
@@ -288,22 +195,8 @@ fn values_and_sources() {
             ("Placeholder", env_source("HYBRIDGE__RELAY__LINK_ENCODER")),
         ),
         (
-            "link encoder from config file",
-            &[TOKEN, CHANNEL],
-            Some("[relay]\nlink_encoder = \"none\"\n"),
-            &[],
-            |c| {
-                (
-                    format!("{:?}", c.relay.link_encoder.value),
-                    c.relay.link_encoder.source.clone(),
-                )
-            },
-            ("Placeholder", file_source("relay.link_encoder")),
-        ),
-        (
             "no admin channel by default",
             &[TOKEN, CHANNEL],
-            None,
             &[],
             |c| {
                 (
@@ -316,7 +209,6 @@ fn values_and_sources() {
         (
             "admin channel from variable",
             &[TOKEN, CHANNEL, ("HYBRIDGE__DISCORD__ADMIN_CHANNEL", "77")],
-            None,
             &[],
             |c| {
                 (
@@ -329,7 +221,6 @@ fn values_and_sources() {
         (
             "no blocked words by default",
             &[TOKEN, CHANNEL],
-            None,
             &[],
             |c| {
                 (
@@ -346,7 +237,6 @@ fn values_and_sources() {
                 CHANNEL,
                 ("HYBRIDGE__RELAY__BLOCKED_WORDS", "bad, very bad ,,worse"),
             ],
-            None,
             &[],
             |c| {
                 (
@@ -360,22 +250,8 @@ fn values_and_sources() {
             ),
         ),
         (
-            "blocked words from config file",
-            &[TOKEN, CHANNEL],
-            Some("[relay]\nblocked_words = [\"bad\", \"worse\"]\n"),
-            &[],
-            |c| {
-                (
-                    format!("{:?}", c.relay.blocked_words.value),
-                    c.relay.blocked_words.source.clone(),
-                )
-            },
-            (r#"["bad", "worse"]"#, file_source("relay.blocked_words")),
-        ),
-        (
             "guild activity on by default",
             &[TOKEN, CHANNEL],
-            None,
             &[],
             |c| {
                 (
@@ -388,7 +264,6 @@ fn values_and_sources() {
         (
             "guild activity channel from variable",
             &[TOKEN, CHANNEL, ("HYBRIDGE__GUILD_ACTIVITY__CHANNEL", "88")],
-            None,
             &[],
             |c| {
                 (
@@ -401,7 +276,6 @@ fn values_and_sources() {
         (
             "no operator roles by default",
             &[TOKEN, CHANNEL],
-            None,
             &[],
             |c| {
                 (
@@ -418,7 +292,6 @@ fn values_and_sources() {
                 CHANNEL,
                 ("HYBRIDGE__DISCORD__OFFICER_ROLES", "11, 12"),
             ],
-            None,
             &[],
             |c| {
                 (
@@ -429,22 +302,8 @@ fn values_and_sources() {
             ("[11, 12]", env_source("HYBRIDGE__DISCORD__OFFICER_ROLES")),
         ),
         (
-            "operator roles from config file",
-            &[TOKEN, CHANNEL],
-            Some("[discord]\noperator_roles = [13]\n"),
-            &[],
-            |c| {
-                (
-                    format!("{:?}", c.discord.operator_roles.value),
-                    c.discord.operator_roles.source.clone(),
-                )
-            },
-            ("[13]", file_source("discord.operator_roles")),
-        ),
-        (
             "command prefix by default",
             &[TOKEN, CHANNEL],
-            None,
             &[],
             |c| {
                 (
@@ -454,29 +313,16 @@ fn values_and_sources() {
             },
             ("!", Source::Default),
         ),
-        (
-            "command prefix from config file",
-            &[TOKEN, CHANNEL],
-            Some("[commands]\nprefix = \"?\"\n"),
-            &[],
-            |c| {
-                (
-                    c.commands.prefix.value.clone(),
-                    c.commands.prefix.source.clone(),
-                )
-            },
-            ("?", file_source("commands.prefix")),
-        ),
     ];
-    for (name, env, config_file, files, pick, (value, source)) in cases {
-        let config = run(env, *config_file, files).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+    for (name, env, files, pick, (value, source)) in cases {
+        let config = run(env, files).unwrap_or_else(|e| panic!("{name}: {e:?}"));
         assert_eq!(pick(&config), (value.to_string(), source.clone()), "{name}");
     }
 }
 
 #[test]
 fn rows_show_values_and_sources_without_secrets() {
-    let config = run(&[TOKEN, CHANNEL], None, &[]).unwrap();
+    let config = run(&[TOKEN, CHANNEL], &[]).unwrap();
     let rows = config.rows();
     let row = |key: &str| {
         rows.iter()
@@ -504,10 +350,10 @@ fn rows_show_values_and_sources_without_secrets() {
 
 #[test]
 fn the_hypixel_api_key_is_optional_and_hidden() {
-    let config = run(&[TOKEN, CHANNEL], None, &[]).unwrap();
+    let config = run(&[TOKEN, CHANNEL], &[]).unwrap();
     assert!(config.hypixel.api_key.value.is_none());
     let key = ("HYBRIDGE__HYPIXEL__API_KEY", "k3y-value");
-    let config = run(&[TOKEN, CHANNEL, key], None, &[]).unwrap();
+    let config = run(&[TOKEN, CHANNEL, key], &[]).unwrap();
     assert_eq!(
         config.hypixel.api_key.value.as_ref().map(Secret::expose),
         Some("k3y-value")
@@ -531,7 +377,7 @@ fn rows_show_values_as_they_are_written() {
         ("HYBRIDGE__DISCORD__OPERATOR_ROLES", "7,8"),
         ("HYBRIDGE__RELAY__LINK_ENCODER", "none"),
     ];
-    let rows = run(&env, None, &[]).unwrap().rows();
+    let rows = run(&env, &[]).unwrap().rows();
     let value = |key: &str| {
         rows.iter()
             .find(|row| row.0 == key)
@@ -570,70 +416,13 @@ fn guild_activity_channel() {
         ),
     ];
     for (name, env, expected) in cases {
-        let config = run(env, None, &[]).unwrap();
+        let config = run(env, &[]).unwrap();
         assert_eq!(
             config.guild_activity_channel(),
             expected.map(|id| NonZeroU64::new(id).unwrap()),
             "{name}"
         );
     }
-}
-
-#[test]
-fn syntax_error_names_the_line() {
-    let errors = run(&[TOKEN, CHANNEL], Some("[metrics]\nport = = 1\n"), &[]).unwrap_err();
-    assert!(
-        matches!(errors.as_slice(), [ConfigError::Syntax { line: 2, .. }]),
-        "{errors:?}"
-    );
-}
-
-#[test]
-fn default_file_changes_nothing() {
-    let default_file = default_file();
-    let config = run(&[TOKEN, CHANNEL], Some(&default_file), &[]).unwrap();
-    assert_eq!(config.metrics.enabled.source, Source::Default);
-    assert_eq!(config.metrics.port.source, Source::Default);
-    assert!(default_file.contains("# token = "), "{default_file}");
-    assert!(default_file.contains("# port = 9090"), "{default_file}");
-    assert!(
-        default_file.contains("# guild_channel = "),
-        "{default_file}"
-    );
-    assert!(
-        default_file.contains("# officer_channel = "),
-        "{default_file}"
-    );
-    assert_eq!(config.discord.officer_channel.source, Source::Default);
-    assert_eq!(config.relay.link_encoder.source, Source::Default);
-    assert_eq!(config.relay.blocked_words.source, Source::Default);
-    assert_eq!(config.discord.admin_channel.source, Source::Default);
-    assert_eq!(config.guild_activity.enabled.source, Source::Default);
-    assert_eq!(config.guild_activity.channel.source, Source::Default);
-    assert_eq!(config.commands.prefix.source, Source::Default);
-    assert!(default_file.contains("[guild_activity]"), "{default_file}");
-    assert!(
-        default_file.contains("# officer_roles = []"),
-        "{default_file}"
-    );
-    assert!(
-        default_file.contains("# operator_roles = []"),
-        "{default_file}"
-    );
-    assert!(default_file.contains("# prefix = \"!\""), "{default_file}");
-    assert!(
-        default_file.contains("# admin_channel = "),
-        "{default_file}"
-    );
-    assert!(
-        default_file.contains("# blocked_words = []"),
-        "{default_file}"
-    );
-    assert!(
-        default_file.contains("# link_encoder = \"pridge\""),
-        "{default_file}"
-    );
-    assert!(default_file.contains("port 8080"), "{default_file}");
 }
 
 #[test]
@@ -660,7 +449,7 @@ fn variables_that_are_not_utf8() {
             OsString::from_vec(b"\xff".to_vec()),
         ),
     ];
-    let errors = resolve(env, None, |_| unreachable!()).unwrap_err();
+    let errors = resolve(env, |_| unreachable!()).unwrap_err();
     assert_eq!(
         errors,
         [
@@ -676,7 +465,7 @@ fn variables_that_are_not_utf8() {
 
 #[test]
 fn secrets_are_hidden() {
-    let config = run(&[TOKEN, CHANNEL], None, &[]).unwrap();
+    let config = run(&[TOKEN, CHANNEL], &[]).unwrap();
     let shown = format!("{config:?}");
     assert!(!shown.contains("t0ken"), "{shown}");
     assert!(shown.contains("[hidden]"), "{shown}");
@@ -720,30 +509,10 @@ fn error_messages() {
             "HYBRIDGE__METRICS__PROT is not a known setting",
         ),
         (
-            ConfigError::Invalid {
-                source: file_source("metrics.port"),
-                expected: "a port number from 1 to 65535",
-            },
-            "metrics.port in /config/config.toml must be a port number from 1 to 65535",
-        ),
-        (
-            ConfigError::Syntax {
-                line: 2,
-                reason: "invalid string".into(),
-            },
-            "/config/config.toml, line 2: invalid string",
-        ),
-        (
             ConfigError::HealthPortTaken {
                 source: env_source("HYBRIDGE__METRICS__PORT"),
             },
             "HYBRIDGE__METRICS__PORT must not be 8080, which the health endpoints use",
-        ),
-        (
-            ConfigError::Unknown {
-                source: file_source("metrics.prot"),
-            },
-            "metrics.prot in /config/config.toml is not a known setting",
         ),
         (
             ConfigError::NotUtf8 {
@@ -762,7 +531,6 @@ fn errors() {
     type Case<'a> = (
         &'a str,
         &'a [(&'a str, &'a str)],
-        Option<&'a str>,
         &'a [(&'a str, &'a str)],
         &'a [ConfigError],
     );
@@ -770,7 +538,6 @@ fn errors() {
         (
             "missing token",
             &[CHANNEL],
-            None,
             &[],
             &[ConfigError::Missing {
                 var: "HYBRIDGE__DISCORD__TOKEN".into(),
@@ -779,7 +546,6 @@ fn errors() {
         (
             "empty token",
             &[CHANNEL, ("HYBRIDGE__DISCORD__TOKEN", "")],
-            None,
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__DISCORD__TOKEN"),
@@ -793,7 +559,6 @@ fn errors() {
                 ("HYBRIDGE__METRICS__ENABLED", "yes"),
                 ("HYBRIDGE__METRICS__PORT", "70000"),
             ],
-            None,
             &[],
             &[
                 ConfigError::Missing {
@@ -816,7 +581,6 @@ fn errors() {
                 CHANNEL,
                 ("HYBRIDGE__DISCORD__TOKEN_FILE", "/run/secrets/token"),
             ],
-            None,
             &[("/run/secrets/token", "s3cret")],
             &[ConfigError::Conflict {
                 var: "HYBRIDGE__DISCORD__TOKEN".into(),
@@ -829,7 +593,6 @@ fn errors() {
                 CHANNEL,
                 ("HYBRIDGE__DISCORD__TOKEN_FILE", "/run/secrets/nope"),
             ],
-            None,
             &[],
             &[ConfigError::Unreadable {
                 var: "HYBRIDGE__DISCORD__TOKEN_FILE".into(),
@@ -840,7 +603,6 @@ fn errors() {
         (
             "port zero",
             &[TOKEN, CHANNEL, ("HYBRIDGE__METRICS__PORT", "0")],
-            None,
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__METRICS__PORT"),
@@ -850,7 +612,6 @@ fn errors() {
         (
             "metrics port taken by the health endpoints",
             &[TOKEN, CHANNEL, ("HYBRIDGE__METRICS__PORT", "8080")],
-            None,
             &[],
             &[ConfigError::HealthPortTaken {
                 source: env_source("HYBRIDGE__METRICS__PORT"),
@@ -864,88 +625,14 @@ fn errors() {
                 ("HYBRIDGE__METRICS__PROT", "9100"),
                 ("HYBRIDGE_SERVICE_HOST", "10.0.0.1"),
             ],
-            None,
             &[],
             &[ConfigError::Unknown {
                 source: env_source("HYBRIDGE__METRICS__PROT"),
             }],
         ),
         (
-            "wrong type in config file",
-            &[TOKEN, CHANNEL],
-            Some("[metrics]\nport = \"high\"\nenabled = 1\n"),
-            &[],
-            &[
-                ConfigError::Invalid {
-                    source: file_source("metrics.enabled"),
-                    expected: "true or false",
-                },
-                ConfigError::Invalid {
-                    source: file_source("metrics.port"),
-                    expected: "a port number from 1 to 65535",
-                },
-            ],
-        ),
-        (
-            "unknown keys in config file",
-            &[TOKEN, CHANNEL],
-            Some("token = \"x\"\n[metrics]\nprot = 9100\n[relay]\nchannel = 1\n"),
-            &[],
-            &[
-                ConfigError::Unknown {
-                    source: file_source("metrics.prot"),
-                },
-                ConfigError::Unknown {
-                    source: file_source("relay.channel"),
-                },
-                ConfigError::Unknown {
-                    source: file_source("token"),
-                },
-            ],
-        ),
-        (
-            "config file values of the wrong type",
-            &[CHANNEL],
-            Some("[discord]\ntoken = 123\n[metrics]\nenabled = \"true\"\nport = 9100.0\n"),
-            &[],
-            &[
-                ConfigError::Invalid {
-                    source: file_source("discord.token"),
-                    expected: "a string that is not empty",
-                },
-                ConfigError::Invalid {
-                    source: file_source("metrics.enabled"),
-                    expected: "true or false",
-                },
-                ConfigError::Invalid {
-                    source: file_source("metrics.port"),
-                    expected: "a port number from 1 to 65535",
-                },
-            ],
-        ),
-        (
-            "port as a string in config file",
-            &[TOKEN, CHANNEL],
-            Some("[metrics]\nport = \"9100\"\n"),
-            &[],
-            &[ConfigError::Invalid {
-                source: file_source("metrics.port"),
-                expected: "a port number from 1 to 65535",
-            }],
-        ),
-        (
-            "missing guild bridge channel",
-            &[TOKEN],
-            None,
-            &[],
-            &[ConfigError::Missing {
-                var: "HYBRIDGE__DISCORD__GUILD_CHANNEL".into(),
-            }],
-        ),
-        (
             "guild bridge channel that is not an ID",
             &[TOKEN, ("HYBRIDGE__DISCORD__GUILD_CHANNEL", "general")],
-            None,
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__DISCORD__GUILD_CHANNEL"),
@@ -959,7 +646,6 @@ fn errors() {
                 CHANNEL,
                 ("HYBRIDGE__DISCORD__OFFICER_CHANNEL", "officers"),
             ],
-            None,
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__DISCORD__OFFICER_CHANNEL"),
@@ -969,21 +655,10 @@ fn errors() {
         (
             "unknown link encoder",
             &[TOKEN, CHANNEL, ("HYBRIDGE__RELAY__LINK_ENCODER", "stuf")],
-            None,
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__RELAY__LINK_ENCODER"),
                 expected: "pridge or none",
-            }],
-        ),
-        (
-            "blocked words that are not a list of strings",
-            &[TOKEN, CHANNEL],
-            Some("[relay]\nblocked_words = [\"bad\", 3]\n"),
-            &[],
-            &[ConfigError::Invalid {
-                source: file_source("relay.blocked_words"),
-                expected: "a list of words",
             }],
         ),
         (
@@ -993,7 +668,6 @@ fn errors() {
                 CHANNEL,
                 ("HYBRIDGE__DISCORD__OPERATOR_ROLES", "11,admins"),
             ],
-            None,
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__DISCORD__OPERATOR_ROLES"),
@@ -1003,7 +677,6 @@ fn errors() {
         (
             "empty command prefix",
             &[TOKEN, CHANNEL, ("HYBRIDGE__COMMANDS__PREFIX", "")],
-            None,
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__COMMANDS__PREFIX"),
@@ -1013,7 +686,6 @@ fn errors() {
         (
             "guild bridge channel zero",
             &[TOKEN, ("HYBRIDGE__DISCORD__GUILD_CHANNEL", "0")],
-            None,
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__DISCORD__GUILD_CHANNEL"),
@@ -1021,17 +693,13 @@ fn errors() {
             }],
         ),
     ];
-    for (name, env, config_file, files, expected) in cases {
-        assert_eq!(
-            run(env, *config_file, files).unwrap_err(),
-            *expected,
-            "{name}"
-        );
+    for (name, env, files, expected) in cases {
+        assert_eq!(run(env, files).unwrap_err(), *expected, "{name}");
     }
 }
 
 #[test]
-fn rank_roles_come_from_a_table_or_a_list() {
+fn rank_roles_come_from_a_list() {
     let roles = |pairs: &[(&str, u64)]| {
         RankRoles(
             pairs
@@ -1040,21 +708,15 @@ fn rank_roles_come_from_a_table_or_a_list() {
                 .collect(),
         )
     };
-    let file = "[discord]\nrank_roles = { Officer = 11, Member = 12 }\n";
-    let config = run(&[TOKEN, CHANNEL], Some(file), &[]).unwrap();
-    assert_eq!(
-        config.discord.rank_roles.value,
-        roles(&[("Member", 12), ("Officer", 11)])
-    );
     let variable = (
         "HYBRIDGE__DISCORD__RANK_ROLES",
         "Officer=11, Guild Master=13",
     );
-    let config = run(&[TOKEN, CHANNEL, variable], None, &[]).unwrap();
+    let config = run(&[TOKEN, CHANNEL, variable], &[]).unwrap();
     assert_eq!(
         config.discord.rank_roles.value,
         roles(&[("Officer", 11), ("Guild Master", 13)])
     );
     let broken = ("HYBRIDGE__DISCORD__RANK_ROLES", "Officer");
-    assert!(run(&[TOKEN, CHANNEL, broken], None, &[]).is_err());
+    assert!(run(&[TOKEN, CHANNEL, broken], &[]).is_err());
 }
