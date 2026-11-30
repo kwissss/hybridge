@@ -111,3 +111,21 @@ fn a_long_online_list_goes_over_several_embeds() {
         .sum();
     assert_eq!(shown, 125);
 }
+
+#[test]
+fn linked_members_show_their_discord_name() {
+    let (mut core, now) = connected_core_with(Settings {
+        links: vec![Link {
+            discord: NonZeroU64::new(77).unwrap(),
+            minecraft: "steve".into(),
+        }],
+        ..settings()
+    });
+    core.handle(Event::Connected(Side::Discord), now);
+    core.handle(online_slash("officer", ""), now);
+    let actions = feed(&mut core, now + Duration::from_secs(1));
+    assert!(
+        actions.contains(&edited("**Officer**: `[MVP] Steve` <@77>")),
+        "{actions:?}"
+    );
+}

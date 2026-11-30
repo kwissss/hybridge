@@ -1028,8 +1028,12 @@ impl Core {
                                     online::online_line(&request.list, in_game::line_room(chat));
                                 self.answer_in_game(Some(chat), line);
                             }
+                            let links = &self.links;
                             let mut embeds =
-                                online::online_embeds(&request.list, &options).into_iter();
+                                online::online_embeds(&request.list, &options, |name| {
+                                    links.of_player(name).map(|link| link.discord)
+                                })
+                                .into_iter();
                             let first = embeds.next().expect("one embed at least");
                             std::iter::once(Action::EditResponse {
                                 token: interaction.token.clone(),

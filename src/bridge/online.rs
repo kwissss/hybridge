@@ -1,3 +1,5 @@
+use std::num::NonZeroU64;
+
 use super::embeds::{Embed, GREEN};
 
 #[derive(Debug, Default)]
@@ -52,7 +54,12 @@ impl OnlineOptions {
 const MAX_DESCRIPTION: usize = 4000;
 
 // A list too long for one embed goes over several, so a big guild never fails.
-pub fn online_embeds(list: &OnlineList, options: &OnlineOptions) -> Vec<Embed> {
+// A linked member shows with their Discord mention, which an embed shows without a ping.
+pub fn online_embeds(
+    list: &OnlineList,
+    options: &OnlineOptions,
+    discord_of: impl Fn(&str) -> Option<NonZeroU64>,
+) -> Vec<Embed> {
     let embed = |author: Option<String>, description: String| Embed {
         author,
         icon_url: None,
@@ -88,7 +95,16 @@ pub fn online_embeds(list: &OnlineList, options: &OnlineOptions) -> Vec<Embed> {
         return vec![embed(Some(title), text)];
     }
     let lines = groups.iter().map(|(rank, members)| {
-        let members: Vec<String> = members.iter().map(|member| format!("`{member}`")).collect();
+        let members: Vec<String> = members
+            .iter()
+            .map(|member| {
+                let name = member.rsplit(' ').next().unwrap_or(member);
+                match discord_of(name) {
+                    Some(discord) => format!("`{member}` <@{discord}>"),
+                    None => format!("`{member}`"),
+                }
+            })
+            .collect();
         format!("**{rank}**: {}", members.join(", "))
     });
     let mut descriptions = vec![String::new()];
