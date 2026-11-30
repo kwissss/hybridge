@@ -7,7 +7,7 @@ use super::chat_line::Chat;
 use super::commands::{self, Level, result_embed};
 use super::embeds::{Embed, GREEN, YELLOW};
 use super::lookups::{LinkCheck, Waiter};
-use super::{Action, Button, Core, Interaction, Requester, Response};
+use super::{Action, Button, Core, Interaction, Outgoing, Requester, Response, in_game};
 
 // A link code works once, and only for this long.
 const CODE_LIFETIME: Duration = Duration::from_secs(600);
@@ -19,6 +19,12 @@ const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 pub struct Link {
     pub discord: NonZeroU64,
     pub minecraft: String,
+}
+
+// Where the answer to a link code goes.
+pub enum LinkAnswer {
+    Chat(Chat),
+    Private,
 }
 
 #[derive(Default)]
@@ -88,13 +94,14 @@ impl Core {
         );
         let prefix = &self.settings.command_prefix;
         // A code from a linked member switches their link to another account.
+        let private = self.private_way(&code);
         let text = match self.links.of_discord(member) {
             Some(link) => format!(
-                "You are linked to {}. Type `{prefix}link {code}` in guild chat within 10 minutes to link another account instead.",
+                "You are linked to {}. Type `{prefix}link {code}` in guild chat{private} within 10 minutes to link another account instead.",
                 link.minecraft
             ),
             None => format!(
-                "Type `{prefix}link {code}` in guild chat within 10 minutes to link your Minecraft account."
+                "Type `{prefix}link {code}` in guild chat{private} within 10 minutes to link your Minecraft account."
             ),
         };
         vec![Action::Respond {
@@ -111,7 +118,7 @@ impl Core {
         &mut self,
         player: &str,
         code: &str,
-        chat: Chat,
+        answer: LinkAnswer,
         now: Instant,
     ) -> Vec<Action> {
         let waiting = self
@@ -128,15 +135,19 @@ impl Core {
             } else {
                 "That link code is wrong or expired.".into()
             };
-            return self.reply_in_game(chat, text, now);
+            return self.link_reply(answer, player, text, now);
         };
         let link = Link {
             discord: member,
             minecraft: player.to_string(),
         };
         self.links.set(link.clone());
-        let mut actions =
-            self.reply_in_game(chat, format!("{player} is now linked to Discord."), now);
+        let mut actions = self.link_reply(
+            answer,
+            player,
+            format!("{player} is now linked to Discord."),
+            now,
+        );
         actions.extend(self.sync_link(&link));
         actions.push(Action::EditResponse {
             token,
@@ -148,6 +159,38 @@ impl Core {
         });
         actions.push(self.save_links());
         actions
+    }
+
+    // A private link attempt gets a private answer, so nothing of it reaches guild chat.
+    fn link_reply(
+        &mut self,
+        answer: LinkAnswer,
+        player: &str,
+        text: String,
+        now: Instant,
+    ) -> Vec<Action> {
+        match answer {
+            LinkAnswer::Chat(chat) => self.reply_in_game(chat, text, now),
+            LinkAnswer::Private => {
+                self.send_queue.push_back(Outgoing {
+                    text: format!("msg {player} {}", in_game::hypixel_safe(&text)),
+                    origin: None,
+                    last_part: true,
+                });
+                vec![]
+            }
+        }
+    }
+
+    // Players outside the guild link with a private message to the bridge account.
+    fn private_way(&self, code: &str) -> String {
+        match &self.bridge_account {
+            Some(account) => format!(
+                ", or privately with `/msg {account} {}link {code}`",
+                self.settings.command_prefix
+            ),
+            None => String::new(),
+        }
     }
 
     // The buttons act for whoever presses them, so each member changes only their own link.
@@ -172,7 +215,7 @@ impl Core {
             return (result_embed(commands::LINK.title, &text, GREEN), buttons);
         }
         let text = format!(
-            "To link, run /link here on Discord. It gives a code that you type as `{}link <code>` in guild chat in the game.",
+            "To link, run /link here on Discord. It gives a code that you type as `{}link <code>` in guild chat in the game, or in a private message to the bridge account.",
             self.settings.command_prefix
         );
         let button = Button {

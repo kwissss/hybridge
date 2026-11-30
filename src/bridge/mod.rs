@@ -18,7 +18,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 pub use accounts::Link;
-use accounts::Links;
+use accounts::{LinkAnswer, Links};
 use chat_line::{Chat, ChatLine, ListLine, Rejection};
 pub use commands::{Argument, DEFINITIONS as COMMANDS, Definition};
 use commands::{Command, Level};
@@ -768,6 +768,14 @@ impl Core {
                 actions
             }
             Some(ChatLine::JoinRequest { player }) => self.join_request(&player),
+            // Private messages reach no one; only a link code in one does something.
+            Some(ChatLine::Private { player, message }) => match self.prefix_command(&message) {
+                Some((definition, code)) if definition.command == Command::Link => {
+                    let code = code.unwrap_or_default();
+                    self.redeem_link_code(&player, &code, LinkAnswer::Private, now)
+                }
+                _ => vec![],
+            },
             Some(ChatLine::Invitation { inviter, guild }) => self.invited(&inviter, &guild),
             Some(ChatLine::GuildActivity { text, player, good }) => {
                 // The member list follows guild activity, also without activity notices.
@@ -968,7 +976,7 @@ impl Core {
             Command::Link => match (requester, caller) {
                 (Requester::Game(chat), Caller::Game(player)) => {
                     let code = argument.unwrap_or_default();
-                    self.redeem_link_code(&player, &code, chat, now)
+                    self.redeem_link_code(&player, &code, LinkAnswer::Chat(chat), now)
                 }
                 _ => vec![],
             },

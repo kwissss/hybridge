@@ -60,6 +60,11 @@ const REJECTIONS: [(&str, Rejection); 9] = [
 
 #[derive(Debug, PartialEq)]
 pub enum ChatLine {
+    // A private message to the bridge account, which Hypixel shows with its sender.
+    Private {
+        player: String,
+        message: String,
+    },
     JoinRequest {
         player: String,
     },
@@ -207,6 +212,16 @@ pub fn parse(line: &str) -> Option<ChatLine> {
     });
     if let Some(&(_, rejection)) = rejection {
         return Some(ChatLine::Rejected(rejection));
+    }
+    if let Some((named, message)) = line
+        .strip_prefix("From ")
+        .and_then(|rest| rest.split_once(": "))
+    {
+        let player = skip_bracketed(named).trim();
+        return Some(ChatLine::Private {
+            player: player.into(),
+            message: message.into(),
+        });
     }
     // Hypixel frames a join request with dashed lines and a hint to accept it.
     let request = line
