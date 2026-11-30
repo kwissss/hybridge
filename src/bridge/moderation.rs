@@ -5,11 +5,11 @@ use std::time::{Duration, Instant};
 use super::commands::{self, Command, Definition, Level, audit_embed, result_embed};
 use super::embeds::alert;
 use super::embeds::{GREEN, RED, YELLOW};
-use super::replies;
 use super::{
     AccountState, Action, Button, ButtonPress, Core, DiscordUser, Interaction, ONLINE_LINE,
     Outgoing, Response, in_game,
 };
+use super::{confirmations, replies};
 
 // Hypixel answers a guild command at once, so a longer wait means no answer.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -65,12 +65,9 @@ impl Core {
         let mut player = arguments.first().cloned().unwrap_or_default();
         let second_argument = arguments.get(1).cloned().unwrap_or_default();
         let line = match definition.command {
-            // The confirmation asks for the guild's name, which only its online list shows.
+            // Without a known guild name, Hypixel's guild info shows it first.
             Command::Leave => {
-                let Some(guild) = self.guild_name.clone() else {
-                    return refuse("Run /online first, so Hybridge learns the guild name.");
-                };
-                player = guild;
+                player = self.guild_name.clone().unwrap_or_default();
                 "g leave".into()
             }
             // A guild name goes last in the guild command, so a space in it adds no argument.
@@ -130,6 +127,13 @@ impl Core {
             deadline: None,
             before: None,
         };
+        if definition.command == Command::Leave && request.player.is_empty() {
+            self.look_up_guild_then_leave(request, interaction.clone());
+            return vec![Action::Respond {
+                interaction,
+                response: Response::Deferred { ephemeral: true },
+            }];
+        }
         if matches!(
             definition.command,
             Command::Kick | Command::Leave | Command::MotdClear
@@ -137,10 +141,7 @@ impl Core {
             let question = match definition.command {
                 Command::Kick => format!("Kick {}? Reason: {second_argument}", request.player),
                 Command::MotdClear => "Clear the MOTD? All its lines go away.".into(),
-                _ => format!(
-                    "Leave **{}**? Nothing is relayed until the bridge account joins a guild again.",
-                    request.player
-                ),
+                _ => confirmations::leave_question(&request.player),
             };
             return self.ask_to_confirm(request, &question, interaction, now);
         }

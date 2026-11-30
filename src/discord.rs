@@ -271,6 +271,21 @@ fn member_roles(member: Option<&PartialMember>) -> Vec<NonZeroU64> {
         .unwrap_or_default()
 }
 
+fn button_row(buttons: &[Button]) -> Component {
+    Component::ActionRow(ActionRow {
+        components: buttons.iter().map(discord_button).collect(),
+        id: None,
+    })
+}
+
+fn embed_data(embed: &Embed) -> InteractionResponseData {
+    InteractionResponseData {
+        allowed_mentions: Some(AllowedMentions::default()),
+        embeds: Some(vec![discord_embed(embed)]),
+        ..InteractionResponseData::default()
+    }
+}
+
 fn discord_button(button: &Button) -> Component {
     Component::Button(DiscordButton {
         custom_id: Some(button.id.clone()),
@@ -330,10 +345,7 @@ impl Poster {
 
     pub async fn post_buttons(&self, channel: NonZeroU64, embed: &Embed, buttons: &[Button]) {
         let embeds = [discord_embed(embed)];
-        let components = [Component::ActionRow(ActionRow {
-            components: buttons.iter().map(discord_button).collect(),
-            id: None,
-        })];
+        let components = [button_row(buttons)];
         let no_pings = AllowedMentions::default();
         let result = self
             .client
@@ -362,14 +374,9 @@ impl Poster {
             Response::Buttons { embed, buttons } => InteractionResponse {
                 kind: InteractionResponseType::ChannelMessageWithSource,
                 data: Some(InteractionResponseData {
-                    allowed_mentions: Some(AllowedMentions::default()),
-                    components: Some(vec![Component::ActionRow(ActionRow {
-                        components: buttons.iter().map(discord_button).collect(),
-                        id: None,
-                    })]),
-                    embeds: Some(vec![discord_embed(&embed)]),
+                    components: Some(vec![button_row(&buttons)]),
                     flags: Some(MessageFlags::EPHEMERAL),
-                    ..InteractionResponseData::default()
+                    ..embed_data(&embed)
                 }),
             },
             Response::Modal {
@@ -394,19 +401,15 @@ impl Poster {
             Response::Update { embed } => InteractionResponse {
                 kind: InteractionResponseType::UpdateMessage,
                 data: Some(InteractionResponseData {
-                    allowed_mentions: Some(AllowedMentions::default()),
                     components: Some(Vec::new()),
-                    embeds: Some(vec![discord_embed(&embed)]),
-                    ..InteractionResponseData::default()
+                    ..embed_data(&embed)
                 }),
             },
             Response::Embed { embed, ephemeral } => InteractionResponse {
                 kind: InteractionResponseType::ChannelMessageWithSource,
                 data: Some(InteractionResponseData {
-                    allowed_mentions: Some(AllowedMentions::default()),
-                    embeds: Some(vec![discord_embed(&embed)]),
                     flags: ephemeral.then_some(MessageFlags::EPHEMERAL),
-                    ..InteractionResponseData::default()
+                    ..embed_data(&embed)
                 }),
             },
         };
@@ -437,16 +440,19 @@ impl Poster {
         }
     }
 
-    pub async fn edit_response(&self, token: &str, embed: Embed) {
+    // Without buttons, the reply keeps the components it has.
+    pub async fn edit_response(&self, token: &str, embed: Embed, buttons: &[Button]) {
         let Some(application_id) = self.application_id().await else {
             return;
         };
         let embeds = [discord_embed(&embed)];
+        let row = [button_row(buttons)];
         let result = self
             .client
             .interaction(application_id)
             .update_response(token)
             .embeds(Some(&embeds))
+            .components((!buttons.is_empty()).then_some(&row[..]))
             .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot answer a slash command");

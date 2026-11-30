@@ -2,7 +2,7 @@ use super::moderation::officer_slash;
 use super::*;
 
 // Captured from Hypixel's /g info in the test guild, one chat line each.
-const INFO: [&str; 15] = [
+pub(super) const INFO: [&str; 15] = [
     "-----------------------------------------------------",
     "                           TEST Guild Pls Ignore",
     "Created: 2026-11-28 20:37 GMT",

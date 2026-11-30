@@ -235,6 +235,12 @@ pub enum Action {
         token: String,
         embed: Embed,
     },
+    // Replaces a deferred reply with an embed and buttons.
+    EditButtons {
+        token: String,
+        embed: Embed,
+        buttons: Vec<Button>,
+    },
     // Another message after the reply to a slash command, as public as the reply.
     FollowUp {
         token: String,
@@ -472,7 +478,7 @@ impl Core {
     fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
         match event {
             Event::ChatLine(ChatText { text: line, colors }) => {
-                if let Some(actions) = self.query_line(&line) {
+                if let Some(actions) = self.query_line(&line, now) {
                     return actions;
                 }
                 let (mut actions, officer) = self.moderation_reply(&line);

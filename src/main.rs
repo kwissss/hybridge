@@ -305,7 +305,14 @@ impl Effects {
                 interaction,
                 response,
             } => self.poster.respond(interaction, response).await,
-            Action::EditResponse { token, embed } => self.poster.edit_response(&token, embed).await,
+            Action::EditResponse { token, embed } => {
+                self.poster.edit_response(&token, embed, &[]).await
+            }
+            Action::EditButtons {
+                token,
+                embed,
+                buttons,
+            } => self.poster.edit_response(&token, embed, &buttons).await,
             Action::SetReadiness(ready) => {
                 self.readiness.store(ready, Ordering::Relaxed);
                 info!(ready, "readiness changed");

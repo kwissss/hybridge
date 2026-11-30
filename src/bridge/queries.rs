@@ -2,8 +2,8 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use super::commands::{self, Command, Definition, Level, result_embed};
-use super::embeds::{GREEN, YELLOW};
-use super::moderation::ModerationRequest;
+use super::embeds::{GREEN, RED, YELLOW};
+use super::moderation::{ModerationRequest, audit};
 use super::{Action, Core, Interaction, Outgoing, Response, replies};
 
 // Hypixel answers a guild command at once, so a longer wait means no answer.
@@ -16,6 +16,14 @@ const NOTHING_TO_SHOW: [&str; 2] = [
     "There is no recent history to display.",
 ];
 
+// A guild command that waits for a query's output.
+enum Then {
+    // The MOTD goes into the audit entry of the clear.
+    ClearMotd(ModerationRequest),
+    // The guild's name goes into the confirmation of /leave.
+    Leave(ModerationRequest, Interaction),
+}
+
 struct QueryRequest {
     definition: &'static Definition,
     reply_token: String,
@@ -25,8 +33,7 @@ struct QueryRequest {
     // Hypixel frames the output with dashed lines, which arrive one by one or in one packet.
     open: bool,
     output: Vec<String>,
-    // A clear that waits for the MOTD it removes, which its audit entry keeps.
-    then: Option<ModerationRequest>,
+    then: Option<Then>,
     // The member list for the role sync, which no member asked for.
     roster: bool,
 }
@@ -118,7 +125,7 @@ impl Core {
             deadline: None,
             open: false,
             output: Vec::new(),
-            then: Some(clear),
+            then: Some(Then::ClearMotd(clear)),
             roster: false,
         });
     }
@@ -142,6 +149,30 @@ impl Core {
         });
     }
 
+    // Hypixel's guild info starts with the guild's name, which the /leave confirmation shows.
+    pub(super) fn look_up_guild_then_leave(
+        &mut self,
+        leave: ModerationRequest,
+        interaction: Interaction,
+    ) {
+        let line = "g info".to_string();
+        self.send_queue.push_back(Outgoing {
+            text: line.clone(),
+            origin: None,
+            last_part: true,
+        });
+        self.queries.requests.push_back(QueryRequest {
+            definition: &commands::GUILD_INFO,
+            reply_token: String::new(),
+            line,
+            deadline: None,
+            open: false,
+            output: Vec::new(),
+            then: Some(Then::Leave(leave, interaction)),
+            roster: false,
+        });
+    }
+
     pub(super) fn query_sent(&mut self, line: &str, now: Instant) {
         if let Some(request) = self
             .queries
@@ -154,7 +185,7 @@ impl Core {
     }
 
     // A line that belongs to the oldest query is used up and goes nowhere else.
-    pub(super) fn query_line(&mut self, line: &str) -> Option<Vec<Action>> {
+    pub(super) fn query_line(&mut self, line: &str, now: Instant) -> Option<Vec<Action>> {
         let request = self.queries.requests.front_mut()?;
         request.deadline?;
         let parts: Vec<&str> = line.lines().map(str::trim_end).collect();
@@ -170,7 +201,7 @@ impl Core {
                 )
                 .map(String::from)
                 .collect();
-            return Some(self.finish_query(output));
+            return Some(self.finish_query(output, now));
         }
         let trimmed = line.trim();
         if let Some(title) = frame(trimmed) {
@@ -180,7 +211,7 @@ impl Core {
                 return Some(vec![]);
             }
             let output = std::mem::take(&mut request.output);
-            return Some(self.finish_query(output));
+            return Some(self.finish_query(output, now));
         }
         if request.open {
             request.output.push(line.trim_end().to_string());
@@ -190,10 +221,10 @@ impl Core {
             .iter()
             .any(|answer| trimmed.starts_with(answer))
             || replies::rejects(trimmed);
-        single.then(|| self.finish_query(vec![trimmed.to_string()]))
+        single.then(|| self.finish_query(vec![trimmed.to_string()], now))
     }
 
-    fn finish_query(&mut self, output: Vec<String>) -> Vec<Action> {
+    fn finish_query(&mut self, output: Vec<String>, now: Instant) -> Vec<Action> {
         let request = self
             .queries
             .requests
@@ -229,10 +260,20 @@ impl Core {
                 format!("```\n{text}\n```")
             }
         };
-        if let Some(mut clear) = request.then {
-            clear.before = Some(text);
-            self.queue_moderation(clear);
-            return vec![];
+        match request.then {
+            Some(Then::ClearMotd(mut clear)) => {
+                clear.before = Some(text);
+                self.queue_moderation(clear);
+                return vec![];
+            }
+            Some(Then::Leave(mut leave, interaction)) => {
+                let Some(guild) = self.guild_name.clone() else {
+                    return no_guild_name(&leave, interaction);
+                };
+                leave.player = guild;
+                return self.confirm_leave(leave, interaction, now);
+            }
+            None => {}
         }
         vec![Action::EditResponse {
             token: request.reply_token,
@@ -251,11 +292,18 @@ impl Core {
                 if request.roster {
                     continue;
                 }
-                // The clear still runs; its audit entry says that the MOTD is unknown.
-                if let Some(mut clear) = request.then {
-                    clear.before = Some("Hypixel did not show the MOTD.".into());
-                    self.queue_moderation(clear);
-                    continue;
+                match request.then {
+                    // The clear still runs; its audit entry says that the MOTD is unknown.
+                    Some(Then::ClearMotd(mut clear)) => {
+                        clear.before = Some("Hypixel did not show the MOTD.".into());
+                        self.queue_moderation(clear);
+                        continue;
+                    }
+                    Some(Then::Leave(leave, interaction)) => {
+                        actions.extend(no_guild_name(&leave, interaction));
+                        continue;
+                    }
+                    None => {}
                 }
                 actions.push(Action::EditResponse {
                     token: request.reply_token,
@@ -267,9 +315,20 @@ impl Core {
                 });
             } else {
                 let output = std::mem::take(&mut request.output);
-                actions.extend(self.finish_query(output));
+                actions.extend(self.finish_query(output, now));
             }
         }
         actions
     }
+}
+
+fn no_guild_name(leave: &ModerationRequest, interaction: Interaction) -> Vec<Action> {
+    let text = "Hypixel did not show the guild's name. Run /leave again.";
+    vec![
+        Action::EditResponse {
+            token: interaction.token,
+            embed: commands::failure_embed(leave.definition.title, text),
+        },
+        audit(leave, text, RED),
+    ]
 }

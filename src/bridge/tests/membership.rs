@@ -115,12 +115,67 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
 }
 
 #[test]
-fn leave_needs_the_guild_name_from_an_online_list() {
+fn leave_looks_up_an_unknown_guild_name_first() {
     let (mut core, now) = ready_core();
-    let text = "Run /online first, so Hybridge learns the guild name.";
     assert_eq!(
-        core.handle(operator_slash("leave", &[]), now).last(),
-        Some(&audit("Leave", "/leave", text, RED))
+        core.handle(operator_slash("leave", &[]), now),
+        [
+            Action::Respond {
+                interaction: slash_interaction("t1"),
+                response: Response::Deferred { ephemeral: true },
+            },
+            Action::SendInGame("g info".into()),
+        ]
+    );
+    let actions: Vec<Action> = super::queries::INFO
+        .iter()
+        .flat_map(|text| core.handle(line(text), now))
+        .collect();
+    let [
+        Action::EditButtons {
+            token,
+            embed,
+            buttons,
+        },
+    ] = actions.as_slice()
+    else {
+        panic!("{actions:?}");
+    };
+    assert_eq!(token, "t1");
+    assert!(
+        embed
+            .description
+            .starts_with("Leave **TEST Guild Pls Ignore**?")
+    );
+    assert_eq!(buttons[0].id, "confirm:600");
+    // The confirmation then asks for the name, as with a known name.
+    let modal = core.handle(press("confirm:600", "b1"), now);
+    assert!(
+        matches!(
+            modal.as_slice(),
+            [Action::Respond {
+                response: Response::Modal { .. },
+                ..
+            }]
+        ),
+        "{modal:?}"
+    );
+}
+
+#[test]
+fn leave_without_an_answer_says_so_and_audits_it() {
+    let (mut core, now) = ready_core();
+    core.handle(operator_slash("leave", &[]), now);
+    let text = "Hypixel did not show the guild's name. Run /leave again.";
+    assert_eq!(
+        core.handle(Event::Tick, now + Duration::from_secs(10)),
+        [
+            Action::EditResponse {
+                token: "t1".into(),
+                embed: answer("Leave", text, RED),
+            },
+            audit("Leave", "/leave", text, RED),
+        ]
     );
 }
 

@@ -2,6 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::commands::{self, Command, result_embed};
+use super::embeds::Embed;
 use super::embeds::{RED, YELLOW};
 use super::moderation::{ModerationRequest, audit};
 use super::{Action, Button, ButtonPress, Core, Interaction, ModalSubmit, Response};
@@ -18,26 +19,53 @@ impl Core {
         interaction: Interaction,
         now: Instant,
     ) -> Vec<Action> {
+        let (embed, buttons) = self.confirmation(request, question, interaction.id, now);
+        vec![Action::Respond {
+            interaction,
+            response: Response::Buttons { embed, buttons },
+        }]
+    }
+
+    // The slash command was deferred while Hypixel showed the guild's name.
+    pub(super) fn confirm_leave(
+        &mut self,
+        request: ModerationRequest,
+        interaction: Interaction,
+        now: Instant,
+    ) -> Vec<Action> {
+        let question = leave_question(&request.player);
+        let (embed, buttons) = self.confirmation(request, &question, interaction.id, now);
+        vec![Action::EditButtons {
+            token: interaction.token,
+            embed,
+            buttons,
+        }]
+    }
+
+    fn confirmation(
+        &mut self,
+        request: ModerationRequest,
+        question: &str,
+        id: NonZeroU64,
+        now: Instant,
+    ) -> (Embed, Vec<Button>) {
         let embed = result_embed(request.definition.title, question, YELLOW);
         let buttons = vec![
             Button {
-                id: format!("confirm:{}", interaction.id),
+                id: format!("confirm:{id}"),
                 label: "Confirm",
                 danger: true,
             },
             Button {
-                id: format!("cancel:{}", interaction.id),
+                id: format!("cancel:{id}"),
                 label: "Cancel",
                 danger: false,
             },
         ];
         self.moderation
             .confirmations
-            .insert(interaction.id, (request, now + CONFIRM_TIMEOUT));
-        vec![Action::Respond {
-            interaction,
-            response: Response::Buttons { embed, buttons },
-        }]
+            .insert(id, (request, now + CONFIRM_TIMEOUT));
+        (embed, buttons)
     }
 
     pub(super) fn button_pressed(&mut self, press: ButtonPress, now: Instant) -> Vec<Action> {
@@ -221,4 +249,8 @@ fn name_check(command: Command) -> Option<NameCheck> {
         }),
         _ => None,
     }
+}
+
+pub(super) fn leave_question(guild: &str) -> String {
+    format!("Leave **{guild}**? Nothing is relayed until the bridge account joins a guild again.")
 }
