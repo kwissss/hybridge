@@ -314,3 +314,47 @@ fn the_button_under_the_link_hint_gives_the_presser_a_code() {
     );
     assert!(actions.contains(&Action::SaveLinks(vec![link(8, "Alex")])));
 }
+
+#[test]
+fn a_linked_member_hears_about_their_link() {
+    let settings = Settings {
+        links: vec![link(9, "PolarBlunk")],
+        ..settings()
+    };
+    let (mut core, now) = connected_core_with(settings);
+    core.handle(Event::Connected(Side::Discord), now);
+    let actions = core.handle(discord("Alice", "!link"), now);
+    assert!(
+        actions.contains(&Action::Reply {
+            channel: GUILD_CHANNEL,
+            message: MESSAGE_ID,
+            embed: answer(
+                "Link",
+                "You are linked to PolarBlunk. Run /link to link another account, or /unlink to remove the link.",
+                GREEN
+            ),
+            buttons: Vec::new(),
+        }),
+        "{actions:?}"
+    );
+    let reply = core.handle(link_slash(9, "t1", &[""]), now);
+    let [
+        Action::Respond {
+            response: Response::Embed { embed, .. },
+            ..
+        },
+    ] = reply.as_slice()
+    else {
+        panic!("{reply:?}");
+    };
+    assert!(
+        embed
+            .description
+            .starts_with("You are linked to PolarBlunk. Type `!link ")
+    );
+    assert!(
+        embed
+            .description
+            .ends_with("to link another account instead.")
+    );
+}

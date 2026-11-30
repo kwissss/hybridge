@@ -7,7 +7,7 @@ use super::chat_line::Chat;
 use super::commands::{self, Level, result_embed};
 use super::embeds::{Embed, GREEN, YELLOW};
 use super::lookups::{LinkCheck, Waiter};
-use super::{Action, Core, Interaction, Requester, Response};
+use super::{Action, Button, Core, Interaction, Requester, Response};
 
 // A link code works once, and only for this long.
 const CODE_LIFETIME: Duration = Duration::from_secs(600);
@@ -86,10 +86,17 @@ impl Core {
             code.clone(),
             (member, interaction.token.clone(), now + CODE_LIFETIME),
         );
-        let text = format!(
-            "Type `{}link {code}` in guild chat within 10 minutes to link your Minecraft account.",
-            self.settings.command_prefix
-        );
+        let prefix = &self.settings.command_prefix;
+        // A code from a linked member switches their link to another account.
+        let text = match self.links.of_discord(member) {
+            Some(link) => format!(
+                "You are linked to {}. Type `{prefix}link {code}` in guild chat within 10 minutes to link another account instead.",
+                link.minecraft
+            ),
+            None => format!(
+                "Type `{prefix}link {code}` in guild chat within 10 minutes to link your Minecraft account."
+            ),
+        };
         vec![Action::Respond {
             interaction,
             response: Response::Embed {
@@ -143,12 +150,28 @@ impl Core {
         actions
     }
 
-    pub(super) fn link_hint(&self) -> Embed {
+    // A linked member needs no code, so only an unlinked one gets the button.
+    pub(super) fn link_hint(&self, member: NonZeroU64) -> (Embed, Vec<Button>) {
+        if let Some(link) = self.links.of_discord(member) {
+            let text = format!(
+                "You are linked to {}. Run /link to link another account, or /unlink to remove the link.",
+                link.minecraft
+            );
+            return (result_embed(commands::LINK.title, &text, GREEN), Vec::new());
+        }
         let text = format!(
             "To link, run /link here on Discord. It gives a code that you type as `{}link <code>` in guild chat in the game. The button below gives you one too.",
             self.settings.command_prefix
         );
-        result_embed(commands::LINK.title, &text, YELLOW)
+        let button = Button {
+            id: "link-code".into(),
+            label: "Get a link code",
+            danger: false,
+        };
+        (
+            result_embed(commands::LINK.title, &text, YELLOW),
+            vec![button],
+        )
     }
 
     // An operator can remove anyone's link; a member only their own.

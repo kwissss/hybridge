@@ -703,14 +703,8 @@ impl Core {
                         if let Some((definition, _)) = &command
                             && definition.command == Command::Link
                         {
-                            actions.push(origin.reply(
-                                self.link_hint(),
-                                vec![Button {
-                                    id: "link-code".into(),
-                                    label: "Get a link code",
-                                    danger: false,
-                                }],
-                            ));
+                            let (hint, buttons) = self.link_hint(message.user);
+                            actions.push(origin.reply(hint, buttons));
                         } else if let Some((definition, argument)) = command
                             && self.can_speak()
                         {
