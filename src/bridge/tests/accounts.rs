@@ -276,7 +276,7 @@ fn a_link_attempt_without_a_code_or_from_discord_explains_the_way() {
             message: MESSAGE_ID,
             embed: answer(
                 "Link",
-                "To link, run /link here on Discord. It gives a code that you type as `!link <code>` in guild chat in the game.",
+                "To link, run /link here on Discord. It gives a code that you type as `!link <code>` in guild chat in the game. Not in the guild? Run /link with your Minecraft name instead. It checks the Discord name on your Hypixel profile.",
                 YELLOW
             ),
             buttons: vec![Button {
@@ -389,4 +389,29 @@ fn the_unlink_button_removes_only_the_pressers_link() {
     });
     let actions = core.handle(press, now);
     assert!(actions.contains(&Action::SaveLinks(vec![link(9, "PolarBlunk")])));
+}
+
+#[test]
+fn without_an_api_key_the_hint_names_only_guild_chat() {
+    let (mut core, now) = connected_core_with(Settings {
+        lookups: false,
+        ..settings()
+    });
+    let reply = core.handle(link_slash(7, "t1", &[""]), now);
+    let [
+        Action::Respond {
+            response: Response::Embed { embed, .. },
+            ..
+        },
+    ] = reply.as_slice()
+    else {
+        panic!("{reply:?}");
+    };
+    assert!(
+        embed
+            .description
+            .ends_with("to link your Minecraft account."),
+        "{}",
+        embed.description
+    );
 }

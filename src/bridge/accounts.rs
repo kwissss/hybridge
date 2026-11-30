@@ -94,7 +94,8 @@ impl Core {
                 link.minecraft
             ),
             None => format!(
-                "Type `{prefix}link {code}` in guild chat within 10 minutes to link your Minecraft account."
+                "Type `{prefix}link {code}` in guild chat within 10 minutes to link your Minecraft account.{}",
+                self.outside_guild_way()
             ),
         };
         vec![Action::Respond {
@@ -172,8 +173,9 @@ impl Core {
             return (result_embed(commands::LINK.title, &text, GREEN), buttons);
         }
         let text = format!(
-            "To link, run /link here on Discord. It gives a code that you type as `{}link <code>` in guild chat in the game.",
-            self.settings.command_prefix
+            "To link, run /link here on Discord. It gives a code that you type as `{}link <code>` in guild chat in the game.{}",
+            self.settings.command_prefix,
+            self.outside_guild_way()
         );
         let button = Button {
             id: "link-code".into(),
@@ -184,6 +186,15 @@ impl Core {
             result_embed(commands::LINK.title, &text, YELLOW),
             vec![button],
         )
+    }
+
+    // A player outside the guild cannot use guild chat, but the Hypixel profile needs the key.
+    fn outside_guild_way(&self) -> &'static str {
+        if self.settings.lookups {
+            " Not in the guild? Run /link with your Minecraft name instead. It checks the Discord name on your Hypixel profile."
+        } else {
+            ""
+        }
     }
 
     // An operator can remove anyone's link; a member only their own.
