@@ -154,7 +154,7 @@ impl Core {
     pub(super) fn link_hint(&self, member: NonZeroU64) -> (Embed, Vec<Button>) {
         if let Some(link) = self.links.of_discord(member) {
             let text = format!(
-                "You are linked to {}. Run /link to link another account, or /unlink to remove the link. The buttons below do the same.",
+                "You are linked to {}. Run /link to link another account, or /unlink to remove the link.",
                 link.minecraft
             );
             let buttons = vec![
@@ -172,7 +172,7 @@ impl Core {
             return (result_embed(commands::LINK.title, &text, GREEN), buttons);
         }
         let text = format!(
-            "To link, run /link here on Discord. It gives a code that you type as `{}link <code>` in guild chat in the game. The button below gives you one too.",
+            "To link, run /link here on Discord. It gives a code that you type as `{}link <code>` in guild chat in the game.",
             self.settings.command_prefix
         );
         let button = Button {

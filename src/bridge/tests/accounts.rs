@@ -276,7 +276,7 @@ fn a_link_attempt_without_a_code_or_from_discord_explains_the_way() {
             message: MESSAGE_ID,
             embed: answer(
                 "Link",
-                "To link, run /link here on Discord. It gives a code that you type as `!link <code>` in guild chat in the game. The button below gives you one too.",
+                "To link, run /link here on Discord. It gives a code that you type as `!link <code>` in guild chat in the game.",
                 YELLOW
             ),
             buttons: vec![Button {
@@ -330,7 +330,7 @@ fn a_linked_member_hears_about_their_link() {
             message: MESSAGE_ID,
             embed: answer(
                 "Link",
-                "You are linked to PolarBlunk. Run /link to link another account, or /unlink to remove the link. The buttons below do the same.",
+                "You are linked to PolarBlunk. Run /link to link another account, or /unlink to remove the link.",
                 GREEN
             ),
             buttons: vec![
