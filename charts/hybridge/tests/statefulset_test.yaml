@@ -1,0 +1,137 @@
+suite: statefulset contract
+templates:
+  - templates/workload.yaml
+  - templates/pvc.yaml
+set:
+  discord.existingSecret: hybridge-discord
+  controller.type: statefulset
+release:
+  name: hybridge
+tests:
+  - it: owns the database PVC through a volumeClaimTemplate
+    set:
+      persistence.storageClass: local-path
+      persistence.annotations:
+        example.com/owner: hybridge
+      persistence.dataSourceRef:
+        kind: Restore
+        name: hybridge
+    asserts:
+      - template: templates/workload.yaml
+        isKind:
+          of: StatefulSet
+      - template: templates/workload.yaml
+        equal:
+          path: spec.serviceName
+          value: hybridge
+      - template: templates/workload.yaml
+        notExists:
+          path: spec.strategy
+      - template: templates/workload.yaml
+        equal:
+          path: spec.podManagementPolicy
+          value: Parallel
+      - template: templates/workload.yaml
+        equal:
+          path: spec.volumeClaimTemplates
+          value:
+            - metadata:
+                name: data
+                annotations:
+                  example.com/owner: hybridge
+              spec:
+                accessModes:
+                  - ReadWriteOnce
+                storageClassName: local-path
+                resources:
+                  requests:
+                    storage: 256Mi
+                dataSourceRef:
+                  kind: Restore
+                  name: hybridge
+      - template: templates/workload.yaml
+        notExists:
+          path: spec.template.spec.volumes[?(@.name == "data")]
+      - template: templates/workload.yaml
+        contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: data
+            mountPath: /config
+      - template: templates/pvc.yaml
+        hasDocuments:
+          count: 0
+
+  - it: mounts an existing claim without a volumeClaimTemplate
+    set:
+      persistence.existingClaim: hybridge
+    asserts:
+      - template: templates/workload.yaml
+        notExists:
+          path: spec.volumeClaimTemplates
+      - template: templates/workload.yaml
+        contains:
+          path: spec.template.spec.volumes
+          content:
+            name: data
+            persistentVolumeClaim:
+              claimName: hybridge
+
+  - it: uses an emptyDir when persistence is disabled
+    set:
+      persistence.enabled: false
+    asserts:
+      - template: templates/workload.yaml
+        notExists:
+          path: spec.volumeClaimTemplates
+      - template: templates/workload.yaml
+        contains:
+          path: spec.template.spec.volumes
+          content:
+            name: data
+            emptyDir: {}
+
+  - it: leaves optional claim fields unset by default
+    asserts:
+      - template: templates/workload.yaml
+        equal:
+          path: spec.volumeClaimTemplates
+          value:
+            - metadata:
+                name: data
+              spec:
+                accessModes:
+                  - ReadWriteOnce
+                resources:
+                  requests:
+                    storage: 256Mi
+
+  - it: can explicitly disable dynamic provisioning for the claim
+    set:
+      persistence.storageClass: ""
+    asserts:
+      - template: templates/workload.yaml
+        equal:
+          path: spec.volumeClaimTemplates[0].spec.storageClassName
+          value: ""
+
+  - it: keeps the claim template when paused
+    set:
+      replicaCount: 0
+    asserts:
+      - template: templates/workload.yaml
+        equal:
+          path: spec.replicas
+          value: 0
+      - template: templates/workload.yaml
+        equal:
+          path: spec.volumeClaimTemplates[0].metadata.name
+          value: data
+
+  - it: refuses a name too long for the StatefulSet pod labels
+    set:
+      fullnameOverride: a-name-that-is-fifty-three-characters-long-for-the-st
+    asserts:
+      - template: templates/workload.yaml
+        failedTemplate:
+          errorPattern: 52 characters or fewer

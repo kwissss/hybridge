@@ -1,24 +1,27 @@
 use super::*;
 
 #[test]
-fn guild_activity_becomes_compact_embeds() {
+fn guild_notifications_becomes_compact_embeds() {
     let cases = [
         (
             "Guild > Steve joined.",
-            activity("Steve joined.", "Steve", GREEN),
+            notification("Steve joined.", "Steve", GREEN),
         ),
-        ("Guild > Steve left.", activity("Steve left.", "Steve", RED)),
+        (
+            "Guild > Steve left.",
+            notification("Steve left.", "Steve", RED),
+        ),
         (
             "[VIP] Steve joined the guild!",
-            activity("[VIP] Steve joined the guild!", "Steve", GREEN),
+            notification("[VIP] Steve joined the guild!", "Steve", GREEN),
         ),
         (
             "[MVP+] Alex left the guild!",
-            activity("[MVP+] Alex left the guild!", "Alex", RED),
+            notification("[MVP+] Alex left the guild!", "Alex", RED),
         ),
         (
             "[VIP] Steve was kicked from the guild by [MVP++] Boss!",
-            activity(
+            notification(
                 "[VIP] Steve was kicked from the guild by [MVP++] Boss!",
                 "Steve",
                 RED,
@@ -26,7 +29,7 @@ fn guild_activity_becomes_compact_embeds() {
         ),
         (
             "[VIP] Steve was promoted from Member to Officer",
-            activity(
+            notification(
                 "[VIP] Steve was promoted from Member to Officer",
                 "Steve",
                 GREEN,
@@ -34,7 +37,7 @@ fn guild_activity_becomes_compact_embeds() {
         ),
         (
             "[VIP] Steve was demoted from Officer to Member",
-            activity(
+            notification(
                 "[VIP] Steve was demoted from Officer to Member",
                 "Steve",
                 RED,
@@ -42,19 +45,19 @@ fn guild_activity_becomes_compact_embeds() {
         ),
         (
             "[MVP++] Boss has muted [VIP] Steve for 1h",
-            activity("[MVP++] Boss has muted [VIP] Steve for 1h", "Steve", RED),
+            notification("[MVP++] Boss has muted [VIP] Steve for 1h", "Steve", RED),
         ),
         (
             "[MVP++] Boss has unmuted [VIP] Steve",
-            activity("[MVP++] Boss has unmuted [VIP] Steve", "Steve", GREEN),
+            notification("[MVP++] Boss has unmuted [VIP] Steve", "Steve", GREEN),
         ),
         (
             "[MVP++] Boss has muted the guild chat for 30m",
-            activity("[MVP++] Boss has muted the guild chat for 30m", "Boss", RED),
+            notification("[MVP++] Boss has muted the guild chat for 30m", "Boss", RED),
         ),
         (
             "[MVP++] Boss has unmuted the guild chat!",
-            activity("[MVP++] Boss has unmuted the guild chat!", "Boss", GREEN),
+            notification("[MVP++] Boss has unmuted the guild chat!", "Boss", GREEN),
         ),
         // From research of Hypixel's guild news lines, not captured.
         (
@@ -67,7 +70,7 @@ fn guild_activity_becomes_compact_embeds() {
         ),
         (
             "Guild > [MVP++] Boss gifted the MVP+ rank to Steve!",
-            activity(
+            notification(
                 "[MVP++] Boss gifted the MVP+ rank to Steve!",
                 "Steve",
                 GREEN,
@@ -75,7 +78,7 @@ fn guild_activity_becomes_compact_embeds() {
         ),
         (
             "[MVP++] Boss gifted 30 Days of MVP++ to Steve!",
-            activity(
+            notification(
                 "[MVP++] Boss gifted 30 Days of MVP++ to Steve!",
                 "Steve",
                 GREEN,
@@ -98,21 +101,21 @@ fn guild_activity_becomes_compact_embeds() {
 }
 
 #[test]
-fn guild_activity_follows_the_settings() {
-    let activity_channel = NonZeroU64::new(77).unwrap();
+fn guild_notifications_follows_the_settings() {
+    let notification_channel = NonZeroU64::new(77).unwrap();
     let mut core = Core::new(Settings {
-        activity_channel: Some(activity_channel),
+        notification_channel: Some(notification_channel),
         ..settings()
     });
     assert_eq!(
         core.handle(line("Guild > Steve joined."), Instant::now()),
         [embeds_to(
-            activity_channel,
-            vec![activity("Steve joined.", "Steve", GREEN)]
+            notification_channel,
+            vec![notification("Steve joined.", "Steve", GREEN)]
         )]
     );
     let mut core = Core::new(Settings {
-        activity_channel: None,
+        notifications: false,
         ..settings()
     });
     assert_eq!(
@@ -122,7 +125,7 @@ fn guild_activity_follows_the_settings() {
 }
 
 #[test]
-fn guild_activity_comes_after_waiting_lines() {
+fn guild_notifications_comes_after_waiting_lines() {
     let mut core = Core::new(settings());
     let now = Instant::now();
     core.handle(line("Guild > [VIP] Steve: bye all"), now);
@@ -133,7 +136,10 @@ fn guild_activity_comes_after_waiting_lines() {
                 GUILD_CHANNEL,
                 vec![embed(Some("VIP"), "Steve", GRAY, &["bye all"])]
             ),
-            embeds_to(GUILD_CHANNEL, vec![activity("Steve left.", "Steve", RED)]),
+            embeds_to(
+                GUILD_CHANNEL,
+                vec![notification("Steve left.", "Steve", RED)]
+            ),
         ]
     );
 }
@@ -141,6 +147,6 @@ fn guild_activity_comes_after_waiting_lines() {
 fn guild_news(text: &str) -> Embed {
     Embed {
         icon_url: None,
-        ..activity(text, "", GREEN)
+        ..notification(text, "", GREEN)
     }
 }

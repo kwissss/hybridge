@@ -36,6 +36,11 @@ impl Api {
                 .client
                 .get(format!("https://api.hypixel.net/v2/player?uuid={uuid}"))
                 .header("API-Key", &self.key),
+            // The smallest Hypixel endpoint that needs a key.
+            Fetch::KeyCheck => self
+                .client
+                .get("https://api.hypixel.net/v2/punishmentstats")
+                .header("API-Key", &self.key),
             Fetch::Profiles(uuid) => self
                 .client
                 .get(format!(

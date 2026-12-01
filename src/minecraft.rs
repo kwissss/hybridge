@@ -1,6 +1,3 @@
-use std::fs::{OpenOptions, Permissions};
-use std::io::Write;
-use std::os::unix::fs::PermissionsExt;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -12,12 +9,11 @@ use azalea::{ClientBuilder, Event as GameEvent, FormattedText};
 use tokio::sync::mpsc;
 use tracing::{debug, error, info, warn};
 
-use crate::bridge::{ChatText, Event, SEND_INTERVAL, Side};
+use crate::bridge::{ChatText, Event, SEND_INTERVAL, Side, stop_reason};
+use crate::store::Store;
 
 const SERVER: &str = "mc.hypixel.net";
 const WHITE: u32 = 0xFFFFFF;
-const TOKEN_CACHE: &str = "/data/microsoft-token.json";
-const TOKEN_CACHE_TEMP: &str = "/data/microsoft-token.json.tmp";
 
 // Each failure in a row doubles the wait, from FIRST_DELAY up to MAX_DELAY. A session
 // that lasts STABLE_SESSION counts as a success.
@@ -42,6 +38,8 @@ struct Session {
     // until the next is due, so the gap is kept here too.
     last_command: Option<Instant>,
     held: Option<String>,
+    // A handle for /logout, which stops the client from outside its handler.
+    client: Option<Client>,
 }
 
 // azalea needs a Default state, so the channels are optional although run always sets them.
@@ -61,36 +59,70 @@ fn backoff(failures: u32) -> Duration {
 pub async fn run(
     events: mpsc::UnboundedSender<Event>,
     to_minecraft: mpsc::UnboundedReceiver<ToMinecraft>,
+    mut logout: mpsc::UnboundedReceiver<()>,
+    store: Store,
 ) {
-    let mut failures = 0;
-    let account = loop {
-        match login(&events).await {
-            Ok(account) => break account,
-            Err(problem) => {
-                error!(error = problem, "the login failed");
-                let _ = events.send(Event::Problem(problem));
-                tokio::time::sleep(backoff(failures)).await;
-                failures += 1;
+    tokio::spawn(refresh_token_cache(events.clone(), store.clone()));
+    let to_minecraft = Arc::new(Mutex::new(to_minecraft));
+    loop {
+        let mut failures = 0;
+        let account = loop {
+            match login(&events, &store).await {
+                Ok(account) => break account,
+                Err(problem) => {
+                    error!(error = problem, "the login failed");
+                    let _ = events.send(Event::Problem(problem));
+                    tokio::time::sleep(backoff(failures)).await;
+                    failures += 1;
+                }
             }
+        };
+        info!(username = account.username(), "logged in to Minecraft");
+        let _ = events.send(Event::BridgeAccount(account.username().to_string()));
+        let session: Arc<Mutex<Session>> = Arc::default();
+        let client = ClientBuilder::new()
+            .set_handler(handle)
+            .reconnect_after(FIRST_DELAY)
+            .set_state(State {
+                events: Some(events.clone()),
+                to_minecraft: Some(to_minecraft.clone()),
+                session: session.clone(),
+            })
+            .start(account, SERVER);
+        tokio::pin!(client);
+        tokio::select! {
+            _ = &mut client => {
+                error!("the Minecraft client stopped, logging in again");
+                continue;
+            }
+            Some(()) = logout.recv() => info!("logging out of Minecraft for /logout"),
         }
-    };
-    info!(username = account.username(), "logged in to Minecraft");
-    let _ = events.send(Event::BridgeAccount(account.username().to_string()));
-    tokio::spawn(refresh_token_cache(events.clone()));
-    ClientBuilder::new()
-        .set_handler(handle)
-        .reconnect_after(FIRST_DELAY)
-        .set_state(State {
-            events: Some(events),
-            to_minecraft: Some(Arc::new(Mutex::new(to_minecraft))),
-            session: Arc::default(),
-        })
-        .start(account, SERVER)
-        .await;
+        // azalea stops the client between reconnects too, also for a banned account.
+        let running = session
+            .lock()
+            .expect("no handler panics while it holds the lock")
+            .client
+            .take();
+        match running {
+            Some(running) => {
+                running.exit();
+                if tokio::time::timeout(Duration::from_secs(10), client)
+                    .await
+                    .is_err()
+                {
+                    warn!("the Minecraft client did not stop within 10 seconds");
+                }
+            }
+            None => warn!("no Minecraft client to stop"),
+        }
+        store.clear_microsoft_token();
+        info!("logged out of Minecraft, starting a new login");
+        let _ = events.send(Event::Disconnected(Side::Minecraft));
+    }
 }
 
-async fn login(events: &mpsc::UnboundedSender<Event>) -> Result<Account, String> {
-    let token = microsoft_token(events)
+async fn login(events: &mpsc::UnboundedSender<Event>, store: &Store) -> Result<Account, String> {
+    let token = microsoft_token(events, store)
         .await
         .map_err(|err| format!("The Microsoft login failed: {err}"))?;
     Account::with_microsoft_access_token(token)
@@ -98,15 +130,18 @@ async fn login(events: &mpsc::UnboundedSender<Event>) -> Result<Account, String>
         .map_err(|err| format!("The Minecraft login failed: {err}"))
 }
 
-async fn refresh_token_cache(events: mpsc::UnboundedSender<Event>) {
+async fn refresh_token_cache(events: mpsc::UnboundedSender<Event>, store: Store) {
     let client = reqwest::Client::new();
     loop {
         tokio::time::sleep(TOKEN_REFRESH_INTERVAL).await;
-        let Some(cached) = read_token_cache().filter(ExpiringValue::is_expired) else {
+        let Some(stored) = store.microsoft_token() else {
+            continue;
+        };
+        let Some(cached) = parse_token_cache(&stored).filter(ExpiringValue::is_expired) else {
             continue;
         };
         match auth::refresh_ms_auth_token(&client, &cached.data.refresh_token, None, None).await {
-            Ok(fresh) => write_token_cache(&fresh),
+            Ok(fresh) => store.replace_microsoft_token(&stored, &token_json(&fresh)),
             Err(err) => {
                 warn!(error = %err, "cannot refresh the cached Microsoft token");
                 let _ = events.send(Event::Problem(format!(
@@ -133,6 +168,9 @@ async fn handle(client: Client, event: GameEvent, state: State) {
         .session
         .lock()
         .expect("no handler panics while it holds the lock");
+    if session.client.is_none() {
+        session.client = Some(client.clone());
+    }
     let event = match event {
         GameEvent::Tick => {
             if session.failures > 0
@@ -204,20 +242,12 @@ async fn handle(client: Client, event: GameEvent, state: State) {
             session.forced = false;
             session.since = None;
             set_reconnect_delay(&client, backoff(session.failures));
-            if !reason.is_empty() {
-                let _ = events.send(Event::Problem(format!(
-                    "Hypixel closed the connection: {reason}"
-                )));
-            }
-            // Each login of a banned account only shows the ban again, so the bridge stops.
-            if ["You are permanently banned", "You are temporarily banned"]
-                .iter()
-                .any(|ban| reason.contains(ban))
-            {
+            // azalea reconnects right after this handler, so the stop cannot wait for the core.
+            if stop_reason(&reason).is_some() {
                 client.ecs.write().remove_resource::<AutoReconnectDelay>();
-                let _ = events.send(Event::Problem(
-                    "The bridge account is banned, so Hybridge stops reconnecting. Restart Hybridge after the ban ends.".into(),
-                ));
+            }
+            if !reason.is_empty() {
+                let _ = events.send(Event::Closed(reason));
             }
             Event::Disconnected(Side::Minecraft)
         }
@@ -263,18 +293,19 @@ fn flatten_chat(component: &FormattedText, parent_color: Option<u32>, line: &mut
 }
 
 // azalea's own login flow prints the device code as plain text, so this flow logs it as JSON
-// and sends it to the admin channel instead.
+// and sends it to the log channel instead.
 async fn microsoft_token(
     events: &mpsc::UnboundedSender<Event>,
+    store: &Store,
 ) -> Result<ExpiringValue<AccessTokenResponse>, String> {
     let client = reqwest::Client::new();
-    if let Some(cached) = read_token_cache() {
+    if let Some(cached) = read_token_cache(store) {
         if !cached.is_expired() {
             return Ok(cached);
         }
         match auth::refresh_ms_auth_token(&client, &cached.data.refresh_token, None, None).await {
             Ok(fresh) => {
-                write_token_cache(&fresh);
+                write_token_cache(store, &fresh);
                 return Ok(fresh);
             }
             Err(err) => {
@@ -296,34 +327,24 @@ async fn microsoft_token(
     let token = auth::get_ms_auth_token(&client, code, None)
         .await
         .map_err(|err| err.to_string())?;
-    write_token_cache(&token);
+    write_token_cache(store, &token);
     Ok(token)
 }
 
-fn read_token_cache() -> Option<ExpiringValue<AccessTokenResponse>> {
-    let text = std::fs::read_to_string(TOKEN_CACHE).ok()?;
-    serde_json::from_str(&text)
-        .inspect_err(
-            |err| warn!(path = TOKEN_CACHE, error = %err, "ignoring an unreadable token cache"),
-        )
+fn read_token_cache(store: &Store) -> Option<ExpiringValue<AccessTokenResponse>> {
+    parse_token_cache(&store.microsoft_token()?)
+}
+
+fn parse_token_cache(stored: &str) -> Option<ExpiringValue<AccessTokenResponse>> {
+    serde_json::from_str(stored)
+        .inspect_err(|err| warn!(error = %err, "ignoring an unreadable Microsoft token"))
         .ok()
 }
 
-fn write_token_cache(token: &ExpiringValue<AccessTokenResponse>) {
-    let json = serde_json::to_string(token).expect("the token serializes to JSON");
-    // The cache holds a refresh token, so only the bridge user may read it. The rename
-    // replaces the old cache in one step, so a crash never leaves half a file.
-    let written = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .open(TOKEN_CACHE_TEMP)
-        .and_then(|mut file| {
-            file.set_permissions(Permissions::from_mode(0o600))?;
-            file.write_all(json.as_bytes())
-        })
-        .and_then(|()| std::fs::rename(TOKEN_CACHE_TEMP, TOKEN_CACHE));
-    if let Err(err) = written {
-        warn!(path = TOKEN_CACHE, error = %err, "cannot write the token cache, the next start needs a new login");
-    }
+fn write_token_cache(store: &Store, token: &ExpiringValue<AccessTokenResponse>) {
+    store.save_microsoft_token(&token_json(token));
+}
+
+fn token_json(token: &ExpiringValue<AccessTokenResponse>) -> String {
+    serde_json::to_string(token).expect("the token serializes to JSON")
 }

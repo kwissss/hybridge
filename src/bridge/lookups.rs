@@ -4,9 +4,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use super::commands::{self, SkyBlockLevel, level_embed, level_line};
-use super::embeds::{RED, alert};
-use super::{Action, Caller, Core, Requester, Response};
+use super::Requester;
+use super::commands;
+use super::commands::level::SkyBlockLevel;
 
 // Mojang lets another player take a changed name only after 37 days, so a cached
 // name never points at the wrong player.
@@ -25,12 +25,17 @@ pub enum Fetch {
     Profiles(String),
     // A player UUID without dashes, for the Discord name on the player's Hypixel profile.
     Player(String),
+    // A small request that only shows whether Hypixel accepts the API key.
+    KeyCheck,
 }
 
 impl Fetch {
     // Hypixel's rate limit counts these fetches, and Mojang's does not.
     fn hypixel(&self) -> bool {
-        matches!(self, Fetch::Profiles(_) | Fetch::Player(_))
+        matches!(
+            self,
+            Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck
+        )
     }
 }
 
@@ -54,16 +59,21 @@ pub struct RateLimit {
 }
 
 pub struct Waiter {
-    pub requester: Requester,
+    // Nobody waits for an auto-link.
+    pub requester: Option<Requester>,
     pub player: String,
     // A link check instead of a lookup.
     pub link: Option<LinkCheck>,
 }
 
-pub struct LinkCheck {
-    pub member: NonZeroU64,
-    // The Discord username, which the Hypixel profile must name.
-    pub username: String,
+pub enum LinkCheck {
+    // The Hypixel profile must name this Discord username.
+    Member {
+        member: NonZeroU64,
+        username: String,
+    },
+    // An auto-link takes the Discord name that the Hypixel profile shows.
+    Auto,
 }
 
 pub enum Outcome {
@@ -71,11 +81,23 @@ pub enum Outcome {
     Answer(Waiter, Result<SkyBlockLevel, String>),
     // The Hypixel profile names the member's Discord account.
     Linked(Waiter),
+    // The Discord name on the player's Hypixel profile, for an auto-link.
+    Named(Waiter, Option<String>),
     Alert(String),
+}
+
+// Whether Hypixel accepts the API key, as the last lookup showed.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub enum KeyState {
+    #[default]
+    Unknown,
+    Working,
+    Rejected,
 }
 
 #[derive(Default)]
 pub struct Lookups {
+    pub key: KeyState,
     cache: HashMap<Fetch, (Instant, String)>,
     waiting: HashMap<Fetch, Vec<Waiter>>,
     held: VecDeque<Fetch>,
@@ -95,7 +117,7 @@ impl Lookups {
     pub fn start(
         &mut self,
         player: String,
-        requester: Requester,
+        requester: Option<Requester>,
         link: Option<LinkCheck>,
         now: Instant,
     ) -> Vec<Outcome> {
@@ -129,6 +151,16 @@ impl Lookups {
             && self
                 .remaining
                 .is_none_or(|remaining| remaining > self.in_flight)
+    }
+
+    // A check while one waits for its answer changes nothing.
+    pub fn check_key(&mut self, now: Instant) -> Vec<Outcome> {
+        if self.waiting.contains_key(&Fetch::KeyCheck) {
+            return vec![];
+        }
+        self.waiting.insert(Fetch::KeyCheck, Vec::new());
+        self.held.push_back(Fetch::KeyCheck);
+        self.release(now)
     }
 
     fn release(&mut self, now: Instant) -> Vec<Outcome> {
@@ -177,6 +209,9 @@ impl Lookups {
         };
         match (&fetch, response.status) {
             (_, 200) => {
+                if fetch.hypixel() {
+                    self.key = KeyState::Working;
+                }
                 self.cache.retain(|_, (expires, _)| now < *expires);
                 // A body that cannot answer a lookup is not cached, so the next lookup asks again.
                 let (ttl, usable) = match &fetch {
@@ -186,7 +221,7 @@ impl Lookups {
                         !matches!(profiles_of(&response.body, uuid), Profiles::NotAList),
                     ),
                     // A member may have just set their Discord name in the game.
-                    Fetch::Player(_) => (Duration::ZERO, false),
+                    Fetch::Player(_) | Fetch::KeyCheck => (Duration::ZERO, false),
                 };
                 if usable {
                     self.cache
@@ -212,11 +247,16 @@ impl Lookups {
                 self.held.push_front(fetch);
                 vec![]
             }
+            // One alert for each time the key stops working, not one for each lookup.
             (_, 403) if fetch.hypixel() => {
-                let mut outcomes = vec![Outcome::Alert(format!(
-                    "The Hypixel API refuses the API key, so lookups fail. Hypixel says: {}",
-                    cause(&response.body)
-                ))];
+                let mut outcomes = Vec::new();
+                if self.key != KeyState::Rejected {
+                    outcomes.push(Outcome::Alert(format!(
+                        "The Hypixel API refuses the API key, so lookups fail. Hypixel says: {}",
+                        cause(&response.body)
+                    )));
+                }
+                self.key = KeyState::Rejected;
                 outcomes.extend(fail(waiters, unavailable(&fetch)));
                 outcomes
             }
@@ -262,13 +302,22 @@ impl Lookups {
                 }
                 None => vec![Outcome::Answer(waiter, Err(unavailable(fetch)))],
             },
+            // Nobody waits for a key check, so it has no body to use.
+            Fetch::KeyCheck => vec![],
             Fetch::Player(_) => {
                 let json: Value = serde_json::from_str(body).unwrap_or_default();
                 if json["success"] != Value::Bool(true) {
                     return vec![Outcome::Answer(waiter, Err(unavailable(fetch)))];
                 }
                 let named = json["player"]["socialMedia"]["links"]["DISCORD"].as_str();
-                let username = waiter.link.as_ref().map(|link| link.username.as_str());
+                let username = match &waiter.link {
+                    Some(LinkCheck::Auto) => {
+                        let named = named.map(String::from);
+                        return vec![Outcome::Named(waiter, named)];
+                    }
+                    Some(LinkCheck::Member { username, .. }) => Some(username.as_str()),
+                    None => None,
+                };
                 match named {
                     Some(named)
                         if username.is_some_and(|name| named.eq_ignore_ascii_case(name)) =>
@@ -322,7 +371,7 @@ fn fail(waiters: Vec<Waiter>, text: String) -> Vec<Outcome> {
 fn unavailable(fetch: &Fetch) -> String {
     let api = match fetch {
         Fetch::Uuid(_) => "Mojang",
-        Fetch::Profiles(_) | Fetch::Player(_) => "Hypixel",
+        Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck => "Hypixel",
     };
     format!("The {api} API is not available. Try again later.")
 }
@@ -373,100 +422,5 @@ fn profiles_of(body: &str, uuid: &str) -> Profiles {
     Profiles::Found {
         experience: experience as u64,
         profile: name.to_string(),
-    }
-}
-
-impl Core {
-    pub(super) fn start_level(
-        &mut self,
-        argument: Option<String>,
-        caller: Caller,
-        requester: Requester,
-        now: Instant,
-    ) -> Vec<Action> {
-        // Only a prefix command from Discord can name no player, as a slash command requires one.
-        let player = match (argument, caller) {
-            (Some(player), _) | (None, Caller::Game(player)) => player,
-            (None, Caller::Discord(_)) => {
-                let text = format!(
-                    "Name a player, for example {}level PolarBlunk.",
-                    self.settings.command_prefix
-                );
-                return self.level_failure(requester, text, now);
-            }
-        };
-        if !self.settings.lookups {
-            let text = "Lookups are not configured on this bridge.";
-            return self.level_failure(requester, text.into(), now);
-        }
-        let mut actions = Vec::new();
-        if let Requester::Slash(interaction, _) = &requester {
-            actions.push(Action::Respond {
-                interaction: interaction.clone(),
-                response: Response::Deferred { ephemeral: false },
-            });
-        }
-        let outcomes = self.lookups.start(player, requester, None, now);
-        actions.extend(self.lookup_outcomes(outcomes, now));
-        actions
-    }
-
-    fn level_failure(&mut self, requester: Requester, text: String, now: Instant) -> Vec<Action> {
-        match requester {
-            Requester::Game(chat) => self.reply_in_game(chat, text, now),
-            Requester::Slash(interaction, chat) => {
-                let embed = commands::failure_embed(commands::LEVEL.title, &text);
-                self.answer_in_game(chat, text);
-                vec![Action::Respond {
-                    interaction,
-                    response: Response::Embed {
-                        embed,
-                        ephemeral: false,
-                    },
-                }]
-            }
-        }
-    }
-
-    // A slash lookup is always deferred, so its answer edits the first response.
-    pub(super) fn lookup_outcomes(&mut self, outcomes: Vec<Outcome>, now: Instant) -> Vec<Action> {
-        let mut actions = Vec::new();
-        for outcome in outcomes {
-            match outcome {
-                Outcome::Fetch(fetch) => actions.push(Action::Fetch(fetch)),
-                Outcome::Alert(text) => actions.push(Action::Alert(alert(text, RED))),
-                Outcome::Linked(waiter) => actions.extend(self.linked_by_profile(waiter)),
-                Outcome::Answer(waiter, Err(text)) if waiter.link.is_some() => {
-                    if let Requester::Slash(interaction, _) = waiter.requester {
-                        actions.push(Action::EditResponse {
-                            token: interaction.token,
-                            embed: commands::failure_embed(commands::LINK.title, &text),
-                        });
-                    }
-                }
-                Outcome::Answer(waiter, answer) => {
-                    let text = match &answer {
-                        Ok(level) => level_line(level),
-                        Err(text) => text.clone(),
-                    };
-                    actions.extend(match waiter.requester {
-                        Requester::Game(chat) => self.reply_in_game(chat, text, now),
-                        Requester::Slash(interaction, chat) => {
-                            self.answer_in_game(chat, text);
-                            vec![Action::EditResponse {
-                                token: interaction.token,
-                                embed: match &answer {
-                                    Ok(level) => level_embed(level),
-                                    Err(text) => {
-                                        commands::failure_embed(commands::LEVEL.title, text)
-                                    }
-                                },
-                            }]
-                        }
-                    })
-                }
-            }
-        }
-        actions
     }
 }

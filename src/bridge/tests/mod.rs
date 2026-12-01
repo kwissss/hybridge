@@ -1,8 +1,10 @@
 mod accounts;
+mod auto_link_notices;
+mod auto_links;
 mod commands;
 mod connection;
 mod delivery;
-mod guild_activity;
+mod guild_notifications;
 mod guild_settings;
 mod hypixel_filters;
 mod join_requests;
@@ -13,6 +15,8 @@ mod membership;
 mod moderation;
 mod mute_sync;
 mod online;
+mod panel;
+mod panel_access;
 mod queries;
 mod roles;
 mod to_discord;
@@ -24,42 +28,41 @@ const GUILD_CHANNEL: NonZeroU64 = NonZeroU64::new(42).unwrap();
 
 const OFFICER_CHANNEL: NonZeroU64 = NonZeroU64::new(43).unwrap();
 
-// A channel that is no bridge channel, such as the admin channel.
+// A channel that is no bridge channel, such as the log channel.
 const OTHER_CHANNEL: NonZeroU64 = NonZeroU64::new(44).unwrap();
 
-const ADMIN_CHANNEL: NonZeroU64 = NonZeroU64::new(45).unwrap();
+const LOG_CHANNEL: NonZeroU64 = NonZeroU64::new(45).unwrap();
 
 const MESSAGE_ID: NonZeroU64 = NonZeroU64::new(1000).unwrap();
 
 fn settings() -> Settings {
     Settings {
-        guild_channel: GUILD_CHANNEL,
+        guild_channel: Some(GUILD_CHANNEL),
         officer_channel: Some(OFFICER_CHANNEL),
-        activity_channel: Some(GUILD_CHANNEL),
-        admin_channel: Some(ADMIN_CHANNEL),
+        notification_channel: Some(GUILD_CHANNEL),
+        log_channel: Some(LOG_CHANNEL),
         link_encoder: LinkEncoder::Pridge,
-        blocked_words: Vec::new(),
+        filtered_words: Vec::new(),
         command_prefix: "!".into(),
         officer_roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
-        operator_roles: vec![NonZeroU64::new(OPERATOR_ROLE).unwrap()],
-        settings_rows: vec![
-            (
-                "discord.token".into(),
-                "[hidden]".into(),
-                "HYBRIDGE__DISCORD__TOKEN".into(),
-            ),
-            ("metrics.port".into(), "9090".into(), "default".into()),
-        ],
+        admin_roles: vec![NonZeroU64::new(ADMIN_ROLE).unwrap()],
+        sources: Vec::new(),
         lookups: true,
         links: Vec::new(),
+        link_notices: Vec::new(),
+        link_refusals: Vec::new(),
+        auto_link: false,
         roles: RoleSync::default(),
         mutes: Vec::new(),
+        notifications: true,
+        wall_start: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+        history: Vec::new(),
     }
 }
 
 const OFFICER_ROLE: u64 = 21;
 
-const OPERATOR_ROLE: u64 = 22;
+const ADMIN_ROLE: u64 = 22;
 
 const GREEN: u32 = 0x57F287;
 
@@ -81,13 +84,16 @@ fn notice(text: &str, color: u32) -> Action {
 }
 
 fn alert(text: &str, color: u32) -> Action {
-    Action::Alert(Embed {
-        author: None,
-        icon_url: None,
-        color,
-        description: text.into(),
-        fields: Vec::new(),
-    })
+    Action::Alert {
+        channel: Some(LOG_CHANNEL),
+        embed: Embed {
+            author: None,
+            icon_url: None,
+            color,
+            description: text.into(),
+            fields: Vec::new(),
+        },
+    }
 }
 
 fn line(text: &str) -> Event {
@@ -124,7 +130,7 @@ fn relay(core: &mut Core, event: Event) -> Vec<Action> {
     actions
 }
 
-fn activity(text: &str, player: &str, color: u32) -> Embed {
+fn notification(text: &str, player: &str, color: u32) -> Embed {
     Embed {
         author: Some(text.into()),
         icon_url: Some(format!("https://mc-heads.net/avatar/{player}")),
@@ -225,6 +231,7 @@ fn message(content: &str) -> DiscordMessage {
         sticker: false,
         attachments: Vec::new(),
         names: MentionNames::default(),
+        server: NonZeroU64::new(77),
     }
 }
 
@@ -297,7 +304,7 @@ fn not_waiting(id: NonZeroU64) -> Action {
 fn without_alerts(actions: Vec<Action>) -> Vec<Action> {
     actions
         .into_iter()
-        .filter(|action| !matches!(action, Action::Alert(_)))
+        .filter(|action| !matches!(action, Action::Alert { .. }))
         .collect()
 }
 
@@ -361,7 +368,7 @@ fn slash_in(channel: NonZeroU64, name: &str, argument: Option<&str>) -> Event {
         channel,
         user: NonZeroU64::new(7).unwrap(),
         author: user("Alice"),
-        roles: vec![NonZeroU64::new(OPERATOR_ROLE).unwrap()],
+        roles: vec![NonZeroU64::new(ADMIN_ROLE).unwrap()],
     })
 }
 

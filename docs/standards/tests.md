@@ -2,9 +2,9 @@
 
 ## Seams
 
-- Tests drive two seams only: `Core::handle` for the bridge core, and `config::resolve` for configuration. A test checks the actions or the configuration that come back, and never a private function or internal state.
+- Tests drive three seams only: `Core::handle` for the bridge core, `config::resolve` for configuration, and the public methods of `Store` for the database. A test checks the actions, the configuration, or the stored values that come back, and never a private function or internal state.
 - Time is passed in. A test builds its times as an `Instant` plus a `Duration` and never sleeps.
-- The adapters and the HTTP server have no test seam. A live run against real Hypixel and Discord checks them.
+- The other adapters and the HTTP server have no test seam. A live run against real Hypixel and Discord checks them.
 
 ## Expected values
 
@@ -17,3 +17,4 @@
 
 - The core tests live in `src/bridge/tests/`, one file for each topic, with the shared helpers in `src/bridge/tests/mod.rs`. A new test goes into the file of its topic.
 - The configuration tests live in `src/config/tests.rs`.
+- The database tests live in `src/store/tests.rs`. Each test opens its own database in a temporary folder.

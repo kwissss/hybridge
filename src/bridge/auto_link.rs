@@ -1,0 +1,301 @@
+use std::collections::{HashMap, VecDeque};
+use std::num::NonZeroU64;
+use std::time::{Duration, Instant};
+
+use super::commands::result_embed;
+use super::embeds::GREEN;
+use super::lookups::{KeyState, LinkCheck};
+use super::{Action, Block, Core, Link, MemberSearch, MessageRef, Panel, PanelButton, Style};
+
+// Members set their Discord name on the profile at any time, so a profile without a match
+// gets another look after this long.
+const RECHECK: Duration = Duration::from_secs(24 * 3600);
+
+#[derive(Default)]
+pub struct AutoLinks {
+    // One player at a time, so a full member list never floods the APIs or holds up lookups.
+    queue: VecDeque<String>,
+    // The player under check, and the Discord username that their profile names.
+    current: Option<(String, Option<String>)>,
+    // By lowercase name.
+    checked: HashMap<String, Instant>,
+    // Auto-links that their members have not heard about yet.
+    notices: Vec<Link>,
+    refusals: Vec<Refusal>,
+}
+
+// A removed link, which auto-link does not make again while the player's profile names the
+// same Discord username.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Refusal {
+    pub player: String,
+    pub member: NonZeroU64,
+    // The name on the profile, which the first check after the unlink fills in.
+    pub named: Option<String>,
+}
+
+impl AutoLinks {
+    pub fn new(notices: Vec<Link>, refusals: Vec<Refusal>) -> Self {
+        Self {
+            notices,
+            refusals,
+            ..Self::default()
+        }
+    }
+
+    fn refusal(&mut self, player: &str) -> Option<&mut Refusal> {
+        self.refusals
+            .iter_mut()
+            .find(|refusal| refusal.player.eq_ignore_ascii_case(player))
+    }
+
+    fn forget_refusal(&mut self, player: &str) -> Action {
+        self.refusals
+            .retain(|refusal| !refusal.player.eq_ignore_ascii_case(player));
+        Action::SaveRefusals(self.refusals.clone())
+    }
+}
+
+// Discord usernames are 2 to 32 of these characters. A profile can hold anything, such as an
+// old name with #1234, which no member has now.
+fn discord_username(named: &str) -> Option<String> {
+    let name = named.trim().to_ascii_lowercase();
+    let valid = (2..=32).contains(&name.len())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'.');
+    valid.then_some(name)
+}
+
+impl Core {
+    // The member search needs the guild channel to find the Discord server.
+    pub(super) fn auto_link_on(&self) -> bool {
+        self.settings.auto_link && self.settings.lookups && self.settings.guild_channel.is_some()
+    }
+
+    pub(super) fn auto_link_queue(&mut self, players: Vec<String>, now: Instant) -> Vec<Action> {
+        if !self.auto_link_on() {
+            return vec![];
+        }
+        let auto = &mut self.auto_links;
+        for player in players {
+            let key = player.to_ascii_lowercase();
+            let recent = auto
+                .checked
+                .get(&key)
+                .is_some_and(|at| now.duration_since(*at) < RECHECK);
+            let waiting = auto
+                .queue
+                .iter()
+                .any(|queued| queued.eq_ignore_ascii_case(&key))
+                || auto
+                    .current
+                    .as_ref()
+                    .is_some_and(|(current, _)| current.eq_ignore_ascii_case(&key));
+            // The bridge account's profile can name an admin, who is not that player.
+            let bridge = self.bridge_account.is(&player);
+            if !recent && !waiting && !bridge && self.links.of_player(&player).is_none() {
+                auto.queue.push_back(player);
+            }
+        }
+        if self.auto_links.current.is_some() {
+            return vec![];
+        }
+        self.auto_link_next(now)
+    }
+
+    pub(super) fn auto_link_next(&mut self, now: Instant) -> Vec<Action> {
+        self.auto_links.current = None;
+        if !self.auto_link_on() {
+            self.auto_links.queue.clear();
+        }
+        let Some(player) = self.auto_links.queue.pop_front() else {
+            return vec![];
+        };
+        self.auto_links.current = Some((player.clone(), None));
+        let outcomes = self.lookups.start(player, None, Some(LinkCheck::Auto), now);
+        self.lookup_outcomes(outcomes, now)
+    }
+
+    // With a refused key, each check would fail at Hypixel, so the rest waits for the next
+    // member list, whose first check tries the key again.
+    pub(super) fn auto_link_failed(&mut self, now: Instant) -> Vec<Action> {
+        if self.lookups.key == KeyState::Rejected {
+            self.auto_links.queue.clear();
+        }
+        self.auto_link_next(now)
+    }
+
+    pub(super) fn auto_link_named(
+        &mut self,
+        player: String,
+        named: Option<String>,
+        now: Instant,
+    ) -> Vec<Action> {
+        self.auto_links
+            .checked
+            .insert(player.to_ascii_lowercase(), now);
+        if !self.auto_link_on() {
+            return self.auto_link_next(now);
+        }
+        let username = named.as_deref().and_then(discord_username);
+        let mut actions = Vec::new();
+        if let Some(refusal) = self.auto_links.refusal(&player)
+            && let Some(refused) = &refusal.named
+        {
+            if Some(refused) == username.as_ref() {
+                return self.auto_link_next(now);
+            }
+            actions.push(self.auto_links.forget_refusal(&player));
+        }
+        let Some(username) = username else {
+            actions.extend(self.auto_link_next(now));
+            return actions;
+        };
+        self.auto_links.current = Some((player, Some(username.clone())));
+        actions.push(Action::FindMember {
+            channel: None,
+            username,
+        });
+        actions
+    }
+
+    // A link made by hand in the meantime wins, and an auto-link never replaces a link.
+    pub(super) fn member_found(
+        &mut self,
+        username: &str,
+        search: MemberSearch,
+        now: Instant,
+    ) -> Vec<Action> {
+        let Some((player, Some(searched))) = &self.auto_links.current else {
+            return vec![];
+        };
+        if searched != username {
+            return vec![];
+        }
+        let (player, searched) = (player.clone(), searched.clone());
+        // The next member list checks the player again, with the refusal as it was.
+        let member = match search {
+            MemberSearch::Failed => {
+                self.auto_links.checked.remove(&player.to_ascii_lowercase());
+                return self.auto_link_next(now);
+            }
+            MemberSearch::Member(member) => Some(member),
+            MemberSearch::NoMember => None,
+        };
+        let mut actions = Vec::new();
+        // The first check after an unlink learns which name the refusal is about.
+        if let Some(refusal) = self.auto_links.refusal(&player) {
+            if member == Some(refusal.member) {
+                refusal.named = Some(searched);
+                actions.push(Action::SaveRefusals(self.auto_links.refusals.clone()));
+                actions.extend(self.auto_link_next(now));
+                return actions;
+            }
+            actions.push(self.auto_links.forget_refusal(&player));
+        }
+        if let Some(member) = member
+            && self.auto_link_on()
+            && self.links.of_discord(member).is_none()
+            && self.links.of_player(&player).is_none()
+        {
+            let link = Link {
+                discord: member,
+                minecraft: player.clone(),
+            };
+            self.links.set(link.clone());
+            actions.push(self.save_links());
+            actions.extend(self.sync_link(&link));
+            actions.push(Action::audit(result_embed(
+                "Auto-link",
+                &format!(
+                    "<@{member}> is linked to {player}, because {player}'s Hypixel profile names their Discord account."
+                ),
+                GREEN,
+            )));
+            self.auto_links
+                .notices
+                .retain(|notice| notice.discord != member);
+            self.auto_links.notices.push(link);
+            actions.push(Action::SaveLinkNotices(self.auto_links.notices.clone()));
+        }
+        actions.extend(self.auto_link_next(now));
+        actions
+    }
+
+    // The member hears about the auto-link when they next speak, so they see it then.
+    // A link that changed since then needs no notice.
+    pub(super) fn link_notice(
+        &mut self,
+        member: NonZeroU64,
+        server: Option<NonZeroU64>,
+        origin: MessageRef,
+    ) -> Vec<Action> {
+        let Some(at) = self
+            .auto_links
+            .notices
+            .iter()
+            .position(|link| link.discord == member)
+        else {
+            return vec![];
+        };
+        let link = self.auto_links.notices.remove(at);
+        let mut actions = vec![Action::SaveLinkNotices(self.auto_links.notices.clone())];
+        if self.links.of_discord(member) == Some(&link) {
+            // An underscore in a player name would start italics.
+            let player = link.minecraft.replace('_', "\\_");
+            let text = format!(
+                "### Link\nYou were linked to **{player}** automatically, because that player's Hypixel profile names your Discord account. If that is not you, press Unlink."
+            );
+            let unlink = PanelButton {
+                id: format!("unlink:{member}"),
+                label: "Unlink".into(),
+                style: Style::Danger,
+            };
+            // A DM shows no server, so a link to the member's message says where it comes from.
+            let below = server.map(|server| {
+                format!(
+                    "-# Sent because of your message in https://discord.com/channels/{server}/{}/{}",
+                    origin.channel, origin.message
+                )
+            });
+            actions.push(Action::LinkNotice {
+                link,
+                panel: Panel {
+                    color: GREEN,
+                    blocks: vec![Block::Text(text), Block::Buttons(vec![unlink])],
+                },
+                below,
+                channel: origin.channel,
+                message: origin.message,
+            });
+        }
+        actions
+    }
+}
+
+impl Core {
+    // The notice waits for the member's next message again, unless the link changed since.
+    pub(super) fn link_notice_failed(&mut self, link: Link) -> Vec<Action> {
+        let notices = &mut self.auto_links.notices;
+        if self.links.of_discord(link.discord) != Some(&link)
+            || notices.iter().any(|notice| notice.discord == link.discord)
+        {
+            return vec![];
+        }
+        notices.push(link);
+        vec![Action::SaveLinkNotices(notices.clone())]
+    }
+
+    // A removed link stays removed until the player's profile names another Discord account.
+    pub(super) fn refuse_auto_link(&mut self, link: &Link) -> Action {
+        let refusals = &mut self.auto_links.refusals;
+        refusals.retain(|refusal| !refusal.player.eq_ignore_ascii_case(&link.minecraft));
+        refusals.push(Refusal {
+            player: link.minecraft.clone(),
+            member: link.discord,
+            named: None,
+        });
+        Action::SaveRefusals(refusals.clone())
+    }
+}

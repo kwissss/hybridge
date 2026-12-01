@@ -61,6 +61,58 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+  chart:
+    needs: [release-please, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        with:
+          install_args: helm helm-docs yq cosign
+      # The packaged chart names the image that the build pushed by digest, so a moved tag cannot change it.
+      - name: Pin the released image and package the chart
+        env:
+          VERSION: ${{ needs.release-please.outputs.tag_name }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          case "$DIGEST" in
+            sha256:*) ;;
+            *) echo "The image build gave no digest: '${DIGEST}'"; exit 1 ;;
+          esac
+          yq -i '.image.tag = strenv(VERSION) | .image.digest = strenv(DIGEST)' charts/hybridge/values.yaml
+          helm-docs --chart-search-root charts
+          helm package charts/hybridge --version "$VERSION" --app-version "$VERSION" --destination "$RUNNER_TEMP"
+          helm show values "$RUNNER_TEMP/hybridge-${VERSION}.tgz" \
+            | yq -e '.image.tag == strenv(VERSION) and .image.digest == strenv(DIGEST)'
+      - name: Publish and sign the chart
+        env:
+          VERSION: ${{ needs.release-please.outputs.tag_name }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          printf '%s' "$GHCR_TOKEN" | cosign login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          chart="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts/hybridge"
+          helm push "$RUNNER_TEMP/hybridge-${VERSION}.tgz" "oci://${chart%/hybridge}" 2>&1 | tee "$RUNNER_TEMP/push.txt"
+          digest="$(sed -n 's/^Digest: \(sha256:[a-f0-9]\{64\}\)$/\1/p' "$RUNNER_TEMP/push.txt")"
+          test -n "$digest"
+          # The digest, not the tag, so the signature covers the chart that was pushed.
+          cosign sign --yes "${chart}@${digest}"
+          {
+            echo "## Verify the chart signature"
+            echo '```sh'
+            echo "cosign verify ${chart}@${digest} \\"
+            echo "  --certificate-identity https://github.com/${GITHUB_WORKFLOW_REF} \\"
+            echo "  --certificate-oidc-issuer https://token.actions.githubusercontent.com"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   verify-commands:
     needs: image
     runs-on: ubuntu-latest

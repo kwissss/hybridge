@@ -18,4 +18,4 @@ Before you write or review code, read `CODING_STANDARDS.md`. When the maintainer
 
 ## Live tests
 
-Live checks against real Hypixel and Discord run through the `live:*` mise tasks, with the accounts in `.env`. `mise run live:discord <guild|officer|admin>` shows what the bot posted, so check embeds, notices, and alerts there before you ask the maintainer. Stop the bridge with `mise run live:stop`, which sends SIGTERM.
+Live checks against real Hypixel and Discord run through the `live:*` mise tasks, with the accounts in `.env`. `mise run live:discord <guild|officer|log>` shows what the bot posted, so check embeds, notices, and alerts there before you ask the maintainer. Stop the bridge with `mise run live:stop`, which sends SIGTERM.

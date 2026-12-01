@@ -242,7 +242,7 @@ fn a_member_who_left_a_co_op_reads_the_remaining_profile() {
 }
 
 #[test]
-fn an_invalid_api_key_alerts_operators() {
+fn an_invalid_api_key_alerts_admins() {
     let (mut core, now) = ready_core();
     core.handle(level_slash("polarblunk", "t1"), now);
     core.handle(fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
@@ -514,9 +514,9 @@ fn game_level_shows_the_progress_as_hundredths() {
 }
 
 #[test]
-fn lookup_replies_censor_blocked_words() {
+fn lookup_replies_censor_filtered_words() {
     let (mut core, now) = connected_core_with(Settings {
-        blocked_words: vec!["badword".into()],
+        filtered_words: vec!["badword".into()],
         ..settings()
     });
     core.handle(Event::Connected(Side::Discord), now);

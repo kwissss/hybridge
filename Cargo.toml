@@ -12,13 +12,13 @@ emojis = "0.9.1"
 flate2 = "1.1.11"
 prometheus-client = "0.26.0"
 reqwest = { version = "0.13.5", default-features = false }
+rusqlite = { version = "0.43.0", default-features = false, features = ["bundled"] }
 rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs", "std"] }
 serde_json = "1.0.154"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "signal", "time"] }
-toml = { version = "1.2.1", default-features = false, features = ["std", "serde", "parse"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
-twilight-cache-inmemory = "0.18.0"
+twilight-cache-inmemory = { version = "0.18.0", features = ["permission-calculator"] }
 twilight-gateway = { version = "0.18.0", default-features = false, features = ["rustls-webpki-roots"] }
 twilight-http = { version = "0.18.0", default-features = false, features = ["rustls-webpki-roots"] }
 twilight-model = "0.18.0"

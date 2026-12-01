@@ -1,0 +1,196 @@
+use std::time::{Duration, Instant};
+
+use super::{
+    Action, Core, Embed, GREEN, OFFLINE, ONLINE, ONLINE_LINE, RED, Side, YELLOW, alert, notice,
+};
+
+const RECONNECTING: &str = "The bridge is reconnecting.";
+const RECONNECT_GRACE: Duration = Duration::from_secs(60);
+// Discord closes gateway sessions now and then and the session resumes within a second, so
+// only a longer outage reaches the admins.
+const DISCORD_ALERT_DELAY: Duration = Duration::from_secs(30);
+
+// What admins and members learn about a change in the connections.
+#[derive(Default)]
+pub(super) struct Transition {
+    alert: Option<Embed>,
+    readiness: Option<bool>,
+    notice: Option<(&'static str, u32)>,
+}
+
+// The connections to Hypixel and Discord, and what admins and members were told about them.
+#[derive(Default)]
+pub(super) struct Connections {
+    minecraft: bool,
+    discord: bool,
+    // Set by /reconnect and /logout, so members see a planned reconnect instead of an outage.
+    reconnecting: bool,
+    // A planned reconnect that takes longer than this becomes an outage for members.
+    reconnect_deadline: Option<Instant>,
+    discord_down_since: Option<Instant>,
+    discord_down_alerted: bool,
+    // The last notice that members saw in the guild channel said the bridge is online.
+    announced_online: bool,
+}
+
+impl Connections {
+    pub(super) fn minecraft(&self) -> bool {
+        self.minecraft
+    }
+
+    pub(super) fn discord(&self) -> bool {
+        self.discord
+    }
+
+    pub(super) fn ready(&self) -> bool {
+        self.minecraft && self.discord
+    }
+
+    // The next disconnect from Hypixel is planned, if the bridge is connected at all.
+    pub(super) fn plan_reconnect(&mut self) -> bool {
+        if self.minecraft {
+            self.reconnecting = true;
+        }
+        self.minecraft
+    }
+
+    // None when nothing changed.
+    pub(super) fn set(
+        &mut self,
+        side: Side,
+        up: bool,
+        logout: bool,
+        now: Instant,
+    ) -> Option<Transition> {
+        let was_ready = self.ready();
+        let connection = match side {
+            Side::Minecraft => &mut self.minecraft,
+            Side::Discord => &mut self.discord,
+        };
+        if *connection == up {
+            return None;
+        }
+        *connection = up;
+        let name = match side {
+            Side::Minecraft => "Hypixel",
+            Side::Discord => "Discord",
+        };
+        let planned = side == Side::Minecraft && !up && std::mem::take(&mut self.reconnecting);
+        if side == Side::Minecraft {
+            self.reconnect_deadline = planned.then(|| now + RECONNECT_GRACE);
+        }
+        let quiet = match (side, up) {
+            (Side::Discord, false) => {
+                self.discord_down_since = Some(now);
+                true
+            }
+            (Side::Discord, true) => {
+                self.discord_down_since.take().is_some()
+                    && !std::mem::take(&mut self.discord_down_alerted)
+            }
+            (Side::Minecraft, _) => false,
+        };
+        let mut transition = Transition::default();
+        if !quiet {
+            transition.alert = Some(if up {
+                alert(format!("Connected to {name}."), GREEN)
+            } else if planned && logout {
+                alert(
+                    "Logging out of Hypixel, as requested with /logout.".into(),
+                    YELLOW,
+                )
+            } else if planned {
+                alert(
+                    "Reconnecting to Hypixel, as requested with /reconnect.".into(),
+                    YELLOW,
+                )
+            } else {
+                alert(format!("Disconnected from {name}."), RED)
+            });
+        }
+        let ready = self.ready();
+        if ready == was_ready {
+            return Some(transition);
+        }
+        transition.readiness = Some(ready);
+        // Without Discord, the notice cannot reach the bridge channel. Members never saw a quick
+        // Discord resume, so it gets no notice when their last notice said online.
+        let unseen = side == Side::Discord && quiet && self.announced_online;
+        if self.discord && !unseen {
+            transition.notice = Some(if ready {
+                (ONLINE, GREEN)
+            } else if planned {
+                (RECONNECTING, YELLOW)
+            } else {
+                (OFFLINE, RED)
+            });
+        }
+        Some(transition)
+    }
+
+    // A planned reconnect that runs out, and a Discord outage that lasts.
+    pub(super) fn tick(&mut self, now: Instant) -> Transition {
+        let mut transition = Transition::default();
+        if self
+            .reconnect_deadline
+            .take_if(|deadline| now >= *deadline)
+            .is_some()
+            && !self.minecraft
+            && self.discord
+        {
+            transition.notice = Some((OFFLINE, RED));
+        }
+        if !self.discord_down_alerted
+            && self
+                .discord_down_since
+                .is_some_and(|since| now.duration_since(since) >= DISCORD_ALERT_DELAY)
+        {
+            self.discord_down_alerted = true;
+            transition.alert = Some(alert("Disconnected from Discord.".into(), RED));
+        }
+        transition
+    }
+
+    fn noticed(&mut self, text: &str) {
+        self.announced_online = text == ONLINE;
+    }
+}
+
+impl Core {
+    pub(super) fn set_connection(&mut self, side: Side, up: bool, now: Instant) -> Vec<Action> {
+        let logout = self.logout_reply.is_some();
+        let Some(transition) = self.connections.set(side, up, logout, now) else {
+            return vec![];
+        };
+        if side == Side::Minecraft && up {
+            // Ranks and members can change while the bridge is away.
+            self.roster_on_login();
+            // Limbo has no lobby chat, so the chat lines are mostly guild chat.
+            self.send_queue.push_first(&["limbo", ONLINE_LINE]);
+        }
+        let mut actions: Vec<Action> = transition.alert.into_iter().map(Action::alert).collect();
+        actions.extend(transition.readiness.map(Action::SetReadiness));
+        if let Some((text, color)) = transition.notice {
+            actions.extend(self.notice(text, color));
+        }
+        actions
+    }
+
+    pub(super) fn connection_tick(&mut self, now: Instant) -> Vec<Action> {
+        let transition = self.connections.tick(now);
+        let mut actions = Vec::new();
+        if let Some((text, color)) = transition.notice {
+            actions.extend(self.notice(text, color));
+        }
+        actions.extend(transition.alert.map(Action::alert));
+        actions
+    }
+
+    pub(super) fn notice(&mut self, text: &str, color: u32) -> Vec<Action> {
+        self.connections.noticed(text);
+        match self.settings.guild_channel {
+            Some(channel) => self.post_now(channel, notice(text, color)),
+            None => vec![],
+        }
+    }
+}

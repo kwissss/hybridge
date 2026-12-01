@@ -181,7 +181,7 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
 fn censor_reactions_vary_by_message() {
     for (id, emoji) in [(9, "🫢"), (10, "🤐"), (13, "👀"), (17, "🪤")] {
         let (mut core, now) = connected_core_with(Settings {
-            blocked_words: vec!["bad".into()],
+            filtered_words: vec!["bad".into()],
             ..settings()
         });
         let actions = core.handle(discord_with_id(id, "bad"), now);
@@ -190,7 +190,7 @@ fn censor_reactions_vary_by_message() {
 }
 
 #[test]
-fn blocked_words_are_censored() {
+fn filtered_words_are_censored() {
     let cases = [
         (
             "word in any case",
@@ -226,7 +226,7 @@ fn blocked_words_are_censored() {
     ];
     for (name, author, content, censored_line) in cases {
         let (mut core, now) = connected_core_with(Settings {
-            blocked_words: vec!["bad".into(), "Very Bad".into()],
+            filtered_words: vec!["bad".into(), "Very Bad".into()],
             ..settings()
         });
         let expected = match censored_line {
@@ -242,9 +242,9 @@ fn blocked_words_are_censored() {
 }
 
 #[test]
-fn a_blocked_username_is_censored_when_it_stands_in_for_the_name() {
+fn a_filtered_username_is_censored_when_it_stands_in_for_the_name() {
     let (mut core, now) = connected_core_with(Settings {
-        blocked_words: vec!["alice".into()],
+        filtered_words: vec!["alice".into()],
         ..settings()
     });
     assert_eq!(
@@ -254,10 +254,10 @@ fn a_blocked_username_is_censored_when_it_stands_in_for_the_name() {
 }
 
 #[test]
-fn blocked_words_in_a_reply_target_are_censored() {
+fn filtered_words_in_a_reply_target_are_censored() {
     for target in ["Bad Bob", "B:a:d Bob"] {
         let (mut core, now) = connected_core_with(Settings {
-            blocked_words: vec!["bad".into()],
+            filtered_words: vec!["bad".into()],
             ..settings()
         });
         let event = Event::DiscordMessage(Box::new(DiscordMessage {

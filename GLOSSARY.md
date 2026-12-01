@@ -20,7 +20,7 @@ _Avoid_: Public chat, global chat
 
 **Officer chat**:
 The in-game chat channel that only guild members with officer permissions can read and write.
-_Avoid_: Staff chat, admin chat
+_Avoid_: Admin chat
 
 ## Bridge
 
@@ -29,32 +29,60 @@ One running instance that connects exactly one guild to exactly one Discord serv
 _Avoid_: Bot (ambiguous between the Minecraft and Discord sides)
 
 **Bridge account**:
-The Minecraft account that the bridge logs in with to read and write guild chat and officer chat. It is a member of the guild.
-_Avoid_: Bot account, alt
+The Minecraft account that the bridge logs in with to read and write guild chat and officer chat. It is a member of the guild. In running text, "bot" also works where the Minecraft side is clear.
+_Avoid_: Alt
 
 **Bridge channel**:
-A Discord channel that is paired with exactly one in-game chat: one for guild chat, one for officer chat.
+A Discord channel that is paired with exactly one in-game chat: the guild channel or the officer channel.
 _Avoid_: Relay channel, mirror channel
 
-**Guild activity**:
-A change in the guild that Hypixel announces in chat, such as a member who joins, leaves, logs in, logs out, is kicked, promoted, demoted, muted, or gifted a rank, or a guild level-up or completed guild quest tier.
-_Avoid_: Guild event (events are SkyBlock events, such as the Spooky Festival), guild log, notification
+**Guild channel**:
+The bridge channel for guild chat.
+_Avoid_: Guild bridge channel, public channel
+
+**Officer channel**:
+The bridge channel for officer chat.
+_Avoid_: Officer bridge channel, staff channel
+
+**Guild notification**:
+A change in the guild that Hypixel announces in chat. Examples are a member who joins, leaves, logs in, logs out, is kicked, promoted, demoted, muted, or gifted a rank. A guild level-up and a completed guild quest tier are guild notifications too.
+_Avoid_: Guild activity, guild event (events are SkyBlock events, such as the Spooky Festival), guild log
 
 **Officer**:
 A guild member whose guild rank gives access to officer chat. On Discord, a member with a role from the officer roles, who can run moderation commands.
-_Avoid_: Staff, moderator
+_Avoid_: Moderator
+
+**Admin**:
+A Discord member with a role from the admin roles, or with Discord's Manage Server permission for the config. An admin can run every command and change the config.
+_Avoid_: Operator (the person who runs the host), owner
+
+**Staff**:
+Officers and admins together.
+_Avoid_: Team, mods
 
 **Operator**:
-A person who deploys and runs a bridge for their guild.
-_Avoid_: Admin, owner, host
+A person who deploys and runs a bridge for their guild, with access to the host.
+_Avoid_: Admin (an admin is a Discord member), owner
 
-**Admin channel**:
-A Discord channel, visible only to operators, where the bridge posts its alerts.
-_Avoid_: Log channel, officer channel
+**Log channel**:
+A Discord channel for staff where the bridge posts its alerts and audit entries.
+_Avoid_: Admin channel, logger channel, officer channel
 
 **Link encoding**:
 The way that a URL from Discord is written into in-game chat. Hypixel does not filter the result, and a client mod can restore the URL.
 _Avoid_: Link obfuscation, URL shortening
+
+**Config**:
+All settings of a bridge together, as `/config` shows and changes them.
+_Avoid_: Configuration file, preferences
+
+**Setting**:
+One choice in the config, such as a bridge channel, an officer role, or the command prefix. An environment variable can lock a setting, so it cannot change on Discord.
+_Avoid_: Option
+
+**Change history**:
+The record of each setting change made on Discord: who changed which setting, from what, to what, and when.
+_Avoid_: Settings log
 
 ## Delivery and status
 
@@ -67,30 +95,38 @@ A line in guild chat or officer chat that the bridge account wrote itself, as Hy
 _Avoid_: Loopback, mirror line
 
 **Rejection**:
-A reply from Hypixel that it did not deliver a message or carry out a guild command from the bridge account, for example because it repeats the last message or the player outranks the bridge account.
+A reply from Hypixel that it did not deliver a message or carry out a guild command from the bridge account. For example, the message repeats the last message, or the player outranks the bridge account.
 _Avoid_: Error, bounce
 
-**Blocked word**:
-A word or phrase from the operator's list that the game never sees. The bridge censors it in messages and names.
-_Avoid_: Bad word, filter word
+**Filter**:
+The list of filtered words that the game never sees.
+_Avoid_: Blocklist, word list
+
+**Filtered word**:
+A word or phrase on the filter. The bridge censors it in Discord messages and names before they reach the game.
+_Avoid_: Blocked word, bad word
 
 **Notice**:
 A post in a bridge channel about the bridge itself, such as that it is online, offline, or reconnecting.
 _Avoid_: Announcement, status message
 
 **Alert**:
-A message in the admin channel that tells operators about the state of the bridge, such as a connect, a kick, or a login prompt.
-_Avoid_: Log message, notification
+A message in the log channel that tells staff about the state of the bridge, such as a connect, a kick, or a login prompt.
+_Avoid_: Log message, guild notification
 
 ## Commands
 
 **Command**:
-An action that a member invokes by name, either in guild chat or in the Discord server, with the same meaning on both sides.
-_Avoid_: Bot command, chat command
+An action that a member invokes by name, either in guild chat or in the Discord server, with the same meaning on both sides. In the game, it is also called a chat command.
+_Avoid_: Bot command
 
 **Moderation command**:
-A command that an officer or operator runs on Discord. The bridge account then carries out a guild action, such as a mute, kick, invite, or leaving the guild.
-_Avoid_: Admin command, staff command
+A command that staff run on Discord. The bridge account then carries out a guild action, such as a mute, kick, invite, or leaving the guild. A mute or a kick is also called a punishment.
+_Avoid_: Staff command
+
+**Admin command**:
+A command that only admins can run, such as /reconnect, /logout, /join, and /leave. /join and /leave are also moderation commands.
+_Avoid_: Operator command
 
 **Audit entry**:
 A record in Discord of one moderation command: who ran it, what it did, and how Hypixel replied.
@@ -101,8 +137,16 @@ A player's request to join the guild, which an officer accepts in the game or on
 _Avoid_: Application, guild application
 
 **Link**:
-The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile.
-_Avoid_: Verification, connection
+The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile. An admin can also set one with /forcelink, and the bridge makes auto-links.
+_Avoid_: Connection
+
+**Auto-link**:
+A link that the bridge makes without the member, because the player is in the guild and their Hypixel profile names the member's Discord username. It never replaces a link, and the member hears about it the next time they speak in a bridge channel.
+_Avoid_: Auto-verify
+
+**Verification**:
+The Discord roles and nickname that follow a link: the verified role for every linked member, the guild member role while the player is in the guild, and the rank roles.
+_Avoid_: Verify, for the link itself
 
 **Lookup**:
 A command that answers with data from the Hypixel API, such as a player's SkyBlock profile.

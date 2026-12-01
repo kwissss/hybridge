@@ -118,7 +118,7 @@ fn one_minecraft_account_has_one_discord_member() {
 }
 
 #[test]
-fn members_unlink_themselves_and_operators_anyone() {
+fn members_unlink_themselves_and_admins_anyone() {
     let settings = || Settings {
         links: vec![link(7, "Steve"), link(8, "Alex")],
         ..super::settings()
@@ -134,10 +134,22 @@ fn members_unlink_themselves_and_operators_anyone() {
             ephemeral: true,
         },
     };
+    // Auto-link does not make a removed link again.
+    let refused = |player: &str, member: u64| {
+        Action::SaveRefusals(vec![Refusal {
+            player: player.into(),
+            member: NonZeroU64::new(member).unwrap(),
+            named: None,
+        }])
+    };
     let (mut core, now) = connected_core_with(settings());
     assert_eq!(
         core.handle(unlink_slash(7, "", &[]), now),
-        [removed("Steve"), Action::SaveLinks(vec![link(8, "Alex")])]
+        [
+            removed("Steve"),
+            Action::SaveLinks(vec![link(8, "Alex")]),
+            refused("Steve", 7),
+        ]
     );
     let (mut core, now) = connected_core_with(settings());
     assert_eq!(
@@ -145,14 +157,18 @@ fn members_unlink_themselves_and_operators_anyone() {
         [Action::Respond {
             interaction: interaction("t9"),
             response: Response::Embed {
-                embed: answer("Unlink", "Only operators can unlink another member.", RED),
+                embed: answer("Unlink", "Only admins can unlink another member.", RED),
                 ephemeral: true,
             },
         }]
     );
     assert_eq!(
-        core.handle(unlink_slash(9, "alex", &[OPERATOR_ROLE]), now),
-        [removed("Alex"), Action::SaveLinks(vec![link(7, "Steve")])]
+        core.handle(unlink_slash(9, "alex", &[ADMIN_ROLE]), now),
+        [
+            removed("Alex"),
+            Action::SaveLinks(vec![link(7, "Steve")]),
+            refused("Alex", 8),
+        ]
     );
 }
 
@@ -413,5 +429,98 @@ fn without_an_api_key_the_hint_names_only_guild_chat() {
             .ends_with("to link your Minecraft account."),
         "{}",
         embed.description
+    );
+}
+
+fn forcelink(user: u64, roles: &[u64], member: &str, player: &str) -> Event {
+    let mut event = slash_with_roles("forcelink", user, "t9", roles);
+    if let Event::SlashCommand(slash) = &mut event {
+        slash.arguments = vec![member.into(), player.into()];
+    }
+    event
+}
+
+#[test]
+fn an_admin_force_links_and_replaces_both_old_links() {
+    let (mut core, now) = connected_core_with(Settings {
+        links: vec![link(7, "Alex"), link(8, "Steve")],
+        ..settings()
+    });
+    let text = "<@7> is linked to Steve. It replaces their link to Alex. It replaces the link of <@8> to Steve.";
+    assert_eq!(
+        core.handle(forcelink(3, &[ADMIN_ROLE], "7", "Steve"), now),
+        [
+            reply("t9", answer("Force link", text, GREEN), true),
+            Action::SaveLinks(vec![link(7, "Steve")]),
+            Action::Audit {
+                channel: Some(LOG_CHANNEL),
+                embed: Embed {
+                    fields: vec![
+                        ("Member".into(), "<@3>".into()),
+                        ("Command".into(), "/forcelink <@7> Steve".into()),
+                        ("Reply".into(), text.into()),
+                    ],
+                    ..answer("Force link", "", GREEN)
+                },
+            },
+        ]
+    );
+}
+
+#[test]
+fn only_admins_force_link_and_only_valid_names() {
+    let cases = [
+        (
+            "an officer",
+            forcelink(3, &[OFFICER_ROLE], "7", "Steve"),
+            answer("Not allowed", "Only admins can use /forcelink.", RED),
+        ),
+        (
+            "a bad name",
+            forcelink(3, &[ADMIN_ROLE], "7", "no spaces"),
+            answer("Force link", "That is not a valid player name.", RED),
+        ),
+    ];
+    for (name, event, embed) in cases {
+        let (mut core, now) = connected_core();
+        assert_eq!(
+            core.handle(event, now),
+            [reply("t9", embed, true)],
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn force_linking_the_same_player_in_other_case_replaces_nothing() {
+    let (mut core, now) = connected_core_with(Settings {
+        links: vec![link(7, "Steve")],
+        ..settings()
+    });
+    let actions = core.handle(forcelink(3, &[ADMIN_ROLE], "7", "steve"), now);
+    assert_eq!(
+        actions[0],
+        reply(
+            "t9",
+            answer("Force link", "<@7> is linked to steve.", GREEN),
+            true
+        )
+    );
+}
+
+#[test]
+fn unlink_in_the_game_removes_the_senders_link() {
+    let (mut core, now) = connected_core_with(Settings {
+        links: vec![link(7, "Steve"), link(8, "Alex")],
+        ..settings()
+    });
+    let actions = core.handle(line("Guild > [VIP] Steve [Member]: !unlink"), now);
+    assert!(
+        actions.contains(&Action::SaveLinks(vec![link(8, "Alex")])),
+        "{actions:?}"
+    );
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [gc("Steve is no longer linked to Discord.")]
     );
 }

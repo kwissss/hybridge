@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Prints the latest messages of a Discord channel as the bot sees them, read-only.
-# Usage: scripts/discord-tail.sh <guild|officer|admin|channel-id> [count]
+# Usage: scripts/discord-tail.sh <guild|officer|log|channel-id> [count]
 set -euo pipefail
 
 env_file=.env
-target=${1:?usage: scripts/discord-tail.sh <guild|officer|admin|channel-id> [count]}
+target=${1:?usage: scripts/discord-tail.sh <guild|officer|log|channel-id> [count]}
 count=${2:-10}
 
 env_value() {
@@ -14,7 +14,7 @@ env_value() {
 case $target in
 guild) channel=$(env_value HYBRIDGE__DISCORD__GUILD_CHANNEL) ;;
 officer) channel=$(env_value HYBRIDGE__DISCORD__OFFICER_CHANNEL) ;;
-admin) channel=$(env_value HYBRIDGE__DISCORD__ADMIN_CHANNEL) ;;
+log) channel=$(env_value HYBRIDGE__DISCORD__LOG_CHANNEL) ;;
 *) channel=$target ;;
 esac
 token=$(env_value HYBRIDGE__DISCORD__TOKEN)

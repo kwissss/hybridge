@@ -76,7 +76,7 @@ pub enum ChatLine {
         message: String,
     },
     Rejected(Rejection),
-    GuildActivity {
+    GuildNotification {
         text: String,
         // None for news about the whole guild, such as a level-up.
         player: Option<String>,
@@ -122,7 +122,7 @@ enum Subject {
 }
 
 // Guild chat mutes come before player mutes, because both contain "has muted".
-const ACTIVITY: [(&str, bool, Subject); 9] = [
+const NOTIFICATIONS: [(&str, bool, Subject); 9] = [
     (" joined the guild!", true, Subject::First),
     (" left the guild!", false, Subject::First),
     (" was kicked from the guild by ", false, Subject::First),
@@ -135,12 +135,12 @@ const ACTIVITY: [(&str, bool, Subject); 9] = [
 ];
 
 // Hypixel writes player names without colons, so a line with one is chat.
-fn parse_activity(line: &str) -> Option<ChatLine> {
+fn parse_notification(line: &str) -> Option<ChatLine> {
     if line.contains(':') {
         return None;
     }
     let event = |text: &str, player: &str, good| {
-        Some(ChatLine::GuildActivity {
+        Some(ChatLine::GuildNotification {
             text: text.into(),
             player: Some(player.into()),
             good,
@@ -165,7 +165,9 @@ fn parse_activity(line: &str) -> Option<ChatLine> {
         }
         return event(rest, rest.strip_suffix(" left.")?, false);
     }
-    let (marker, good, subject) = ACTIVITY.iter().find(|(marker, ..)| line.contains(marker))?;
+    let (marker, good, subject) = NOTIFICATIONS
+        .iter()
+        .find(|(marker, ..)| line.contains(marker))?;
     let named = match subject {
         Subject::First => line,
         Subject::AfterMarker => &line[line.find(marker)? + marker.len()..],
@@ -177,7 +179,7 @@ fn parse_activity(line: &str) -> Option<ChatLine> {
 // Hypixel frames guild news with dashed lines, sometimes in the same chat packet.
 fn guild_news(line: &str) -> Option<ChatLine> {
     let news = |text: &str, player: Option<&str>| {
-        Some(ChatLine::GuildActivity {
+        Some(ChatLine::GuildNotification {
             text: text.into(),
             player: player.map(String::from),
             good: true,
@@ -230,8 +232,8 @@ pub fn parse(line: &str) -> Option<ChatLine> {
             guild: guild.trim_end_matches('!').into(),
         });
     }
-    if let Some(activity) = parse_activity(line) {
-        return Some(activity);
+    if let Some(notification) = parse_notification(line) {
+        return Some(notification);
     }
     // A player's chat line can contain anything, so it goes before the list lines.
     parse_message(line).or_else(|| parse_list(line).map(ChatLine::List))

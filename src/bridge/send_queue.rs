@@ -1,0 +1,236 @@
+use std::collections::{HashSet, VecDeque};
+use std::time::Instant;
+
+use super::{
+    Action, Chat, Core, MessageRef, ONLINE_LINE, REJECTED, SEND_INTERVAL, chat_embed, in_game,
+};
+
+const WAITING: &str = "⏳";
+
+struct Line {
+    text: String,
+    origin: Option<MessageRef>,
+    last_part: bool,
+    // A command reply, which Hypixel can call a repeat of the last one, such as a second
+    // !online in a row. It goes again once, with a mark at its end.
+    reply: bool,
+}
+
+// The last send. Hypixel answers a send at once, so a rejection belongs to it.
+struct InFlight {
+    origin: Option<MessageRef>,
+    reply: Option<String>,
+    online_line: bool,
+}
+
+pub(super) struct Sent {
+    pub(super) line: String,
+    // The ⏳ goes away with the last part of a message.
+    pub(super) reactions: Vec<Action>,
+}
+
+pub(super) struct Rejected {
+    pub(super) reactions: Vec<Action>,
+    pub(super) online_line: bool,
+}
+
+// Lines for the game, one per SEND_INTERVAL, with the Discord messages that wait for them.
+#[derive(Default)]
+pub(super) struct SendQueue {
+    lines: VecDeque<Line>,
+    last_send: Option<Instant>,
+    in_flight: Option<InFlight>,
+    waiting: HashSet<MessageRef>,
+    just_queued: Option<MessageRef>,
+    // Each repeated reply gets a new mark, so the next one is no repeat either.
+    repeat_marks: u32,
+}
+
+impl SendQueue {
+    fn push_line(
+        &mut self,
+        text: String,
+        origin: Option<MessageRef>,
+        last_part: bool,
+        reply: bool,
+    ) {
+        self.lines.push_back(Line {
+            text,
+            origin,
+            last_part,
+            reply,
+        });
+    }
+
+    pub(super) fn push(&mut self, line: impl Into<String>) {
+        self.push_line(line.into(), None, true, false);
+    }
+
+    pub(super) fn push_reply(&mut self, line: String) {
+        self.push_line(line, None, true, true);
+    }
+
+    pub(super) fn push_message(&mut self, origin: MessageRef, parts: Vec<String>) {
+        let count = parts.len();
+        for (index, text) in parts.into_iter().enumerate() {
+            self.push_line(text, Some(origin), index + 1 == count, false);
+        }
+        self.just_queued = Some(origin);
+    }
+
+    // Ahead of everything that waits, in this order.
+    pub(super) fn push_first(&mut self, lines: &[&str]) {
+        for text in lines.iter().rev() {
+            self.lines.push_front(Line {
+                text: (*text).into(),
+                origin: None,
+                last_part: true,
+                reply: false,
+            });
+        }
+    }
+
+    pub(super) fn contains(&self, line: &str) -> bool {
+        self.lines.iter().any(|queued| queued.text == line)
+    }
+
+    // A message in parts counts once.
+    pub(super) fn messages(&self) -> usize {
+        self.lines
+            .iter()
+            .filter(|line| line.origin.is_some() && line.last_part)
+            .count()
+    }
+
+    pub(super) fn next(&mut self, now: Instant) -> Option<Sent> {
+        if self
+            .last_send
+            .is_some_and(|last| now.duration_since(last) < SEND_INTERVAL)
+        {
+            return None;
+        }
+        let line = self.lines.pop_front()?;
+        self.last_send = Some(now);
+        self.in_flight = Some(InFlight {
+            origin: line.origin,
+            reply: line.reply.then(|| line.text.clone()),
+            online_line: line.text == ONLINE_LINE,
+        });
+        let mut reactions = Vec::new();
+        if let Some(origin) = line.origin
+            && line.last_part
+            && self.waiting.remove(&origin)
+        {
+            reactions.push(origin.unreact(WAITING));
+        }
+        Some(Sent {
+            line: line.text,
+            reactions,
+        })
+    }
+
+    // A message that is still queued after a send waits visibly.
+    pub(super) fn waiting(&mut self) -> Option<Action> {
+        let origin = self.just_queued.take()?;
+        if !self.lines.iter().any(|line| line.origin == Some(origin)) {
+            return None;
+        }
+        self.waiting.insert(origin);
+        Some(origin.react(WAITING))
+    }
+
+    // The bridge account's own line came back from the game.
+    pub(super) fn delivered(&mut self) {
+        self.in_flight = None;
+    }
+
+    // The rest of a rejected message is dropped, and a repeated reply goes again once.
+    pub(super) fn rejected(&mut self, repeat: bool) -> Rejected {
+        let Some(sent) = self.in_flight.take() else {
+            return Rejected {
+                reactions: Vec::new(),
+                online_line: false,
+            };
+        };
+        if let Some(reply) = sent.reply
+            && repeat
+        {
+            self.repeat_marks += 1;
+            self.push_first(&[&in_game::with_mark(
+                &reply,
+                &format!(" - {}", self.repeat_marks),
+            )]);
+        }
+        let mut reactions = Vec::new();
+        if let Some(origin) = sent.origin {
+            self.lines.retain(|line| line.origin != Some(origin));
+            reactions.extend(self.reject(origin));
+        }
+        Rejected {
+            reactions,
+            online_line: sent.online_line,
+        }
+    }
+
+    // Queued messages never reach the game, so their senders learn it.
+    pub(super) fn drop_all(&mut self) -> Vec<Action> {
+        let mut unsent: Vec<MessageRef> = Vec::new();
+        for origin in self.lines.drain(..).filter_map(|line| line.origin) {
+            if !unsent.contains(&origin) {
+                unsent.push(origin);
+            }
+        }
+        unsent
+            .into_iter()
+            .flat_map(|origin| self.reject(origin))
+            .collect()
+    }
+
+    fn reject(&mut self, origin: MessageRef) -> Vec<Action> {
+        let mut reactions = vec![origin.react(REJECTED)];
+        if self.waiting.remove(&origin) {
+            reactions.push(origin.unreact(WAITING));
+        }
+        reactions
+    }
+}
+
+impl Core {
+    // The slash reply already shows the answer on Discord, so it goes to the game only.
+    pub(super) fn answer_in_game(&mut self, chat: Option<Chat>, text: String) {
+        if let Some(chat) = chat {
+            let (text, _) = in_game::censor(&text, &self.settings.filtered_words);
+            let text = in_game::hypixel_safe(&text);
+            self.send_queue
+                .push_reply(in_game::fit_line(chat.chat_prefix(), &text));
+        }
+    }
+
+    // The echo of the reply never reaches Discord, so the core posts it there itself.
+    // A reply can repeat a member's words, so it passes the filtered words too.
+    pub(super) fn reply_in_game(&mut self, chat: Chat, text: String, now: Instant) -> Vec<Action> {
+        let (text, _) = in_game::censor(&text, &self.settings.filtered_words);
+        let line = in_game::fit_line(chat.chat_prefix(), &in_game::hypixel_safe(&text));
+        // The bridge channel shows the answer as the game got it.
+        let text = line[chat.chat_prefix().len() + 1..].to_string();
+        self.send_queue.push_reply(line);
+        let Some(channel) = self.bridge_channel(chat) else {
+            return vec![];
+        };
+        let account = self.bridge_account.name().unwrap_or_default().to_string();
+        self.add_to_batch(channel, chat_embed(None, &account, text), now)
+    }
+
+    pub(super) fn send_next(&mut self, now: Instant) -> Vec<Action> {
+        if !self.connections.minecraft() {
+            return vec![];
+        }
+        let Some(sent) = self.send_queue.next(now) else {
+            return vec![];
+        };
+        self.awaiting.sent(&sent.line, now);
+        let mut actions = vec![Action::SendInGame(sent.line)];
+        actions.extend(sent.reactions);
+        actions
+    }
+}

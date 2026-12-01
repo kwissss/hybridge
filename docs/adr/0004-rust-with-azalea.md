@@ -4,7 +4,7 @@ The bridge is written in Rust. It uses azalea for the Minecraft connection and M
 
 1. Device-code login works, and a restart reuses the cached token.
 2. Hypixel accepts azalea's client version.
-3. The bridge reads guild chat and guild activity.
+3. The bridge reads guild chat and guild notifications.
 4. Hypixel accepts unsigned guild chat from the bridge.
 5. Hypixel accepts a Pridge link token.
 6. The bridge recovers from Limbo and from kicks.

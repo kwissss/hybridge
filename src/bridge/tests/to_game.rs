@@ -147,7 +147,7 @@ fn replies_name_the_target() {
             "Alice: hi",
         ),
         (
-            "reply to guild activity of the bridge",
+            "reply to guild notifications of the bridge",
             bridge_post(vec![PostedEmbed {
                 author: "Steve joined.".into(),
                 icon_url: Some("https://mc-heads.net/avatar/Steve".into()),

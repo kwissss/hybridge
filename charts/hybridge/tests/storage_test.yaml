@@ -1,0 +1,45 @@
+suite: persistent data ownership
+templates:
+  - templates/pvc.yaml
+set:
+  discord.existingSecret: hybridge-discord
+tests:
+  - it: creates persistent storage with the cluster default StorageClass
+    asserts:
+      - isKind:
+          of: PersistentVolumeClaim
+      - equal:
+          path: spec.resources.requests.storage
+          value: 256Mi
+      - notExists:
+          path: spec.storageClassName
+  - it: never takes ownership of an existing claim
+    set:
+      persistence.existingClaim: hybridge
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: can explicitly disable dynamic provisioning
+    set:
+      persistence.storageClass: ""
+    asserts:
+      - equal:
+          path: spec.storageClassName
+          value: ""
+  - it: creates no PVC when ephemeral storage is requested
+    set:
+      persistence.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: passes a data source to a new PVC
+    set:
+      persistence.dataSourceRef:
+        kind: Restore
+        name: hybridge
+    asserts:
+      - equal:
+          path: spec.dataSourceRef
+          value:
+            kind: Restore
+            name: hybridge

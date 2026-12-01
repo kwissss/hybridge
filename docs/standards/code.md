@@ -3,9 +3,14 @@
 ## Core and adapters
 
 - The bridge core in `src/bridge/` is pure. It takes an event and the current time, and it returns actions. It does no I/O, reads no clock, and uses no randomness. When it needs variety, it takes it from the event, as the censor reaction takes it from the message ID.
-- The adapters in `src/discord.rs` and `src/minecraft.rs`, and the effects in `src/main.rs`, only translate between the core and the outside. A decision about what members see, such as which messages relay, how a line looks, or which color an embed gets, belongs in the core.
+- The adapters in `src/discord/` and `src/minecraft.rs`, and the effects in `src/main.rs`, only translate between the core and the outside. A decision about what members see, such as which messages relay, how a line looks, or which color an embed gets, belongs in the core.
 - Each module in `src/bridge/` has one responsibility, for example `chat_line.rs` parses lines and `embeds.rs` builds embeds. A new responsibility gets a new module.
 - A change that contradicts an ADR in `docs/adr/` names the ADR and says why.
+
+## Commands
+
+- A command is one `Definition` in the file of its family in `src/bridge/commands/`, listed in that file's `COMMANDS`. Its `run` says how it runs: the core answers, a guild command, or a query. A guild command keeps its game line, how it reads Hypixel's reply, and what it asks the officer first in its entry in `guild.rs`.
+- A new family is a new file in `src/bridge/commands/`, and its `COMMANDS` join the chain in `all()` in `mod.rs`.
 
 ## Command replies
 

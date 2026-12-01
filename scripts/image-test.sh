@@ -32,6 +32,7 @@ docker rm -f "$name" >/dev/null 2>&1 || true
 trap cleanup EXIT
 docker run -d --name "$name" \
   --user 12345:12345 --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --tmpfs /config:uid=12345,gid=12345,mode=0700 \
   -e HYBRIDGE__DISCORD__TOKEN=test -e HYBRIDGE__DISCORD__GUILD_CHANNEL=1 -p 18080:8080 -p 19090:9090 "$image"
 curl -fsS --retry 10 --retry-connrefused --retry-delay 1 localhost:18080/healthz/liveness
 echo

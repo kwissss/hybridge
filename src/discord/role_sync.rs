@@ -1,6 +1,6 @@
 use std::num::NonZeroU64;
 
-use tokio::sync::{OnceCell, mpsc};
+use tokio::sync::{Mutex, mpsc};
 use tokio::task::JoinHandle;
 use tracing::warn;
 use twilight_http::Client;
@@ -10,45 +10,28 @@ use twilight_model::id::marker::GuildMarker;
 // Gives and takes the Discord roles and nicknames that follow the links.
 pub struct RoleSyncer {
     client: Client,
-    // The server of the guild bridge channel, which the role calls need.
-    channel: NonZeroU64,
-    server: OnceCell<Id<GuildMarker>>,
+    servers: ServerCache,
 }
 
 impl RoleSyncer {
-    pub fn new(token: String, channel: NonZeroU64) -> Self {
+    pub fn new(token: String) -> Self {
         Self {
             client: Client::new(token),
-            channel,
-            server: OnceCell::new(),
+            servers: ServerCache::default(),
         }
     }
 
     // A role the bot may not give, or a member who left, only fails that one call.
     pub async fn sync(
         &self,
+        channel: Option<NonZeroU64>,
         member: NonZeroU64,
         add: &[NonZeroU64],
         remove: &[NonZeroU64],
         nickname: Option<&str>,
     ) {
-        let server = self
-            .server
-            .get_or_try_init(|| async {
-                let channel = self
-                    .client
-                    .channel(Id::from(self.channel))
-                    .await?
-                    .model()
-                    .await?;
-                let server = channel
-                    .guild_id
-                    .ok_or("the guild bridge channel is in no server")?;
-                Ok::<_, Box<dyn std::error::Error + Send + Sync>>(server)
-            })
-            .await;
-        let server = match server {
-            Ok(server) => *server,
+        let server = match self.servers.of(&self.client, channel).await {
+            Ok(server) => server,
             Err(err) => {
                 warn!(error = %err, "cannot find the Discord server for the role sync");
                 return;
@@ -86,7 +69,35 @@ impl RoleSyncer {
     }
 }
 
+pub type CallError = Box<dyn std::error::Error + Send + Sync>;
+
+// The server of the guild channel, which calls about members need. An admin can move the
+// guild channel in /config, so the cache holds the channel that it is for.
+#[derive(Default)]
+pub struct ServerCache(Mutex<Option<(NonZeroU64, Id<GuildMarker>)>>);
+
+impl ServerCache {
+    pub async fn of(
+        &self,
+        client: &Client,
+        channel: Option<NonZeroU64>,
+    ) -> Result<Id<GuildMarker>, CallError> {
+        let channel = channel.ok_or("no guild channel is set")?;
+        let mut cached = self.0.lock().await;
+        if let Some((known, server)) = *cached
+            && known == channel
+        {
+            return Ok(server);
+        }
+        let found = client.channel(Id::from(channel)).await?.model().await?;
+        let server = found.guild_id.ok_or("the guild channel is in no server")?;
+        *cached = Some((channel, server));
+        Ok(server)
+    }
+}
+
 pub struct RoleJob {
+    pub channel: Option<NonZeroU64>,
     pub member: NonZeroU64,
     pub add: Vec<NonZeroU64>,
     pub remove: Vec<NonZeroU64>,
@@ -96,16 +107,19 @@ pub struct RoleJob {
 // Role calls run in their own task, one after another, so a full sync of a big guild never
 // holds up chat and commands.
 // The task ends once the sender is gone and the queue is empty, so a stop can wait for it.
-pub fn spawn(
-    token: String,
-    channel: NonZeroU64,
-) -> (mpsc::UnboundedSender<RoleJob>, JoinHandle<()>) {
+pub fn spawn(token: String) -> (mpsc::UnboundedSender<RoleJob>, JoinHandle<()>) {
     let (jobs, mut queue) = mpsc::unbounded_channel::<RoleJob>();
-    let syncer = RoleSyncer::new(token, channel);
+    let syncer = RoleSyncer::new(token);
     let worker = tokio::spawn(async move {
         while let Some(job) = queue.recv().await {
             syncer
-                .sync(job.member, &job.add, &job.remove, job.nickname.as_deref())
+                .sync(
+                    job.channel,
+                    job.member,
+                    &job.add,
+                    &job.remove,
+                    job.nickname.as_deref(),
+                )
                 .await;
         }
     });
