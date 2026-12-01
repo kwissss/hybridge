@@ -1,0 +1,8 @@
+name: Hybridge CodeQL
+
+# Test assertions print actions with fake interaction tokens, which the cleartext-logging query
+# reports on every new test. Tests hold no production data flow, so they stay out of the analysis.
+paths-ignore:
+  - src/bridge/tests
+  - src/config/tests.rs
+  - src/store/tests.rs
