@@ -1,0 +1,17 @@
+apiVersion: v2
+name: hybridge
+description: Relays chat between one Hypixel guild and one Discord server
+type: application
+version: 0.1.0 # x-release-please-version
+appVersion: "0.1.0" # x-release-please-version
+kubeVersion: ">=1.25.0-0"
+home: https://github.com/kwissss/hybridge
+sources:
+  - https://github.com/kwissss/hybridge
+keywords:
+  - hypixel
+  - discord
+  - minecraft
+  - sqlite
+annotations:
+  org.opencontainers.image.source: https://github.com/kwissss/hybridge

@@ -1,0 +1,101 @@
+suite: deployment contract
+templates:
+  - templates/workload.yaml
+set:
+  discord.existingSecret: hybridge-discord
+release:
+  name: hybridge
+tests:
+  - it: runs one bridge with a read-only root and disk-backed temporary storage
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 1
+      - equal:
+          path: spec.strategy
+          value:
+            type: Recreate
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: tmp
+            mountPath: /tmp
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+  - it: keeps the database in the /config volume on the chart's PVC
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: data
+            mountPath: /config
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: data
+            persistentVolumeClaim:
+              claimName: hybridge
+  - it: reads the token from the existing Secret
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].envFrom[0]
+          value:
+            secretRef:
+              name: hybridge-discord
+  - it: passes settings as environment variables
+    set:
+      env:
+        HYBRIDGE__DISCORD__GUILD_CHANNEL: 123
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HYBRIDGE__DISCORD__GUILD_CHANNEL
+            value: "123"
+  - it: reuses an existing data volume and its ownership
+    set:
+      persistence.existingClaim: hybridge-data
+      podSecurityContext.fsGroup: 568
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: data
+            persistentVolumeClaim:
+              claimName: hybridge-data
+      - equal:
+          path: spec.template.spec.securityContext.fsGroup
+          value: 568
+  - it: pins a digest instead of using a mutable tag
+    set:
+      image.tag: ignored
+      image.digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/kwissss/hybridge@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  - it: uses the released application tag by default
+    chart:
+      appVersion: 1.2.3
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/kwissss/hybridge:1.2.3
+  - it: drops the metrics port when metrics are off
+    set:
+      metrics.enabled: false
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].ports
+          content:
+            name: metrics
+            containerPort: 9090
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HYBRIDGE__METRICS__ENABLED
+            value: "false"

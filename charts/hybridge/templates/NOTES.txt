@@ -1,0 +1,14 @@
+Hybridge runs as {{ include "hybridge.fullname" . }}.
+
+1. Find the Microsoft login link in the pod log and log in with the bridge account:
+   kubectl logs --namespace {{ .Release.Namespace }} {{ ternary "statefulset" "deploy" (eq .Values.controller.type "statefulset") }}/{{ include "hybridge.fullname" . }} | grep "Microsoft login"
+2. Run /config on Discord to pick the channels and roles.
+
+Health: {{ include "hybridge.fullname" . }}:8080/health
+{{- if .Values.metrics.enabled }}
+Metrics: {{ include "hybridge.fullname" . }}:{{ .Values.metrics.port }}/metrics
+{{- end }}
+{{- if not .Values.persistence.enabled }}
+
+Persistence is disabled. Replacing the pod discards the login, the links, and the config set on Discord.
+{{- end }}

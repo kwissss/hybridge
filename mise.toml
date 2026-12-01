@@ -2,7 +2,13 @@
 actionlint = "1.7.12"
 cargo-deny = "0.20.2"
 cargo-nextest = "0.9.152"
+cosign = "3.1.4"
+helm = "4.3.0"
+helm-docs = "1.14.2"
 hk = "2.12.0"
+kind = "0.33.0"
+kubectl = "1.37.2"
+yq = "4.54.3"
 zizmor = "1.32.0"
 
 [tasks.fmt]
@@ -23,6 +29,10 @@ run = "actionlint"
 [tasks.zizmor]
 run = "zizmor ."
 
+[tasks.chart]
+description = "Lint and test the Helm chart, and check its generated README"
+run = "scripts/chart-check.sh"
+
 [tasks.file-size]
 description = "Fail a code file that crosses the size limit in .file-size.json (optional: base ref, default origin/main)"
 run = "scripts/file-size.sh"
@@ -30,6 +40,10 @@ run = "scripts/file-size.sh"
 [tasks.image-test]
 description = "Build the image and start it as another UID with a read-only root filesystem"
 run = ["docker build -t hybridge:test .", "scripts/image-test.sh"]
+
+[tasks.kind-test]
+description = "Build the image and install the chart as a Deployment and as a StatefulSet in a kind cluster"
+run = ["docker build -t hybridge:test .", "scripts/kind-test.sh"]
 
 [tasks."live:start"]
 description = "Build the image and run the bridge against real Hypixel and Discord with .env, then wait until it is ready"
@@ -48,5 +62,5 @@ description = "Show the Prometheus metrics of the live bridge"
 run = "scripts/live.sh metrics"
 
 [tasks."live:discord"]
-description = "Show the latest messages of a Discord channel as the bot sees them (guild, officer, admin, or an ID; optional count)"
+description = "Show the latest messages of a Discord channel as the bot sees them (guild, officer, log, or an ID; optional count)"
 run = "scripts/discord-tail.sh"
