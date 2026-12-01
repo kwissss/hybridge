@@ -250,7 +250,7 @@ pub fn censor(text: &str, filtered_words: &[String]) -> (String, bool) {
 
 // Hypixel disconnects the bridge account for a longer line, in bytes of UTF-8. ADR 0003 has
 // the live tests.
-pub const LINE_LIMIT: usize = 256;
+pub const LINE_LIMIT: usize = 255;
 
 // The rewrite for Hypixel's filters can make a sized reply longer, so the line is cut again.
 pub fn fit_line(prefix: &str, text: &str) -> String {

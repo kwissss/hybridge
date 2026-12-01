@@ -239,7 +239,7 @@ fn a_line_that_the_filter_guard_lengthens_still_fits() {
         })
         .expect("the answer goes to the game");
     assert!(online.contains("123,456,789,0"), "{online}");
-    assert!(online.len() <= 256, "{} bytes: {online}", online.len());
+    assert!(online.len() <= 255, "{} bytes: {online}", online.len());
     // The bridge channel shows the answer as the game got it.
     let shown = actions
         .iter()

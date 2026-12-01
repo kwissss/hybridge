@@ -15,8 +15,8 @@ fn a_link_keeps_its_placeholder_on_a_full_line() {
     assert_eq!(
         sent,
         [
-            gc(&format!("Alice: {}➩", "d".repeat(243))),
-            gc("➩ddd [link]"),
+            gc(&format!("Alice: {}➩", "d".repeat(242))),
+            gc("➩dddd [link]"),
         ]
     );
 }

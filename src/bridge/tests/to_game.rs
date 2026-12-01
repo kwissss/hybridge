@@ -191,7 +191,7 @@ fn long_messages_split_into_parts() {
         (
             "a word longer than a line",
             c.clone(),
-            [format!("Alice: {}➩", &c[..243]), format!("➩{}", &c[243..])],
+            [format!("Alice: {}➩", &c[..242]), format!("➩{}", &c[242..])],
         ),
     ];
     for (name, content, [first, second]) in cases {
@@ -209,7 +209,7 @@ fn long_messages_split_into_parts() {
     }
 }
 
-// Hypixel disconnects the bridge account for a line over 256 bytes of UTF-8.
+// Hypixel disconnects the bridge account for a line over 255 bytes of UTF-8.
 // Pridge joins a part that ends with the marker to the next one, and shows the
 // whole message at a part that starts with the marker but does not end with it.
 #[test]
@@ -225,9 +225,9 @@ fn middle_parts_carry_the_marker_at_both_ends() {
     assert_eq!(
         sent,
         [
-            gc(&format!("Alice: {}➩", "e".repeat(243))),
-            gc(&format!("➩{}➩", "e".repeat(247))),
-            gc(&format!("➩{}", "e".repeat(110))),
+            gc(&format!("Alice: {}➩", "e".repeat(242))),
+            gc(&format!("➩{}➩", "e".repeat(246))),
+            gc(&format!("➩{}", "e".repeat(112))),
         ]
     );
 }
@@ -249,10 +249,10 @@ fn line_budget_counts_bytes() {
 #[test]
 fn a_message_that_fills_one_line_stays_whole() {
     let (mut core, now) = connected_core();
-    let text = "d".repeat(246);
+    let text = "d".repeat(245);
     let sent = core.handle(discord("Alice", &text), now);
     assert_eq!(sent, [gc(&format!("Alice: {text}"))]);
-    assert_eq!(format!("gc Alice: {text}").len(), 256);
+    assert_eq!(format!("gc Alice: {text}").len(), 255);
 }
 
 #[test]
