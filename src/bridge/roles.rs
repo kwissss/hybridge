@@ -5,28 +5,31 @@ use std::time::{Duration, Instant};
 use super::chat_line::{self, ChatLine, ListLine};
 use super::{Action, Core, Link};
 
-// A full look at the member list catches changes that guild activity missed.
+// A full look at the member list catches changes that guild notifications missed.
 const ROSTER_REFRESH: Duration = Duration::from_secs(6 * 3600);
 const ROSTER_RETRY: Duration = Duration::from_secs(60);
 
 // Which Discord roles and names follow the links; each one is off without its setting.
 #[derive(Debug, Clone, Default)]
 pub struct RoleSync {
-    pub linked: Option<NonZeroU64>,
-    pub member: Option<NonZeroU64>,
+    pub verified: Option<NonZeroU64>,
+    pub guild_member: Option<NonZeroU64>,
     pub ranks: Vec<(String, NonZeroU64)>,
     pub nicknames: bool,
 }
 
 impl RoleSync {
     fn enabled(&self) -> bool {
-        self.linked.is_some() || self.member.is_some() || !self.ranks.is_empty() || self.nicknames
+        self.verified.is_some()
+            || self.guild_member.is_some()
+            || !self.ranks.is_empty()
+            || self.nicknames
     }
 
-    fn managed(&self) -> impl Iterator<Item = NonZeroU64> + '_ {
-        self.linked
+    pub(super) fn managed(&self) -> impl Iterator<Item = NonZeroU64> + '_ {
+        self.verified
             .into_iter()
-            .chain(self.member)
+            .chain(self.guild_member)
             .chain(self.ranks.iter().map(|(_, role)| *role))
     }
 }
@@ -37,6 +40,10 @@ pub struct Roster {
     members: HashMap<String, (String, Option<String>)>,
     // Until the first full list, member and rank roles stay as they are.
     known: bool,
+    // The guild's ranks in the list's order.
+    ranks: Vec<String>,
+    // A settings panel waits for the ranks.
+    wanted: bool,
     next_refresh: Option<Instant>,
 }
 
@@ -46,8 +53,9 @@ impl Core {
     }
 
     pub(super) fn roster_due(&mut self, now: Instant) -> bool {
-        let due = self.settings.roles.enabled()
-            && self.minecraft_up
+        // The config panel asks for the list too, for the guild's ranks.
+        let due = (self.settings.roles.enabled() || self.roster.wanted || self.auto_link_on())
+            && self.connections.minecraft()
             && self.roster.next_refresh.is_none_or(|next| now >= next);
         if due {
             self.roster.next_refresh = Some(now + ROSTER_REFRESH);
@@ -73,34 +81,58 @@ impl Core {
             return vec![];
         }
         let mut members = HashMap::new();
+        let mut ranks = Vec::new();
         let mut rank = None;
         for line in lines {
             match chat_line::parse(line) {
-                Some(ChatLine::List(ListLine::Rank(name))) => rank = Some(name),
+                Some(ChatLine::List(ListLine::Rank(name))) => {
+                    ranks.push(name.clone());
+                    rank = Some(name);
+                }
                 Some(ChatLine::List(ListLine::Members(names))) => {
                     for named in names {
                         let name = named.rsplit(' ').next().unwrap_or(&named).to_string();
                         members.insert(name.to_ascii_lowercase(), (name, rank.clone()));
                     }
                 }
-                Some(ChatLine::List(ListLine::Name(name))) => self.guild_name = Some(name),
+                Some(ChatLine::List(ListLine::Name(name))) => self.bridge_account.found_guild(name),
                 _ => {}
             }
         }
         self.roster.members = members;
+        self.roster.ranks = ranks;
         self.roster.known = true;
+        self.roster.wanted = false;
         let links: Vec<Link> = self.links.all().to_vec();
-        links
+        let mut actions: Vec<Action> = links
             .iter()
             .filter_map(|link| self.sync_link(link))
-            .collect()
+            .collect();
+        actions.extend(self.show_ranks());
+        let mut players: Vec<String> = self
+            .roster
+            .members
+            .values()
+            .map(|(name, _)| name.clone())
+            .collect();
+        players.sort_by_key(|name| name.to_ascii_lowercase());
+        actions.extend(self.auto_link_queue(players, now));
+        actions
     }
 
-    // Joins, leaves, kicks, and rank changes come as guild activity, between full lists.
-    pub(super) fn roster_activity(&mut self, text: &str, player: &str) -> Vec<Action> {
+    // Joins, leaves, kicks, and rank changes come as guild notifications, between full lists.
+    pub(super) fn roster_notification(
+        &mut self,
+        text: &str,
+        player: &str,
+        now: Instant,
+    ) -> Vec<Action> {
         let key = player.to_ascii_lowercase();
         if text.ends_with(" joined the guild!") {
             self.roster.members.insert(key, (player.to_string(), None));
+            if self.links.of_player(player).is_none() {
+                return self.auto_link_queue(vec![player.to_string()], now);
+            }
         } else if text.ends_with(" left the guild!")
             || text.contains(" was kicked from the guild by ")
         {
@@ -134,10 +166,10 @@ impl Core {
             .roster
             .members
             .get(&link.minecraft.to_ascii_lowercase());
-        let mut add: Vec<NonZeroU64> = sync.linked.into_iter().collect();
+        let mut add: Vec<NonZeroU64> = sync.verified.into_iter().collect();
         if self.roster.known {
             if entry.is_some() {
-                add.extend(sync.member);
+                add.extend(sync.guild_member);
             }
             let rank = entry.and_then(|(_, rank)| rank.as_deref());
             add.extend(
@@ -156,6 +188,7 @@ impl Core {
             .nicknames
             .then(|| entry.map_or_else(|| link.minecraft.clone(), |(name, _)| name.clone()));
         Some(Action::SyncRoles {
+            channel: None,
             member: link.discord,
             add,
             remove,
@@ -163,10 +196,59 @@ impl Core {
         })
     }
 
+    pub(super) fn roster_ranks(&self) -> Vec<String> {
+        self.roster.ranks.clone()
+    }
+
+    pub(super) fn roster_known(&self) -> bool {
+        self.roster.known
+    }
+
+    pub(super) fn want_roster(&mut self) {
+        if !self.roster.known {
+            self.roster.wanted = true;
+        }
+    }
+
+    // After a role sync setting changes, roles that the bridge no longer manages leave too.
+    pub(super) fn resync_all(&self, dropped: &[NonZeroU64]) -> Vec<Action> {
+        let links: Vec<Link> = self.links.all().to_vec();
+        links
+            .iter()
+            .filter_map(|link| match self.sync_link(link) {
+                Some(Action::SyncRoles {
+                    channel,
+                    member,
+                    add,
+                    mut remove,
+                    nickname,
+                }) => {
+                    remove.extend(dropped.iter().filter(|role| !add.contains(role)));
+                    Some(Action::SyncRoles {
+                        channel,
+                        member,
+                        add,
+                        remove,
+                        nickname,
+                    })
+                }
+                _ if !dropped.is_empty() => Some(Action::SyncRoles {
+                    channel: None,
+                    member: link.discord,
+                    add: Vec::new(),
+                    remove: dropped.to_vec(),
+                    nickname: None,
+                }),
+                other => other,
+            })
+            .collect()
+    }
+
     // After /unlink, the member keeps no role that only a link gives.
     pub(super) fn unsync(&self, member: NonZeroU64) -> Option<Action> {
         let sync = &self.settings.roles;
         sync.enabled().then(|| Action::SyncRoles {
+            channel: None,
             member,
             add: Vec::new(),
             remove: sync.managed().collect(),

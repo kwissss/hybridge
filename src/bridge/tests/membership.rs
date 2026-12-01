@@ -6,10 +6,10 @@ use super::*;
 // From research of Hypixel's guild invitation, not captured.
 const INVITATION: &str = "-----------------------------------------------------\n[MVP++] Steve has invited you to join their guild, MyGuild!\nClick here to accept or type /guild accept Steve!\n-----------------------------------------------------";
 
-fn operator_slash(name: &str, arguments: &[&str]) -> Event {
+fn admin_slash(name: &str, arguments: &[&str]) -> Event {
     let mut event = officer_slash(name, arguments, "t1");
     if let Event::SlashCommand(slash) = &mut event {
-        slash.roles = vec![NonZeroU64::new(OPERATOR_ROLE).unwrap()];
+        slash.roles = vec![NonZeroU64::new(ADMIN_ROLE).unwrap()];
     }
     event
 }
@@ -57,7 +57,7 @@ fn core_in_guild() -> (Core, Instant) {
 #[test]
 fn leave_asks_for_the_guild_name_before_it_runs() {
     let (mut core, now) = core_in_guild();
-    let asked = core.handle(operator_slash("leave", &[]), now);
+    let asked = core.handle(admin_slash("leave", &[]), now);
     let [
         Action::Respond {
             response: Response::Buttons { embed, .. },
@@ -118,7 +118,7 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
 fn leave_looks_up_an_unknown_guild_name_first() {
     let (mut core, now) = ready_core();
     assert_eq!(
-        core.handle(operator_slash("leave", &[]), now),
+        core.handle(admin_slash("leave", &[]), now),
         [
             Action::Respond {
                 interaction: slash_interaction("t1"),
@@ -165,7 +165,7 @@ fn leave_looks_up_an_unknown_guild_name_first() {
 #[test]
 fn leave_without_an_answer_says_so_and_audits_it() {
     let (mut core, now) = ready_core();
-    core.handle(operator_slash("leave", &[]), now);
+    core.handle(admin_slash("leave", &[]), now);
     let text = "Hypixel did not show the guild's name. Run /leave again.";
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(10)),
@@ -180,13 +180,13 @@ fn leave_without_an_answer_says_so_and_audits_it() {
 }
 
 #[test]
-fn only_operators_can_leave_or_join() {
+fn only_admins_can_leave_or_join() {
     for (command, arguments, written) in [
         ("leave", vec![], "/leave"),
         ("join", vec!["MyGuild"], "/join MyGuild"),
     ] {
         let (mut core, now) = ready_core();
-        let text = format!("Only operators can use /{command}.");
+        let text = format!("Only admins can use /{command}.");
         let actions = core.handle(officer_slash(command, &arguments, "t1"), now);
         assert_eq!(
             actions.last(),
@@ -200,7 +200,7 @@ fn only_operators_can_leave_or_join() {
 fn join_sends_a_request_to_the_guild() {
     let (mut core, now) = ready_core();
     assert_eq!(
-        core.handle(operator_slash("join", &["My Guild"]), now),
+        core.handle(admin_slash("join", &["My Guild"]), now),
         [
             Action::Respond {
                 interaction: slash_interaction("t1"),
@@ -210,7 +210,7 @@ fn join_sends_a_request_to_the_guild() {
         ]
     );
     let (mut core, now) = ready_core();
-    let actions = core.handle(operator_slash("join", &["My;Guild"]), now);
+    let actions = core.handle(admin_slash("join", &["My;Guild"]), now);
     assert_eq!(
         actions.first(),
         Some(&Action::Respond {
@@ -234,7 +234,7 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
     // Captured from Hypixel, with the bridge account as Guild Master.
     let already = "You're already in a guild!";
     let (mut core, now) = ready_core();
-    core.handle(operator_slash("join", &["SomeGuild"]), now);
+    core.handle(admin_slash("join", &["SomeGuild"]), now);
     assert_eq!(
         core.handle(line(already), now),
         [
@@ -248,7 +248,7 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
     let master =
         "You are the Guild Master! You cannot leave until you /guild disband or /guild transfer!";
     let (mut core, now) = core_in_guild();
-    core.handle(operator_slash("leave", &[]), now);
+    core.handle(admin_slash("leave", &[]), now);
     core.handle(press("confirm:600", "b1"), now);
     core.handle(submit("TEST Guild Pls Ignore"), now);
     assert_eq!(

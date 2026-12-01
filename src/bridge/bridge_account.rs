@@ -1,0 +1,118 @@
+use std::time::{Duration, Instant};
+
+use super::chat_line::Rejection;
+use super::{AccountState, Action, GREEN, RED, alert};
+
+// A mute can end without a line in chat, so a bridge account that cannot speak
+// writes the online line again after this long.
+const SPEAK_CHECK_INTERVAL: Duration = Duration::from_secs(300);
+
+// The bridge account's standing in Hypixel: its name, its guild, and whether it can speak there.
+#[derive(Default)]
+pub(super) struct BridgeAccount {
+    name: Option<String>,
+    // Learned from the guild's own output, such as the online list.
+    guild: Option<String>,
+    // None until Hypixel shows how the bridge account stands.
+    state: Option<AccountState>,
+    next_speak_check: Option<Instant>,
+}
+
+impl BridgeAccount {
+    pub(super) fn name(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
+
+    pub(super) fn is(&self, player: &str) -> bool {
+        self.name.as_deref() == Some(player)
+    }
+
+    pub(super) fn logged_in(&mut self, name: String) {
+        self.name = Some(name);
+    }
+
+    pub(super) fn logged_out(&mut self) {
+        self.name = None;
+    }
+
+    pub(super) fn guild(&self) -> Option<&str> {
+        self.guild.as_deref()
+    }
+
+    pub(super) fn found_guild(&mut self, name: String) {
+        self.guild = Some(name);
+    }
+
+    pub(super) fn can_speak(&self) -> bool {
+        !matches!(
+            self.state,
+            Some(AccountState::Muted | AccountState::OutsideGuild)
+        )
+    }
+
+    pub(super) fn in_guild(&self) -> bool {
+        matches!(
+            self.state,
+            Some(AccountState::Speaking | AccountState::Muted)
+        )
+    }
+
+    // The bridge account's own line came back from the game.
+    pub(super) fn spoke(&mut self, now: Instant) -> Vec<Action> {
+        self.set(AccountState::Speaking, "", now)
+    }
+
+    // A repeat of the online line still shows that the account can speak.
+    pub(super) fn rejected(
+        &mut self,
+        rejection: Rejection,
+        online_line: bool,
+        reply: &str,
+        now: Instant,
+    ) -> Vec<Action> {
+        let state = match rejection {
+            Rejection::Repeat if online_line => AccountState::Speaking,
+            Rejection::Muted => AccountState::Muted,
+            Rejection::OutsideGuild => AccountState::OutsideGuild,
+            Rejection::Repeat | Rejection::Message | Rejection::GuildChatOff => return vec![],
+        };
+        self.set(state, reply, now)
+    }
+
+    // Whether the online line is due again, to see if a mute has ended.
+    pub(super) fn speak_check_due(&mut self, now: Instant) -> bool {
+        self.next_speak_check
+            .take_if(|check| now >= *check)
+            .is_some()
+    }
+
+    fn set(&mut self, state: AccountState, reply: &str, now: Instant) -> Vec<Action> {
+        self.next_speak_check =
+            (state != AccountState::Speaking).then(|| now + SPEAK_CHECK_INTERVAL);
+        let before = self.state.replace(state);
+        if before == Some(state) {
+            return vec![];
+        }
+        // The first known state only sets the gauges; nothing changed for admins.
+        if before.is_none() && state == AccountState::Speaking {
+            return vec![Action::SetAccountState(state)];
+        }
+        let alert = match state {
+            AccountState::Speaking => alert("The bridge account can speak again.".into(), GREEN),
+            AccountState::Muted => alert(
+                format!(
+                    "The bridge account is muted, so Discord messages do not reach the game. Hypixel says: {reply}"
+                ),
+                RED,
+            ),
+            AccountState::OutsideGuild => alert(
+                format!(
+                    "The bridge account is not in a guild, so Discord messages do not reach the game. Invite {} to your guild in the game, or run /join <guild>. Hypixel says: {reply}",
+                    self.name.as_deref().unwrap_or("the bridge account")
+                ),
+                RED,
+            ),
+        };
+        vec![Action::alert(alert), Action::SetAccountState(state)]
+    }
+}

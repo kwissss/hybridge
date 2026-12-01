@@ -1,55 +1,24 @@
 use super::*;
 
 #[test]
-fn operator_commands_need_the_operator_role() {
+fn admin_commands_need_the_admin_role() {
     let cases = [
         ("no role", vec![]),
         ("officer", vec![OFFICER_ROLE]),
         ("unknown role", vec![99]),
     ];
     for (name, roles) in cases {
-        for command in ["settings", "reconnect"] {
-            let (mut core, now) = ready_core();
-            assert_eq!(
-                core.handle(slash_with_roles(command, 7, "t1", &roles), now),
-                [reply(
-                    "t1",
-                    answer(
-                        "Not allowed",
-                        &format!("Only operators can use /{command}."),
-                        RED
-                    ),
-                    true
-                )],
-                "{name}: {command}"
-            );
-        }
+        let (mut core, now) = ready_core();
+        assert_eq!(
+            core.handle(slash_with_roles("reconnect", 7, "t1", &roles), now),
+            [reply(
+                "t1",
+                answer("Not allowed", "Only admins can use /reconnect.", RED),
+                true
+            )],
+            "{name}"
+        );
     }
-}
-
-#[test]
-fn settings_show_values_and_sources_to_operators() {
-    let (mut core, now) = ready_core();
-    assert_eq!(
-        core.handle(
-            slash_with_roles("settings", 7, "t1", &[OFFICER_ROLE, OPERATOR_ROLE]),
-            now
-        ),
-        [reply(
-            "t1",
-            Embed {
-                fields: vec![
-                    (
-                        "discord.token".into(),
-                        "`[hidden]`\n`HYBRIDGE__DISCORD__TOKEN`".into()
-                    ),
-                    ("metrics.port".into(), "`9090`\n`default`".into()),
-                ],
-                ..answer("Settings", "", GREEN)
-            },
-            true
-        )]
-    );
 }
 
 // The first message goes out at once, and the second waits in the send queue.
@@ -235,6 +204,76 @@ fn game_online_lists_names_in_one_line() {
 }
 
 #[test]
+fn help_in_the_game_lists_the_game_commands_in_one_line() {
+    let (mut core, now) = ready_core();
+    assert_eq!(
+        sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
+        [Action::SendInGame(
+            "gc Commands: !level, !online, !status, !help, !link, !unlink".into()
+        )]
+    );
+}
+
+#[test]
+fn help_on_discord_lists_every_command_by_level_privately() {
+    let (mut core, now) = ready_core();
+    let actions = core.handle(slash("help", 7, "t1"), now);
+    let [
+        Action::Respond {
+            response:
+                Response::Embed {
+                    embed,
+                    ephemeral: true,
+                },
+            ..
+        },
+    ] = actions.as_slice()
+    else {
+        panic!("{actions:?}");
+    };
+    let text = &embed.description;
+    assert!(
+        text.starts_with(
+            "**For members**\n\
+             `/level <player>` · Show a player's SkyBlock level\n\
+             `/online [rank] [count]` · List the guild members who are online\n\
+             `/status` · Show whether the bridge is connected to Hypixel and Discord\n\
+             `/help` · List the commands\n"
+        ),
+        "{text}"
+    );
+    let officers = text.find("**For officers**").expect(text);
+    let admins = text.find("**For admins**").expect(text);
+    assert!(officers < admins, "{text}");
+    assert!(
+        text[admins..]
+            .contains("`/logout` · Log the bridge account out and start a new Microsoft login"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_reply_that_hypixel_calls_a_repeat_goes_again_once_with_a_mark() {
+    let (mut core, now) = ready_core();
+    let at = |s| now + Duration::from_secs(s);
+    let repeat = "You cannot say the same message twice!";
+    core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);
+    feed_online_list(&mut core, now);
+    let reply = "gc Online 1/1: KRISTIAAAAAAAAAN";
+    assert_eq!(
+        sends(core.handle(Event::Tick, at(1))),
+        [Action::SendInGame(reply.into())]
+    );
+    core.handle(line(repeat), at(1));
+    assert_eq!(
+        sends(core.handle(Event::Tick, at(2))),
+        [Action::SendInGame(format!("{reply} - 1"))]
+    );
+    core.handle(line(repeat), at(2));
+    assert_eq!(sends(core.handle(Event::Tick, at(3))), []);
+}
+
+#[test]
 fn online_timeout_starts_when_the_query_is_sent() {
     let (mut core, now) = ready_core();
     let at = |s| now + Duration::from_secs(s);
@@ -369,7 +408,6 @@ fn slash_commands_show_in_game_only_from_bridge_channels_and_for_members() {
             ],
         ),
         (OTHER_CHANNEL, "status", vec![]),
-        (GUILD_CHANNEL, "settings", vec![]),
         (GUILD_CHANNEL, "reconnect", vec![]),
     ];
     for (channel, command, expected) in cases {

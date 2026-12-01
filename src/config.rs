@@ -1,14 +1,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::io;
-use std::num::NonZeroU64;
 
-use crate::bridge::LinkEncoder;
+use crate::bridge::{KEYS, Key, SettingValue};
 
 mod values;
 
+use values::Show;
+pub(crate) use values::Value;
 pub use values::{RankRoles, Secret};
-use values::{Show, Value};
 
 pub const HEALTH_PORT: u16 = 8080;
 const DEFAULT_METRICS_PORT: u16 = 9090;
@@ -16,59 +16,38 @@ const DEFAULT_METRICS_PORT: u16 = 9090;
 #[derive(Debug)]
 pub struct Config {
     pub discord: Discord,
-    pub relay: Relay,
-    pub guild_activity: GuildActivity,
     pub hypixel: Hypixel,
-    pub commands: Commands,
     pub metrics: Metrics,
+    // The settings that /config also changes, each with its value and source.
+    pub settings: Vec<(Key, SettingValue, Source)>,
 }
 
 impl Config {
+    pub fn setting(&self, key: Key) -> (&SettingValue, &Source) {
+        let (_, value, source) = self
+            .settings
+            .iter()
+            .find(|(setting, _, _)| *setting == key)
+            .expect("resolve gives every key");
+        (value, source)
+    }
+
+    // Each setting with its value and source, for the log at start.
     pub fn rows(&self) -> Vec<(String, String, String)> {
         fn row<T: Show>(key: &str, setting: &Setting<T>) -> (String, String, String) {
             (key.into(), setting.value.show(), setting.source.to_string())
         }
-        vec![
+        let mut rows = vec![
             row("discord.token", &self.discord.token),
-            row("discord.admin_channel", &self.discord.admin_channel),
-            row("discord.officer_roles", &self.discord.officer_roles),
-            row("discord.operator_roles", &self.discord.operator_roles),
-            row("discord.guild_channel", &self.discord.guild_channel),
-            row("discord.officer_channel", &self.discord.officer_channel),
-            row("discord.linked_role", &self.discord.linked_role),
-            row("discord.member_role", &self.discord.member_role),
-            row("discord.rank_roles", &self.discord.rank_roles),
-            row("discord.sync_nicknames", &self.discord.sync_nicknames),
-            row("relay.link_encoder", &self.relay.link_encoder),
-            row("relay.blocked_words", &self.relay.blocked_words),
-            row("guild_activity.enabled", &self.guild_activity.enabled),
-            row("guild_activity.channel", &self.guild_activity.channel),
             row("hypixel.api_key", &self.hypixel.api_key),
-            row("commands.prefix", &self.commands.prefix),
             row("metrics.enabled", &self.metrics.enabled),
             row("metrics.port", &self.metrics.port),
-        ]
+        ];
+        rows.extend(self.settings.iter().map(|(key, value, source)| {
+            (key.name().to_string(), value.show(), source.to_string())
+        }));
+        rows
     }
-
-    // Guild activity goes to the guild bridge channel unless it has its own channel.
-    pub fn guild_activity_channel(&self) -> Option<NonZeroU64> {
-        self.guild_activity
-            .enabled
-            .value
-            .then(|| {
-                self.guild_activity
-                    .channel
-                    .value
-                    .or(self.discord.guild_channel.value)
-            })
-            .flatten()
-    }
-}
-
-#[derive(Debug)]
-pub struct GuildActivity {
-    pub enabled: Setting<bool>,
-    pub channel: Setting<Option<NonZeroU64>>,
 }
 
 #[derive(Debug)]
@@ -77,28 +56,8 @@ pub struct Hypixel {
 }
 
 #[derive(Debug)]
-pub struct Commands {
-    pub prefix: Setting<String>,
-}
-
-#[derive(Debug)]
 pub struct Discord {
     pub token: Setting<Secret>,
-    pub guild_channel: Setting<Option<NonZeroU64>>,
-    pub officer_channel: Setting<Option<NonZeroU64>>,
-    pub admin_channel: Setting<Option<NonZeroU64>>,
-    pub officer_roles: Setting<Vec<NonZeroU64>>,
-    pub operator_roles: Setting<Vec<NonZeroU64>>,
-    pub linked_role: Setting<Option<NonZeroU64>>,
-    pub member_role: Setting<Option<NonZeroU64>>,
-    pub rank_roles: Setting<RankRoles>,
-    pub sync_nicknames: Setting<bool>,
-}
-
-#[derive(Debug)]
-pub struct Relay {
-    pub link_encoder: Setting<LinkEncoder>,
-    pub blocked_words: Setting<Vec<String>>,
 }
 
 #[derive(Debug)]
@@ -118,6 +77,8 @@ pub enum Source {
     Default,
     Env { var: String },
     SecretFile { var: String, path: String },
+    // Set with /config and kept in the database.
+    Discord,
 }
 
 impl std::fmt::Display for Source {
@@ -126,6 +87,7 @@ impl std::fmt::Display for Source {
             Source::Default => f.write_str("default"),
             Source::Env { var } => f.write_str(var),
             Source::SecretFile { var, path } => write!(f, "{var} ({path})"),
+            Source::Discord => f.write_str("/config"),
         }
     }
 }
@@ -203,6 +165,7 @@ fn var_name(section: &str, key: &str) -> String {
 
 struct Resolver<F> {
     env: BTreeMap<String, String>,
+    stored: BTreeMap<String, String>,
     read_file: F,
     known_vars: BTreeSet<String>,
     errors: Vec<ConfigError>,
@@ -215,7 +178,13 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
         self.known_vars.insert(var.clone());
         self.known_vars.insert(file_var.clone());
         match (self.env.get(&var), self.env.get(&file_var)) {
-            (None, None) => Lookup::Unset,
+            (None, None) => match self.stored.get(&format!("{section}.{key}")) {
+                Some(text) => Lookup::Found(Setting {
+                    value: text.clone(),
+                    source: Source::Discord,
+                }),
+                None => Lookup::Unset,
+            },
             (Some(_), Some(_)) => {
                 self.errors.push(ConfigError::Conflict { var, file_var });
                 Lookup::Failed
@@ -255,6 +224,8 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
                 value,
                 source: raw.source,
             }),
+            // A stored value that this version cannot read falls back to the default.
+            None if raw.source == Source::Discord => Lookup::Unset,
             None => {
                 self.errors.push(ConfigError::Invalid {
                     source: raw.source,
@@ -288,6 +259,28 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
         }
     }
 
+    // A panel setting: a variable wins over the database, and a stored value that this
+    // version cannot read falls back to the default.
+    fn setting(&mut self, key: Key) -> (Key, SettingValue, Source) {
+        let (section, field) = key.name().split_once('.').expect("names have a section");
+        let default = (key, key.default_value(), Source::Default);
+        let raw = match self.raw(section, field) {
+            Lookup::Found(raw) => raw,
+            Lookup::Unset | Lookup::Failed => return default,
+        };
+        match key.decode(&raw.value) {
+            Some(value) => (key, value, raw.source),
+            None if raw.source == Source::Discord => default,
+            None => {
+                self.errors.push(ConfigError::Invalid {
+                    source: raw.source,
+                    expected: key.expected(),
+                });
+                default
+            }
+        }
+    }
+
     fn unknown_sources(&self) -> Vec<Source> {
         self.env
             .keys()
@@ -299,6 +292,7 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
 
 pub fn resolve(
     env: impl IntoIterator<Item = (OsString, OsString)>,
+    stored: &[(String, String)],
     read_file: impl Fn(&str) -> io::Result<String>,
 ) -> Result<Config, Vec<ConfigError>> {
     let mut errors = Vec::new();
@@ -315,31 +309,15 @@ pub fn resolve(
     }
     let mut r = Resolver {
         env: vars,
+        stored: stored.iter().cloned().collect(),
         read_file,
         known_vars: BTreeSet::new(),
         errors,
     };
     let token = r.required("discord", "token");
-    let guild_channel = r.optional("discord", "guild_channel", None);
-    let officer_channel = r.optional("discord", "officer_channel", None);
-    let admin_channel = r.optional("discord", "admin_channel", None);
-    let officer_roles = r.optional("discord", "officer_roles", Vec::new());
-    let operator_roles = r.optional("discord", "operator_roles", Vec::new());
-    let linked_role = r.optional("discord", "linked_role", None);
-    let member_role = r.optional("discord", "member_role", None);
-    let rank_roles = r.optional("discord", "rank_roles", RankRoles::default());
-    let sync_nicknames = r.optional("discord", "sync_nicknames", false);
-    let link_encoder = r.optional("relay", "link_encoder", LinkEncoder::Pridge);
-    let blocked_words = r.optional("relay", "blocked_words", Vec::new());
-    let guild_activity = GuildActivity {
-        enabled: r.optional("guild_activity", "enabled", true),
-        channel: r.optional("guild_activity", "channel", None),
-    };
+    let settings = KEYS.into_iter().map(|key| r.setting(key)).collect();
     let hypixel = Hypixel {
         api_key: r.optional("hypixel", "api_key", None),
-    };
-    let commands = Commands {
-        prefix: r.optional("commands", "prefix", "!".to_string()),
     };
     let metrics = Metrics {
         enabled: r.optional("metrics", "enabled", true),
@@ -355,26 +333,10 @@ pub fn resolve(
     }
     match token {
         Some(token) if r.errors.is_empty() => Ok(Config {
-            discord: Discord {
-                token,
-                guild_channel,
-                officer_channel,
-                admin_channel,
-                officer_roles,
-                operator_roles,
-                linked_role,
-                member_role,
-                rank_roles,
-                sync_nicknames,
-            },
-            relay: Relay {
-                link_encoder,
-                blocked_words,
-            },
-            guild_activity,
+            discord: Discord { token },
             hypixel,
-            commands,
             metrics,
+            settings,
         }),
         _ => Err(r.errors),
     }

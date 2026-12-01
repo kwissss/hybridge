@@ -1,18 +1,19 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::commands::{self, Command, Level, result_embed};
-use super::embeds::Embed;
-use super::embeds::{GREEN, RED, YELLOW};
-use super::moderation::{ModerationRequest, audit};
-use super::{Action, Button, ButtonPress, Core, Interaction, ModalSubmit, Response};
+use super::guild::{self, LOGOUT};
+use crate::bridge::commands::moderation::{ModerationRequest, audit};
+use crate::bridge::commands::{self, Level, result_embed};
+use crate::bridge::embeds::Embed;
+use crate::bridge::embeds::{GREEN, RED, YELLOW};
+use crate::bridge::{Action, Button, ButtonPress, Core, Interaction, ModalSubmit, Response};
 
 // An officer who does not confirm a kick in this time runs /kick again.
 const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
 const EXPIRED: &str = "Nobody confirmed it within a minute.";
 
 impl Core {
-    pub(super) fn ask_to_confirm(
+    pub(in crate::bridge) fn ask_to_confirm(
         &mut self,
         request: ModerationRequest,
         question: &str,
@@ -27,13 +28,13 @@ impl Core {
     }
 
     // The slash command was deferred while Hypixel showed the guild's name.
-    pub(super) fn confirm_leave(
+    pub(in crate::bridge) fn confirm_leave(
         &mut self,
         request: ModerationRequest,
         interaction: Interaction,
         now: Instant,
     ) -> Vec<Action> {
-        let question = leave_question(&request.player);
+        let question = guild::leave_question(&request.player, "");
         let (embed, buttons) = self.confirmation(request, &question, interaction.id, now);
         vec![Action::EditButtons {
             token: interaction.token,
@@ -68,12 +69,34 @@ impl Core {
         (embed, buttons)
     }
 
-    pub(super) fn button_pressed(&mut self, press: ButtonPress, now: Instant) -> Vec<Action> {
+    pub(in crate::bridge) fn button_pressed(
+        &mut self,
+        press: ButtonPress,
+        now: Instant,
+    ) -> Vec<Action> {
         // The button under the link hint, which anyone in the channel can press.
         if press.button == "link-code" {
             return self.start_link(press.user, press.interaction, now);
         }
         if press.button == "unlink" {
+            return self.unlink(press.user, Level::Everyone, None, press.interaction);
+        }
+        // The auto-link notice is public, so only its member may use its button.
+        if let Some(member) = press.button.strip_prefix("unlink:") {
+            if member != press.user.to_string() {
+                return vec![Action::Respond {
+                    interaction: press.interaction,
+                    response: Response::Embed {
+                        embed: commands::failure_embed(
+                            commands::link::UNLINK.title,
+                            &format!(
+                                "This button is for <@{member}>. Run /unlink to remove your own link."
+                            ),
+                        ),
+                        ephemeral: true,
+                    },
+                }];
+            }
             return self.unlink(press.user, Level::Everyone, None, press.interaction);
         }
         if let Some(player) = press.button.strip_prefix("join-accept:") {
@@ -122,7 +145,7 @@ impl Core {
             return actions;
         }
         // A kick, a leave, or a logout cannot be undone from Discord, so the member types the name.
-        if let Some(check) = name_check(request.definition.command) {
+        if let Some(check) = &guild::of(request.definition).name_check {
             let response = Response::Modal {
                 id: format!("check:{id}"),
                 title: check.title.into(),
@@ -137,7 +160,7 @@ impl Core {
                 response,
             }];
         }
-        if !self.minecraft_up {
+        if !self.connections.minecraft() {
             let offline = "The bridge is not connected to Hypixel.";
             let mut actions = update(commands::failure_embed(title, offline));
             actions.push(audit(&request, offline, RED));
@@ -150,7 +173,11 @@ impl Core {
         update(embed)
     }
 
-    pub(super) fn modal_submitted(&mut self, submit: ModalSubmit, now: Instant) -> Vec<Action> {
+    pub(in crate::bridge) fn modal_submitted(
+        &mut self,
+        submit: ModalSubmit,
+        now: Instant,
+    ) -> Vec<Action> {
         let ModalSubmit {
             interaction,
             modal,
@@ -188,7 +215,10 @@ impl Core {
             );
             return vec![refuse(&text, interaction), audit(&request, EXPIRED, YELLOW)];
         }
-        let check = name_check(request.definition.command).expect("only name checks open a modal");
+        let check = guild::of(request.definition)
+            .name_check
+            .as_ref()
+            .expect("only name checks open a modal");
         if !value.trim().eq_ignore_ascii_case(&request.player) {
             let text = format!(
                 "That is not the {}. Type **{}** to {}.",
@@ -197,10 +227,10 @@ impl Core {
             self.moderation.confirmations.insert(id, (request, expires));
             return vec![refuse(&text, interaction)];
         }
-        if request.definition.command == Command::Logout {
+        if request.definition.name == LOGOUT.name {
             return self.log_out(request, interaction);
         }
-        if !self.minecraft_up {
+        if !self.connections.minecraft() {
             let offline = "The bridge is not connected to Hypixel.";
             return vec![refuse(offline, interaction), audit(&request, offline, RED)];
         }
@@ -217,15 +247,13 @@ impl Core {
         }]
     }
 
-    // The login link goes to this reply too, so the operator can stay in their channel.
+    // The login link goes to this reply too, so the admin can stay in their channel.
     fn log_out(&mut self, request: ModerationRequest, interaction: Interaction) -> Vec<Action> {
-        if self.minecraft_up {
-            self.reconnecting = true;
-        }
-        self.bridge_account = None;
+        self.connections.plan_reconnect();
+        self.bridge_account.logged_out();
         self.logout_reply = Some(interaction.token.clone());
         let text = format!(
-            "Logging out **{}**. The login link follows here and in the admin channel.",
+            "Logging out **{}**. The login link follows here and in the log channel.",
             request.player
         );
         let embed = result_embed(request.definition.title, &text, YELLOW);
@@ -239,7 +267,7 @@ impl Core {
         ]
     }
 
-    pub(super) fn expired_confirmations(&mut self, now: Instant) -> Vec<Action> {
+    pub(in crate::bridge) fn expired_confirmations(&mut self, now: Instant) -> Vec<Action> {
         let expired: Vec<NonZeroU64> = self
             .moderation
             .confirmations
@@ -253,43 +281,4 @@ impl Core {
             .map(|(request, _)| audit(&request, EXPIRED, YELLOW))
             .collect()
     }
-}
-
-struct NameCheck {
-    title: &'static str,
-    label: &'static str,
-    action: &'static str,
-    wrong: &'static str,
-    doing: &'static str,
-}
-
-fn name_check(command: Command) -> Option<NameCheck> {
-    match command {
-        Command::Kick => Some(NameCheck {
-            title: "Kick the player",
-            label: "Player name",
-            action: "kick them",
-            wrong: "player's name",
-            doing: "Kicking",
-        }),
-        Command::Logout => Some(NameCheck {
-            title: "Log out the bridge account",
-            label: "Account name",
-            action: "log it out",
-            wrong: "bridge account's name",
-            doing: "Logging out",
-        }),
-        Command::Leave => Some(NameCheck {
-            title: "Leave the guild",
-            label: "Guild name",
-            action: "leave it",
-            wrong: "guild's name",
-            doing: "Leaving",
-        }),
-        _ => None,
-    }
-}
-
-pub(super) fn leave_question(guild: &str) -> String {
-    format!("Leave **{guild}**? Nothing is relayed until the bridge account joins a guild again.")
 }

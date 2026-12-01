@@ -1,0 +1,319 @@
+use std::collections::HashMap;
+use std::num::NonZeroU64;
+use std::time::Duration;
+
+use super::{BotAccess, Change, Embed, Fetch, Fetched, Link, Panel, PanelInput, Refusal};
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Side {
+    Minecraft,
+    Discord,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Event {
+    ChatLine(ChatText),
+    Connected(Side),
+    Disconnected(Side),
+    // Hypixel closed the connection, with the reason it gave.
+    Closed(String),
+    BridgeAccount(String),
+    Tick,
+    ShuttingDown,
+    // Something an admin needs to know, such as a kick reason or a login error.
+    Problem(String),
+    LoginPrompt(String),
+    DiscordMessage(Box<DiscordMessage>),
+    SlashCommand(SlashCommand),
+    ButtonPress(ButtonPress),
+    ModalSubmit(ModalSubmit),
+    PanelInput(PanelInput),
+    // What the bot may do on the Discord server, sent before each panel input.
+    BotAccess(BotAccess),
+    Fetched(Fetched),
+    // Sent once at start, so the config panel knows whether Hypixel accepts the API key.
+    CheckKey,
+    // The Discord member with this username, if the server has one.
+    MemberFound {
+        username: String,
+        member: Option<NonZeroU64>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Interaction {
+    pub id: NonZeroU64,
+    pub token: String,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct SlashCommand {
+    pub interaction: Interaction,
+    pub name: String,
+    // In the order of the command's definition.
+    pub arguments: Vec<String>,
+    pub channel: NonZeroU64,
+    pub user: NonZeroU64,
+    pub author: DiscordUser,
+    pub roles: Vec<NonZeroU64>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct ButtonPress {
+    pub interaction: Interaction,
+    pub button: String,
+    pub user: NonZeroU64,
+    pub author: DiscordUser,
+    pub roles: Vec<NonZeroU64>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct ModalSubmit {
+    pub interaction: Interaction,
+    pub modal: String,
+    // What the member typed into the modal's one text field.
+    pub value: String,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Response {
+    // Discord shows "thinking" until EditResponse replaces it.
+    Deferred {
+        ephemeral: bool,
+    },
+    Embed {
+        embed: Embed,
+        ephemeral: bool,
+    },
+    // Only the member who ran the command sees the buttons.
+    Buttons {
+        embed: Embed,
+        buttons: Vec<Button>,
+    },
+    // Replaces the message of a pressed button, and removes its buttons.
+    Update {
+        embed: Embed,
+    },
+    // A form with one text field, shown to the member who pressed a button.
+    Modal {
+        id: String,
+        title: String,
+        label: String,
+        description: String,
+    },
+}
+
+#[derive(Debug, PartialEq)]
+pub enum PanelResponse {
+    // A settings panel that everyone in the channel sees.
+    Open(Panel),
+    // Replaces the panel of a pressed control.
+    Update(Panel),
+    // A form with one text field that holds the current value.
+    Form {
+        id: String,
+        title: String,
+        label: String,
+        value: String,
+        long: bool,
+    },
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Button {
+    pub id: String,
+    pub label: &'static str,
+    pub danger: bool,
+}
+
+// A chat line as the game shows it: the text, and the colors that start at
+// byte offsets in it.
+#[derive(Debug, PartialEq)]
+pub struct ChatText {
+    pub text: String,
+    pub colors: Vec<(usize, u32)>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct DiscordMessage {
+    pub id: NonZeroU64,
+    pub channel: NonZeroU64,
+    pub user: NonZeroU64,
+    pub author: DiscordUser,
+    pub content: String,
+    pub reply_to: Option<Reply>,
+    pub sticker: bool,
+    pub attachments: Vec<Attachment>,
+    pub names: MentionNames,
+    // The Discord server, for a link to the message.
+    pub server: Option<NonZeroU64>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Attachment {
+    pub url: String,
+    pub content_type: Option<String>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct DiscordUser {
+    pub display_name: String,
+    pub username: String,
+    pub bot: bool,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Reply {
+    pub author: DiscordUser,
+    // The embeds of the post, when the bridge itself posted it.
+    pub bridge_post: Option<Vec<PostedEmbed>>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct PostedEmbed {
+    pub author: String,
+    pub icon_url: Option<String>,
+}
+
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct MentionNames {
+    pub users: HashMap<u64, String>,
+    pub roles: HashMap<u64, String>,
+    pub channels: HashMap<u64, String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum LinkEncoder {
+    Pridge,
+    Placeholder,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Action {
+    PostEmbeds {
+        channel: NonZeroU64,
+        embeds: Vec<Embed>,
+    },
+    SetReadiness(bool),
+    SendInGame(String),
+    // An embed that answers one Discord message, as a Discord reply to it.
+    Reply {
+        channel: NonZeroU64,
+        message: NonZeroU64,
+        embed: Embed,
+        buttons: Vec<Button>,
+    },
+    AddReaction {
+        channel: NonZeroU64,
+        message: NonZeroU64,
+        emoji: &'static str,
+    },
+    RemoveReaction {
+        channel: NonZeroU64,
+        message: NonZeroU64,
+        emoji: &'static str,
+    },
+    // Posted in the log channel, and logged. Without a log channel, only logged.
+    Alert {
+        channel: Option<NonZeroU64>,
+        embed: Embed,
+    },
+    Audit {
+        channel: Option<NonZeroU64>,
+        embed: Embed,
+    },
+    // The links changed, so the link store gets written.
+    SaveLinks(Vec<Link>),
+    SaveLinkNotices(Vec<Link>),
+    SaveRefusals(Vec<Refusal>),
+    // A DM in the panel layout that makes no sound, with a line under the box. Without DMs
+    // from the bot, the member gets the box as a reply to their message, which everyone in the
+    // channel sees.
+    DirectMessage {
+        member: NonZeroU64,
+        panel: Panel,
+        below: Option<String>,
+        channel: NonZeroU64,
+        message: NonZeroU64,
+    },
+    // Looks for the Discord member with this username. The guild channel finds the server.
+    FindMember {
+        channel: Option<NonZeroU64>,
+        username: String,
+    },
+    // The game mutes changed, so the store gets them with the time left on each.
+    SaveMutes(Vec<(String, Duration)>),
+    // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname.
+    // The guild channel finds the Discord server.
+    SyncRoles {
+        channel: Option<NonZeroU64>,
+        member: NonZeroU64,
+        add: Vec<NonZeroU64>,
+        remove: Vec<NonZeroU64>,
+        nickname: Option<String>,
+    },
+    PostButtons {
+        channel: NonZeroU64,
+        embed: Embed,
+        buttons: Vec<Button>,
+    },
+    SetAccountState(AccountState),
+    Respond {
+        interaction: Interaction,
+        response: Response,
+    },
+    EditResponse {
+        token: String,
+        embed: Embed,
+    },
+    // Replaces a deferred reply with an embed and buttons.
+    EditButtons {
+        token: String,
+        embed: Embed,
+        buttons: Vec<Button>,
+    },
+    // Another message after the reply to a slash command, as public as the reply.
+    FollowUp {
+        token: String,
+        embed: Embed,
+    },
+    PanelRespond {
+        interaction: Interaction,
+        response: PanelResponse,
+    },
+    // Replaces a settings panel, such as with its summary when it closes.
+    EditPanel {
+        token: String,
+        panel: Panel,
+    },
+    SaveSetting(Change),
+    ReconnectMinecraft,
+    // Log the bridge account out and start a new Microsoft login.
+    Logout,
+    Fetch(Fetch),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AccountState {
+    Speaking,
+    Muted,
+    OutsideGuild,
+}
+
+impl Action {
+    // Core::handle addresses it to the log channel.
+    pub(super) fn alert(embed: Embed) -> Action {
+        Action::Alert {
+            channel: None,
+            embed,
+        }
+    }
+
+    // Core::handle addresses it to the log channel.
+    pub(super) fn audit(embed: Embed) -> Action {
+        Action::Audit {
+            channel: None,
+            embed,
+        }
+    }
+}

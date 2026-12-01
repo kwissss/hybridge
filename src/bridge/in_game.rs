@@ -18,12 +18,12 @@ pub fn render(
     chat: Chat,
     message: &DiscordMessage,
     encoder: LinkEncoder,
-    blocked_words: &[String],
+    filtered_words: &[String],
 ) -> Rendered {
     let prefix = chat.chat_prefix();
     let mut censored = false;
     let mut censor = |text: &str| {
-        let (text, hit) = censor(text, blocked_words);
+        let (text, hit) = censor(text, filtered_words);
         censored |= hit;
         text
     };
@@ -192,9 +192,9 @@ fn break_number_groups(text: &str) -> String {
     result
 }
 
-// Replaces each blocked word or phrase, as whole words in any case, and says
+// Replaces each filtered word or phrase, as whole words in any case, and says
 // whether it replaced anything.
-pub fn censor(text: &str, blocked_words: &[String]) -> (String, bool) {
+pub fn censor(text: &str, filtered_words: &[String]) -> (String, bool) {
     let words = |text: &str| -> Vec<(usize, usize)> {
         let mut words = Vec::new();
         let mut start = None;
@@ -216,7 +216,7 @@ pub fn censor(text: &str, blocked_words: &[String]) -> (String, bool) {
             .map(|&(a, b)| text[a..b].to_lowercase())
             .collect()
     };
-    let phrases: Vec<Vec<String>> = blocked_words
+    let phrases: Vec<Vec<String>> = filtered_words
         .iter()
         .map(|phrase| lower(phrase, &words(phrase)))
         .filter(|phrase| !phrase.is_empty())
@@ -259,6 +259,12 @@ pub fn fit_line(prefix: &str, text: &str) -> String {
     }
     let end = line.floor_char_boundary(LINE_LIMIT - '…'.len_utf8());
     format!("{}…", &line[..end])
+}
+
+// The line with a mark at its end, cut so that the mark still fits.
+pub fn with_mark(line: &str, mark: &str) -> String {
+    let end = line.floor_char_boundary(LINE_LIMIT - mark.len());
+    format!("{}{mark}", line[..end].trim_end())
 }
 
 const SPLIT_MARKER: &str = "➩";

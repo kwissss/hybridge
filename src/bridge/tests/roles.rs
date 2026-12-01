@@ -1,6 +1,6 @@
 use super::*;
 
-const LINKED: u64 = 31;
+const VERIFIED: u64 = 31;
 const MEMBER: u64 = 32;
 const OFFICER: u64 = 33;
 const PLAIN: u64 = 34;
@@ -16,8 +16,8 @@ fn synced_settings() -> Settings {
             minecraft: "Steve".into(),
         }],
         roles: RoleSync {
-            linked: Some(role(LINKED)),
-            member: Some(role(MEMBER)),
+            verified: Some(role(VERIFIED)),
+            guild_member: Some(role(MEMBER)),
             ranks: vec![
                 ("Officer".into(), role(OFFICER)),
                 ("Member".into(), role(PLAIN)),
@@ -30,6 +30,7 @@ fn synced_settings() -> Settings {
 
 fn sync(add: &[u64], remove: &[u64]) -> Action {
     Action::SyncRoles {
+        channel: Some(GUILD_CHANNEL),
         member: role(7),
         add: add.iter().map(|&id| role(id)).collect(),
         remove: remove.iter().map(|&id| role(id)).collect(),
@@ -61,7 +62,7 @@ fn core_with_roster() -> (Core, Instant) {
         .iter()
         .flat_map(|text| core.handle(line(text), now))
         .collect();
-    assert_eq!(actions, [sync(&[LINKED, MEMBER, OFFICER], &[PLAIN])]);
+    assert_eq!(actions, [sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN])]);
     (core, now)
 }
 
@@ -76,10 +77,10 @@ fn rank_changes_and_leaves_update_the_roles() {
     assert_eq!(
         core.handle(line("[VIP] Steve was demoted from Officer to Member"), now),
         [
-            sync(&[LINKED, MEMBER, PLAIN], &[OFFICER]),
+            sync(&[VERIFIED, MEMBER, PLAIN], &[OFFICER]),
             embeds_to(
                 GUILD_CHANNEL,
-                vec![activity(
+                vec![notification(
                     "[VIP] Steve was demoted from Officer to Member",
                     "Steve",
                     RED
@@ -88,11 +89,11 @@ fn rank_changes_and_leaves_update_the_roles() {
         ]
     );
     let actions = core.handle(line("[VIP] Steve left the guild!"), now);
-    assert_eq!(actions[0], sync(&[LINKED], &[MEMBER, OFFICER, PLAIN]));
+    assert_eq!(actions[0], sync(&[VERIFIED], &[MEMBER, OFFICER, PLAIN]));
 }
 
 #[test]
-fn before_the_member_list_only_the_linked_role_and_nickname_sync() {
+fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
     let (mut core, now) = connected_core_with(synced_settings());
     let mut event = slash("unlink", 7, "t1");
     if let Event::SlashCommand(slash) = &mut event {
@@ -101,9 +102,10 @@ fn before_the_member_list_only_the_linked_role_and_nickname_sync() {
     let actions = core.handle(event, now);
     assert!(
         actions.contains(&Action::SyncRoles {
+            channel: Some(GUILD_CHANNEL),
             member: role(7),
             add: Vec::new(),
-            remove: [LINKED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
+            remove: [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
             nickname: None,
         }),
         "{actions:?}"
@@ -131,8 +133,9 @@ fn before_the_member_list_only_the_linked_role_and_nickname_sync() {
     );
     assert!(
         actions.contains(&Action::SyncRoles {
+            channel: Some(GUILD_CHANNEL),
             member: role(8),
-            add: vec![role(LINKED)],
+            add: vec![role(VERIFIED)],
             remove: Vec::new(),
             nickname: Some("Alex".into()),
         }),
@@ -161,10 +164,10 @@ fn the_member_list_comes_again_after_six_hours_and_only_with_a_sync() {
 }
 
 #[test]
-fn a_join_before_the_member_list_keeps_the_member_roles_as_they_are() {
+fn a_join_before_the_member_list_keeps_the_guild_member_roles_as_they_are() {
     let (mut core, now) = connected_core_with(synced_settings());
     let actions = core.handle(line("[VIP] Steve joined the guild!"), now);
-    assert!(actions.contains(&sync(&[LINKED], &[])), "{actions:?}");
+    assert!(actions.contains(&sync(&[VERIFIED], &[])), "{actions:?}");
 }
 
 #[test]
@@ -192,7 +195,7 @@ fn a_refused_member_list_keeps_the_old_one_and_tries_again() {
         line("[VIP] Steve was demoted from Officer to Member"),
         later,
     );
-    assert_eq!(actions[0], sync(&[LINKED, MEMBER, PLAIN], &[OFFICER]));
+    assert_eq!(actions[0], sync(&[VERIFIED, MEMBER, PLAIN], &[OFFICER]));
     let retry = later + Duration::from_secs(60);
     let mut sent = sends(core.handle(Event::Tick, retry));
     sent.extend(sends(
@@ -229,9 +232,10 @@ fn a_replaced_link_takes_the_roles_of_the_old_member() {
     );
     assert!(
         actions.contains(&Action::SyncRoles {
+            channel: Some(GUILD_CHANNEL),
             member: role(7),
             add: Vec::new(),
-            remove: [LINKED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
+            remove: [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
             nickname: None,
         }),
         "{actions:?}"

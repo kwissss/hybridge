@@ -29,21 +29,21 @@ fn a_join_request_goes_to_the_officers_with_an_accept_button() {
         (
             "officer channel",
             Some(OFFICER_CHANNEL),
-            Some(ADMIN_CHANNEL),
+            Some(LOG_CHANNEL),
             vec![request_post(OFFICER_CHANNEL)],
         ),
         (
-            "admin channel",
+            "log channel",
             None,
-            Some(ADMIN_CHANNEL),
-            vec![request_post(ADMIN_CHANNEL)],
+            Some(LOG_CHANNEL),
+            vec![request_post(LOG_CHANNEL)],
         ),
         ("nowhere", None, None, vec![]),
     ];
-    for (label, officer_channel, admin_channel, expected) in cases {
+    for (label, officer_channel, log_channel, expected) in cases {
         let mut core = Core::new(Settings {
             officer_channel,
-            admin_channel,
+            log_channel,
             ..settings()
         });
         assert_eq!(
@@ -86,7 +86,7 @@ fn an_officer_accepts_a_join_request_with_the_button() {
         [
             result("b1", "Accept", JOINED, GREEN),
             audit("Accept", "/accept Steve", JOINED, GREEN),
-            embeds_to(GUILD_CHANNEL, vec![activity(JOINED, "Steve", GREEN)]),
+            embeds_to(GUILD_CHANNEL, vec![notification(JOINED, "Steve", GREEN)]),
         ]
     );
 }

@@ -3,11 +3,8 @@ mod bridge;
 mod config;
 mod discord;
 mod minecraft;
-mod role_sync;
-mod slash_commands;
 mod store;
 
-use std::num::NonZeroU64;
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -29,11 +26,13 @@ use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
 use crate::api::Api;
-use crate::bridge::{AccountState, Action, Core, Event, RoleSync, Settings};
+use crate::bridge::{AccountState, Action, Core, Event, Key, SettingValue, Settings};
 use crate::config::{Config, HEALTH_PORT};
-use crate::discord::Poster;
+use crate::discord::members::MemberFinder;
+use crate::discord::panel::PanelPoster;
+use crate::discord::post::Poster;
+use crate::discord::role_sync::RoleJob;
 use crate::minecraft::ToMinecraft;
-use crate::role_sync::RoleJob;
 use crate::store::{Store, StoreJob};
 
 #[tokio::main]
@@ -53,7 +52,16 @@ async fn main() -> ExitCode {
         return ExitCode::from(2);
     }
 
-    let resolved = config::resolve(std::env::vars_os(), |path| std::fs::read_to_string(path));
+    let store = match Store::open(Path::new(store::DATABASE)) {
+        Ok(store) => store,
+        Err(err) => {
+            error!(error = %err, "cannot open the database");
+            return ExitCode::FAILURE;
+        }
+    };
+    let resolved = config::resolve(std::env::vars_os(), &store.settings(), |path| {
+        std::fs::read_to_string(path)
+    });
     let config = match resolved {
         Ok(config) => config,
         Err(errors) => {
@@ -63,16 +71,9 @@ async fn main() -> ExitCode {
         }
     };
     log_config(&config);
-    let store = match Store::open(Path::new(store::DATABASE)) {
-        Ok(store) => store,
-        Err(err) => {
-            error!(error = %err, "cannot open the database");
-            return ExitCode::FAILURE;
-        }
-    };
-    if config.discord.guild_channel.value.is_none() {
+    if config.setting(Key::GuildChannel).0 == &SettingValue::Channel(None) {
         warn!(
-            "no guild bridge channel is set, so nothing is relayed. Run /config in Discord to finish the setup"
+            "no guild channel is set, so nothing is relayed. Run /config in Discord to finish the setup"
         );
     }
     rustls::crypto::aws_lc_rs::default_provider()
@@ -85,35 +86,30 @@ async fn main() -> ExitCode {
     let (logout, logout_rx) = mpsc::unbounded_channel();
     let token = config.discord.token.value.expose().to_string();
     let poster = Poster::new(token.clone());
-    let (role_jobs, role_worker) =
-        role_sync::spawn(token.clone(), config.discord.guild_channel.value);
+    let (role_jobs, role_worker) = discord::role_sync::spawn(token.clone());
+    let panel_poster = PanelPoster::new(token.clone());
+    let member_finder = Arc::new(MemberFinder::new(token.clone()));
     let api_key = config
         .hypixel
         .api_key
         .value
         .as_ref()
         .map(|key| key.expose().to_string());
-    let core = Core::new(Settings {
-        guild_channel: config.discord.guild_channel.value,
-        officer_channel: config.discord.officer_channel.value,
-        activity_channel: config.guild_activity_channel(),
-        admin_channel: config.discord.admin_channel.value,
-        link_encoder: config.relay.link_encoder.value,
-        blocked_words: config.relay.blocked_words.value.clone(),
-        command_prefix: config.commands.prefix.value.clone(),
-        officer_roles: config.discord.officer_roles.value.clone(),
-        operator_roles: config.discord.operator_roles.value.clone(),
-        settings_rows: config.rows(),
+    let mut settings = Settings {
         lookups: api_key.is_some(),
         links: store.links(),
+        link_notices: store.link_notices(),
+        link_refusals: store.link_refusals(),
         mutes: store.mutes(SystemTime::now()),
-        roles: RoleSync {
-            linked: config.discord.linked_role.value,
-            member: config.discord.member_role.value,
-            ranks: config.discord.rank_roles.value.0.clone(),
-            nicknames: config.discord.sync_nicknames.value,
-        },
-    });
+        wall_start: SystemTime::now(),
+        history: store.history(5),
+        ..Settings::default()
+    };
+    for (key, value, source) in &config.settings {
+        settings.set(*key, value.clone());
+        settings.sources.push((*key, source.clone()));
+    }
+    let core = Core::new(settings);
     let (store_jobs, store_worker) = store::spawn(store.clone());
     let shutdown = events.clone();
     let fetched = events.clone();
@@ -153,13 +149,15 @@ async fn main() -> ExitCode {
         api: Api::new(api_key),
         fetched,
         readiness: readiness.clone(),
-        admin_channel: config.discord.admin_channel.value,
+        panel_poster,
+        member_finder,
         role_jobs,
         store_jobs,
         logout,
         account_muted,
         account_in_guild,
     };
+    let _ = shutdown.send(Event::CheckKey);
     let core_task = tokio::spawn(run_core(core, events_rx, effects));
 
     let servers = async {
@@ -212,7 +210,8 @@ struct Effects {
     api: Api,
     fetched: mpsc::UnboundedSender<Event>,
     readiness: Arc<AtomicBool>,
-    admin_channel: Option<NonZeroU64>,
+    panel_poster: PanelPoster,
+    member_finder: Arc<MemberFinder>,
     role_jobs: mpsc::UnboundedSender<RoleJob>,
     store_jobs: mpsc::UnboundedSender<StoreJob>,
     logout: mpsc::UnboundedSender<()>,
@@ -223,6 +222,14 @@ struct Effects {
 impl Effects {
     async fn apply(&self, action: Action) {
         match action {
+            Action::PanelRespond {
+                interaction,
+                response,
+            } => self.panel_poster.respond(interaction, response).await,
+            Action::EditPanel { token, panel } => self.panel_poster.edit(&token, &panel).await,
+            Action::SaveSetting(change) => {
+                let _ = self.store_jobs.send(StoreJob::Setting(change));
+            }
             Action::PostEmbeds { channel, embeds } => {
                 self.poster.post(channel, &embeds, &[], None).await
             }
@@ -262,10 +269,10 @@ impl Effects {
                 message,
                 emoji,
             } => self.poster.remove_reaction(channel, message, emoji).await,
-            Action::Alert(alert) => {
-                warn!(alert = alert.description, title = alert.author, "alert");
-                if let Some(channel) = self.admin_channel {
-                    self.poster.post(channel, &[alert], &[], None).await;
+            Action::Alert { channel, embed } => {
+                warn!(alert = embed.description, title = embed.author, "alert");
+                if let Some(channel) = channel {
+                    self.poster.post(channel, &[embed], &[], None).await;
                 }
             }
             Action::PostButtons {
@@ -277,26 +284,61 @@ impl Effects {
             Action::SaveLinks(links) => {
                 let _ = self.store_jobs.send(StoreJob::Links(links));
             }
+            Action::SaveLinkNotices(notices) => {
+                let _ = self.store_jobs.send(StoreJob::LinkNotices(notices));
+            }
+            Action::DirectMessage {
+                member,
+                panel,
+                below,
+                channel,
+                message,
+            } => {
+                let sent = self
+                    .panel_poster
+                    .direct_message(member, &panel, below.as_deref())
+                    .await;
+                if !sent {
+                    self.panel_poster.reply(channel, message, &panel).await;
+                }
+            }
+            Action::SaveRefusals(refusals) => {
+                let _ = self.store_jobs.send(StoreJob::LinkRefusals(refusals));
+            }
+            Action::FindMember { channel, username } => {
+                let (finder, events) = (self.member_finder.clone(), self.fetched.clone());
+                tokio::spawn(async move {
+                    let member = finder.find(channel, &username).await;
+                    let _ = events.send(Event::MemberFound { username, member });
+                });
+            }
             Action::SaveMutes(mutes) => {
                 let _ = self.store_jobs.send(StoreJob::Mutes(mutes));
             }
             Action::SyncRoles {
+                channel,
                 member,
                 add,
                 remove,
                 nickname,
             } => {
                 let _ = self.role_jobs.send(RoleJob {
+                    channel,
                     member,
                     add,
                     remove,
                     nickname,
                 });
             }
-            Action::Audit(entry) => {
-                info!(audit = ?entry.fields, title = entry.author, "audit entry");
-                if let Some(channel) = self.admin_channel {
-                    self.poster.post(channel, &[entry], &[], None).await;
+            Action::Audit { channel, embed } => {
+                info!(
+                    text = embed.description,
+                    fields = ?embed.fields,
+                    title = embed.author,
+                    "audit entry"
+                );
+                if let Some(channel) = channel {
+                    self.poster.post(channel, &[embed], &[], None).await;
                 }
             }
             Action::SetAccountState(state) => {

@@ -10,13 +10,14 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::warn;
 
-use crate::bridge::Link;
+use crate::bridge::{Change, Link, Refusal};
 
 pub const DATABASE: &str = "/config/hybridge.db";
 
 // Each entry moves the schema one version up. An entry never changes after a release, and
 // SQLite's user_version holds the number of entries applied.
-const MIGRATIONS: &[&str] = &["
+const MIGRATIONS: &[&str] = &[
+    "
     CREATE TABLE links (discord INTEGER PRIMARY KEY, minecraft TEXT NOT NULL);
     CREATE TABLE mutes (player TEXT PRIMARY KEY, until INTEGER NOT NULL);
     CREATE TABLE microsoft_token (id INTEGER PRIMARY KEY CHECK (id = 1), token TEXT NOT NULL);
@@ -29,7 +30,16 @@ const MIGRATIONS: &[&str] = &["
         old TEXT,
         new TEXT
     );
-"];
+",
+    "
+    CREATE TABLE link_notices (discord INTEGER PRIMARY KEY, minecraft TEXT NOT NULL);
+    CREATE TABLE link_refusals (
+        minecraft TEXT PRIMARY KEY COLLATE NOCASE,
+        discord INTEGER NOT NULL,
+        named TEXT
+    );
+",
+];
 
 #[derive(Debug)]
 pub enum OpenError {
@@ -56,20 +66,6 @@ impl From<rusqlite::Error> for OpenError {
     fn from(err: rusqlite::Error) -> Self {
         OpenError::Sqlite(err)
     }
-}
-
-// A setting changed on Discord, as the change history keeps it. None is the default.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the /config panel reads and writes settings")
-)]
-#[derive(Debug, Clone, PartialEq)]
-pub struct Change {
-    pub at: SystemTime,
-    pub member: NonZeroU64,
-    pub setting: String,
-    pub old: Option<String>,
-    pub new: Option<String>,
 }
 
 #[derive(Clone)]
@@ -119,6 +115,61 @@ impl Store {
                 transaction.execute(
                     "INSERT OR REPLACE INTO links (discord, minecraft) VALUES (?1, ?2)",
                     params![sql_id(link.discord), link.minecraft],
+                )?;
+            }
+            Ok(())
+        });
+    }
+
+    pub fn link_notices(&self) -> Vec<Link> {
+        self.rows(
+            "link notices",
+            "SELECT discord, minecraft FROM link_notices ORDER BY rowid",
+            [],
+            |row| {
+                let minecraft = row.get(1)?;
+                Ok(discord_id(row.get(0)?).map(|discord| Link { discord, minecraft }))
+            },
+        )
+    }
+
+    pub fn save_link_notices(&self, notices: &[Link]) {
+        self.write("link notices", |transaction| {
+            transaction.execute("DELETE FROM link_notices", [])?;
+            for link in notices {
+                transaction.execute(
+                    "INSERT OR REPLACE INTO link_notices (discord, minecraft) VALUES (?1, ?2)",
+                    params![sql_id(link.discord), link.minecraft],
+                )?;
+            }
+            Ok(())
+        });
+    }
+
+    pub fn link_refusals(&self) -> Vec<Refusal> {
+        self.rows(
+            "link refusals",
+            "SELECT minecraft, discord, named FROM link_refusals ORDER BY rowid",
+            [],
+            |row| {
+                let (player, named) = (row.get(0)?, row.get(2)?);
+                Ok(discord_id(row.get(1)?).map(|member| Refusal {
+                    player,
+                    member,
+                    named,
+                }))
+            },
+        )
+    }
+
+    pub fn save_link_refusals(&self, refusals: &[Refusal]) {
+        self.write("link refusals", |transaction| {
+            transaction.execute("DELETE FROM link_refusals", [])?;
+            for refusal in refusals {
+                transaction.execute(
+                    "INSERT OR REPLACE INTO link_refusals (minecraft, discord, named) \
+                     VALUES (?1, ?2, ?3)",
+                    params![refusal.player, sql_id(refusal.member), refusal.named],
                 )?;
             }
             Ok(())
@@ -184,10 +235,6 @@ impl Store {
         });
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the /config panel reads and writes settings")
-    )]
     pub fn settings(&self) -> Vec<(String, String)> {
         self.rows(
             "settings",
@@ -198,10 +245,6 @@ impl Store {
     }
 
     // The setting and its history row change together, so the history never misses a change.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the /config panel reads and writes settings")
-    )]
     pub fn change_setting(&self, change: &Change) {
         self.write("a setting", |transaction| {
             match &change.new {
@@ -227,10 +270,6 @@ impl Store {
         });
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the /config panel reads and writes settings")
-    )]
     pub fn history(&self, limit: usize) -> Vec<Change> {
         self.rows(
             "the change history",
@@ -328,7 +367,10 @@ fn unix(time: SystemTime) -> i64 {
 
 pub enum StoreJob {
     Links(Vec<Link>),
+    LinkNotices(Vec<Link>),
+    LinkRefusals(Vec<Refusal>),
     Mutes(Vec<(String, Duration)>),
+    Setting(Change),
 }
 
 // SQLite blocks, so the writes leave the core's task, one at a time and in order.
@@ -339,7 +381,10 @@ pub fn spawn(store: Store) -> (mpsc::UnboundedSender<StoreJob>, JoinHandle<()>) 
             let store = store.clone();
             let _ = tokio::task::spawn_blocking(move || match job {
                 StoreJob::Links(links) => store.save_links(&links),
+                StoreJob::LinkNotices(notices) => store.save_link_notices(&notices),
+                StoreJob::LinkRefusals(refusals) => store.save_link_refusals(&refusals),
                 StoreJob::Mutes(mutes) => store.save_mutes(&mutes, SystemTime::now()),
+                StoreJob::Setting(change) => store.change_setting(&change),
             })
             .await;
         }

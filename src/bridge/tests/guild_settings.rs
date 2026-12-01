@@ -14,7 +14,7 @@ fn motd_and_slow_chat_run_as_guild_commands() {
     ];
     for (command, arguments, sent) in cases {
         let (mut core, now) = connected_core_with(Settings {
-            blocked_words: vec!["badword".into()],
+            filtered_words: vec!["badword".into()],
             ..settings()
         });
         core.handle(Event::Connected(Side::Discord), now);
@@ -122,7 +122,7 @@ fn slow_chat_answers_and_names_the_officer_in_the_notice() {
                 GUILD_CHANNEL,
                 vec![Embed {
                     icon_url: None,
-                    ..activity(notice, "", color)
+                    ..notification(notice, "", color)
                 }]
             )),
             "{reply}"
@@ -171,17 +171,21 @@ fn clearing_the_motd_keeps_the_old_one_in_the_audit_entry() {
     let actions = core.handle(line("Cleared Guild MOTD"), now + Duration::from_secs(1));
     assert_eq!(
         actions.last(),
-        Some(&Action::Audit(Embed {
-            fields: vec![
-                ("Member".into(), "<@7>".into()),
-                ("Command".into(), "/motd clear".into()),
-                ("Reply".into(), "Cleared Guild MOTD".into()),
-                (
-                    "Before".into(),
-                    "```\nGuild: Message Of The Day (Preview)\n| 1. Hello from Discord\n```".into()
-                ),
-            ],
-            ..answer("MOTD", "", GREEN)
-        }))
+        Some(&Action::Audit {
+            channel: Some(LOG_CHANNEL),
+            embed: Embed {
+                fields: vec![
+                    ("Member".into(), "<@7>".into()),
+                    ("Command".into(), "/motd clear".into()),
+                    ("Reply".into(), "Cleared Guild MOTD".into()),
+                    (
+                        "Before".into(),
+                        "```\nGuild: Message Of The Day (Preview)\n| 1. Hello from Discord\n```"
+                            .into()
+                    ),
+                ],
+                ..answer("MOTD", "", GREEN)
+            },
+        })
     );
 }

@@ -94,14 +94,17 @@ pub(super) fn result(token: &str, title: &str, reply: &str, color: u32) -> Actio
 }
 
 pub(super) fn audit(title: &str, command: &str, reply: &str, color: u32) -> Action {
-    Action::Audit(Embed {
-        fields: vec![
-            ("Member".into(), "<@7>".into()),
-            ("Command".into(), command.into()),
-            ("Reply".into(), reply.into()),
-        ],
-        ..answer(title, "", color)
-    })
+    Action::Audit {
+        channel: Some(LOG_CHANNEL),
+        embed: Embed {
+            fields: vec![
+                ("Member".into(), "<@7>".into()),
+                ("Command".into(), command.into()),
+                ("Reply".into(), reply.into()),
+            ],
+            ..answer(title, "", color)
+        },
+    }
 }
 
 #[test]
@@ -123,7 +126,7 @@ fn mute_runs_in_game_and_answers_with_hypixels_reply() {
             Action::SaveMutes(vec![("Steve".into(), Duration::from_secs(3600))]),
             embeds_to(
                 GUILD_CHANNEL,
-                vec![activity(
+                vec![notification(
                     "Alice (Discord) has muted [VIP] Steve for 1h",
                     "Steve",
                     RED
@@ -147,6 +150,25 @@ fn a_refusal_comes_back_to_the_officer_and_the_audit() {
 }
 
 #[test]
+fn a_late_refusal_answers_the_command_sent_before_a_query() {
+    let (mut core, now) = ready_core();
+    let later = now + Duration::from_secs(1);
+    core.handle(officer_slash("mute", &["Boss", "1h"], "t1"), now);
+    core.handle(slash("guildinfo", 7, "t2"), now);
+    assert!(
+        core.handle(Event::Tick, later)
+            .contains(&Action::SendInGame("g info".into()))
+    );
+    assert_eq!(
+        core.handle(line(HIGHER_RANK), later),
+        [
+            result("t1", "Mute", HIGHER_RANK, RED),
+            audit("Mute", "/mute Boss 1h", HIGHER_RANK, RED),
+        ]
+    );
+}
+
+#[test]
 fn promotions_name_the_officer_at_the_end() {
     let (mut core, now) = ready_core();
     core.handle(officer_slash("promote", &["Steve"], "t1"), now);
@@ -155,7 +177,7 @@ fn promotions_name_the_officer_at_the_end() {
         actions.last(),
         Some(&embeds_to(
             GUILD_CHANNEL,
-            vec![activity(
+            vec![notification(
                 "[VIP] Steve was promoted from Member to Officer by Alice (Discord)",
                 "Steve",
                 GREEN
@@ -178,14 +200,14 @@ fn only_a_reply_about_the_player_answers() {
         assert!(
             !actions
                 .iter()
-                .any(|action| matches!(action, Action::Audit(_))),
+                .any(|action| matches!(action, Action::Audit { .. })),
             "{text}"
         );
     }
     assert!(
         core.handle(line(MUTED), now)
             .iter()
-            .any(|action| matches!(action, Action::Audit(_)))
+            .any(|action| matches!(action, Action::Audit { .. }))
     );
 }
 
@@ -414,7 +436,7 @@ fn setrank_runs_and_names_the_officer() {
             audit("Set Rank", "/setrank Steve Officer", PROMOTED, GREEN),
             embeds_to(
                 GUILD_CHANNEL,
-                vec![activity(
+                vec![notification(
                     "[VIP] Steve was promoted from Member to Officer by Alice (Discord)",
                     "Steve",
                     GREEN
@@ -470,7 +492,7 @@ fn everyone_mutes_and_unmutes_the_whole_guild_chat() {
                 GUILD_CHANNEL,
                 vec![Embed {
                     icon_url: None,
-                    ..activity(notice, "", color)
+                    ..notification(notice, "", color)
                 }]
             )),
             "{command}"

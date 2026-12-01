@@ -6,157 +6,127 @@ Hybridge is not affiliated with Hypixel, and Hypixel does not endorse it.
 
 ## Status
 
-Hybridge is in early development. More SkyBlock lookups and moderation commands are planned, and the [spec](https://github.com/kwissss/hybridge/issues/1) lists all planned features.
+Hybridge is in early development. The [spec](https://github.com/kwissss/hybridge/issues/1) lists the planned features.
 
 ## Features
 
 - Guild chat and officer chat go both ways, each with its own bridge channel on Discord.
 - Long Discord messages split into parts that the [Pridge](https://modrinth.com/mod/pridge) mod joins again.
-- Joins, leaves, promotions, guild level-ups, and other guild activity show in the guild bridge channel.
+- Guild notifications, such as joins, promotions, and level-ups, shows on Discord.
+- Members link their Discord and Minecraft accounts, and Discord roles and nicknames can follow the guild.
+- With the Hypixel API key, Hybridge links guild members whose Hypixel profile names their Discord account. The next time the member speaks in a bridge channel, the bot sends them a silent DM about the link, or replies in the channel if they take no DMs. Unlinked members are not linked again until their profile names another Discord account.
+- Guild management configures everything on Discord with `/config`.
 
-Commands work as slash commands on Discord, and with the prefix in the game and in the bridge channels, for example `!online`. Commands that show Hypixel's guild output, such as `/quest`, work as slash commands only. A slash command in a bridge channel also shows in the game.
+Commands work as slash commands, and with the prefix in the game and the bridge channels, for example `!online`. Commands that show Hypixel's guild output work as slash commands only.
 
 | Command | What it does |
 | --- | --- |
-| `level [player]` | shows a player's SkyBlock level, or your own in the game |
-| `online [rank] [count]` | lists the online guild members with the Discord names of linked members, only one rank, or only the number |
+| `level [player]` | shows a player's SkyBlock level |
+| `online [rank] [count]` | lists the online guild members |
 | `status` | shows the connections and the uptime |
-| `/settings` | shows the configuration, for operators only |
-| `/reconnect` | starts a new Minecraft session, for operators only |
-| `/logout` | logs the bridge account out and starts a new Microsoft login, for operators only |
-| `/mute <player> <duration>`, `/unmute <player>` | mutes or unmutes a guild member, or the whole guild chat with `everyone`, for officers |
-| `/invite`, `/kick`, `/promote`, `/demote` | runs the guild command for a player, for officers |
-| `/setrank <player> <rank>` | gives a guild member a guild rank, for officers |
-| `/accept <player>` | accepts a player's request to join the guild, for officers |
-| `/join <guild>`, `/leave` | makes the bridge account ask to join a guild, or leave its guild after you type the guild name, for operators |
-| `/guildinfo`, `/quest`, `/top`, `/member <player>` | shows the guild's info, the guild quest, today's top members, or a member's details |
-| `/history`, `/log` | shows the guild events of the last 24 hours or the guild's audit log, for officers |
-| `/motd preview`, `list`, `add`, `set`, `clear` | shows or changes the guild's MOTD, for officers |
-| `/slow` | turns slow chat on or off, for officers |
-| `/link [player]`, `/unlink` | links your Discord account to your Minecraft account, with a code that you type in guild chat or through the Discord name on your Hypixel profile, or removes the link |
+| `help` | lists the commands |
+| `/config [area]` | opens the settings panel |
+| `/reconnect`, `/logout` | starts a new Minecraft session, or logs the bridge account out, for admins |
+| `/mute`, `/unmute`, `/invite`, `/kick`, `/promote`, `/demote`, `/setrank` | runs the guild command, for officers |
+| `/accept <player>` | accepts a join request, for officers |
+| `/join <guild>`, `/leave` | joins or leaves a guild with the bridge account, for admins |
+| `/guildinfo`, `/quest`, `/top`, `/member <player>` | shows guild information |
+| `/history`, `/log`, `/motd`, `/slow` | shows the guild history, the audit log, or the MOTD, or turns slow chat on or off, for officers |
+| `/link [player]`, `/unlink` | links or unlinks your Minecraft account |
+| `/forcelink <member> <player>` | links a member to a Minecraft account without proof, and replaces their old links, for admins |
 
-Officers are the members with a role from `officer_roles`, and operators the members with a role from `operator_roles`. Discord's Administrator permission does not count.
-
-A request to join the guild shows in the officer bridge channel, or in the admin channel if there is none, with an Accept button for officers.
-
-Officer commands run through the bridge account, so Hypixel's rank limits apply. Only the officer sees Hypixel's reply. `/kick` needs a reason, and you confirm it by typing the player's name. Each of these commands posts an audit entry in the admin channel.
+Officer commands run through the bridge account, so Hypixel's rank limits apply. Each one posts an audit entry in the log channel. `/kick`, `/leave`, and `/logout` ask you to type the name first.
 
 ## Before you start
 
-You need three things: a bridge account, a Discord bot, and, for lookups, a Hypixel API key.
-
 ### Bridge account
 
-The bridge account is the Minecraft account that Hybridge logs in with. It reads and writes guild chat.
+The bridge account is the Minecraft account that Hybridge logs in with.
 
-1. Use a separate Minecraft account for the bridge account, not your own account.
-2. Invite the bridge account to your guild. While Hybridge runs and the bridge account is in no guild, it accepts the invitation at once. You can also run `/join <guild>` to send a join request from the bridge account.
-3. For officer chat, give the bridge account a guild rank with access to officer chat.
-4. For moderation commands, give the bridge account the highest guild rank below Guild Master.
-5. Give that rank the guild permissions to mute, kick, invite, promote, and demote members.
-
-Hypixel enforces its own rank limits on moderation commands. Hybridge keeps no copy of guild permissions. A command that Hypixel refuses gets Hypixel's reply.
+1. Use a separate Minecraft account, not your own.
+2. Invite it to your guild. Hybridge accepts the invitation by itself.
+3. Give it a guild rank with officer chat and the permissions for the moderation commands that you want.
+4. Keep its game language on English, and its guild join and leave notifications on.
 
 > [!WARNING]
-> If you use a bridge account, Hypixel can ban that account.
+> Hypixel can ban a bridge account.
 
-To log in, Hybridge shows a Microsoft code and a web address in the container log. If an admin channel is set, Hybridge also shows them there. Open the address and enter the code.
+On the first start, Hybridge posts a Microsoft login link in the log and the log channel. Open it and log in with the bridge account.
 
-Hybridge keeps the Microsoft token in its database, `hybridge.db` in the `/config` volume. To log in with another account, run `/logout`.
-
-Keep the bridge account's game language on English, and its guild join and leave notifications on (`/guild notifications`), because Hybridge reads the English chat lines. If guild chat is turned off for the bridge account, Hybridge turns it on again.
-
-Hypixel refuses a message that repeats a recent one. It can mute an account for spam such as long pastes, for advertising, and for numbers that look like an IP address. Hybridge cuts a Discord message to four lines in the game, and it writes groups of digits with commas, so `192.168.0.1` becomes `192,168,0,1`.
+Hypixel can mute an account for spam, advertising, or numbers that look like an IP address. Hybridge cuts a Discord message to four lines in the game, and writes `192.168.0.1` as `192,168,0,1`.
 
 ### Discord bot
 
-1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications/select/bot).
-2. On the Bot page, copy the bot token.
-3. On the Bot page, under "Privileged Gateway Intents", turn on the Message Content intent. Hybridge needs it to relay Discord messages into the game.
-4. Invite the bot to your Discord server with the OAuth2 scope `bot`. This scope also includes slash commands.
-5. In each bridge channel, give the bot the permissions to view the channel, send messages, read the message history, and add reactions. In the admin channel, it needs to view the channel and send messages.
-6. For the role sync, give the bot the permissions to manage roles and manage nicknames, and move its role above the roles that it syncs.
+1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications/select/bot) and copy the bot token.
+2. Under "Privileged Gateway Intents", turn on the Message Content intent. For auto-links, also turn on the Server Members intent.
+3. Invite the bot to your server with the OAuth2 scope `bot`.
+4. In the bridge channels, let it view the channel, send messages, read the message history, and add reactions.
+5. For the role sync, give it Manage Roles and Manage Nicknames, and move its role above the synced roles.
 
 ### Hypixel API key
 
-The key is optional. Without it, everything except SkyBlock lookups works.
-
-1. Log in to the [Hypixel Developer Dashboard](https://developer.hypixel.net/).
-2. Register a Personal application for Hybridge.
-3. Set its key in `HYBRIDGE__HYPIXEL__API_KEY`, or write it into a file that `HYBRIDGE__HYPIXEL__API_KEY_FILE` names.
-
-The [Hypixel API policy](https://developer.hypixel.net/policies) requires its own application for each project, so each operator registers their own key.
+The key is optional and only SkyBlock lookups need it. Register a Personal application in the [Hypixel Developer Dashboard](https://developer.hypixel.net/) and set its key in `HYBRIDGE__HYPIXEL__API_KEY`.
 
 ## Run with Docker Compose
 
 1. Copy [`deploy/compose.yaml`](deploy/compose.yaml) into an empty directory.
-2. In that directory, write the bot token into a file named `discord-token`.
-3. In `compose.yaml`, set `HYBRIDGE__DISCORD__GUILD_CHANNEL` to the ID of your guild bridge channel.
-4. Run `chmod 400 discord-token`, then `sudo chown 65532:65532 discord-token`.
-5. Run `docker compose up -d`.
-
-Step 4 lets only the container user, UID 65532, read the token file. Run `chmod` first, because after `chown` you no longer own the file.
-
-The example has a read-only root filesystem and drops all Linux capabilities. Hybridge keeps all of its state in one SQLite database, `hybridge.db`, in the `config` volume. The health and metrics ports listen on `127.0.0.1` only.
+2. Write the bot token into a file named `discord-token` there.
+3. Run `chmod 400 discord-token`, then `sudo chown 65532:65532 discord-token`, so that only the container user can read it.
+4. Run `docker compose up -d`, then run `/config` on Discord.
 
 > [!WARNING]
-> Put the `config` volume on a local disk. SQLite can corrupt a database on a network file system such as NFS.
+> Keep the `config` volume on a local disk. It holds the SQLite database, which a network file system such as NFS can corrupt.
 
 ## Run on Kubernetes
 
-1. Write the bot token into a file named `discord-token`.
-2. Create the secret: `kubectl create secret generic hybridge --from-file=discord-token=./discord-token`.
-3. In `deploy/kubernetes/hybridge.yaml`, set `HYBRIDGE__DISCORD__GUILD_CHANNEL` to the ID of your guild bridge channel.
-4. Apply the example: `kubectl apply -f deploy/kubernetes/hybridge.yaml`.
+Install the Helm chart in [`charts/hybridge`](charts/hybridge), which each release also publishes to `oci://ghcr.io/kwissss/charts/hybridge`. Its README lists the values.
 
-The example runs one replica with the `Recreate` strategy, because two instances for one guild must never run at the same time. It runs under UID 10001 to show that any non-root UID works. It has a read-only root filesystem. A PersistentVolumeClaim holds `/config`, with the database.
+```sh
+kubectl create secret generic hybridge-discord --from-literal=HYBRIDGE__DISCORD__TOKEN=<your bot token>
+helm install hybridge oci://ghcr.io/kwissss/charts/hybridge --set discord.existingSecret=hybridge-discord
+```
+
+Then run `/config` on Discord.
 
 ## Configuration
 
-Each setting comes from an environment variable, or from its default. `/settings` shows each setting by the name in the first column.
-
-Hybridge needs only the Discord bot token to start.
+Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set with `/config` on Discord, which Discord shows to members with Manage Server. A setting can also come from an environment variable, which then locks it in the panel.
 
 | Setting | Variable | Default |
 | --- | --- | --- |
 | `discord.token` | `HYBRIDGE__DISCORD__TOKEN` | required |
-| `discord.admin_channel` | `HYBRIDGE__DISCORD__ADMIN_CHANNEL` | none, so alerts go to the log only |
-| `discord.officer_roles` | `HYBRIDGE__DISCORD__OFFICER_ROLES` | none |
-| `discord.operator_roles` | `HYBRIDGE__DISCORD__OPERATOR_ROLES` | none |
 | `discord.guild_channel` | `HYBRIDGE__DISCORD__GUILD_CHANNEL` | none, so nothing is relayed |
-| `discord.officer_channel` | `HYBRIDGE__DISCORD__OFFICER_CHANNEL` | none, so officer chat is not relayed |
-| `discord.linked_role` | `HYBRIDGE__DISCORD__LINKED_ROLE` | none, so no role for linked members |
-| `discord.member_role` | `HYBRIDGE__DISCORD__MEMBER_ROLE` | none, so no role for guild members |
-| `discord.rank_roles` | `HYBRIDGE__DISCORD__RANK_ROLES` | none, so no role for guild ranks |
+| `discord.officer_channel` | `HYBRIDGE__DISCORD__OFFICER_CHANNEL` | none |
+| `discord.log_channel` | `HYBRIDGE__DISCORD__LOG_CHANNEL` | none, so alerts go to the log only |
+| `discord.officer_roles` | `HYBRIDGE__DISCORD__OFFICER_ROLES` | none |
+| `discord.admin_roles` | `HYBRIDGE__DISCORD__ADMIN_ROLES` | none |
+| `discord.verified_role` | `HYBRIDGE__DISCORD__VERIFIED_ROLE` | none |
+| `discord.guild_member_role` | `HYBRIDGE__DISCORD__GUILD_MEMBER_ROLE` | none |
+| `discord.rank_roles` | `HYBRIDGE__DISCORD__RANK_ROLES` | none, written as `Officer=123,Member=456` |
 | `discord.sync_nicknames` | `HYBRIDGE__DISCORD__SYNC_NICKNAMES` | `false` |
-| `relay.link_encoder` | `HYBRIDGE__RELAY__LINK_ENCODER` | `pridge` |
-| `relay.blocked_words` | `HYBRIDGE__RELAY__BLOCKED_WORDS` | none |
-| `guild_activity.enabled` | `HYBRIDGE__GUILD_ACTIVITY__ENABLED` | `true` |
-| `guild_activity.channel` | `HYBRIDGE__GUILD_ACTIVITY__CHANNEL` | the guild bridge channel |
-| `hypixel.api_key` | `HYBRIDGE__HYPIXEL__API_KEY` | none, so lookups reply that they are not configured |
+| `discord.auto_link` | `HYBRIDGE__DISCORD__AUTO_LINK` | `true`, and it needs the Hypixel API key |
+| `relay.link_encoder` | `HYBRIDGE__RELAY__LINK_ENCODER` | `pridge`, or `none` for `[link]` |
+| `relay.filtered_words` | `HYBRIDGE__RELAY__FILTERED_WORDS` | none, written as `word,two words` |
+| `guild_notifications.enabled` | `HYBRIDGE__GUILD_NOTIFICATIONS__ENABLED` | `true` |
+| `guild_notifications.channel` | `HYBRIDGE__GUILD_NOTIFICATIONS__CHANNEL` | the guild channel |
+| `hypixel.api_key` | `HYBRIDGE__HYPIXEL__API_KEY` | none |
 | `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!` |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |
 | `metrics.port` | `HYBRIDGE__METRICS__PORT` | `9090` |
 
-- Each variable also has a `_FILE` form, for example `HYBRIDGE__DISCORD__TOKEN_FILE=/run/secrets/discord-token`. Hybridge then reads the value from that file. Set either the variable or its `_FILE` form, not both.
-- Hypixel treats a link in chat as advertising, so Hybridge never sends a link as it is. With `link_encoder` set to `pridge`, each link becomes a token that the [Pridge](https://modrinth.com/mod/pridge) mod turns back into a clickable link. With `none`, each link becomes `[link]` or `[image]`.
-- A guild member who is muted in guild chat cannot write through a bridge channel with their linked Discord account until the mute ends. Their message gets ❌ and a note with the time left. Hybridge keeps the mutes in its database, so a restart keeps them.
-- The role sync works for members who linked their accounts with `/link`. `linked_role` goes to every linked member, and `member_role` to linked members in the guild. `rank_roles` gives a role for each guild rank, written as `Officer=123,Member=456`. `sync_nicknames` sets each linked member's nickname to their Minecraft name. Hybridge reads the guild's member list after each login and every 6 hours.
-- `blocked_words` is a comma-separated list, for example `word,two words`. In a Discord message or a name, each one becomes `[censored]` before the message goes into the game. The match ignores case and finds whole words only.
-- If a variable is wrong, unknown, or the token is missing, Hybridge does not start. It logs one list of all errors.
+Each variable also has a `_FILE` form that reads the value from a file. If a variable is wrong, Hybridge does not start and logs all errors.
 
 ## Operations
 
-- Logs: JSON lines on stdout only.
-- Health: port 8080 serves `/health`, `/healthz/liveness`, and `/healthz/readiness`. Hybridge is ready only while both the Minecraft and the Discord connection are up.
-- Metrics: port 9090 serves Prometheus metrics at `/metrics`. `hybridge_bridge_account_muted` is 1 and `hybridge_bridge_account_in_guild` is 0 while Hypixel refuses messages for that reason. Both are NaN until the first login.
-- Shutdown: on SIGTERM, Hybridge posts the in-game lines that still wait for Discord and the offline notice. Discord messages that are still in the send queue get ❌.
-- Admin channel: connects, disconnects, kick reasons, login errors, stops, and the Microsoft login prompt go to the log and to `discord.admin_channel`. The login prompt never goes to a bridge channel.
-- Reconnects: after a kick, a lost connection, or a failed login, Hybridge waits 5 seconds. Each further failure doubles the wait, up to 5 minutes. After a ban, Hybridge stops reconnecting until you restart it.
+- Logs are JSON lines on stdout.
+- Port 8080 serves `/health`, `/healthz/liveness`, and `/healthz/readiness`. Hybridge is ready while both connections are up.
+- Port 9090 serves Prometheus metrics at `/metrics`.
+- The database `hybridge.db` holds the Microsoft refresh token, so protect its backups like the bridge account.
+- After a lost connection, Hybridge reconnects with a growing wait, up to 5 minutes. Some disconnects stop the reconnects until you restart Hybridge. These are a ban or a block, a login of the bridge account from somewhere else, and a Minecraft version that Hypixel refuses.
 
 ## Releases
 
-Each release publishes one amd64 image to `ghcr.io/kwissss/hybridge`, with the tags `<version>` and `<major>.<minor>`. Each image has an SBOM and a build provenance attestation, signed with cosign keyless signing. The summary of each release run lists the `cosign verify` commands.
+Each release publishes one amd64 image to `ghcr.io/kwissss/hybridge`, with the tags `<version>` and `<major>.<minor>`. It also publishes the Helm chart to `oci://ghcr.io/kwissss/charts/hybridge` with the same version, pinned to the image digest. Each image has an SBOM and a build provenance attestation. The image and the chart are signed with cosign keyless signing, and the summary of each release run lists the `cosign verify` commands.
 
 ## License
 

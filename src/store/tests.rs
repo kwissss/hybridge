@@ -51,6 +51,35 @@ fn links_survive_a_restart() {
 }
 
 #[test]
+fn link_notices_survive_a_restart() {
+    let folder = Folder::new("link-notices");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.link_notices(), []);
+    store.save_link_notices(&[link(7, "Steve"), link(8, "Alex")]);
+    store.save_link_notices(&[link(8, "Alex")]);
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.link_notices(), [link(8, "Alex")]);
+}
+
+#[test]
+fn link_refusals_survive_a_restart() {
+    let folder = Folder::new("link-refusals");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.link_refusals(), []);
+    let refusal = |player: &str, member: u64, named: Option<&str>| Refusal {
+        player: player.into(),
+        member: self::member(member),
+        named: named.map(String::from),
+    };
+    store.save_link_refusals(&[refusal("Steve", 7, None), refusal("Alex", 8, Some("alex."))]);
+    store.save_link_refusals(&[refusal("Alex", 8, Some("alex."))]);
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.link_refusals(), [refusal("Alex", 8, Some("alex."))]);
+}
+
+#[test]
 fn mutes_keep_their_end_across_a_restart() {
     let folder = Folder::new("mutes");
     let start = UNIX_EPOCH + Duration::from_secs(1_000_000);
@@ -130,14 +159,14 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let folder = Folder::new("newer");
     drop(Store::open(&folder.database()).unwrap());
     let connection = Connection::open(folder.database()).unwrap();
-    connection.pragma_update(None, "user_version", 2).unwrap();
+    connection.pragma_update(None, "user_version", 3).unwrap();
     drop(connection);
     let Err(err) = Store::open(&folder.database()) else {
         panic!("a newer database opened");
     };
     assert_eq!(
         err.to_string(),
-        "/config/hybridge.db has schema version 2, but this Hybridge knows only up to 1. A \
+        "/config/hybridge.db has schema version 3, but this Hybridge knows only up to 2. A \
          newer Hybridge wrote it, so start that version again."
     );
 }

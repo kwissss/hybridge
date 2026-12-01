@@ -9,7 +9,7 @@ use azalea::{ClientBuilder, Event as GameEvent, FormattedText};
 use tokio::sync::mpsc;
 use tracing::{debug, error, info, warn};
 
-use crate::bridge::{ChatText, Event, SEND_INTERVAL, Side};
+use crate::bridge::{ChatText, Event, SEND_INTERVAL, Side, stop_reason};
 use crate::store::Store;
 
 const SERVER: &str = "mc.hypixel.net";
@@ -239,20 +239,12 @@ async fn handle(client: Client, event: GameEvent, state: State) {
             session.forced = false;
             session.since = None;
             set_reconnect_delay(&client, backoff(session.failures));
-            if !reason.is_empty() {
-                let _ = events.send(Event::Problem(format!(
-                    "Hypixel closed the connection: {reason}"
-                )));
-            }
-            // Each login of a banned account only shows the ban again, so the bridge stops.
-            if ["You are permanently banned", "You are temporarily banned"]
-                .iter()
-                .any(|ban| reason.contains(ban))
-            {
+            // azalea reconnects right after this handler, so the stop cannot wait for the core.
+            if stop_reason(&reason).is_some() {
                 client.ecs.write().remove_resource::<AutoReconnectDelay>();
-                let _ = events.send(Event::Problem(
-                    "The bridge account is banned, so Hybridge stops reconnecting. Restart Hybridge after the ban ends.".into(),
-                ));
+            }
+            if !reason.is_empty() {
+                let _ = events.send(Event::Closed(reason));
             }
             Event::Disconnected(Side::Minecraft)
         }
@@ -298,7 +290,7 @@ fn flatten_chat(component: &FormattedText, parent_color: Option<u32>, line: &mut
 }
 
 // azalea's own login flow prints the device code as plain text, so this flow logs it as JSON
-// and sends it to the admin channel instead.
+// and sends it to the log channel instead.
 async fn microsoft_token(
     events: &mpsc::UnboundedSender<Event>,
     store: &Store,

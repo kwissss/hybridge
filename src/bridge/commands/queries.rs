@@ -1,14 +1,112 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-use super::chat_line::{self, ChatLine};
-use super::commands::{self, Command, Definition, Level, result_embed};
-use super::embeds::{GREEN, RED, YELLOW};
-use super::moderation::{ModerationRequest, audit};
-use super::{Action, Core, Interaction, Outgoing, Response, replies};
+use super::online::ONLINE;
+use super::{Definition, Level, PLAYER, Run};
+use crate::bridge::awaiting::{NO_ANSWER, Waiter};
+use crate::bridge::chat_line::{self, ChatLine};
+use crate::bridge::commands::moderation::{ModerationRequest, audit};
+use crate::bridge::commands::{self, result_embed};
+use crate::bridge::embeds::{GREEN, RED, YELLOW};
+use crate::bridge::{Action, Core, Interaction, Response, commands::replies};
 
-// Hypixel answers a guild command at once, so a longer wait means no answer.
-const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
+const fn query(
+    name: &'static str,
+    title: &'static str,
+    description: &'static str,
+    level: Level,
+    line: &'static str,
+) -> Definition {
+    Definition {
+        name,
+        title,
+        description,
+        level,
+        cooldown: Duration::from_secs(10),
+        arguments: &[],
+        run: Run::Query(line),
+    }
+}
+
+pub const GUILD_INFO: Definition = query(
+    "guildinfo",
+    "Guild Info",
+    "Show the guild's level, experience, and members",
+    Level::Everyone,
+    "g info",
+);
+
+pub const QUEST: Definition = query(
+    "quest",
+    "Guild Quest",
+    "Show the progress of this week's guild quest",
+    Level::Everyone,
+    "g quest",
+);
+
+pub const TOP: Definition = query(
+    "top",
+    "Top Members",
+    "List the members with the most guild experience today",
+    Level::Everyone,
+    "g top",
+);
+
+pub const MEMBER: Definition = Definition {
+    arguments: &[PLAYER],
+    ..query(
+        "member",
+        "Guild Member",
+        "Show a guild member's rank, join date, and guild experience",
+        Level::Everyone,
+        "g member",
+    )
+};
+
+pub const HISTORY: Definition = query(
+    "history",
+    "Guild History",
+    "Show the guild history of the last 24 hours",
+    Level::Officer,
+    "g history",
+);
+
+pub const LOG: Definition = query(
+    "log",
+    "Guild Log",
+    "Show the guild's audit log",
+    Level::Officer,
+    "g log",
+);
+
+// A name with a space is a subcommand on Discord.
+pub const MOTD_PREVIEW: Definition = query(
+    "motd preview",
+    "MOTD",
+    "Show the MOTD as players see it",
+    Level::Officer,
+    "g motd preview",
+);
+
+pub const MOTD_LIST: Definition = query(
+    "motd list",
+    "MOTD",
+    "List the lines of the MOTD",
+    Level::Officer,
+    "g motd list",
+);
+
+pub(super) const COMMANDS: &[Definition] = &[
+    GUILD_INFO,
+    QUEST,
+    TOP,
+    MEMBER,
+    HISTORY,
+    LOG,
+    MOTD_PREVIEW,
+    MOTD_LIST,
+];
+
 // Discord shows at most 4096 characters in an embed's description.
 const MAX_OUTPUT: usize = 3900;
 // Hypixel's one-line answers when a query has nothing to show.
@@ -29,8 +127,6 @@ struct QueryRequest {
     definition: &'static Definition,
     reply_token: String,
     line: String,
-    // Set once the line goes out, so time in the send queue does not count.
-    deadline: Option<Instant>,
     // Hypixel frames the output with dashed lines, which arrive one by one or in one packet.
     open: bool,
     output: Vec<String>,
@@ -52,7 +148,7 @@ fn frame(line: &str) -> Option<&str> {
 }
 
 impl Core {
-    pub(super) fn start_query(
+    pub(in crate::bridge) fn start_query(
         &mut self,
         definition: &'static Definition,
         argument: Option<String>,
@@ -67,37 +163,26 @@ impl Core {
                 },
             }]
         };
-        if !self.minecraft_up {
+        if !self.connections.minecraft() {
             return refuse("The bridge is not connected to Hypixel.");
         }
-        let line = match definition.command {
-            Command::GuildInfo => "g info".to_string(),
-            Command::Quest => "g quest".into(),
-            Command::Top => "g top".into(),
-            Command::Member => {
-                let player = argument.unwrap_or_default();
-                // The name goes into a guild command, so a space would add arguments.
-                if !commands::valid_player_name(&player) {
-                    return refuse("That is not a valid player name.");
-                }
-                format!("g member {player}")
-            }
-            Command::History => "g history".into(),
-            Command::Log => "g log".into(),
-            Command::MotdPreview => "g motd preview".into(),
-            Command::MotdList => "g motd list".into(),
-            _ => return vec![],
+        let Run::Query(base) = definition.run else {
+            return vec![];
         };
-        self.send_queue.push_back(Outgoing {
-            text: line.clone(),
-            origin: None,
-            last_part: true,
-        });
-        self.queries.requests.push_back(QueryRequest {
+        let line = if definition.arguments.is_empty() {
+            base.to_string()
+        } else {
+            let player = argument.unwrap_or_default();
+            // The name goes into a guild command, so a space would add arguments.
+            if !commands::valid_player_name(&player) {
+                return refuse("That is not a valid player name.");
+            }
+            format!("{base} {player}")
+        };
+        self.push_query(QueryRequest {
             definition,
             reply_token: interaction.token.clone(),
             line,
-            deadline: None,
             open: false,
             output: Vec::new(),
             then: None,
@@ -112,18 +197,12 @@ impl Core {
         }]
     }
 
-    pub(super) fn read_motd_then_clear(&mut self, clear: ModerationRequest) {
+    pub(in crate::bridge) fn read_motd_then_clear(&mut self, clear: ModerationRequest) {
         let line = "g motd list".to_string();
-        self.send_queue.push_back(Outgoing {
-            text: line.clone(),
-            origin: None,
-            last_part: true,
-        });
-        self.queries.requests.push_back(QueryRequest {
-            definition: &commands::MOTD_LIST,
+        self.push_query(QueryRequest {
+            definition: &MOTD_LIST,
             reply_token: String::new(),
             line,
-            deadline: None,
             open: false,
             output: Vec::new(),
             then: Some(Then::ClearMotd(clear)),
@@ -131,18 +210,12 @@ impl Core {
         });
     }
 
-    pub(super) fn query_roster(&mut self) {
+    pub(in crate::bridge) fn query_roster(&mut self) {
         let line = "g members".to_string();
-        self.send_queue.push_back(Outgoing {
-            text: line.clone(),
-            origin: None,
-            last_part: true,
-        });
-        self.queries.requests.push_back(QueryRequest {
-            definition: &commands::ONLINE,
+        self.push_query(QueryRequest {
+            definition: &ONLINE,
             reply_token: String::new(),
             line,
-            deadline: None,
             open: false,
             output: Vec::new(),
             then: None,
@@ -151,22 +224,16 @@ impl Core {
     }
 
     // Hypixel's guild info starts with the guild's name, which the /leave confirmation shows.
-    pub(super) fn look_up_guild_then_leave(
+    pub(in crate::bridge) fn look_up_guild_then_leave(
         &mut self,
         leave: ModerationRequest,
         interaction: Interaction,
     ) {
         let line = "g info".to_string();
-        self.send_queue.push_back(Outgoing {
-            text: line.clone(),
-            origin: None,
-            last_part: true,
-        });
-        self.queries.requests.push_back(QueryRequest {
-            definition: &commands::GUILD_INFO,
+        self.push_query(QueryRequest {
+            definition: &GUILD_INFO,
             reply_token: String::new(),
             line,
-            deadline: None,
             open: false,
             output: Vec::new(),
             then: Some(Then::Leave(leave, interaction)),
@@ -174,21 +241,22 @@ impl Core {
         });
     }
 
-    pub(super) fn query_sent(&mut self, line: &str, now: Instant) {
-        if let Some(request) = self
-            .queries
-            .requests
-            .iter_mut()
-            .find(|request| request.deadline.is_none() && request.line == line)
-        {
-            request.deadline = Some(now + REPLY_TIMEOUT);
-        }
+    fn push_query(&mut self, request: QueryRequest) {
+        self.send_queue.push(request.line.clone());
+        self.awaiting.push(Waiter::Query, &request.line);
+        self.queries.requests.push_back(request);
     }
 
     // A line that belongs to the oldest query is used up and goes nowhere else.
-    pub(super) fn query_line(&mut self, line: &str, now: Instant) -> Option<Vec<Action>> {
+    pub(in crate::bridge) fn query_line(
+        &mut self,
+        line: &str,
+        now: Instant,
+    ) -> Option<Vec<Action>> {
+        if !self.awaiting.order().contains(&Waiter::Query) {
+            return None;
+        }
         let request = self.queries.requests.front_mut()?;
-        request.deadline?;
         let parts: Vec<&str> = line.lines().map(str::trim_end).collect();
         if parts.len() > 1
             && let Some(title) = frame(parts[0])
@@ -202,7 +270,7 @@ impl Core {
                 )
                 .map(String::from)
                 .collect();
-            return Some(self.finish_query(output, now));
+            return Some(self.answered_query(output, now));
         }
         let trimmed = line.trim();
         if let Some(title) = frame(trimmed) {
@@ -212,13 +280,13 @@ impl Core {
                 return Some(vec![]);
             }
             let output = std::mem::take(&mut request.output);
-            return Some(self.finish_query(output, now));
+            return Some(self.answered_query(output, now));
         }
-        // Chat and guild activity between the frames are no output: they take their usual way,
+        // Chat and guild notifications between the frames are no output: they take their usual way,
         // so officer chat never shows in a public answer.
         let chat = matches!(
             chat_line::parse(line),
-            Some(ChatLine::Message { .. } | ChatLine::GuildActivity { .. })
+            Some(ChatLine::Message { .. } | ChatLine::GuildNotification { .. })
         );
         if request.open && !chat {
             request.output.push(line.trim_end().to_string());
@@ -231,7 +299,12 @@ impl Core {
             .iter()
             .any(|answer| trimmed.starts_with(answer))
             || replies::rejects(trimmed);
-        single.then(|| self.finish_query(vec![trimmed.to_string()], now))
+        single.then(|| self.answered_query(vec![trimmed.to_string()], now))
+    }
+
+    fn answered_query(&mut self, output: Vec<String>, now: Instant) -> Vec<Action> {
+        self.awaiting.done(Waiter::Query);
+        self.finish_query(output, now)
     }
 
     fn finish_query(&mut self, output: Vec<String>, now: Instant) -> Vec<Action> {
@@ -249,10 +322,10 @@ impl Core {
             return self.roster_received(&lines, now);
         }
         // Hypixel centers the guild's name at the top of its info.
-        if request.definition.command == Command::GuildInfo
+        if request.definition.name == GUILD_INFO.name
             && let Some(name) = lines.first()
         {
-            self.guild_name = Some((*name).to_string());
+            self.bridge_account.found_guild((*name).to_string());
         }
         let text = match lines.as_slice() {
             [] => "Hypixel showed nothing.".to_string(),
@@ -277,7 +350,7 @@ impl Core {
                 return vec![];
             }
             Some(Then::Leave(mut leave, interaction)) => {
-                let Some(guild) = self.guild_name.clone() else {
+                let Some(guild) = self.bridge_account.guild().map(String::from) else {
                     return no_guild_name(&leave, interaction);
                 };
                 leave.player = guild;
@@ -291,45 +364,33 @@ impl Core {
         }]
     }
 
-    pub(super) fn query_timeouts(&mut self, now: Instant) -> Vec<Action> {
-        let mut actions = Vec::new();
-        while let Some(request) = self.queries.requests.front_mut() {
-            if request.deadline.is_none_or(|deadline| now < deadline) {
-                break;
-            }
-            if request.output.is_empty() {
-                let request = self.queries.requests.pop_front().expect("checked above");
-                if request.roster {
-                    self.roster_failed(now);
-                    continue;
-                }
-                match request.then {
-                    // The clear still runs; its audit entry says that the MOTD is unknown.
-                    Some(Then::ClearMotd(mut clear)) => {
-                        clear.before = Some("Hypixel did not show the MOTD.".into());
-                        self.queue_moderation(clear);
-                        continue;
-                    }
-                    Some(Then::Leave(leave, interaction)) => {
-                        actions.extend(no_guild_name(&leave, interaction));
-                        continue;
-                    }
-                    None => {}
-                }
-                actions.push(Action::EditResponse {
-                    token: request.reply_token,
-                    embed: result_embed(
-                        request.definition.title,
-                        "Hypixel did not answer.",
-                        YELLOW,
-                    ),
-                });
-            } else {
-                let output = std::mem::take(&mut request.output);
-                actions.extend(self.finish_query(output, now));
-            }
+    // The oldest query got no answer in time. Output that came keeps its place.
+    pub(in crate::bridge) fn query_expired(&mut self, now: Instant) -> Vec<Action> {
+        let Some(request) = self.queries.requests.front_mut() else {
+            return vec![];
+        };
+        if !request.output.is_empty() {
+            let output = std::mem::take(&mut request.output);
+            return self.finish_query(output, now);
         }
-        actions
+        let request = self.queries.requests.pop_front().expect("checked above");
+        if request.roster {
+            self.roster_failed(now);
+            return vec![];
+        }
+        match request.then {
+            // The clear still runs; its audit entry says that the MOTD is unknown.
+            Some(Then::ClearMotd(mut clear)) => {
+                clear.before = Some("Hypixel did not show the MOTD.".into());
+                self.queue_moderation(clear);
+                vec![]
+            }
+            Some(Then::Leave(leave, interaction)) => no_guild_name(&leave, interaction),
+            None => vec![Action::EditResponse {
+                token: request.reply_token,
+                embed: result_embed(request.definition.title, NO_ANSWER, YELLOW),
+            }],
+        }
     }
 }
 

@@ -59,7 +59,12 @@ impl Core {
     }
 
     // A player mute in guild chat holds for their linked Discord account too.
-    pub(super) fn mute_activity(&mut self, text: &str, player: &str, now: Instant) -> Vec<Action> {
+    pub(super) fn mute_notification(
+        &mut self,
+        text: &str,
+        player: &str,
+        now: Instant,
+    ) -> Vec<Action> {
         let key = player.to_ascii_lowercase();
         if text.contains(" has muted ") && !text.contains(" the guild chat ") {
             let Some(length) = text.rsplit_once(" for ").and_then(|(_, rest)| length(rest)) else {

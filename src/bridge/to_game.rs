@@ -1,0 +1,71 @@
+use std::time::Instant;
+
+use super::commands::link::{LINK, UNLINK};
+use super::{
+    Action, Caller, Core, DiscordMessage, Level, MessageRef, REJECTED, Requester, in_game,
+};
+
+// The game got only the start of a long message.
+const CUT: &str = "✂️";
+// Playful feedback that part of a message was censored. The message ID picks one,
+// so the core stays deterministic.
+const CENSORED: [&str; 9] = ["🫢", "🤐", "😳", "🧼", "👀", "🚨", "🤬", "🙅", "🪤"];
+
+impl Core {
+    pub(super) fn discord_message(&mut self, message: DiscordMessage, now: Instant) -> Vec<Action> {
+        match self.chat_of(message.channel) {
+            Some(chat) if !message.author.bot => {
+                let origin = MessageRef {
+                    channel: message.channel,
+                    message: message.id,
+                };
+                // A mute in guild chat holds for the player's Discord account too.
+                if let Some((name, left)) = self.muted_for(message.user, now) {
+                    let notice = Self::muted_notice(&name, &message.author.display_name, left);
+                    let mut actions = vec![origin.react(REJECTED)];
+                    actions.push(origin.reply(notice, Vec::new()));
+                    return actions;
+                }
+                let rendered = in_game::render(
+                    chat,
+                    &message,
+                    self.settings.link_encoder,
+                    &self.settings.filtered_words,
+                );
+                self.send_queue.push_message(origin, rendered.lines);
+                let mut actions = Vec::new();
+                if rendered.censored {
+                    let pick = message.id.get() % CENSORED.len() as u64;
+                    actions.push(origin.react(CENSORED[pick as usize]));
+                }
+                if rendered.cut {
+                    actions.push(origin.react(CUT));
+                }
+                actions.extend(self.link_notice(message.user, message.server, origin));
+                // The command runs after the relayed message, as if it came from the game.
+                let command = self.prefix_command(&message.content);
+                // Only a line from the game proves who owns the account, so a link or
+                // unlink attempt on Discord gets a hint, whose buttons do it instead.
+                if let Some((definition, _)) = &command
+                    && [LINK.name, UNLINK.name].contains(&definition.name)
+                {
+                    let (hint, buttons) = self.link_hint(message.user);
+                    actions.push(origin.reply(hint, buttons));
+                } else if let Some((definition, argument)) = command
+                    && self.bridge_account.can_speak()
+                {
+                    actions.extend(self.run_command(
+                        definition,
+                        argument.into_iter().collect(),
+                        Caller::Discord(message.user),
+                        Requester::Game(chat),
+                        Level::Everyone,
+                        now,
+                    ));
+                }
+                actions
+            }
+            _ => vec![],
+        }
+    }
+}

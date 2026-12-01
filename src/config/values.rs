@@ -16,7 +16,7 @@ impl std::fmt::Debug for Secret {
     }
 }
 
-// A value as an operator writes it in the configuration, with secrets hidden.
+// A value as an admin writes it in the config, with secrets hidden.
 pub(super) trait Show {
     fn show(&self) -> String;
 }
@@ -24,22 +24,6 @@ pub(super) trait Show {
 impl Show for Secret {
     fn show(&self) -> String {
         "[hidden]".into()
-    }
-}
-
-impl Show for LinkEncoder {
-    fn show(&self) -> String {
-        match self {
-            LinkEncoder::Pridge => "pridge",
-            LinkEncoder::Placeholder => "none",
-        }
-        .into()
-    }
-}
-
-impl Show for NonZeroU64 {
-    fn show(&self) -> String {
-        self.to_string()
     }
 }
 
@@ -55,28 +39,13 @@ impl Show for u16 {
     }
 }
 
-impl Show for String {
-    fn show(&self) -> String {
-        self.clone()
-    }
-}
-
 impl<T: Show> Show for Option<T> {
     fn show(&self) -> String {
         self.as_ref().map_or_else(|| "none".into(), Show::show)
     }
 }
 
-impl<T: Show> Show for Vec<T> {
-    fn show(&self) -> String {
-        if self.is_empty() {
-            return "none".into();
-        }
-        self.iter().map(Show::show).collect::<Vec<_>>().join(", ")
-    }
-}
-
-pub(super) trait Value: Sized {
+pub(crate) trait Value: Sized {
     const EXPECTED: &'static str;
     fn parse(text: &str) -> Option<Self>;
 }
@@ -154,20 +123,6 @@ impl Value for Vec<String> {
 // A Discord role for each guild rank. In a variable: Officer=123,Member=456.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RankRoles(pub Vec<(String, NonZeroU64)>);
-
-impl Show for RankRoles {
-    fn show(&self) -> String {
-        if self.0.is_empty() {
-            return "none".into();
-        }
-        let pairs: Vec<String> = self
-            .0
-            .iter()
-            .map(|(rank, role)| format!("{rank}={role}"))
-            .collect();
-        pairs.join(",")
-    }
-}
 
 impl Value for RankRoles {
     const EXPECTED: &'static str = "rank names with role IDs, such as Officer=123,Member=456";

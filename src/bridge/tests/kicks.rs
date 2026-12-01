@@ -77,7 +77,7 @@ fn a_kick_runs_only_after_the_officer_confirms() {
             audit("Kick", "/kick Steve spam", KICKED, GREEN),
             embeds_to(
                 GUILD_CHANNEL,
-                vec![activity(
+                vec![notification(
                     "[VIP] Steve was kicked from the guild by Alice (Discord)!",
                     "Steve",
                     RED
@@ -138,9 +138,9 @@ fn a_cancelled_or_expired_kick_sends_nothing_but_leaves_an_audit_entry() {
 }
 
 #[test]
-fn a_kick_reason_passes_the_blocked_words() {
+fn a_kick_reason_passes_the_filtered_words() {
     let (mut core, now) = connected_core_with(Settings {
-        blocked_words: vec!["badword".into()],
+        filtered_words: vec!["badword".into()],
         ..settings()
     });
     core.handle(Event::Connected(Side::Discord), now);

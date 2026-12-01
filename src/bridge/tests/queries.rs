@@ -58,7 +58,7 @@ fn guild_info_shows_hypixels_output_and_learns_the_guild_name() {
     );
     let mut leave = officer_slash("leave", &[], "t2");
     if let Event::SlashCommand(slash) = &mut leave {
-        slash.roles = vec![NonZeroU64::new(OPERATOR_ROLE).unwrap()];
+        slash.roles = vec![NonZeroU64::new(ADMIN_ROLE).unwrap()];
     }
     let asked = core.handle(leave, now + Duration::from_secs(1));
     assert!(
@@ -203,4 +203,28 @@ fn chat_during_a_query_takes_its_usual_way() {
         actions.iter().any(|action| matches!(action, Action::PostEmbeds { channel, .. } if *channel == OFFICER_CHANNEL)),
         "the officer chat line reaches its bridge channel: {actions:?}"
     );
+}
+
+#[test]
+fn the_online_list_stays_with_online_when_a_query_went_out_after_it() {
+    let (mut core, now) = ready_core();
+    let later = now + Duration::from_secs(1);
+    core.handle(slash("online", 7, "t1"), now);
+    core.handle(slash("guildinfo", 7, "t2"), now);
+    core.handle(Event::Tick, later);
+    let tokens = |actions: Vec<Action>| -> Vec<String> {
+        actions
+            .into_iter()
+            .filter_map(|action| match action {
+                Action::EditResponse { token, .. } => Some(token),
+                _ => None,
+            })
+            .collect()
+    };
+    assert_eq!(tokens(feed_online_list(&mut core, later)), ["t1"]);
+    let mut info = Vec::new();
+    for text in INFO {
+        info.extend(core.handle(line(text), later));
+    }
+    assert_eq!(tokens(info), ["t2"]);
 }

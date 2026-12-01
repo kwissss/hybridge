@@ -4,10 +4,7 @@ use super::*;
 fn reconnect_forces_a_new_session() {
     let (mut core, now) = ready_core();
     assert_eq!(
-        core.handle(
-            slash_with_roles("reconnect", 7, "t1", &[OPERATOR_ROLE]),
-            now
-        ),
+        core.handle(slash_with_roles("reconnect", 7, "t1", &[ADMIN_ROLE]), now),
         [
             reply(
                 "t1",
@@ -22,10 +19,7 @@ fn reconnect_forces_a_new_session() {
 #[test]
 fn a_forced_reconnect_tells_members() {
     let (mut core, now) = ready_core();
-    core.handle(
-        slash_with_roles("reconnect", 7, "t1", &[OPERATOR_ROLE]),
-        now,
-    );
+    core.handle(slash_with_roles("reconnect", 7, "t1", &[ADMIN_ROLE]), now);
     assert_eq!(
         core.handle(Event::Disconnected(Side::Minecraft), now),
         [
@@ -58,10 +52,7 @@ fn a_forced_reconnect_tells_members() {
 fn a_reconnect_that_takes_too_long_becomes_an_outage() {
     let (mut core, now) = ready_core();
     let at = |s| now + Duration::from_secs(s);
-    core.handle(
-        slash_with_roles("reconnect", 7, "t1", &[OPERATOR_ROLE]),
-        now,
-    );
+    core.handle(slash_with_roles("reconnect", 7, "t1", &[ADMIN_ROLE]), now);
     core.handle(Event::Disconnected(Side::Minecraft), now);
     core.handle(Event::Disconnected(Side::Discord), at(10));
     core.handle(Event::Connected(Side::Discord), at(20));
@@ -79,10 +70,7 @@ fn reconnect_while_hypixel_is_down() {
     let now = Instant::now();
     core.handle(Event::Connected(Side::Discord), now);
     assert_eq!(
-        core.handle(
-            slash_with_roles("reconnect", 7, "t1", &[OPERATOR_ROLE]),
-            now
-        ),
+        core.handle(slash_with_roles("reconnect", 7, "t1", &[ADMIN_ROLE]), now),
         [reply(
             "t1",
             answer(
@@ -226,7 +214,7 @@ fn connection_changes_raise_alerts() {
     let alerts = |actions: Vec<Action>| -> Vec<Action> {
         actions
             .into_iter()
-            .filter(|action| matches!(action, Action::Alert(_)))
+            .filter(|action| matches!(action, Action::Alert { .. }))
             .collect()
     };
     let steps = [
@@ -267,7 +255,7 @@ fn a_discord_session_that_resumes_quickly_posts_no_alerts() {
     let alerts = |actions: Vec<Action>| -> Vec<Action> {
         actions
             .into_iter()
-            .filter(|action| matches!(action, Action::Alert(_)))
+            .filter(|action| matches!(action, Action::Alert { .. }))
             .collect()
     };
     let steps = [
@@ -304,21 +292,25 @@ fn a_discord_session_that_resumes_quickly_posts_no_alerts() {
 }
 
 #[test]
-fn the_login_prompt_goes_only_to_the_admin_channel() {
+fn the_login_prompt_goes_only_to_the_log_channel() {
     let mut core = Core::new(settings());
     assert_eq!(
         core.handle(
             Event::LoginPrompt("https://www.microsoft.com/link?otc=ABCD1234".into()),
             Instant::now()
         ),
-        [Action::Alert(Embed {
-            author: Some("Microsoft login".into()),
-            icon_url: None,
-            color: YELLOW,
-            description:
-                "Log in the bridge account here: https://www.microsoft.com/link?otc=ABCD1234".into(),
-            fields: Vec::new(),
-        })]
+        [Action::Alert {
+            channel: Some(LOG_CHANNEL),
+            embed: Embed {
+                author: Some("Microsoft login".into()),
+                icon_url: None,
+                color: YELLOW,
+                description:
+                    "Log in the bridge account here: https://www.microsoft.com/link?otc=ABCD1234"
+                        .into(),
+                fields: Vec::new(),
+            },
+        }]
     );
 }
 
@@ -410,12 +402,12 @@ fn a_quick_discord_resume_posts_no_notice_for_members() {
     );
 }
 
-fn operator_slash(name: &str, token: &str) -> Event {
+fn admin_slash(name: &str, token: &str) -> Event {
     let Event::SlashCommand(slash) = super::moderation::officer_slash(name, &[], token) else {
         unreachable!("officer_slash builds a slash command");
     };
     Event::SlashCommand(SlashCommand {
-        roles: vec![NonZeroU64::new(OPERATOR_ROLE).unwrap()],
+        roles: vec![NonZeroU64::new(ADMIN_ROLE).unwrap()],
         ..slash
     })
 }
@@ -429,12 +421,12 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
     assert!(
         matches!(
             refused.as_slice(),
-            [Action::Respond { .. }, Action::Audit(_)]
+            [Action::Respond { .. }, Action::Audit { .. }]
         ),
         "{refused:?}"
     );
     assert_eq!(
-        core.handle(operator_slash("logout", "t1"), now),
+        core.handle(admin_slash("logout", "t1"), now),
         [Action::Respond {
             interaction: slash_interaction("t1"),
             response: Response::Buttons {
@@ -496,7 +488,7 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
                 response: Response::Update {
                     embed: answer(
                         "Log out",
-                        "Logging out **Bridgy**. The login link follows here and in the admin \
+                        "Logging out **Bridgy**. The login link follows here and in the log \
                          channel.",
                         YELLOW
                     ),
@@ -531,20 +523,20 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
     );
     assert_eq!(core.handle(Event::LoginPrompt(link.into()), now).len(), 1);
     // Until the new login names the account, there is nothing to log out.
-    let again = core.handle(operator_slash("logout", "t2"), now);
+    let again = core.handle(admin_slash("logout", "t2"), now);
     let [
         Action::Respond {
             response: Response::Embed { embed, .. },
             ..
         },
-        Action::Audit(_),
+        Action::Audit { .. },
     ] = again.as_slice()
     else {
         panic!("{again:?}");
     };
     assert_eq!(
         embed.description,
-        "No bridge account is logged in. The login link is in the admin channel."
+        "No bridge account is logged in. The login link is in the log channel."
     );
 }
 
@@ -555,8 +547,40 @@ fn logout_works_while_hypixel_is_down() {
     let now = Instant::now();
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(Event::BridgeAccount("Bridgy".into()), now);
-    core.handle(operator_slash("logout", "t1"), now);
+    core.handle(admin_slash("logout", "t1"), now);
     core.handle(press("confirm:600", "b1"), now);
     let actions = core.handle(submit("Bridgy"), now);
     assert_eq!(actions.last(), Some(&Action::Logout), "{actions:?}");
+}
+
+#[test]
+fn a_closed_connection_alerts_and_a_final_reason_says_that_hybridge_stops() {
+    let cases = [
+        ("You were kicked whilst connecting to lobby", None),
+        (
+            "You are temporarily banned for 29d from this server!",
+            Some(
+                "The bridge account is banned, so Hybridge stops reconnecting. Restart Hybridge after the ban ends.",
+            ),
+        ),
+        (
+            "You logged in from another location!",
+            Some(
+                "The bridge account logged in somewhere else, such as in another bridge, so Hybridge stops reconnecting. End the other login, then restart Hybridge.",
+            ),
+        ),
+    ];
+    for (reason, stop) in cases {
+        let (mut core, now) = ready_core();
+        let mut expected = vec![alert(
+            &format!("Hypixel closed the connection: {reason}"),
+            RED,
+        )];
+        expected.extend(stop.map(|text| alert(text, RED)));
+        assert_eq!(
+            core.handle(Event::Closed(reason.into()), now),
+            expected,
+            "{reason}"
+        );
+    }
 }
