@@ -14,7 +14,7 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 
 ## Coding standards
 
-Before you write or review code, read `CODING_STANDARDS.md`. When the maintainer corrects a repeated mistake, add its row there.
+Before you write or review code, read `CODING_STANDARDS.md`. When the maintainer corrects a repeated mistake, add its row there. Before a push, run `mise run ci`, which runs the CI checks except the kind install.
 
 ## Live tests
 

@@ -41,6 +41,10 @@ run = "scripts/file-size.sh"
 description = "Build the image and start it as another UID with a read-only root filesystem"
 run = ["docker build -t hybridge:test .", "scripts/image-test.sh"]
 
+[tasks.ci]
+description = "Run the checks of CI before a push, except the kind install, which runs only in CI"
+depends = ["fmt", "clippy", "test", "deny", "actionlint", "zizmor", "file-size", "chart", "image-test"]
+
 [tasks.kind-test]
 description = "Build the image and install the chart as a Deployment and as a StatefulSet in a kind cluster"
 run = ["docker build -t hybridge:test .", "scripts/kind-test.sh"]
