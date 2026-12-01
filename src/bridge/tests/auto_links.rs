@@ -2,16 +2,14 @@ use super::*;
 
 // Recorded from the Mojang and Hypixel APIs on 2026-11-29. The player names kwis. as its
 // Discord account.
-const MOJANG_POLARBLUNK: &str = include_str!("fixtures/mojang_polarblunk.json");
-const HYPIXEL_PLAYER: &str = include_str!("fixtures/hypixel_player_polarblunk.json");
-const POLARBLUNK: &str = "02dc5178f7ec425484011a57a7442a2f";
+pub(super) const MOJANG_POLARBLUNK: &str = include_str!("fixtures/mojang_polarblunk.json");
+pub(super) const HYPIXEL_PLAYER: &str = include_str!("fixtures/hypixel_player_polarblunk.json");
+pub(super) const POLARBLUNK: &str = "02dc5178f7ec425484011a57a7442a2f";
 
-const MOJANG_STEVE: &str = r#"{"id":"8667ba71b85a4004af54457a9734eed7","name":"Steve"}"#;
-const STEVE: &str = "8667ba71b85a4004af54457a9734eed7";
+pub(super) const MOJANG_STEVE: &str = r#"{"id":"8667ba71b85a4004af54457a9734eed7","name":"Steve"}"#;
+pub(super) const STEVE: &str = "8667ba71b85a4004af54457a9734eed7";
 
 const VERIFIED: u64 = 31;
-
-const NOTICE: &str = "### Link\nYou were linked to **PolarBlunk** automatically, because that player's Hypixel profile names your Discord account. If that is not you, press Unlink.";
 
 // The format of the captured /g members output, with two members on one line.
 const MEMBERS: [&str; 8] = [
@@ -25,18 +23,18 @@ const MEMBERS: [&str; 8] = [
     "-----------------------------------------------------",
 ];
 
-fn id(id: u64) -> NonZeroU64 {
+pub(super) fn id(id: u64) -> NonZeroU64 {
     NonZeroU64::new(id).unwrap()
 }
 
-fn link(discord: u64, minecraft: &str) -> Link {
+pub(super) fn link(discord: u64, minecraft: &str) -> Link {
     Link {
         discord: id(discord),
         minecraft: minecraft.into(),
     }
 }
 
-fn auto_settings() -> Settings {
+pub(super) fn auto_settings() -> Settings {
     Settings {
         auto_link: true,
         roles: RoleSync {
@@ -47,7 +45,7 @@ fn auto_settings() -> Settings {
     }
 }
 
-fn fetched(fetch: Fetch, body: &str) -> Event {
+pub(super) fn fetched(fetch: Fetch, body: &str) -> Event {
     Event::Fetched(Fetched {
         fetch,
         result: Ok(ApiResponse {
@@ -58,7 +56,7 @@ fn fetched(fetch: Fetch, body: &str) -> Event {
     })
 }
 
-fn named(discord: Option<&str>) -> String {
+pub(super) fn named(discord: Option<&str>) -> String {
     match discord {
         Some(name) => format!(
             r#"{{"success":true,"player":{{"socialMedia":{{"links":{{"DISCORD":"{name}"}}}}}}}}"#
@@ -67,7 +65,7 @@ fn named(discord: Option<&str>) -> String {
     }
 }
 
-fn found(username: &str, member: Option<u64>) -> Event {
+pub(super) fn found(username: &str, member: Option<u64>) -> Event {
     Event::MemberFound {
         username: username.into(),
         search: member.map_or(MemberSearch::NoMember, |member| {
@@ -76,7 +74,7 @@ fn found(username: &str, member: Option<u64>) -> Event {
     }
 }
 
-fn find(username: &str) -> Action {
+pub(super) fn find(username: &str) -> Action {
     Action::FindMember {
         channel: Some(GUILD_CHANNEL),
         username: username.into(),
@@ -93,7 +91,7 @@ fn members(core: &mut Core, now: Instant) -> Vec<Action> {
 }
 
 // The member list goes out after login, and its answer starts the check of its first player.
-fn core_with_members(settings: Settings) -> (Core, Instant) {
+pub(super) fn core_with_members(settings: Settings) -> (Core, Instant) {
     let (mut core, now) = connected_core_with(settings);
     assert_eq!(
         sends(core.handle(Event::Tick, now)),
@@ -107,7 +105,7 @@ fn core_with_members(settings: Settings) -> (Core, Instant) {
 }
 
 // PolarBlunk's profile names kwis., which the Discord search finds.
-fn core_with_auto_link() -> (Core, Instant) {
+pub(super) fn core_with_auto_link() -> (Core, Instant) {
     let (mut core, now) = core_with_members(auto_settings());
     core.handle(
         fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
@@ -160,56 +158,6 @@ fn a_profile_that_names_a_member_links_them() {
             Action::SaveLinkNotices(vec![link(9, "PolarBlunk")]),
             Action::Fetch(Fetch::Uuid("steve".into())),
         ]
-    );
-}
-
-#[test]
-fn the_member_hears_about_the_auto_link_once_when_they_next_speak() {
-    let (mut core, now) = core_with_auto_link();
-    let notice = Action::DirectMessage {
-        member: id(9),
-        panel: Panel {
-            color: GREEN,
-            blocks: vec![
-                Block::Text(NOTICE.into()),
-                Block::Buttons(vec![PanelButton {
-                    id: "unlink:9".into(),
-                    label: "Unlink".into(),
-                    style: Style::Danger,
-                }]),
-            ],
-        },
-        // The test messages come from server 77.
-        below: Some(
-            "-# Sent because of your message in https://discord.com/channels/77/42/1000".into(),
-        ),
-        channel: GUILD_CHANNEL,
-        message: MESSAGE_ID,
-    };
-    let first = without_sends(core.handle(discord("Alice", "hi"), now));
-    assert!(first.contains(&notice), "{first:?}");
-    assert!(
-        first.contains(&Action::SaveLinkNotices(Vec::new())),
-        "{first:?}"
-    );
-    let second = without_sends(core.handle(discord("Alice", "hi again"), now));
-    assert!(!second.contains(&notice), "{second:?}");
-}
-
-#[test]
-fn a_link_removed_before_the_member_speaks_gets_no_notice() {
-    let (mut core, now) = core_with_auto_link();
-    core.handle(slash("unlink", 9, "t1"), now);
-    let actions = without_sends(core.handle(discord("Alice", "hi"), now));
-    assert!(
-        actions.contains(&Action::SaveLinkNotices(Vec::new())),
-        "{actions:?}"
-    );
-    assert!(
-        !actions
-            .iter()
-            .any(|action| matches!(action, Action::DirectMessage { .. })),
-        "{actions:?}"
     );
 }
 
@@ -357,7 +305,7 @@ fn auto_link_alone_asks_for_the_member_list() {
     );
 }
 
-fn press(button: &str, user: u64) -> Event {
+pub(super) fn press(button: &str, user: u64) -> Event {
     Event::ButtonPress(ButtonPress {
         interaction: interaction("b1"),
         button: button.into(),
@@ -442,28 +390,6 @@ fn an_unlinked_auto_link_comes_back_only_after_the_profile_changes() {
 }
 
 #[test]
-fn only_the_auto_linked_member_can_use_the_notice_button() {
-    let (mut core, now) = core_with_auto_link();
-    assert_eq!(
-        core.handle(press("unlink:9", 8), now),
-        [reply(
-            "b1",
-            answer(
-                "Unlink",
-                "This button is for <@9>. Run /unlink to remove your own link.",
-                RED
-            ),
-            true
-        )]
-    );
-    let actions = core.handle(press("unlink:9", 9), now);
-    assert!(
-        actions.contains(&Action::SaveLinks(Vec::new())),
-        "{actions:?}"
-    );
-}
-
-#[test]
 fn turning_auto_link_off_stops_the_checks_in_the_queue() {
     let (mut core, now) = core_with_members(auto_settings());
     core.handle(
@@ -536,20 +462,6 @@ fn the_next_member_list_tries_a_refused_key_again() {
 }
 
 #[test]
-fn a_second_auto_link_replaces_the_unheard_notice() {
-    let (mut core, now) = core_with_auto_link();
-    core.handle(slash("unlink", 9, "t1"), now);
-    // Steve's profile names kwis. too, so the next check links the member to Steve.
-    core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
-    core.handle(fetched(Fetch::Player(STEVE.into()), HYPIXEL_PLAYER), now);
-    let linked = core.handle(found("kwis.", Some(9)), now);
-    assert!(
-        linked.contains(&Action::SaveLinkNotices(vec![link(9, "Steve")])),
-        "{linked:?}"
-    );
-}
-
-#[test]
 fn the_bridge_account_is_never_auto_linked() {
     let (mut core, now) = connected_core_with(auto_settings());
     core.handle(Event::BridgeAccount("PolarBlunk".into()), now);
@@ -592,35 +504,4 @@ fn a_failed_search_keeps_the_refusal() {
     );
     let actions = core.handle(found("kwis.", Some(9)), now);
     assert!(!saves_links(&actions), "{actions:?}");
-}
-
-#[test]
-fn a_muted_member_still_hears_about_the_auto_link() {
-    let (mut core, now) = core_with_auto_link();
-    core.handle(line("[MVP++] Boss has muted [MVP+] PolarBlunk for 1h"), now);
-    let actions = core.handle(discord("Alice", "hi"), now);
-    assert!(actions.contains(&rejected(MESSAGE_ID)), "{actions:?}");
-    assert!(
-        actions
-            .iter()
-            .any(|action| matches!(action, Action::DirectMessage { .. })),
-        "{actions:?}"
-    );
-}
-
-#[test]
-fn a_notice_that_discord_refused_waits_for_the_next_message() {
-    let (mut core, now) = core_with_auto_link();
-    core.handle(discord("Alice", "hi"), now);
-    assert_eq!(
-        core.handle(Event::DirectMessageFailed { member: id(9) }, now),
-        [Action::SaveLinkNotices(vec![link(9, "PolarBlunk")])]
-    );
-    let again = core.handle(discord("Alice", "hi again"), now);
-    assert!(
-        again
-            .iter()
-            .any(|action| matches!(action, Action::DirectMessage { .. })),
-        "{again:?}"
-    );
 }

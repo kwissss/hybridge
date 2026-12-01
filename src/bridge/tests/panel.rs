@@ -406,6 +406,7 @@ fn the_overview_warns_about_missing_bot_permissions() {
             role_positions: [(NonZeroU64::new(31).unwrap(), 9)].into(),
             channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, false)].into(),
             avatar: None,
+            elsewhere: Default::default(),
         }),
         now,
     );

@@ -287,8 +287,8 @@ impl Effects {
             Action::SaveLinkNotices(notices) => {
                 let _ = self.store_jobs.send(StoreJob::LinkNotices(notices));
             }
-            Action::DirectMessage {
-                member,
+            Action::LinkNotice {
+                link,
                 panel,
                 below,
                 channel,
@@ -296,10 +296,10 @@ impl Effects {
             } => {
                 let sent = self
                     .panel_poster
-                    .direct_message(member, &panel, below.as_deref())
+                    .direct_message(link.discord, &panel, below.as_deref())
                     .await;
                 if !sent && !self.panel_poster.reply(channel, message, &panel).await {
-                    let _ = self.fetched.send(Event::DirectMessageFailed { member });
+                    let _ = self.fetched.send(Event::DirectMessageFailed(link));
                 }
             }
             Action::SaveRefusals(refusals) => {

@@ -4,17 +4,19 @@ use super::*;
 #[test]
 fn a_manager_of_another_server_cannot_open_the_panel() {
     let (mut core, now) = ready_core();
-    let access = |channel: NonZeroU64| {
+    // The click comes from a server with only OTHER_CHANNEL, or the bridge's own server.
+    let access = |here: NonZeroU64, elsewhere: &[NonZeroU64]| {
         Event::BotAccess(BotAccess {
             manage_roles: true,
             manage_nicknames: true,
             top_role: 5,
             role_positions: HashMap::new(),
-            channels: [(channel, true)].into(),
+            channels: [(here, true)].into(),
             avatar: None,
+            elsewhere: elsewhere.iter().copied().collect(),
         })
     };
-    core.handle(access(OTHER_CHANNEL), now);
+    core.handle(access(OTHER_CHANNEL, &[GUILD_CHANNEL]), now);
     assert_eq!(
         core.handle(input("open:overview", &[], &[], true, "t1"), now),
         [Action::Respond {
@@ -32,7 +34,21 @@ fn a_manager_of_another_server_cannot_open_the_panel() {
             },
         }]
     );
-    core.handle(access(GUILD_CHANNEL), now);
+    core.handle(access(GUILD_CHANNEL, &[OTHER_CHANNEL]), now);
+    open(&mut core, now);
+}
+
+#[test]
+fn a_deleted_guild_channel_keeps_the_panel_open_to_its_server() {
+    let (mut core, now) = ready_core();
+    core.handle(
+        Event::BotAccess(BotAccess {
+            channels: [(OFFICER_CHANNEL, true)].into(),
+            elsewhere: [OTHER_CHANNEL].into(),
+            ..BotAccess::default()
+        }),
+        now,
+    );
     open(&mut core, now);
 }
 

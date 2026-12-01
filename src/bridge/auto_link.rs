@@ -259,8 +259,8 @@ impl Core {
                     origin.channel, origin.message
                 )
             });
-            actions.push(Action::DirectMessage {
-                member,
+            actions.push(Action::LinkNotice {
+                link,
                 panel: Panel {
                     color: GREEN,
                     blocks: vec![Block::Text(text), Block::Buttons(vec![unlink])],
@@ -275,14 +275,12 @@ impl Core {
 }
 
 impl Core {
-    // The notice waits for the member's next message again. A link that changed since then
-    // needs no notice.
-    pub(super) fn link_notice_failed(&mut self, member: NonZeroU64) -> Vec<Action> {
-        let Some(link) = self.links.of_discord(member).cloned() else {
-            return vec![];
-        };
+    // The notice waits for the member's next message again, unless the link changed since.
+    pub(super) fn link_notice_failed(&mut self, link: Link) -> Vec<Action> {
         let notices = &mut self.auto_links.notices;
-        if notices.iter().any(|notice| notice.discord == member) {
+        if self.links.of_discord(link.discord) != Some(&link)
+            || notices.iter().any(|notice| notice.discord == link.discord)
+        {
             return vec![];
         }
         notices.push(link);

@@ -1,4 +1,5 @@
 mod accounts;
+mod auto_link_notices;
 mod auto_links;
 mod commands;
 mod connection;

@@ -336,7 +336,7 @@ impl Core {
             }
             Event::DiscordMessage(message) => self.discord_message(*message, now),
             Event::MemberFound { username, search } => self.member_found(&username, search, now),
-            Event::DirectMessageFailed { member } => self.link_notice_failed(member),
+            Event::DirectMessageFailed(link) => self.link_notice_failed(link),
         }
     }
 

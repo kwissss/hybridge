@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -39,6 +39,8 @@ pub struct BotAccess {
     pub role_positions: HashMap<NonZeroU64, i64>,
     // Whether the bot can view and post in each channel.
     pub channels: HashMap<NonZeroU64, bool>,
+    // The channels of the bot's other servers.
+    pub elsewhere: HashSet<NonZeroU64>,
     pub avatar: Option<String>,
 }
 
@@ -460,13 +462,11 @@ impl Core {
     }
 
     // The bot can be in more servers than the bridge's, and Manage Server in any of them would
-    // open the panel. The access before each input lists the channels of the server it came
-    // from, so a server without the guild channel is another one. Before the setup, any is.
+    // open the panel. A deleted guild channel is in no server, so the bridge's own server can
+    // still pick a new one. Before the setup, any server can.
     fn other_server(&self) -> bool {
         match (self.settings.guild_channel, &self.panels.access) {
-            (Some(guild), Some(access)) => {
-                !access.channels.is_empty() && !access.channels.contains_key(&guild)
-            }
+            (Some(guild), Some(access)) => access.elsewhere.contains(&guild),
             _ => false,
         }
     }

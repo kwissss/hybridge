@@ -33,10 +33,8 @@ pub enum Event {
     Fetched(Fetched),
     // Sent once at start, so the config panel knows whether Hypixel accepts the API key.
     CheckKey,
-    // Discord took neither the DM nor the reply in the channel, which only link notices use.
-    DirectMessageFailed {
-        member: NonZeroU64,
-    },
+    // Discord took neither the DM nor the reply in the channel, for the notice about this link.
+    DirectMessageFailed(Link),
     // The answer to a search for the Discord member with this username.
     MemberFound {
         username: String,
@@ -238,11 +236,11 @@ pub enum Action {
     SaveLinks(Vec<Link>),
     SaveLinkNotices(Vec<Link>),
     SaveRefusals(Vec<Refusal>),
-    // A DM in the panel layout that makes no sound, with a line under the box. Without DMs
-    // from the bot, the member gets the box as a reply to their message, which everyone in the
-    // channel sees.
-    DirectMessage {
-        member: NonZeroU64,
+    // The notice about an auto-link: a DM in the panel layout that makes no sound, with a line
+    // under the box. Without DMs from the bot, the member gets the box as a reply to their
+    // message, which everyone in the channel sees.
+    LinkNotice {
+        link: Link,
         panel: Panel,
         below: Option<String>,
         channel: NonZeroU64,

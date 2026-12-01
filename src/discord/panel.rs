@@ -178,6 +178,12 @@ fn bot_access(
             access.channels.insert(channel.into_nonzero(), can);
         }
     }
+    access.elsewhere = cache
+        .iter()
+        .channels()
+        .filter(|channel| channel.guild_id.is_some_and(|other| other != guild))
+        .map(|channel| channel.id.into_nonzero())
+        .collect();
     access
 }
 
