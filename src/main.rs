@@ -298,8 +298,8 @@ impl Effects {
                     .panel_poster
                     .direct_message(member, &panel, below.as_deref())
                     .await;
-                if !sent {
-                    self.panel_poster.reply(channel, message, &panel).await;
+                if !sent && !self.panel_poster.reply(channel, message, &panel).await {
+                    let _ = self.fetched.send(Event::DirectMessageFailed { member });
                 }
             }
             Action::SaveRefusals(refusals) => {

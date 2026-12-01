@@ -275,6 +275,20 @@ impl Core {
 }
 
 impl Core {
+    // The notice waits for the member's next message again. A link that changed since then
+    // needs no notice.
+    pub(super) fn link_notice_failed(&mut self, member: NonZeroU64) -> Vec<Action> {
+        let Some(link) = self.links.of_discord(member).cloned() else {
+            return vec![];
+        };
+        let notices = &mut self.auto_links.notices;
+        if notices.iter().any(|notice| notice.discord == member) {
+            return vec![];
+        }
+        notices.push(link);
+        vec![Action::SaveLinkNotices(notices.clone())]
+    }
+
     // A removed link stays removed until the player's profile names another Discord account.
     pub(super) fn refuse_auto_link(&mut self, link: &Link) -> Action {
         let refusals = &mut self.auto_links.refusals;

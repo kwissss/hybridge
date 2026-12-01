@@ -280,7 +280,7 @@ impl PanelPoster {
             .is_ok()
     }
 
-    pub async fn reply(&self, channel: NonZeroU64, message: NonZeroU64, panel: &Panel) {
+    pub async fn reply(&self, channel: NonZeroU64, message: NonZeroU64, panel: &Panel) -> bool {
         let result = self
             .client
             .create_message(Id::from(channel))
@@ -290,9 +290,9 @@ impl PanelPoster {
             .allowed_mentions(Some(&AllowedMentions::default()))
             .reply(Id::from(message))
             .await;
-        if let Err(err) = result {
-            warn!(error = %err, "cannot reply with a panel");
-        }
+        result
+            .inspect_err(|err| warn!(error = %err, "cannot reply with a panel"))
+            .is_ok()
     }
 
     pub async fn edit(&self, token: &str, panel: &Panel) {

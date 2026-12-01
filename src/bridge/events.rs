@@ -33,6 +33,10 @@ pub enum Event {
     Fetched(Fetched),
     // Sent once at start, so the config panel knows whether Hypixel accepts the API key.
     CheckKey,
+    // Discord took neither the DM nor the reply in the channel, which only link notices use.
+    DirectMessageFailed {
+        member: NonZeroU64,
+    },
     // The answer to a search for the Discord member with this username.
     MemberFound {
         username: String,

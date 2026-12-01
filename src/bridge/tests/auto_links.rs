@@ -607,3 +607,20 @@ fn a_muted_member_still_hears_about_the_auto_link() {
         "{actions:?}"
     );
 }
+
+#[test]
+fn a_notice_that_discord_refused_waits_for_the_next_message() {
+    let (mut core, now) = core_with_auto_link();
+    core.handle(discord("Alice", "hi"), now);
+    assert_eq!(
+        core.handle(Event::DirectMessageFailed { member: id(9) }, now),
+        [Action::SaveLinkNotices(vec![link(9, "PolarBlunk")])]
+    );
+    let again = core.handle(discord("Alice", "hi again"), now);
+    assert!(
+        again
+            .iter()
+            .any(|action| matches!(action, Action::DirectMessage { .. })),
+        "{again:?}"
+    );
+}
