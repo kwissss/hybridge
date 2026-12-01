@@ -32,24 +32,8 @@ fn profiles(uuid: &str) -> Fetch {
     Fetch::Profiles(uuid.into())
 }
 
-fn fetched(fetch: Fetch, status: u16, body: &str) -> Event {
+fn answered(fetch: Fetch, status: u16, body: &str) -> Event {
     fetched_with_limit(fetch, status, body, None)
-}
-
-fn fetched_with_limit(
-    fetch: Fetch,
-    status: u16,
-    body: &str,
-    rate_limit: Option<RateLimit>,
-) -> Event {
-    Event::Fetched(Fetched {
-        fetch,
-        result: Ok(ApiResponse {
-            status,
-            body: body.into(),
-            rate_limit,
-        }),
-    })
 }
 
 fn fetches(actions: Vec<Action>) -> Vec<Action> {
@@ -100,11 +84,11 @@ fn slash_level_resolves_the_name_then_reads_the_selected_profile() {
         [deferred("t1"), Action::Fetch(uuid("polarblunk"))]
     );
     assert_eq!(
-        core.handle(fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now),
+        core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now),
         [Action::Fetch(profiles(POLARBLUNK))]
     );
     assert_eq!(
-        core.handle(fetched(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now),
+        core.handle(answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now),
         [edited("t1", polarblunk_level())]
     );
 }
@@ -113,8 +97,8 @@ fn slash_level_resolves_the_name_then_reads_the_selected_profile() {
 fn game_level_replies_in_one_line_and_on_discord() {
     let (mut core, now) = ready_core();
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !level PolarBlunk"), now);
-    actions.extend(core.handle(fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now));
-    actions.extend(core.handle(fetched(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now));
+    actions.extend(core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now));
+    actions.extend(core.handle(answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now));
     actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
     let (sent, posted): (Vec<Action>, Vec<Action>) = actions
         .into_iter()
@@ -174,32 +158,35 @@ fn lookup_failures_get_a_clear_reply() {
     let cases = [
         (
             "captured: unknown player",
-            vec![fetched(uuid("polarblunk"), 404, MOJANG_UNKNOWN)],
+            vec![answered(uuid("polarblunk"), 404, MOJANG_UNKNOWN)],
             "No player is named polarblunk.",
         ),
         (
             "Mojang outage",
-            vec![fetched(uuid("polarblunk"), 503, "")],
+            vec![answered(uuid("polarblunk"), 503, "")],
             "The Mojang API is not available. Try again later.",
         ),
         (
             "captured: player without SkyBlock",
             vec![
-                fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK),
-                fetched(profiles(POLARBLUNK), 200, HYPIXEL_NO_PROFILES),
+                answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK),
+                answered(profiles(POLARBLUNK), 200, HYPIXEL_NO_PROFILES),
             ],
             "PolarBlunk has no SkyBlock profile.",
         ),
         (
             "Hypixel timeout",
-            vec![fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), timeout],
+            vec![
+                answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK),
+                timeout,
+            ],
             "The Hypixel API is not available. Try again later.",
         ),
         (
             "Hypixel outage",
             vec![
-                fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK),
-                fetched(profiles(POLARBLUNK), 502, "<html>Bad Gateway</html>"),
+                answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK),
+                answered(profiles(POLARBLUNK), 502, "<html>Bad Gateway</html>"),
             ],
             "The Hypixel API is not available. Try again later.",
         ),
@@ -226,8 +213,8 @@ fn a_member_who_left_a_co_op_reads_the_remaining_profile() {
             {"leveling":{"experience":28567},"profile":{}}}}]}"#;
     let (mut core, now) = ready_core();
     core.handle(level_slash("polarblunk", "t1"), now);
-    core.handle(fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
-    let actions = core.handle(fetched(profiles(POLARBLUNK), 200, body), now);
+    core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
+    let actions = core.handle(answered(profiles(POLARBLUNK), 200, body), now);
     let [Action::EditResponse { embed, .. }] = actions.as_slice() else {
         panic!("expected exactly one EditResponse action");
     };
@@ -245,9 +232,12 @@ fn a_member_who_left_a_co_op_reads_the_remaining_profile() {
 fn an_invalid_api_key_alerts_admins() {
     let (mut core, now) = ready_core();
     core.handle(level_slash("polarblunk", "t1"), now);
-    core.handle(fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
+    core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
     assert_eq!(
-        core.handle(fetched(profiles(POLARBLUNK), 403, HYPIXEL_INVALID_KEY), now),
+        core.handle(
+            answered(profiles(POLARBLUNK), 403, HYPIXEL_INVALID_KEY),
+            now
+        ),
         [
             alert(
                 "The Hypixel API refuses the API key, so lookups fail. Hypixel says: Invalid API key",
@@ -277,8 +267,8 @@ fn invalid_names_get_no_fetch() {
 fn responses_are_cached_until_they_expire() {
     let (mut core, now) = ready_core();
     core.handle(level_slash("polarblunk", "t1"), now);
-    core.handle(fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
-    core.handle(fetched(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now);
+    core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
+    core.handle(answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now);
     let later = now + Duration::from_secs(3599);
     assert_eq!(
         core.handle(level_slash("PolarBlunk", "t2"), later),
@@ -291,7 +281,7 @@ fn responses_are_cached_until_they_expire() {
         [deferred("t3"), Action::Fetch(profiles(POLARBLUNK))]
     );
     core.handle(
-        fetched(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK),
+        answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK),
         expired,
     );
     let fourteen_days = Duration::from_secs(14 * 24 * 3600);
@@ -314,9 +304,9 @@ fn lookups_of_one_player_share_one_fetch() {
         core.handle(level_slash("PolarBlunk", "t2"), now),
         [deferred("t2")]
     );
-    core.handle(fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
+    core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
     assert_eq!(
-        core.handle(fetched(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now),
+        core.handle(answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now),
         [
             edited("t1", polarblunk_level()),
             edited("t2", polarblunk_level()),
@@ -329,7 +319,7 @@ fn hypixel_fetches_wait_while_the_rate_limit_is_used_up() {
     let (mut core, now) = ready_core();
     let at = |s| now + Duration::from_secs(s);
     core.handle(level_slash("polarblunk", "t1"), now);
-    core.handle(fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
+    core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
     let used_up = RateLimit {
         remaining: 0,
         reset: Duration::from_secs(30),
@@ -346,7 +336,7 @@ fn hypixel_fetches_wait_while_the_rate_limit_is_used_up() {
     let steve = "0123456789abcdef0123456789abcdef";
     let mojang_steve = format!(r#"{{"id":"{steve}","name":"Steve"}}"#);
     assert_eq!(
-        core.handle(fetched(uuid("steve"), 200, &mojang_steve), at(1)),
+        core.handle(answered(uuid("steve"), 200, &mojang_steve), at(1)),
         []
     );
     assert_eq!(fetches(core.handle(Event::Tick, at(29))), []);
@@ -360,7 +350,7 @@ fn hypixel_fetches_wait_while_the_rate_limit_is_used_up() {
 fn a_throttled_fetch_is_sent_again_after_the_reset() {
     let (mut core, now) = ready_core();
     core.handle(level_slash("polarblunk", "t1"), now);
-    core.handle(fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
+    core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
     let throttled = RateLimit {
         remaining: 0,
         reset: Duration::from_secs(20),
@@ -384,7 +374,7 @@ fn a_throttled_fetch_is_sent_again_after_the_reset() {
     );
     assert_eq!(
         core.handle(
-            fetched(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK),
+            answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK),
             reset
         ),
         [edited("t1", polarblunk_level())]
@@ -399,8 +389,8 @@ fn a_throttle_without_a_reset_time_pauses_for_a_minute() {
     let mojang_steve = format!(r#"{{"id":"{steve}","name":"Steve"}}"#);
     core.handle(level_slash("polarblunk", "t1"), now);
     core.handle(level_slash("steve", "t2"), now);
-    core.handle(fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
-    core.handle(fetched(uuid("steve"), 200, &mojang_steve), now);
+    core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
+    core.handle(answered(uuid("steve"), 200, &mojang_steve), now);
     let used_up = RateLimit {
         remaining: 0,
         reset: Duration::from_secs(10),
@@ -411,7 +401,7 @@ fn a_throttle_without_a_reset_time_pauses_for_a_minute() {
     );
     // That pause is over, and no tick ended it before Steve's throttle came back.
     assert_eq!(
-        fetches(core.handle(fetched(profiles(steve), 429, "{}"), at(10))),
+        fetches(core.handle(answered(profiles(steve), 429, "{}"), at(10))),
         []
     );
     assert_eq!(fetches(core.handle(Event::Tick, at(69))), []);
@@ -427,7 +417,7 @@ fn fetches_in_flight_count_against_the_rate_limit() {
     let steve = "0123456789abcdef0123456789abcdef";
     let mojang_steve = format!(r#"{{"id":"{steve}","name":"Steve"}}"#);
     core.handle(level_slash("polarblunk", "t1"), now);
-    core.handle(fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
+    core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
     let one_left = RateLimit {
         remaining: 1,
         reset: Duration::from_secs(200),
@@ -443,14 +433,14 @@ fn fetches_in_flight_count_against_the_rate_limit() {
     );
     core.handle(level_slash("steve", "t2"), now);
     assert_eq!(
-        fetches(core.handle(fetched(uuid("steve"), 200, &mojang_steve), now)),
+        fetches(core.handle(answered(uuid("steve"), 200, &mojang_steve), now)),
         [Action::Fetch(profiles(steve))]
     );
     // The one request left is on its way, so Alex's fetch waits for its answer.
     let mojang_alex = r#"{"id":"fedcba9876543210fedcba9876543210","name":"Alex"}"#;
     core.handle(level_slash("alex", "t3"), now);
     assert_eq!(
-        fetches(core.handle(fetched(uuid("alex"), 200, mojang_alex), now)),
+        fetches(core.handle(answered(uuid("alex"), 200, mojang_alex), now)),
         []
     );
     let two_left = RateLimit {
@@ -470,8 +460,8 @@ fn fetches_in_flight_count_against_the_rate_limit() {
 fn slash_level_in_a_bridge_channel_also_answers_in_game() {
     let (mut core, now) = ready_core();
     let mut actions = core.handle(slash_in(GUILD_CHANNEL, "level", Some("PolarBlunk")), now);
-    actions.extend(core.handle(fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now));
-    actions.extend(core.handle(fetched(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now));
+    actions.extend(core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now));
+    actions.extend(core.handle(answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now));
     assert_eq!(
         sends_over_time(&mut core, actions, now),
         [
@@ -485,7 +475,10 @@ fn slash_level_in_a_bridge_channel_also_answers_in_game() {
         slash_in(GUILD_CHANNEL, "level", Some("NoSuchPlayer123")),
         later,
     );
-    actions.extend(core.handle(fetched(uuid("nosuchplayer123"), 404, MOJANG_UNKNOWN), later));
+    actions.extend(core.handle(
+        answered(uuid("nosuchplayer123"), 404, MOJANG_UNKNOWN),
+        later,
+    ));
     assert_eq!(
         sends_over_time(&mut core, actions, later),
         [
@@ -503,8 +496,8 @@ fn game_level_shows_the_progress_as_hundredths() {
             {"leveling":{"experience":53905},"profile":{}}}}]}"#;
     let (mut core, now) = ready_core();
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !level PolarBlunk"), now);
-    actions.extend(core.handle(fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now));
-    actions.extend(core.handle(fetched(profiles(POLARBLUNK), 200, body), now));
+    actions.extend(core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now));
+    actions.extend(core.handle(answered(profiles(POLARBLUNK), 200, body), now));
     assert_eq!(
         sends_over_time(&mut core, actions, now),
         [gc(
@@ -521,7 +514,7 @@ fn lookup_replies_censor_filtered_words() {
     });
     core.handle(Event::Connected(Side::Discord), now);
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !level Badword"), now);
-    actions.extend(core.handle(fetched(uuid("badword"), 404, MOJANG_UNKNOWN), now));
+    actions.extend(core.handle(answered(uuid("badword"), 404, MOJANG_UNKNOWN), now));
     assert_eq!(
         sends_over_time(&mut core, actions, now),
         [gc("No player is named [censored].")]
@@ -529,7 +522,7 @@ fn lookup_replies_censor_filtered_words() {
 
     let later = now + Duration::from_secs(20);
     let mut actions = core.handle(slash_in(GUILD_CHANNEL, "level", Some("Badword")), later);
-    actions.extend(core.handle(fetched(uuid("badword"), 404, MOJANG_UNKNOWN), later));
+    actions.extend(core.handle(answered(uuid("badword"), 404, MOJANG_UNKNOWN), later));
     assert_eq!(
         sends_over_time(&mut core, actions, later),
         [
@@ -544,7 +537,7 @@ fn unusable_responses_are_not_cached() {
     let (mut core, now) = ready_core();
     core.handle(level_slash("polarblunk", "t1"), now);
     assert_eq!(
-        core.handle(fetched(uuid("polarblunk"), 200, "not json"), now),
+        core.handle(answered(uuid("polarblunk"), 200, "not json"), now),
         [edited(
             "t1",
             failed("The Mojang API is not available. Try again later.")
@@ -554,10 +547,10 @@ fn unusable_responses_are_not_cached() {
         fetches(core.handle(level_slash("polarblunk", "t2"), now)),
         [Action::Fetch(uuid("polarblunk"))]
     );
-    core.handle(fetched(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
+    core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
     assert_eq!(
         core.handle(
-            fetched(profiles(POLARBLUNK), 200, r#"{"success":false}"#),
+            answered(profiles(POLARBLUNK), 200, r#"{"success":false}"#),
             now
         ),
         [edited(

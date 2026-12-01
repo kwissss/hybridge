@@ -196,17 +196,6 @@ fn profile_link(username: &str) -> Event {
     event
 }
 
-fn fetched(fetch: Fetch, body: &str) -> Event {
-    Event::Fetched(Fetched {
-        fetch,
-        result: Ok(ApiResponse {
-            status: 200,
-            body: body.into(),
-            rate_limit: None,
-        }),
-    })
-}
-
 #[test]
 fn the_hypixel_profile_links_when_it_names_the_member() {
     let (mut core, now) = ready_core();

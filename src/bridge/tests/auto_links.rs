@@ -45,17 +45,6 @@ pub(super) fn auto_settings() -> Settings {
     }
 }
 
-pub(super) fn fetched(fetch: Fetch, body: &str) -> Event {
-    Event::Fetched(Fetched {
-        fetch,
-        result: Ok(ApiResponse {
-            status: 200,
-            body: body.into(),
-            rate_limit: None,
-        }),
-    })
-}
-
 pub(super) fn named(discord: Option<&str>) -> String {
     match discord {
         Some(name) => format!(

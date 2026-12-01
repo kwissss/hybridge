@@ -382,3 +382,24 @@ fn sends_over_time(core: &mut Core, actions: Vec<Action>, now: Instant) -> Vec<A
     }
     sent
 }
+
+// A Mojang or Hypixel answer that the API gave with status 200.
+fn fetched(fetch: Fetch, body: &str) -> Event {
+    fetched_with_limit(fetch, 200, body, None)
+}
+
+fn fetched_with_limit(
+    fetch: Fetch,
+    status: u16,
+    body: &str,
+    rate_limit: Option<RateLimit>,
+) -> Event {
+    Event::Fetched(Fetched {
+        fetch,
+        result: Ok(ApiResponse {
+            status,
+            body: body.into(),
+            rate_limit,
+        }),
+    })
+}

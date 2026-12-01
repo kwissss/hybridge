@@ -1,5 +1,5 @@
 use super::auto_links::{
-    HYPIXEL_PLAYER, MOJANG_STEVE, STEVE, core_with_auto_link, fetched, found, link, press,
+    HYPIXEL_PLAYER, MOJANG_STEVE, STEVE, core_with_auto_link, found, link, press,
 };
 use super::*;
 
