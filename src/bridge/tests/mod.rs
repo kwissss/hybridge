@@ -15,6 +15,7 @@ mod moderation;
 mod mute_sync;
 mod online;
 mod panel;
+mod panel_access;
 mod queries;
 mod roles;
 mod to_discord;
