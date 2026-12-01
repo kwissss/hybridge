@@ -24,6 +24,8 @@ impl Core {
                     let notice = Self::muted_notice(&name, &message.author.display_name, left);
                     let mut actions = vec![origin.react(REJECTED)];
                     actions.push(origin.reply(notice, Vec::new()));
+                    // The mute can belong to an auto-link that the member has not heard about.
+                    actions.extend(self.link_notice(message.user, message.server, origin));
                     return actions;
                 }
                 let rendered = in_game::render(

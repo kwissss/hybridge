@@ -4,6 +4,7 @@ use tracing::warn;
 use twilight_http::Client;
 
 use super::role_sync::{CallError, ServerCache};
+use crate::bridge::MemberSearch;
 
 // Discord's search matches the start of usernames and nicknames, so a short name can match
 // many members before the exact one.
@@ -23,14 +24,9 @@ impl MemberFinder {
         }
     }
 
-    pub async fn find(&self, channel: Option<NonZeroU64>, username: &str) -> Option<NonZeroU64> {
-        let server = self
-            .servers
-            .of(&self.client, channel)
-            .await
-            .inspect_err(|err| warn!(error = %err, "cannot find the Discord server for auto-links"))
-            .ok()?;
+    pub async fn find(&self, channel: Option<NonZeroU64>, username: &str) -> MemberSearch {
         let members = async {
+            let server = self.servers.of(&self.client, channel).await?;
             self.client
                 .search_guild_members(server, username)
                 .limit(SEARCH_LIMIT)
@@ -39,12 +35,19 @@ impl MemberFinder {
                 .await
                 .map_err(CallError::from)
         }
-        .await
-        .inspect_err(|err| warn!(error = %err, "cannot search the Discord members"))
-        .ok()?;
+        .await;
+        let members = match members {
+            Ok(members) => members,
+            Err(err) => {
+                warn!(error = %err, "cannot search the Discord members");
+                return MemberSearch::Failed;
+            }
+        };
         members
             .into_iter()
             .find(|member| !member.user.bot && member.user.name.eq_ignore_ascii_case(username))
-            .map(|member| member.user.id.into_nonzero())
+            .map_or(MemberSearch::NoMember, |member| {
+                MemberSearch::Member(member.user.id.into_nonzero())
+            })
     }
 }

@@ -48,8 +48,8 @@ use embeds::{
 };
 pub use events::{
     AccountState, Action, Attachment, Button, ButtonPress, ChatText, DiscordMessage, DiscordUser,
-    Event, Interaction, LinkEncoder, MentionNames, ModalSubmit, PanelResponse, PostedEmbed, Reply,
-    Response, Side, SlashCommand,
+    Event, Interaction, LinkEncoder, MemberSearch, MentionNames, ModalSubmit, PanelResponse,
+    PostedEmbed, Reply, Response, Side, SlashCommand,
 };
 use lookups::Lookups;
 pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit};
@@ -335,7 +335,7 @@ impl Core {
                 actions
             }
             Event::DiscordMessage(message) => self.discord_message(*message, now),
-            Event::MemberFound { username, member } => self.member_found(&username, member, now),
+            Event::MemberFound { username, search } => self.member_found(&username, search, now),
         }
     }
 

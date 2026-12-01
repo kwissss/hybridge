@@ -308,8 +308,8 @@ impl Effects {
             Action::FindMember { channel, username } => {
                 let (finder, events) = (self.member_finder.clone(), self.fetched.clone());
                 tokio::spawn(async move {
-                    let member = finder.find(channel, &username).await;
-                    let _ = events.send(Event::MemberFound { username, member });
+                    let search = finder.find(channel, &username).await;
+                    let _ = events.send(Event::MemberFound { username, search });
                 });
             }
             Action::SaveMutes(mutes) => {

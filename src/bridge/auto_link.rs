@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use super::commands::result_embed;
 use super::embeds::GREEN;
 use super::lookups::{KeyState, LinkCheck};
-use super::{Action, Block, Core, Link, MessageRef, Panel, PanelButton, Style};
+use super::{Action, Block, Core, Link, MemberSearch, MessageRef, Panel, PanelButton, Style};
 
 // Members set their Discord name on the profile at any time, so a profile without a match
 // gets another look after this long.
@@ -164,7 +164,7 @@ impl Core {
     pub(super) fn member_found(
         &mut self,
         username: &str,
-        member: Option<NonZeroU64>,
+        search: MemberSearch,
         now: Instant,
     ) -> Vec<Action> {
         let Some((player, Some(searched))) = &self.auto_links.current else {
@@ -174,6 +174,15 @@ impl Core {
             return vec![];
         }
         let (player, searched) = (player.clone(), searched.clone());
+        // The next member list checks the player again, with the refusal as it was.
+        let member = match search {
+            MemberSearch::Failed => {
+                self.auto_links.checked.remove(&player.to_ascii_lowercase());
+                return self.auto_link_next(now);
+            }
+            MemberSearch::Member(member) => Some(member),
+            MemberSearch::NoMember => None,
+        };
         let mut actions = Vec::new();
         // The first check after an unlink learns which name the refusal is about.
         if let Some(refusal) = self.auto_links.refusal(&player) {

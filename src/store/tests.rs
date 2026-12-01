@@ -155,6 +155,19 @@ fn a_setting_change_keeps_the_value_and_a_history_row() {
 }
 
 #[test]
+fn a_refreshed_token_replaces_only_the_token_it_came_from() {
+    let folder = Folder::new("token-refresh");
+    let store = Store::open(&folder.database()).unwrap();
+    store.save_microsoft_token("old");
+    store.replace_microsoft_token("old", "refreshed");
+    assert_eq!(store.microsoft_token().as_deref(), Some("refreshed"));
+    // A /logout between the read and the refresh cleared the token.
+    store.clear_microsoft_token();
+    store.replace_microsoft_token("refreshed", "late");
+    assert_eq!(store.microsoft_token(), None);
+}
+
+#[test]
 fn a_database_from_a_newer_version_stops_the_start() {
     let folder = Folder::new("newer");
     drop(Store::open(&folder.database()).unwrap());

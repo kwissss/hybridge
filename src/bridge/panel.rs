@@ -14,6 +14,8 @@ use crate::config::Source;
 const IDLE: Duration = Duration::from_secs(600);
 const HISTORY: usize = 5;
 const NOT_ALLOWED: &str = "Only admins can change settings.";
+const OTHER_SERVER: &str =
+    "This bridge belongs to another Discord server, so its settings cannot change here.";
 
 // A /config command, or a click or form in a settings panel.
 #[derive(Debug, PartialEq)]
@@ -193,6 +195,9 @@ fn private(interaction: Interaction, text: &str) -> Vec<Action> {
 
 impl Core {
     pub(super) fn panel_input(&mut self, input: PanelInput, now: Instant) -> Vec<Action> {
+        if self.other_server() {
+            return private(input.interaction, OTHER_SERVER);
+        }
         let allowed = input.manager || self.level_of(&input.roles) == Level::Admin;
         if let Some(area) = input.control.strip_prefix("open:") {
             if !allowed {
@@ -239,7 +244,6 @@ impl Core {
                 response: PanelResponse::Update(super::panel_view::closed(&[])),
             }];
         };
-        open.used = now;
         let mut actions = Vec::new();
         match &control {
             Control::Area(area) => {
@@ -281,8 +285,10 @@ impl Core {
         // Only a token whose answer updated the panel can edit it later. A form's modal and a
         // private reply cannot.
         let area = match self.panels.open.get_mut(&id) {
+            // The idle time counts from the token that closes the panel.
             Some(open) => {
                 open.token = input.interaction.token.clone();
+                open.used = now;
                 open.area
             }
             None => Area::Overview,
@@ -451,6 +457,18 @@ impl Core {
                 panel: self.panel_view(id, open.area),
             })
             .collect()
+    }
+
+    // The bot can be in more servers than the bridge's, and Manage Server in any of them would
+    // open the panel. The access before each input lists the channels of the server it came
+    // from, so a server without the guild channel is another one. Before the setup, any is.
+    fn other_server(&self) -> bool {
+        match (self.settings.guild_channel, &self.panels.access) {
+            (Some(guild), Some(access)) => {
+                !access.channels.is_empty() && !access.channels.contains_key(&guild)
+            }
+            _ => false,
+        }
     }
 
     pub(super) fn bot_access(&mut self, access: BotAccess) -> Vec<Action> {

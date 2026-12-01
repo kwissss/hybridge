@@ -70,7 +70,9 @@ fn named(discord: Option<&str>) -> String {
 fn found(username: &str, member: Option<u64>) -> Event {
     Event::MemberFound {
         username: username.into(),
-        member: member.map(id),
+        search: member.map_or(MemberSearch::NoMember, |member| {
+            MemberSearch::Member(id(member))
+        }),
     }
 }
 
@@ -555,5 +557,53 @@ fn the_bridge_account_is_never_auto_linked() {
     assert_eq!(
         members(&mut core, now),
         [Action::Fetch(Fetch::Uuid("steve".into()))]
+    );
+}
+
+#[test]
+fn a_failed_search_keeps_the_refusal() {
+    let (mut core, now) = core_with_members(Settings {
+        links: vec![link(5, "Steve")],
+        ..auto_settings()
+    });
+    core.handle(
+        fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
+        now,
+    );
+    core.handle(
+        fetched(Fetch::Player(POLARBLUNK.into()), HYPIXEL_PLAYER),
+        now,
+    );
+    core.handle(found("kwis.", Some(9)), now);
+    core.handle(press("unlink:9", 9), now);
+    assert_eq!(
+        check_on_day(&mut core, now, 1, Some("kwis.")),
+        [find("kwis.")]
+    );
+    let failed = Event::MemberFound {
+        username: "kwis.".into(),
+        search: MemberSearch::Failed,
+    };
+    assert_eq!(core.handle(failed, now), []);
+    // The next check still knows the refusal, so the same member is not linked again.
+    assert_eq!(
+        check_on_day(&mut core, now, 2, Some("kwis.")),
+        [find("kwis.")]
+    );
+    let actions = core.handle(found("kwis.", Some(9)), now);
+    assert!(!saves_links(&actions), "{actions:?}");
+}
+
+#[test]
+fn a_muted_member_still_hears_about_the_auto_link() {
+    let (mut core, now) = core_with_auto_link();
+    core.handle(line("[MVP++] Boss has muted [MVP+] PolarBlunk for 1h"), now);
+    let actions = core.handle(discord("Alice", "hi"), now);
+    assert!(actions.contains(&rejected(MESSAGE_ID)), "{actions:?}");
+    assert!(
+        actions
+            .iter()
+            .any(|action| matches!(action, Action::DirectMessage { .. })),
+        "{actions:?}"
     );
 }

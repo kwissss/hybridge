@@ -398,7 +398,7 @@ fn the_overview_warns_about_missing_bot_permissions() {
             manage_nicknames: false,
             top_role: 5,
             role_positions: [(NonZeroU64::new(31).unwrap(), 9)].into(),
-            channels: [(OFFICER_CHANNEL, false)].into(),
+            channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, false)].into(),
             avatar: None,
         }),
         now,
@@ -552,5 +552,58 @@ fn opening_the_panel_checks_an_unchecked_key_once() {
     assert!(
         !again.contains(&Action::Fetch(Fetch::KeyCheck)),
         "{again:?}"
+    );
+}
+
+#[test]
+fn a_manager_of_another_server_cannot_open_the_panel() {
+    let (mut core, now) = ready_core();
+    let access = |channel: NonZeroU64| {
+        Event::BotAccess(BotAccess {
+            manage_roles: true,
+            manage_nicknames: true,
+            top_role: 5,
+            role_positions: HashMap::new(),
+            channels: [(channel, true)].into(),
+            avatar: None,
+        })
+    };
+    core.handle(access(OTHER_CHANNEL), now);
+    assert_eq!(
+        core.handle(input("open:overview", &[], &[], true, "t1"), now),
+        [Action::Respond {
+            interaction: Interaction {
+                id: NonZeroU64::new(PANEL).unwrap(),
+                token: "t1".into(),
+            },
+            response: Response::Embed {
+                embed: answer(
+                    "Settings",
+                    "This bridge belongs to another Discord server, so its settings cannot change here.",
+                    RED,
+                ),
+                ephemeral: true,
+            },
+        }]
+    );
+    core.handle(access(GUILD_CHANNEL), now);
+    open(&mut core, now);
+}
+
+#[test]
+fn a_form_does_not_keep_the_panel_open_past_its_token() {
+    let (mut core, now) = ready_core();
+    open(&mut core, now);
+    // A form opened later and then dismissed sends nothing more.
+    core.handle(
+        click("form:commands.prefix", &[], "b1"),
+        now + Duration::from_secs(540),
+    );
+    let closed = core.handle(Event::Tick, now + Duration::from_secs(600));
+    assert!(
+        closed
+            .iter()
+            .any(|action| matches!(action, Action::EditPanel { token, .. } if token == "t1")),
+        "{closed:?}"
     );
 }

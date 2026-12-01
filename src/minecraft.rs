@@ -134,11 +134,14 @@ async fn refresh_token_cache(events: mpsc::UnboundedSender<Event>, store: Store)
     let client = reqwest::Client::new();
     loop {
         tokio::time::sleep(TOKEN_REFRESH_INTERVAL).await;
-        let Some(cached) = read_token_cache(&store).filter(ExpiringValue::is_expired) else {
+        let Some(stored) = store.microsoft_token() else {
+            continue;
+        };
+        let Some(cached) = parse_token_cache(&stored).filter(ExpiringValue::is_expired) else {
             continue;
         };
         match auth::refresh_ms_auth_token(&client, &cached.data.refresh_token, None, None).await {
-            Ok(fresh) => write_token_cache(&store, &fresh),
+            Ok(fresh) => store.replace_microsoft_token(&stored, &token_json(&fresh)),
             Err(err) => {
                 warn!(error = %err, "cannot refresh the cached Microsoft token");
                 let _ = events.send(Event::Problem(format!(
@@ -329,12 +332,19 @@ async fn microsoft_token(
 }
 
 fn read_token_cache(store: &Store) -> Option<ExpiringValue<AccessTokenResponse>> {
-    serde_json::from_str(&store.microsoft_token()?)
+    parse_token_cache(&store.microsoft_token()?)
+}
+
+fn parse_token_cache(stored: &str) -> Option<ExpiringValue<AccessTokenResponse>> {
+    serde_json::from_str(stored)
         .inspect_err(|err| warn!(error = %err, "ignoring an unreadable Microsoft token"))
         .ok()
 }
 
 fn write_token_cache(store: &Store, token: &ExpiringValue<AccessTokenResponse>) {
-    store
-        .save_microsoft_token(&serde_json::to_string(token).expect("the token serializes to JSON"));
+    store.save_microsoft_token(&token_json(token));
+}
+
+fn token_json(token: &ExpiringValue<AccessTokenResponse>) -> String {
+    serde_json::to_string(token).expect("the token serializes to JSON")
 }

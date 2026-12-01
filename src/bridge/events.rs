@@ -33,11 +33,19 @@ pub enum Event {
     Fetched(Fetched),
     // Sent once at start, so the config panel knows whether Hypixel accepts the API key.
     CheckKey,
-    // The Discord member with this username, if the server has one.
+    // The answer to a search for the Discord member with this username.
     MemberFound {
         username: String,
-        member: Option<NonZeroU64>,
+        search: MemberSearch,
     },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum MemberSearch {
+    Member(NonZeroU64),
+    NoMember,
+    // Discord did not answer, so the search says nothing about the member.
+    Failed,
 }
 
 #[derive(Debug, Clone, PartialEq)]
