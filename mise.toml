@@ -50,7 +50,7 @@ description = "Build the image and install the chart as a Deployment and as a St
 run = ["docker build -t hybridge:test .", "scripts/kind-test.sh"]
 
 [tasks."live:start"]
-description = "Build the image and run the bridge against real Hypixel and Discord with .env, then wait until it is ready"
+description = "Build the image and run the bridge against real Hypixel and Discord with .env, then wait until it is ready (optional: an image, or --patch <diff> for a throwaway change)"
 run = "scripts/live.sh start"
 
 [tasks."live:stop"]
@@ -65,6 +65,10 @@ run = "scripts/live.sh log"
 description = "Show the Prometheus metrics of the live bridge"
 run = "scripts/live.sh metrics"
 
+[tasks."live:db"]
+description = "Run SQL against the live bridge's database, for example to read or reset links; stop the bridge before a write"
+run = "scripts/live.sh db"
+
 [tasks."live:discord"]
-description = "Show the latest messages of a Discord channel as the bot sees them (guild, officer, log, or an ID; optional count)"
+description = "Show the latest messages of a Discord channel as the bot sees them (guild, officer, log, dm:<user-id>, or an ID; optional count)"
 run = "scripts/discord-tail.sh"
