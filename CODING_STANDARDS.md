@@ -19,6 +19,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | The image starts as another user with a read-only root filesystem | `mise run image-test`, CI |
 | A code file stays under the limit in `.file-size.json` | `mise run file-size`, the `hk` pre-commit hook, CI |
 | The core does no I/O and reads no clock | judgment |
+| An adapter result keeps a failed call apart from an empty answer | judgment |
 | Code uses the terms of `GLOSSARY.md` | judgment |
 | A comment states a constraint, not what the code does | judgment |
 | Tests drive only `Core::handle` and `config::resolve` | judgment |
