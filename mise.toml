@@ -2,7 +2,7 @@
 actionlint = "1.7.12"
 cargo-deny = "0.20.2"
 cargo-nextest = "0.9.152"
-cosign = "3.1.4"
+cosign = "3.1.6"
 helm = "4.3.0"
 helm-docs = "1.14.2"
 hk = "2.12.0"
