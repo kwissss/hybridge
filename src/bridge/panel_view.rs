@@ -3,7 +3,8 @@ use std::time::UNIX_EPOCH;
 
 use super::Core;
 use super::lookups::KeyState;
-use super::panel::{Area, Change, Control};
+use super::panel::Change;
+use super::panel_pages::{Area, Control};
 use super::setting::{Key, describe};
 
 const BLURPLE: u32 = 0x5865F2;

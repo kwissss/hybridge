@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 
 use super::Core;
-use super::panel::{Area, Control};
+use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Select, Style, button};
 use super::setting::Key;
 

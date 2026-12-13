@@ -15,6 +15,7 @@ mod lookups;
 mod mute_sync;
 mod panel;
 mod panel_areas;
+mod panel_pages;
 mod panel_view;
 mod roles;
 mod send_queue;
