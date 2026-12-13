@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::chat_line::Notification;
+use super::chat_line::{self, Notification};
 use super::commands::result_embed;
 use super::embeds::{GREEN, RED, YELLOW, alert, escaped, unix};
 use super::panel_pages::Area;
@@ -62,15 +62,6 @@ fn offer_buttons() -> Vec<Button> {
     ]
 }
 
-// Hypixel's guild info has a line such as "Members: 124/125".
-fn free_slots(lines: &[&str]) -> Option<usize> {
-    lines.iter().find_map(|line| {
-        let (members, most) = line.strip_prefix("Members: ")?.split_once('/')?;
-        let most: usize = most.trim().parse().ok()?;
-        Some(most.saturating_sub(members.trim().parse().ok()?))
-    })
-}
-
 impl Core {
     pub(super) fn start_offers(&mut self, now: Instant) {
         for offer in std::mem::take(&mut self.waitlist.pending) {
@@ -126,7 +117,7 @@ impl Core {
     // Each offer holds a slot, so only the slots beyond them go to the queue.
     pub(super) fn slots_read(&mut self, lines: &[&str], now: Instant) -> Vec<Action> {
         self.waitlist.checking = false;
-        let Some(free) = free_slots(lines) else {
+        let Some(free) = chat_line::free_slots(lines) else {
             return vec![];
         };
         let mut open = free.saturating_sub(self.waitlist.offers.len());

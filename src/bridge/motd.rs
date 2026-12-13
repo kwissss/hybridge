@@ -2,6 +2,7 @@ use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
 
 use super::awaiting::{NO_ANSWER, Waiter};
+use super::chat_line::{self, MotdReply};
 use super::commands::{replies, result_embed};
 use super::embeds::{GREEN, RED, YELLOW};
 use super::panel::PanelInput;
@@ -13,8 +14,6 @@ use super::{Action, Core, FormField, PanelResponse, in_game};
 const MAX_LINES: usize = 9;
 // A longer line makes "g motd set 9 <line>" cross the limit of a command.
 const MAX_LINE: usize = in_game::LINE_LIMIT - "g motd set 9 ".len();
-const TITLE: &str = "Guild: Message Of The Day (Preview)";
-const NO_MOTD: &str = "You do not have a MOTD!";
 
 #[derive(Default)]
 pub(super) struct Motd {
@@ -58,20 +57,15 @@ impl Step {
 
     // A MOTD line can hold a colon, so the reply is read without the colon rule for chat.
     fn reply(&self, line: &str) -> Option<(String, bool)> {
-        let parts = line
-            .lines()
-            .map(|part| part.trim().trim_end_matches('-'))
-            .filter(|part| !part.is_empty());
-        for part in parts {
-            let done = match self {
-                Step::Clear => part == "Cleared Guild MOTD",
-                Step::Set(..) | Step::Add(..) => part.starts_with("Set line #"),
-            };
-            if done || (!part.contains(':') && replies::rejects(part)) {
-                return Some((part.to_string(), done));
-            }
-        }
-        None
+        let wanted = match self {
+            Step::Clear => MotdReply::Cleared,
+            Step::Set(..) | Step::Add(..) => MotdReply::LineSet,
+        };
+        chat_line::motd_replies(line).find_map(|(part, reply)| {
+            let done = reply == Some(wanted);
+            (done || (!part.contains(':') && replies::rejects(part)))
+                .then(|| (part.to_string(), done))
+        })
     }
 
     fn apply(&self, lines: &mut Vec<String>) {
@@ -107,24 +101,6 @@ fn plan(old: &[String], new: &[String]) -> VecDeque<Step> {
             }
         })
         .collect()
-}
-
-// Hypixel lists the MOTD as "| 1. text" under a framed title.
-fn listed(output: &[&str]) -> Result<Vec<String>, String> {
-    match output {
-        [only] if *only == NO_MOTD => Ok(Vec::new()),
-        [title, lines @ ..] if *title == TITLE => Ok(lines
-            .iter()
-            .filter_map(|line| {
-                let (number, text) = line.strip_prefix("| ")?.split_once(". ")?;
-                number
-                    .bytes()
-                    .all(|byte| byte.is_ascii_digit())
-                    .then(|| text.to_string())
-            })
-            .collect()),
-        _ => Err(output.join(" ")),
-    }
 }
 
 fn numbered(lines: &[String]) -> String {
@@ -287,7 +263,7 @@ impl Core {
     pub(super) fn motd_listed(&mut self, output: Result<&[&str], &str>) -> Vec<Action> {
         self.motd.reading = false;
         let lines = match output {
-            Ok(output) => listed(output),
+            Ok(output) => chat_line::motd_lines(output),
             Err(reply) => Err(reply.to_string()),
         };
         self.motd.lines = Some(lines.clone());

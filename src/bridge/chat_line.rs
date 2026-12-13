@@ -161,6 +161,61 @@ pub fn online_members(text: &str, colors: &[(usize, u32)]) -> Vec<String> {
     online
 }
 
+const MOTD_TITLE: &str = "Guild: Message Of The Day (Preview)";
+
+// Hypixel lists the MOTD as "| 1. text" under a framed title. Any other output is the reply
+// that listed no MOTD.
+pub fn motd_lines(output: &[&str]) -> Result<Vec<String>, String> {
+    match output {
+        ["You do not have a MOTD!"] => Ok(Vec::new()),
+        [title, lines @ ..] if *title == MOTD_TITLE => Ok(lines
+            .iter()
+            .filter_map(|line| {
+                let (number, text) = line.strip_prefix("| ")?.split_once(". ")?;
+                number
+                    .bytes()
+                    .all(|byte| byte.is_ascii_digit())
+                    .then(|| text.to_string())
+            })
+            .collect()),
+        _ => Err(output.join(" ")),
+    }
+}
+
+// Hypixel's confirmations of a change of the MOTD.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum MotdReply {
+    Cleared,
+    LineSet,
+}
+
+// The parts of a reply to a MOTD change, without Hypixel's dashed frame, each with the change
+// that it confirms.
+pub fn motd_replies(line: &str) -> impl Iterator<Item = (&str, Option<MotdReply>)> {
+    line.lines()
+        .map(|part| part.trim().trim_end_matches('-'))
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let reply = if part == "Cleared Guild MOTD" {
+                Some(MotdReply::Cleared)
+            } else if part.starts_with("Set line #") {
+                Some(MotdReply::LineSet)
+            } else {
+                None
+            };
+            (part, reply)
+        })
+}
+
+// Hypixel's guild info has a line such as "Members: 124/125".
+pub fn free_slots(lines: &[&str]) -> Option<usize> {
+    lines.iter().find_map(|line| {
+        let (members, most) = line.strip_prefix("Members: ")?.split_once('/')?;
+        let most: usize = most.trim().parse().ok()?;
+        Some(most.saturating_sub(members.trim().parse().ok()?))
+    })
+}
+
 enum Subject {
     First,
     AfterMarker,
