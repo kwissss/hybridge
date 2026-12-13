@@ -103,6 +103,7 @@ async fn main() -> ExitCode {
         mutes: store.mutes(SystemTime::now()),
         wall_start: SystemTime::now(),
         history: store.history(5),
+        last_seen: store.last_seen(),
         ..Settings::default()
     };
     for (key, value, source) in &config.settings {
@@ -314,6 +315,12 @@ impl Effects {
             }
             Action::SaveMutes(mutes) => {
                 let _ = self.store_jobs.send(StoreJob::Mutes(mutes));
+            }
+            Action::SaveSeen(seen) => {
+                let _ = self.store_jobs.send(StoreJob::Seen(seen));
+            }
+            Action::ForgetSeen(uuid) => {
+                let _ = self.store_jobs.send(StoreJob::ForgetSeen(uuid));
             }
             Action::SyncRoles {
                 channel,

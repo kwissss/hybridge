@@ -9,9 +9,11 @@ mod connection;
 mod embeds;
 mod events;
 mod in_game;
+mod last_seen;
 mod links;
 mod lookup_answers;
 mod lookups;
+mod members_page;
 mod motd;
 mod mute_sync;
 mod panel;
@@ -53,8 +55,11 @@ pub use events::{
     Event, Interaction, LinkEncoder, MemberSearch, MentionNames, ModalSubmit, PanelResponse,
     PostedEmbed, Reply, Response, Side, SlashCommand,
 };
+use last_seen::LastSeen;
+pub use last_seen::Seen;
 use lookups::Lookups;
 pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit};
+use members_page::Members;
 use motd::Motd;
 use mute_sync::Mutes;
 use panel::Panels;
@@ -155,6 +160,8 @@ pub struct Settings {
     pub wall_start: SystemTime,
     // The latest setting changes, newest first, as the store held them.
     pub history: Vec<Change>,
+    // The last seen time of each guild member, as the store held them.
+    pub last_seen: Vec<Seen>,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -182,6 +189,8 @@ pub struct Core {
     queries: Queries,
     panels: Panels,
     motd: Motd,
+    last_seen: LastSeen,
+    members: Members,
 }
 
 impl Core {
@@ -195,6 +204,7 @@ impl Core {
             roster: Roster::default(),
             mutes: Mutes::new(std::mem::take(&mut settings.mutes)),
             panels: Panels::new(std::mem::take(&mut settings.history)),
+            last_seen: LastSeen::new(std::mem::take(&mut settings.last_seen)),
             settings,
             connections: Connections::default(),
             bridge_account: BridgeAccount::default(),
@@ -209,6 +219,7 @@ impl Core {
             moderation: Moderation::default(),
             queries: Queries::default(),
             motd: Motd::default(),
+            members: Members::default(),
         }
     }
 
@@ -273,7 +284,7 @@ impl Core {
                 for waiter in self.awaiting.order() {
                     match waiter {
                         Waiter::Query => {
-                            if let Some(actions) = self.query_line(&line, now) {
+                            if let Some(actions) = self.query_line(&line, &colors, now) {
                                 return actions;
                             }
                         }

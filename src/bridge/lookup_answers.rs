@@ -3,7 +3,7 @@ use std::time::Instant;
 use super::commands;
 use super::commands::level::{level_embed, level_line};
 use super::embeds::{RED, alert};
-use super::lookups::Outcome;
+use super::lookups::{Outcome, UuidUse};
 use super::{Action, Caller, Core, Requester, Response};
 
 impl Core {
@@ -58,12 +58,33 @@ impl Core {
         }
     }
 
+    // Mojang cannot always name a player, and last seen times do without that player.
+    fn uuid_found(
+        &mut self,
+        purpose: UuidUse,
+        player: String,
+        uuid: Result<String, String>,
+    ) -> Vec<Action> {
+        let Ok(uuid) = uuid else {
+            return vec![];
+        };
+        match purpose {
+            UuidUse::Seen(at) => self.seen_found(player, uuid, at),
+            UuidUse::Left => self.left_found(uuid),
+        }
+    }
+
     // A slash lookup is always deferred, so its answer edits the first response.
     pub(super) fn lookup_outcomes(&mut self, outcomes: Vec<Outcome>, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
         for outcome in outcomes {
             match outcome {
                 Outcome::Fetch(fetch) => actions.push(Action::Fetch(fetch)),
+                Outcome::Uuid {
+                    purpose,
+                    player,
+                    uuid,
+                } => actions.extend(self.uuid_found(purpose, player, uuid)),
                 Outcome::Alert(text) => actions.push(Action::alert(alert(text, RED))),
                 Outcome::Linked(waiter) => actions.extend(self.linked_by_profile(waiter)),
                 Outcome::Named(waiter, named) => {

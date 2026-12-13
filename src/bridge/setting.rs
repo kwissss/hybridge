@@ -275,6 +275,7 @@ impl Default for Settings {
             mutes: Vec::new(),
             wall_start: UNIX_EPOCH,
             history: Vec::new(),
+            last_seen: Vec::new(),
         };
         for key in KEYS {
             settings.set(key, key.default_value());

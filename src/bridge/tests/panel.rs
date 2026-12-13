@@ -42,7 +42,7 @@ pub(super) fn click(control: &str, values: &[&str], token: &str) -> Event {
     )
 }
 
-fn text(panel: &Panel) -> String {
+pub(super) fn text(panel: &Panel) -> String {
     let mut lines = Vec::new();
     for block in &panel.blocks {
         match block {
@@ -55,7 +55,7 @@ fn text(panel: &Panel) -> String {
     lines.join("\n")
 }
 
-fn panel_of(actions: &[Action]) -> &Panel {
+pub(super) fn panel_of(actions: &[Action]) -> &Panel {
     match actions.first() {
         Some(Action::PanelRespond {
             response: PanelResponse::Open(panel) | PanelResponse::Update(panel),

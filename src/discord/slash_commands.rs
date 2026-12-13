@@ -13,7 +13,7 @@ use twilight_model::id::marker::{ApplicationMarker, GuildMarker};
 use crate::bridge::{Argument, Definition, Kind, all_commands};
 
 // A command with subcommands cannot run alone, so /config takes its area as a choice.
-const CONFIG_AREAS: [(&str, &str); 7] = [
+const CONFIG_AREAS: [(&str, &str); 8] = [
     (
         "channels",
         "Channels: guild chat, officer chat, log, guild notifications",
@@ -27,6 +27,7 @@ const CONFIG_AREAS: [(&str, &str); 7] = [
     ("notifications", "Guild notifications"),
     ("hypixel", "Hypixel API key"),
     ("motd", "MOTD: the guild's message of the day"),
+    ("members", "Members: last seen times and links"),
 ];
 
 // twilight's Command still has the deprecated dm_permission field, and a literal must set it.

@@ -88,6 +88,10 @@ _Avoid_: Tab, screen
 The guild's message of the day: up to 9 lines that Hypixel shows to guild members when they log in. Officers edit it on the MOTD page.
 _Avoid_: Welcome message, guild description
 
+**Last seen**:
+The last time that a guild member was in the game, as the bridge saw it: in guild chat or officer chat, in a login or logout, or with an online dot in the member list. Officers see it on the Members page. The bridge keeps it by the member's UUID, so a new name keeps it.
+_Avoid_: Last online, last active, activity
+
 **Change history**:
 The record of each setting change made on Discord: who changed which setting, from what, to what, and when.
 _Avoid_: Settings log

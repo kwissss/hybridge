@@ -1,6 +1,6 @@
 use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::Value;
 
@@ -64,6 +64,29 @@ pub struct Waiter {
     pub player: String,
     // A link check instead of a lookup.
     pub link: Option<LinkCheck>,
+    // Only the player's UUID, for this use.
+    pub uuid: Option<UuidUse>,
+}
+
+impl Waiter {
+    fn failed(self, text: String) -> Outcome {
+        match self.uuid {
+            Some(purpose) => Outcome::Uuid {
+                purpose,
+                player: self.player,
+                uuid: Err(text),
+            },
+            None => Outcome::Answer(self, Err(text)),
+        }
+    }
+}
+
+// What the bridge does with a player's UUID once Mojang names it.
+pub enum UuidUse {
+    // The player was in the game at this time.
+    Seen(SystemTime),
+    // The player left the guild.
+    Left,
 }
 
 pub enum LinkCheck {
@@ -84,6 +107,12 @@ pub enum Outcome {
     // The Discord name on the player's Hypixel profile, for an auto-link.
     Named(Waiter, Option<String>),
     Alert(String),
+    // The player's UUID without dashes. Once found, the name is as Mojang writes it.
+    Uuid {
+        purpose: UuidUse,
+        player: String,
+        uuid: Result<String, String>,
+    },
 }
 
 // Whether Hypixel accepts the API key, as the last lookup showed.
@@ -125,12 +154,24 @@ impl Lookups {
             requester,
             player,
             link,
+            uuid: None,
         };
+        self.need_uuid(waiter, now)
+    }
+
+    pub fn find_uuid(&mut self, player: String, purpose: UuidUse, now: Instant) -> Vec<Outcome> {
+        let waiter = Waiter {
+            requester: None,
+            player,
+            link: None,
+            uuid: Some(purpose),
+        };
+        self.need_uuid(waiter, now)
+    }
+
+    fn need_uuid(&mut self, waiter: Waiter, now: Instant) -> Vec<Outcome> {
         if !commands::valid_player_name(&waiter.player) {
-            return vec![Outcome::Answer(
-                waiter,
-                Err("That is not a valid player name.".into()),
-            )];
+            return vec![waiter.failed("That is not a valid player name.".into())];
         }
         let fetch = Fetch::Uuid(waiter.player.to_ascii_lowercase());
         self.need(fetch, waiter, now)
@@ -236,7 +277,7 @@ impl Lookups {
                 .into_iter()
                 .map(|waiter| {
                     let text = format!("No player is named {}.", waiter.player);
-                    Outcome::Answer(waiter, Err(text))
+                    waiter.failed(text)
                 })
                 .collect(),
             (_, 429) if fetch.hypixel() => {
@@ -292,15 +333,22 @@ impl Lookups {
     ) -> Vec<Outcome> {
         match fetch {
             Fetch::Uuid(_) => match player_of(body) {
-                Some((uuid, player)) => {
-                    let next = if waiter.link.is_some() {
-                        Fetch::Player(uuid)
-                    } else {
-                        Fetch::Profiles(uuid)
-                    };
-                    self.need(next, Waiter { player, ..waiter }, now)
-                }
-                None => vec![Outcome::Answer(waiter, Err(unavailable(fetch)))],
+                Some((uuid, player)) => match waiter.uuid {
+                    Some(purpose) => vec![Outcome::Uuid {
+                        purpose,
+                        player,
+                        uuid: Ok(uuid),
+                    }],
+                    None => {
+                        let next = if waiter.link.is_some() {
+                            Fetch::Player(uuid)
+                        } else {
+                            Fetch::Profiles(uuid)
+                        };
+                        self.need(next, Waiter { player, ..waiter }, now)
+                    }
+                },
+                None => vec![waiter.failed(unavailable(fetch))],
             },
             // Nobody waits for a key check, so it has no body to use.
             Fetch::KeyCheck => vec![],
@@ -364,7 +412,7 @@ impl Lookups {
 fn fail(waiters: Vec<Waiter>, text: String) -> Vec<Outcome> {
     waiters
         .into_iter()
-        .map(|waiter| Outcome::Answer(waiter, Err(text.clone())))
+        .map(|waiter| waiter.failed(text.clone()))
         .collect()
 }
 

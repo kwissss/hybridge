@@ -90,7 +90,7 @@ fn guild_notifications_becomes_compact_embeds() {
         let actions: Vec<Action> = core
             .handle(line(text), Instant::now())
             .into_iter()
-            .filter(|action| !matches!(action, Action::SaveMutes(_)))
+            .filter(|action| !matches!(action, Action::SaveMutes(_) | Action::Fetch(_)))
             .collect();
         assert_eq!(
             actions,
@@ -108,7 +108,7 @@ fn guild_notifications_follows_the_settings() {
         ..settings()
     });
     assert_eq!(
-        core.handle(line("Guild > Steve joined."), Instant::now()),
+        without_last_seen(core.handle(line("Guild > Steve joined."), Instant::now())),
         [embeds_to(
             notification_channel,
             vec![notification("Steve joined.", "Steve", GREEN)]
@@ -119,7 +119,7 @@ fn guild_notifications_follows_the_settings() {
         ..settings()
     });
     assert_eq!(
-        core.handle(line("Guild > Steve joined."), Instant::now()),
+        without_last_seen(core.handle(line("Guild > Steve joined."), Instant::now())),
         []
     );
 }

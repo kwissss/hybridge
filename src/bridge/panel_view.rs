@@ -223,6 +223,13 @@ impl Core {
                 text: "### 📝 MOTD\nThe guild's message of the day".into(),
                 button: edit(Area::Motd),
             },
+            Block::Divider { big: false },
+            Block::Section {
+                text:
+                    "### 👥 Members\nThe guild's members, when each was last seen, and their links"
+                        .into(),
+                button: edit(Area::Members),
+            },
             Block::Divider { big: true },
         ]);
         if level == Level::Admin {

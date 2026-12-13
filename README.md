@@ -25,7 +25,7 @@ Commands work as slash commands, and with the prefix in the game and the bridge 
 | `online [rank] [count]` | lists the online guild members |
 | `status` | shows the connections and the uptime |
 | `help` | lists the commands |
-| `/config [area]` | opens the panel, where officers edit the MOTD and admins change the settings |
+| `/config [area]` | opens the panel, where officers edit the MOTD and see the members, and admins change the settings |
 | `/reconnect`, `/logout` | starts a new Minecraft session, or logs the bridge account out, for admins |
 | `/mute`, `/unmute`, `/invite`, `/kick`, `/promote`, `/demote`, `/setrank` | runs the guild command, for officers |
 | `/accept <player>` | accepts a join request, for officers |

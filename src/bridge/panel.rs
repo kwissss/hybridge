@@ -229,6 +229,7 @@ impl Core {
         match area {
             Area::Roles => self.want_roster(),
             Area::Motd => self.motd_opened(panel),
+            Area::Members => self.members_opened(panel),
             _ => {}
         }
     }
@@ -242,6 +243,7 @@ impl Core {
     ) -> Result<Vec<Action>, Answer> {
         match area {
             Area::Motd => self.motd_control(panel, action, input),
+            Area::Members => Ok(self.members_control(panel, action)),
             _ => Ok(vec![]),
         }
     }
@@ -377,6 +379,7 @@ impl Core {
         idle.into_iter()
             .filter_map(|id| {
                 self.motd_closed(id);
+                self.members_closed(id);
                 self.panels.open.remove(&id)
             })
             .map(|open| Action::EditPanel {

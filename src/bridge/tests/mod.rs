@@ -9,8 +9,10 @@ mod guild_settings;
 mod hypixel_filters;
 mod join_requests;
 mod kicks;
+mod last_seen;
 mod links;
 mod lookups;
+mod members_page;
 mod membership;
 mod moderation;
 mod motd;
@@ -58,6 +60,7 @@ fn settings() -> Settings {
         notifications: true,
         wall_start: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000),
         history: Vec::new(),
+        last_seen: Vec::new(),
     }
 }
 
@@ -128,7 +131,15 @@ fn relay(core: &mut Core, event: Event) -> Vec<Action> {
     let now = Instant::now();
     let mut actions = core.handle(event, now);
     actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+    without_last_seen(actions)
+}
+
+// Each member in chat or in a guild notification gets a last seen time through Mojang.
+fn without_last_seen(actions: Vec<Action>) -> Vec<Action> {
     actions
+        .into_iter()
+        .filter(|action| !matches!(action, Action::Fetch(Fetch::Uuid(_)) | Action::SaveSeen(_)))
+        .collect()
 }
 
 fn notification(text: &str, player: &str, color: u32) -> Embed {

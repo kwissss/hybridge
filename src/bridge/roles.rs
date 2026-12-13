@@ -64,12 +64,18 @@ impl Core {
     }
 
     // A refusal or a cut list would look like a guild without members, so the old list stays.
-    pub(super) fn roster_failed(&mut self, now: Instant) {
+    pub(super) fn roster_failed(&mut self, now: Instant) -> Vec<Action> {
         self.roster.next_refresh = Some(now + ROSTER_RETRY);
+        self.members_listed()
     }
 
     // The member list comes as Hypixel's online list format, rank by rank.
-    pub(super) fn roster_received(&mut self, lines: &[&str], now: Instant) -> Vec<Action> {
+    pub(super) fn roster_received(
+        &mut self,
+        lines: &[&str],
+        online: Vec<String>,
+        now: Instant,
+    ) -> Vec<Action> {
         let complete = lines.iter().any(|line| {
             matches!(
                 chat_line::parse(line),
@@ -77,8 +83,7 @@ impl Core {
             )
         });
         if !complete {
-            self.roster_failed(now);
-            return vec![];
+            return self.roster_failed(now);
         }
         let mut members = HashMap::new();
         let mut ranks = Vec::new();
@@ -109,6 +114,8 @@ impl Core {
             .filter_map(|link| self.sync_link(link))
             .collect();
         actions.extend(self.show_ranks());
+        actions.extend(self.seen_in_list(online, now));
+        actions.extend(self.members_listed());
         let mut players: Vec<String> = self
             .roster
             .members
@@ -198,6 +205,11 @@ impl Core {
 
     pub(super) fn roster_ranks(&self) -> Vec<String> {
         self.roster.ranks.clone()
+    }
+
+    // Each member's name as Hypixel writes it, and their guild rank if known.
+    pub(super) fn roster_members(&self) -> impl Iterator<Item = &(String, Option<String>)> {
+        self.roster.members.values()
     }
 
     pub(super) fn roster_known(&self) -> bool {

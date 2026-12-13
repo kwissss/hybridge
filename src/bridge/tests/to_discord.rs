@@ -178,7 +178,11 @@ fn each_post_holds_one_player() {
         (Event::Tick, 2800, vec![steve(&["four"])]),
     ];
     for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
-        assert_eq!(core.handle(event, at(ms)), expected, "step {step}");
+        assert_eq!(
+            without_last_seen(core.handle(event, at(ms))),
+            expected,
+            "step {step}"
+        );
     }
 }
 
@@ -201,7 +205,11 @@ fn long_runs_respect_discord_text_limits() {
     let text = "x".repeat(250);
     let chat = format!("Guild > Steve: {text}");
     for n in 1..=23 {
-        assert_eq!(core.handle(line(&chat), now), [], "line {n}");
+        assert_eq!(
+            without_last_seen(core.handle(line(&chat), now)),
+            [],
+            "line {n}"
+        );
     }
     let lines = |count| vec![text.as_str(); count];
     assert_eq!(
@@ -232,7 +240,7 @@ fn no_officer_relay_without_an_officer_channel() {
     });
     let now = Instant::now();
     assert_eq!(
-        core.handle(line("Officer > [VIP] Steve [Officer]: hi"), now),
+        without_last_seen(core.handle(line("Officer > [VIP] Steve [Officer]: hi"), now)),
         []
     );
 }
@@ -254,7 +262,11 @@ fn bridge_account_lines_stay_in_the_game() {
         (line("Guild > [MVP+] Steve [Officer]: hello"), vec![]),
     ];
     for (step, (event, expected)) in steps.into_iter().enumerate() {
-        assert_eq!(core.handle(event, now), expected, "step {step}");
+        assert_eq!(
+            without_last_seen(core.handle(event, now)),
+            expected,
+            "step {step}"
+        );
     }
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(1)),
