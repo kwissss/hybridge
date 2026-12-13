@@ -84,6 +84,8 @@ impl Core {
     ) -> Vec<Action> {
         let uuid = match uuid {
             Ok(uuid) => uuid,
+            // Only the offer needed the UUID, so the offer holder is found by name.
+            Err(_) if self.bans.all().is_empty() => return self.join_unbanned(player, None, now),
             Err(text) => {
                 let note = format!("Hybridge could not check the bans. {text}");
                 return self.join_request(player, &note, true);

@@ -455,10 +455,9 @@ fn the_offer_follows_its_holder_to_a_new_name() {
     );
 }
 
-#[test]
-fn an_open_offer_keeps_its_slot_from_a_player_outside_the_waitlist() {
-    // Alex (9) holds an offer, and nobody else waits.
-    let (mut core, now) = connected_core_with(Settings {
+// Alex (9) holds an offer whose UUID Mojang has not named, and nobody else waits.
+fn alex_holds_an_offer() -> Settings {
+    Settings {
         auto_accept: true,
         waitlist: WaitlistState {
             offers: vec![Offer {
@@ -471,7 +470,26 @@ fn an_open_offer_keeps_its_slot_from_a_player_outside_the_waitlist() {
             ..state(&[], Some(sign_up_ref()))
         },
         ..open_waitlist()
+    }
+}
+
+#[test]
+fn without_a_uuid_the_offer_holder_is_found_by_name() {
+    let (mut core, now) = connected_core_with(alex_holds_an_offer());
+    core.handle(line(&REQUEST.replace("Steve", "Alex")), now);
+    let failed = Event::Fetched(Fetched {
+        fetch: Fetch::Uuid("alex".into()),
+        result: Err("timed out".into()),
     });
+    assert_eq!(
+        core.handle(failed, now),
+        [Action::SendInGame("g accept Alex".into())]
+    );
+}
+
+#[test]
+fn an_open_offer_keeps_its_slot_from_a_player_outside_the_waitlist() {
+    let (mut core, now) = connected_core_with(alex_holds_an_offer());
     assert_eq!(
         core.handle(line(REQUEST), now),
         [Action::Fetch(Fetch::Uuid("steve".into()))]
