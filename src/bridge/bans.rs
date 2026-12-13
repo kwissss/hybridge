@@ -46,7 +46,6 @@ impl Bans {
         &self.list
     }
 
-    // For a check that knows the player's UUID, such as one of a join request.
     pub(super) fn of(&self, uuid: &str) -> Option<&Ban> {
         self.list.iter().find(|ban| ban.uuid == uuid)
     }

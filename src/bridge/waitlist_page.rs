@@ -11,7 +11,6 @@ use super::{Action, Core};
 const SHOWN: usize = 8;
 
 impl Core {
-    // The queue, which officers and admins see.
     pub(super) fn queue_blocks(&self, panel: NonZeroU64) -> Vec<Block> {
         let queue = &self.waitlist.queue;
         let mut text = match self.waitlist_open() {

@@ -343,7 +343,6 @@ impl Core {
         Action::audit(result_embed("Waitlist", &text, YELLOW))
     }
 
-    // The offers on the Joining page, with the end of each.
     pub(super) fn offer_lines(&self) -> Vec<String> {
         self.waitlist
             .offers

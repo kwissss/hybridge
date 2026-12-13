@@ -144,7 +144,6 @@ pub enum PanelResponse {
 pub struct FormField {
     pub label: String,
     pub value: String,
-    // A long field takes several lines.
     pub long: bool,
     pub max_length: u16,
     pub required: bool,
