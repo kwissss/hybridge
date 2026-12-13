@@ -19,21 +19,65 @@ pub enum Area {
     Joining,
 }
 
+// A page's name in control IDs, who can open it, and its settings.
+struct Page {
+    name: &'static str,
+    level: Level,
+    keys: &'static [Key],
+}
+
 impl Area {
+    // Officers use the guild pages, and only admins see the settings.
+    fn page(self) -> Page {
+        let (name, level, keys): (_, _, &'static [Key]) = match self {
+            Area::Overview => ("overview", Level::Officer, &[]),
+            Area::Channels => (
+                "channels",
+                Level::Admin,
+                &[
+                    Key::GuildChannel,
+                    Key::OfficerChannel,
+                    Key::LogChannel,
+                    Key::NotificationChannel,
+                ],
+            ),
+            Area::Access => (
+                "access",
+                Level::Admin,
+                &[Key::OfficerRoles, Key::AdminRoles],
+            ),
+            Area::Roles => (
+                "roles",
+                Level::Admin,
+                &[
+                    Key::VerifiedRole,
+                    Key::GuildMemberRole,
+                    Key::RankRoles,
+                    Key::SyncNicknames,
+                    Key::AutoLink,
+                ],
+            ),
+            Area::Relay => (
+                "relay",
+                Level::Admin,
+                &[Key::Prefix, Key::LinkEncoder, Key::FilteredWords],
+            ),
+            Area::Notifications => ("notifications", Level::Admin, &[Key::Notifications]),
+            Area::Hypixel => ("hypixel", Level::Admin, &[]),
+            Area::Motd => ("motd", Level::Officer, &[]),
+            Area::Members => ("members", Level::Officer, &[]),
+            Area::Bans => ("bans", Level::Officer, &[]),
+            Area::Joining => (
+                "joining",
+                Level::Officer,
+                &[Key::AutoAccept, Key::MinLevel, Key::WaitlistChannel],
+            ),
+        };
+        Page { name, level, keys }
+    }
+
     pub fn name(self) -> &'static str {
-        match self {
-            Area::Overview => "overview",
-            Area::Channels => "channels",
-            Area::Access => "access",
-            Area::Roles => "roles",
-            Area::Relay => "relay",
-            Area::Notifications => "notifications",
-            Area::Hypixel => "hypixel",
-            Area::Motd => "motd",
-            Area::Members => "members",
-            Area::Bans => "bans",
-            Area::Joining => "joining",
-        }
+        self.page().name
     }
 
     fn find(name: &str) -> Option<Area> {
@@ -58,42 +102,12 @@ impl Area {
         Area::find(name).unwrap_or(Area::Overview)
     }
 
-    // Who can open the page. Officers use the guild pages, and only admins see the settings.
     pub(super) fn level(self) -> Level {
-        match self {
-            Area::Overview | Area::Motd | Area::Members | Area::Bans | Area::Joining => {
-                Level::Officer
-            }
-            Area::Channels
-            | Area::Access
-            | Area::Roles
-            | Area::Relay
-            | Area::Notifications
-            | Area::Hypixel => Level::Admin,
-        }
+        self.page().level
     }
 
     pub fn keys(self) -> &'static [Key] {
-        match self {
-            Area::Channels => &[
-                Key::GuildChannel,
-                Key::OfficerChannel,
-                Key::LogChannel,
-                Key::NotificationChannel,
-            ],
-            Area::Access => &[Key::OfficerRoles, Key::AdminRoles],
-            Area::Roles => &[
-                Key::VerifiedRole,
-                Key::GuildMemberRole,
-                Key::RankRoles,
-                Key::SyncNicknames,
-                Key::AutoLink,
-            ],
-            Area::Relay => &[Key::Prefix, Key::LinkEncoder, Key::FilteredWords],
-            Area::Notifications => &[Key::Notifications],
-            Area::Joining => &[Key::AutoAccept, Key::MinLevel, Key::WaitlistChannel],
-            Area::Overview | Area::Hypixel | Area::Motd | Area::Members | Area::Bans => &[],
-        }
+        self.page().keys
     }
 }
 
