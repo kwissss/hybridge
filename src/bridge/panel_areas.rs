@@ -299,8 +299,9 @@ impl Core {
                 blocks.push(Block::Text(
                     "## 🚪 Joining\nHow players get into the guild without an officer.".into(),
                 ));
-                // Officers see the page, and only admins see its settings.
+                // Officers see the queue, and only admins see the settings.
                 if level < Level::Admin {
+                    blocks.extend(self.queue_blocks(panel));
                     return blocks;
                 }
                 blocks.push(Block::Divider { big: false });
@@ -336,6 +337,18 @@ impl Core {
                         Style::Secondary,
                     )])),
                 );
+                field(
+                    &mut blocks,
+                    Key::WaitlistChannel,
+                    "Waitlist",
+                    "the sign-up message goes into this channel. Clear the menu to close the waitlist",
+                    channel(
+                        Key::WaitlistChannel,
+                        "Waitlist sign-up channel",
+                        s.waitlist_channel,
+                    ),
+                );
+                blocks.extend(self.queue_blocks(panel));
             }
             Area::Overview => {}
         }

@@ -119,6 +119,10 @@ impl Core {
             let player = player.to_string();
             return self.accept_pressed(press, player);
         }
+        if let Some(action) = press.button.strip_prefix("waitlist:") {
+            let action = action.to_string();
+            return self.waitlist_pressed(press, &action);
+        }
         let ButtonPress {
             interaction,
             button,

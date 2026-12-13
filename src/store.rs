@@ -10,7 +10,9 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::warn;
 
-use crate::bridge::{Ban, Change, Link, Refusal, Seen};
+use crate::bridge::{Ban, Change, Link, Refusal, Seen, WaitlistState};
+
+mod waitlist;
 
 pub const DATABASE: &str = "/config/hybridge.db";
 
@@ -50,6 +52,14 @@ const MIGRATIONS: &[&str] = &[
         officer INTEGER NOT NULL,
         at INTEGER NOT NULL,
         until INTEGER
+    );
+",
+    "
+    CREATE TABLE waitlist (place INTEGER PRIMARY KEY, member INTEGER NOT NULL);
+    CREATE TABLE sign_up (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        channel INTEGER NOT NULL,
+        message INTEGER NOT NULL
     );
 ",
 ];
@@ -476,6 +486,7 @@ pub enum StoreJob {
     Seen(Seen),
     ForgetSeen(String),
     Bans(Vec<Ban>),
+    Waitlist(WaitlistState),
 }
 
 // SQLite blocks, so the writes leave the core's task, one at a time and in order.
@@ -493,6 +504,7 @@ pub fn spawn(store: Store) -> (mpsc::UnboundedSender<StoreJob>, JoinHandle<()>) 
                 StoreJob::Seen(seen) => store.save_seen(&seen),
                 StoreJob::ForgetSeen(uuid) => store.forget_seen(&uuid),
                 StoreJob::Bans(bans) => store.save_bans(&bans),
+                StoreJob::Waitlist(waitlist) => store.save_waitlist(&waitlist),
             })
             .await;
         }

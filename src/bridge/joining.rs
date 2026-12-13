@@ -6,6 +6,7 @@ use super::commands::guild::{self, ACCEPT};
 use super::commands::level::SkyBlockLevel;
 use super::commands::{replies, result_embed};
 use super::embeds::{Embed, GREEN, RED, YELLOW};
+use super::waitlist::waiting;
 use super::{Action, Core};
 
 // A join request that the bridge accepts without an officer, while it waits for Hypixel's reply.
@@ -34,6 +35,15 @@ fn accept_audit(accept: Accept, reply: &str, color: u32) -> Action {
 impl Core {
     // The ban check came first, so the player is not banned.
     pub(super) fn join_unbanned(&mut self, player: &str, now: Instant) -> Vec<Action> {
+        let queue = self.waitlist.queue().len();
+        if self.waitlist_open() && queue > 0 {
+            // Nobody skips the line by accident, so the officers see where the player stands.
+            let note = match self.queue_place(player) {
+                Some(place) => format!("{player} is number {place} on the waitlist."),
+                None => format!("{player} is not on the waitlist, and {}", waiting(queue)),
+            };
+            return self.join_request(player, &note, true);
+        }
         if !self.settings.auto_accept {
             return self.join_request(player, "", true);
         }

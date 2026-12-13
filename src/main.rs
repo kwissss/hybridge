@@ -105,6 +105,7 @@ async fn main() -> ExitCode {
         history: store.history(5),
         last_seen: store.last_seen(),
         bans: store.bans(),
+        waitlist: store.waitlist(),
         ..Settings::default()
     };
     for (key, value, source) in &config.settings {
@@ -282,6 +283,24 @@ impl Effects {
                 embed,
                 buttons,
             } => self.poster.post(channel, &[embed], &buttons, None).await,
+            Action::PostSignUp {
+                channel,
+                embed,
+                buttons,
+            } => {
+                let message = self.poster.post_with_id(channel, &embed, &buttons).await;
+                let _ = self.fetched.send(Event::SignUpPosted { channel, message });
+            }
+            Action::EditMessage {
+                message,
+                embed,
+                buttons,
+                enabled,
+            } => {
+                self.poster
+                    .edit_message(message, &embed, &buttons, enabled)
+                    .await
+            }
             Action::FollowUp { token, embed } => self.poster.follow_up(&token, embed).await,
             Action::SaveLinks(links) => {
                 let _ = self.store_jobs.send(StoreJob::Links(links));
@@ -316,6 +335,9 @@ impl Effects {
             }
             Action::SaveBans(bans) => {
                 let _ = self.store_jobs.send(StoreJob::Bans(bans));
+            }
+            Action::SaveWaitlist(waitlist) => {
+                let _ = self.store_jobs.send(StoreJob::Waitlist(waitlist));
             }
             Action::SaveMutes(mutes) => {
                 let _ = self.store_jobs.send(StoreJob::Mutes(mutes));

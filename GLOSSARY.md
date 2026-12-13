@@ -156,6 +156,14 @@ _Avoid_: Blacklist, blocklist, using "ban" for a ban from the Discord server
 The bridge accepts a join request without an officer. The player must not be banned and must have a link, and an admin can ask for a minimum SkyBlock level. Admins turn it on on the Joining page.
 _Avoid_: Auto-join, auto-approve
 
+**Waitlist**:
+The queue of linked players who wait for a free slot in a full guild. Players join and leave it with the buttons of the sign-up message, which an admin posts on the Joining page.
+_Avoid_: Queue list, application list
+
+**Sign-up message**:
+The message with the Join and Leave buttons of the waitlist and the number of players who wait. The bridge keeps it up to date.
+_Avoid_: Waitlist panel, queue message
+
 **Link**:
 The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile. An admin can also set one with /forcelink, and the bridge makes auto-links.
 _Avoid_: Connection

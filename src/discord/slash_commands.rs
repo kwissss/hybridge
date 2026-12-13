@@ -29,7 +29,7 @@ const CONFIG_AREAS: [(&str, &str); 10] = [
     ("motd", "MOTD: the guild's message of the day"),
     ("members", "Members: last seen times and links"),
     ("bans", "Bans: players who cannot join the guild"),
-    ("joining", "Joining: auto-accept"),
+    ("joining", "Joining: auto-accept and the waitlist"),
 ];
 
 // twilight's Command still has the deprecated dm_permission field, and a literal must set it.

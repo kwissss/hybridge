@@ -27,6 +27,7 @@ mod queries;
 mod roles;
 mod to_discord;
 mod to_game;
+mod waitlist;
 
 use super::*;
 
@@ -67,6 +68,8 @@ fn settings() -> Settings {
         bans: Vec::new(),
         auto_accept: false,
         min_level: 0,
+        waitlist_channel: None,
+        waitlist: WaitlistState::default(),
     }
 }
 

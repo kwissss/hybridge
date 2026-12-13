@@ -2,6 +2,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use super::*;
+use crate::bridge::MessageRef;
 
 // Each test gets its own folder, so the tests can run at the same time.
 struct Folder(PathBuf);
@@ -198,14 +199,14 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let folder = Folder::new("newer");
     drop(Store::open(&folder.database()).unwrap());
     let connection = Connection::open(folder.database()).unwrap();
-    connection.pragma_update(None, "user_version", 5).unwrap();
+    connection.pragma_update(None, "user_version", 6).unwrap();
     drop(connection);
     let Err(err) = Store::open(&folder.database()) else {
         panic!("a newer database opened");
     };
     assert_eq!(
         err.to_string(),
-        "/config/hybridge.db has schema version 5, but this Hybridge knows only up to 4. A \
+        "/config/hybridge.db has schema version 6, but this Hybridge knows only up to 5. A \
          newer Hybridge wrote it, so start that version again."
     );
 }
@@ -241,4 +242,25 @@ fn last_seen_survives_a_restart_and_follows_the_uuid() {
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(store.last_seen(), [seen(steve, "Steve2", 1_700_000_200)]);
+}
+
+#[test]
+fn the_waitlist_survives_a_restart() {
+    let folder = Folder::new("waitlist");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.waitlist(), WaitlistState::default());
+    let sign_up = MessageRef {
+        channel: member(50),
+        message: member(1_234_567_890_123_456_789),
+    };
+    let waitlist = WaitlistState {
+        queue: vec![member(9), member(7), member(8)],
+        sign_up: Some(sign_up),
+    };
+    store.save_waitlist(&waitlist);
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.waitlist(), waitlist);
+    store.save_waitlist(&WaitlistState::default());
+    assert_eq!(store.waitlist(), WaitlistState::default());
 }

@@ -91,7 +91,7 @@ impl Area {
             ],
             Area::Relay => &[Key::Prefix, Key::LinkEncoder, Key::FilteredWords],
             Area::Notifications => &[Key::Notifications],
-            Area::Joining => &[Key::AutoAccept, Key::MinLevel],
+            Area::Joining => &[Key::AutoAccept, Key::MinLevel, Key::WaitlistChannel],
             Area::Overview | Area::Hypixel | Area::Motd | Area::Members | Area::Bans => &[],
         }
     }

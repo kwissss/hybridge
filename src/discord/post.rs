@@ -4,14 +4,16 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tokio::sync::OnceCell;
 use tracing::warn;
-use twilight_http::Client;
 use twilight_http::error::{Error, ErrorType};
 use twilight_http::request::channel::reaction::RequestReactionType;
+use twilight_http::{Client, Response as Posted};
 use twilight_model::channel::message::component::{
     ActionRow, Button as DiscordButton, ButtonStyle, Component, Label, TextInput, TextInputStyle,
 };
 use twilight_model::channel::message::embed::{EmbedAuthor, EmbedField};
-use twilight_model::channel::message::{AllowedMentions, Embed as DiscordEmbed, MessageFlags};
+use twilight_model::channel::message::{
+    AllowedMentions, Embed as DiscordEmbed, Message, MessageFlags,
+};
 use twilight_model::http::interaction::{
     InteractionResponse, InteractionResponseData, InteractionResponseType,
 };
@@ -19,7 +21,7 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::ApplicationMarker;
 use twilight_model::util::Timestamp;
 
-use crate::bridge::{Button, Embed, Interaction, Response};
+use crate::bridge::{Button, Embed, Interaction, MessageRef, Response};
 
 // Discord's server errors and network errors often pass within seconds, so a post gets three
 // more tries before it is lost.
@@ -29,13 +31,14 @@ const WAITS: [Duration; 3] = [
     Duration::from_secs(4),
 ];
 
+// None when Discord refused the post.
 pub async fn create_message(
     client: &Client,
     channel: NonZeroU64,
     embeds: &[DiscordEmbed],
     components: Option<&[Component]>,
     reply: Option<NonZeroU64>,
-) {
+) -> Option<Posted<Message>> {
     // The default allows no pings, so "@everyone" from the game pings nobody.
     let no_pings = AllowedMentions::default();
     let mut waits = WAITS.iter();
@@ -50,14 +53,15 @@ pub async fn create_message(
         if let Some(message) = reply {
             request = request.reply(Id::from(message));
         }
-        let Err(err) = request.into_future().await else {
-            return;
+        let err = match request.into_future().await {
+            Ok(posted) => return Some(posted),
+            Err(err) => err,
         };
         match waits.next().filter(|_| passes(&err)) {
             Some(wait) => tokio::time::sleep(*wait).await,
             None => {
                 warn!(error = %err, "cannot post to Discord");
-                return;
+                return None;
             }
         }
     }
@@ -88,8 +92,15 @@ fn text_input() -> Component {
 }
 
 fn button_row(buttons: &[Button]) -> Component {
+    row_of(buttons, true)
+}
+
+fn row_of(buttons: &[Button], enabled: bool) -> Component {
     Component::ActionRow(ActionRow {
-        components: buttons.iter().map(discord_button).collect(),
+        components: buttons
+            .iter()
+            .map(|button| discord_button(button, enabled))
+            .collect(),
         id: None,
     })
 }
@@ -102,10 +113,10 @@ fn embed_data(embed: &Embed) -> InteractionResponseData {
     }
 }
 
-fn discord_button(button: &Button) -> Component {
+fn discord_button(button: &Button, enabled: bool) -> Component {
     Component::Button(DiscordButton {
         custom_id: Some(button.id.clone()),
-        disabled: false,
+        disabled: !enabled,
         emoji: None,
         id: None,
         label: Some(button.label.into()),
@@ -143,6 +154,39 @@ impl Poster {
         let components = (!buttons.is_empty()).then(|| [button_row(buttons)]);
         let components = components.as_ref().map(|row| row.as_slice());
         create_message(&self.client, channel, &embeds, components, reply).await;
+    }
+
+    pub async fn post_with_id(
+        &self,
+        channel: NonZeroU64,
+        embed: &Embed,
+        buttons: &[Button],
+    ) -> Option<NonZeroU64> {
+        let (embeds, row) = ([discord_embed(embed)], [button_row(buttons)]);
+        let posted = create_message(&self.client, channel, &embeds, Some(&row), None).await?;
+        let message = posted.model().await;
+        let message = message.inspect_err(|err| warn!(error = %err, "cannot read a post"));
+        Some(message.ok()?.id.into_nonzero())
+    }
+
+    pub async fn edit_message(
+        &self,
+        message: MessageRef,
+        embed: &Embed,
+        buttons: &[Button],
+        enabled: bool,
+    ) {
+        let embeds = [discord_embed(embed)];
+        let row = [row_of(buttons, enabled)];
+        let result = self
+            .client
+            .update_message(Id::from(message.channel), Id::from(message.message))
+            .embeds(Some(&embeds))
+            .components(Some(if buttons.is_empty() { &[] } else { &row }))
+            .await;
+        if let Err(err) = result {
+            warn!(error = %err, "cannot edit a message");
+        }
     }
 
     pub async fn respond(&self, interaction: Interaction, response: Response) {

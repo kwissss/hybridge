@@ -28,6 +28,8 @@ mod send_queue;
 mod setting;
 mod to_discord;
 mod to_game;
+mod waitlist;
+mod waitlist_page;
 
 use crate::config::Source;
 use std::collections::HashMap;
@@ -75,6 +77,8 @@ pub use roles::RoleSync;
 use roles::Roster;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue};
+use waitlist::Waitlist;
+pub use waitlist::WaitlistState;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum Caller {
@@ -98,9 +102,9 @@ struct OnlineRequest {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-struct MessageRef {
-    channel: NonZeroU64,
-    message: NonZeroU64,
+pub struct MessageRef {
+    pub channel: NonZeroU64,
+    pub message: NonZeroU64,
 }
 
 impl MessageRef {
@@ -174,6 +178,10 @@ pub struct Settings {
     pub auto_accept: bool,
     // The SkyBlock level that auto-accept asks for. 0 asks for none.
     pub min_level: u16,
+    // The waitlist is open while it has a channel for its sign-up message.
+    pub waitlist_channel: Option<NonZeroU64>,
+    // As the store held it at start.
+    pub waitlist: WaitlistState,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -205,6 +213,7 @@ pub struct Core {
     members: Members,
     bans: Bans,
     joining: Joining,
+    waitlist: Waitlist,
 }
 
 impl Core {
@@ -220,6 +229,7 @@ impl Core {
             panels: Panels::new(std::mem::take(&mut settings.history)),
             last_seen: LastSeen::new(std::mem::take(&mut settings.last_seen)),
             bans: Bans::new(std::mem::take(&mut settings.bans)),
+            waitlist: Waitlist::new(std::mem::take(&mut settings.waitlist)),
             settings,
             connections: Connections::default(),
             bridge_account: BridgeAccount::default(),
@@ -240,11 +250,15 @@ impl Core {
     }
 
     pub fn handle(&mut self, event: Event, now: Instant) -> Vec<Action> {
-        if self.started.is_none() {
+        let first = self.started.is_none();
+        if first {
             self.start_mutes(now);
         }
         self.started.get_or_insert(now);
         let mut actions = self.apply(event, now);
+        if first {
+            actions.extend(self.start_waitlist());
+        }
         actions.extend(self.connection_tick(now));
         for waiter in self.awaiting.expired(now) {
             actions.extend(match waiter {
@@ -384,6 +398,7 @@ impl Core {
             Event::DiscordMessage(message) => self.discord_message(*message, now),
             Event::MemberFound { username, search } => self.member_found(&username, search, now),
             Event::DirectMessageFailed(link) => self.link_notice_failed(link),
+            Event::SignUpPosted { channel, message } => self.sign_up_posted(channel, message),
         }
     }
 

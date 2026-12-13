@@ -286,7 +286,7 @@ fn rows_show_values_and_sources_without_secrets() {
     assert_eq!(row("hypixel.api_key"), Some(("none", "default")));
     assert_eq!(row("discord.rank_roles"), Some(("none", "default")));
     assert_eq!(row("discord.auto_link"), Some(("true", "default")));
-    assert_eq!(rows.len(), 21);
+    assert_eq!(rows.len(), 22);
     assert!(!format!("{rows:?}").contains("t0ken"));
 }
 

@@ -3,7 +3,8 @@ use std::num::NonZeroU64;
 use std::time::Duration;
 
 use super::{
-    Ban, BotAccess, Change, Embed, Fetch, Fetched, Link, Panel, PanelInput, Refusal, Seen,
+    Ban, BotAccess, Change, Embed, Fetch, Fetched, Link, MessageRef, Panel, PanelInput, Refusal,
+    Seen, WaitlistState,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -41,6 +42,11 @@ pub enum Event {
     MemberFound {
         username: String,
         search: MemberSearch,
+    },
+    // The waitlist's sign-up message is in this channel now, or None when Discord refused it.
+    SignUpPosted {
+        channel: NonZeroU64,
+        message: Option<NonZeroU64>,
     },
 }
 
@@ -263,6 +269,7 @@ pub enum Action {
     },
     // The bans changed, so the store gets all of them.
     SaveBans(Vec<Ban>),
+    SaveWaitlist(WaitlistState),
     // The game mutes changed, so the store gets them with the time left on each.
     SaveMutes(Vec<(String, Duration)>),
     // A member's last seen time changed, or the member left the guild and their row goes.
@@ -281,6 +288,20 @@ pub enum Action {
         channel: NonZeroU64,
         embed: Embed,
         buttons: Vec<Button>,
+    },
+    // The waitlist's sign-up message. Event::SignUpPosted gives its ID back.
+    PostSignUp {
+        channel: NonZeroU64,
+        embed: Embed,
+        buttons: Vec<Button>,
+    },
+    // Replaces a message that the bot posted. Buttons that are not enabled show, but nobody can
+    // press them.
+    EditMessage {
+        message: MessageRef,
+        embed: Embed,
+        buttons: Vec<Button>,
+        enabled: bool,
     },
     SetAccountState(AccountState),
     Respond {
