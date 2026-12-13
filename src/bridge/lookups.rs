@@ -63,23 +63,41 @@ pub struct Waiter {
     // Nobody waits for an auto-link.
     pub requester: Option<Requester>,
     pub player: String,
+    pub purpose: Purpose,
+}
+
+pub enum Purpose {
+    // The SkyBlock level, for a command.
+    Level,
     // A link check instead of a lookup.
-    pub link: Option<LinkCheck>,
-    // Only the player's UUID, for this use.
-    pub uuid: Option<UuidUse>,
+    Link(LinkCheck),
+    // Only the player's UUID.
+    Uuid(UuidUse),
     // The SkyBlock level of a join request, which auto-accept checks.
-    pub auto_accept: bool,
+    AutoAccept,
 }
 
 impl Waiter {
     fn failed(self, text: String) -> Outcome {
-        match self.uuid {
-            Some(purpose) => Outcome::Uuid {
+        let Waiter {
+            requester,
+            player,
+            purpose,
+        } = self;
+        match purpose {
+            Purpose::Uuid(purpose) => Outcome::Uuid {
                 purpose,
-                player: self.player,
+                player,
                 uuid: Err(text),
             },
-            None => Outcome::Answer(self, Err(text)),
+            purpose => Outcome::Answer(
+                Waiter {
+                    requester,
+                    player,
+                    purpose,
+                },
+                Err(text),
+            ),
         }
     }
 }
@@ -165,9 +183,7 @@ impl Lookups {
         let waiter = Waiter {
             requester,
             player,
-            link,
-            uuid: None,
-            auto_accept: false,
+            purpose: link.map_or(Purpose::Level, Purpose::Link),
         };
         self.need_uuid(waiter, now)
     }
@@ -176,9 +192,7 @@ impl Lookups {
         let waiter = Waiter {
             requester: None,
             player,
-            link: None,
-            uuid: None,
-            auto_accept: true,
+            purpose: Purpose::AutoAccept,
         };
         self.need_uuid(waiter, now)
     }
@@ -187,9 +201,7 @@ impl Lookups {
         let waiter = Waiter {
             requester: None,
             player,
-            link: None,
-            uuid: Some(purpose),
-            auto_accept: false,
+            purpose: Purpose::Uuid(purpose),
         };
         self.need_uuid(waiter, now)
     }
@@ -358,19 +370,24 @@ impl Lookups {
     ) -> Vec<Outcome> {
         match fetch {
             Fetch::Uuid(_) => match player_of(body) {
-                Some((uuid, player)) => match waiter.uuid {
-                    Some(purpose) => vec![Outcome::Uuid {
+                Some((uuid, player)) => match waiter.purpose {
+                    Purpose::Uuid(purpose) => vec![Outcome::Uuid {
                         purpose,
                         player,
                         uuid: Ok(uuid),
                     }],
-                    None => {
-                        let next = if waiter.link.is_some() {
+                    purpose => {
+                        let next = if matches!(purpose, Purpose::Link(_)) {
                             Fetch::Player(uuid)
                         } else {
                             Fetch::Profiles(uuid)
                         };
-                        self.need(next, Waiter { player, ..waiter }, now)
+                        let waiter = Waiter {
+                            player,
+                            purpose,
+                            ..waiter
+                        };
+                        self.need(next, waiter, now)
                     }
                 },
                 None => vec![waiter.failed(unavailable(fetch))],
@@ -383,13 +400,13 @@ impl Lookups {
                     return vec![Outcome::Answer(waiter, Err(unavailable(fetch)))];
                 }
                 let named = json["player"]["socialMedia"]["links"]["DISCORD"].as_str();
-                let username = match &waiter.link {
-                    Some(LinkCheck::Auto) => {
+                let username = match &waiter.purpose {
+                    Purpose::Link(LinkCheck::Auto) => {
                         let named = named.map(String::from);
                         return vec![Outcome::Named(waiter, named)];
                     }
-                    Some(LinkCheck::Member { username, .. }) => Some(username.as_str()),
-                    None => None,
+                    Purpose::Link(LinkCheck::Member { username, .. }) => Some(username.as_str()),
+                    _ => None,
                 };
                 match named {
                     Some(named)

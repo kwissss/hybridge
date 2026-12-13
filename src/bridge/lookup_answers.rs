@@ -3,7 +3,7 @@ use std::time::Instant;
 use super::commands;
 use super::commands::level::{level_embed, level_line};
 use super::embeds::{RED, alert};
-use super::lookups::{Outcome, UuidUse};
+use super::lookups::{Outcome, Purpose, UuidUse};
 use super::{Action, Caller, Core, Requester, Response};
 
 impl Core {
@@ -100,7 +100,9 @@ impl Core {
                 Outcome::Named(waiter, named) => {
                     actions.extend(self.auto_link_named(waiter.player, named, now));
                 }
-                Outcome::Answer(waiter, Err(text)) if waiter.link.is_some() => {
+                Outcome::Answer(waiter, Err(text))
+                    if matches!(waiter.purpose, Purpose::Link(_)) =>
+                {
                     match waiter.requester {
                         Some(Requester::Slash(interaction, _)) => {
                             actions.push(Action::EditResponse {
@@ -112,7 +114,9 @@ impl Core {
                         None => actions.extend(self.auto_link_failed(now)),
                     }
                 }
-                Outcome::Answer(waiter, answer) if waiter.auto_accept => {
+                Outcome::Answer(waiter, answer)
+                    if matches!(waiter.purpose, Purpose::AutoAccept) =>
+                {
                     actions.extend(self.join_level_found(&waiter.player, answer));
                 }
                 Outcome::Answer(waiter, answer) => {

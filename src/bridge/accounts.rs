@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use super::chat_line::Chat;
 use super::commands::{self, Level, result_embed};
 use super::embeds::{Embed, GREEN, YELLOW};
-use super::lookups::{LinkCheck, Waiter};
+use super::lookups::{LinkCheck, Purpose, Waiter};
 use super::{Action, Button, Core, Interaction, Requester, Response};
 
 // A link code works once, and only for this long.
@@ -342,8 +342,10 @@ impl Core {
     }
 
     pub(super) fn linked_by_profile(&mut self, waiter: Waiter) -> Vec<Action> {
-        let (Some(LinkCheck::Member { member, .. }), Some(Requester::Slash(interaction, _))) =
-            (waiter.link, waiter.requester)
+        let (
+            Purpose::Link(LinkCheck::Member { member, .. }),
+            Some(Requester::Slash(interaction, _)),
+        ) = (waiter.purpose, waiter.requester)
         else {
             return vec![];
         };
