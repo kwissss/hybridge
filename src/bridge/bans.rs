@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
-use super::commands::guild::{self, GuildInput};
+use super::commands::guild;
 use super::commands::moderation::ModerationRequest;
 use super::commands::{self, failure_embed, result_embed};
 use super::embeds::{Embed, GREEN, RED, YELLOW, alert, unix};
@@ -333,13 +333,6 @@ impl Core {
     }
 
     fn kick_line(&self, player: &str, reason: &str) -> String {
-        let mut input = GuildInput {
-            player: player.into(),
-            second: reason.into(),
-            filtered_words: &self.settings.filtered_words,
-            account: None,
-            guild: None,
-        };
-        (guild::of(&guild::KICK).line)(&mut input).unwrap_or_default()
+        self.guild_line(&guild::KICK, player, reason)
     }
 }

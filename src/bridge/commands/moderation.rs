@@ -272,6 +272,23 @@ impl Core {
             None => vec![],
         }
     }
+
+    // The game line of a guild command that the bridge runs on its own, for a valid player.
+    pub(in crate::bridge) fn guild_line(
+        &self,
+        definition: &Definition,
+        player: &str,
+        second: &str,
+    ) -> String {
+        let mut input = GuildInput {
+            player: player.into(),
+            second: second.into(),
+            filtered_words: &self.settings.filtered_words,
+            account: None,
+            guild: None,
+        };
+        (guild::of(definition).line)(&mut input).unwrap_or_default()
+    }
 }
 
 fn finish(request: ModerationRequest, reply: String, color: u32) -> Vec<Action> {

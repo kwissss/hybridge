@@ -129,7 +129,7 @@ impl Core {
     }
 
     fn run_step(&mut self, step: Step) {
-        let line = format!("g {} {}", step.definition().name, step.player());
+        let line = self.guild_line(step.definition(), step.player(), "");
         self.send_queue.push(line.clone());
         self.awaiting.push(Waiter::Joining, &line);
         self.joining.steps.push_back(step);
