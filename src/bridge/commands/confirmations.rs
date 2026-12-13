@@ -121,7 +121,11 @@ impl Core {
         }
         if let Some(action) = press.button.strip_prefix("waitlist:") {
             let action = action.to_string();
-            return self.waitlist_pressed(press, &action);
+            return self.waitlist_pressed(press, &action, now);
+        }
+        if let Some(action) = press.button.strip_prefix("offer:") {
+            let action = action.to_string();
+            return self.offer_pressed(press, &action, now);
         }
         let ButtonPress {
             interaction,

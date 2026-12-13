@@ -44,6 +44,8 @@ Auto-accept is off by default. An admin turns it on with `/config` on the Joinin
 
 The waitlist lets linked players queue for a full guild. An admin picks a channel on the Joining page, and Hybridge posts a sign-up message with Join and Leave buttons there. The message shows how many players wait. Officers see the queue on the Joining page and can remove a player from it. While players wait, a join request from outside the queue goes to the officers with a note, and auto-accept takes no one.
 
+Hybridge reads `g info` to find a free slot: after a leave or a kick, a sign-up, the end of an offer, each login, when the waitlist opens, and every hour while players wait. The first player in the queue then gets an offer: `g invite` and a DM with the buttons Send the invite again, Later, and No thanks. The offer holds the slot for 24 hours, because an offline invite lasts only 5 minutes after the player comes online. Hybridge accepts a join request from the offer holder at once, also with auto-accept off. Later moves the player to the end of the queue. If the invite or the DM fails, the log channel gets an alert.
+
 ## Before you start
 
 ### Bridge account

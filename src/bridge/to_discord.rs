@@ -52,6 +52,8 @@ impl Core {
                     actions.extend(self.mute_notification(&text, player, now));
                     actions.extend(self.seen_notification(&text, player, now));
                     actions.extend(self.ban_check_on_join(&text, player, now));
+                    actions.extend(self.offer_joined(&text, player, now));
+                    self.slot_freed(&text, now);
                 }
                 let channel = self
                     .settings

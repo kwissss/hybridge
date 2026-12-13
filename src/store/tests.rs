@@ -2,7 +2,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use super::*;
-use crate::bridge::MessageRef;
+use crate::bridge::{MessageRef, Offer};
 
 // Each test gets its own folder, so the tests can run at the same time.
 struct Folder(PathBuf);
@@ -248,19 +248,40 @@ fn last_seen_survives_a_restart_and_follows_the_uuid() {
 fn the_waitlist_survives_a_restart() {
     let folder = Folder::new("waitlist");
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.waitlist(), WaitlistState::default());
+    let now = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    assert_eq!(store.waitlist(now), WaitlistState::default());
     let sign_up = MessageRef {
         channel: member(50),
         message: member(1_234_567_890_123_456_789),
     };
+    let offer = |player: &str, left: u64, dm| Offer {
+        member: member(6),
+        player: player.into(),
+        left: Duration::from_secs(left),
+        dm,
+    };
     let waitlist = WaitlistState {
         queue: vec![member(9), member(7), member(8)],
         sign_up: Some(sign_up),
+        offers: vec![offer("Steve", 3600, Some(sign_up))],
     };
-    store.save_waitlist(&waitlist);
+    store.save_waitlist(&waitlist, now);
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.waitlist(), waitlist);
-    store.save_waitlist(&WaitlistState::default());
-    assert_eq!(store.waitlist(), WaitlistState::default());
+    // A restart 10 minutes later leaves 50 minutes of the offer.
+    let later = now + Duration::from_secs(600);
+    assert_eq!(
+        store.waitlist(later),
+        WaitlistState {
+            offers: vec![offer("Steve", 3000, Some(sign_up))],
+            ..waitlist.clone()
+        }
+    );
+    assert_eq!(
+        store.waitlist(now + Duration::from_secs(7200)).offers,
+        [offer("Steve", 0, Some(sign_up))],
+        "an offer that ended while the bridge was off"
+    );
+    store.save_waitlist(&WaitlistState::default(), now);
+    assert_eq!(store.waitlist(now), WaitlistState::default());
 }

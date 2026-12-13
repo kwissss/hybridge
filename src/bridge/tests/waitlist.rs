@@ -3,10 +3,10 @@ use super::join_requests::REQUEST;
 use super::panel::{PANEL, click, input, panel_of, text};
 use super::*;
 
-const SIGN_UP_CHANNEL: u64 = 50;
+pub(super) const SIGN_UP_CHANNEL: u64 = 50;
 const SIGN_UP_MESSAGE: u64 = 60;
 
-fn sign_up_ref() -> MessageRef {
+pub(super) fn sign_up_ref() -> MessageRef {
     MessageRef {
         channel: id(SIGN_UP_CHANNEL),
         message: id(SIGN_UP_MESSAGE),
@@ -37,7 +37,7 @@ fn sign_up_buttons() -> Vec<Button> {
     ]
 }
 
-fn edited(waiting: &str) -> Action {
+pub(super) fn edited(waiting: &str) -> Action {
     Action::EditMessage {
         message: sign_up_ref(),
         embed: sign_up(waiting),
@@ -46,7 +46,7 @@ fn edited(waiting: &str) -> Action {
     }
 }
 
-fn private(text: &str) -> Action {
+pub(super) fn private(text: &str) -> Action {
     Action::Respond {
         interaction: interaction("b1"),
         response: Response::Embed {
@@ -56,7 +56,7 @@ fn private(text: &str) -> Action {
     }
 }
 
-fn refused(text: &str) -> Action {
+pub(super) fn refused(text: &str) -> Action {
     Action::Respond {
         interaction: interaction("b1"),
         response: Response::Embed {
@@ -66,10 +66,11 @@ fn refused(text: &str) -> Action {
     }
 }
 
-fn state(queue: &[u64], sign_up: Option<MessageRef>) -> WaitlistState {
+pub(super) fn state(queue: &[u64], sign_up: Option<MessageRef>) -> WaitlistState {
     WaitlistState {
         queue: queue.iter().map(|&member| id(member)).collect(),
         sign_up,
+        offers: Vec::new(),
     }
 }
 
@@ -78,7 +79,7 @@ fn saved(queue: &[u64], sign_up: Option<MessageRef>) -> Action {
 }
 
 // The sign-up message is posted, and Steve (8) and Alex (9) are linked.
-fn open_waitlist() -> Settings {
+pub(super) fn open_waitlist() -> Settings {
     Settings {
         waitlist_channel: Some(id(SIGN_UP_CHANNEL)),
         links: vec![link(8, "Steve"), link(9, "Alex")],
@@ -182,6 +183,7 @@ fn linked_players_join_and_leave_the_queue() {
             ),
             saved(&[8], Some(sign_up_ref())),
             edited("1 player is waiting."),
+            Action::SendInGame("g info".into()),
         ]
     );
     assert_eq!(
@@ -271,7 +273,10 @@ fn join_requests_show_the_place_on_the_waitlist() {
     ];
     for (label, settings, expected) in cases {
         let (mut core, now) = connected_core_with(settings);
-        assert_eq!(core.handle(line(REQUEST), now), [expected], "{label}");
+        // The login read of the guild info goes out with the first event.
+        let mut actions = core.handle(line(REQUEST), now);
+        actions.retain(|action| *action != Action::SendInGame("g info".into()));
+        assert_eq!(actions, [expected], "{label}");
     }
 }
 

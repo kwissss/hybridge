@@ -20,6 +20,7 @@ mod membership;
 mod moderation;
 mod motd;
 mod mute_sync;
+mod offers;
 mod online;
 mod panel;
 mod panel_access;

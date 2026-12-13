@@ -19,6 +19,7 @@ mod lookups;
 mod members_page;
 mod motd;
 mod mute_sync;
+mod offers;
 mod panel;
 mod panel_areas;
 mod panel_pages;
@@ -70,6 +71,7 @@ pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit};
 use members_page::Members;
 use motd::Motd;
 use mute_sync::Mutes;
+pub use offers::Offer;
 use panel::Panels;
 pub use panel::{BotAccess, Change, PanelInput};
 pub use panel_view::{Block, Panel, PanelButton, Select, Style};
@@ -257,7 +259,7 @@ impl Core {
         self.started.get_or_insert(now);
         let mut actions = self.apply(event, now);
         if first {
-            actions.extend(self.start_waitlist());
+            actions.extend(self.start_waitlist(now));
         }
         actions.extend(self.connection_tick(now));
         for waiter in self.awaiting.expired(now) {
@@ -271,6 +273,7 @@ impl Core {
         }
         actions.extend(self.expired_confirmations(now));
         actions.extend(self.expire_bans(now));
+        actions.extend(self.waitlist_tick(now));
         actions.extend(self.close_idle_panels(now));
         if self.roster_due(now) {
             self.query_roster();
@@ -398,7 +401,10 @@ impl Core {
             Event::DiscordMessage(message) => self.discord_message(*message, now),
             Event::MemberFound { username, search } => self.member_found(&username, search, now),
             Event::DirectMessageFailed(link) => self.link_notice_failed(link),
-            Event::SignUpPosted { channel, message } => self.sign_up_posted(channel, message),
+            Event::SignUpPosted { channel, message } => self.sign_up_posted(channel, message, now),
+            Event::DirectMessageSent { member, message } => {
+                self.offer_dm_sent(member, message, now)
+            }
         }
     }
 

@@ -48,6 +48,11 @@ pub enum Event {
         channel: NonZeroU64,
         message: Option<NonZeroU64>,
     },
+    // The DM to this member, or None when Discord refused it.
+    DirectMessageSent {
+        member: NonZeroU64,
+        message: Option<MessageRef>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -292,6 +297,12 @@ pub enum Action {
     // The waitlist's sign-up message. Event::SignUpPosted gives its ID back.
     PostSignUp {
         channel: NonZeroU64,
+        embed: Embed,
+        buttons: Vec<Button>,
+    },
+    // A DM with buttons. Event::DirectMessageSent gives its ID back.
+    DirectMessage {
+        member: NonZeroU64,
         embed: Embed,
         buttons: Vec<Button>,
     },

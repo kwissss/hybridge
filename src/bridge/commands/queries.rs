@@ -94,6 +94,8 @@ const NOTHING_TO_SHOW: [&str; 3] = [
 enum Then {
     // The MOTD page shows the lines.
     ShowMotd,
+    // The waitlist reads the free slots.
+    FreeSlots,
     // The guild's name goes into the confirmation of /leave.
     Leave(ModerationRequest, Interaction),
 }
@@ -222,6 +224,19 @@ impl Core {
         });
     }
 
+    pub(in crate::bridge) fn query_slots(&mut self) {
+        self.push_query(QueryRequest {
+            definition: &GUILD_INFO,
+            reply_token: String::new(),
+            line: "g info".into(),
+            open: false,
+            output: Vec::new(),
+            then: Some(Then::FreeSlots),
+            roster: false,
+            online: Vec::new(),
+        });
+    }
+
     fn push_query(&mut self, request: QueryRequest) {
         self.send_queue.push(request.line.clone());
         self.awaiting.push(Waiter::Query, &request.line);
@@ -320,6 +335,9 @@ impl Core {
         {
             self.bridge_account.found_guild((*name).to_string());
         }
+        if let Some(Then::FreeSlots) = request.then {
+            return self.slots_read(&lines, now);
+        }
         let text = match lines.as_slice() {
             [] => "Hypixel showed nothing.".to_string(),
             [line] => (*line).to_string(),
@@ -364,6 +382,7 @@ impl Core {
         }
         match request.then {
             Some(Then::ShowMotd) => self.motd_listed(Err(NO_ANSWER)),
+            Some(Then::FreeSlots) => self.slots_read(&[], now),
             Some(Then::Leave(leave, interaction)) => no_guild_name(&leave, interaction),
             None => vec![Action::EditResponse {
                 token: request.reply_token,

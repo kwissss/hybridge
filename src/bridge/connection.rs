@@ -167,6 +167,7 @@ impl Core {
             self.roster_on_login();
             // Limbo has no lobby chat, so the chat lines are mostly guild chat.
             self.send_queue.push_first(&["limbo", ONLINE_LINE]);
+            self.check_slots(now);
         }
         let mut actions: Vec<Action> = transition.alert.into_iter().map(Action::alert).collect();
         actions.extend(transition.readiness.map(Action::SetReadiness));

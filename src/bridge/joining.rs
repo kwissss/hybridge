@@ -2,30 +2,47 @@ use std::collections::VecDeque;
 use std::time::Instant;
 
 use super::awaiting::{NO_ANSWER, Waiter};
-use super::commands::guild::{self, ACCEPT};
+use super::commands::Definition;
+use super::commands::guild::{self, ACCEPT, INVITE};
 use super::commands::level::SkyBlockLevel;
 use super::commands::{replies, result_embed};
 use super::embeds::{Embed, GREEN, RED, YELLOW};
 use super::waitlist::waiting;
 use super::{Action, Core};
 
-// A join request that the bridge accepts without an officer, while it waits for Hypixel's reply.
-struct Accept {
-    player: String,
-    // Why the bridge accepts, for the audit entry.
-    reason: String,
+// A guild command that the bridge runs without an officer, while it waits for Hypixel's reply.
+enum Step {
+    // A join request, with why the bridge accepts it, for the audit entry.
+    Accept { player: String, reason: String },
+    // The invite of a waitlist offer.
+    Invite { player: String },
+}
+
+impl Step {
+    fn player(&self) -> &str {
+        match self {
+            Step::Accept { player, .. } | Step::Invite { player } => player,
+        }
+    }
+
+    fn definition(&self) -> &'static Definition {
+        match self {
+            Step::Accept { .. } => &ACCEPT,
+            Step::Invite { .. } => &INVITE,
+        }
+    }
 }
 
 #[derive(Default)]
 pub struct Joining {
-    accepts: VecDeque<Accept>,
+    steps: VecDeque<Step>,
 }
 
-fn accept_audit(accept: Accept, reply: &str, color: u32) -> Action {
+fn accept_audit(player: String, reason: String, reply: &str, color: u32) -> Action {
     Action::audit(Embed {
         fields: vec![
-            ("Player".into(), accept.player),
-            ("Reason".into(), accept.reason),
+            ("Player".into(), player),
+            ("Reason".into(), reason),
             ("Reply".into(), reply.into()),
         ],
         ..result_embed("Auto-accept", "", color)
@@ -35,6 +52,14 @@ fn accept_audit(accept: Accept, reply: &str, color: u32) -> Action {
 impl Core {
     // The ban check came first, so the player is not banned.
     pub(super) fn join_unbanned(&mut self, player: &str, now: Instant) -> Vec<Action> {
+        // The waitlist already let the offer holder in, so auto-accept need not be on.
+        if self.offer_of(player).is_some() {
+            self.run_step(Step::Accept {
+                player: player.into(),
+                reason: "Holds an offer from the waitlist.".into(),
+            });
+            return vec![];
+        }
         let queue = self.waitlist.queue().len();
         if self.waitlist_open() && queue > 0 {
             // Nobody skips the line by accident, so the officers see where the player stands.
@@ -90,14 +115,24 @@ impl Core {
             ),
             None => format!("Linked to <@{member}>, and not banned."),
         };
-        let line = format!("g accept {player}");
-        self.send_queue.push(line.clone());
-        self.awaiting.push(Waiter::Joining, &line);
-        self.joining.accepts.push_back(Accept {
+        self.run_step(Step::Accept {
             player: player.into(),
             reason,
         });
         vec![]
+    }
+
+    pub(super) fn invite_on_own(&mut self, player: &str) {
+        self.run_step(Step::Invite {
+            player: player.into(),
+        });
+    }
+
+    fn run_step(&mut self, step: Step) {
+        let line = format!("g {} {}", step.definition().name, step.player());
+        self.send_queue.push(line.clone());
+        self.awaiting.push(Waiter::Joining, &line);
+        self.joining.steps.push_back(step);
     }
 
     fn not_taken(&self, player: &str, why: &str) -> Vec<Action> {
@@ -105,31 +140,37 @@ impl Core {
         self.join_request(player, &note, true)
     }
 
-    // Hypixel answers guild commands in order, so a reply belongs to the oldest accept.
+    // Hypixel answers guild commands in order, so a reply belongs to the oldest step.
     pub(super) fn joining_reply(&mut self, line: &str) -> Option<Vec<Action>> {
         if !self.awaiting.order().contains(&Waiter::Joining) {
             return None;
         }
-        let guild = guild::of(&ACCEPT);
-        let player = &self.joining.accepts.front()?.player;
-        let (reply, success) =
-            replies::answer(guild.succeeded, player, line, self.bridge_account.name())?;
+        let step = self.joining.steps.front()?;
+        let guild = guild::of(step.definition());
+        let account = self.bridge_account.name();
+        let (reply, success) = replies::answer(guild.succeeded, step.player(), line, account)?;
         self.awaiting.done(Waiter::Joining);
-        let accept = self.joining.accepts.pop_front()?;
-        let reply = (guild.explain)(&accept.player, reply);
-        Some(vec![accept_audit(
-            accept,
-            &reply,
-            if success { GREEN } else { RED },
-        )])
+        let step = self.joining.steps.pop_front()?;
+        let reply = (guild.explain)(step.player(), reply);
+        Some(match step {
+            Step::Accept { player, reason } => {
+                let color = if success { GREEN } else { RED };
+                vec![accept_audit(player, reason, &reply, color)]
+            }
+            Step::Invite { .. } if success => vec![],
+            Step::Invite { player } => {
+                self.invite_failed(&player, &format!("Hypixel said: {reply}"), RED)
+            }
+        })
     }
 
     pub(super) fn joining_expired(&mut self) -> Vec<Action> {
-        self.joining
-            .accepts
-            .pop_front()
-            .map(|accept| accept_audit(accept, NO_ANSWER, YELLOW))
-            .into_iter()
-            .collect()
+        match self.joining.steps.pop_front() {
+            Some(Step::Accept { player, reason }) => {
+                vec![accept_audit(player, reason, NO_ANSWER, YELLOW)]
+            }
+            Some(Step::Invite { player }) => self.invite_failed(&player, NO_ANSWER, YELLOW),
+            None => vec![],
+        }
     }
 }

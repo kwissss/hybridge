@@ -164,6 +164,10 @@ _Avoid_: Queue list, application list
 The message with the Join and Leave buttons of the waitlist and the number of players who wait. The bridge keeps it up to date.
 _Avoid_: Waitlist panel, queue message
 
+**Offer**:
+A free slot that the waitlist holds for 24 hours for the first player in the queue. The player gets a guild invite and a DM. The offer ends when the player joins, presses Later or No thanks, or after 24 hours.
+_Avoid_: Invite (the guild invite is only one part of an offer), reservation
+
 **Link**:
 The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile. An admin can also set one with /forcelink, and the bridge makes auto-links.
 _Avoid_: Connection

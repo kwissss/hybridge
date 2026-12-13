@@ -251,7 +251,7 @@ impl Core {
             Area::Motd => self.motd_control(panel, action, input),
             Area::Members => Ok(self.members_control(panel, action)),
             Area::Bans => self.bans_control(panel, action, input, now),
-            Area::Joining => Ok(self.joining_control(action, input)),
+            Area::Joining => Ok(self.joining_control(action, input, now)),
             _ => Ok(vec![]),
         }
     }
@@ -384,7 +384,7 @@ impl Core {
             fields: Vec::new(),
         }));
         if key == Key::WaitlistChannel {
-            actions.extend(self.waitlist_moved());
+            actions.extend(self.waitlist_moved(now));
         }
         if key.role_sync() {
             let dropped: Vec<NonZeroU64> = managed_before

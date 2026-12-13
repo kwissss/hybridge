@@ -61,6 +61,13 @@ const MIGRATIONS: &[&str] = &[
         channel INTEGER NOT NULL,
         message INTEGER NOT NULL
     );
+    CREATE TABLE offers (
+        member INTEGER PRIMARY KEY,
+        player TEXT NOT NULL,
+        until INTEGER NOT NULL,
+        dm_channel INTEGER,
+        dm_message INTEGER
+    );
 ",
 ];
 
@@ -504,7 +511,7 @@ pub fn spawn(store: Store) -> (mpsc::UnboundedSender<StoreJob>, JoinHandle<()>) 
                 StoreJob::Seen(seen) => store.save_seen(&seen),
                 StoreJob::ForgetSeen(uuid) => store.forget_seen(&uuid),
                 StoreJob::Bans(bans) => store.save_bans(&bans),
-                StoreJob::Waitlist(waitlist) => store.save_waitlist(&waitlist),
+                StoreJob::Waitlist(waitlist) => store.save_waitlist(&waitlist, SystemTime::now()),
             })
             .await;
         }

@@ -105,7 +105,7 @@ async fn main() -> ExitCode {
         history: store.history(5),
         last_seen: store.last_seen(),
         bans: store.bans(),
-        waitlist: store.waitlist(),
+        waitlist: store.waitlist(SystemTime::now()),
         ..Settings::default()
     };
     for (key, value, source) in &config.settings {
@@ -290,6 +290,16 @@ impl Effects {
             } => {
                 let message = self.poster.post_with_id(channel, &embed, &buttons).await;
                 let _ = self.fetched.send(Event::SignUpPosted { channel, message });
+            }
+            Action::DirectMessage {
+                member,
+                embed,
+                buttons,
+            } => {
+                let message = self.poster.direct_message(member, &embed, &buttons).await;
+                let _ = self
+                    .fetched
+                    .send(Event::DirectMessageSent { member, message });
             }
             Action::EditMessage {
                 message,

@@ -169,6 +169,26 @@ impl Poster {
         Some(message.ok()?.id.into_nonzero())
     }
 
+    // A member who blocks DMs from server members makes this fail.
+    pub async fn direct_message(
+        &self,
+        member: NonZeroU64,
+        embed: &Embed,
+        buttons: &[Button],
+    ) -> Option<MessageRef> {
+        let channel = async {
+            let channel = self.client.create_private_channel(Id::from(member)).await?;
+            Ok::<_, Box<dyn std::error::Error + Send + Sync>>(channel.model().await?.id)
+        };
+        let channel = channel
+            .await
+            .inspect_err(|err| warn!(error = %err, "cannot open a DM"))
+            .ok()?
+            .into_nonzero();
+        let message = self.post_with_id(channel, embed, buttons).await?;
+        Some(MessageRef { channel, message })
+    }
+
     pub async fn edit_message(
         &self,
         message: MessageRef,

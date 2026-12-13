@@ -1,7 +1,9 @@
 use std::num::NonZeroU64;
+use std::time::Instant;
 
 use super::commands::result_embed;
 use super::embeds::{Embed, GREEN, RED, YELLOW, alert};
+use super::offers::{Held, Offer};
 use super::panel_pages::Area;
 use super::{Action, Button, ButtonPress, Core, MessageRef, Response};
 
@@ -12,12 +14,19 @@ pub struct WaitlistState {
     pub queue: Vec<NonZeroU64>,
     // The sign-up message with the Join and Leave buttons.
     pub sign_up: Option<MessageRef>,
+    pub offers: Vec<Offer>,
 }
 
 #[derive(Default)]
 pub struct Waitlist {
-    queue: Vec<NonZeroU64>,
+    pub(super) queue: Vec<NonZeroU64>,
     sign_up: Option<MessageRef>,
+    pub(super) offers: Vec<Held>,
+    // As the store held them at start, with the time left, until the first event gives a time.
+    pub(super) pending: Vec<Offer>,
+    // A read of the guild info for a free slot is on its way.
+    pub(super) checking: bool,
+    pub(super) last_check: Option<Instant>,
 }
 
 impl Waitlist {
@@ -25,6 +34,8 @@ impl Waitlist {
         Self {
             queue: state.queue,
             sign_up: state.sign_up,
+            pending: state.offers,
+            ..Self::default()
         }
     }
 
@@ -90,15 +101,16 @@ impl Core {
     }
 
     // A sign-up message that went missing, such as after a failed post, comes back at start.
-    pub(super) fn start_waitlist(&mut self) -> Vec<Action> {
+    pub(super) fn start_waitlist(&mut self, now: Instant) -> Vec<Action> {
+        self.start_offers(now);
         match (self.settings.waitlist_channel, self.waitlist.sign_up) {
             (Some(channel), Some(message)) if message.channel == channel => vec![],
-            _ => self.waitlist_moved(),
+            _ => self.waitlist_moved(now),
         }
     }
 
     // The sign-up channel changed: the old message closes, and the new channel gets one.
-    pub(super) fn waitlist_moved(&mut self) -> Vec<Action> {
+    pub(super) fn waitlist_moved(&mut self, now: Instant) -> Vec<Action> {
         let mut actions: Vec<Action> = self
             .waitlist
             .sign_up
@@ -107,7 +119,7 @@ impl Core {
             .into_iter()
             .collect();
         if !actions.is_empty() {
-            actions.push(self.save_waitlist());
+            actions.push(self.save_waitlist(now));
         }
         if let Some(channel) = self.settings.waitlist_channel {
             actions.push(Action::PostSignUp {
@@ -115,6 +127,7 @@ impl Core {
                 embed: sign_up_embed(self.waitlist.queue.len()),
                 buttons: sign_up_buttons(),
             });
+            self.check_slots(now);
         }
         actions
     }
@@ -123,12 +136,13 @@ impl Core {
         &mut self,
         channel: NonZeroU64,
         message: Option<NonZeroU64>,
+        now: Instant,
     ) -> Vec<Action> {
         let current = self.settings.waitlist_channel == Some(channel);
         match message {
             Some(message) if current => {
                 self.waitlist.sign_up = Some(MessageRef { channel, message });
-                vec![self.save_waitlist()]
+                vec![self.save_waitlist(now)]
             }
             // The channel changed while Discord posted it.
             Some(message) => vec![closed(MessageRef { channel, message })],
@@ -142,7 +156,12 @@ impl Core {
         }
     }
 
-    pub(super) fn waitlist_pressed(&mut self, press: ButtonPress, action: &str) -> Vec<Action> {
+    pub(super) fn waitlist_pressed(
+        &mut self,
+        press: ButtonPress,
+        action: &str,
+        now: Instant,
+    ) -> Vec<Action> {
         let reply = |text: &str, color| Action::Respond {
             interaction: press.interaction.clone(),
             response: Response::Embed {
@@ -156,8 +175,16 @@ impl Core {
             .queue
             .iter()
             .position(|&queued| queued == member);
+        let offered = self
+            .waitlist
+            .offers
+            .iter()
+            .any(|offer| offer.member == member);
         match (action, place) {
             ("join", _) if !self.waitlist_open() => vec![reply("The waitlist is closed.", RED)],
+            ("join", _) if offered => {
+                vec![reply("You have an offer already. Check your DMs.", GREEN)]
+            }
             ("join", Some(index)) => {
                 let text = format!("You are number {} on the waitlist.", index + 1);
                 vec![reply(&text, GREEN)]
@@ -176,14 +203,15 @@ impl Core {
                     self.waitlist.queue.len()
                 );
                 let mut actions = vec![reply(&text, GREEN)];
-                actions.extend(self.queue_changed());
+                actions.extend(self.queue_changed(now));
                 actions.extend(self.redraw_panels(|area| area == Area::Joining));
+                self.check_slots(now);
                 actions
             }
             ("leave", Some(index)) => {
                 self.waitlist.queue.remove(index);
                 let mut actions = vec![reply("You left the waitlist.", GREEN)];
-                actions.extend(self.queue_changed());
+                actions.extend(self.queue_changed(now));
                 actions.extend(self.redraw_panels(|area| area == Area::Joining));
                 actions
             }
@@ -197,6 +225,7 @@ impl Core {
         &mut self,
         member: NonZeroU64,
         officer: NonZeroU64,
+        now: Instant,
     ) -> Vec<Action> {
         let Some(index) = self
             .waitlist
@@ -207,14 +236,14 @@ impl Core {
             return vec![];
         };
         self.waitlist.queue.remove(index);
-        let mut actions = self.queue_changed();
+        let mut actions = self.queue_changed(now);
         let text = format!("<@{officer}> removed <@{member}> from the waitlist.");
         actions.push(Action::audit(result_embed("Waitlist", &text, YELLOW)));
         actions
     }
 
-    fn queue_changed(&mut self) -> Vec<Action> {
-        let mut actions = vec![self.save_waitlist()];
+    pub(super) fn queue_changed(&mut self, now: Instant) -> Vec<Action> {
+        let mut actions = vec![self.save_waitlist(now)];
         if let Some(message) = self.waitlist.sign_up {
             actions.push(Action::EditMessage {
                 message,
@@ -226,10 +255,16 @@ impl Core {
         actions
     }
 
-    fn save_waitlist(&self) -> Action {
+    pub(super) fn save_waitlist(&self, now: Instant) -> Action {
         Action::SaveWaitlist(WaitlistState {
             queue: self.waitlist.queue.clone(),
             sign_up: self.waitlist.sign_up,
+            offers: self
+                .waitlist
+                .offers
+                .iter()
+                .map(|held| held.stored(now))
+                .collect(),
         })
     }
 }
