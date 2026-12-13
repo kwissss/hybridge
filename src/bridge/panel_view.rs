@@ -225,6 +225,13 @@ impl Core {
             },
             Block::Divider { big: false },
             Block::Section {
+                text:
+                    "### 👥 Members\nThe guild's members, when each was last seen, and their links"
+                        .into(),
+                button: edit(Area::Members),
+            },
+            Block::Divider { big: false },
+            Block::Section {
                 text: match self.bans.all().len() {
                     0 => "### 🚫 Bans\nNo player is banned".into(),
                     count => format!("### 🚫 Bans\n{}", plural(count, "banned player")),

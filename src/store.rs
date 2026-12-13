@@ -10,7 +10,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::warn;
 
-use crate::bridge::{Ban, Change, Link, Refusal};
+use crate::bridge::{Ban, Change, Link, Refusal, Seen};
 
 pub const DATABASE: &str = "/config/hybridge.db";
 
@@ -38,6 +38,9 @@ const MIGRATIONS: &[&str] = &[
         discord INTEGER NOT NULL,
         named TEXT
     );
+",
+    "
+    CREATE TABLE last_seen (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL);
 ",
     "
     CREATE TABLE bans (
@@ -355,6 +358,39 @@ impl Store {
         )
     }
 
+    pub fn last_seen(&self) -> Vec<Seen> {
+        self.rows(
+            "the last seen times",
+            "SELECT uuid, name, at FROM last_seen ORDER BY rowid",
+            [],
+            |row| {
+                let at = u64::try_from(row.get::<_, i64>(2)?).unwrap_or_default();
+                Ok(Some(Seen {
+                    uuid: row.get(0)?,
+                    name: row.get(1)?,
+                    at: UNIX_EPOCH + Duration::from_secs(at),
+                }))
+            },
+        )
+    }
+
+    pub fn save_seen(&self, seen: &Seen) {
+        self.write("a last seen time", |transaction| {
+            transaction.execute(
+                "INSERT OR REPLACE INTO last_seen (uuid, name, at) VALUES (?1, ?2, ?3)",
+                params![seen.uuid, seen.name, unix(seen.at)],
+            )?;
+            Ok(())
+        });
+    }
+
+    pub fn forget_seen(&self, uuid: &str) {
+        self.write("a last seen time", |transaction| {
+            transaction.execute("DELETE FROM last_seen WHERE uuid = ?1", [uuid])?;
+            Ok(())
+        });
+    }
+
     // A failed read starts the bridge without that state instead of stopping it.
     fn rows<T>(
         &self,
@@ -437,6 +473,8 @@ pub enum StoreJob {
     LinkRefusals(Vec<Refusal>),
     Mutes(Vec<(String, Duration)>),
     Setting(Change),
+    Seen(Seen),
+    ForgetSeen(String),
     Bans(Vec<Ban>),
 }
 
@@ -452,6 +490,8 @@ pub fn spawn(store: Store) -> (mpsc::UnboundedSender<StoreJob>, JoinHandle<()>) 
                 StoreJob::LinkRefusals(refusals) => store.save_link_refusals(&refusals),
                 StoreJob::Mutes(mutes) => store.save_mutes(&mutes, SystemTime::now()),
                 StoreJob::Setting(change) => store.change_setting(&change),
+                StoreJob::Seen(seen) => store.save_seen(&seen),
+                StoreJob::ForgetSeen(uuid) => store.forget_seen(&uuid),
                 StoreJob::Bans(bans) => store.save_bans(&bans),
             })
             .await;

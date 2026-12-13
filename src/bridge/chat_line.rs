@@ -116,6 +116,30 @@ fn parse_list(line: &str) -> Option<ListLine> {
         .then_some(ListLine::End)
 }
 
+// Minecraft's green, which Hypixel gives the dot after an online member in its member list.
+const ONLINE_DOT: u32 = 0x55FF55;
+
+// The members with a green dot in lines of the member list. The colors start at byte offsets
+// of the text, which can hold more than one line.
+pub fn online_members(text: &str, colors: &[(usize, u32)]) -> Vec<String> {
+    let mut online = Vec::new();
+    let mut start = 0;
+    for (at, dot) in text.match_indices('●') {
+        let color = colors
+            .iter()
+            .take_while(|(offset, _)| *offset <= at)
+            .last()
+            .map(|(_, color)| *color);
+        if color == Some(ONLINE_DOT)
+            && let Some(name) = text[start..at].split_whitespace().last()
+        {
+            online.push(name.to_string());
+        }
+        start = at + dot.len();
+    }
+    online
+}
+
 enum Subject {
     First,
     AfterMarker,

@@ -43,7 +43,7 @@ pub(super) fn click(control: &str, values: &[&str], token: &str) -> Event {
     )
 }
 
-fn text(panel: &Panel) -> String {
+pub(super) fn text(panel: &Panel) -> String {
     let mut lines = Vec::new();
     for block in &panel.blocks {
         match block {

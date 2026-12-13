@@ -108,6 +108,8 @@ struct QueryRequest {
     then: Option<Then>,
     // The member list for the role sync, which no member asked for.
     roster: bool,
+    // The members with an online dot in the member list.
+    online: Vec<String>,
 }
 
 #[derive(Default)]
@@ -162,6 +164,7 @@ impl Core {
             output: Vec::new(),
             then: None,
             roster: false,
+            online: Vec::new(),
         });
         // Officers' queries can show the guild's internals, so only they see them.
         vec![Action::Respond {
@@ -182,6 +185,7 @@ impl Core {
             output: Vec::new(),
             then: Some(Then::ShowMotd),
             roster: false,
+            online: Vec::new(),
         });
     }
 
@@ -195,6 +199,7 @@ impl Core {
             output: Vec::new(),
             then: None,
             roster: true,
+            online: Vec::new(),
         });
     }
 
@@ -213,6 +218,7 @@ impl Core {
             output: Vec::new(),
             then: Some(Then::Leave(leave, interaction)),
             roster: false,
+            online: Vec::new(),
         });
     }
 
@@ -226,16 +232,24 @@ impl Core {
     pub(in crate::bridge) fn query_line(
         &mut self,
         line: &str,
+        colors: &[(usize, u32)],
         now: Instant,
     ) -> Option<Vec<Action>> {
         if !self.awaiting.order().contains(&Waiter::Query) {
             return None;
         }
         let request = self.queries.requests.front_mut()?;
+        // Only the dot's color shows whether a member is online.
+        let online = if request.roster {
+            chat_line::online_members(line, colors)
+        } else {
+            Vec::new()
+        };
         let parts: Vec<&str> = line.lines().map(str::trim_end).collect();
         if parts.len() > 1
             && let Some(title) = frame(parts[0])
         {
+            request.online.extend(online);
             let output = std::iter::once(title)
                 .chain(
                     parts[1..]
@@ -264,6 +278,7 @@ impl Core {
             Some(ChatLine::Message { .. } | ChatLine::GuildNotification { .. })
         );
         if request.open && !chat {
+            request.online.extend(online);
             request.output.push(line.trim_end().to_string());
             return Some(vec![]);
         }
@@ -294,7 +309,7 @@ impl Core {
             .filter(|line| !line.is_empty())
             .collect();
         if request.roster {
-            return self.roster_received(&lines, now);
+            return self.roster_received(&lines, request.online, now);
         }
         if let Some(Then::ShowMotd) = request.then {
             return self.motd_listed(Ok(&lines));
@@ -345,8 +360,7 @@ impl Core {
         }
         let request = self.queries.requests.pop_front().expect("checked above");
         if request.roster {
-            self.roster_failed(now);
-            return vec![];
+            return self.roster_failed(now);
         }
         match request.then {
             Some(Then::ShowMotd) => self.motd_listed(Err(NO_ANSWER)),

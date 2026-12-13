@@ -1,0 +1,219 @@
+use super::auto_links::{MOJANG_STEVE, STEVE, link};
+use super::panel::{PANEL, input, panel_of, text};
+use super::*;
+
+const LIST_START: [&str; 3] = [
+    "-----------------------------------------------------",
+    "Guild Name: TEST Guild Pls Ignore",
+    "",
+];
+const LIST_END: [&str; 3] = [
+    "Total Members: 4",
+    "Online Members: 2",
+    "-----------------------------------------------------",
+];
+
+// A line of the member list, whose dot is green for an online member and red for the others.
+// The texts follow the captured /g members output. The dot colors are Minecraft's green and
+// red, which no capture shows yet.
+fn listed(text: &str, online: &[bool]) -> Event {
+    let mut colors = vec![(0, 0xFFFFFF)];
+    for ((at, _), &on) in text.match_indices('●').zip(online) {
+        colors.push((at, if on { 0x55FF55 } else { 0xFF5555 }));
+        colors.push((at + '●'.len_utf8(), 0xFFFFFF));
+    }
+    Event::ChatLine(ChatText {
+        text: text.into(),
+        colors,
+    })
+}
+
+fn officer_opens(core: &mut Core, now: Instant) -> Vec<Action> {
+    core.handle(
+        input("open:members", &[], &[OFFICER_ROLE], false, "t1"),
+        now,
+    )
+}
+
+fn officer_clicks(core: &mut Core, control: &str, now: Instant) -> Vec<Action> {
+    core.handle(
+        input(
+            &format!("cfg:{PANEL}:{control}"),
+            &[],
+            &[OFFICER_ROLE],
+            false,
+            "b1",
+        ),
+        now,
+    )
+}
+
+fn feed(core: &mut Core, events: Vec<Event>, now: Instant) -> Vec<Action> {
+    events
+        .into_iter()
+        .flat_map(|event| core.handle(event, now))
+        .collect()
+}
+
+fn list_of(rows: Vec<Event>) -> Vec<Event> {
+    LIST_START
+        .iter()
+        .map(|text| line(text))
+        .chain(rows)
+        .chain(LIST_END.iter().map(|text| line(text)))
+        .collect()
+}
+
+fn four_members() -> Vec<Event> {
+    list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        line(""),
+        line("                             -- Officer --"),
+        listed("[VIP] Steve ●  ", &[true]),
+        line(""),
+        line("                             -- Member --"),
+        listed("[MVP+] Alex ●  Bob ●  ", &[false, false]),
+    ])
+}
+
+fn edited(actions: &[Action]) -> String {
+    let panels: Vec<&Panel> = actions
+        .iter()
+        .filter_map(|action| match action {
+            Action::EditPanel { panel, .. } => Some(panel),
+            _ => None,
+        })
+        .collect();
+    let [panel] = panels.as_slice() else {
+        panic!("{actions:?}");
+    };
+    text(panel)
+}
+
+#[test]
+fn an_officer_opens_the_page_and_it_lists_the_members_by_rank() {
+    let (mut core, now) = connected_core_with(Settings {
+        links: vec![link(7, "Steve")],
+        last_seen: vec![Seen {
+            uuid: "0123456789abcdef0123456789abcdef".into(),
+            name: "Alex".into(),
+            at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
+        }],
+        ..settings()
+    });
+    core.handle(Event::Connected(Side::Discord), now);
+    core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
+    let opened = officer_opens(&mut core, now);
+    let shown = text(panel_of(&opened));
+    assert!(
+        shown.contains("Reading the member list from Hypixel…"),
+        "{shown}"
+    );
+    let sent = sends_over_time(&mut core, opened, now);
+    assert!(
+        sent.contains(&Action::SendInGame("g members".into())),
+        "{sent:?}"
+    );
+    let later = now + Duration::from_secs(6);
+    let shown = edited(&feed(&mut core, four_members(), later));
+    assert_eq!(
+        shown,
+        "## 👥 Members\n4 members · 2 online now\n\
+         **Guild Master**\n\
+         🟢 **KRISTIAAAAAAAAAN** · online now\n\
+         **Officer**\n\
+         🟢 **Steve** · online now · <@7>\n\
+         **Member**\n\
+         ⚫ **Alex** · seen <t:1690000000:R>\n\
+         ⚫ **Bob** · not seen yet"
+    );
+}
+
+#[test]
+fn online_dots_in_the_member_list_set_the_last_seen_time() {
+    let (mut core, now) = ready_core();
+    let opened = officer_opens(&mut core, now);
+    sends_over_time(&mut core, opened, now);
+    let later = now + Duration::from_secs(6);
+    let fetches: Vec<Action> = feed(&mut core, four_members(), later)
+        .into_iter()
+        .filter(|action| matches!(action, Action::Fetch(_)))
+        .collect();
+    // The bridge account needs no time, and Alex and Bob are offline.
+    assert_eq!(fetches, [Action::Fetch(Fetch::Uuid("steve".into()))]);
+    let saved: Vec<Action> = core
+        .handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), later)
+        .into_iter()
+        .filter(|action| matches!(action, Action::SaveSeen(_)))
+        .collect();
+    assert_eq!(
+        saved,
+        [Action::SaveSeen(Seen {
+            uuid: STEVE.into(),
+            name: "Steve".into(),
+            at: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_008),
+        })]
+    );
+}
+
+#[test]
+fn a_logout_after_the_list_shows_the_time_in_place_of_online_now() {
+    let (mut core, now) = ready_core();
+    let opened = officer_opens(&mut core, now);
+    sends_over_time(&mut core, opened, now);
+    let later = now + Duration::from_secs(6);
+    feed(&mut core, four_members(), later);
+    core.handle(line("Guild > Steve left."), later);
+    core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), later);
+    let shown = text(panel_of(&officer_clicks(&mut core, "members:0", later)));
+    assert!(
+        shown.contains("1 online now") && shown.contains("⚫ **Steve** · seen <t:1700000008:R>"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_large_guild_shows_25_members_on_each_page() {
+    let (mut core, now) = ready_core();
+    let opened = officer_opens(&mut core, now);
+    sends_over_time(&mut core, opened, now);
+    let names: Vec<String> = (1..=30).map(|n| format!("Player_{n:02}")).collect();
+    let rows: Vec<Event> = names
+        .iter()
+        .map(|name| listed(&format!("[VIP] {name} ●  "), &[false]))
+        .collect();
+    let mut list = vec![line("                             -- Member --")];
+    list.extend(rows);
+    let later = now + Duration::from_secs(6);
+    let first = edited(&feed(&mut core, list_of(list), later));
+    assert!(first.contains("**Player\\_25**"), "{first}");
+    assert!(!first.contains("Player\\_26"), "{first}");
+    assert!(first.ends_with("-# Page 1 of 2"), "{first}");
+    let next = officer_clicks(&mut core, "members:1", later);
+    let page = panel_of(&next);
+    let second = text(page);
+    assert!(
+        second.contains("**Member**\n⚫ **Player\\_26** · not seen yet"),
+        "{second}"
+    );
+    assert!(!second.contains("Player\\_25"), "{second}");
+    assert!(second.ends_with("-# Page 2 of 2"), "{second}");
+    let buttons: Vec<(&str, &str)> = page
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Buttons(buttons) => Some(buttons),
+            _ => None,
+        })
+        .flatten()
+        .map(|button| (button.label.as_str(), button.id.as_str()))
+        .collect();
+    assert_eq!(
+        buttons,
+        [
+            ("Previous", "cfg:900:members:0"),
+            ("Back", "cfg:900:area:overview"),
+        ]
+    );
+}

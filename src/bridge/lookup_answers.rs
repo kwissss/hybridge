@@ -3,7 +3,7 @@ use std::time::Instant;
 use super::commands;
 use super::commands::level::{level_embed, level_line};
 use super::embeds::{RED, alert};
-use super::lookups::Outcome;
+use super::lookups::{Outcome, UuidUse};
 use super::{Action, Caller, Core, Requester, Response};
 
 impl Core {
@@ -58,10 +58,30 @@ impl Core {
         }
     }
 
-    // The answer comes back to lookup_outcomes as Outcome::Uuid, with the name.
-    pub(super) fn resolve_uuid(&mut self, player: &str, now: Instant) -> Vec<Action> {
-        let outcomes = self.lookups.uuid(player.into(), now);
-        self.lookup_outcomes(outcomes, now)
+    // On success, the player is Mojang's spelling of the name.
+    fn uuid_found(
+        &mut self,
+        purpose: UuidUse,
+        player: String,
+        uuid: Result<String, String>,
+        now: Instant,
+    ) -> Vec<Action> {
+        match (purpose, uuid) {
+            (UuidUse::Seen(at), Ok(uuid)) => self.seen_found(player, uuid, at),
+            (UuidUse::Left, Ok(uuid)) => self.left_found(uuid),
+            // Mojang cannot always name a player, and last seen times do without that player.
+            (UuidUse::Seen(_) | UuidUse::Left, Err(_)) => vec![],
+            (UuidUse::Ban(request), uuid) => self.ban_found(request, &player, uuid, now),
+            (
+                UuidUse::Unban {
+                    officer,
+                    interaction,
+                },
+                uuid,
+            ) => self.unban_found(officer, interaction.token, &player, uuid),
+            (UuidUse::JoinRequest, uuid) => self.join_request_checked(&player, uuid),
+            (UuidUse::Joined, uuid) => self.join_checked(&player, uuid),
+        }
     }
 
     // A slash lookup is always deferred, so its answer edits the first response.
@@ -70,10 +90,11 @@ impl Core {
         for outcome in outcomes {
             match outcome {
                 Outcome::Fetch(fetch) => actions.push(Action::Fetch(fetch)),
-                // Each part that waits for a UUID looks for the name that it asked about.
-                Outcome::Uuid { asked, found } => {
-                    actions.extend(self.bans_uuid_found(&asked, &found, now));
-                }
+                Outcome::Uuid {
+                    purpose,
+                    player,
+                    uuid,
+                } => actions.extend(self.uuid_found(purpose, player, uuid, now)),
                 Outcome::Alert(text) => actions.push(Action::alert(alert(text, RED))),
                 Outcome::Linked(waiter) => actions.extend(self.linked_by_profile(waiter)),
                 Outcome::Named(waiter, named) => {

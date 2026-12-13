@@ -198,14 +198,14 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let folder = Folder::new("newer");
     drop(Store::open(&folder.database()).unwrap());
     let connection = Connection::open(folder.database()).unwrap();
-    connection.pragma_update(None, "user_version", 4).unwrap();
+    connection.pragma_update(None, "user_version", 5).unwrap();
     drop(connection);
     let Err(err) = Store::open(&folder.database()) else {
         panic!("a newer database opened");
     };
     assert_eq!(
         err.to_string(),
-        "/config/hybridge.db has schema version 4, but this Hybridge knows only up to 3. A \
+        "/config/hybridge.db has schema version 5, but this Hybridge knows only up to 4. A \
          newer Hybridge wrote it, so start that version again."
     );
 }
@@ -220,4 +220,25 @@ fn only_the_bridge_user_can_read_the_database() {
         .permissions()
         .mode();
     assert_eq!(mode & 0o777, 0o600);
+}
+
+#[test]
+fn last_seen_survives_a_restart_and_follows_the_uuid() {
+    let folder = Folder::new("last-seen");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.last_seen(), []);
+    let seen = |uuid: &str, name: &str, at: u64| Seen {
+        uuid: uuid.into(),
+        name: name.into(),
+        at: UNIX_EPOCH + Duration::from_secs(at),
+    };
+    let steve = "8667ba71b85a4004af54457a9734eed7";
+    let polarblunk = "02dc5178f7ec425484011a57a7442a2f";
+    store.save_seen(&seen(steve, "Steve", 1_700_000_000));
+    store.save_seen(&seen(polarblunk, "PolarBlunk", 1_700_000_100));
+    store.save_seen(&seen(steve, "Steve2", 1_700_000_200));
+    store.forget_seen(polarblunk);
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.last_seen(), [seen(steve, "Steve2", 1_700_000_200)]);
 }

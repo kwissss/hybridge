@@ -292,6 +292,7 @@ impl Core {
                 )));
             }
             Area::Motd => blocks.extend(self.motd_page(panel)),
+            Area::Members => blocks.extend(self.members_page(panel)),
             Area::Bans => blocks.extend(self.bans_page(panel)),
             Area::Overview => {}
         }

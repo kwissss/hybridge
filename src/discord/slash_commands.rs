@@ -13,7 +13,7 @@ use twilight_model::id::marker::{ApplicationMarker, GuildMarker};
 use crate::bridge::{Argument, Definition, Kind, all_commands};
 
 // A command with subcommands cannot run alone, so /config takes its area as a choice.
-const CONFIG_AREAS: [(&str, &str); 8] = [
+const CONFIG_AREAS: [(&str, &str); 9] = [
     (
         "channels",
         "Channels: guild chat, officer chat, log, guild notifications",
@@ -27,6 +27,7 @@ const CONFIG_AREAS: [(&str, &str); 8] = [
     ("notifications", "Guild notifications"),
     ("hypixel", "Hypixel API key"),
     ("motd", "MOTD: the guild's message of the day"),
+    ("members", "Members: last seen times and links"),
     ("bans", "Bans: players who cannot join the guild"),
 ];
 

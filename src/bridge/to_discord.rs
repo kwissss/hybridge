@@ -50,6 +50,7 @@ impl Core {
                 if let Some(player) = player.as_deref() {
                     actions.extend(self.roster_notification(&text, player, now));
                     actions.extend(self.mute_notification(&text, player, now));
+                    actions.extend(self.seen_notification(&text, player, now));
                     actions.extend(self.ban_check_on_join(&text, player, now));
                 }
                 let channel = self
@@ -81,6 +82,7 @@ impl Core {
                 name,
                 message,
             }) => {
+                let seen = self.seen_in_chat(&name, now);
                 let command = self.prefix_command(&message);
                 let mut actions = self.relay_line(chat, rank, &name, message, colors, now);
                 // A muted account cannot answer, and Discord must not show a reply the game never saw.
@@ -96,6 +98,7 @@ impl Core {
                         now,
                     ));
                 }
+                actions.extend(seen);
                 actions
             }
             None => vec![],

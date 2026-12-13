@@ -5,7 +5,7 @@ use super::commands::guild::{self, GuildInput};
 use super::commands::moderation::ModerationRequest;
 use super::commands::{self, failure_embed, result_embed};
 use super::embeds::{Embed, GREEN, RED, YELLOW, alert};
-use super::lookups::PlayerId;
+use super::lookups::UuidUse;
 use super::panel_pages::Area;
 use super::{Action, Core, Interaction, Response, in_game, mute_sync};
 
@@ -26,22 +26,10 @@ pub struct Ban {
 #[derive(Default)]
 pub struct Bans {
     list: Vec<Ban>,
-    // What waits for a player's UUID, by the lowercase name that was looked up.
-    waiting: Vec<(String, Waiting)>,
 }
 
-enum Waiting {
-    Ban(Request),
-    Unban {
-        officer: NonZeroU64,
-        interaction: Interaction,
-    },
-    JoinRequest,
-    Joined,
-}
-
-// A ban from /ban or the Bans page. Its reply was deferred.
-struct Request {
+// A ban from /ban or the Bans page, while Mojang looks up the UUID. Its reply was deferred.
+pub struct BanRequest {
     reason: String,
     length: Option<Duration>,
     officer: NonZeroU64,
@@ -51,10 +39,7 @@ struct Request {
 
 impl Bans {
     pub fn new(list: Vec<Ban>) -> Self {
-        Self {
-            list,
-            waiting: Vec::new(),
-        }
+        Self { list }
     }
 
     pub(super) fn all(&self) -> &[Ban] {
@@ -121,21 +106,18 @@ impl Core {
         if self.kick_line(player, reason).len() > in_game::LINE_LIMIT {
             return Err("The reason is too long.".into());
         }
-        self.bans.waiting.push((
-            player.to_ascii_lowercase(),
-            Waiting::Ban(Request {
-                reason: reason.into(),
-                length,
-                officer,
-                officer_name,
-                interaction: interaction.clone(),
-            }),
-        ));
+        let request = BanRequest {
+            reason: reason.into(),
+            length,
+            officer,
+            officer_name,
+            interaction: interaction.clone(),
+        };
         let mut actions = vec![Action::Respond {
             interaction,
             response: Response::Deferred { ephemeral: true },
         }];
-        actions.extend(self.resolve_uuid(player, now));
+        actions.extend(self.find_uuid(player, UuidUse::Ban(request), now));
         Ok(actions)
     }
 
@@ -146,18 +128,15 @@ impl Core {
         interaction: Interaction,
         now: Instant,
     ) -> Vec<Action> {
-        self.bans.waiting.push((
-            player.to_ascii_lowercase(),
-            Waiting::Unban {
-                officer,
-                interaction: interaction.clone(),
-            },
-        ));
         let mut actions = vec![Action::Respond {
-            interaction,
+            interaction: interaction.clone(),
             response: Response::Deferred { ephemeral: true },
         }];
-        actions.extend(self.resolve_uuid(player, now));
+        let purpose = UuidUse::Unban {
+            officer,
+            interaction,
+        };
+        actions.extend(self.find_uuid(player, purpose, now));
         actions
     }
 
@@ -166,10 +145,7 @@ impl Core {
         if self.bans.list.is_empty() {
             return self.join_request(player, "", true);
         }
-        self.bans
-            .waiting
-            .push((player.to_ascii_lowercase(), Waiting::JoinRequest));
-        self.resolve_uuid(player, now)
+        self.find_uuid(player, UuidUse::JoinRequest, now)
     }
 
     // Hypixel lets a player in without the bridge, such as through an officer's invite.
@@ -182,44 +158,20 @@ impl Core {
         if self.bans.list.is_empty() || !text.ends_with(" joined the guild!") {
             return vec![];
         }
-        self.bans
-            .waiting
-            .push((player.to_ascii_lowercase(), Waiting::Joined));
-        self.resolve_uuid(player, now)
+        self.find_uuid(player, UuidUse::Joined, now)
     }
 
-    pub(super) fn bans_uuid_found(
-        &mut self,
-        asked: &str,
-        found: &Result<PlayerId, String>,
-        now: Instant,
-    ) -> Vec<Action> {
-        let key = asked.to_ascii_lowercase();
-        let waiting: Vec<Waiting> = self
-            .bans
-            .waiting
-            .extract_if(.., |(name, _)| *name == key)
-            .map(|(_, waiting)| waiting)
-            .collect();
-        let mut actions = Vec::new();
-        for waiting in waiting {
-            actions.extend(match waiting {
-                Waiting::Ban(request) => self.ban_found(request, found, now),
-                Waiting::Unban {
-                    officer,
-                    interaction,
-                } => self.unban_found(officer, interaction.token, found),
-                Waiting::JoinRequest => self.join_request_checked(asked, found),
-                Waiting::Joined => self.join_checked(asked, found),
-            });
-        }
-        actions
+    fn find_uuid(&mut self, player: &str, purpose: UuidUse, now: Instant) -> Vec<Action> {
+        let outcomes = self.lookups.find_uuid(player.into(), purpose, now);
+        self.lookup_outcomes(outcomes, now)
     }
 
-    fn ban_found(
+    // The player is Mojang's spelling of the name.
+    pub(super) fn ban_found(
         &mut self,
-        request: Request,
-        found: &Result<PlayerId, String>,
+        request: BanRequest,
+        player: &str,
+        uuid: Result<String, String>,
         now: Instant,
     ) -> Vec<Action> {
         let token = request.interaction.token.clone();
@@ -229,17 +181,17 @@ impl Core {
                 embed: failure_embed("Ban", text),
             }]
         };
-        let player = match found {
-            Ok(player) => player,
-            Err(text) => return edit(text),
+        let uuid = match uuid {
+            Ok(uuid) => uuid,
+            Err(text) => return edit(&text),
         };
-        if self.bans.of(&player.uuid).is_some() {
-            return edit(&format!("{} is already banned.", player.name));
+        if self.bans.of(&uuid).is_some() {
+            return edit(&format!("{player} is already banned."));
         }
         let at = self.wall_time(now);
         let ban = Ban {
-            uuid: player.uuid.clone(),
-            player: player.name.clone(),
+            uuid,
+            player: player.into(),
             reason: request.reason,
             officer: request.officer,
             at,
@@ -276,31 +228,23 @@ impl Core {
         actions
     }
 
-    fn unban_found(
+    pub(super) fn unban_found(
         &mut self,
         officer: NonZeroU64,
         token: String,
-        found: &Result<PlayerId, String>,
+        player: &str,
+        uuid: Result<String, String>,
     ) -> Vec<Action> {
+        let found = uuid.and_then(|uuid| {
+            let index = self.bans.list.iter().position(|ban| ban.uuid == uuid);
+            index.ok_or_else(|| format!("{player} is not banned."))
+        });
         let index = match found {
-            Ok(player) => match self
-                .bans
-                .list
-                .iter()
-                .position(|ban| ban.uuid == player.uuid)
-            {
-                Some(index) => index,
-                None => {
-                    return vec![Action::EditResponse {
-                        token,
-                        embed: failure_embed("Unban", &format!("{} is not banned.", player.name)),
-                    }];
-                }
-            },
+            Ok(index) => index,
             Err(text) => {
                 return vec![Action::EditResponse {
                     token,
-                    embed: failure_embed("Unban", text),
+                    embed: failure_embed("Unban", &text),
                 }];
             }
         };
@@ -329,8 +273,12 @@ impl Core {
     }
 
     // A failed check leaves the decision to the officers, with the reason.
-    fn join_request_checked(&self, player: &str, found: &Result<PlayerId, String>) -> Vec<Action> {
-        match found.as_ref().map(|found| self.bans.of(&found.uuid)) {
+    pub(super) fn join_request_checked(
+        &self,
+        player: &str,
+        uuid: Result<String, String>,
+    ) -> Vec<Action> {
+        match uuid.as_ref().map(|uuid| self.bans.of(uuid)) {
             Ok(Some(ban)) => {
                 let note = format!(
                     "This player is banned, so the request has no Accept button. Reason: {}",
@@ -346,9 +294,13 @@ impl Core {
         }
     }
 
-    fn join_checked(&mut self, player: &str, found: &Result<PlayerId, String>) -> Vec<Action> {
-        let ban = match found {
-            Ok(found) => match self.bans.of(&found.uuid) {
+    pub(super) fn join_checked(
+        &mut self,
+        player: &str,
+        uuid: Result<String, String>,
+    ) -> Vec<Action> {
+        let ban = match uuid {
+            Ok(uuid) => match self.bans.of(&uuid) {
                 Some(ban) => ban.clone(),
                 None => return vec![],
             },

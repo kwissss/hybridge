@@ -160,7 +160,8 @@ fn slash_cooldown_answers_only_the_user() {
 #[test]
 fn game_commands_reply_in_the_same_chat_and_on_discord() {
     let (mut core, now) = ready_core();
-    let mut actions = core.handle(line("Officer > [VIP] Steve [Officer]: !status"), now);
+    let mut actions =
+        without_last_seen(core.handle(line("Officer > [VIP] Steve [Officer]: !status"), now));
     actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
     let (sent, posted): (Vec<Action>, Vec<Action>) = actions
         .into_iter()

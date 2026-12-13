@@ -1,12 +1,13 @@
 use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::Value;
 
-use super::Requester;
+use super::bans::BanRequest;
 use super::commands;
 use super::commands::level::SkyBlockLevel;
+use super::{Interaction, Requester};
 
 // Mojang lets another player take a changed name only after 37 days, so a cached
 // name never points at the wrong player.
@@ -64,8 +65,38 @@ pub struct Waiter {
     pub player: String,
     // A link check instead of a lookup.
     pub link: Option<LinkCheck>,
-    // Only the UUID, so nothing is fetched after it.
-    pub uuid: bool,
+    // Only the player's UUID, for this use.
+    pub uuid: Option<UuidUse>,
+}
+
+impl Waiter {
+    fn failed(self, text: String) -> Outcome {
+        match self.uuid {
+            Some(purpose) => Outcome::Uuid {
+                purpose,
+                player: self.player,
+                uuid: Err(text),
+            },
+            None => Outcome::Answer(self, Err(text)),
+        }
+    }
+}
+
+// What the bridge does with a player's UUID once Mojang names it.
+pub enum UuidUse {
+    // The player was in the game at this time.
+    Seen(SystemTime),
+    // The player left the guild.
+    Left,
+    Ban(BanRequest),
+    Unban {
+        officer: NonZeroU64,
+        interaction: Interaction,
+    },
+    // A join request, which a banned player makes without an Accept button.
+    JoinRequest,
+    // The player joined the guild, which a banned player must leave.
+    Joined,
 }
 
 pub enum LinkCheck {
@@ -78,27 +109,20 @@ pub enum LinkCheck {
     Auto,
 }
 
-// A player as Mojang knows them.
-#[derive(Debug, Clone, PartialEq)]
-pub struct PlayerId {
-    // Lowercase, without dashes.
-    pub uuid: String,
-    pub name: String,
-}
-
 pub enum Outcome {
     Fetch(Fetch),
-    // The UUID of the name asked for, or why there is none.
-    Uuid {
-        asked: String,
-        found: Result<PlayerId, String>,
-    },
     Answer(Waiter, Result<SkyBlockLevel, String>),
     // The Hypixel profile names the member's Discord account.
     Linked(Waiter),
     // The Discord name on the player's Hypixel profile, for an auto-link.
     Named(Waiter, Option<String>),
     Alert(String),
+    // The player's UUID without dashes. Once found, the name is as Mojang writes it.
+    Uuid {
+        purpose: UuidUse,
+        player: String,
+        uuid: Result<String, String>,
+    },
 }
 
 // Whether Hypixel accepts the API key, as the last lookup showed.
@@ -140,25 +164,24 @@ impl Lookups {
             requester,
             player,
             link,
-            uuid: false,
+            uuid: None,
         };
-        self.start_waiter(waiter, now)
+        self.need_uuid(waiter, now)
     }
 
-    // Only the caller knows what it needs the UUID for, so the answer names the player asked.
-    pub fn uuid(&mut self, player: String, now: Instant) -> Vec<Outcome> {
+    pub fn find_uuid(&mut self, player: String, purpose: UuidUse, now: Instant) -> Vec<Outcome> {
         let waiter = Waiter {
             requester: None,
             player,
             link: None,
-            uuid: true,
+            uuid: Some(purpose),
         };
-        self.start_waiter(waiter, now)
+        self.need_uuid(waiter, now)
     }
 
-    fn start_waiter(&mut self, waiter: Waiter, now: Instant) -> Vec<Outcome> {
+    fn need_uuid(&mut self, waiter: Waiter, now: Instant) -> Vec<Outcome> {
         if !commands::valid_player_name(&waiter.player) {
-            return vec![failed(waiter, "That is not a valid player name.".into())];
+            return vec![waiter.failed("That is not a valid player name.".into())];
         }
         let fetch = Fetch::Uuid(waiter.player.to_ascii_lowercase());
         self.need(fetch, waiter, now)
@@ -264,7 +287,7 @@ impl Lookups {
                 .into_iter()
                 .map(|waiter| {
                     let text = format!("No player is named {}.", waiter.player);
-                    failed(waiter, text)
+                    waiter.failed(text)
                 })
                 .collect(),
             (_, 429) if fetch.hypixel() => {
@@ -320,19 +343,22 @@ impl Lookups {
     ) -> Vec<Outcome> {
         match fetch {
             Fetch::Uuid(_) => match player_of(body) {
-                Some((uuid, name)) if waiter.uuid => vec![Outcome::Uuid {
-                    asked: waiter.player,
-                    found: Ok(PlayerId { uuid, name }),
-                }],
-                Some((uuid, player)) => {
-                    let next = if waiter.link.is_some() {
-                        Fetch::Player(uuid)
-                    } else {
-                        Fetch::Profiles(uuid)
-                    };
-                    self.need(next, Waiter { player, ..waiter }, now)
-                }
-                None => vec![failed(waiter, unavailable(fetch))],
+                Some((uuid, player)) => match waiter.uuid {
+                    Some(purpose) => vec![Outcome::Uuid {
+                        purpose,
+                        player,
+                        uuid: Ok(uuid),
+                    }],
+                    None => {
+                        let next = if waiter.link.is_some() {
+                            Fetch::Player(uuid)
+                        } else {
+                            Fetch::Profiles(uuid)
+                        };
+                        self.need(next, Waiter { player, ..waiter }, now)
+                    }
+                },
+                None => vec![waiter.failed(unavailable(fetch))],
             },
             // Nobody waits for a key check, so it has no body to use.
             Fetch::KeyCheck => vec![],
@@ -396,19 +422,8 @@ impl Lookups {
 fn fail(waiters: Vec<Waiter>, text: String) -> Vec<Outcome> {
     waiters
         .into_iter()
-        .map(|waiter| failed(waiter, text.clone()))
+        .map(|waiter| waiter.failed(text.clone()))
         .collect()
-}
-
-fn failed(waiter: Waiter, text: String) -> Outcome {
-    if waiter.uuid {
-        Outcome::Uuid {
-            asked: waiter.player,
-            found: Err(text),
-        }
-    } else {
-        Outcome::Answer(waiter, Err(text))
-    }
 }
 
 fn unavailable(fetch: &Fetch) -> String {

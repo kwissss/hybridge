@@ -2,7 +2,9 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Duration;
 
-use super::{Ban, BotAccess, Change, Embed, Fetch, Fetched, Link, Panel, PanelInput, Refusal};
+use super::{
+    Ban, BotAccess, Change, Embed, Fetch, Fetched, Link, Panel, PanelInput, Refusal, Seen,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Side {
@@ -263,6 +265,9 @@ pub enum Action {
     SaveBans(Vec<Ban>),
     // The game mutes changed, so the store gets them with the time left on each.
     SaveMutes(Vec<(String, Duration)>),
+    // A member's last seen time changed, or the member left the guild and their row goes.
+    SaveSeen(Seen),
+    ForgetSeen(String),
     // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname.
     // The guild channel finds the Discord server.
     SyncRoles {
