@@ -22,8 +22,9 @@ pub enum Run {
     // The core answers from what it knows. A command for everyone also works in the game, and
     // from a bridge channel it shows there too.
     Answer(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
-    // On Discord, it never shows in the game: the member's own accounts, or a ban.
-    Account(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
+    // The core answers, but on Discord the command never shows in the game, such as a link or
+    // a ban.
+    Private(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
     // The bridge account runs a guild command, and the reply goes into an audit entry.
     Guild(Guild),
     // The bridge account runs a guild command that only shows something, and the member sees
@@ -158,7 +159,7 @@ pub fn find(name: &str) -> Option<&'static Definition> {
 // The core answers these itself, so they also work with the prefix in the game.
 pub fn works_in_game(definition: &Definition) -> bool {
     definition.level == Level::Everyone
-        && matches!(definition.run, Run::Answer(_) | Run::Account(_))
+        && matches!(definition.run, Run::Answer(_) | Run::Private(_))
 }
 
 pub fn failure_embed(title: &str, text: &str) -> Embed {

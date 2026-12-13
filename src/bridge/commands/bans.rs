@@ -26,7 +26,7 @@ pub const BAN: Definition = Definition {
             kind: Kind::Text,
         },
     ],
-    run: Run::Account(ban),
+    run: Run::Private(ban),
 };
 
 pub const UNBAN: Definition = Definition {
@@ -36,7 +36,7 @@ pub const UNBAN: Definition = Definition {
     level: Level::Officer,
     cooldown: Duration::ZERO,
     arguments: &[PLAYER],
-    run: Run::Account(unban),
+    run: Run::Private(unban),
 };
 
 pub(super) const COMMANDS: &[Definition] = &[BAN, UNBAN];
