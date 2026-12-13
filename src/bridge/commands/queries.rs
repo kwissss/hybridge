@@ -123,6 +123,21 @@ struct QueryRequest {
     online: Vec<String>,
 }
 
+impl QueryRequest {
+    fn new(definition: &'static Definition, line: String, then: Option<Then>) -> Self {
+        Self {
+            definition,
+            reply_token: String::new(),
+            line,
+            open: false,
+            output: Vec::new(),
+            then,
+            roster: false,
+            online: Vec::new(),
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Queries {
     requests: VecDeque<QueryRequest>,
@@ -168,14 +183,8 @@ impl Core {
             format!("{base} {player}")
         };
         self.push_query(QueryRequest {
-            definition,
             reply_token: interaction.token.clone(),
-            line,
-            open: false,
-            output: Vec::new(),
-            then: None,
-            roster: false,
-            online: Vec::new(),
+            ..QueryRequest::new(definition, line, None)
         });
         // Officers' queries can show the guild's internals, so only they see them.
         vec![Action::Respond {
@@ -188,29 +197,14 @@ impl Core {
 
     pub(in crate::bridge) fn query_motd(&mut self) {
         let line = "g motd list".to_string();
-        self.push_query(QueryRequest {
-            definition: &MOTD_LIST,
-            reply_token: String::new(),
-            line,
-            open: false,
-            output: Vec::new(),
-            then: Some(Then::ShowMotd),
-            roster: false,
-            online: Vec::new(),
-        });
+        self.push_query(QueryRequest::new(&MOTD_LIST, line, Some(Then::ShowMotd)));
     }
 
     pub(in crate::bridge) fn query_roster(&mut self) {
         let line = "g members".to_string();
         self.push_query(QueryRequest {
-            definition: &ONLINE,
-            reply_token: String::new(),
-            line,
-            open: false,
-            output: Vec::new(),
-            then: None,
             roster: true,
-            online: Vec::new(),
+            ..QueryRequest::new(&ONLINE, line, None)
         });
     }
 
@@ -221,29 +215,13 @@ impl Core {
         interaction: Interaction,
     ) {
         let line = "g info".to_string();
-        self.push_query(QueryRequest {
-            definition: &GUILD_INFO,
-            reply_token: String::new(),
-            line,
-            open: false,
-            output: Vec::new(),
-            then: Some(Then::Leave(leave, interaction)),
-            roster: false,
-            online: Vec::new(),
-        });
+        let then = Some(Then::Leave(leave, interaction));
+        self.push_query(QueryRequest::new(&GUILD_INFO, line, then));
     }
 
     pub(in crate::bridge) fn query_slots(&mut self) {
-        self.push_query(QueryRequest {
-            definition: &GUILD_INFO,
-            reply_token: String::new(),
-            line: "g info".into(),
-            open: false,
-            output: Vec::new(),
-            then: Some(Then::FreeSlots),
-            roster: false,
-            online: Vec::new(),
-        });
+        let line = "g info".to_string();
+        self.push_query(QueryRequest::new(&GUILD_INFO, line, Some(Then::FreeSlots)));
     }
 
     fn push_query(&mut self, request: QueryRequest) {
