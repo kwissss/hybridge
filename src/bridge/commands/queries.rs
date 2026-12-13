@@ -81,6 +81,15 @@ pub const LOG: Definition = query(
 
 pub(super) const COMMANDS: &[Definition] = &[GUILD_INFO, QUEST, TOP, MEMBER, HISTORY, LOG];
 
+// The MOTD page reads the MOTD with this query. It is not in COMMANDS, so no member runs it.
+const MOTD_LIST: Definition = query(
+    "motd list",
+    "MOTD",
+    "List the lines of the MOTD",
+    Level::Officer,
+    "g motd list",
+);
+
 // Discord shows at most 4096 characters in an embed's description.
 const MAX_OUTPUT: usize = 3900;
 // Hypixel's one-line answers when a query has nothing to show.
@@ -180,7 +189,7 @@ impl Core {
     pub(in crate::bridge) fn query_motd(&mut self) {
         let line = "g motd list".to_string();
         self.push_query(QueryRequest {
-            definition: &ONLINE,
+            definition: &MOTD_LIST,
             reply_token: String::new(),
             line,
             open: false,
