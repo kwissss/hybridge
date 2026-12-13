@@ -10,7 +10,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::warn;
 
-use crate::bridge::{Ban, Change, Link, Refusal, Seen, WaitlistState};
+use crate::bridge::{self, Ban, Change, Link, Refusal, Seen, WaitlistState};
 
 mod waitlist;
 
@@ -479,9 +479,7 @@ fn discord_id(id: i64) -> Option<NonZeroU64> {
 }
 
 fn unix(time: SystemTime) -> i64 {
-    time.duration_since(UNIX_EPOCH).map_or(0, |since| {
-        i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
-    })
+    i64::try_from(bridge::unix(time)).unwrap_or(i64::MAX)
 }
 
 pub enum StoreJob {

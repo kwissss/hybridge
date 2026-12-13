@@ -53,11 +53,11 @@ use commands::online::OnlineList;
 use commands::queries::Queries;
 pub use commands::{Argument, Definition, Kind, all as all_commands};
 use connection::Connections;
-pub use embeds::Embed;
 use embeds::{
     BATCH_WINDOW, Batch, GREEN, RED, YELLOW, alert, chat_embed, login_prompt, notice,
     notification_embed,
 };
+pub use embeds::{Embed, unix};
 pub use events::{
     AccountState, Action, Attachment, Button, ButtonPress, ChatText, DiscordMessage, DiscordUser,
     Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames, ModalSubmit,

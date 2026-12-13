@@ -1,14 +1,12 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::embeds::escaped;
 use super::panel::PanelInput;
 use super::panel_pages::{Area, Control};
-use super::panel_view::{Block, Style, button};
+use super::panel_view::{Block, SHOWN, Style, button};
 use super::waitlist::waiting;
 use super::{Action, Core};
-
-// Discord allows 40 components in a message, and each player in the queue takes 3.
-const SHOWN: usize = 8;
 
 impl Core {
     pub(super) fn queue_blocks(&self, panel: NonZeroU64) -> Vec<Block> {
@@ -32,11 +30,7 @@ impl Core {
                         .of_discord(member)
                         .map_or("no link", |link| link.minecraft.as_str());
                     Block::Section {
-                        text: format!(
-                            "**{}.** <@{member}> · {}",
-                            index + 1,
-                            player.replace('_', "\\_")
-                        ),
+                        text: format!("**{}.** <@{member}> · {}", index + 1, escaped(player)),
                         button: button(
                             panel,
                             Control::Page(Area::Joining, format!("remove:{member}")),

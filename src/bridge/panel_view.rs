@@ -1,13 +1,15 @@
 use std::num::NonZeroU64;
-use std::time::UNIX_EPOCH;
 
 use super::Core;
 use super::commands::Level;
+use super::embeds::unix;
 use super::lookups::KeyState;
 use super::panel::Change;
 use super::panel_pages::{Area, Control};
 use super::setting::{Key, describe};
 
+// Discord allows 40 components in a message, and a section with its button takes 3.
+pub(super) const SHOWN: usize = 8;
 const BLURPLE: u32 = 0x5865F2;
 const GREY: u32 = 0x4F545C;
 
@@ -355,10 +357,7 @@ impl Core {
 }
 
 fn history_line(change: &Change) -> String {
-    let when = change
-        .at
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs());
+    let when = unix(change.at);
     let what = match Key::from_name(&change.setting) {
         Some(Key::FilteredWords) => "changed the filtered words".into(),
         Some(key) => format!(

@@ -1,10 +1,10 @@
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime};
 
 use super::commands::guild::{self, GuildInput};
 use super::commands::moderation::ModerationRequest;
 use super::commands::{self, failure_embed, result_embed};
-use super::embeds::{Embed, GREEN, RED, YELLOW, alert};
+use super::embeds::{Embed, GREEN, RED, YELLOW, alert, unix};
 use super::lookups::UuidUse;
 use super::panel_pages::Area;
 use super::{Action, Core, Interaction, Response, in_game, mute_sync};
@@ -49,11 +49,6 @@ impl Bans {
     pub(super) fn of(&self, uuid: &str) -> Option<&Ban> {
         self.list.iter().find(|ban| ban.uuid == uuid)
     }
-}
-
-pub(super) fn unix(time: SystemTime) -> u64 {
-    time.duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs())
 }
 
 fn ends(ban: &Ban) -> String {

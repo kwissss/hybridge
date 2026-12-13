@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::num::NonZeroU64;
-use std::time::UNIX_EPOCH;
 
+use super::embeds::{escaped, unix};
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Style, button};
 use super::{Action, Core};
@@ -105,17 +105,12 @@ impl Core {
     }
 
     fn member_row(&self, name: &str) -> String {
-        let shown = name.replace('_', "\\_");
+        let shown = escaped(name);
         let mut row = if self.last_seen.online(name) {
             format!("🟢 **{shown}** · online now")
         } else {
             match self.last_seen.of_player(name) {
-                Some(at) => {
-                    let unix = at
-                        .duration_since(UNIX_EPOCH)
-                        .map_or(0, |since| since.as_secs());
-                    format!("⚫ **{shown}** · seen <t:{unix}:R>")
-                }
+                Some(at) => format!("⚫ **{shown}** · seen <t:{}:R>", unix(at)),
                 None => format!("⚫ **{shown}** · not seen yet"),
             }
         };

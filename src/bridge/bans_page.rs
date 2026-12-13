@@ -1,14 +1,12 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::bans::{Ban, unix};
+use super::bans::Ban;
+use super::embeds::unix;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
-use super::panel_view::{Block, Style, button};
+use super::panel_view::{Block, SHOWN, Style, button};
 use super::{Action, Core, FormField, PanelResponse};
-
-// Discord allows 40 components in a message, and each ban takes 3.
-const SHOWN: usize = 8;
 
 fn ban_line(ban: &Ban) -> String {
     let ends = match ban.until {

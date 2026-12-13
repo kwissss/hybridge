@@ -1,9 +1,8 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::bans::unix;
 use super::commands::result_embed;
-use super::embeds::{GREEN, RED, YELLOW, alert};
+use super::embeds::{GREEN, RED, YELLOW, alert, escaped, unix};
 use super::panel_pages::Area;
 use super::{Action, Button, ButtonPress, Core, MessageRef, Response};
 
@@ -351,7 +350,7 @@ impl Core {
                 format!(
                     "<@{}> · {} · offer ends <t:{}:R>",
                     offer.member,
-                    offer.player.replace('_', "\\_"),
+                    escaped(&offer.player),
                     unix(self.wall_time(offer.until))
                 )
             })
