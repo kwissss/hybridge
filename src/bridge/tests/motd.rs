@@ -222,13 +222,20 @@ fn the_form_refuses_more_than_9_lines_and_lines_too_long_after_the_filter() {
         (
             format!("Hi\n{}", "a".repeat(243)),
             Some(
-                "These lines are too long after the filter: 2. A line can have at most 242 characters.",
+                "These lines are too long after the filter: 2. A line can have at most 242 characters. Some letters and symbols, such as é, count as more than one.",
             ),
         ),
         (
             filtered,
             Some(
-                "These lines are too long after the filter: 1. A line can have at most 242 characters.",
+                "These lines are too long after the filter: 1. A line can have at most 242 characters. Some letters and symbols, such as é, count as more than one.",
+            ),
+        ),
+        // "é" takes 2 bytes, so 122 of them are 244 bytes.
+        (
+            "é".repeat(122),
+            Some(
+                "These lines are too long after the filter: 1. A line can have at most 242 characters. Some letters and symbols, such as é, count as more than one.",
             ),
         ),
         ("a".repeat(242), None),

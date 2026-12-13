@@ -230,7 +230,7 @@ impl Core {
                     .collect();
                 if !long.is_empty() {
                     return refuse(&format!(
-                        "These lines are too long after the filter: {}. A line can have at most {MAX_LINE} characters.",
+                        "These lines are too long after the filter: {}. A line can have at most {MAX_LINE} characters. Some letters and symbols, such as é, count as more than one.",
                         long.join(", ")
                     ));
                 }
