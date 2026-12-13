@@ -98,15 +98,10 @@ impl Core {
         uuid: String,
         now: Instant,
     ) -> Vec<Action> {
-        let Some(offer) = self
-            .waitlist
-            .offers
-            .iter_mut()
-            .find(|offer| offer.member == member)
-        else {
+        let Some(index) = self.waitlist.offer_index(member) else {
             return vec![];
         };
-        offer.uuid = Some(uuid);
+        self.waitlist.offers[index].uuid = Some(uuid);
         vec![self.save_waitlist(now)]
     }
 
@@ -230,12 +225,7 @@ impl Core {
         message: Option<MessageRef>,
         now: Instant,
     ) -> Vec<Action> {
-        let Some(index) = self
-            .waitlist
-            .offers
-            .iter()
-            .position(|offer| offer.member == member)
-        else {
+        let Some(index) = self.waitlist.offer_index(member) else {
             return vec![];
         };
         if message.is_some() {
@@ -268,12 +258,7 @@ impl Core {
                 ephemeral: true,
             })
         };
-        let Some(index) = self
-            .waitlist
-            .offers
-            .iter()
-            .position(|offer| offer.member == member)
-        else {
+        let Some(index) = self.waitlist.offer_index(member) else {
             return vec![reply("You have no offer now.", RED)];
         };
         let player = self.waitlist.offers[index].player.clone();

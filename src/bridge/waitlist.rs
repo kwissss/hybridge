@@ -38,6 +38,14 @@ impl Waitlist {
             ..Self::default()
         }
     }
+
+    pub(super) fn queue_index(&self, member: NonZeroU64) -> Option<usize> {
+        self.queue.iter().position(|&queued| queued == member)
+    }
+
+    pub(super) fn offer_index(&self, member: NonZeroU64) -> Option<usize> {
+        self.offers.iter().position(|offer| offer.member == member)
+    }
 }
 
 pub(super) fn waiting(count: usize) -> String {
@@ -88,12 +96,7 @@ impl Core {
     // The place of a player in the queue, counted from 1, through their link.
     pub(super) fn queue_place(&self, player: &str) -> Option<usize> {
         let member = self.links.of_player(player)?.discord;
-        let index = self
-            .waitlist
-            .queue
-            .iter()
-            .position(|&queued| queued == member)?;
-        Some(index + 1)
+        Some(self.waitlist.queue_index(member)? + 1)
     }
 
     // A sign-up message that went missing, such as after a failed post, comes back at start.
@@ -165,16 +168,8 @@ impl Core {
             },
         };
         let member = press.user;
-        let place = self
-            .waitlist
-            .queue
-            .iter()
-            .position(|&queued| queued == member);
-        let offered = self
-            .waitlist
-            .offers
-            .iter()
-            .any(|offer| offer.member == member);
+        let place = self.waitlist.queue_index(member);
+        let offered = self.waitlist.offer_index(member).is_some();
         match (action, place) {
             ("join", _) if !self.waitlist_open() => vec![reply("The waitlist is closed.", RED)],
             ("join", _) if offered => {
@@ -222,12 +217,7 @@ impl Core {
         officer: NonZeroU64,
         now: Instant,
     ) -> Vec<Action> {
-        let Some(index) = self
-            .waitlist
-            .queue
-            .iter()
-            .position(|&queued| queued == member)
-        else {
+        let Some(index) = self.waitlist.queue_index(member) else {
             return vec![];
         };
         self.waitlist.queue.remove(index);
