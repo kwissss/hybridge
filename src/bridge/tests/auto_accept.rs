@@ -16,7 +16,7 @@ fn auto_accept(min_level: u16) -> Settings {
     }
 }
 
-fn card(player: &str, note: &str, accept: bool) -> Action {
+pub(super) fn card(player: &str, note: &str, accept: bool) -> Action {
     Action::PostButtons {
         channel: OFFICER_CHANNEL,
         embed: Embed {

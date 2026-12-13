@@ -131,11 +131,20 @@ impl Core {
             return vec![];
         }
         let queue = self.waitlist.queue.len();
-        if self.waitlist_open() && queue > 0 {
+        // Each open offer holds a slot, also when nobody else waits.
+        let offers = !self.waitlist.offers.is_empty();
+        if self.waitlist_open() && (queue > 0 || offers) {
             // Nobody skips the line by accident, so the officers see where the player stands.
             let note = match self.queue_place(player) {
                 Some(place) => format!("{player} is number {place} on the waitlist."),
-                None => format!("{player} is not on the waitlist, and {}", waiting(queue)),
+                None if queue > 0 => {
+                    format!("{player} is not on the waitlist, and {}", waiting(queue))
+                }
+                None => {
+                    format!(
+                        "{player} is not on the waitlist, and waitlist offers hold the free slots."
+                    )
+                }
             };
             return self.join_request(player, &note, true);
         }

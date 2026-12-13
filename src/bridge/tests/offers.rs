@@ -1,3 +1,4 @@
+use super::auto_accept::card;
 use super::auto_links::{id, press};
 use super::join_requests::{JOINED, REQUEST};
 use super::queries::INFO;
@@ -410,5 +411,31 @@ fn the_waitlist_reads_the_guild_info_when_a_slot_can_open() {
     assert!(
         sends(actions).contains(&Action::SendInGame("g info".into())),
         "the waitlist turned on"
+    );
+}
+
+#[test]
+fn an_open_offer_keeps_its_slot_from_a_player_outside_the_waitlist() {
+    // Alex (9) holds an offer, and nobody else waits.
+    let (mut core, now) = connected_core_with(Settings {
+        auto_accept: true,
+        waitlist: WaitlistState {
+            offers: vec![Offer {
+                member: id(9),
+                player: "Alex".into(),
+                left: DAY,
+                dm: None,
+            }],
+            ..state(&[], Some(sign_up_ref()))
+        },
+        ..open_waitlist()
+    });
+    assert_eq!(
+        core.handle(line(REQUEST), now),
+        [card(
+            "Steve",
+            "Steve is not on the waitlist, and waitlist offers hold the free slots.",
+            true
+        )]
     );
 }
