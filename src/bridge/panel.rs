@@ -7,7 +7,7 @@ use super::embeds::{Embed, YELLOW};
 use super::lookups::KeyState;
 use super::panel_pages::{Answer, Area, Control};
 use super::setting::{self, Key, SettingValue};
-use super::{Action, Core, Interaction, LinkEncoder, PanelResponse, Response};
+use super::{Action, Core, FormField, Interaction, LinkEncoder, PanelResponse, Response};
 use crate::config::Source;
 
 // A panel without use for this long closes, before Discord's 15-minute interaction token
@@ -282,27 +282,33 @@ impl Core {
     }
 
     fn form(&self, panel: NonZeroU64, key: Key) -> Option<PanelResponse> {
-        let (title, label, value, long) = match self.settings.get(key) {
+        let (title, field) = match self.settings.get(key) {
             SettingValue::Prefix(prefix) => (
                 "Command prefix",
-                "Prefix for commands in the game",
-                prefix,
-                false,
+                FormField {
+                    label: "Prefix for commands in the game".into(),
+                    value: prefix,
+                    long: false,
+                    max_length: 5,
+                    required: true,
+                },
             ),
             SettingValue::Words(words) => (
                 "Filtered words",
-                "One word or phrase per line",
-                words.join("\n"),
-                true,
+                FormField {
+                    label: "One word or phrase per line".into(),
+                    value: words.join("\n"),
+                    long: true,
+                    max_length: 4000,
+                    required: false,
+                },
             ),
             _ => return None,
         };
         Some(PanelResponse::Form {
             id: Control::Text(key).id(panel),
             title: title.into(),
-            label: label.into(),
-            value,
-            long,
+            fields: vec![field],
         })
     }
 

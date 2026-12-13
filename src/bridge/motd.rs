@@ -7,7 +7,7 @@ use super::embeds::{GREEN, RED, YELLOW};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, Style, button};
-use super::{Action, Core, PanelResponse, in_game};
+use super::{Action, Core, FormField, PanelResponse, in_game};
 
 // Hypixel refuses a tenth line with "The Guild MOTD can only be 9 lines!".
 const MAX_LINES: usize = 9;
@@ -216,9 +216,13 @@ impl Core {
                 Err(Answer::Form(PanelResponse::Form {
                     id: Control::Page(Area::Motd, "save".into()).id(panel),
                     title: "MOTD".into(),
-                    label: format!("One line each, at most {MAX_LINES} lines"),
-                    value: lines.join("\n"),
-                    long: true,
+                    fields: vec![FormField {
+                        label: format!("One line each, at most {MAX_LINES} lines"),
+                        value: lines.join("\n"),
+                        long: true,
+                        max_length: 4000,
+                        required: false,
+                    }],
                 }))
             }
             "save" => {

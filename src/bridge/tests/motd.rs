@@ -194,9 +194,13 @@ fn the_form_holds_the_lines_one_per_line() {
             response: PanelResponse::Form {
                 id: format!("cfg:{PANEL}:motd:save"),
                 title: "MOTD".into(),
-                label: "One line each, at most 9 lines".into(),
-                value: "Welcome!\nBe nice".into(),
-                long: true,
+                fields: vec![FormField {
+                    label: "One line each, at most 9 lines".into(),
+                    value: "Welcome!\nBe nice".into(),
+                    long: true,
+                    max_length: 4000,
+                    required: false,
+                }],
             },
         }]
     );

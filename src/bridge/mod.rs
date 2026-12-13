@@ -50,8 +50,8 @@ use embeds::{
 };
 pub use events::{
     AccountState, Action, Attachment, Button, ButtonPress, ChatText, DiscordMessage, DiscordUser,
-    Event, Interaction, LinkEncoder, MemberSearch, MentionNames, ModalSubmit, PanelResponse,
-    PostedEmbed, Reply, Response, Side, SlashCommand,
+    Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames, ModalSubmit,
+    PanelResponse, PostedEmbed, Reply, Response, Side, SlashCommand,
 };
 use lookups::Lookups;
 pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit};

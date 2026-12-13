@@ -198,16 +198,14 @@ fn filtered_words_stay_out_of_the_panel_and_the_audit_entry() {
     let form = core.handle(click("form:relay.filtered_words", &[], "b2"), now);
     let [
         Action::PanelRespond {
-            response: PanelResponse::Form {
-                value, long: true, ..
-            },
+            response: PanelResponse::Form { fields, .. },
             ..
         },
     ] = form.as_slice()
     else {
         panic!("{form:?}");
     };
-    assert_eq!(value, "secret\nhidden word");
+    assert_eq!(fields[0].value, "secret\nhidden word");
     let actions = core.handle(
         click("text:relay.filtered_words", &["secret\nnew"], "b3"),
         now,

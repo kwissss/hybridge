@@ -119,14 +119,22 @@ pub enum PanelResponse {
     Open(Panel),
     // Replaces the panel of a pressed control.
     Update(Panel),
-    // A form with one text field that holds the current value.
+    // A form whose text fields hold the current values.
     Form {
         id: String,
         title: String,
-        label: String,
-        value: String,
-        long: bool,
+        fields: Vec<FormField>,
     },
+}
+
+#[derive(Debug, PartialEq)]
+pub struct FormField {
+    pub label: String,
+    pub value: String,
+    // A long field takes several lines.
+    pub long: bool,
+    pub max_length: u16,
+    pub required: bool,
 }
 
 #[derive(Debug, PartialEq)]
