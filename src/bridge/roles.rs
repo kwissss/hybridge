@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::chat_line::{self, ChatLine, ListLine};
+use super::chat_line::{self, ChatLine, ListLine, Notification};
 use super::{Action, Core, Link};
 
 // A full look at the member list catches changes that guild notifications missed.
@@ -130,32 +130,34 @@ impl Core {
     // Joins, leaves, kicks, and rank changes come as guild notifications, between full lists.
     pub(super) fn roster_notification(
         &mut self,
+        kind: Notification,
         text: &str,
         player: &str,
         now: Instant,
     ) -> Vec<Action> {
         let key = player.to_ascii_lowercase();
-        if text.ends_with(" joined the guild!") {
-            self.roster.members.insert(key, (player.to_string(), None));
-            if self.links.of_player(player).is_none() {
-                return self.auto_link_queue(vec![player.to_string()], now);
+        match kind {
+            Notification::JoinedGuild => {
+                self.roster.members.insert(key, (player.to_string(), None));
+                if self.links.of_player(player).is_none() {
+                    return self.auto_link_queue(vec![player.to_string()], now);
+                }
             }
-        } else if text.ends_with(" left the guild!")
-            || text.contains(" was kicked from the guild by ")
-        {
-            self.roster.members.remove(&key);
-        } else if text.contains(" was promoted from ") || text.contains(" was demoted from ") {
-            let rank = text
-                .rsplit(" to ")
-                .next()
-                .unwrap_or_default()
-                .trim()
-                .to_string();
-            self.roster
-                .members
-                .insert(key, (player.to_string(), Some(rank)));
-        } else {
-            return vec![];
+            Notification::LeftGuild | Notification::Kicked => {
+                self.roster.members.remove(&key);
+            }
+            Notification::Promoted | Notification::Demoted => {
+                let rank = text
+                    .rsplit(" to ")
+                    .next()
+                    .unwrap_or_default()
+                    .trim()
+                    .to_string();
+                self.roster
+                    .members
+                    .insert(key, (player.to_string(), Some(rank)));
+            }
+            _ => return vec![],
         }
         let link = self.links.of_player(player).cloned();
         link.and_then(|link| self.sync_link(&link))

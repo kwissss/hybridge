@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
+use super::chat_line::Notification;
 use super::commands::guild;
 use super::commands::moderation::ModerationRequest;
 use super::commands::{self, failure_embed, result_embed};
@@ -145,11 +146,11 @@ impl Core {
     // Hypixel lets a player in without the bridge, such as through an officer's invite.
     pub(super) fn ban_check_on_join(
         &mut self,
-        text: &str,
+        kind: Notification,
         player: &str,
         now: Instant,
     ) -> Vec<Action> {
-        if self.bans.list.is_empty() || !text.ends_with(" joined the guild!") {
+        if self.bans.list.is_empty() || kind != Notification::JoinedGuild {
             return vec![];
         }
         self.find_uuid(player, UuidUse::Joined, now)

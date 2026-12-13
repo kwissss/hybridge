@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::chat_line::Notification;
 use super::embeds::{Embed, RED};
 use super::{Action, Core};
 
@@ -61,24 +62,28 @@ impl Core {
     // A player mute in guild chat holds for their linked Discord account too.
     pub(super) fn mute_notification(
         &mut self,
+        kind: Notification,
         text: &str,
         player: &str,
         now: Instant,
     ) -> Vec<Action> {
         let key = player.to_ascii_lowercase();
-        if text.contains(" has muted ") && !text.contains(" the guild chat ") {
-            let Some(length) = text.rsplit_once(" for ").and_then(|(_, rest)| length(rest)) else {
-                return vec![];
-            };
-            self.mutes
-                .until
-                .insert(key, (player.to_string(), now + length));
-        } else if text.contains(" has unmuted ") && !text.contains(" the guild chat") {
-            if self.mutes.until.remove(&key).is_none() {
-                return vec![];
+        match kind {
+            Notification::Muted => {
+                let Some(length) = text.rsplit_once(" for ").and_then(|(_, rest)| length(rest))
+                else {
+                    return vec![];
+                };
+                self.mutes
+                    .until
+                    .insert(key, (player.to_string(), now + length));
             }
-        } else {
-            return vec![];
+            Notification::Unmuted => {
+                if self.mutes.until.remove(&key).is_none() {
+                    return vec![];
+                }
+            }
+            _ => return vec![],
         }
         vec![self.save_mutes(now)]
     }

@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::chat_line::Notification;
 use super::commands::result_embed;
 use super::embeds::{GREEN, RED, YELLOW, alert, escaped, unix};
 use super::panel_pages::Area;
@@ -104,8 +105,8 @@ impl Core {
     }
 
     // A leave or a kick frees a slot.
-    pub(super) fn slot_freed(&mut self, text: &str, now: Instant) {
-        if text.ends_with(" left the guild!") || text.contains(" was kicked from the guild by ") {
+    pub(super) fn slot_freed(&mut self, kind: Notification, now: Instant) {
+        if matches!(kind, Notification::LeftGuild | Notification::Kicked) {
             self.check_slots(now);
         }
     }
@@ -285,8 +286,13 @@ impl Core {
     }
 
     // The offer holder joined the guild, through the invite or a join request.
-    pub(super) fn offer_joined(&mut self, text: &str, player: &str, now: Instant) -> Vec<Action> {
-        if !text.ends_with(" joined the guild!") {
+    pub(super) fn offer_joined(
+        &mut self,
+        kind: Notification,
+        player: &str,
+        now: Instant,
+    ) -> Vec<Action> {
+        if kind != Notification::JoinedGuild {
             return vec![];
         }
         let Some(index) = self

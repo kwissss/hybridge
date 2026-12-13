@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::time::{Instant, SystemTime};
 
+use super::chat_line::Notification;
 use super::lookups::UuidUse;
 use super::{Action, Core};
 
@@ -65,25 +66,26 @@ impl Core {
 
     pub(super) fn seen_notification(
         &mut self,
-        text: &str,
+        kind: Notification,
         player: &str,
         now: Instant,
     ) -> Vec<Action> {
         let key = player.to_ascii_lowercase();
-        if text.ends_with(" joined.") {
-            self.last_seen.online.insert(key);
-        } else if text.ends_with(" left.") {
-            self.last_seen.online.remove(&key);
-        } else if text.ends_with(" left the guild!")
-            || text.contains(" was kicked from the guild by ")
-        {
-            self.last_seen.online.remove(&key);
-            let outcomes = self
-                .lookups
-                .find_uuid(player.to_string(), UuidUse::Left, now);
-            return self.lookup_outcomes(outcomes, now);
-        } else {
-            return vec![];
+        match kind {
+            Notification::LoggedIn => {
+                self.last_seen.online.insert(key);
+            }
+            Notification::LoggedOut => {
+                self.last_seen.online.remove(&key);
+            }
+            Notification::LeftGuild | Notification::Kicked => {
+                self.last_seen.online.remove(&key);
+                let outcomes = self
+                    .lookups
+                    .find_uuid(player.to_string(), UuidUse::Left, now);
+                return self.lookup_outcomes(outcomes, now);
+            }
+            _ => return vec![],
         }
         self.seen(player, now)
     }

@@ -77,12 +77,33 @@ pub enum ChatLine {
     },
     Rejected(Rejection),
     GuildNotification {
+        kind: Notification,
         text: String,
         // None for news about the whole guild, such as a level-up.
         player: Option<String>,
         good: bool,
     },
     List(ListLine),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Notification {
+    JoinedGuild,
+    LeftGuild,
+    Kicked,
+    Promoted,
+    Demoted,
+    GuildChatMuted,
+    GuildChatUnmuted,
+    // A player mute in guild chat.
+    Muted,
+    Unmuted,
+    LoggedIn,
+    LoggedOut,
+    // Slow chat turned on or off.
+    ChatThrottle,
+    // A guild level-up, a completed guild quest tier, or a gift.
+    News,
 }
 
 fn parse_list(line: &str) -> Option<ListLine> {
@@ -146,16 +167,61 @@ enum Subject {
 }
 
 // Guild chat mutes come before player mutes, because both contain "has muted".
-const NOTIFICATIONS: [(&str, bool, Subject); 9] = [
-    (" joined the guild!", true, Subject::First),
-    (" left the guild!", false, Subject::First),
-    (" was kicked from the guild by ", false, Subject::First),
-    (" was promoted from ", true, Subject::First),
-    (" was demoted from ", false, Subject::First),
-    (" has muted the guild chat for ", false, Subject::First),
-    (" has unmuted the guild chat!", true, Subject::First),
-    (" has muted ", false, Subject::AfterMarker),
-    (" has unmuted ", true, Subject::AfterMarker),
+const NOTIFICATIONS: [(&str, Notification, bool, Subject); 9] = [
+    (
+        " joined the guild!",
+        Notification::JoinedGuild,
+        true,
+        Subject::First,
+    ),
+    (
+        " left the guild!",
+        Notification::LeftGuild,
+        false,
+        Subject::First,
+    ),
+    (
+        " was kicked from the guild by ",
+        Notification::Kicked,
+        false,
+        Subject::First,
+    ),
+    (
+        " was promoted from ",
+        Notification::Promoted,
+        true,
+        Subject::First,
+    ),
+    (
+        " was demoted from ",
+        Notification::Demoted,
+        false,
+        Subject::First,
+    ),
+    (
+        " has muted the guild chat for ",
+        Notification::GuildChatMuted,
+        false,
+        Subject::First,
+    ),
+    (
+        " has unmuted the guild chat!",
+        Notification::GuildChatUnmuted,
+        true,
+        Subject::First,
+    ),
+    (
+        " has muted ",
+        Notification::Muted,
+        false,
+        Subject::AfterMarker,
+    ),
+    (
+        " has unmuted ",
+        Notification::Unmuted,
+        true,
+        Subject::AfterMarker,
+    ),
 ];
 
 // Hypixel writes player names without colons, so a line with one is chat.
@@ -163,8 +229,9 @@ fn parse_notification(line: &str) -> Option<ChatLine> {
     if line.contains(':') {
         return None;
     }
-    let event = |text: &str, player: &str, good| {
+    let event = |kind, text: &str, player: &str, good| {
         Some(ChatLine::GuildNotification {
+            kind,
             text: text.into(),
             player: Some(player.into()),
             good,
@@ -175,7 +242,7 @@ fn parse_notification(line: &str) -> Option<ChatLine> {
     }
     if let Some(rest) = line.strip_prefix("Guild > ") {
         if let Some(player) = rest.strip_suffix(" joined.") {
-            return event(rest, player, true);
+            return event(Notification::LoggedIn, rest, player, true);
         }
         // Slow chat, which /guild slow turns on and off.
         let throttle = [
@@ -185,11 +252,13 @@ fn parse_notification(line: &str) -> Option<ChatLine> {
         .into_iter()
         .find_map(|(marker, good)| Some((rest.split_once(marker)?.0, good)));
         if let Some((named, good)) = throttle {
-            return event(rest, skip_bracketed(named).trim(), good);
+            let player = skip_bracketed(named).trim();
+            return event(Notification::ChatThrottle, rest, player, good);
         }
-        return event(rest, rest.strip_suffix(" left.")?, false);
+        let player = rest.strip_suffix(" left.")?;
+        return event(Notification::LoggedOut, rest, player, false);
     }
-    let (marker, good, subject) = NOTIFICATIONS
+    let (marker, kind, good, subject) = NOTIFICATIONS
         .iter()
         .find(|(marker, ..)| line.contains(marker))?;
     let named = match subject {
@@ -197,13 +266,14 @@ fn parse_notification(line: &str) -> Option<ChatLine> {
         Subject::AfterMarker => &line[line.find(marker)? + marker.len()..],
     };
     let player = skip_bracketed(named).split(' ').next()?;
-    event(line, player, *good)
+    event(*kind, line, player, *good)
 }
 
 // Hypixel frames guild news with dashed lines, sometimes in the same chat packet.
 fn guild_news(line: &str) -> Option<ChatLine> {
     let news = |text: &str, player: Option<&str>| {
         Some(ChatLine::GuildNotification {
+            kind: Notification::News,
             text: text.into(),
             player: player.map(String::from),
             good: true,

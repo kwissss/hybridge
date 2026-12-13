@@ -44,16 +44,21 @@ impl Core {
             }
             Some(ChatLine::JoinRequest { player }) => self.join_requested(&player, now),
             Some(ChatLine::Invitation { inviter, guild }) => self.invited(&inviter, &guild),
-            Some(ChatLine::GuildNotification { text, player, good }) => {
+            Some(ChatLine::GuildNotification {
+                kind,
+                text,
+                player,
+                good,
+            }) => {
                 // The member list follows guild notifications, also without notification notices.
                 let mut actions = Vec::new();
                 if let Some(player) = player.as_deref() {
-                    actions.extend(self.roster_notification(&text, player, now));
-                    actions.extend(self.mute_notification(&text, player, now));
-                    actions.extend(self.seen_notification(&text, player, now));
-                    actions.extend(self.ban_check_on_join(&text, player, now));
-                    actions.extend(self.offer_joined(&text, player, now));
-                    self.slot_freed(&text, now);
+                    actions.extend(self.roster_notification(kind, &text, player, now));
+                    actions.extend(self.mute_notification(kind, &text, player, now));
+                    actions.extend(self.seen_notification(kind, player, now));
+                    actions.extend(self.ban_check_on_join(kind, player, now));
+                    actions.extend(self.offer_joined(kind, player, now));
+                    self.slot_freed(kind, now);
                 }
                 let channel = self
                     .settings
