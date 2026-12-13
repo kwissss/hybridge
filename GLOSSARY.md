@@ -144,6 +144,10 @@ _Avoid_: Mod log, action log
 A player's request to join the guild, which an officer accepts in the game or on Discord.
 _Avoid_: Application, guild application
 
+**Ban**:
+The bridge's record that keeps a player out of the guild, with a reason, the officer who set it, and an optional end. It follows the player's UUID, so a new name does not escape it. Officers set and lift bans with /ban and /unban, or on the Bans page. Hypixel does not know about bans.
+_Avoid_: Blacklist, blocklist, using "ban" for a ban from the Discord server
+
 **Link**:
 The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile. An admin can also set one with /forcelink, and the bridge makes auto-links.
 _Avoid_: Connection

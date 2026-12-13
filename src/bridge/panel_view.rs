@@ -223,6 +223,14 @@ impl Core {
                 text: "### 📝 MOTD\nThe guild's message of the day".into(),
                 button: edit(Area::Motd),
             },
+            Block::Divider { big: false },
+            Block::Section {
+                text: match self.bans.all().len() {
+                    0 => "### 🚫 Bans\nNo player is banned".into(),
+                    count => format!("### 🚫 Bans\n{}", plural(count, "banned player")),
+                },
+                button: edit(Area::Bans),
+            },
             Block::Divider { big: true },
         ]);
         if level == Level::Admin {

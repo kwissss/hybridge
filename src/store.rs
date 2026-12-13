@@ -10,7 +10,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::warn;
 
-use crate::bridge::{Change, Link, Refusal};
+use crate::bridge::{Ban, Change, Link, Refusal};
 
 pub const DATABASE: &str = "/config/hybridge.db";
 
@@ -37,6 +37,16 @@ const MIGRATIONS: &[&str] = &[
         minecraft TEXT PRIMARY KEY COLLATE NOCASE,
         discord INTEGER NOT NULL,
         named TEXT
+    );
+",
+    "
+    CREATE TABLE bans (
+        uuid TEXT PRIMARY KEY,
+        player TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        officer INTEGER NOT NULL,
+        at INTEGER NOT NULL,
+        until INTEGER
     );
 ",
 ];
@@ -170,6 +180,50 @@ impl Store {
                     "INSERT OR REPLACE INTO link_refusals (minecraft, discord, named) \
                      VALUES (?1, ?2, ?3)",
                     params![refusal.player, sql_id(refusal.member), refusal.named],
+                )?;
+            }
+            Ok(())
+        });
+    }
+
+    pub fn bans(&self) -> Vec<Ban> {
+        self.rows(
+            "bans",
+            "SELECT uuid, player, reason, officer, at, until FROM bans ORDER BY rowid",
+            [],
+            |row| {
+                let time = |seconds: i64| {
+                    UNIX_EPOCH + Duration::from_secs(u64::try_from(seconds).unwrap_or_default())
+                };
+                let (uuid, player, reason) = (row.get(0)?, row.get(1)?, row.get(2)?);
+                let (at, until) = (time(row.get(4)?), row.get::<_, Option<i64>>(5)?.map(time));
+                Ok(discord_id(row.get(3)?).map(|officer| Ban {
+                    uuid,
+                    player,
+                    reason,
+                    officer,
+                    at,
+                    until,
+                }))
+            },
+        )
+    }
+
+    pub fn save_bans(&self, bans: &[Ban]) {
+        self.write("bans", |transaction| {
+            transaction.execute("DELETE FROM bans", [])?;
+            for ban in bans {
+                transaction.execute(
+                    "INSERT OR REPLACE INTO bans (uuid, player, reason, officer, at, until) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    params![
+                        ban.uuid,
+                        ban.player,
+                        ban.reason,
+                        sql_id(ban.officer),
+                        unix(ban.at),
+                        ban.until.map(unix)
+                    ],
                 )?;
             }
             Ok(())
@@ -383,6 +437,7 @@ pub enum StoreJob {
     LinkRefusals(Vec<Refusal>),
     Mutes(Vec<(String, Duration)>),
     Setting(Change),
+    Bans(Vec<Ban>),
 }
 
 // SQLite blocks, so the writes leave the core's task, one at a time and in order.
@@ -397,6 +452,7 @@ pub fn spawn(store: Store) -> (mpsc::UnboundedSender<StoreJob>, JoinHandle<()>) 
                 StoreJob::LinkRefusals(refusals) => store.save_link_refusals(&refusals),
                 StoreJob::Mutes(mutes) => store.save_mutes(&mutes, SystemTime::now()),
                 StoreJob::Setting(change) => store.change_setting(&change),
+                StoreJob::Bans(bans) => store.save_bans(&bans),
             })
             .await;
         }

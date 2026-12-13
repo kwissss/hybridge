@@ -23,7 +23,7 @@ impl Mutes {
 }
 
 // Hypixel writes a mute's length as "1h", "30m", or "7d", sometimes as several parts.
-fn length(text: &str) -> Option<Duration> {
+pub(super) fn length(text: &str) -> Option<Duration> {
     let mut total = 0;
     for part in text.split_whitespace() {
         let (number, unit) = part.split_at(part.len().checked_sub(1)?);

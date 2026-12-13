@@ -1,6 +1,7 @@
 mod accounts;
 mod auto_link_notices;
 mod auto_links;
+mod bans;
 mod commands;
 mod connection;
 mod delivery;
@@ -58,6 +59,7 @@ fn settings() -> Settings {
         notifications: true,
         wall_start: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000),
         history: Vec::new(),
+        bans: Vec::new(),
     }
 }
 

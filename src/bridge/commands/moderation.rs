@@ -23,6 +23,28 @@ pub(in crate::bridge) struct ModerationRequest {
     line: String,
 }
 
+impl ModerationRequest {
+    // The kick that a ban of a guild member asks about, as if the officer ran /kick.
+    pub(in crate::bridge) fn kick(
+        player: &str,
+        reason: &str,
+        line: String,
+        officer: NonZeroU64,
+        officer_name: String,
+        reply_token: String,
+    ) -> Self {
+        Self {
+            definition: &guild::KICK,
+            reply_token,
+            officer,
+            officer_name,
+            command: commands::written(&guild::KICK, &[player.into(), reason.into()]),
+            player: player.into(),
+            line,
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Moderation {
     requests: VecDeque<ModerationRequest>,
@@ -116,20 +138,32 @@ impl Core {
         ))]
     }
 
-    // Officers see join requests where they talk, or else where alerts go.
-    pub(in crate::bridge) fn join_request(&self, player: &str) -> Vec<Action> {
+    // Officers see join requests where they talk, or else where alerts go. The note says what
+    // the bridge found out about the player.
+    pub(in crate::bridge) fn join_request(
+        &self,
+        player: &str,
+        note: &str,
+        accept: bool,
+    ) -> Vec<Action> {
         let channel = self.settings.officer_channel.or(self.settings.log_channel);
         let Some(channel) = channel.filter(|_| commands::valid_player_name(player)) else {
             return vec![];
         };
-        vec![Action::PostButtons {
-            channel,
-            embed: commands::join_request_embed(player),
-            buttons: vec![Button {
+        let mut embed = commands::join_request_embed(player);
+        embed.description = note.into();
+        let buttons = accept
+            .then(|| Button {
                 id: format!("join-accept:{player}"),
                 label: "Accept",
                 danger: false,
-            }],
+            })
+            .into_iter()
+            .collect();
+        vec![Action::PostButtons {
+            channel,
+            embed,
+            buttons,
         }]
     }
 

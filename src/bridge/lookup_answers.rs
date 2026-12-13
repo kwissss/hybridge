@@ -58,12 +58,22 @@ impl Core {
         }
     }
 
+    // The answer comes back to lookup_outcomes as Outcome::Uuid, with the name.
+    pub(super) fn resolve_uuid(&mut self, player: &str, now: Instant) -> Vec<Action> {
+        let outcomes = self.lookups.uuid(player.into(), now);
+        self.lookup_outcomes(outcomes, now)
+    }
+
     // A slash lookup is always deferred, so its answer edits the first response.
     pub(super) fn lookup_outcomes(&mut self, outcomes: Vec<Outcome>, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
         for outcome in outcomes {
             match outcome {
                 Outcome::Fetch(fetch) => actions.push(Action::Fetch(fetch)),
+                // Each part that waits for a UUID looks for the name that it asked about.
+                Outcome::Uuid { asked, found } => {
+                    actions.extend(self.bans_uuid_found(&asked, &found, now));
+                }
                 Outcome::Alert(text) => actions.push(Action::alert(alert(text, RED))),
                 Outcome::Linked(waiter) => actions.extend(self.linked_by_profile(waiter)),
                 Outcome::Named(waiter, named) => {

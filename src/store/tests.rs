@@ -101,6 +101,32 @@ fn mutes_keep_their_end_across_a_restart() {
 }
 
 #[test]
+fn bans_survive_a_restart() {
+    let folder = Folder::new("bans");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.bans(), []);
+    let ban = |uuid: &str, player: &str, until: Option<u64>| Ban {
+        uuid: uuid.into(),
+        player: player.into(),
+        reason: "griefing".into(),
+        officer: member(1_234_567_890_123_456_789),
+        at: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+        until: until.map(|seconds| UNIX_EPOCH + Duration::from_secs(seconds)),
+    };
+    let steve = ban("8667ba71b85a4004af54457a9734eed7", "Steve", None);
+    let alex = ban(
+        "ec561538f3fd461daff5086b22154bce",
+        "Alex",
+        Some(1_702_592_000),
+    );
+    store.save_bans(std::slice::from_ref(&steve));
+    store.save_bans(&[steve.clone(), alex.clone()]);
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.bans(), [steve, alex]);
+}
+
+#[test]
 fn the_microsoft_token_is_replaced_and_kept() {
     let folder = Folder::new("token");
     let store = Store::open(&folder.database()).unwrap();
@@ -172,14 +198,14 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let folder = Folder::new("newer");
     drop(Store::open(&folder.database()).unwrap());
     let connection = Connection::open(folder.database()).unwrap();
-    connection.pragma_update(None, "user_version", 3).unwrap();
+    connection.pragma_update(None, "user_version", 4).unwrap();
     drop(connection);
     let Err(err) = Store::open(&folder.database()) else {
         panic!("a newer database opened");
     };
     assert_eq!(
         err.to_string(),
-        "/config/hybridge.db has schema version 3, but this Hybridge knows only up to 2. A \
+        "/config/hybridge.db has schema version 4, but this Hybridge knows only up to 3. A \
          newer Hybridge wrote it, so start that version again."
     );
 }

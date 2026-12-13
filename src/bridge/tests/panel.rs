@@ -23,6 +23,7 @@ pub(super) fn input(
         control: control.into(),
         values: values.iter().map(|&value| value.into()).collect(),
         user: NonZeroU64::new(MEMBER).unwrap(),
+        name: "Alice".into(),
         roles: roles
             .iter()
             .map(|&role| NonZeroU64::new(role).unwrap())
@@ -55,7 +56,7 @@ fn text(panel: &Panel) -> String {
     lines.join("\n")
 }
 
-fn panel_of(actions: &[Action]) -> &Panel {
+pub(super) fn panel_of(actions: &[Action]) -> &Panel {
     match actions.first() {
         Some(Action::PanelRespond {
             response: PanelResponse::Open(panel) | PanelResponse::Update(panel),

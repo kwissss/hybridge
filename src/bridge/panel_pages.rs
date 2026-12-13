@@ -1,8 +1,8 @@
 use std::num::NonZeroU64;
 
-use super::PanelResponse;
 use super::commands::Level;
 use super::setting::Key;
+use super::{Action, PanelResponse};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Area {
@@ -14,6 +14,7 @@ pub enum Area {
     Notifications,
     Hypixel,
     Motd,
+    Bans,
 }
 
 impl Area {
@@ -27,6 +28,7 @@ impl Area {
             Area::Notifications => "notifications",
             Area::Hypixel => "hypixel",
             Area::Motd => "motd",
+            Area::Bans => "bans",
         }
     }
 
@@ -40,6 +42,7 @@ impl Area {
             Area::Notifications,
             Area::Hypixel,
             Area::Motd,
+            Area::Bans,
         ]
         .into_iter()
         .find(|area| area.name() == name)
@@ -52,7 +55,7 @@ impl Area {
     // Who can open the page. Officers use the guild pages, and only admins see the settings.
     pub(super) fn level(self) -> Level {
         match self {
-            Area::Overview | Area::Motd => Level::Officer,
+            Area::Overview | Area::Motd | Area::Bans => Level::Officer,
             Area::Channels
             | Area::Access
             | Area::Roles
@@ -80,7 +83,7 @@ impl Area {
             ],
             Area::Relay => &[Key::Prefix, Key::LinkEncoder, Key::FilteredWords],
             Area::Notifications => &[Key::Notifications],
-            Area::Overview | Area::Hypixel | Area::Motd => &[],
+            Area::Overview | Area::Hypixel | Area::Motd | Area::Bans => &[],
         }
     }
 }
@@ -144,4 +147,6 @@ impl Control {
 pub(super) enum Answer {
     Form(PanelResponse),
     Refusal(String),
+    // The control's own reply, such as a private one that waits for a lookup.
+    Reply(Vec<Action>),
 }

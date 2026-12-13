@@ -2,8 +2,8 @@ use super::moderation::{audit, officer_slash, press, result, slash_interaction};
 use super::*;
 
 // From research of Hypixel's join request, not captured.
-const REQUEST: &str = "-----------------------------------------------------\n[VIP] Steve has requested to join the Guild!\nClick here to accept or type /guild accept Steve!\n-----------------------------------------------------";
-const JOINED: &str = "[VIP] Steve joined the guild!";
+pub(super) const REQUEST: &str = "-----------------------------------------------------\n[VIP] Steve has requested to join the Guild!\nClick here to accept or type /guild accept Steve!\n-----------------------------------------------------";
+pub(super) const JOINED: &str = "[VIP] Steve joined the guild!";
 
 fn request_post(channel: NonZeroU64) -> Action {
     Action::PostButtons {

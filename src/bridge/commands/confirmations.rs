@@ -43,6 +43,22 @@ impl Core {
         }]
     }
 
+    // The reply was deferred while Hybridge looked something up, such as the UUID for a ban.
+    pub(in crate::bridge) fn confirm_later(
+        &mut self,
+        request: ModerationRequest,
+        question: &str,
+        interaction: Interaction,
+        now: Instant,
+    ) -> Vec<Action> {
+        let (embed, buttons) = self.confirmation(request, question, interaction.id, now);
+        vec![Action::EditButtons {
+            token: interaction.token,
+            embed,
+            buttons,
+        }]
+    }
+
     fn confirmation(
         &mut self,
         request: ModerationRequest,

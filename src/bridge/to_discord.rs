@@ -42,7 +42,7 @@ impl Core {
                 }
                 actions
             }
-            Some(ChatLine::JoinRequest { player }) => self.join_request(&player),
+            Some(ChatLine::JoinRequest { player }) => self.join_requested(&player, now),
             Some(ChatLine::Invitation { inviter, guild }) => self.invited(&inviter, &guild),
             Some(ChatLine::GuildNotification { text, player, good }) => {
                 // The member list follows guild notifications, also without notification notices.
@@ -50,6 +50,7 @@ impl Core {
                 if let Some(player) = player.as_deref() {
                     actions.extend(self.roster_notification(&text, player, now));
                     actions.extend(self.mute_notification(&text, player, now));
+                    actions.extend(self.ban_check_on_join(&text, player, now));
                 }
                 let channel = self
                     .settings

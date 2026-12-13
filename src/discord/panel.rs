@@ -105,6 +105,7 @@ fn panel_events(
         control,
         values,
         user: user.id.into_nonzero(),
+        name: super::discord_user(user, member, false).display_name,
         roles: member
             .map(|member| {
                 member

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Duration;
 
-use super::{BotAccess, Change, Embed, Fetch, Fetched, Link, Panel, PanelInput, Refusal};
+use super::{Ban, BotAccess, Change, Embed, Fetch, Fetched, Link, Panel, PanelInput, Refusal};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Side {
@@ -259,6 +259,8 @@ pub enum Action {
         channel: Option<NonZeroU64>,
         username: String,
     },
+    // The bans changed, so the store gets all of them.
+    SaveBans(Vec<Ban>),
     // The game mutes changed, so the store gets them with the time left on each.
     SaveMutes(Vec<(String, Duration)>),
     // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname.

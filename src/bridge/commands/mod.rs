@@ -1,3 +1,4 @@
+pub(super) mod bans;
 pub(super) mod confirmations;
 pub(super) mod guild;
 pub(super) mod level;
@@ -21,7 +22,7 @@ pub enum Run {
     // The core answers from what it knows. A command for everyone also works in the game, and
     // from a bridge channel it shows there too.
     Answer(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
-    // About the member's own accounts, so from Discord it never shows in the game.
+    // On Discord, it never shows in the game: the member's own accounts, or a ban.
     Account(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
     // The bridge account runs a guild command, and the reply goes into an audit entry.
     Guild(Guild),
@@ -38,6 +39,8 @@ pub struct Invocation {
     // Everyone in the game; on Discord, the member's level and username.
     pub(in crate::bridge) level: Level,
     pub(in crate::bridge) username: String,
+    // On Discord, the member's name as the server shows it, for a guild notification notice.
+    pub(in crate::bridge) display_name: String,
 }
 
 impl Invocation {
@@ -129,6 +132,7 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .chain(guild::COMMANDS)
         .chain(queries::COMMANDS)
         .chain(link::COMMANDS)
+        .chain(bans::COMMANDS)
 }
 
 // The command as the member wrote it, for an audit entry.

@@ -103,6 +103,7 @@ async fn main() -> ExitCode {
         mutes: store.mutes(SystemTime::now()),
         wall_start: SystemTime::now(),
         history: store.history(5),
+        bans: store.bans(),
         ..Settings::default()
     };
     for (key, value, source) in &config.settings {
@@ -311,6 +312,9 @@ impl Effects {
                     let search = finder.find(channel, &username).await;
                     let _ = events.send(Event::MemberFound { username, search });
                 });
+            }
+            Action::SaveBans(bans) => {
+                let _ = self.store_jobs.send(StoreJob::Bans(bans));
             }
             Action::SaveMutes(mutes) => {
                 let _ = self.store_jobs.send(StoreJob::Mutes(mutes));

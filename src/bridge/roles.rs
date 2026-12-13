@@ -200,6 +200,15 @@ impl Core {
         self.roster.ranks.clone()
     }
 
+    // None until the first full member list.
+    pub(super) fn roster_lists(&self, player: &str) -> Option<bool> {
+        self.roster.known.then(|| {
+            self.roster
+                .members
+                .contains_key(&player.to_ascii_lowercase())
+        })
+    }
+
     pub(super) fn roster_known(&self) -> bool {
         self.roster.known
     }

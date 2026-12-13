@@ -25,10 +25,11 @@ Commands work as slash commands, and with the prefix in the game and the bridge 
 | `online [rank] [count]` | lists the online guild members |
 | `status` | shows the connections and the uptime |
 | `help` | lists the commands |
-| `/config [area]` | opens the panel, where officers edit the MOTD and admins change the settings |
+| `/config [area]` | opens the panel, where officers edit the MOTD and the bans, and admins change the settings |
 | `/reconnect`, `/logout` | starts a new Minecraft session, or logs the bridge account out, for admins |
 | `/mute`, `/unmute`, `/invite`, `/kick`, `/promote`, `/demote`, `/setrank` | runs the guild command, for officers |
 | `/accept <player>` | accepts a join request, for officers |
+| `/ban <player> <reason> [duration]`, `/unban <player>` | bans a player from the guild or lifts the ban, for officers |
 | `/join <guild>`, `/leave` | joins or leaves a guild with the bridge account, for admins |
 | `/guildinfo`, `/quest`, `/top`, `/member <player>` | shows guild information |
 | `/history`, `/log`, `/slow` | shows the guild history or the audit log, or turns slow chat on or off, for officers |
@@ -36,6 +37,8 @@ Commands work as slash commands, and with the prefix in the game and the bridge 
 | `/forcelink <member> <player>` | links a member to a Minecraft account without proof, and replaces their old links, for admins |
 
 Officer commands run through the bridge account, so Hypixel's rank limits apply. Each one posts an audit entry in the log channel. `/kick`, `/leave`, and `/logout` ask you to type the name first.
+
+A ban keeps a player out of the guild. A banned player's join request comes without an Accept button, and Hybridge kicks a banned player who joins anyway. A ban of a guild member asks whether to kick them now.
 
 ## Before you start
 

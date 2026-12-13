@@ -27,6 +27,8 @@ pub struct PanelInput {
     // The picked channels, roles, or option, or the text of a form.
     pub values: Vec<String>,
     pub user: NonZeroU64,
+    // The member's name as the server shows it, for a guild notification notice.
+    pub name: String,
     pub roles: Vec<NonZeroU64>,
     // Discord's Manage Server permission, which opens /config before any role is set.
     pub manager: bool,
@@ -162,16 +164,19 @@ impl Core {
                 open.area = *area;
                 self.area_opened(id, *area);
             }
-            Control::Page(area, action) => match self.page_control(id, *area, action, &input) {
-                Ok(more) => actions.extend(more),
-                Err(Answer::Form(form)) => {
-                    return vec![Action::PanelRespond {
-                        interaction: input.interaction,
-                        response: form,
-                    }];
+            Control::Page(area, action) => {
+                match self.page_control(id, *area, action, &input, now) {
+                    Ok(more) => actions.extend(more),
+                    Err(Answer::Form(form)) => {
+                        return vec![Action::PanelRespond {
+                            interaction: input.interaction,
+                            response: form,
+                        }];
+                    }
+                    Err(Answer::Refusal(text)) => return private(input.interaction, &text),
+                    Err(Answer::Reply(actions)) => return actions,
                 }
-                Err(Answer::Refusal(text)) => return private(input.interaction, &text),
-            },
+            }
             Control::Form(key) => {
                 if let Some(form) = self.form(id, *key) {
                     return vec![Action::PanelRespond {
@@ -239,9 +244,11 @@ impl Core {
         area: Area,
         action: &str,
         input: &PanelInput,
+        now: Instant,
     ) -> Result<Vec<Action>, Answer> {
         match area {
             Area::Motd => self.motd_control(panel, action, input),
+            Area::Bans => self.bans_control(panel, action, input, now),
             _ => Ok(vec![]),
         }
     }

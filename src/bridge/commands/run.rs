@@ -52,6 +52,7 @@ impl Core {
                     requester,
                     level,
                     username: String::new(),
+                    display_name: String::new(),
                 },
                 now,
             ),
@@ -160,6 +161,7 @@ impl Core {
                     requester: Requester::Slash(interaction, None),
                     level,
                     username: author.username.clone(),
+                    display_name: author.display_name.clone(),
                 };
                 return run(self, invocation, now);
             }

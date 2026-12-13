@@ -1,6 +1,8 @@
 mod accounts;
 mod auto_link;
 mod awaiting;
+mod bans;
+mod bans_page;
 mod bridge_account;
 mod chat_line;
 mod closed;
@@ -34,6 +36,8 @@ use accounts::Links;
 use auto_link::AutoLinks;
 pub use auto_link::Refusal;
 use awaiting::{Awaiting, Waiter};
+pub use bans::Ban;
+use bans::Bans;
 use bridge_account::BridgeAccount;
 use chat_line::{Chat, ChatLine, Rejection};
 pub use closed::stop_reason;
@@ -155,6 +159,8 @@ pub struct Settings {
     pub wall_start: SystemTime,
     // The latest setting changes, newest first, as the store held them.
     pub history: Vec<Change>,
+    // As the store held them at start.
+    pub bans: Vec<Ban>,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -182,6 +188,7 @@ pub struct Core {
     queries: Queries,
     panels: Panels,
     motd: Motd,
+    bans: Bans,
 }
 
 impl Core {
@@ -195,6 +202,7 @@ impl Core {
             roster: Roster::default(),
             mutes: Mutes::new(std::mem::take(&mut settings.mutes)),
             panels: Panels::new(std::mem::take(&mut settings.history)),
+            bans: Bans::new(std::mem::take(&mut settings.bans)),
             settings,
             connections: Connections::default(),
             bridge_account: BridgeAccount::default(),
@@ -228,6 +236,7 @@ impl Core {
             });
         }
         actions.extend(self.expired_confirmations(now));
+        actions.extend(self.expire_bans(now));
         actions.extend(self.close_idle_panels(now));
         if self.roster_due(now) {
             self.query_roster();
