@@ -276,8 +276,10 @@ fn a_save_stops_when_the_motd_changed_in_the_game() {
 
 #[test]
 fn a_save_writes_only_what_changed_or_every_line_after_a_removal_or_a_move() {
-    // The MOTD in the game, the form's text, the lines that the save sends, and their replies.
+    // A label, the MOTD in the game, the form's text, the lines that the save sends, and their
+    // replies.
     type Case = (
+        &'static str,
         &'static [&'static str],
         &'static str,
         &'static [&'static str],
@@ -285,27 +287,30 @@ fn a_save_writes_only_what_changed_or_every_line_after_a_removal_or_a_move() {
     );
     let cases: [Case; 4] = [
         (
+            "a changed line and a new line",
             &["Welcome!", "Be nice"],
             "Welcome!\nBe nicer\nEvent at 8",
             &["g motd set 2 Be nicer", "g motd add Event at 8"],
             &["Set line #2 to 'Be nicer'!", "Set line #3 to 'Event at 8'!"],
         ),
         (
+            "captured: a new line, with the reply in a dashed frame",
             &[],
             "Hello from Discord",
             &["g motd add Hello from Discord"],
-            // Captured from Hypixel, which frames the reply with dashed lines.
             &[
                 "Set line #1 to 'Hello from Discord'!\n-----------------------------------------------------",
             ],
         ),
         (
+            "a removed line",
             &["Welcome!", "Be nice"],
             "Be nice",
             &["g motd clear", "g motd add Be nice"],
             &["Cleared Guild MOTD", "Set line #1 to 'Be nice'!"],
         ),
         (
+            "a moved line",
             &["Welcome!", "Be nice"],
             "Be nice\nWelcome!",
             &["g motd clear", "g motd add Be nice", "g motd add Welcome!"],
@@ -316,15 +321,15 @@ fn a_save_writes_only_what_changed_or_every_line_after_a_removal_or_a_move() {
             ],
         ),
     ];
-    for (old, new, lines, replies) in cases {
+    for (label, old, new, lines, replies) in cases {
         let (mut core, now) = ready_core();
         submit(&mut core, old, new, now);
         feed(&mut core, &motd_list(old), after(now, 1));
         let (sent, actions) = answer_steps(&mut core, replies, after(now, 1));
-        assert_eq!(sent, lines, "{new}");
+        assert_eq!(sent, lines, "{label}");
         assert!(
             page_text(edited(&actions)).contains("✅ Saved the MOTD."),
-            "{new}"
+            "{label}"
         );
     }
 }
