@@ -115,7 +115,6 @@ impl Core {
             .collect();
         actions.extend(self.show_ranks());
         actions.extend(self.seen_in_list(online, now));
-        actions.extend(self.members_listed());
         let mut players: Vec<String> = self
             .roster
             .members
@@ -123,6 +122,8 @@ impl Core {
             .map(|(name, _)| name.clone())
             .collect();
         players.sort_by_key(|name| name.to_ascii_lowercase());
+        actions.extend(self.last_seen_listed(&players, now));
+        actions.extend(self.members_listed());
         actions.extend(self.auto_link_queue(players, now));
         actions
     }

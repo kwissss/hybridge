@@ -108,6 +108,8 @@ pub enum UuidUse {
     Seen(SystemTime),
     // The player left the guild.
     Left,
+    // A member in a full member list, who may have a last seen row under an old name.
+    Listed,
     Ban(BanRequest),
     Unban {
         officer: NonZeroU64,

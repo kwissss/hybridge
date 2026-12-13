@@ -217,3 +217,65 @@ fn a_large_guild_shows_25_members_on_each_page() {
         ]
     );
 }
+
+fn core_with_rows(rows: Vec<Seen>) -> (Core, Instant) {
+    let (mut core, now) = connected_core_with(Settings {
+        last_seen: rows,
+        ..settings()
+    });
+    core.handle(Event::Connected(Side::Discord), now);
+    core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
+    let opened = officer_opens(&mut core, now);
+    sends_over_time(&mut core, opened, now);
+    (core, now + Duration::from_secs(6))
+}
+
+// The bridge account and Steve, who is offline.
+fn steve_offline() -> Vec<Event> {
+    list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        line("                             -- Member --"),
+        listed("[VIP] Steve ●  ", &[false]),
+    ])
+}
+
+#[test]
+fn a_member_who_changed_their_name_keeps_their_time() {
+    let (mut core, later) = core_with_rows(vec![Seen {
+        uuid: STEVE.into(),
+        name: "OldSteve".into(),
+        at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
+    }]);
+    let actions = feed(&mut core, steve_offline(), later);
+    assert!(
+        actions.contains(&Action::Fetch(Fetch::Uuid("steve".into()))),
+        "{actions:?}"
+    );
+    let actions = core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), later);
+    let shown = edited(&actions);
+    assert!(
+        shown.contains("⚫ **Steve** · seen <t:1690000000:R>"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_member_list_drops_the_rows_of_members_who_left() {
+    let gone = "0123456789abcdef0123456789abcdef";
+    let (mut core, later) = core_with_rows(vec![Seen {
+        uuid: gone.into(),
+        name: "Gone".into(),
+        at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
+    }]);
+    let actions = feed(&mut core, steve_offline(), later);
+    assert!(
+        !actions.contains(&Action::ForgetSeen(gone.into())),
+        "Steve may be Gone under a new name: {actions:?}"
+    );
+    let actions = core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), later);
+    assert!(
+        actions.contains(&Action::ForgetSeen(gone.into())),
+        "{actions:?}"
+    );
+}

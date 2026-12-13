@@ -69,6 +69,7 @@ impl Core {
         match (purpose, uuid) {
             (UuidUse::Seen(at), Ok(uuid)) => self.seen_found(player, uuid, at),
             (UuidUse::Left, Ok(uuid)) => self.left_found(uuid),
+            (UuidUse::Listed, uuid) => self.listed_found(player, uuid),
             // Mojang cannot always name a player, and last seen times do without that player.
             (UuidUse::Seen(_) | UuidUse::Left, Err(_)) => vec![],
             (UuidUse::Ban(request), uuid) => self.ban_found(request, &player, uuid, now),
