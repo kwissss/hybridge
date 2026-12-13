@@ -16,6 +16,7 @@ pub enum Area {
     Motd,
     Members,
     Bans,
+    Joining,
 }
 
 impl Area {
@@ -31,6 +32,7 @@ impl Area {
             Area::Motd => "motd",
             Area::Members => "members",
             Area::Bans => "bans",
+            Area::Joining => "joining",
         }
     }
 
@@ -46,6 +48,7 @@ impl Area {
             Area::Motd,
             Area::Members,
             Area::Bans,
+            Area::Joining,
         ]
         .into_iter()
         .find(|area| area.name() == name)
@@ -58,7 +61,9 @@ impl Area {
     // Who can open the page. Officers use the guild pages, and only admins see the settings.
     pub(super) fn level(self) -> Level {
         match self {
-            Area::Overview | Area::Motd | Area::Members | Area::Bans => Level::Officer,
+            Area::Overview | Area::Motd | Area::Members | Area::Bans | Area::Joining => {
+                Level::Officer
+            }
             Area::Channels
             | Area::Access
             | Area::Roles
@@ -86,6 +91,7 @@ impl Area {
             ],
             Area::Relay => &[Key::Prefix, Key::LinkEncoder, Key::FilteredWords],
             Area::Notifications => &[Key::Notifications],
+            Area::Joining => &[Key::AutoAccept, Key::MinLevel],
             Area::Overview | Area::Hypixel | Area::Motd | Area::Members | Area::Bans => &[],
         }
     }

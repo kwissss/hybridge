@@ -79,7 +79,7 @@ impl Core {
                 },
                 uuid,
             ) => self.unban_found(officer, interaction.token, &player, uuid),
-            (UuidUse::JoinRequest, uuid) => self.join_request_checked(&player, uuid),
+            (UuidUse::JoinRequest, uuid) => self.join_request_checked(&player, uuid, now),
             (UuidUse::Joined, uuid) => self.join_checked(&player, uuid),
         }
     }
@@ -111,6 +111,9 @@ impl Core {
                         Some(Requester::Game(_)) => {}
                         None => actions.extend(self.auto_link_failed(now)),
                     }
+                }
+                Outcome::Answer(waiter, answer) if waiter.auto_accept => {
+                    actions.extend(self.join_level_found(&waiter.player, answer));
                 }
                 Outcome::Answer(waiter, answer) => {
                     let Some(requester) = waiter.requester else {

@@ -11,6 +11,7 @@ mod connection;
 mod embeds;
 mod events;
 mod in_game;
+mod joining;
 mod last_seen;
 mod links;
 mod lookup_answers;
@@ -59,6 +60,7 @@ pub use events::{
     Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames, ModalSubmit,
     PanelResponse, PostedEmbed, Reply, Response, Side, SlashCommand,
 };
+use joining::Joining;
 use last_seen::LastSeen;
 pub use last_seen::Seen;
 use lookups::Lookups;
@@ -168,6 +170,10 @@ pub struct Settings {
     pub last_seen: Vec<Seen>,
     // As the store held them at start.
     pub bans: Vec<Ban>,
+    // Accepts join requests from linked players who are not banned.
+    pub auto_accept: bool,
+    // The SkyBlock level that auto-accept asks for. 0 asks for none.
+    pub min_level: u16,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -198,6 +204,7 @@ pub struct Core {
     last_seen: LastSeen,
     members: Members,
     bans: Bans,
+    joining: Joining,
 }
 
 impl Core {
@@ -228,6 +235,7 @@ impl Core {
             queries: Queries::default(),
             motd: Motd::default(),
             members: Members::default(),
+            joining: Joining::default(),
         }
     }
 
@@ -244,6 +252,7 @@ impl Core {
                 Waiter::Query => self.query_expired(now),
                 Waiter::Online => self.online_expired(now),
                 Waiter::Motd => self.motd_expired(),
+                Waiter::Joining => self.joining_expired(),
             });
         }
         actions.extend(self.expired_confirmations(now));
@@ -306,6 +315,12 @@ impl Core {
                         }
                         Waiter::Motd => {
                             if let Some(mut actions) = self.motd_reply(&line) {
+                                actions.extend(self.chat_line(line, &colors, None, now));
+                                return actions;
+                            }
+                        }
+                        Waiter::Joining => {
+                            if let Some(mut actions) = self.joining_reply(&line) {
                                 actions.extend(self.chat_line(line, &colors, None, now));
                                 return actions;
                             }

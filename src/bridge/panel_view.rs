@@ -117,7 +117,7 @@ impl Core {
         let blocks = match area {
             Area::Overview => self.overview(panel, level),
             _ => {
-                let mut blocks = self.area_page(panel, area);
+                let mut blocks = self.area_page(panel, area, level);
                 blocks.push(Block::Divider { big: true });
                 let mut row = vec![button(
                     panel,
@@ -237,6 +237,14 @@ impl Core {
                     count => format!("### 🚫 Bans\n{}", plural(count, "banned player")),
                 },
                 button: edit(Area::Bans),
+            },
+            Block::Divider { big: false },
+            Block::Section {
+                text: format!(
+                    "### 🚪 Joining\nAuto-accept {}",
+                    self.shown(Key::AutoAccept)
+                ),
+                button: edit(Area::Joining),
             },
             Block::Divider { big: true },
         ]);

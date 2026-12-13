@@ -1,12 +1,13 @@
 use std::num::NonZeroU64;
 
 use super::Core;
+use super::commands::Level;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Select, Style, button};
 use super::setting::Key;
 
 impl Core {
-    pub(super) fn area_page(&self, panel: NonZeroU64, area: Area) -> Vec<Block> {
+    pub(super) fn area_page(&self, panel: NonZeroU64, area: Area, level: Level) -> Vec<Block> {
         let mut blocks = Vec::new();
         let field =
             |blocks: &mut Vec<Block>, key: Key, title: &str, note: &str, control: Option<Block>| {
@@ -294,6 +295,48 @@ impl Core {
             Area::Motd => blocks.extend(self.motd_page(panel)),
             Area::Members => blocks.extend(self.members_page(panel)),
             Area::Bans => blocks.extend(self.bans_page(panel)),
+            Area::Joining => {
+                blocks.push(Block::Text(
+                    "## 🚪 Joining\nHow players get into the guild without an officer.".into(),
+                ));
+                // Officers see the page, and only admins see its settings.
+                if level < Level::Admin {
+                    return blocks;
+                }
+                blocks.push(Block::Divider { big: false });
+                let on = s.auto_accept;
+                field(
+                    &mut blocks,
+                    Key::AutoAccept,
+                    "Auto-accept",
+                    "accepts join requests from linked players who are not banned",
+                    Some(Block::Buttons(vec![button(
+                        panel,
+                        Control::Toggle(Key::AutoAccept),
+                        if on {
+                            "Auto-accept: on"
+                        } else {
+                            "Auto-accept: off"
+                        },
+                        if on { Style::Success } else { Style::Secondary },
+                    )])),
+                );
+                field(
+                    &mut blocks,
+                    Key::MinLevel,
+                    &format!(
+                        "Minimum SkyBlock level · {}",
+                        s.get(Key::MinLevel).describe(Key::MinLevel)
+                    ),
+                    "for auto-accept, checked with the Hypixel API",
+                    Some(Block::Buttons(vec![button(
+                        panel,
+                        Control::Form(Key::MinLevel),
+                        "Change level",
+                        Style::Secondary,
+                    )])),
+                );
+            }
             Area::Overview => {}
         }
         blocks

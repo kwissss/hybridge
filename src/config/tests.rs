@@ -247,6 +247,13 @@ fn values_and_sources() {
             |c| shown(c, Key::Prefix),
             ("!", Source::Default),
         ),
+        (
+            "minimum SkyBlock level from variable",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__JOINING__MIN_LEVEL", "100")],
+            &[],
+            |c| shown(c, Key::MinLevel),
+            ("100", env_source("HYBRIDGE__JOINING__MIN_LEVEL")),
+        ),
     ];
     for (name, env, files, pick, (value, source)) in cases {
         let config = run(env, files).unwrap_or_else(|e| panic!("{name}: {e:?}"));
@@ -279,7 +286,7 @@ fn rows_show_values_and_sources_without_secrets() {
     assert_eq!(row("hypixel.api_key"), Some(("none", "default")));
     assert_eq!(row("discord.rank_roles"), Some(("none", "default")));
     assert_eq!(row("discord.auto_link"), Some(("true", "default")));
-    assert_eq!(rows.len(), 19);
+    assert_eq!(rows.len(), 21);
     assert!(!format!("{rows:?}").contains("t0ken"));
 }
 

@@ -112,10 +112,11 @@ fn an_officer_opens_the_panel_on_the_guild_pages() {
         now,
     );
     let shown = sections(&by_officer);
-    assert_eq!(shown.len(), 3, "{shown:?}");
+    assert_eq!(shown.len(), 4, "{shown:?}");
     assert!(shown[0].starts_with("### 📝 MOTD"), "{shown:?}");
     assert!(shown[1].starts_with("### 👥 Members"), "{shown:?}");
     assert_eq!(shown[2], "### 🚫 Bans\nNo player is banned", "{shown:?}");
+    assert_eq!(shown[3], "### 🚪 Joining\nAuto-accept off", "{shown:?}");
     let by_admin = core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t2"), now);
     let shown = sections(&by_admin);
     assert!(shown[0].starts_with("### 💬 Channels"), "{shown:?}");

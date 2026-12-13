@@ -40,6 +40,8 @@ Officer commands run through the bridge account, so Hypixel's rank limits apply.
 
 A ban keeps a player out of the guild. A banned player's join request comes without an Accept button, and Hybridge kicks a banned player who joins anyway. A ban of a guild member asks whether to kick them now.
 
+Auto-accept is off by default. An admin turns it on with `/config` on the Joining page. It then accepts a join request from a player who is not banned and has a linked Discord account. An admin can also set a minimum SkyBlock level, which needs the Hypixel API key. A request that fails a check goes to the officers with the reason. Each auto-accept posts an audit entry.
+
 ## Before you start
 
 ### Bridge account
@@ -112,6 +114,8 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `relay.filtered_words` | `HYBRIDGE__RELAY__FILTERED_WORDS` | none, written as `word,two words` |
 | `guild_notifications.enabled` | `HYBRIDGE__GUILD_NOTIFICATIONS__ENABLED` | `true` |
 | `guild_notifications.channel` | `HYBRIDGE__GUILD_NOTIFICATIONS__CHANNEL` | the guild channel |
+| `joining.auto_accept` | `HYBRIDGE__JOINING__AUTO_ACCEPT` | `false` |
+| `joining.min_level` | `HYBRIDGE__JOINING__MIN_LEVEL` | `0`, so auto-accept checks no SkyBlock level |
 | `hypixel.api_key` | `HYBRIDGE__HYPIXEL__API_KEY` | none |
 | `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!` |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |

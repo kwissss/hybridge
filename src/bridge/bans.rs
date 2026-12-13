@@ -140,10 +140,10 @@ impl Core {
         actions
     }
 
-    // Without bans, the request goes to the officers at once.
+    // Without bans, the check needs no UUID.
     pub(super) fn join_requested(&mut self, player: &str, now: Instant) -> Vec<Action> {
         if self.bans.list.is_empty() {
-            return self.join_request(player, "", true);
+            return self.join_unbanned(player, now);
         }
         self.find_uuid(player, UuidUse::JoinRequest, now)
     }
@@ -274,9 +274,10 @@ impl Core {
 
     // A failed check leaves the decision to the officers, with the reason.
     pub(super) fn join_request_checked(
-        &self,
+        &mut self,
         player: &str,
         uuid: Result<String, String>,
+        now: Instant,
     ) -> Vec<Action> {
         match uuid.as_ref().map(|uuid| self.bans.of(uuid)) {
             Ok(Some(ban)) => {
@@ -286,7 +287,7 @@ impl Core {
                 );
                 self.join_request(player, &note, false)
             }
-            Ok(None) => self.join_request(player, "", true),
+            Ok(None) => self.join_unbanned(player, now),
             Err(text) => {
                 let note = format!("Hybridge could not check the bans. {text}");
                 self.join_request(player, &note, true)

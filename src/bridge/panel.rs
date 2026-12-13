@@ -286,6 +286,12 @@ impl Core {
             (Control::Text(_), SettingValue::Words(_)) => {
                 SettingValue::Words(setting::words(first))
             }
+            (Control::Text(_), SettingValue::Level(_)) => SettingValue::Level(
+                first
+                    .trim()
+                    .parse()
+                    .map_err(|_| "Write the level as a whole number, such as 100.")?,
+            ),
             _ => return Err("This control does not change that setting."),
         })
     }
@@ -310,6 +316,16 @@ impl Core {
                     long: true,
                     max_length: 4000,
                     required: false,
+                },
+            ),
+            SettingValue::Level(level) => (
+                "Minimum SkyBlock level",
+                FormField {
+                    label: "Level for auto-accept, 0 for none".into(),
+                    value: level.to_string(),
+                    long: false,
+                    max_length: 3,
+                    required: true,
                 },
             ),
             _ => return None,

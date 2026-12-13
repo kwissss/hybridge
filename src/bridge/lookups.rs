@@ -67,6 +67,8 @@ pub struct Waiter {
     pub link: Option<LinkCheck>,
     // Only the player's UUID, for this use.
     pub uuid: Option<UuidUse>,
+    // The SkyBlock level of a join request, which auto-accept checks.
+    pub auto_accept: bool,
 }
 
 impl Waiter {
@@ -165,6 +167,18 @@ impl Lookups {
             player,
             link,
             uuid: None,
+            auto_accept: false,
+        };
+        self.need_uuid(waiter, now)
+    }
+
+    pub fn level_for_auto_accept(&mut self, player: String, now: Instant) -> Vec<Outcome> {
+        let waiter = Waiter {
+            requester: None,
+            player,
+            link: None,
+            uuid: None,
+            auto_accept: true,
         };
         self.need_uuid(waiter, now)
     }
@@ -175,6 +189,7 @@ impl Lookups {
             player,
             link: None,
             uuid: Some(purpose),
+            auto_accept: false,
         };
         self.need_uuid(waiter, now)
     }

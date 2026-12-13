@@ -1,4 +1,5 @@
 mod accounts;
+mod auto_accept;
 mod auto_link_notices;
 mod auto_links;
 mod bans;
@@ -9,6 +10,7 @@ mod guild_notifications;
 mod guild_settings;
 mod hypixel_filters;
 mod join_requests;
+mod joining_page;
 mod kicks;
 mod last_seen;
 mod links;
@@ -63,6 +65,8 @@ fn settings() -> Settings {
         history: Vec::new(),
         last_seen: Vec::new(),
         bans: Vec::new(),
+        auto_accept: false,
+        min_level: 0,
     }
 }
 
