@@ -25,13 +25,13 @@ Commands work as slash commands, and with the prefix in the game and the bridge 
 | `online [rank] [count]` | lists the online guild members |
 | `status` | shows the connections and the uptime |
 | `help` | lists the commands |
-| `/config [area]` | opens the settings panel |
+| `/config [area]` | opens the panel, where officers edit the MOTD and admins change the settings |
 | `/reconnect`, `/logout` | starts a new Minecraft session, or logs the bridge account out, for admins |
 | `/mute`, `/unmute`, `/invite`, `/kick`, `/promote`, `/demote`, `/setrank` | runs the guild command, for officers |
 | `/accept <player>` | accepts a join request, for officers |
 | `/join <guild>`, `/leave` | joins or leaves a guild with the bridge account, for admins |
 | `/guildinfo`, `/quest`, `/top`, `/member <player>` | shows guild information |
-| `/history`, `/log`, `/motd`, `/slow` | shows the guild history, the audit log, or the MOTD, or turns slow chat on or off, for officers |
+| `/history`, `/log`, `/slow` | shows the guild history or the audit log, or turns slow chat on or off, for officers |
 | `/link [player]`, `/unlink` | links or unlinks your Minecraft account |
 | `/forcelink <member> <player>` | links a member to a Minecraft account without proof, and replaces their old links, for admins |
 
@@ -90,7 +90,7 @@ Then run `/config` on Discord.
 
 ## Configuration
 
-Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set with `/config` on Discord, which Discord shows to members with Manage Server. A setting can also come from an environment variable, which then locks it in the panel.
+Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set with `/config` on Discord, by admins and by members with Manage Server. A setting can also come from an environment variable, which then locks it in the panel.
 
 | Setting | Variable | Default |
 | --- | --- | --- |

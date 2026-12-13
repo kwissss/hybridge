@@ -12,6 +12,7 @@ mod in_game;
 mod links;
 mod lookup_answers;
 mod lookups;
+mod motd;
 mod mute_sync;
 mod panel;
 mod panel_areas;
@@ -54,6 +55,7 @@ pub use events::{
 };
 use lookups::Lookups;
 pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit};
+use motd::Motd;
 use mute_sync::Mutes;
 use panel::Panels;
 pub use panel::{BotAccess, Change, PanelInput};
@@ -179,6 +181,7 @@ pub struct Core {
     moderation: Moderation,
     queries: Queries,
     panels: Panels,
+    motd: Motd,
 }
 
 impl Core {
@@ -205,6 +208,7 @@ impl Core {
             lookups: Lookups::default(),
             moderation: Moderation::default(),
             queries: Queries::default(),
+            motd: Motd::default(),
         }
     }
 
@@ -220,6 +224,7 @@ impl Core {
                 Waiter::Moderation => self.moderation_expired(),
                 Waiter::Query => self.query_expired(now),
                 Waiter::Online => self.online_expired(now),
+                Waiter::Motd => self.motd_expired(),
             });
         }
         actions.extend(self.expired_confirmations(now));
@@ -276,6 +281,12 @@ impl Core {
                             let (mut actions, officer) = self.moderation_reply(&line);
                             if !actions.is_empty() {
                                 actions.extend(self.chat_line(line, &colors, officer, now));
+                                return actions;
+                            }
+                        }
+                        Waiter::Motd => {
+                            if let Some(mut actions) = self.motd_reply(&line) {
+                                actions.extend(self.chat_line(line, &colors, None, now));
                                 return actions;
                             }
                         }

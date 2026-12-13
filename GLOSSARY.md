@@ -49,7 +49,7 @@ A change in the guild that Hypixel announces in chat. Examples are a member who 
 _Avoid_: Guild activity, guild event (events are SkyBlock events, such as the Spooky Festival), guild log
 
 **Officer**:
-A guild member whose guild rank gives access to officer chat. On Discord, a member with a role from the officer roles, who can run moderation commands.
+A guild member whose guild rank gives access to officer chat. On Discord, a member with a role from the officer roles, who can run moderation commands and use the guild pages of `/config`.
 _Avoid_: Moderator
 
 **Admin**:
@@ -79,6 +79,14 @@ _Avoid_: Configuration file, preferences
 **Setting**:
 One choice in the config, such as a bridge channel, an officer role, or the command prefix. An environment variable can lock a setting, so it cannot change on Discord.
 _Avoid_: Option
+
+**Page**:
+One screen of the `/config` panel, such as Channels or MOTD. Only admins use the settings pages. Officers use the guild pages, such as the MOTD page. In the code, a page is an `Area`.
+_Avoid_: Tab, screen
+
+**MOTD**:
+The guild's message of the day: up to 9 lines that Hypixel shows to guild members when they log in. Officers edit it on the MOTD page.
+_Avoid_: Welcome message, guild description
 
 **Change history**:
 The record of each setting change made on Discord: who changed which setting, from what, to what, and when.

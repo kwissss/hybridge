@@ -291,6 +291,7 @@ impl Core {
                     self.key_status()
                 )));
             }
+            Area::Motd => blocks.extend(self.motd_page(panel)),
             Area::Overview => {}
         }
         blocks

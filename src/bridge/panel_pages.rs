@@ -1,5 +1,7 @@
 use std::num::NonZeroU64;
 
+use super::PanelResponse;
+use super::commands::Level;
 use super::setting::Key;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -11,6 +13,7 @@ pub enum Area {
     Relay,
     Notifications,
     Hypixel,
+    Motd,
 }
 
 impl Area {
@@ -23,21 +26,40 @@ impl Area {
             Area::Relay => "relay",
             Area::Notifications => "notifications",
             Area::Hypixel => "hypixel",
+            Area::Motd => "motd",
         }
     }
 
-    pub(super) fn from_name(name: &str) -> Area {
+    fn find(name: &str) -> Option<Area> {
         [
+            Area::Overview,
             Area::Channels,
             Area::Access,
             Area::Roles,
             Area::Relay,
             Area::Notifications,
             Area::Hypixel,
+            Area::Motd,
         ]
         .into_iter()
         .find(|area| area.name() == name)
-        .unwrap_or(Area::Overview)
+    }
+
+    pub(super) fn from_name(name: &str) -> Area {
+        Area::find(name).unwrap_or(Area::Overview)
+    }
+
+    // Who can open the page. Officers use the guild pages, and only admins see the settings.
+    pub(super) fn level(self) -> Level {
+        match self {
+            Area::Overview | Area::Motd => Level::Officer,
+            Area::Channels
+            | Area::Access
+            | Area::Roles
+            | Area::Relay
+            | Area::Notifications
+            | Area::Hypixel => Level::Admin,
+        }
     }
 
     pub fn keys(self) -> &'static [Key] {
@@ -58,7 +80,7 @@ impl Area {
             ],
             Area::Relay => &[Key::Prefix, Key::LinkEncoder, Key::FilteredWords],
             Area::Notifications => &[Key::Notifications],
-            Area::Overview | Area::Hypixel => &[],
+            Area::Overview | Area::Hypixel | Area::Motd => &[],
         }
     }
 }
@@ -73,6 +95,8 @@ pub(super) enum Control {
     Set(Key),
     Toggle(Key),
     Rank(String),
+    // A control of a guild page, which the page reads, such as cfg:{panel}:motd:edit.
+    Page(Area, String),
 }
 
 impl Control {
@@ -85,6 +109,7 @@ impl Control {
             Control::Set(key) => ("set", key.name()),
             Control::Toggle(key) => ("toggle", key.name()),
             Control::Rank(rank) => ("rank", rank.as_str()),
+            Control::Page(area, argument) => (area.name(), argument.as_str()),
         };
         format!("cfg:{panel}:{verb}:{argument}")
     }
@@ -101,8 +126,22 @@ impl Control {
             "set" => Control::Set(key()?),
             "toggle" => Control::Toggle(key()?),
             "rank" => Control::Rank(argument.into()),
-            _ => return None,
+            page => Control::Page(Area::find(page)?, argument.into()),
         };
         Some((panel.parse().ok()?, control))
     }
+
+    // A page's own controls need the page's level, and a setting needs an admin.
+    pub(super) fn level(&self) -> Level {
+        match self {
+            Control::Area(area) | Control::Page(area, _) => area.level(),
+            _ => Level::Admin,
+        }
+    }
+}
+
+// What a page's control answers in place of the redrawn page.
+pub(super) enum Answer {
+    Form(PanelResponse),
+    Refusal(String),
 }

@@ -21,8 +21,6 @@ pub(in crate::bridge) struct ModerationRequest {
     command: String,
     pub(in crate::bridge) player: String,
     line: String,
-    // What the command replaces, such as the MOTD before /motd clear, for the audit entry.
-    pub(in crate::bridge) before: Option<String>,
 }
 
 #[derive(Default)]
@@ -82,7 +80,6 @@ impl Core {
             command,
             player,
             line,
-            before: None,
         };
         if definition.name == LEAVE.name && request.player.is_empty() {
             self.look_up_guild_then_leave(request, interaction.clone());
@@ -185,7 +182,6 @@ impl Core {
             command,
             line: format!("g accept {player}"),
             player,
-            before: None,
         });
         vec![Action::Respond {
             interaction,
@@ -256,27 +252,13 @@ fn finish(request: ModerationRequest, reply: String, color: u32) -> Vec<Action> 
 }
 
 pub(in crate::bridge) fn audit(request: &ModerationRequest, reply: &str, color: u32) -> Action {
-    let mut embed = audit_embed(
+    Action::audit(audit_embed(
         request.definition.title,
         request.officer,
         &request.command,
         reply,
         color,
-    );
-    // Discord refuses an embed field over 1024 characters.
-    if let Some(before) = &request.before {
-        let mut before = before.clone();
-        if before.len() > 1000 {
-            let cut = (0..=1000)
-                .rev()
-                .find(|&end| before.is_char_boundary(end))
-                .unwrap_or(0);
-            before.truncate(cut);
-            before.push('…');
-        }
-        embed.fields.push(("Before".into(), before));
-    }
-    Action::audit(embed)
+    ))
 }
 
 fn officer_label(name: &str) -> String {

@@ -12,6 +12,8 @@ pub(super) enum Waiter {
     Moderation,
     Query,
     Online,
+    // One step of a MOTD save.
+    Motd,
 }
 
 struct Entry {

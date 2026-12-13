@@ -2,6 +2,7 @@ use std::num::NonZeroU64;
 use std::time::UNIX_EPOCH;
 
 use super::Core;
+use super::commands::Level;
 use super::lookups::KeyState;
 use super::panel::Change;
 use super::panel_pages::{Area, Control};
@@ -112,9 +113,9 @@ pub(super) fn button(
 }
 
 impl Core {
-    pub(super) fn panel_view(&self, panel: NonZeroU64, area: Area) -> Panel {
+    pub(super) fn panel_view(&self, panel: NonZeroU64, area: Area, level: Level) -> Panel {
         let blocks = match area {
-            Area::Overview => self.overview(panel),
+            Area::Overview => self.overview(panel, level),
             _ => {
                 let mut blocks = self.area_page(panel, area);
                 blocks.push(Block::Divider { big: true });
@@ -199,7 +200,38 @@ impl Core {
         lines.join("\n")
     }
 
-    fn overview(&self, panel: NonZeroU64) -> Vec<Block> {
+    // An officer sees only the guild pages, which come after the settings.
+    fn overview(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
+        let edit = |area: Area| button(panel, Control::Area(area), "Edit", Style::Secondary);
+        let mut blocks = vec![
+            Block::Header {
+                text: format!("## ⚙️ Hybridge settings\n{}", self.status()),
+                avatar: self
+                    .panels
+                    .access
+                    .as_ref()
+                    .and_then(|access| access.avatar.clone()),
+            },
+            Block::Divider { big: true },
+        ];
+        if level == Level::Admin {
+            blocks.extend(self.settings_sections(panel));
+            blocks.push(Block::Divider { big: false });
+        }
+        blocks.extend([
+            Block::Section {
+                text: "### 📝 MOTD\nThe guild's message of the day".into(),
+                button: edit(Area::Motd),
+            },
+            Block::Divider { big: true },
+        ]);
+        if level == Level::Admin {
+            blocks.push(Block::Text(self.history_text()));
+        }
+        blocks
+    }
+
+    fn settings_sections(&self, panel: NonZeroU64) -> Vec<Block> {
         let edit = |area: Area| button(panel, Control::Area(area), "Edit", Style::Secondary);
         let ranks = self.roster_ranks();
         let rank_count = if ranks.is_empty() {
@@ -217,16 +249,7 @@ impl Core {
                 .count();
             format!("{set} of {}", ranks.len())
         };
-        let mut blocks = vec![
-            Block::Header {
-                text: format!("## ⚙️ Hybridge settings\n{}", self.status()),
-                avatar: self
-                    .panels
-                    .access
-                    .as_ref()
-                    .and_then(|access| access.avatar.clone()),
-            },
-            Block::Divider { big: true },
+        vec![
             Block::Section {
                 text: format!(
                     "### 💬 Channels\nGuild {} · Officer {}\nLog {} · Notifications {}",
@@ -285,10 +308,7 @@ impl Core {
                     Style::Secondary,
                 ),
             },
-            Block::Divider { big: true },
-        ];
-        blocks.push(Block::Text(self.history_text()));
-        blocks
+        ]
     }
 
     fn history_text(&self) -> String {

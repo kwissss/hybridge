@@ -79,46 +79,21 @@ pub const LOG: Definition = query(
     "g log",
 );
 
-// A name with a space is a subcommand on Discord.
-pub const MOTD_PREVIEW: Definition = query(
-    "motd preview",
-    "MOTD",
-    "Show the MOTD as players see it",
-    Level::Officer,
-    "g motd preview",
-);
-
-pub const MOTD_LIST: Definition = query(
-    "motd list",
-    "MOTD",
-    "List the lines of the MOTD",
-    Level::Officer,
-    "g motd list",
-);
-
-pub(super) const COMMANDS: &[Definition] = &[
-    GUILD_INFO,
-    QUEST,
-    TOP,
-    MEMBER,
-    HISTORY,
-    LOG,
-    MOTD_PREVIEW,
-    MOTD_LIST,
-];
+pub(super) const COMMANDS: &[Definition] = &[GUILD_INFO, QUEST, TOP, MEMBER, HISTORY, LOG];
 
 // Discord shows at most 4096 characters in an embed's description.
 const MAX_OUTPUT: usize = 3900;
 // Hypixel's one-line answers when a query has nothing to show.
-const NOTHING_TO_SHOW: [&str; 2] = [
+const NOTHING_TO_SHOW: [&str; 3] = [
     "No one earned guild experience on the ",
     "There is no recent history to display.",
+    "You do not have a MOTD!",
 ];
 
-// A guild command that waits for a query's output.
+// A guild command or a page that waits for a query's output.
 enum Then {
-    // The MOTD goes into the audit entry of the clear.
-    ClearMotd(ModerationRequest),
+    // The MOTD page shows the lines.
+    ShowMotd,
     // The guild's name goes into the confirmation of /leave.
     Leave(ModerationRequest, Interaction),
 }
@@ -197,15 +172,15 @@ impl Core {
         }]
     }
 
-    pub(in crate::bridge) fn read_motd_then_clear(&mut self, clear: ModerationRequest) {
+    pub(in crate::bridge) fn query_motd(&mut self) {
         let line = "g motd list".to_string();
         self.push_query(QueryRequest {
-            definition: &MOTD_LIST,
+            definition: &ONLINE,
             reply_token: String::new(),
             line,
             open: false,
             output: Vec::new(),
-            then: Some(Then::ClearMotd(clear)),
+            then: Some(Then::ShowMotd),
             roster: false,
         });
     }
@@ -321,6 +296,9 @@ impl Core {
         if request.roster {
             return self.roster_received(&lines, now);
         }
+        if let Some(Then::ShowMotd) = request.then {
+            return self.motd_listed(Ok(&lines));
+        }
         // Hypixel centers the guild's name at the top of its info.
         if request.definition.name == GUILD_INFO.name
             && let Some(name) = lines.first()
@@ -343,20 +321,12 @@ impl Core {
                 format!("```\n{text}\n```")
             }
         };
-        match request.then {
-            Some(Then::ClearMotd(mut clear)) => {
-                clear.before = Some(text);
-                self.queue_moderation(clear);
-                return vec![];
-            }
-            Some(Then::Leave(mut leave, interaction)) => {
-                let Some(guild) = self.bridge_account.guild().map(String::from) else {
-                    return no_guild_name(&leave, interaction);
-                };
-                leave.player = guild;
-                return self.confirm_leave(leave, interaction, now);
-            }
-            None => {}
+        if let Some(Then::Leave(mut leave, interaction)) = request.then {
+            let Some(guild) = self.bridge_account.guild().map(String::from) else {
+                return no_guild_name(&leave, interaction);
+            };
+            leave.player = guild;
+            return self.confirm_leave(leave, interaction, now);
         }
         vec![Action::EditResponse {
             token: request.reply_token,
@@ -379,12 +349,7 @@ impl Core {
             return vec![];
         }
         match request.then {
-            // The clear still runs; its audit entry says that the MOTD is unknown.
-            Some(Then::ClearMotd(mut clear)) => {
-                clear.before = Some("Hypixel did not show the MOTD.".into());
-                self.queue_moderation(clear);
-                vec![]
-            }
+            Some(Then::ShowMotd) => self.motd_listed(Err(NO_ANSWER)),
             Some(Then::Leave(leave, interaction)) => no_guild_name(&leave, interaction),
             None => vec![Action::EditResponse {
                 token: request.reply_token,

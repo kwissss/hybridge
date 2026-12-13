@@ -82,50 +82,20 @@ fn audits(actions: &[Action]) -> Vec<String> {
 #[test]
 fn manage_server_or_an_admin_role_opens_the_panel() {
     let (mut core, now) = ready_core();
-    let refused = core.handle(
-        input("open:overview", &[], &[OFFICER_ROLE], false, "t0"),
-        now,
+    let by_manager = text(panel_of(
+        &core.handle(input("open:overview", &[], &[], true, "t1"), now),
+    ));
+    assert!(
+        by_manager.contains("✅ Relaying guild chat"),
+        "{by_manager}"
     );
-    let [
-        Action::Respond {
-            response:
-                Response::Embed {
-                    embed,
-                    ephemeral: true,
-                },
-            ..
-        },
-    ] = refused.as_slice()
-    else {
-        panic!("{refused:?}");
-    };
-    assert_eq!(embed.description, "Only admins can change settings.");
-    let by_manager = core.handle(input("open:overview", &[], &[], true, "t1"), now);
-    assert!(text(panel_of(&by_manager)).contains("✅ Relaying guild chat"));
+    assert!(
+        by_manager.contains("Guild <#42> · Officer <#43>"),
+        "{by_manager}"
+    );
     let shown = text(&open(&mut core, now));
     assert!(shown.contains("Guild <#42> · Officer <#43>"), "{shown}");
     assert!(shown.contains("Log <#45> · Notifications <#42>"), "{shown}");
-}
-
-#[test]
-fn a_member_without_access_cannot_use_a_panel() {
-    let (mut core, now) = ready_core();
-    open(&mut core, now);
-    let control = format!("cfg:{PANEL}:set:discord.officer_channel");
-    let actions = core.handle(input(&control, &["99"], &[OFFICER_ROLE], false, "b1"), now);
-    assert!(
-        matches!(
-            actions.as_slice(),
-            [Action::Respond {
-                response: Response::Embed {
-                    ephemeral: true,
-                    ..
-                },
-                ..
-            }]
-        ),
-        "{actions:?}"
-    );
 }
 
 #[test]

@@ -5,7 +5,7 @@ use std::time::{Duration, Instant, SystemTime};
 use super::commands::{Level, failure_embed};
 use super::embeds::{Embed, YELLOW};
 use super::lookups::KeyState;
-use super::panel_pages::{Area, Control};
+use super::panel_pages::{Answer, Area, Control};
 use super::setting::{self, Key, SettingValue};
 use super::{Action, Core, Interaction, LinkEncoder, PanelResponse, Response};
 use crate::config::Source;
@@ -15,6 +15,7 @@ use crate::config::Source;
 const IDLE: Duration = Duration::from_secs(600);
 const HISTORY: usize = 5;
 const NOT_ALLOWED: &str = "Only admins can change settings.";
+const OFFICERS_ONLY: &str = "Only officers can use this page.";
 const OTHER_SERVER: &str =
     "This bridge belongs to another Discord server, so its settings cannot change here.";
 
@@ -60,6 +61,8 @@ struct OpenPanel {
     token: String,
     used: Instant,
     area: Area,
+    // The level of the member who opened it, which decides the pages that it shows.
+    level: Level,
     changes: Vec<String>,
 }
 
@@ -81,6 +84,14 @@ impl Panels {
     }
 }
 
+fn refusal(level: Level) -> &'static str {
+    if level == Level::Admin {
+        NOT_ALLOWED
+    } else {
+        OFFICERS_ONLY
+    }
+}
+
 fn private(interaction: Interaction, text: &str) -> Vec<Action> {
     vec![Action::Respond {
         interaction,
@@ -96,32 +107,35 @@ impl Core {
         if self.other_server() {
             return private(input.interaction, OTHER_SERVER);
         }
-        let allowed = input.manager || self.level_of(&input.roles) == Level::Admin;
+        let level = if input.manager {
+            Level::Admin
+        } else {
+            self.level_of(&input.roles)
+        };
+        let id = input.interaction.id;
         if let Some(area) = input.control.strip_prefix("open:") {
-            if !allowed {
-                return private(input.interaction, NOT_ALLOWED);
-            }
             let area = Area::from_name(area);
-            if area == Area::Roles {
-                self.want_roster();
+            if level < area.level() {
+                return private(input.interaction, refusal(area.level()));
             }
+            self.area_opened(id, area);
             // A key that failed to answer before gets another check when someone looks.
             let mut checks = Vec::new();
             if self.settings.lookups && self.lookups.key == KeyState::Unknown {
                 let outcomes = self.lookups.check_key(now);
                 checks = self.lookup_outcomes(outcomes, now);
             }
-            let id = input.interaction.id;
             self.panels.open.insert(
                 id,
                 OpenPanel {
                     token: input.interaction.token.clone(),
                     used: now,
                     area,
+                    level,
                     changes: Vec::new(),
                 },
             );
-            let panel = self.panel_view(id, area);
+            let panel = self.panel_view(id, area, level);
             let mut actions = vec![Action::PanelRespond {
                 interaction: input.interaction,
                 response: PanelResponse::Open(panel),
@@ -132,8 +146,8 @@ impl Core {
         let Some((id, control)) = Control::parse(&input.control) else {
             return vec![];
         };
-        if !allowed {
-            return private(input.interaction, NOT_ALLOWED);
+        if level < control.level() {
+            return private(input.interaction, refusal(control.level()));
         }
         // After a restart, the old panel's controls lead nowhere.
         let Some(open) = self.panels.open.get_mut(&id) else {
@@ -146,10 +160,18 @@ impl Core {
         match &control {
             Control::Area(area) => {
                 open.area = *area;
-                if *area == Area::Roles {
-                    self.want_roster();
-                }
+                self.area_opened(id, *area);
             }
+            Control::Page(area, action) => match self.page_control(id, *area, action, &input) {
+                Ok(more) => actions.extend(more),
+                Err(Answer::Form(form)) => {
+                    return vec![Action::PanelRespond {
+                        interaction: input.interaction,
+                        response: form,
+                    }];
+                }
+                Err(Answer::Refusal(text)) => return private(input.interaction, &text),
+            },
             Control::Form(key) => {
                 if let Some(form) = self.form(id, *key) {
                     return vec![Action::PanelRespond {
@@ -182,16 +204,16 @@ impl Core {
         }
         // Only a token whose answer updated the panel can edit it later. A form's modal and a
         // private reply cannot.
-        let area = match self.panels.open.get_mut(&id) {
+        let (area, level) = match self.panels.open.get_mut(&id) {
             // The idle time counts from the token that closes the panel.
             Some(open) => {
                 open.token = input.interaction.token.clone();
                 open.used = now;
-                open.area
+                (open.area, open.level)
             }
-            None => Area::Overview,
+            None => (Area::Overview, level),
         };
-        let panel = self.panel_view(id, area);
+        let panel = self.panel_view(id, area, level);
         actions.insert(
             0,
             Action::PanelRespond {
@@ -200,6 +222,28 @@ impl Core {
             },
         );
         actions
+    }
+
+    // A page that shows the game's state reads it each time it opens.
+    fn area_opened(&mut self, panel: NonZeroU64, area: Area) {
+        match area {
+            Area::Roles => self.want_roster(),
+            Area::Motd => self.motd_opened(panel),
+            _ => {}
+        }
+    }
+
+    fn page_control(
+        &mut self,
+        panel: NonZeroU64,
+        area: Area,
+        action: &str,
+        input: &PanelInput,
+    ) -> Result<Vec<Action>, Answer> {
+        match area {
+            Area::Motd => self.motd_control(panel, action, input),
+            _ => Ok(vec![]),
+        }
     }
 
     // The new value from a picker, a toggle, or a form.
@@ -331,7 +375,10 @@ impl Core {
             .map(|(&id, _)| id)
             .collect();
         idle.into_iter()
-            .filter_map(|id| self.panels.open.remove(&id))
+            .filter_map(|id| {
+                self.motd_closed(id);
+                self.panels.open.remove(&id)
+            })
             .map(|open| Action::EditPanel {
                 token: open.token,
                 panel: super::panel_view::closed(&open.changes),
@@ -352,7 +399,7 @@ impl Core {
             .filter(|(_, open)| shows(open.area))
             .map(|(&id, open)| Action::EditPanel {
                 token: open.token.clone(),
-                panel: self.panel_view(id, open.area),
+                panel: self.panel_view(id, open.area, open.level),
             })
             .collect()
     }

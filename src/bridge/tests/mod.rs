@@ -13,6 +13,7 @@ mod links;
 mod lookups;
 mod membership;
 mod moderation;
+mod motd;
 mod mute_sync;
 mod online;
 mod panel;
