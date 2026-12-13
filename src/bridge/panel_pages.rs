@@ -166,8 +166,10 @@ impl Control {
     }
 }
 
-// What a page's control answers in place of the redrawn page.
+// What a page's control answers.
 pub(super) enum Answer {
+    // The redrawn page, and these actions after it.
+    Redraw(Vec<Action>),
     Form(PanelResponse),
     Refusal(String),
     // The control's own reply, such as a private one that waits for a lookup.

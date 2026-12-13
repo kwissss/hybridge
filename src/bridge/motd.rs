@@ -181,15 +181,15 @@ impl Core {
         panel: NonZeroU64,
         action: &str,
         input: &PanelInput,
-    ) -> Result<Vec<Action>, Answer> {
-        let refuse = |text: &str| Err(Answer::Refusal(text.into()));
+    ) -> Answer {
+        let refuse = |text: &str| Answer::Refusal(text.into());
         match action {
             "edit" => {
                 let Some(Ok(lines)) = &self.motd.lines else {
                     return refuse("Wait until the page shows the MOTD.");
                 };
                 self.motd.forms.insert(panel, lines.clone());
-                Err(Answer::Form(PanelResponse::Form {
+                Answer::Form(PanelResponse::Form {
                     id: Control::Page(Area::Motd, "save".into()).id(panel),
                     title: "MOTD".into(),
                     fields: vec![FormField {
@@ -199,7 +199,7 @@ impl Core {
                         max_length: 4000,
                         required: false,
                     }],
-                }))
+                })
             }
             "save" => {
                 if !self.connections.minecraft() {
@@ -238,7 +238,7 @@ impl Core {
                     self.motd
                         .notes
                         .insert(panel, "-# The MOTD did not change.".into());
-                    return Ok(vec![]);
+                    return Answer::Redraw(vec![]);
                 }
                 self.motd.notes.insert(
                     panel,
@@ -253,9 +253,9 @@ impl Core {
                     after: Vec::new(),
                 });
                 self.read_motd();
-                Ok(vec![])
+                Answer::Redraw(vec![])
             }
-            _ => Ok(vec![]),
+            _ => Answer::Redraw(vec![]),
         }
     }
 

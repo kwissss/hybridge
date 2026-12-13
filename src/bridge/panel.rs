@@ -166,15 +166,15 @@ impl Core {
             }
             Control::Page(area, action) => {
                 match self.page_control(id, *area, action, &input, now) {
-                    Ok(more) => actions.extend(more),
-                    Err(Answer::Form(form)) => {
+                    Answer::Redraw(more) => actions.extend(more),
+                    Answer::Form(form) => {
                         return vec![Action::PanelRespond {
                             interaction: input.interaction,
                             response: form,
                         }];
                     }
-                    Err(Answer::Refusal(text)) => return private(input.interaction, &text),
-                    Err(Answer::Reply(actions)) => return actions,
+                    Answer::Refusal(text) => return private(input.interaction, &text),
+                    Answer::Reply(actions) => return actions,
                 }
             }
             Control::Form(key) => {
@@ -246,13 +246,13 @@ impl Core {
         action: &str,
         input: &PanelInput,
         now: Instant,
-    ) -> Result<Vec<Action>, Answer> {
+    ) -> Answer {
         match area {
             Area::Motd => self.motd_control(panel, action, input),
-            Area::Members => Ok(self.members_control(panel, action)),
+            Area::Members => Answer::Redraw(self.members_control(panel, action)),
             Area::Bans => self.bans_control(panel, action, input, now),
-            Area::Joining => Ok(self.joining_control(action, input, now)),
-            _ => Ok(vec![]),
+            Area::Joining => Answer::Redraw(self.joining_control(action, input, now)),
+            _ => Answer::Redraw(vec![]),
         }
     }
 

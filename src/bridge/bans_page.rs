@@ -6,7 +6,7 @@ use super::embeds::unix;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, SHOWN, Style, button};
-use super::{Action, Core, FormField, PanelResponse};
+use super::{Core, FormField, PanelResponse};
 
 fn ban_line(ban: &Ban) -> String {
     let ends = match ban.until {
@@ -78,10 +78,10 @@ impl Core {
         action: &str,
         input: &PanelInput,
         now: Instant,
-    ) -> Result<Vec<Action>, Answer> {
+    ) -> Answer {
         if let Some(uuid) = action.strip_prefix("remove:") {
             // A ban that ended or was lifted elsewhere is already gone from the redrawn page.
-            return Ok(
+            return Answer::Redraw(
                 match self.bans.all().iter().position(|ban| ban.uuid == uuid) {
                     Some(index) => self.lift_ban(index, input.user),
                     None => vec![],
@@ -89,7 +89,7 @@ impl Core {
             );
         }
         match action {
-            "add" => Err(Answer::Form(PanelResponse::Form {
+            "add" => Answer::Form(PanelResponse::Form {
                 id: Control::Page(Area::Bans, "save".into()).id(panel),
                 title: "Ban a player".into(),
                 fields: vec![
@@ -97,7 +97,7 @@ impl Core {
                     field("Reason", 100, true),
                     field("Duration, such as 30d. Empty for no end", 8, false),
                 ],
-            })),
+            }),
             "save" => {
                 let started = self.start_ban(
                     &input.values,
@@ -106,9 +106,9 @@ impl Core {
                     input.interaction.clone(),
                     now,
                 );
-                Err(started.map_or_else(Answer::Refusal, Answer::Reply))
+                started.map_or_else(Answer::Refusal, Answer::Reply)
             }
-            _ => Ok(vec![]),
+            _ => Answer::Redraw(vec![]),
         }
     }
 }
