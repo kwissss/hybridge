@@ -38,10 +38,6 @@ impl Waitlist {
             ..Self::default()
         }
     }
-
-    pub(super) fn queue(&self) -> &[NonZeroU64] {
-        &self.queue
-    }
 }
 
 pub(super) fn waiting(count: usize) -> String {

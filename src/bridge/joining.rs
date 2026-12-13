@@ -60,7 +60,7 @@ impl Core {
             });
             return vec![];
         }
-        let queue = self.waitlist.queue().len();
+        let queue = self.waitlist.queue.len();
         if self.waitlist_open() && queue > 0 {
             // Nobody skips the line by accident, so the officers see where the player stands.
             let note = match self.queue_place(player) {
