@@ -433,6 +433,26 @@ fn the_waitlist_reads_the_guild_info_when_a_slot_can_open() {
 }
 
 #[test]
+fn the_waitlist_reads_the_guild_info_when_it_turns_on_with_nobody_waiting() {
+    let (mut core, now) = connected_core_with(Settings {
+        waitlist_channel: None,
+        ..queued(&[])
+    });
+    core.handle(Event::Tick, now);
+    let channel = super::waitlist::SIGN_UP_CHANNEL.to_string();
+    let control = format!("cfg:{}:set:joining.waitlist_channel", super::panel::PANEL);
+    core.handle(
+        super::panel::input("open:joining", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    let actions = core.handle(
+        super::panel::input(&control, &[&channel], &[ADMIN_ROLE], false, "b1"),
+        now,
+    );
+    assert_eq!(sends(actions), [Action::SendInGame("g info".into())]);
+}
+
+#[test]
 fn the_offer_follows_its_holder_to_a_new_name() {
     let (mut core, now) = core_with_offer();
     let later = now + Duration::from_secs(2);

@@ -123,7 +123,6 @@ impl Core {
                 embed: sign_up_embed(self.waitlist.queue.len()),
                 buttons: sign_up_buttons(),
             });
-            self.check_slots(now);
         }
         actions
     }

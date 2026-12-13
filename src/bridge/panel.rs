@@ -385,6 +385,7 @@ impl Core {
         }));
         if key == Key::WaitlistChannel {
             actions.extend(self.waitlist_moved(now));
+            self.read_slots(now);
         }
         if key.role_sync() {
             let dropped: Vec<NonZeroU64> = managed_before

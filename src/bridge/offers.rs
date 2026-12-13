@@ -114,9 +114,15 @@ impl Core {
         format!("<t:{}:f>", unix(self.wall_time(offer.until)))
     }
 
-    // The guild info shows the free slots. One read at a time, and only while someone waits.
     pub(super) fn check_slots(&mut self, now: Instant) {
-        if !self.waitlist_open() || self.waitlist.queue.is_empty() || self.waitlist.checking {
+        if !self.waitlist.queue.is_empty() {
+            self.read_slots(now);
+        }
+    }
+
+    // The guild info shows the free slots. One read at a time.
+    pub(super) fn read_slots(&mut self, now: Instant) {
+        if !self.waitlist_open() || self.waitlist.checking {
             return;
         }
         self.waitlist.checking = true;
