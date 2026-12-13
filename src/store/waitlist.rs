@@ -36,15 +36,17 @@ impl Store {
             .flatten();
         let offers = self.rows(
             "the waitlist offers",
-            "SELECT member, player, until, dm_channel, dm_message FROM offers ORDER BY rowid",
+            "SELECT member, player, uuid, until, dm_channel, dm_message FROM offers ORDER BY rowid",
             [],
             |row| {
-                let until: i64 = row.get(2)?;
+                let until: i64 = row.get(3)?;
                 let left = Duration::from_secs(u64::try_from(until - now).unwrap_or_default());
-                let (player, dm) = (row.get(1)?, message(row.get(3)?, row.get(4)?));
+                let (player, uuid) = (row.get(1)?, row.get(2)?);
+                let dm = message(row.get(4)?, row.get(5)?);
                 Ok(discord_id(row.get(0)?).map(|member| Offer {
                     member,
                     player,
+                    uuid,
                     left,
                     dm,
                 }))
@@ -78,11 +80,12 @@ impl Store {
             for offer in &waitlist.offers {
                 let left = i64::try_from(offer.left.as_secs()).unwrap_or(i64::MAX);
                 transaction.execute(
-                    "INSERT INTO offers (member, player, until, dm_channel, dm_message) \
-                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                    "INSERT INTO offers (member, player, uuid, until, dm_channel, dm_message) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                     params![
                         sql_id(offer.member),
                         offer.player,
+                        offer.uuid,
                         now.saturating_add(left),
                         offer.dm.map(|dm| sql_id(dm.channel)),
                         offer.dm.map(|dm| sql_id(dm.message)),

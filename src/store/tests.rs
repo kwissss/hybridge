@@ -257,6 +257,7 @@ fn the_waitlist_survives_a_restart() {
     let offer = |player: &str, left: u64, dm| Offer {
         member: member(6),
         player: player.into(),
+        uuid: Some("8667ba71b85a4004af54457a9734eed7".into()),
         left: Duration::from_secs(left),
         dm,
     };

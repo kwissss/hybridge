@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use super::chat_line::{self, Notification};
 use super::commands::result_embed;
 use super::embeds::{GREEN, RED, YELLOW, alert, escaped, unix};
+use super::lookups::UuidUse;
 use super::panel_pages::Area;
 use super::{Action, Button, ButtonPress, Core, MessageRef, Response};
 
@@ -19,6 +20,8 @@ pub struct Offer {
     pub member: NonZeroU64,
     // The linked player when the offer started.
     pub player: String,
+    // Lowercase, without dashes, once Mojang named it.
+    pub uuid: Option<String>,
     pub left: Duration,
     // The DM about the offer, once Discord took it.
     pub dm: Option<MessageRef>,
@@ -27,6 +30,7 @@ pub struct Offer {
 pub(super) struct Held {
     pub(super) member: NonZeroU64,
     pub(super) player: String,
+    uuid: Option<String>,
     pub(super) until: Instant,
     dm: Option<MessageRef>,
 }
@@ -36,6 +40,7 @@ impl Held {
         Offer {
             member: self.member,
             player: self.player.clone(),
+            uuid: self.uuid.clone(),
             left: self.until.saturating_duration_since(now),
             dm: self.dm,
         }
@@ -68,17 +73,41 @@ impl Core {
             self.waitlist.offers.push(Held {
                 member: offer.member,
                 player: offer.player,
+                uuid: offer.uuid,
                 until: now + offer.left,
                 dm: offer.dm,
             });
         }
     }
 
-    pub(super) fn offer_of(&self, player: &str) -> Option<&Held> {
+    // The UUID decides where both are known, so a new name keeps the offer. The name decides
+    // only while Mojang has not named the UUID.
+    pub(super) fn offer_of(&self, player: &str, uuid: Option<&str>) -> Option<usize> {
         self.waitlist
             .offers
             .iter()
-            .find(|offer| offer.player.eq_ignore_ascii_case(player))
+            .position(|offer| match (offer.uuid.as_deref(), uuid) {
+                (Some(held), Some(uuid)) => held == uuid,
+                _ => offer.player.eq_ignore_ascii_case(player),
+            })
+    }
+
+    pub(super) fn offer_uuid_found(
+        &mut self,
+        member: NonZeroU64,
+        uuid: String,
+        now: Instant,
+    ) -> Vec<Action> {
+        let Some(offer) = self
+            .waitlist
+            .offers
+            .iter_mut()
+            .find(|offer| offer.member == member)
+        else {
+            return vec![];
+        };
+        offer.uuid = Some(uuid);
+        vec![self.save_waitlist(now)]
     }
 
     fn offer_end(&self, offer: &Held) -> String {
@@ -151,6 +180,7 @@ impl Core {
         let held = Held {
             member,
             player,
+            uuid: None,
             until: now + OFFER_TIME,
             dm: None,
         };
@@ -161,22 +191,26 @@ impl Core {
             held.player
         );
         let audit = format!("Offered <@{member}> ({}) a slot until {ends}.", held.player);
+        let player = held.player.clone();
         self.waitlist.offers.push(held);
-        vec![
+        let mut actions = vec![
             Action::DirectMessage {
                 member,
                 embed: result_embed("Waitlist", &text, GREEN),
                 buttons: offer_buttons(),
             },
             Action::audit(result_embed("Waitlist", &audit, GREEN)),
-        ]
+        ];
+        actions.extend(self.find_uuid(&player, UuidUse::Offer(member), now));
+        actions
     }
 
     // The offer holds the slot either way, so the officers can reach the player another way.
     pub(super) fn invite_failed(&self, player: &str, why: &str, color: u32) -> Vec<Action> {
-        let Some(offer) = self.offer_of(player) else {
+        let Some(index) = self.offer_of(player, None) else {
             return vec![];
         };
+        let offer = &self.waitlist.offers[index];
         let text = format!(
             "Hybridge could not invite {player} for their waitlist offer. {why} The offer still holds the slot until {}.",
             self.offer_end(offer)
@@ -279,19 +313,11 @@ impl Core {
     // The offer holder joined the guild, through the invite or a join request.
     pub(super) fn offer_joined(
         &mut self,
-        kind: Notification,
         player: &str,
+        uuid: Option<&str>,
         now: Instant,
     ) -> Vec<Action> {
-        if kind != Notification::JoinedGuild {
-            return vec![];
-        }
-        let Some(index) = self
-            .waitlist
-            .offers
-            .iter()
-            .position(|offer| offer.player.eq_ignore_ascii_case(player))
-        else {
+        let Some(index) = self.offer_of(player, uuid) else {
             return vec![];
         };
         let ended = self.end_offer(index, "they joined the guild");

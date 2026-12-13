@@ -80,7 +80,10 @@ impl Core {
                 uuid,
             ) => self.unban_found(officer, interaction.token, &player, uuid),
             (UuidUse::JoinRequest, uuid) => self.join_request_checked(&player, uuid, now),
-            (UuidUse::Joined, uuid) => self.join_checked(&player, uuid),
+            (UuidUse::Joined, uuid) => self.join_checked(&player, uuid, now),
+            (UuidUse::Offer(member), Ok(uuid)) => self.offer_uuid_found(member, uuid, now),
+            // The offer holder is then found by name.
+            (UuidUse::Offer(_), Err(_)) => vec![],
         }
     }
 

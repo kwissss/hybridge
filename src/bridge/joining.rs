@@ -52,22 +52,24 @@ fn accept_audit(player: String, reason: String, reply: &str, color: u32) -> Acti
 }
 
 impl Core {
-    // Without bans, the check needs no UUID.
+    // Without bans and offers, the check needs no UUID.
     pub(super) fn join_requested(&mut self, player: &str, now: Instant) -> Vec<Action> {
-        if self.bans.all().is_empty() {
-            return self.join_unbanned(player, now);
+        if self.bans.all().is_empty() && self.waitlist.offers.is_empty() {
+            return self.join_unbanned(player, None, now);
         }
         self.find_uuid(player, UuidUse::JoinRequest, now)
     }
 
     // Hypixel lets a player in without the bridge, such as through an officer's invite.
-    pub(super) fn ban_check_on_join(
+    pub(super) fn guild_joined(
         &mut self,
         kind: Notification,
         player: &str,
         now: Instant,
     ) -> Vec<Action> {
-        if self.bans.all().is_empty() || kind != Notification::JoinedGuild {
+        if kind != Notification::JoinedGuild
+            || (self.bans.all().is_empty() && self.waitlist.offers.is_empty())
+        {
             return vec![];
         }
         self.find_uuid(player, UuidUse::Joined, now)
@@ -80,35 +82,41 @@ impl Core {
         uuid: Result<String, String>,
         now: Instant,
     ) -> Vec<Action> {
-        match uuid.as_ref().map(|uuid| self.bans.of(uuid)) {
-            Ok(Some(ban)) => {
-                let note = format!(
-                    "This player is banned, so the request has no Accept button. Reason: {}",
-                    ban.reason
-                );
-                self.join_request(player, &note, false)
-            }
-            Ok(None) => self.join_unbanned(player, now),
+        let uuid = match uuid {
+            Ok(uuid) => uuid,
             Err(text) => {
                 let note = format!("Hybridge could not check the bans. {text}");
-                self.join_request(player, &note, true)
+                return self.join_request(player, &note, true);
             }
+        };
+        if let Some(ban) = self.bans.of(&uuid) {
+            let note = format!(
+                "This player is banned, so the request has no Accept button. Reason: {}",
+                ban.reason
+            );
+            return self.join_request(player, &note, false);
         }
+        self.join_unbanned(player, Some(&uuid), now)
     }
 
     pub(super) fn join_checked(
         &mut self,
         player: &str,
         uuid: Result<String, String>,
+        now: Instant,
     ) -> Vec<Action> {
+        let mut actions = self.offer_joined(player, uuid.as_deref().ok(), now);
         let ban = match uuid {
             Ok(uuid) => match self.bans.of(&uuid) {
                 Some(ban) => ban.clone(),
-                None => return vec![],
+                None => return actions,
             },
+            // Only the offer needed the UUID.
+            Err(_) if self.bans.all().is_empty() => return actions,
             Err(text) => {
                 let text = format!("Hybridge could not check whether {player} is banned. {text}");
-                return vec![Action::alert(alert(text, YELLOW))];
+                actions.push(Action::alert(alert(text, YELLOW)));
+                return actions;
             }
         };
         let line = self.kick_line(player, &ban.reason);
@@ -117,13 +125,19 @@ impl Core {
             "{player} joined the guild but is banned, so Hybridge kicks them. Reason: {}",
             ban.reason
         );
-        vec![Action::alert(alert(text, RED))]
+        actions.push(Action::alert(alert(text, RED)));
+        actions
     }
 
     // The ban check came first, so the player is not banned.
-    pub(super) fn join_unbanned(&mut self, player: &str, now: Instant) -> Vec<Action> {
+    pub(super) fn join_unbanned(
+        &mut self,
+        player: &str,
+        uuid: Option<&str>,
+        now: Instant,
+    ) -> Vec<Action> {
         // The waitlist already let the offer holder in, so auto-accept need not be on.
-        if self.offer_of(player).is_some() {
+        if self.offer_of(player, uuid).is_some() {
             self.run_step(Step::Accept {
                 player: player.into(),
                 reason: "Holds an offer from the waitlist.".into(),

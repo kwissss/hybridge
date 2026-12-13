@@ -56,8 +56,7 @@ impl Core {
                     actions.extend(self.roster_notification(kind, &text, player, now));
                     actions.extend(self.mute_notification(kind, &text, player, now));
                     actions.extend(self.seen_notification(kind, player, now));
-                    actions.extend(self.ban_check_on_join(kind, player, now));
-                    actions.extend(self.offer_joined(kind, player, now));
+                    actions.extend(self.guild_joined(kind, player, now));
                     self.slot_freed(kind, now);
                 }
                 let channel = self

@@ -1,5 +1,5 @@
 use super::auto_accept::card;
-use super::auto_links::{id, press};
+use super::auto_links::{MOJANG_STEVE, STEVE, id, press};
 use super::join_requests::{JOINED, REQUEST};
 use super::queries::INFO;
 use super::waitlist::{edited, open_waitlist, private, refused, sign_up_ref, state};
@@ -56,9 +56,14 @@ fn offer(left: Duration, dm: Option<MessageRef>) -> Offer {
     Offer {
         member: id(8),
         player: "Steve".into(),
+        uuid: Some(STEVE.into()),
         left,
         dm,
     }
+}
+
+fn mojang_steve() -> Event {
+    fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE)
 }
 
 fn saved_offers(queue: &[u64], offers: Vec<Offer>) -> Action {
@@ -108,6 +113,7 @@ fn core_with_offer() -> (Core, Instant) {
     let (mut core, now) = connected_core_with(queued(&[8, 9]));
     core.handle(Event::Connected(Side::Discord), now);
     feed(&mut core, info("Members: 124/125"), now);
+    core.handle(mojang_steve(), now);
     core.handle(Event::Tick, now + Duration::from_secs(1));
     (core, now)
 }
@@ -128,9 +134,21 @@ fn a_free_slot_gives_the_first_player_an_offer() {
                 &format!("Offered <@8> (Steve) a slot until {OFFER_END}."),
                 GREEN
             ),
-            saved_offers(&[9], vec![offer(DAY, None)]),
+            Action::Fetch(Fetch::Uuid("steve".into())),
+            saved_offers(
+                &[9],
+                vec![Offer {
+                    uuid: None,
+                    ..offer(DAY, None)
+                }]
+            ),
             edited("1 player is waiting."),
         ]
+    );
+    assert_eq!(
+        core.handle(mojang_steve(), now),
+        [saved_offers(&[9], vec![offer(DAY, None)])],
+        "the offer keeps the UUID"
     );
     assert_eq!(
         sends(core.handle(Event::Tick, now + Duration::from_secs(1))),
@@ -415,6 +433,29 @@ fn the_waitlist_reads_the_guild_info_when_a_slot_can_open() {
 }
 
 #[test]
+fn the_offer_follows_its_holder_to_a_new_name() {
+    let (mut core, now) = core_with_offer();
+    let later = now + Duration::from_secs(2);
+    // Steve's UUID under the name that Steve took after the offer.
+    let mojang = r#"{"id":"8667ba71b85a4004af54457a9734eed7","name":"Stevie"}"#;
+    let request = line(&REQUEST.replace("Steve", "Stevie"));
+    assert_eq!(
+        core.handle(request, later),
+        [Action::Fetch(Fetch::Uuid("stevie".into()))]
+    );
+    assert_eq!(
+        core.handle(fetched(Fetch::Uuid("stevie".into()), mojang), later),
+        [Action::SendInGame("g accept Stevie".into())],
+        "the holder skips the queue under the new name"
+    );
+    let actions = core.handle(line("[VIP] Stevie joined the guild!"), later);
+    assert!(
+        actions.contains(&ended("they joined the guild")),
+        "{actions:?}"
+    );
+}
+
+#[test]
 fn an_open_offer_keeps_its_slot_from_a_player_outside_the_waitlist() {
     // Alex (9) holds an offer, and nobody else waits.
     let (mut core, now) = connected_core_with(Settings {
@@ -423,6 +464,7 @@ fn an_open_offer_keeps_its_slot_from_a_player_outside_the_waitlist() {
             offers: vec![Offer {
                 member: id(9),
                 player: "Alex".into(),
+                uuid: None,
                 left: DAY,
                 dm: None,
             }],
@@ -432,6 +474,10 @@ fn an_open_offer_keeps_its_slot_from_a_player_outside_the_waitlist() {
     });
     assert_eq!(
         core.handle(line(REQUEST), now),
+        [Action::Fetch(Fetch::Uuid("steve".into()))]
+    );
+    assert_eq!(
+        core.handle(mojang_steve(), now),
         [card(
             "Steve",
             "Steve is not on the waitlist, and waitlist offers hold the free slots.",

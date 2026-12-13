@@ -64,6 +64,7 @@ const MIGRATIONS: &[&str] = &[
     CREATE TABLE offers (
         member INTEGER PRIMARY KEY,
         player TEXT NOT NULL,
+        uuid TEXT,
         until INTEGER NOT NULL,
         dm_channel INTEGER,
         dm_message INTEGER
