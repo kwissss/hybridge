@@ -2,11 +2,13 @@ use std::collections::VecDeque;
 use std::time::Instant;
 
 use super::awaiting::{NO_ANSWER, Waiter};
+use super::chat_line::Notification;
 use super::commands::Definition;
 use super::commands::guild::{self, ACCEPT, INVITE};
 use super::commands::level::SkyBlockLevel;
 use super::commands::{replies, result_embed};
-use super::embeds::{Embed, GREEN, RED, YELLOW};
+use super::embeds::{Embed, GREEN, RED, YELLOW, alert};
+use super::lookups::UuidUse;
 use super::waitlist::waiting;
 use super::{Action, Core};
 
@@ -50,6 +52,74 @@ fn accept_audit(player: String, reason: String, reply: &str, color: u32) -> Acti
 }
 
 impl Core {
+    // Without bans, the check needs no UUID.
+    pub(super) fn join_requested(&mut self, player: &str, now: Instant) -> Vec<Action> {
+        if self.bans.all().is_empty() {
+            return self.join_unbanned(player, now);
+        }
+        self.find_uuid(player, UuidUse::JoinRequest, now)
+    }
+
+    // Hypixel lets a player in without the bridge, such as through an officer's invite.
+    pub(super) fn ban_check_on_join(
+        &mut self,
+        kind: Notification,
+        player: &str,
+        now: Instant,
+    ) -> Vec<Action> {
+        if self.bans.all().is_empty() || kind != Notification::JoinedGuild {
+            return vec![];
+        }
+        self.find_uuid(player, UuidUse::Joined, now)
+    }
+
+    // A failed check leaves the decision to the officers, with the reason.
+    pub(super) fn join_request_checked(
+        &mut self,
+        player: &str,
+        uuid: Result<String, String>,
+        now: Instant,
+    ) -> Vec<Action> {
+        match uuid.as_ref().map(|uuid| self.bans.of(uuid)) {
+            Ok(Some(ban)) => {
+                let note = format!(
+                    "This player is banned, so the request has no Accept button. Reason: {}",
+                    ban.reason
+                );
+                self.join_request(player, &note, false)
+            }
+            Ok(None) => self.join_unbanned(player, now),
+            Err(text) => {
+                let note = format!("Hybridge could not check the bans. {text}");
+                self.join_request(player, &note, true)
+            }
+        }
+    }
+
+    pub(super) fn join_checked(
+        &mut self,
+        player: &str,
+        uuid: Result<String, String>,
+    ) -> Vec<Action> {
+        let ban = match uuid {
+            Ok(uuid) => match self.bans.of(&uuid) {
+                Some(ban) => ban.clone(),
+                None => return vec![],
+            },
+            Err(text) => {
+                let text = format!("Hybridge could not check whether {player} is banned. {text}");
+                return vec![Action::alert(alert(text, YELLOW))];
+            }
+        };
+        let line = self.kick_line(player, &ban.reason);
+        self.send_queue.push(line);
+        let text = format!(
+            "{player} joined the guild but is banned, so Hybridge kicks them. Reason: {}",
+            ban.reason
+        );
+        vec![Action::alert(alert(text, RED))]
+    }
+
     // The ban check came first, so the player is not banned.
     pub(super) fn join_unbanned(&mut self, player: &str, now: Instant) -> Vec<Action> {
         // The waitlist already let the offer holder in, so auto-accept need not be on.

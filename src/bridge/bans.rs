@@ -1,11 +1,10 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
-use super::chat_line::Notification;
 use super::commands::guild;
 use super::commands::moderation::ModerationRequest;
 use super::commands::{self, failure_embed, result_embed};
-use super::embeds::{Embed, GREEN, RED, YELLOW, alert, unix};
+use super::embeds::{Embed, GREEN, YELLOW, unix};
 use super::lookups::UuidUse;
 use super::panel_pages::Area;
 use super::{Action, Core, Interaction, Response, in_game, mute_sync};
@@ -135,28 +134,12 @@ impl Core {
         actions
     }
 
-    // Without bans, the check needs no UUID.
-    pub(super) fn join_requested(&mut self, player: &str, now: Instant) -> Vec<Action> {
-        if self.bans.list.is_empty() {
-            return self.join_unbanned(player, now);
-        }
-        self.find_uuid(player, UuidUse::JoinRequest, now)
-    }
-
-    // Hypixel lets a player in without the bridge, such as through an officer's invite.
-    pub(super) fn ban_check_on_join(
+    pub(super) fn find_uuid(
         &mut self,
-        kind: Notification,
         player: &str,
+        purpose: UuidUse,
         now: Instant,
     ) -> Vec<Action> {
-        if self.bans.list.is_empty() || kind != Notification::JoinedGuild {
-            return vec![];
-        }
-        self.find_uuid(player, UuidUse::Joined, now)
-    }
-
-    fn find_uuid(&mut self, player: &str, purpose: UuidUse, now: Instant) -> Vec<Action> {
         let outcomes = self.lookups.find_uuid(player.into(), purpose, now);
         self.lookup_outcomes(outcomes, now)
     }
@@ -267,53 +250,6 @@ impl Core {
         ]
     }
 
-    // A failed check leaves the decision to the officers, with the reason.
-    pub(super) fn join_request_checked(
-        &mut self,
-        player: &str,
-        uuid: Result<String, String>,
-        now: Instant,
-    ) -> Vec<Action> {
-        match uuid.as_ref().map(|uuid| self.bans.of(uuid)) {
-            Ok(Some(ban)) => {
-                let note = format!(
-                    "This player is banned, so the request has no Accept button. Reason: {}",
-                    ban.reason
-                );
-                self.join_request(player, &note, false)
-            }
-            Ok(None) => self.join_unbanned(player, now),
-            Err(text) => {
-                let note = format!("Hybridge could not check the bans. {text}");
-                self.join_request(player, &note, true)
-            }
-        }
-    }
-
-    pub(super) fn join_checked(
-        &mut self,
-        player: &str,
-        uuid: Result<String, String>,
-    ) -> Vec<Action> {
-        let ban = match uuid {
-            Ok(uuid) => match self.bans.of(&uuid) {
-                Some(ban) => ban.clone(),
-                None => return vec![],
-            },
-            Err(text) => {
-                let text = format!("Hybridge could not check whether {player} is banned. {text}");
-                return vec![Action::alert(alert(text, YELLOW))];
-            }
-        };
-        let line = self.kick_line(player, &ban.reason);
-        self.send_queue.push(line);
-        let text = format!(
-            "{player} joined the guild but is banned, so Hybridge kicks them. Reason: {}",
-            ban.reason
-        );
-        vec![Action::alert(alert(text, RED))]
-    }
-
     pub(super) fn expire_bans(&mut self, now: Instant) -> Vec<Action> {
         let wall = self.wall_time(now);
         let ended: Vec<Ban> = self
@@ -333,7 +269,7 @@ impl Core {
         actions
     }
 
-    fn kick_line(&self, player: &str, reason: &str) -> String {
+    pub(super) fn kick_line(&self, player: &str, reason: &str) -> String {
         self.guild_line(&guild::KICK, player, reason)
     }
 }
