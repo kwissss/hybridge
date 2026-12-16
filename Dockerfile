@@ -1,4 +1,4 @@
-FROM rust:1.100.1-alpine@sha256:2f8c15e04967a212aa08ed42123f793030e0db65b3d5da840b54cc48ef4bd51b AS build
+FROM rust:1.100.1-alpine@sha256:b8769b1979dc43609b76fbdedeef1cf9eab05958d18dea18cf8a73e6f50a4ba8 AS build
 WORKDIR /src
 RUN mkdir -p /dirs/config
 # The dependencies build in their own layer, which stays cached until Cargo.lock changes.
