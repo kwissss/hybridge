@@ -1,5 +1,5 @@
 use super::auto_links::{id, link, press};
-use super::join_requests::REQUEST;
+use super::join_requests::{NOT_BANNED, NOT_LINKED, REQUEST, request_post};
 use super::panel::{PANEL, click, input, panel_of, text};
 use super::*;
 
@@ -240,23 +240,10 @@ fn the_queue_survives_a_restart() {
 
 #[test]
 fn join_requests_show_the_place_on_the_waitlist() {
-    let card = |note: &str| Action::PostButtons {
-        channel: OFFICER_CHANNEL,
-        embed: Embed {
-            author: Some("Steve wants to join the guild".into()),
-            icon_url: Some("https://mc-heads.net/avatar/Steve".into()),
-            color: YELLOW,
-            description: note.into(),
-            fields: Vec::new(),
-        },
-        buttons: vec![Button {
-            id: "join-accept:Steve".into(),
-            label: "Accept",
-            danger: false,
-        }],
-    };
+    const LINKED: &str = "🔗 Linked to <@8>.";
     let queued = |queue: Vec<u64>, auto_accept| Settings {
         auto_accept,
+        lookups: false,
         waitlist: state(&queue, Some(sign_up_ref())),
         ..open_waitlist()
     };
@@ -264,7 +251,12 @@ fn join_requests_show_the_place_on_the_waitlist() {
         (
             "number 2",
             queued(vec![9, 8], false),
-            card("Steve is number 2 on the waitlist."),
+            request_post(
+                "Steve",
+                &[LINKED, NOT_BANNED, "⏳ Number 2 on the waitlist."],
+                "",
+                true,
+            ),
         ),
         (
             "outside the queue, with auto-accept on",
@@ -272,7 +264,16 @@ fn join_requests_show_the_place_on_the_waitlist() {
                 links: vec![link(9, "Alex")],
                 ..queued(vec![9], true)
             },
-            card("Steve is not on the waitlist, and 1 player is waiting."),
+            request_post(
+                "Steve",
+                &[
+                    NOT_LINKED,
+                    NOT_BANNED,
+                    "⏳ Not on the waitlist, and 1 player is waiting.",
+                ],
+                "",
+                true,
+            ),
         ),
         (
             "empty queue",

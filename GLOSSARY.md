@@ -131,7 +131,7 @@ A post in a bridge channel about the bridge itself, such as that it is online, o
 _Avoid_: Announcement, status message
 
 **Card**:
-A post for players in Discord's layout components: a box with the player's head, sections, and buttons. The sign-up message, the DM about an offer, and the post about a player who joined the guild are cards.
+A post for players in Discord's layout components: a box with the player's head, sections, and buttons. The join request, the sign-up message, the DM about an offer, and the post about a player who joined the guild are cards.
 _Avoid_: Embed (the older layout), panel (the `/config` screen)
 
 **Alert**:

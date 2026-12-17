@@ -8,6 +8,7 @@ use super::bans::BanRequest;
 use super::commands;
 use super::commands::level::SkyBlockLevel;
 use super::guild_api::{ApiGuild, members_of};
+use super::join_cards::JoinCheck;
 use super::{Interaction, Requester};
 
 // Mojang lets another player take a changed name only after 37 days, so a cached
@@ -81,6 +82,8 @@ pub enum Purpose {
     Uuid(UuidUse),
     // The SkyBlock level of a join request, which auto-accept checks.
     AutoAccept,
+    // The SkyBlock level for the card of a join request.
+    JoinCard(JoinCheck),
     // The guild of the bridge account.
     Guild,
 }
@@ -207,6 +210,20 @@ impl Lookups {
             requester: None,
             player,
             purpose: Purpose::AutoAccept,
+        };
+        self.need_uuid(waiter, now)
+    }
+
+    pub fn level_for_card(
+        &mut self,
+        player: String,
+        check: JoinCheck,
+        now: Instant,
+    ) -> Vec<Outcome> {
+        let waiter = Waiter {
+            requester: None,
+            player,
+            purpose: Purpose::JoinCard(check),
         };
         self.need_uuid(waiter, now)
     }

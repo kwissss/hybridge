@@ -1,5 +1,5 @@
 use super::auto_links::{MOJANG_STEVE, STEVE};
-use super::join_requests::{JOINED, REQUEST};
+use super::join_requests::{JOINED, NOT_BANNED, NOT_LINKED, REQUEST, request_post};
 use super::moderation::{
     KICKED, OFFICER, deferred_privately, modal_interaction, officer_slash, press, refused, result,
     submit,
@@ -301,25 +301,12 @@ fn a_ban_needs_a_known_player_and_a_valid_duration() {
 fn core_with_ban(ban: Ban) -> (Core, Instant) {
     let (mut core, now) = connected_core_with(Settings {
         bans: vec![ban],
+        lookups: false,
         ..settings()
     });
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
     (core, now)
-}
-
-fn join_card(description: &str, buttons: Vec<Button>) -> Action {
-    Action::PostButtons {
-        channel: OFFICER_CHANNEL,
-        embed: Embed {
-            author: Some("Steve wants to join the guild".into()),
-            icon_url: Some("https://mc-heads.net/avatar/Steve".into()),
-            color: YELLOW,
-            description: description.into(),
-            fields: Vec::new(),
-        },
-        buttons,
-    }
 }
 
 #[test]
@@ -331,9 +318,14 @@ fn a_banned_players_join_request_comes_without_an_accept_button() {
     );
     assert_eq!(
         core.handle(steve(), now),
-        [join_card(
-            "This player is banned, so the request has no Accept button. Reason: griefing",
-            vec![]
+        [request_post(
+            "Steve",
+            &[
+                NOT_LINKED,
+                "⛔ Banned, so the request has no Accept button. Reason: griefing"
+            ],
+            "",
+            false
         )]
     );
     // Another player's ban changes nothing for Steve.
@@ -343,12 +335,10 @@ fn a_banned_players_join_request_comes_without_an_accept_button() {
         ..ban("griefing", None)
     });
     core.handle(line(REQUEST), now);
-    let accept = Button {
-        id: "join-accept:Steve".into(),
-        label: "Accept",
-        danger: false,
-    };
-    assert_eq!(core.handle(steve(), now), [join_card("", vec![accept])]);
+    assert_eq!(
+        core.handle(steve(), now),
+        [request_post("Steve", &[NOT_LINKED, NOT_BANNED], "", true)]
+    );
 }
 
 #[test]

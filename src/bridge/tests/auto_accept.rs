@@ -1,11 +1,9 @@
 use super::auto_links::{MOJANG_POLARBLUNK, MOJANG_STEVE, POLARBLUNK, STEVE, link};
-use super::join_requests::{JOINED, REQUEST};
+use super::join_requests::{
+    HYPIXEL_POLARBLUNK, JOINED, NOT_BANNED, NOT_LINKED, REQUEST, polarblunk_request, request_post,
+};
 use super::moderation::OFFICER;
 use super::*;
-
-// Recorded from the Hypixel API on 2026-11-29: PolarBlunk's selected profile has 53923
-// experience, so SkyBlock level 539.
-const HYPIXEL_POLARBLUNK: &str = include_str!("fixtures/hypixel_polarblunk.json");
 
 fn auto_accept(min_level: u16) -> Settings {
     Settings {
@@ -13,28 +11,6 @@ fn auto_accept(min_level: u16) -> Settings {
         min_level,
         links: vec![link(8, "Steve"), link(9, "PolarBlunk")],
         ..settings()
-    }
-}
-
-pub(super) fn card(player: &str, note: &str, accept: bool) -> Action {
-    Action::PostButtons {
-        channel: OFFICER_CHANNEL,
-        embed: Embed {
-            author: Some(format!("{player} wants to join the guild")),
-            icon_url: Some(format!("https://mc-heads.net/avatar/{player}")),
-            color: YELLOW,
-            description: note.into(),
-            fields: Vec::new(),
-        },
-        buttons: if accept {
-            vec![Button {
-                id: format!("join-accept:{player}"),
-                label: "Accept",
-                danger: false,
-            }]
-        } else {
-            vec![]
-        },
     }
 }
 
@@ -50,11 +26,6 @@ fn accept_audit(player: &str, reason: &str, reply: &str, color: u32) -> Action {
             ..answer("Auto-accept", "", color)
         },
     }
-}
-
-// From research of Hypixel's join request, not captured.
-fn polarblunk_request() -> Event {
-    line(&REQUEST.replace("[VIP] Steve", "[MVP+] PolarBlunk"))
 }
 
 #[test]
@@ -83,9 +54,19 @@ fn a_request_that_fails_a_check_goes_to_the_officers() {
             "auto-accept off",
             false,
             vec![],
-            vec![card("Steve", "", true)],
+            vec![request_post("Steve", &[NOT_LINKED, NOT_BANNED], "", true)],
         ),
-        ("no link", true, vec![], vec![card("Steve", no_link, true)]),
+        (
+            "no link",
+            true,
+            vec![],
+            vec![request_post(
+                "Steve",
+                &[NOT_LINKED, NOT_BANNED],
+                no_link,
+                true,
+            )],
+        ),
         (
             "linked",
             true,
@@ -97,6 +78,7 @@ fn a_request_that_fails_a_check_goes_to_the_officers() {
         let (mut core, now) = connected_core_with(Settings {
             auto_accept: on,
             links,
+            lookups: false,
             ..settings()
         });
         assert_eq!(core.handle(line(REQUEST), now), expected, "{label}");
@@ -114,8 +96,9 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
         (
             "level 539, at least 540",
             540,
-            vec![card(
+            vec![request_post(
                 "PolarBlunk",
+                &["🔗 Linked to <@9>.", NOT_BANNED, "📈 SkyBlock level 539."],
                 "Auto-accept did not take this player, because their SkyBlock level is 539, below the minimum of 540.",
                 true,
             )],
@@ -170,8 +153,9 @@ fn a_level_that_cannot_be_checked_leaves_the_request_to_the_officers() {
     });
     assert_eq!(
         core.handle(line(REQUEST), now),
-        [card(
+        [request_post(
             "Steve",
+            &["🔗 Linked to <@8>.", NOT_BANNED],
             "Auto-accept did not take this player, because lookups are not configured, so Hybridge cannot check the SkyBlock level.",
             true
         )]
@@ -184,9 +168,14 @@ fn a_level_that_cannot_be_checked_leaves_the_request_to_the_officers() {
     });
     assert_eq!(
         core.handle(unknown, now),
-        [card(
+        [request_post(
             "Steve",
-            "Auto-accept could not check the SkyBlock level. The Mojang API is not available. Try again later.",
+            &[
+                "🔗 Linked to <@8>.",
+                NOT_BANNED,
+                "📈 Hybridge could not check the SkyBlock level. The Mojang API is not available. Try again later.",
+            ],
+            "Auto-accept did not take this player, because Hybridge could not check the SkyBlock level.",
             true
         )]
     );
@@ -196,6 +185,7 @@ fn a_level_that_cannot_be_checked_leaves_the_request_to_the_officers() {
 fn auto_accept_never_takes_a_banned_player() {
     let (mut core, now) = connected_core_with(Settings {
         bans: vec![ban_of(STEVE)],
+        lookups: false,
         ..auto_accept(0)
     });
     assert_eq!(
@@ -204,9 +194,13 @@ fn auto_accept_never_takes_a_banned_player() {
     );
     assert_eq!(
         core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now),
-        [card(
+        [request_post(
             "Steve",
-            "This player is banned, so the request has no Accept button. Reason: griefing",
+            &[
+                "🔗 Linked to <@8>.",
+                "⛔ Banned, so the request has no Accept button. Reason: griefing",
+            ],
+            "",
             false
         )]
     );
