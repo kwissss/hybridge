@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 
 use super::chat_line::{self, Notification};
 use super::commands::result_embed;
+use super::directory::UuidUse;
 use super::embeds::{GREEN, RED, YELLOW, alert, escaped, unix};
-use super::lookups::UuidUse;
 use super::panel_pages::Area;
 use super::{Action, Button, ButtonPress, Card, Core, MessageRef, Response};
 

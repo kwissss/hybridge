@@ -80,9 +80,14 @@ fn a_member_who_leaves_the_guild_loses_their_row() {
             last_seen: vec![steve_seen("Steve", 1_600_000_000)],
             ..settings()
         });
-        core.handle(line(text), now);
+        // The row names Steve, so the leave needs no Mojang request.
+        let actions = core.handle(line(text), now);
+        assert!(
+            !actions.contains(&Action::Fetch(Fetch::Uuid("steve".into()))),
+            "{name}"
+        );
         assert_eq!(
-            stored(core.handle(mojang_steve(), now)),
+            stored(actions),
             [Action::ForgetSeen(STEVE.into())],
             "{name}"
         );

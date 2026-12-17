@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Instant, SystemTime};
 
 use super::chat_line::Notification;
-use super::lookups::UuidUse;
+use super::directory::UuidUse;
 use super::panel_pages::Area;
 use super::{Action, Core};
 
@@ -83,11 +83,10 @@ impl LastSeen {
         self.rows.get(uuid).map(|row| row.name.as_str())
     }
 
-    pub fn uuid_of(&self, player: &str) -> Option<&str> {
+    pub fn row_of(&self, player: &str) -> Option<&Seen> {
         self.rows
             .values()
             .find(|row| row.name.eq_ignore_ascii_case(player))
-            .map(|row| row.uuid.as_str())
     }
 }
 
@@ -98,10 +97,7 @@ impl Core {
             return vec![];
         }
         let at = self.wall_time(now);
-        let outcomes = self
-            .lookups
-            .find_uuid(player.to_string(), UuidUse::Seen(at), now);
-        self.lookup_outcomes(outcomes, now)
+        self.find_uuid(player, UuidUse::Seen(at), now)
     }
 
     pub(super) fn seen_in_chat(&mut self, player: &str, now: Instant) -> Vec<Action> {
@@ -208,14 +204,13 @@ impl Core {
         });
         let mut actions = Vec::new();
         for name in unknown {
-            let outcomes = self.lookups.find_uuid(name, UuidUse::Listed, now);
-            actions.extend(self.lookup_outcomes(outcomes, now));
+            actions.extend(self.find_uuid(&name, UuidUse::Listed, now));
         }
         actions.extend(self.settle_last_seen());
         actions
     }
 
-    // On success, the player is Mojang's spelling of the name.
+    // On success, the player is the name as the player directory knows it.
     pub(super) fn listed_found(
         &mut self,
         player: String,

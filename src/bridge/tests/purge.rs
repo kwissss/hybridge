@@ -5,6 +5,7 @@ use super::members_page::{
     listed,
 };
 use super::panel::{click, input, panel_of, text};
+use super::player_directory::{BOB, MOJANG_BOB, guild_with};
 use super::*;
 
 pub(super) fn admin_opens(core: &mut Core, now: Instant) -> Vec<Action> {
@@ -282,7 +283,7 @@ fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list()
         shown.ends_with(
             "**1 member fails the stay conditions.** Check the list before the kicks.\n\
              **Bob** · Member · seen <t:1690000000:R>\n\
-             -# 1 member is not on the list, because the bridge has not seen them yet."
+             -# 1 member is not on the list, because no stay condition can judge them yet."
         ),
         "{shown}"
     );
@@ -291,6 +292,10 @@ fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list()
 // The page is open with a key, and both the guild and the member list came. Steve has
 // 12,345 guild experience and joined at 1700000000, and Bob has no last seen time.
 fn listed_with_key(stay: StayConditions) -> (Core, Instant) {
+    listed_with_guild(stay, HYPIXEL_GUILD)
+}
+
+fn listed_with_guild(stay: StayConditions, guild: &str) -> (Core, Instant) {
     let (mut core, now) = ready_core_with(Settings {
         last_seen: vec![seen(STEVE, "Steve", LONG_AGO)],
         stay,
@@ -309,8 +314,7 @@ fn listed_with_key(stay: StayConditions) -> (Core, Instant) {
         listed("[VIP] Steve ●  Bob ●  ", &[false, false]),
     ]);
     feed(&mut core, list, later);
-    let guild = Fetch::Guild(BRIDGE_ACCOUNT.into());
-    core.handle(fetched(guild, HYPIXEL_GUILD), later);
+    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), guild), later);
     (core, later)
 }
 
@@ -326,13 +330,29 @@ fn with_a_key_the_list_holds_the_members_under_the_guild_experience() {
     assert!(review(&mut core, later).ends_with(
         "**1 member fails the stay conditions.** Check the list before the kicks.\n\
              **Steve** · Member · seen <t:1690000000:R> · 12,345 guild experience in 7 days\n\
-             -# 1 member is not on the list, because the bridge has not seen them yet."
+             -# 1 member is not on the list, because no stay condition can judge them yet."
     ));
     let (mut core, later) = listed_with_key(stay(None, Some(12_345)));
     assert!(review(&mut core, later).ends_with(
         "No member fails the stay conditions.\n\
-             -# 1 member is not on the list, because the bridge has not seen them yet."
+             -# 1 member is not on the list, because no stay condition can judge them yet."
     ));
+}
+
+#[test]
+fn guild_experience_judges_a_member_whom_the_bridge_never_saw() {
+    let guild = guild_with(&[(BRIDGE_ACCOUNT, 0), (STEVE, 12_345), (BOB, 500)]);
+    let (mut core, later) = listed_with_guild(stay(None, Some(20_000)), &guild);
+    core.handle(fetched(Fetch::Name(BOB.into()), MOJANG_BOB), later);
+    let shown = review(&mut core, later);
+    assert!(
+        shown.ends_with(
+            "**2 members fail the stay conditions.** Check the list before the kicks.\n\
+             **Bob** · Member · 500 guild experience in 7 days\n\
+             **Steve** · Member · seen <t:1690000000:R> · 12,345 guild experience in 7 days"
+        ),
+        "{shown}"
+    );
 }
 
 #[test]

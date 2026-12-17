@@ -97,11 +97,14 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
         (
             "level 539, at least 540",
             540,
-            vec![request_post(
-                "PolarBlunk",
-                &["🔗 Linked to <@9>.", NOT_BANNED, "📈 SkyBlock level 539."],
-                "Auto-accept did not take this player, because their SkyBlock level is 539, below the minimum of 540.",
-                true,
+            vec![known(
+                request_post(
+                    "PolarBlunk",
+                    &["🔗 Linked to <@9>.", NOT_BANNED, "📈 SkyBlock level 539."],
+                    "Auto-accept did not take this player, because their SkyBlock level is 539, below the minimum of 540.",
+                    true,
+                ),
+                POLARBLUNK,
             )],
         ),
     ];
@@ -113,10 +116,10 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
             "{label}"
         );
         assert_eq!(
-            core.handle(
+            without_saved_names(core.handle(
                 fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
                 now
-            ),
+            )),
             [Action::Fetch(Fetch::Profiles(POLARBLUNK.into()))],
             "{label}"
         );
@@ -194,15 +197,18 @@ fn auto_accept_never_takes_a_banned_player() {
         [Action::Fetch(Fetch::Uuid("steve".into()))]
     );
     assert_eq!(
-        core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now),
-        [request_post(
-            "Steve",
-            &[
-                "🔗 Linked to <@8>.",
-                "⛔ Banned, so the request has no Accept button. Reason: griefing",
-            ],
-            "",
-            false
+        without_saved_names(core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now)),
+        [known(
+            request_post(
+                "Steve",
+                &[
+                    "🔗 Linked to <@8>.",
+                    "⛔ Banned, so the request has no Accept button. Reason: griefing",
+                ],
+                "",
+                false
+            ),
+            STEVE
         )]
     );
     let (mut core, now) = connected_core_with(Settings {
@@ -211,7 +217,7 @@ fn auto_accept_never_takes_a_banned_player() {
     });
     core.handle(line(REQUEST), now);
     assert_eq!(
-        core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now),
+        without_saved_names(core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now)),
         [Action::SendInGame("g accept Steve".into())],
         "another player's ban"
     );

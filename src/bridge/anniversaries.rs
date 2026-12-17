@@ -37,22 +37,32 @@ impl Core {
         let wall = self.wall_time(now);
         let today = date(wall);
         let mut due = Vec::new();
-        for joined in self.join_dates.values_mut() {
+        for joined in self.join_dates.values() {
             if joined.celebrated.map(date) == Some(today) {
                 continue;
             }
-            // Only a member with a last seen row is still in the guild under a known name.
-            let (Some(years), Some(name)) = (
+            // A member with a last seen row or in the last guild data is still in the guild.
+            let in_guild = self.last_seen.name_of(&joined.uuid).is_some()
+                || matches!(self.api_guild(), Some(Ok(guild)) if guild.members.contains_key(&joined.uuid));
+            let (Some(years), Some(name), true) = (
                 years_today(joined.joined, today),
-                self.last_seen.name_of(&joined.uuid),
+                self.name_of(&joined.uuid),
+                in_guild,
             ) else {
                 continue;
             };
-            joined.celebrated = Some(wall);
-            due.push((joined.clone(), name.to_string(), years));
+            if self.bridge_account.is(name) {
+                continue;
+            }
+            let joined = JoinDate {
+                celebrated: Some(wall),
+                ..joined.clone()
+            };
+            due.push((joined, name.to_string(), years));
         }
         let mut actions = Vec::new();
         for (joined, name, years) in due {
+            self.join_dates.insert(joined.uuid.clone(), joined.clone());
             actions.push(Action::SaveJoinDate(joined));
             let text = format!(
                 "{name} joined the guild {} ago today.",

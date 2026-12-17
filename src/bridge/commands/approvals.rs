@@ -7,8 +7,8 @@ use super::moderation::{ModerationRequest, Waiting, audit};
 use super::{Definition, Level, audit_embed, failure_embed, find, result_embed};
 use crate::bridge::bans::BanRequest;
 use crate::bridge::connection::NOT_CONNECTED;
+use crate::bridge::directory::UuidUse;
 use crate::bridge::embeds::{RED, YELLOW, unix};
-use crate::bridge::lookups::UuidUse;
 use crate::bridge::{
     Action, Button, ButtonPress, Card, Core, Embed, Interaction, MessageRef, Response,
 };

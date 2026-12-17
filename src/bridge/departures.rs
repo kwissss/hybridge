@@ -3,8 +3,8 @@ use std::time::{Instant, SystemTime};
 
 use super::answer_style::plural;
 use super::chat_line::Notification;
+use super::directory::UuidUse;
 use super::embeds::{escaped, unix};
-use super::lookups::UuidUse;
 use super::{Action, Core};
 
 // A leave or a kick of a guild member. The UUID keeps it across name changes.
@@ -53,7 +53,7 @@ impl Core {
         self.find_uuid(player, UuidUse::Left { at, kick }, now)
     }
 
-    // The player is Mojang's spelling of the name.
+    // The player is the name as the player directory knows it.
     pub(super) fn departed(
         &mut self,
         uuid: String,
@@ -71,9 +71,9 @@ impl Core {
         vec![Action::SaveDeparture(departure)]
     }
 
-    // The join request looked up the UUID just before, so Mojang's answer is still cached.
-    pub(super) fn history(&self, player: &str, now: Instant) -> Option<String> {
-        let uuid = self.lookups.cached_uuid(player, now)?;
+    // The join request looked up the UUID just before, so the player directory knows it.
+    pub(super) fn history(&self, player: &str) -> Option<String> {
+        let uuid = self.uuid_of(player)?;
         let departures: Vec<&Departure> = self
             .departures
             .iter()

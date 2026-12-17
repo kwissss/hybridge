@@ -6,8 +6,9 @@ use super::commands::skyblock::{
     slayer_answer,
 };
 use super::commands::{self, Definition};
+use super::directory::UuidUse;
 use super::embeds::{RED, alert};
-use super::lookups::{MemberProfile, Outcome, Purpose, UuidUse, Waiter};
+use super::lookups::{MemberProfile, Outcome, Purpose, Waiter};
 use super::{Action, Caller, Core, Requester, Response};
 
 // What a lookup answers from the selected profile.
@@ -73,11 +74,24 @@ impl Core {
                 response: Response::Deferred { ephemeral: false },
             });
         }
-        let outcomes = self
-            .lookups
-            .start(player, Some(requester), Purpose::Lookup(lookup), now);
-        actions.extend(self.lookup_outcomes(outcomes, now));
+        actions.extend(self.look_up(player, Some(requester), Purpose::Lookup(lookup), now));
         actions
+    }
+
+    // A Hypixel fetch goes by UUID, which the player directory finds first.
+    pub(super) fn look_up(
+        &mut self,
+        player: String,
+        requester: Option<Requester>,
+        purpose: Purpose,
+        now: Instant,
+    ) -> Vec<Action> {
+        let waiter = Waiter {
+            requester,
+            player: player.clone(),
+            purpose,
+        };
+        self.find_uuid(&player, UuidUse::Hypixel(waiter), now)
     }
 
     pub(super) fn lookup_failure(
@@ -103,54 +117,16 @@ impl Core {
         }
     }
 
-    // On success, the player is Mojang's spelling of the name.
-    fn uuid_found(
-        &mut self,
-        purpose: UuidUse,
-        player: String,
-        uuid: Result<String, String>,
-        now: Instant,
-    ) -> Vec<Action> {
-        match (purpose, uuid) {
-            (UuidUse::Seen(at), Ok(uuid)) => self.seen_found(player, uuid, at),
-            (UuidUse::Left { at, kick }, Ok(uuid)) => {
-                let mut actions = self.left_found(uuid.clone());
-                actions.extend(self.departed(uuid, player, at, kick));
-                actions
-            }
-            (UuidUse::Listed, uuid) => self.listed_found(player, uuid),
-            // Mojang cannot always name a player, and last seen times and join dates do without them.
-            (UuidUse::Seen(_) | UuidUse::Left { .. } | UuidUse::JoinDate(_), Err(_)) => vec![],
-            (UuidUse::JoinDate(at), Ok(uuid)) => self.joined_on(&uuid, at),
-            (UuidUse::Ban(request), uuid) => self.ban_found(request, &player, uuid, now),
-            (
-                UuidUse::Unban {
-                    officer,
-                    interaction,
-                },
-                uuid,
-            ) => self.unban_found(officer, interaction.token, &player, uuid),
-            (UuidUse::JoinRequest, uuid) => self.join_request_checked(&player, uuid, now),
-            (UuidUse::Joined(at), uuid) => self.join_checked(&player, uuid, at, now),
-            (UuidUse::Offer(member), Ok(uuid)) => self.offer_uuid_found(member, uuid, now),
-            // The offer holder is then found by name.
-            (UuidUse::Offer(_), Err(_)) => vec![],
-        }
-    }
-
     // A slash lookup is always deferred, so its answer edits the first response.
     pub(super) fn lookup_outcomes(&mut self, outcomes: Vec<Outcome>, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
         for outcome in outcomes {
             match outcome {
                 Outcome::Fetch(fetch) => actions.push(Action::Fetch(fetch)),
-                Outcome::Uuid {
-                    purpose,
-                    player,
-                    uuid,
-                } => actions.extend(self.uuid_found(purpose, player, uuid, now)),
                 Outcome::Alert(text) => actions.push(Action::alert(alert(text, RED))),
-                Outcome::Guild(members) => actions.extend(self.members_guild_read(members)),
+                Outcome::Guild(members) => {
+                    actions.extend(self.members_guild_read(members, now));
+                }
                 Outcome::Linked(waiter) => actions.extend(self.linked_by_profile(waiter)),
                 Outcome::Named(waiter, named) => {
                     actions.extend(self.auto_link_named(waiter.player, named, now));

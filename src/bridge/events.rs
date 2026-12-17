@@ -5,7 +5,7 @@ use std::time::Duration;
 use super::{
     Ban, BotAccess, Card, Change, Chat, Departure, Embed, Fetch, Fetched, InactivityNotice,
     JoinDate, LimitUse, Link, MessageRef, MotdSchedule, Panel, PanelInput, PendingApproval,
-    Refusal, Seen, WaitlistState,
+    PlayerName, Refusal, Seen, WaitlistState,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -325,6 +325,8 @@ pub enum Action {
     // A member joined the guild, the guild data showed a new join date, or the anniversary
     // was posted.
     SaveJoinDate(JoinDate),
+    // Mojang named a player for the player directory.
+    SavePlayerName(PlayerName),
     // A member left the guild or was kicked.
     SaveDeparture(Departure),
     // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname.

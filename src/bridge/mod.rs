@@ -13,6 +13,7 @@ mod closed;
 mod commands;
 mod connection;
 mod departures;
+mod directory;
 mod durations;
 mod embeds;
 mod events;
@@ -76,6 +77,8 @@ use commands::queries::Queries;
 pub use commands::{Argument, Definition, Kind, all as all_commands};
 use connection::Connections;
 pub use departures::{Departure, Kick};
+use directory::Directory;
+pub use directory::PlayerName;
 use embeds::{
     BATCH_WINDOW, Batch, GREEN, RED, YELLOW, alert, chat_embed, login_prompt, notice,
     notification_embed,
@@ -236,6 +239,8 @@ pub struct Settings {
     pub demote_approval: bool,
     pub pending_approvals: Vec<PendingApproval>,
     pub stay: StayConditions,
+    // Mojang's answers for the player directory, as the store held them.
+    pub player_names: Vec<PlayerName>,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -264,6 +269,7 @@ pub struct Core {
     panels: Panels,
     motd: Motd,
     last_seen: LastSeen,
+    directory: Directory,
     members: Members,
     purge: purge::Purge,
     bans: Bans,
@@ -288,6 +294,7 @@ impl Core {
             mutes: Mutes::new(std::mem::take(&mut settings.mutes)),
             panels: Panels::new(std::mem::take(&mut settings.history)),
             last_seen: LastSeen::new(std::mem::take(&mut settings.last_seen)),
+            directory: Directory::new(std::mem::take(&mut settings.player_names)),
             bans: Bans::new(std::mem::take(&mut settings.bans)),
             waitlist: Waitlist::new(std::mem::take(&mut settings.waitlist)),
             inactivity_notices: std::mem::take(&mut settings.inactivity_notices),
@@ -324,7 +331,9 @@ impl Core {
             self.start_mutes(now);
         }
         self.started.get_or_insert(now);
-        let mut actions = self.apply(event, now);
+        // Old answers of the player directory go before the event can read them.
+        let mut actions = self.directory_tick(now);
+        actions.extend(self.apply(event, now));
         if first {
             actions.extend(self.start_waitlist(now));
             actions.extend(self.end_kept_approvals());
@@ -368,6 +377,7 @@ impl Core {
         actions.extend(self.send_next(now));
         actions.extend(self.send_queue.waiting());
         self.address(&mut actions);
+        self.head_uuids(&mut actions);
         actions
     }
 
@@ -436,6 +446,9 @@ impl Core {
             Event::ModalSubmit(submit) => self.modal_submitted(submit, now),
             Event::PanelInput(input) => self.panel_input(input, now),
             Event::BotAccess(access) => self.bot_access(access),
+            Event::Fetched(fetched) if matches!(fetched.fetch, Fetch::Uuid(_) | Fetch::Name(_)) => {
+                self.directory_fetched(fetched, now)
+            }
             Event::Fetched(fetched) => {
                 let key = self.lookups.key;
                 let outcomes = self.lookups.fetched(fetched, now);

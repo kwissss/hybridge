@@ -12,7 +12,7 @@ use tracing::warn;
 
 use crate::bridge::{
     self, Ban, Change, Departure, InactivityNotice, JoinDate, LimitUse, Link, MotdSchedule,
-    PendingApproval, Refusal, Seen, WaitlistState,
+    PendingApproval, PlayerName, Refusal, Seen, WaitlistState,
 };
 
 mod approvals;
@@ -21,6 +21,7 @@ mod inactivity;
 mod join_dates;
 mod limits;
 mod motd;
+mod player_names;
 mod waitlist;
 
 pub const DATABASE: &str = "/config/hybridge.db";
@@ -120,6 +121,9 @@ const MIGRATIONS: &[&str] = &[
         command TEXT NOT NULL,
         player TEXT NOT NULL
     );
+",
+    "
+    CREATE TABLE player_names (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL);
 ",
 ];
 
@@ -542,6 +546,7 @@ pub enum StoreJob {
     Setting(Change),
     Seen(Seen),
     JoinDate(JoinDate),
+    PlayerName(PlayerName),
     Departure(Departure),
     ForgetSeen(String),
     Bans(Vec<Ban>),
@@ -567,6 +572,7 @@ pub fn spawn(store: Store) -> (mpsc::UnboundedSender<StoreJob>, JoinHandle<()>) 
                 StoreJob::Seen(seen) => store.save_seen(&seen),
                 StoreJob::ForgetSeen(uuid) => store.forget_seen(&uuid),
                 StoreJob::JoinDate(date) => store.save_join_date(&date),
+                StoreJob::PlayerName(name) => store.save_player_name(&name),
                 StoreJob::Departure(departure) => store.save_departure(&departure),
                 StoreJob::Bans(bans) => store.save_bans(&bans),
                 StoreJob::LimitUses(uses) => store.save_limit_uses(&uses),

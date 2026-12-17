@@ -33,7 +33,7 @@ pub(super) struct Purge {
 pub(super) struct Review {
     // Each member's name and row.
     pub(super) members: Vec<(String, String)>,
-    // Members without a last seen time, whom no condition can judge.
+    // Members whom no condition can judge, such as without a last seen time or guild data.
     pub(super) unseen: usize,
     pub(super) page: usize,
 }
@@ -110,17 +110,20 @@ impl Core {
             if protected || away || self.bridge_account.is(name) {
                 continue;
             }
-            if self.last_seen.uuid_of(name).is_none() {
+            let api = guild.and(self.api_member(name));
+            let presence = self.last_seen.presence(name);
+            let judged = (stay.last_seen_days.is_some() && !matches!(presence, Presence::NotSeen))
+                || (min_experience.is_some() && api.is_some());
+            if !judged {
                 unseen += 1;
                 continue;
             }
-            let api = guild.and(self.api_member(name));
             if let Some(count) = new_member_days
                 && api.is_none_or(|member| since(member.joined) < days(count))
             {
                 continue;
             }
-            let seen = match self.last_seen.presence(name) {
+            let seen = match presence {
                 Presence::Seen(at) => Some(at),
                 _ => None,
             };

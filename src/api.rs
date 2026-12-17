@@ -39,6 +39,11 @@ impl Api {
                 "/minecraft/profile/lookup/name/{name}",
                 format!("/minecraft/profile/lookup/name/{name}"),
             ),
+            Fetch::Name(uuid) => (
+                MOJANG,
+                "/minecraft/profile/lookup/{uuid}",
+                format!("/minecraft/profile/lookup/{uuid}"),
+            ),
             Fetch::Player(uuid) => (HYPIXEL, "/v2/player", format!("/v2/player?uuid={uuid}")),
             // The smallest Hypixel endpoint that needs a key.
             Fetch::KeyCheck => (HYPIXEL, "/v2/punishmentstats", "/v2/punishmentstats".into()),

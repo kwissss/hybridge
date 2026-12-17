@@ -210,10 +210,10 @@ fn the_hypixel_profile_links_when_it_names_the_member() {
         ]
     );
     assert_eq!(
-        core.handle(
+        without_saved_names(core.handle(
             fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
             now
-        ),
+        )),
         [Action::Fetch(Fetch::Player(POLARBLUNK.into()))]
     );
     assert_eq!(

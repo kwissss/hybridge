@@ -86,7 +86,7 @@ fn slash_level_resolves_the_name_then_reads_the_selected_profile() {
         [deferred("t1"), Action::Fetch(uuid("polarblunk"))]
     );
     assert_eq!(
-        core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now),
+        fetches(core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now)),
         [Action::Fetch(profiles(POLARBLUNK))]
     );
     assert_eq!(
@@ -104,7 +104,7 @@ fn game_level_replies_in_one_line_and_on_discord() {
     actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
     let (sent, posted): (Vec<Action>, Vec<Action>) = actions
         .into_iter()
-        .filter(|action| !matches!(action, Action::Fetch(_)))
+        .filter(|action| !matches!(action, Action::Fetch(_) | Action::SavePlayerName(_)))
         .partition(|action| matches!(action, Action::SendInGame(_)));
     let reply =
         "SkyBlock level for PolarBlunk (Apple): 539 | Total XP: 53,923 | XP for level 540: 77";
@@ -208,7 +208,7 @@ fn lookup_failures_get_a_clear_reply() {
         let actions: Vec<Action> = events
             .into_iter()
             .flat_map(|event| core.handle(event, now))
-            .filter(|action| !matches!(action, Action::Fetch(_)))
+            .filter(|action| !matches!(action, Action::Fetch(_) | Action::SavePlayerName(_)))
             .collect();
         assert_eq!(actions, [edited("t1", failed(text))], "{name}");
     }
@@ -286,25 +286,11 @@ fn responses_are_cached_until_they_expire() {
         core.handle(level_slash("PolarBlunk", "t2"), later),
         [deferred("t2"), edited("t2", polarblunk_level())]
     );
-    // The profiles expire after an hour, and the name after 14 days.
+    // The profiles expire after an hour. The player directory keeps the name.
     let expired = now + Duration::from_secs(3600);
     assert_eq!(
         core.handle(level_slash("PolarBlunk", "t3"), expired),
         [deferred("t3"), Action::Fetch(profiles(POLARBLUNK))]
-    );
-    core.handle(
-        answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK),
-        expired,
-    );
-    let fourteen_days = Duration::from_secs(14 * 24 * 3600);
-    let name_cached = now + fourteen_days - Duration::from_secs(1);
-    assert_eq!(
-        fetches(core.handle(level_slash("PolarBlunk", "t4"), name_cached)),
-        [Action::Fetch(profiles(POLARBLUNK))]
-    );
-    assert_eq!(
-        fetches(core.handle(level_slash("PolarBlunk", "t5"), now + fourteen_days)),
-        [Action::Fetch(uuid("polarblunk"))]
     );
 }
 

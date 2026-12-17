@@ -113,10 +113,7 @@ impl Core {
             return vec![];
         };
         self.auto_links.current = Some((player.clone(), None));
-        let outcomes = self
-            .lookups
-            .start(player, None, Purpose::Link(LinkCheck::Auto), now);
-        self.lookup_outcomes(outcomes, now)
+        self.look_up(player, None, Purpose::Link(LinkCheck::Auto), now)
     }
 
     // With a refused key, each check would fail at Hypixel, so the rest waits for the next

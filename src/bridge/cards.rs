@@ -9,6 +9,8 @@ pub struct Card {
     pub color: u32,
     // The player whose head shows.
     pub head: Option<String>,
+    // The UUID of the head's player, if the player directory knows it.
+    pub head_uuid: Option<String>,
     pub sections: Vec<String>,
     pub buttons: Vec<Button>,
 }
@@ -26,6 +28,7 @@ impl Card {
             head: player
                 .filter(|player| valid_player_name(player))
                 .map(Into::into),
+            head_uuid: None,
             sections,
             buttons,
         }

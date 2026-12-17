@@ -96,6 +96,10 @@ _Avoid_: Timed MOTD, MOTD event
 The last time that a guild member was in the game, as the bridge saw it: in guild chat or officer chat, in a login or logout, or with an online dot in the member list. Officers see it on the Members page. The bridge keeps it by the member's UUID, so a new name keeps it.
 _Avoid_: Last online, last active, activity
 
+**Player directory**:
+The one place in the bridge that knows players by UUID. It answers a player's UUID for a name, and a name for a UUID. It asks the last seen times first, then the answers that it stored from Mojang, and Mojang last. It keeps each Mojang answer for 14 days, also across a restart, and sends Mojang no more than 5 requests in 5 seconds.
+_Avoid_: Name cache, UUID cache, resolver
+
 **Guild experience**:
 The experience that a guild member earns for the guild by playing on Hypixel. The Hypixel API keeps each member's guild experience for the last 7 days, and officers see it on the Members page.
 _Avoid_: GEXP, GXP

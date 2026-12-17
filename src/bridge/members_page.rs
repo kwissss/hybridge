@@ -7,6 +7,7 @@ use super::commands::valid_player_name;
 use super::embeds::{escaped, unix};
 use super::guild_api::{ApiGuild, ApiMember};
 use super::last_seen::Presence;
+use super::lookups::Purpose;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, Select, Style, button};
@@ -40,15 +41,21 @@ impl Core {
             return vec![];
         };
         self.members.guild_reading = true;
-        let outcomes = self.lookups.guild(account, now);
-        self.lookup_outcomes(outcomes, now)
+        self.look_up(account, None, Purpose::Guild, now)
     }
 
-    pub(super) fn members_guild_read(&mut self, guild: Result<ApiGuild, String>) -> Vec<Action> {
+    // The guild data names no member, so the player directory names the members whom the
+    // bridge never saw.
+    pub(super) fn members_guild_read(
+        &mut self,
+        guild: Result<ApiGuild, String>,
+        now: Instant,
+    ) -> Vec<Action> {
         let mut actions = Vec::new();
         if let Ok(guild) = &guild {
             for (uuid, member) in &guild.members {
                 actions.extend(self.joined_on(uuid, member.joined));
+                actions.extend(self.find_name(uuid, now));
             }
         }
         self.members.guild = Some(guild);
@@ -65,8 +72,6 @@ impl Core {
         Some(guild.as_ref().map_err(String::as_str))
     }
 
-    // A member without a last seen row has no known UUID, and a lookup for each such member
-    // of a large guild would burst Mojang requests.
     pub(super) fn api_member(&self, name: &str) -> Option<&ApiMember> {
         let Some(Ok(guild)) = self.api_guild() else {
             return None;
@@ -74,7 +79,7 @@ impl Core {
         let uuid = if self.bridge_account.is(name) {
             Some(guild.account.as_str())
         } else {
-            self.last_seen.uuid_of(name)
+            self.uuid_of(name)
         };
         guild.members.get(uuid?)
     }

@@ -7,10 +7,10 @@ use super::commands::Definition;
 use super::commands::guild::{self, ACCEPT, INVITE};
 use super::commands::level::skyblock_level;
 use super::commands::{replies, result_embed};
+use super::directory::UuidUse;
 use super::embeds::{Embed, GREEN, RED, YELLOW, alert};
 use super::join_cards::JoinCheck;
-use super::lookups::MemberProfile;
-use super::lookups::UuidUse;
+use super::lookups::{MemberProfile, Purpose};
 use super::{Action, Chat, Core, in_game};
 
 // The placeholder in the welcome template for the name of the player who joined.
@@ -214,8 +214,7 @@ impl Core {
                 now,
             );
         }
-        let outcomes = self.lookups.level_for_auto_accept(player.into(), now);
-        self.lookup_outcomes(outcomes, now)
+        self.look_up(player.into(), None, Purpose::AutoAccept, now)
     }
 
     pub(super) fn join_level_found(

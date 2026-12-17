@@ -6,9 +6,9 @@ use super::commands::bans::BAN;
 use super::commands::guild;
 use super::commands::moderation::ModerationRequest;
 use super::commands::{self, Level, failure_embed, result_embed};
+use super::directory::UuidUse;
 use super::embeds::{Embed, GREEN, YELLOW, unix};
 use super::limits::DailyLimit;
-use super::lookups::UuidUse;
 use super::panel_pages::Area;
 use super::{Action, Core, Interaction, Response, durations, in_game};
 
@@ -179,17 +179,7 @@ impl Core {
         actions
     }
 
-    pub(super) fn find_uuid(
-        &mut self,
-        player: &str,
-        purpose: UuidUse,
-        now: Instant,
-    ) -> Vec<Action> {
-        let outcomes = self.lookups.find_uuid(player.into(), purpose, now);
-        self.lookup_outcomes(outcomes, now)
-    }
-
-    // The player is Mojang's spelling of the name.
+    // The player is the name as the player directory knows it.
     pub(super) fn ban_found(
         &mut self,
         request: BanRequest,

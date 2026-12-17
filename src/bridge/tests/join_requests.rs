@@ -39,6 +39,7 @@ pub(super) fn request_card(player: &str, facts: &[&str], note: &str, accept: boo
     Card {
         color: YELLOW,
         head: Some(player.into()),
+        head_uuid: None,
         sections,
         buttons: if accept {
             vec![accept_button(player)]
@@ -145,20 +146,23 @@ fn with_a_key_the_card_shows_the_skyblock_level_from_one_lookup() {
         [Action::Fetch(Fetch::Uuid("polarblunk".into()))]
     );
     assert_eq!(
-        core.handle(
+        without_saved_names(core.handle(
             fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
             now
-        ),
+        )),
         [Action::Fetch(Fetch::Profiles(POLARBLUNK.into()))]
     );
     let profiles = fetched(Fetch::Profiles(POLARBLUNK.into()), HYPIXEL_POLARBLUNK);
     assert_eq!(
         core.handle(profiles, now),
-        [request_post(
-            "PolarBlunk",
-            &["🔗 Linked to <@9>.", NOT_BANNED, "📈 SkyBlock level 539."],
-            "",
-            true
+        [known(
+            request_post(
+                "PolarBlunk",
+                &["🔗 Linked to <@9>.", NOT_BANNED, "📈 SkyBlock level 539."],
+                "",
+                true
+            ),
+            POLARBLUNK
         )]
     );
 }

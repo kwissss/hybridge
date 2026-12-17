@@ -65,7 +65,7 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
     );
     // Without a member list, Steve may still be in the guild.
     assert_eq!(
-        core.handle(steve(), now),
+        without_saved_names(core.handle(steve(), now)),
         [
             Action::EditButtons {
                 token: "t1".into(),
@@ -197,7 +197,7 @@ fn a_ban_from_the_page_of_a_player_outside_the_guild_asks_nothing() {
         ]
     );
     // 30 days after 1_700_000_002.
-    let actions = core.handle(steve(), now);
+    let actions = without_saved_names(core.handle(steve(), now));
     assert_eq!(
         actions[..3],
         [
@@ -314,15 +314,18 @@ fn a_banned_players_join_request_comes_without_an_accept_button() {
         [Action::Fetch(Fetch::Uuid("steve".into()))]
     );
     assert_eq!(
-        core.handle(steve(), now),
-        [request_post(
-            "Steve",
-            &[
-                NOT_LINKED,
-                "⛔ Banned, so the request has no Accept button. Reason: griefing"
-            ],
-            "",
-            false
+        without_saved_names(core.handle(steve(), now)),
+        [known(
+            request_post(
+                "Steve",
+                &[
+                    NOT_LINKED,
+                    "⛔ Banned, so the request has no Accept button. Reason: griefing"
+                ],
+                "",
+                false
+            ),
+            STEVE
         )]
     );
     // Another player's ban changes nothing for Steve.
@@ -333,8 +336,11 @@ fn a_banned_players_join_request_comes_without_an_accept_button() {
     });
     core.handle(line(REQUEST), now);
     assert_eq!(
-        core.handle(steve(), now),
-        [request_post("Steve", &[NOT_LINKED, NOT_BANNED], "", true)]
+        without_saved_names(core.handle(steve(), now)),
+        [known(
+            request_post("Steve", &[NOT_LINKED, NOT_BANNED], "", true),
+            STEVE
+        )]
     );
 }
 
@@ -347,7 +353,7 @@ fn a_banned_player_who_joins_anyway_is_kicked_with_an_alert() {
         "{actions:?}"
     );
     assert_eq!(
-        core.handle(steve(), now),
+        without_saved_names(core.handle(steve(), now)),
         [
             Action::SaveJoinDate(JoinDate {
                 uuid: "8667ba71b85a4004af54457a9734eed7".into(),
