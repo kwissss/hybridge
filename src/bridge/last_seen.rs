@@ -132,13 +132,18 @@ impl Core {
         {
             return vec![];
         }
+        let before = self.last_seen.rows.get(&uuid).map(|row| row.name.clone());
         let row = Seen {
             uuid: uuid.clone(),
-            name: player,
+            name: player.clone(),
             at,
         };
         self.last_seen.rows.insert(uuid, row.clone());
-        vec![Action::SaveSeen(row)]
+        let mut actions = vec![Action::SaveSeen(row)];
+        if let Some(old) = before.filter(|old| !old.eq_ignore_ascii_case(&player)) {
+            actions.extend(self.name_changed(&old, &player));
+        }
+        actions
     }
 
     // A member who left or changed their name while the bridge was offline keeps a row under
@@ -218,13 +223,14 @@ impl Core {
             return vec![];
         };
         let mut actions = Vec::new();
+        let mut changes = Vec::new();
         self.last_seen.rows.retain(|uuid, row| {
             if check.listed.contains(&row.name.to_ascii_lowercase()) {
                 return true;
             }
             match check.found.get(uuid) {
                 Some(name) => {
-                    row.name.clone_from(name);
+                    changes.push((std::mem::replace(&mut row.name, name.clone()), name.clone()));
                     actions.push(Action::SaveSeen(row.clone()));
                     true
                 }
@@ -235,6 +241,9 @@ impl Core {
                 }
             }
         });
+        for (old, new) in changes {
+            actions.extend(self.name_changed(&old, &new));
+        }
         actions
     }
 
