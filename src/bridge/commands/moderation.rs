@@ -32,7 +32,8 @@ pub(in crate::bridge) struct ModerationRequest {
 }
 
 impl ModerationRequest {
-    // The kick that a ban of a guild member asks about, as if the officer ran /kick.
+    // The kick that a ban of a guild member asks about, as if the officer ran /kick. It
+    // belongs to the ban, so it does not count against the kick limit.
     pub(in crate::bridge) fn kick(
         player: &str,
         reason: &str,
@@ -40,7 +41,6 @@ impl ModerationRequest {
         officer: NonZeroU64,
         officer_name: String,
         reply_token: String,
-        limited: bool,
     ) -> Self {
         Self {
             definition: &guild::KICK,
@@ -51,7 +51,7 @@ impl ModerationRequest {
             player: player.into(),
             second: reason.into(),
             line,
-            limit: limited.then_some(DailyLimit::Kick),
+            limit: None,
             approval: Approval::NotNeeded,
             purge: false,
         }

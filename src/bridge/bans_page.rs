@@ -105,7 +105,7 @@ impl Core {
                     &input.values,
                     input.user,
                     input.name.clone(),
-                    level < Level::Admin,
+                    level,
                     input.interaction.clone(),
                     now,
                 );

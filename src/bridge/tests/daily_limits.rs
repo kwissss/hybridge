@@ -148,6 +148,24 @@ fn a_ban_over_the_limit_is_refused_before_the_lookup() {
     );
 }
 
+// The kick that follows a ban belongs to the ban, so the kick limit neither stops nor
+// counts it.
+#[test]
+fn the_kick_after_a_ban_is_outside_the_kick_limit() {
+    let (mut core, now) = ready_core_with(Settings {
+        kick_limit: Some(0),
+        ..settings()
+    });
+    core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now);
+    core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
+    core.handle(press("confirm:600", "b1"), now);
+    let actions = core.handle(submit("Steve"), now);
+    assert_eq!(
+        actions[1..],
+        [Action::SendInGame("g kick Steve griefing".into())]
+    );
+}
+
 #[test]
 fn an_action_counts_for_24_hours_also_after_a_restart() {
     // The store kept two mutes from before the start.

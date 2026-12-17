@@ -192,16 +192,8 @@ impl Core {
         run.current = Some(player.clone());
         let (admin, admin_name) = (run.admin, run.admin_name.clone());
         let line = self.kick_line(&player, REASON);
-        // Only admins purge, and admins have no daily limit.
-        let mut kick = ModerationRequest::kick(
-            &player,
-            REASON,
-            line,
-            admin,
-            admin_name,
-            String::new(),
-            false,
-        );
+        let mut kick =
+            ModerationRequest::kick(&player, REASON, line, admin, admin_name, String::new());
         kick.purge = true;
         self.queue_moderation(kick);
         vec![]

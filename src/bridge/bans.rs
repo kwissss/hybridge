@@ -38,8 +38,8 @@ pub struct BanRequest {
     pub(super) officer: NonZeroU64,
     officer_name: String,
     pub(super) interaction: Interaction,
-    // Admins have no daily limit.
-    limited: bool,
+    // None for an admin.
+    limit: Option<DailyLimit>,
     // As the officer wrote it, for the alert of a reached limit.
     pub(super) command: String,
     pub(super) approval: Approval,
@@ -83,8 +83,8 @@ fn ban_audit(ban: &Ban, approval: Approval) -> Action {
 }
 
 // Only admins have no daily limit.
-fn asker(limited: bool) -> Level {
-    if limited {
+fn asker(limit: Option<DailyLimit>) -> Level {
+    if limit.is_some() {
         Level::Officer
     } else {
         Level::Admin
@@ -99,7 +99,7 @@ impl Core {
         arguments: &[String],
         officer: NonZeroU64,
         officer_name: String,
-        limited: bool,
+        level: Level,
         interaction: Interaction,
         now: Instant,
     ) -> Result<Vec<Action>, String> {
@@ -120,8 +120,9 @@ impl Core {
             return Err("The reason is too long.".into());
         }
         let command = commands::written(&BAN, arguments);
-        if limited
-            && let Some((text, alert)) = self.over_limit(officer, DailyLimit::Ban, &command, now)
+        let limit = (level < Level::Admin).then_some(DailyLimit::Ban);
+        if let Some(limit) = limit
+            && let Some((text, alert)) = self.over_limit(officer, limit, &command, now)
         {
             let response = Response::Embed {
                 embed: failure_embed(BAN.title, &text),
@@ -141,9 +142,9 @@ impl Core {
             officer,
             officer_name,
             interaction: interaction.clone(),
-            limited,
+            limit,
             command,
-            approval: self.approval(&BAN, asker(limited)),
+            approval: self.approval(&BAN, level),
         };
         if request.approval == Approval::Needed {
             let privately = |embed| Response::Embed {
@@ -213,9 +214,9 @@ impl Core {
             return edit(&format!("{player} is already banned."));
         }
         // Other bans of the officer may have run during the lookup.
-        if request.limited
+        if let Some(limit) = request.limit
             && let Some((text, alert)) =
-                self.over_limit(request.officer, DailyLimit::Ban, &request.command, now)
+                self.over_limit(request.officer, limit, &request.command, now)
         {
             let mut actions = edit(&text);
             actions.push(alert);
@@ -250,20 +251,19 @@ impl Core {
                 request.officer,
                 request.officer_name,
                 token,
-                request.limited,
             );
             // An approved ban brings its kick along.
             kick.approval = match request.approval {
                 Approval::By(approver) => Approval::By(approver),
-                _ => self.approval(&guild::KICK, asker(request.limited)),
+                _ => self.approval(&guild::KICK, asker(request.limit)),
             };
             let question = format!("{text}\nKick {} now?", ban.player);
             self.confirm_later(kick, &question, request.interaction, now)
         };
         let audit = ban_audit(&ban, request.approval);
         let counted = request
-            .limited
-            .then(|| self.count_use(ban.officer, DailyLimit::Ban, now));
+            .limit
+            .map(|limit| self.count_use(ban.officer, limit, now));
         self.bans.list.push(ban);
         actions.extend([Action::SaveBans(self.bans.list.clone()), audit]);
         actions.extend(counted);

@@ -96,11 +96,6 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
                     embed: answer("Kick", "Kicking **Steve**…", YELLOW),
                 },
             },
-            // The kick that follows a ban counts as a kick too.
-            Action::SaveLimitUses(vec![
-                counted(DailyLimit::Ban, 2),
-                counted(DailyLimit::Kick, 2)
-            ]),
             Action::SendInGame("g kick Steve griefing".into()),
         ]
     );
