@@ -412,6 +412,9 @@ impl Effects {
             }
             Action::SetAccountState(state) => self.instruments.account_state(state),
             Action::RelayedToGame(chat) => self.instruments.relayed(Side::Minecraft, chat, 1),
+            Action::LogUnhandled { line, count } => {
+                info!(target: "hybridge::unhandled", line, count, "unhandled line");
+            }
             Action::Respond {
                 interaction,
                 response,

@@ -43,6 +43,7 @@ mod skyblock_lookups;
 mod suggestions;
 mod to_discord;
 mod to_game;
+mod unhandled_lines;
 mod waitlist;
 mod welcome;
 

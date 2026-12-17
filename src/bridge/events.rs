@@ -375,6 +375,11 @@ pub enum Action {
     SetAccountState(AccountState),
     // The game showed a message from Discord, which counts for the metric of relayed messages.
     RelayedToGame(Chat),
+    // An unhandled line, with the times it came since its last entry.
+    LogUnhandled {
+        line: String,
+        count: u32,
+    },
     Respond {
         interaction: Interaction,
         response: Response,

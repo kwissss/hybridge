@@ -96,7 +96,9 @@ fn chat_lines() {
     ];
     for (name, text, expected) in cases {
         let mut core = Core::new(settings());
-        assert_eq!(relay(&mut core, line(text)), expected, "{name}");
+        let mut actions = relay(&mut core, line(text));
+        actions.retain(|action| !matches!(action, Action::LogUnhandled { .. }));
+        assert_eq!(actions, expected, "{name}");
     }
 }
 

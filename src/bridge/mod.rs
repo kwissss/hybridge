@@ -47,6 +47,7 @@ mod setting_input;
 mod suggestions;
 mod to_discord;
 mod to_game;
+mod unhandled;
 mod waitlist;
 mod waitlist_page;
 
@@ -109,6 +110,7 @@ pub use roles::RoleSync;
 use roles::Roster;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue};
+use unhandled::Unhandled;
 use waitlist::Waitlist;
 pub use waitlist::WaitlistState;
 
@@ -274,6 +276,7 @@ pub struct Core {
     limit_uses: LimitUses,
     join_dates: HashMap<String, JoinDate>,
     departures: Vec<Departure>,
+    unhandled: Unhandled,
 }
 
 impl Core {
@@ -315,6 +318,7 @@ impl Core {
             purge: purge::Purge::default(),
             joining: Joining::default(),
             join_cards: JoinCards::default(),
+            unhandled: Unhandled::default(),
         }
     }
 
@@ -346,6 +350,7 @@ impl Core {
         actions.extend(self.expire_join_requests(now));
         actions.extend(self.motd_schedule_tick(now));
         actions.extend(self.anniversaries_tick(now));
+        actions.extend(self.unhandled.due(now));
 
         actions.extend(self.waitlist_tick(now));
         actions.extend(self.close_idle_panels(now));
@@ -420,6 +425,9 @@ impl Core {
                         Waiter::Online if commands::online::is_output(&line) => break,
                         Waiter::Online => {}
                     }
+                }
+                if chat_line::parse(&line).is_none() {
+                    return self.unhandled.came(line, now).into_iter().collect();
                 }
                 self.chat_line(line, &colors, None, now)
             }
