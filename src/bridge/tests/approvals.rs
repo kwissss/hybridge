@@ -540,3 +540,25 @@ fn admins_turn_approval_on_for_each_action_on_the_access_page() {
     let submitted = kick_with_name_check(&mut core, "Steve", 600, now);
     assert_eq!(submitted[1], waits(800, "Kick", "/kick Steve spam"));
 }
+
+#[test]
+fn a_demote_from_the_member_card_waits_for_approval_too() {
+    let (mut core, now) = ready_core_with(with_approval());
+    assert_eq!(
+        core.handle(press("member:demote:Steve", "b1"), now),
+        [
+            pressed(
+                "b1",
+                Response::Embed {
+                    embed: answer(
+                        "Demote",
+                        "Another officer must approve this. The request is in <#43>.",
+                        YELLOW
+                    ),
+                    ephemeral: true,
+                }
+            ),
+            waits(700, "Demote", "/demote Steve"),
+        ]
+    );
+}
