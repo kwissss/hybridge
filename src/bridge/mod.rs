@@ -5,6 +5,7 @@ mod awaiting;
 mod bans;
 mod bans_page;
 mod bridge_account;
+mod cards;
 mod chat_line;
 mod closed;
 mod commands;
@@ -50,6 +51,7 @@ use awaiting::{Awaiting, Waiter};
 pub use bans::Ban;
 use bans::Bans;
 use bridge_account::BridgeAccount;
+pub use cards::Card;
 pub use chat_line::Chat;
 use chat_line::{ChatLine, Rejection};
 pub use closed::stop_reason;
@@ -63,7 +65,7 @@ use embeds::{
     BATCH_WINDOW, Batch, GREEN, RED, YELLOW, alert, chat_embed, login_prompt, notice,
     notification_embed,
 };
-pub use embeds::{Embed, unix};
+pub use embeds::{Embed, head, unix};
 pub use events::{
     AccountState, Action, Attachment, Button, ButtonPress, ChatText, DiscordMessage, DiscordUser,
     Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames, ModalSubmit,
@@ -73,7 +75,7 @@ use joining::Joining;
 use last_seen::LastSeen;
 pub use last_seen::Seen;
 use lookups::Lookups;
-pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit};
+pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit, player_of};
 use members_page::Members;
 use motd::Motd;
 pub use motd_schedule::MotdSchedule;
@@ -458,18 +460,23 @@ impl Core {
         }
     }
 
-    // Lines that wait for their post go out first, so the new post keeps its place.
     fn post_now(&mut self, channel: NonZeroU64, embed: Embed) -> Vec<Action> {
+        let post = Action::PostEmbeds {
+            channel,
+            embeds: vec![embed],
+            relayed: Vec::new(),
+        };
+        self.post_after_batches(channel, post)
+    }
+
+    // Lines that wait for their post go out first, so the new post keeps its place.
+    fn post_after_batches(&mut self, channel: NonZeroU64, post: Action) -> Vec<Action> {
         let mut actions: Vec<Action> = self
             .batches
             .extract_if(.., |batch| batch.channel == channel)
             .map(Batch::post)
             .collect();
-        actions.push(Action::PostEmbeds {
-            channel,
-            embeds: vec![embed],
-            relayed: Vec::new(),
-        });
+        actions.push(post);
         actions
     }
 }

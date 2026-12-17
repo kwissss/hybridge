@@ -2,10 +2,13 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::commands::result_embed;
-use super::embeds::{Embed, GREEN, RED, YELLOW, alert};
+use super::embeds::{GREEN, RED, YELLOW, alert};
 use super::offers::{Held, Offer};
 use super::panel_pages::Area;
-use super::{Action, Button, ButtonPress, Core, MessageRef, Response};
+use super::{Action, Button, ButtonPress, Card, Core, MessageRef, Response};
+
+// Each player in line fills one cell, so a longer queue shows a full bar.
+const BAR_CELLS: usize = 10;
 
 // The waitlist as the store keeps it.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -56,12 +59,15 @@ pub(super) fn waiting(count: usize) -> String {
     }
 }
 
-fn sign_up_embed(count: usize) -> Embed {
-    let text = format!(
-        "The guild is full. Press **Join** to wait in line for a free slot. Hybridge sends you a DM when a slot is yours. You need a linked Minecraft account, so run /link first.\n\n**{}**",
-        waiting(count)
-    );
-    result_embed("Waitlist", &text, GREEN)
+fn sign_up_card(count: usize) -> Card {
+    let filled = count.min(BAR_CELLS);
+    let bar = "🟩".repeat(filled) + &"⬜".repeat(BAR_CELLS - filled);
+    let sections = vec![
+        "## ⏳ Waitlist\nThe guild is full. Press **Join** to wait in line for a free slot. Hybridge sends you a DM when a slot is yours.".into(),
+        format!("{bar}\n**{}**", waiting(count)),
+        "-# You need a linked Minecraft account, so run /link first.".into(),
+    ];
+    Card::new(GREEN, None, sections, sign_up_buttons())
 }
 
 fn sign_up_buttons() -> Vec<Button> {
@@ -80,10 +86,10 @@ fn sign_up_buttons() -> Vec<Button> {
 }
 
 fn closed(message: MessageRef) -> Action {
+    let text = "## ⏳ Waitlist\nThe waitlist is closed.".to_string();
     Action::EditMessage {
         message,
-        embed: result_embed("Waitlist", "The waitlist is closed.", RED),
-        buttons: sign_up_buttons(),
+        card: Card::new(RED, None, vec![text], sign_up_buttons()),
         enabled: false,
     }
 }
@@ -123,8 +129,7 @@ impl Core {
         if let Some(channel) = self.settings.waitlist_channel {
             actions.push(Action::PostSignUp {
                 channel,
-                embed: sign_up_embed(self.waitlist.queue.len()),
-                buttons: sign_up_buttons(),
+                card: sign_up_card(self.waitlist.queue.len()),
             });
         }
         actions
@@ -232,8 +237,7 @@ impl Core {
         if let Some(message) = self.waitlist.sign_up {
             actions.push(Action::EditMessage {
                 message,
-                embed: sign_up_embed(self.waitlist.queue.len()),
-                buttons: sign_up_buttons(),
+                card: sign_up_card(self.waitlist.queue.len()),
                 enabled: true,
             });
         }

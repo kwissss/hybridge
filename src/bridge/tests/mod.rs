@@ -181,6 +181,23 @@ fn notification(text: &str, player: &str, color: u32) -> Embed {
     }
 }
 
+fn join_card(section: &str, player: &str) -> Action {
+    Action::PostCard {
+        channel: GUILD_CHANNEL,
+        card: Card {
+            color: GREEN,
+            head: Some(player.into()),
+            sections: vec![section.into()],
+            buttons: Vec::new(),
+        },
+    }
+}
+
+// The card for the line "[VIP] Steve joined the guild!".
+fn steve_joined() -> Action {
+    join_card("### 👋 [VIP] Steve joined the guild!", "Steve")
+}
+
 // Captured from the bridge account's /g online in the test guild.
 const ONLINE_LIST: [&str; 10] = [
     "-----------------------------------------------------",

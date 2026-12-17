@@ -2,7 +2,7 @@ use super::auto_accept::card;
 use super::auto_links::{MOJANG_STEVE, STEVE, id, press};
 use super::join_requests::{JOINED, REQUEST};
 use super::queries::INFO;
-use super::waitlist::{edited, open_waitlist, private, refused, sign_up_ref, state};
+use super::waitlist::{ONE, TWO, edited, open_waitlist, private, refused, sign_up_ref, state};
 use super::*;
 
 const DAY: Duration = Duration::from_secs(86_400);
@@ -41,14 +41,28 @@ fn offer_buttons() -> Vec<Button> {
 fn offer_dm() -> Action {
     Action::DirectMessage {
         member: id(8),
-        embed: answer(
-            "Waitlist",
-            &format!(
-                "A slot in **TEST Guild Pls Ignore** is free for you until {OFFER_END}.\n\nHybridge invited **Steve** to the guild. Accept the invite in the game within 5 minutes after you come online, or run `/guild join TEST Guild Pls Ignore`.\n\nPress **Later** to go back to the end of the waitlist, or **No thanks** to leave it."
-            ),
-            GREEN,
-        ),
-        buttons: offer_buttons(),
+        card: Card {
+            color: GREEN,
+            head: Some("Steve".into()),
+            sections: vec![
+                format!(
+                    "## 🎟️ A slot is yours\nA slot in **TEST Guild Pls Ignore** is free for you until {OFFER_END}."
+                ),
+                "Hybridge invited **Steve** to the guild. Accept the invite in the game within 5 minutes after you come online, or run `/guild join TEST Guild Pls Ignore`.".into(),
+                "Press **Later** to go back to the end of the waitlist, or **No thanks** to leave it.".into(),
+            ],
+            buttons: offer_buttons(),
+        },
+    }
+}
+
+// The offer DM after the offer ended, with Steve's head.
+fn offer_card(text: &str, color: u32, buttons: Vec<Button>) -> Card {
+    Card {
+        color,
+        head: Some("Steve".into()),
+        sections: vec![format!("## 🎟️ Waitlist offer\n{text}")],
+        buttons,
     }
 }
 
@@ -142,7 +156,7 @@ fn a_free_slot_gives_the_first_player_an_offer() {
                     ..offer(DAY, None)
                 }]
             ),
-            edited("1 player is waiting."),
+            edited(ONE, "1 player is waiting."),
         ]
     );
     assert_eq!(
@@ -244,7 +258,7 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
             },
             ended("they joined the guild"),
             saved_offers(&[9], vec![]),
-            embeds_to(GUILD_CHANNEL, vec![notification(JOINED, "Steve", GREEN)]),
+            steve_joined(),
         ]
     );
 }
@@ -259,17 +273,15 @@ fn later_moves_the_player_to_the_end_and_no_thanks_drops_them() {
         [
             Action::Respond {
                 interaction: interaction("b1"),
-                response: Response::Update {
-                    embed: answer(
-                        "Waitlist",
-                        "You are back on the waitlist at number 2.",
-                        GREEN
-                    ),
-                },
+                response: Response::UpdateCard(offer_card(
+                    "You are back on the waitlist at number 2.",
+                    GREEN,
+                    Vec::new()
+                )),
             },
             ended("they pressed Later"),
             saved_offers(&[9, 8], vec![]),
-            edited("2 players are waiting."),
+            edited(TWO, "2 players are waiting."),
             Action::SendInGame("g info".into()),
         ]
     );
@@ -280,9 +292,11 @@ fn later_moves_the_player_to_the_end_and_no_thanks_drops_them() {
         [
             Action::Respond {
                 interaction: interaction("b1"),
-                response: Response::Update {
-                    embed: answer("Waitlist", "You left the waitlist.", GREEN),
-                },
+                response: Response::UpdateCard(offer_card(
+                    "You left the waitlist.",
+                    GREEN,
+                    Vec::new()
+                )),
             },
             ended("they pressed No thanks"),
             saved_offers(&[9], vec![]),
@@ -316,12 +330,11 @@ fn the_offer_ends_after_24_hours_and_its_dm_buttons_turn_off() {
         [
             Action::EditMessage {
                 message: dm_ref(),
-                embed: answer(
-                    "Waitlist",
+                card: offer_card(
                     "The offer ended, because 24 hours passed. Press Join on the sign-up message to wait for a slot again.",
-                    RED
+                    RED,
+                    offer_buttons()
                 ),
-                buttons: offer_buttons(),
                 enabled: false,
             },
             ended("24 hours passed"),

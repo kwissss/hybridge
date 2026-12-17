@@ -13,12 +13,20 @@ pub(super) fn sign_up_ref() -> MessageRef {
     }
 }
 
-fn sign_up(waiting: &str) -> Embed {
-    Embed {
-        description: format!(
-            "The guild is full. Press **Join** to wait in line for a free slot. Hybridge sends you a DM when a slot is yours. You need a linked Minecraft account, so run /link first.\n\n**{waiting}**"
-        ),
-        ..answer("Waitlist", "", GREEN)
+const EMPTY: &str = "⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜";
+pub(super) const ONE: &str = "🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜";
+pub(super) const TWO: &str = "🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜";
+
+fn sign_up(bar: &str, waiting: &str) -> Card {
+    Card {
+        color: GREEN,
+        head: None,
+        sections: vec![
+            "## ⏳ Waitlist\nThe guild is full. Press **Join** to wait in line for a free slot. Hybridge sends you a DM when a slot is yours.".into(),
+            format!("{bar}\n**{waiting}**"),
+            "-# You need a linked Minecraft account, so run /link first.".into(),
+        ],
+        buttons: sign_up_buttons(),
     }
 }
 
@@ -37,11 +45,10 @@ fn sign_up_buttons() -> Vec<Button> {
     ]
 }
 
-pub(super) fn edited(waiting: &str) -> Action {
+pub(super) fn edited(bar: &str, waiting: &str) -> Action {
     Action::EditMessage {
         message: sign_up_ref(),
-        embed: sign_up(waiting),
-        buttons: sign_up_buttons(),
+        card: sign_up(bar, waiting),
         enabled: true,
     }
 }
@@ -100,8 +107,7 @@ fn an_admin_opens_the_waitlist_with_a_sign_up_channel() {
     assert!(
         actions.contains(&Action::PostSignUp {
             channel: id(SIGN_UP_CHANNEL),
-            embed: sign_up("Nobody is waiting."),
-            buttons: sign_up_buttons(),
+            card: sign_up(EMPTY, "Nobody is waiting."),
         }),
         "{actions:?}"
     );
@@ -114,8 +120,12 @@ fn an_admin_opens_the_waitlist_with_a_sign_up_channel() {
     assert!(
         actions.contains(&Action::EditMessage {
             message: sign_up_ref(),
-            embed: answer("Waitlist", "The waitlist is closed.", RED),
-            buttons: sign_up_buttons(),
+            card: Card {
+                color: RED,
+                head: None,
+                sections: vec!["## ⏳ Waitlist\nThe waitlist is closed.".into()],
+                buttons: sign_up_buttons(),
+            },
             enabled: false,
         }),
         "{actions:?}"
@@ -158,8 +168,7 @@ fn the_sign_up_message_is_posted_at_start_when_it_is_missing() {
         core.handle(Event::Tick, Instant::now()),
         [Action::PostSignUp {
             channel: id(SIGN_UP_CHANNEL),
-            embed: sign_up("Nobody is waiting."),
-            buttons: sign_up_buttons(),
+            card: sign_up(EMPTY, "Nobody is waiting."),
         }]
     );
     let mut core = Core::new(open_waitlist());
@@ -182,7 +191,7 @@ fn linked_players_join_and_leave_the_queue() {
                 "You are number 1 on the waitlist. Hybridge sends you a DM when a slot is yours."
             ),
             saved(&[8], Some(sign_up_ref())),
-            edited("1 player is waiting."),
+            edited(ONE, "1 player is waiting."),
             Action::SendInGame("g info".into()),
         ]
     );
@@ -196,7 +205,7 @@ fn linked_players_join_and_leave_the_queue() {
         [
             private("You left the waitlist."),
             saved(&[9], Some(sign_up_ref())),
-            edited("1 player is waiting."),
+            edited(ONE, "1 player is waiting."),
         ]
     );
     assert_eq!(
@@ -225,7 +234,7 @@ fn the_queue_survives_a_restart() {
     });
     assert_eq!(
         core.handle(press("waitlist:join", 8), now)[2],
-        edited("2 players are waiting.")
+        edited(TWO, "2 players are waiting.")
     );
 }
 
@@ -301,11 +310,32 @@ fn officers_see_the_queue_and_remove_a_player() {
         actions[1..],
         [
             saved(&[9], Some(sign_up_ref())),
-            edited("1 player is waiting."),
+            edited(ONE, "1 player is waiting."),
             Action::Audit {
                 channel: Some(LOG_CHANNEL),
                 embed: answer("Waitlist", "<@7> removed <@8> from the waitlist.", YELLOW),
             },
         ]
     );
+}
+
+#[test]
+fn the_sign_up_message_shows_the_queue_as_a_bar() {
+    let cases = [
+        (vec![], ONE, "1 player is waiting."),
+        (vec![9], TWO, "2 players are waiting."),
+        (
+            (10..20).collect(),
+            "🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩",
+            "11 players are waiting.",
+        ),
+    ];
+    for (queue, bar, waiting) in cases {
+        let (mut core, now) = connected_core_with(Settings {
+            waitlist: state(&queue, Some(sign_up_ref())),
+            ..open_waitlist()
+        });
+        let actions = core.handle(press("waitlist:join", 8), now);
+        assert!(actions.contains(&edited(bar, waiting)), "{actions:?}");
+    }
 }
