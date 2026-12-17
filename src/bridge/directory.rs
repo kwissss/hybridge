@@ -93,6 +93,17 @@ impl Core {
             .map(|answer| (answer.uuid.as_str(), answer.name.as_str()))
     }
 
+    // Mojang's answers also name players outside the guild, so they are no member names.
+    pub(super) fn member_names(&self) -> Vec<&str> {
+        if self.roster_known() {
+            self.roster_members()
+                .map(|(name, _)| name.as_str())
+                .collect()
+        } else {
+            self.last_seen.names().collect()
+        }
+    }
+
     pub(super) fn uuid_of(&self, player: &str) -> Option<&str> {
         self.known_player(player).map(|(uuid, _)| uuid)
     }
