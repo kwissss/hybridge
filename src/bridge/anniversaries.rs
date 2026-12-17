@@ -1,5 +1,6 @@
 use std::time::{Instant, SystemTime};
 
+use super::answer_style::plural;
 use super::embeds::{GREEN, escaped, unix};
 use super::{Action, Card, Chat, Core};
 
@@ -72,8 +73,10 @@ impl Core {
         let mut actions = Vec::new();
         for (joined, name, years) in due {
             actions.push(Action::SaveJoinDate(joined));
-            let plural = if years == 1 { "" } else { "s" };
-            let text = format!("{name} joined the guild {years} year{plural} ago today.");
+            let text = format!(
+                "{name} joined the guild {} ago today.",
+                plural(years, "year")
+            );
             if let Some(channel) = self.settings.guild_channel {
                 let section = format!("### 🎉 {}", escaped(&text));
                 let card = Card::new(GREEN, Some(&name), vec![section], Vec::new());

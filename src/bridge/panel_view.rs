@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
 
 use super::Core;
+use super::answer_style::plural;
 use super::commands::Level;
 use super::embeds::unix;
 use super::lookups::KeyState;
@@ -81,7 +82,7 @@ pub fn closed(changes: &[String]) -> Panel {
         let lines: Vec<String> = changes.iter().map(|line| format!("- {line}")).collect();
         format!(
             "### ⚙️ Settings panel closed\n{} changed in it:\n{}",
-            plural(changes.len(), "setting"),
+            plural(changes.len() as u64, "setting"),
             lines.join("\n")
         )
     };
@@ -90,14 +91,6 @@ pub fn closed(changes: &[String]) -> Panel {
         blocks: vec![Block::Text(format!(
             "{text}\n-# Run `/config` to open it again."
         ))],
-    }
-}
-
-fn plural(count: usize, noun: &str) -> String {
-    if count == 1 {
-        format!("1 {noun}")
-    } else {
-        format!("{count} {noun}s")
     }
 }
 
@@ -236,7 +229,7 @@ impl Core {
             Block::Section {
                 text: match self.bans.all().len() {
                     0 => "### 🚫 Bans\nNo player is banned".into(),
-                    count => format!("### 🚫 Bans\n{}", plural(count, "banned player")),
+                    count => format!("### 🚫 Bans\n{}", plural(count as u64, "banned player")),
                 },
                 button: edit(Area::Bans),
             },

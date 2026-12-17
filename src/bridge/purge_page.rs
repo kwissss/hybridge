@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::answer_style::plural;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, PanelButton, Style, button};
@@ -17,14 +18,6 @@ fn page_button(panel: NonZeroU64, action: &str, label: &str, style: Style) -> Pa
         label,
         style,
     )
-}
-
-fn members(count: usize) -> String {
-    if count == 1 {
-        "1 member".into()
-    } else {
-        format!("{count} members")
-    }
 }
 
 impl Core {
@@ -261,7 +254,7 @@ fn review_blocks(panel: NonZeroU64, review: &Review) -> Vec<Block> {
         page_button(
             panel,
             "kick",
-            &format!("Kick {}", members(count)),
+            &format!("Kick {}", plural(count as u64, "member")),
             Style::Danger,
         ),
         page_button(panel, "cancel", "Cancel", Style::Secondary),
@@ -273,7 +266,7 @@ fn unseen_note(unseen: usize) -> String {
     let verb = if unseen == 1 { "is" } else { "are" };
     format!(
         "\n-# {} {verb} not on the list, because the bridge has not seen them yet.",
-        members(unseen)
+        plural(unseen as u64, "member")
     )
 }
 
@@ -295,7 +288,11 @@ fn run_blocks(panel: NonZeroU64, run: &Run) -> Vec<Block> {
         }
         return blocks;
     }
-    let mut text = format!("Kicked {} of {}.", run.kicked, members(run.total));
+    let mut text = format!(
+        "Kicked {} of {}.",
+        run.kicked,
+        plural(run.total as u64, "member")
+    );
     if let Some(why) = run.stopped {
         text = format!("{why} {text}");
     }
