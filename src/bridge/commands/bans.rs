@@ -1,6 +1,8 @@
 use std::time::{Duration, Instant};
 
-use super::{Argument, Definition, Invocation, Kind, Level, PLAYER, Run, failure_embed};
+use super::{
+    Argument, Definition, GUILD_MEMBER, Invocation, Kind, Level, PLAYER, Run, failure_embed,
+};
 use crate::bridge::{Action, Caller, Core, Requester, Response};
 
 pub const BAN: Definition = Definition {
@@ -10,7 +12,7 @@ pub const BAN: Definition = Definition {
     level: Level::Officer,
     cooldown: Duration::ZERO,
     arguments: &[
-        PLAYER,
+        GUILD_MEMBER,
         Argument {
             name: "reason",
             description: "Why the player is banned",

@@ -28,6 +28,7 @@ mod panel_access;
 mod queries;
 mod relay_counts;
 mod roles;
+mod suggestions;
 mod to_discord;
 mod to_game;
 mod waitlist;
