@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::answer_style::thousands;
 use super::embeds::{escaped, unix};
 use super::guild_api::ApiMembers;
 use super::lookups::UuidUse;
@@ -212,25 +213,12 @@ impl Core {
         {
             row.push_str(&format!(
                 " · {} guild experience in 7 days · joined <t:{}:D>",
-                grouped(member.experience),
+                thousands(member.experience),
                 unix(member.joined)
             ));
         }
         row
     }
-}
-
-// 12345 reads as 12,345.
-fn grouped(number: u64) -> String {
-    let digits = number.to_string();
-    let mut out = String::new();
-    for (at, digit) in digits.chars().enumerate() {
-        if at > 0 && (digits.len() - at) % 3 == 0 {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    out
 }
 
 fn page_button(panel: NonZeroU64, page: usize, label: &str) -> super::PanelButton {
