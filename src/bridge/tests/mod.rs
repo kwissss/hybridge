@@ -33,6 +33,7 @@ mod online;
 mod panel;
 mod panel_access;
 mod pending_approvals;
+mod player_directory;
 mod purge;
 mod purge_kicks;
 mod queries;
@@ -113,6 +114,7 @@ fn settings() -> Settings {
         demote_approval: false,
         pending_approvals: Vec::new(),
         stay: StayConditions::default(),
+        player_names: Vec::new(),
     }
 }
 
@@ -204,7 +206,20 @@ fn relay(core: &mut Core, event: Event) -> Vec<Action> {
 fn without_last_seen(actions: Vec<Action>) -> Vec<Action> {
     actions
         .into_iter()
-        .filter(|action| !matches!(action, Action::Fetch(Fetch::Uuid(_)) | Action::SaveSeen(_)))
+        .filter(|action| {
+            !matches!(
+                action,
+                Action::Fetch(Fetch::Uuid(_)) | Action::SaveSeen(_) | Action::SavePlayerName(_)
+            )
+        })
+        .collect()
+}
+
+// The player directory stores each Mojang answer, which most tests do not look at.
+fn without_saved_names(actions: Vec<Action>) -> Vec<Action> {
+    actions
+        .into_iter()
+        .filter(|action| !matches!(action, Action::SavePlayerName(_)))
         .collect()
 }
 
@@ -224,10 +239,26 @@ fn join_card(section: &str, player: &str) -> Action {
         card: Card {
             color: GREEN,
             head: Some(player.into()),
+            head_uuid: None,
             sections: vec![section.into()],
             buttons: Vec::new(),
         },
     }
+}
+
+// A card whose player the player directory knows, so the adapter gets the head by UUID.
+fn known(mut action: Action, uuid: &str) -> Action {
+    match &mut action {
+        Action::PostCard { card, .. }
+        | Action::PostJoinRequest { card, .. }
+        | Action::EditMessage { card, .. }
+        | Action::Respond {
+            response: Response::UpdateCard(card) | Response::PrivateCard(card),
+            ..
+        } => card.head_uuid = Some(uuid.into()),
+        _ => panic!("{action:?} has no card"),
+    }
+    action
 }
 
 // The card for the line "[VIP] Steve joined the guild!".

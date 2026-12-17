@@ -264,7 +264,7 @@ fn review_blocks(panel: NonZeroU64, review: &Review) -> Vec<Block> {
 fn unseen_note(unseen: usize) -> String {
     let verb = if unseen == 1 { "is" } else { "are" };
     format!(
-        "\n-# {} {verb} not on the list, because the bridge has not seen them yet.",
+        "\n-# {} {verb} not on the list, because no stay condition can judge them yet.",
         plural(unseen as u64, "member")
     )
 }

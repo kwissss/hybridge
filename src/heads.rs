@@ -48,27 +48,30 @@ impl Heads {
         }
     }
 
-    // The core checked the name, so it is safe in a URL path.
-    pub async fn of(&self, player: &str) -> Head {
+    // The core checked the name and the UUID, so both are safe in a URL path.
+    pub async fn of(&self, player: &str, uuid: Option<&str>) -> Head {
         let Some(dir) = &self.dir else {
             return Head::Url(head(player));
         };
-        tokio::time::timeout(WAIT, self.cached(dir, player))
+        tokio::time::timeout(WAIT, self.cached(dir, player, uuid))
             .await
             .unwrap_or(Head::Missing)
     }
 
     // The cache goes by UUID, so a player who takes a free name does not get the old head.
-    async fn cached(&self, dir: &Path, player: &str) -> Head {
-        let fetched = self
-            .api
-            .fetch(Fetch::Uuid(player.to_ascii_lowercase()))
-            .await;
-        let uuid = fetched
-            .result
-            .ok()
-            .and_then(|response| player_of(&response.body));
-        let Some((uuid, _)) = uuid else {
+    async fn cached(&self, dir: &Path, player: &str, uuid: Option<&str>) -> Head {
+        let uuid = match uuid {
+            Some(uuid) => Some(uuid.to_string()),
+            None => {
+                let fetched = self
+                    .api
+                    .fetch(Fetch::Uuid(player.to_ascii_lowercase()))
+                    .await;
+                let found = fetched.result.ok();
+                found.and_then(|response| player_of(&response.body).map(|(uuid, _)| uuid))
+            }
+        };
+        let Some(uuid) = uuid else {
             return Head::Url(head(player));
         };
         let file = dir.join(format!("{uuid}.png"));

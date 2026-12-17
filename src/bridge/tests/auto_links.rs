@@ -112,10 +112,10 @@ pub(super) fn core_with_auto_link() -> (Core, Instant) {
 fn a_profile_that_names_a_member_links_them() {
     let (mut core, now) = core_with_members(auto_settings());
     assert_eq!(
-        core.handle(
+        without_saved_names(core.handle(
             fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
             now
-        ),
+        )),
         [Action::Fetch(Fetch::Player(POLARBLUNK.into()))]
     );
     assert_eq!(

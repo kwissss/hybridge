@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use super::*;
 use crate::bridge::{
     DailyLimit, Departure, JoinDate, Kick, MessageRef, MotdSchedule, Offer, PendingApproval,
+    PlayerName,
 };
 
 // Each test gets its own folder, so the tests can run at the same time.
@@ -265,14 +266,14 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let folder = Folder::new("newer");
     drop(Store::open(&folder.database()).unwrap());
     let connection = Connection::open(folder.database()).unwrap();
-    connection.pragma_update(None, "user_version", 12).unwrap();
+    connection.pragma_update(None, "user_version", 13).unwrap();
     drop(connection);
     let Err(err) = Store::open(&folder.database()) else {
         panic!("a newer database opened");
     };
     assert_eq!(
         err.to_string(),
-        "/config/hybridge.db has schema version 12, but this Hybridge knows only up to 11. A \
+        "/config/hybridge.db has schema version 13, but this Hybridge knows only up to 12. A \
          newer Hybridge wrote it, so start that version again."
     );
 }
@@ -308,6 +309,35 @@ fn last_seen_survives_a_restart_and_follows_the_uuid() {
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(store.last_seen(), [seen(steve, "Steve2", 1_700_000_200)]);
+}
+
+#[test]
+fn player_names_survive_a_restart_and_a_name_has_one_uuid() {
+    let folder = Folder::new("player-names");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.player_names(), []);
+    let named = |uuid: &str, name: &str, at: u64| PlayerName {
+        uuid: uuid.into(),
+        name: name.into(),
+        at: UNIX_EPOCH + Duration::from_secs(at),
+    };
+    let steve = "8667ba71b85a4004af54457a9734eed7";
+    let polarblunk = "02dc5178f7ec425484011a57a7442a2f";
+    let other = "0123456789abcdef0123456789abcdef";
+    store.save_player_name(&named(steve, "Steve", 1_700_000_000));
+    store.save_player_name(&named(polarblunk, "PolarBlunk", 1_700_000_100));
+    store.save_player_name(&named(steve, "Alex", 1_700_000_200));
+    // The name PolarBlunk moved to another player.
+    store.save_player_name(&named(other, "polarblunk", 1_700_000_300));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(
+        store.player_names(),
+        [
+            named(steve, "Alex", 1_700_000_200),
+            named(other, "polarblunk", 1_700_000_300)
+        ]
+    );
 }
 
 #[test]

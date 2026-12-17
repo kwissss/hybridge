@@ -43,6 +43,7 @@ fn offer_dm() -> Action {
         card: Card {
             color: GREEN,
             head: Some("Steve".into()),
+            head_uuid: None,
             sections: vec![
                 format!(
                     "## 🎟️ A slot is yours\nA slot in **TEST Guild Pls Ignore** is free for you until {OFFER_END}."
@@ -55,11 +56,12 @@ fn offer_dm() -> Action {
     }
 }
 
-// The offer DM after the offer ended, with Steve's head.
+// The offer DM after the offer ended, with Steve's head by the UUID that the offer found.
 fn offer_card(text: &str, color: u32, buttons: Vec<Button>) -> Card {
     Card {
         color,
         head: Some("Steve".into()),
+        head_uuid: Some(STEVE.into()),
         sections: vec![format!("## 🎟️ Waitlist offer\n{text}")],
         buttons,
     }
@@ -159,7 +161,7 @@ fn a_free_slot_gives_the_first_player_an_offer() {
         ]
     );
     assert_eq!(
-        core.handle(mojang_steve(), now),
+        without_saved_names(core.handle(mojang_steve(), now)),
         [saved_offers(&[9], vec![offer(DAY, None)])],
         "the offer keeps the UUID"
     );
@@ -263,7 +265,7 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
                 joined: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_004),
                 celebrated: None,
             }),
-            steve_joined(),
+            known(steve_joined(), STEVE),
         ]
     );
 }
@@ -482,7 +484,7 @@ fn the_offer_follows_its_holder_to_a_new_name() {
         [Action::Fetch(Fetch::Uuid("stevie".into()))]
     );
     assert_eq!(
-        core.handle(fetched(Fetch::Uuid("stevie".into()), mojang), later),
+        without_saved_names(core.handle(fetched(Fetch::Uuid("stevie".into()), mojang), later)),
         [Action::SendInGame("g accept Stevie".into())],
         "the holder skips the queue under the new name"
     );
@@ -534,16 +536,19 @@ fn an_open_offer_keeps_its_slot_from_a_player_outside_the_waitlist() {
         [Action::Fetch(Fetch::Uuid("steve".into()))]
     );
     assert_eq!(
-        core.handle(mojang_steve(), now),
-        [request_post(
-            "Steve",
-            &[
-                "🔗 Linked to <@8>.",
-                NOT_BANNED,
-                "⏳ Not on the waitlist, and waitlist offers hold the free slots.",
-            ],
-            "",
-            true
+        without_saved_names(core.handle(mojang_steve(), now)),
+        [known(
+            request_post(
+                "Steve",
+                &[
+                    "🔗 Linked to <@8>.",
+                    NOT_BANNED,
+                    "⏳ Not on the waitlist, and waitlist offers hold the free slots.",
+                ],
+                "",
+                true
+            ),
+            STEVE
         )]
     );
 }

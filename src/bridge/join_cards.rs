@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use super::commands;
 use super::embeds::{GREEN, RED, YELLOW, escaped};
+use super::lookups::Purpose;
 use super::waitlist::waiting;
 use super::{Action, Button, Card, Core, MessageRef};
 
@@ -89,11 +90,10 @@ impl Core {
             return vec![];
         };
         if level.is_none() && self.settings.lookups {
-            let outcomes = self.lookups.level_for_card(player.into(), check, now);
-            return self.lookup_outcomes(outcomes, now);
+            return self.look_up(player.into(), None, Purpose::JoinCard(check), now);
         }
         let mut facts = vec![self.request_facts(player, &check.ban, level)];
-        facts.extend(self.history(player, now));
+        facts.extend(self.history(player));
         if !check.note.is_empty() {
             facts.push(check.note);
         }

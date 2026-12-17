@@ -1,20 +1,14 @@
 use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use super::Kick;
-use super::bans::BanRequest;
-use super::commands;
+use super::Requester;
 use super::guild_api::{ApiGuild, members_of};
 use super::join_cards::JoinCheck;
 use super::lookup_answers::Lookup;
-use super::{Interaction, Requester};
 
-// Mojang lets another player take a changed name only after 37 days, so a cached
-// name never points at the wrong player.
-const UUID_TTL: Duration = Duration::from_secs(14 * 24 * 3600);
 // Hypixel's API policy asks for caching of hours, and a switch to another profile
 // shows after this long.
 const PROFILES_TTL: Duration = Duration::from_secs(3600);
@@ -28,6 +22,8 @@ const THROTTLE_PAUSE: Duration = Duration::from_secs(60);
 pub enum Fetch {
     // A player name in lowercase, for the Mojang API.
     Uuid(String),
+    // A player UUID without dashes, for the player's name from the Mojang API.
+    Name(String),
     // A player UUID without dashes, for the Hypixel API.
     Profiles(String),
     // A player UUID without dashes, for the Discord name on the player's Hypixel profile.
@@ -79,8 +75,6 @@ pub enum Purpose {
     Lookup(Lookup),
     // A link check instead of a lookup.
     Link(LinkCheck),
-    // Only the player's UUID.
-    Uuid(UuidUse),
     // The SkyBlock level of a join request, which auto-accept checks.
     AutoAccept,
     // The SkyBlock level for the card of a join request.
@@ -97,11 +91,6 @@ impl Waiter {
             purpose,
         } = self;
         match purpose {
-            Purpose::Uuid(purpose) => Outcome::Uuid {
-                purpose,
-                player,
-                uuid: Err(text),
-            },
             Purpose::Guild => Outcome::Guild(Err(text)),
             purpose => Outcome::Answer(
                 Waiter {
@@ -113,32 +102,6 @@ impl Waiter {
             ),
         }
     }
-}
-
-// What the bridge does with a player's UUID once Mojang names it.
-pub enum UuidUse {
-    // The player was in the game at this time.
-    Seen(SystemTime),
-    // The player left the guild at this time.
-    Left {
-        at: SystemTime,
-        kick: Option<Kick>,
-    },
-    // A member in a full member list, who may have a last seen row under an old name.
-    Listed,
-    Ban(BanRequest),
-    Unban {
-        officer: NonZeroU64,
-        interaction: Interaction,
-    },
-    // A join request, which a banned player makes without an Accept button.
-    JoinRequest,
-    // The player joined the guild, which a banned player must leave, and which ends an offer.
-    Joined(SystemTime),
-    // The player joined the guild at this time, and the join needs no other check.
-    JoinDate(SystemTime),
-    // The player of a new offer, so the offer follows a new name.
-    Offer(NonZeroU64),
 }
 
 pub enum LinkCheck {
@@ -169,12 +132,6 @@ pub enum Outcome {
     Named(Waiter, Option<String>),
     Alert(String),
     Guild(Result<ApiGuild, String>),
-    // The player's UUID without dashes. Once found, the name is as Mojang writes it.
-    Uuid {
-        purpose: UuidUse,
-        player: String,
-        uuid: Result<String, String>,
-    },
 }
 
 // Whether Hypixel accepts the API key, as the last lookup showed.
@@ -205,74 +162,25 @@ enum Profiles {
 }
 
 impl Lookups {
-    pub fn start(
+    // The player is the name as the player directory knows it.
+    pub fn uuid_found(
         &mut self,
+        waiter: Waiter,
         player: String,
-        requester: Option<Requester>,
-        purpose: Purpose,
+        uuid: Result<String, String>,
         now: Instant,
     ) -> Vec<Outcome> {
-        let waiter = Waiter {
-            requester,
-            player,
-            purpose,
+        let uuid = match uuid {
+            Ok(uuid) => uuid,
+            Err(text) => return vec![waiter.failed(text)],
         };
-        self.need_uuid(waiter, now)
-    }
-
-    pub fn level_for_auto_accept(&mut self, player: String, now: Instant) -> Vec<Outcome> {
-        let waiter = Waiter {
-            requester: None,
-            player,
-            purpose: Purpose::AutoAccept,
+        let next = match waiter.purpose {
+            Purpose::Link(_) => Fetch::Player(uuid),
+            Purpose::Guild => Fetch::Guild(uuid),
+            _ => Fetch::Profiles(uuid),
         };
-        self.need_uuid(waiter, now)
-    }
-
-    pub fn level_for_card(
-        &mut self,
-        player: String,
-        check: JoinCheck,
-        now: Instant,
-    ) -> Vec<Outcome> {
-        let waiter = Waiter {
-            requester: None,
-            player,
-            purpose: Purpose::JoinCard(check),
-        };
-        self.need_uuid(waiter, now)
-    }
-
-    pub fn guild(&mut self, bridge_account: String, now: Instant) -> Vec<Outcome> {
-        let waiter = Waiter {
-            requester: None,
-            player: bridge_account,
-            purpose: Purpose::Guild,
-        };
-        self.need_uuid(waiter, now)
-    }
-
-    pub fn find_uuid(&mut self, player: String, purpose: UuidUse, now: Instant) -> Vec<Outcome> {
-        let waiter = Waiter {
-            requester: None,
-            player,
-            purpose: Purpose::Uuid(purpose),
-        };
-        self.need_uuid(waiter, now)
-    }
-
-    pub fn cached_uuid(&self, player: &str, now: Instant) -> Option<String> {
-        let (expires, body) = self.cache.get(&Fetch::Uuid(player.to_ascii_lowercase()))?;
-        let (uuid, _) = player_of(body).filter(|_| now < *expires)?;
-        Some(uuid)
-    }
-
-    fn need_uuid(&mut self, waiter: Waiter, now: Instant) -> Vec<Outcome> {
-        if !commands::valid_player_name(&waiter.player) {
-            return vec![waiter.failed("That is not a valid player name.".into())];
-        }
-        let fetch = Fetch::Uuid(waiter.player.to_ascii_lowercase());
-        self.need(fetch, waiter, now)
+        let waiter = Waiter { player, ..waiter };
+        self.need(next, waiter, now)
     }
 
     pub fn tick(&mut self, now: Instant) -> Vec<Outcome> {
@@ -354,14 +262,16 @@ impl Lookups {
                 self.cache.retain(|_, (expires, _)| now < *expires);
                 // A body that cannot answer a lookup is not cached, so the next lookup asks again.
                 let (ttl, usable) = match &fetch {
-                    Fetch::Uuid(_) => (UUID_TTL, player_of(&response.body).is_some()),
                     Fetch::Profiles(uuid) => (
                         PROFILES_TTL,
                         !matches!(profiles_of(&response.body, uuid), Profiles::NotAList),
                     ),
                     Fetch::Guild(_) => (GUILD_TTL, members_of(&response.body).is_some()),
                     // A member may have just set their Discord name in the game.
-                    Fetch::Player(_) | Fetch::KeyCheck => (Duration::ZERO, false),
+                    // The player directory takes Mojang's answers.
+                    Fetch::Player(_) | Fetch::KeyCheck | Fetch::Uuid(_) | Fetch::Name(_) => {
+                        (Duration::ZERO, false)
+                    }
                 };
                 if usable {
                     self.cache
@@ -369,16 +279,9 @@ impl Lookups {
                 }
                 waiters
                     .into_iter()
-                    .flat_map(|waiter| self.use_body(&fetch, &response.body, waiter, now))
+                    .flat_map(|waiter| self.use_body(&fetch, &response.body, waiter))
                     .collect()
             }
-            (Fetch::Uuid(_), 404) => waiters
-                .into_iter()
-                .map(|waiter| {
-                    let text = format!("No player is named {}.", waiter.player);
-                    waiter.failed(text)
-                })
-                .collect(),
             (_, 429) if fetch.hypixel() => {
                 if self.paused_until.is_none_or(|until| until <= now) {
                     self.paused_until = Some(now + THROTTLE_PAUSE);
@@ -409,51 +312,20 @@ impl Lookups {
             && now < *expires
         {
             let body = body.clone();
-            return self.use_body(&fetch, &body, waiter, now);
+            return self.use_body(&fetch, &body, waiter);
         }
         let waiters = self.waiting.entry(fetch.clone()).or_default();
         waiters.push(waiter);
         if waiters.len() > 1 {
             return vec![];
         }
-        if fetch.hypixel() {
-            self.held.push_back(fetch);
-            return self.release(now);
-        }
-        vec![Outcome::Fetch(fetch)]
+        self.held.push_back(fetch);
+        self.release(now)
     }
 
-    fn use_body(
-        &mut self,
-        fetch: &Fetch,
-        body: &str,
-        waiter: Waiter,
-        now: Instant,
-    ) -> Vec<Outcome> {
+    fn use_body(&self, fetch: &Fetch, body: &str, waiter: Waiter) -> Vec<Outcome> {
         match fetch {
-            Fetch::Uuid(_) => match player_of(body) {
-                Some((uuid, player)) => match waiter.purpose {
-                    Purpose::Uuid(purpose) => vec![Outcome::Uuid {
-                        purpose,
-                        player,
-                        uuid: Ok(uuid),
-                    }],
-                    purpose => {
-                        let next = match purpose {
-                            Purpose::Link(_) => Fetch::Player(uuid),
-                            Purpose::Guild => Fetch::Guild(uuid),
-                            _ => Fetch::Profiles(uuid),
-                        };
-                        let waiter = Waiter {
-                            player,
-                            purpose,
-                            ..waiter
-                        };
-                        self.need(next, waiter, now)
-                    }
-                },
-                None => vec![waiter.failed(unavailable(fetch))],
-            },
+            Fetch::Uuid(_) | Fetch::Name(_) => vec![],
             // Nobody waits for a key check, so it has no body to use.
             Fetch::KeyCheck => vec![],
             Fetch::Guild(account) => vec![Outcome::Guild(
@@ -525,9 +397,9 @@ fn fail(waiters: Vec<Waiter>, text: String) -> Vec<Outcome> {
         .collect()
 }
 
-fn unavailable(fetch: &Fetch) -> String {
+pub(super) fn unavailable(fetch: &Fetch) -> String {
     let api = match fetch {
-        Fetch::Uuid(_) => "Mojang",
+        Fetch::Uuid(_) | Fetch::Name(_) => "Mojang",
         Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck | Fetch::Guild(_) => "Hypixel",
     };
     format!("The {api} API is not available. Try again later.")

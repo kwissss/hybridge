@@ -184,6 +184,7 @@ pub(super) fn told(text: &str) -> Action {
         card: Card {
             color: RED,
             head: Some("Steve".into()),
+            head_uuid: None,
             sections: vec![text.into()],
             buttons: Vec::new(),
         },
@@ -463,7 +464,7 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
         until: None,
     };
     assert_eq!(
-        core.handle(found, now),
+        without_saved_names(core.handle(found, now)),
         [
             Action::EditButtons {
                 token: "b9".into(),

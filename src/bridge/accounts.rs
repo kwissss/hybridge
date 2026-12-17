@@ -331,13 +331,12 @@ impl Core {
             member,
             username: username.to_string(),
         };
-        let outcomes = self.lookups.start(
+        actions.extend(self.look_up(
             player,
             Some(Requester::Slash(interaction, None)),
             Purpose::Link(check),
             now,
-        );
-        actions.extend(self.lookup_outcomes(outcomes, now));
+        ));
         actions
     }
 

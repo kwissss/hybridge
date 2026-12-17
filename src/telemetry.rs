@@ -414,6 +414,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::SaveSeen(_) => "save_seen",
         Action::ForgetSeen(_) => "forget_seen",
         Action::SaveJoinDate(_) => "save_join_date",
+        Action::SavePlayerName(_) => "save_player_name",
         Action::SaveDeparture(_) => "save_departure",
         Action::SyncRoles { .. } => "sync_roles",
         Action::PostApprovalRequest { .. } => "post_approval_request",

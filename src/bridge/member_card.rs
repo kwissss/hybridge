@@ -101,9 +101,8 @@ impl Core {
                 link.push_str(&format!("\n-# {}", notice.reason));
             }
         }
-        // A ban follows the UUID, and a member without a last seen row has none known.
+        // A ban follows the UUID, which the player directory may not know.
         let ban = self
-            .last_seen
             .uuid_of(player)
             .and_then(|uuid| self.bans.of(uuid))
             .or_else(|| {

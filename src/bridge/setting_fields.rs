@@ -51,6 +51,7 @@ impl Default for Settings {
             departures: Vec::new(),
             limit_uses: Vec::new(),
             stay: StayConditions::default(),
+            player_names: Vec::new(),
         };
         for key in KEYS {
             settings.set(key, key.default_value());

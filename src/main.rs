@@ -112,6 +112,7 @@ async fn main() -> ExitCode {
         inactivity_notices: store.inactivity_notices(),
         limit_uses: store.limit_uses(),
         join_dates: store.join_dates(),
+        player_names: store.player_names(),
         departures: store.departures(),
         pending_approvals: store.pending_approvals(),
         ..Settings::default()
@@ -377,6 +378,9 @@ impl Effects {
             }
             Action::SaveJoinDate(date) => {
                 let _ = self.store_jobs.send(StoreJob::JoinDate(date));
+            }
+            Action::SavePlayerName(name) => {
+                let _ = self.store_jobs.send(StoreJob::PlayerName(name));
             }
             Action::SaveDeparture(departure) => {
                 let _ = self.store_jobs.send(StoreJob::Departure(departure));

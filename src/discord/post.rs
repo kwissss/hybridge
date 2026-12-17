@@ -164,7 +164,7 @@ impl Poster {
 
     async fn head(&self, card: &Card) -> Head {
         match &card.head {
-            Some(player) => self.heads.of(player).await,
+            Some(player) => self.heads.of(player, card.head_uuid.as_deref()).await,
             None => Head::Missing,
         }
     }
