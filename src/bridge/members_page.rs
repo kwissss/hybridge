@@ -6,7 +6,7 @@ use super::answer_style::thousands;
 use super::embeds::{escaped, unix};
 use super::guild_api::ApiGuild;
 use super::panel_pages::{Area, Control};
-use super::panel_view::{Block, Style, button};
+use super::panel_view::{Block, Select, Style, button};
 use super::{Action, Core};
 
 const PAGE_SIZE: usize = 25;
@@ -109,7 +109,12 @@ impl Core {
             format!("{} members · {online} online now", members.len()),
         ];
         let mut heading = None;
-        for (name, rank) in members.iter().skip(page * PAGE_SIZE).take(PAGE_SIZE) {
+        let shown: Vec<&&(String, Option<String>)> = members
+            .iter()
+            .skip(page * PAGE_SIZE)
+            .take(PAGE_SIZE)
+            .collect();
+        for (name, rank) in shown.iter().copied() {
             if heading != Some(rank) {
                 heading = Some(rank);
                 lines.push(format!(
@@ -131,6 +136,17 @@ impl Core {
             lines.push(format!("-# Page {} of {pages}", page + 1));
         }
         let mut blocks = vec![Block::Text(lines.join("\n"))];
+        // Discord allows 25 options in a select menu, as many as a page shows.
+        if !shown.is_empty() {
+            blocks.push(Block::Select(Select::Choice {
+                id: Control::Page(Area::Members, "card".into()).id(panel),
+                options: shown
+                    .iter()
+                    .map(|(name, _)| (name.clone(), name.clone()))
+                    .collect(),
+                selected: String::new(),
+            }));
+        }
         let mut row = Vec::new();
         if page > 0 {
             row.push(page_button(panel, page - 1, "Previous"));

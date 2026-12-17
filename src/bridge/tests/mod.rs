@@ -16,6 +16,7 @@ mod kicks;
 mod last_seen;
 mod links;
 mod lookups;
+mod member_card;
 mod members_page;
 mod membership;
 mod moderation;
