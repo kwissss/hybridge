@@ -524,7 +524,7 @@ fn admins_turn_approval_on_for_each_action_on_the_access_page() {
     let (mut core, now) = ready_core();
     let opened = core.handle(input("open:access", &[], &[ADMIN_ROLE], false, "t1"), now);
     let shown = text(panel_of(&opened));
-    assert!(shown.contains("Second-officer approval"), "{shown}");
+    assert!(shown.contains("### Approval requests"), "{shown}");
     let actions = core.handle(click("toggle:approval.kick", &[], "b1"), now);
     let audits: Vec<&str> = actions
         .iter()

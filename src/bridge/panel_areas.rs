@@ -131,7 +131,7 @@ impl Core {
                 }
                 blocks.push(Block::Divider { big: false });
                 blocks.push(Block::Text(
-                    "### Second-officer approval\nAn officer's action waits in the officer channel until another officer or an admin approves it. Admins need no approval.".into(),
+                    "### Approval requests\nAn officer's action waits in the officer channel until another officer or an admin approves it. Admins need no approval.".into(),
                 ));
                 let approvals = [
                     (Key::KickApproval, "Kicks", "with /kick"),
