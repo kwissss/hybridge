@@ -3,7 +3,7 @@ use super::join_requests::REQUEST;
 use super::panel::{PANEL, click, input, panel_of, text};
 use super::*;
 
-fn private_text(actions: &[Action]) -> &str {
+pub(super) fn private_text(actions: &[Action]) -> &str {
     match actions {
         [
             Action::Respond {
@@ -19,7 +19,7 @@ fn private_text(actions: &[Action]) -> &str {
     }
 }
 
-fn audit_texts(actions: &[Action]) -> Vec<&str> {
+pub(super) fn audit_texts(actions: &[Action]) -> Vec<&str> {
     actions
         .iter()
         .filter_map(|action| match action {

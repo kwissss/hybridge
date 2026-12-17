@@ -6,6 +6,7 @@ use tracing::warn;
 use twilight_http::error::{Error, ErrorType};
 use twilight_http::request::channel::reaction::RequestReactionType;
 use twilight_http::{Client, Response as Posted};
+use twilight_model::application::command::{CommandOptionChoice, CommandOptionChoiceValue};
 use twilight_model::channel::message::component::{
     ActionRow, Button as DiscordButton, ButtonStyle, Component, Label, TextInput, TextInputStyle,
 };
@@ -288,6 +289,22 @@ impl Poster {
                 data: Some(InteractionResponseData {
                     flags: ephemeral.then_some(MessageFlags::EPHEMERAL),
                     ..embed_data(&embed)
+                }),
+            },
+            Response::Suggestions(names) => InteractionResponse {
+                kind: InteractionResponseType::ApplicationCommandAutocompleteResult,
+                data: Some(InteractionResponseData {
+                    choices: Some(
+                        names
+                            .into_iter()
+                            .map(|name| CommandOptionChoice {
+                                name: name.clone(),
+                                name_localizations: None,
+                                value: CommandOptionChoiceValue::String(name),
+                            })
+                            .collect(),
+                    ),
+                    ..InteractionResponseData::default()
                 }),
             },
         };
