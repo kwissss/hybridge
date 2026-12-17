@@ -7,7 +7,9 @@ use super::embeds::{Embed, YELLOW};
 use super::lookups::KeyState;
 use super::panel_pages::{Answer, Area, Control};
 use super::setting::{self, Key, SettingValue};
-use super::{Action, Core, FormField, Interaction, LinkEncoder, PanelResponse, Response};
+use super::{
+    Action, Core, FormField, Interaction, LinkEncoder, PanelResponse, Response, durations,
+};
 use crate::config::Source;
 
 // A panel without use for this long closes, before Discord's 15-minute interaction token
@@ -293,6 +295,9 @@ impl Core {
                     .parse()
                     .map_err(|_| "Write the level as a whole number, such as 100.")?,
             ),
+            (Control::Text(_), SettingValue::Duration(_)) => {
+                SettingValue::Duration(durations::parse(first).ok_or(durations::UNREADABLE)?)
+            }
             _ => return Err("This control does not change that setting."),
         })
     }
@@ -326,6 +331,16 @@ impl Core {
                     value: level.to_string(),
                     long: false,
                     max_length: 3,
+                    required: true,
+                },
+            ),
+            SettingValue::Duration(length) => (
+                "Longest inactivity notice",
+                FormField {
+                    label: "Duration, such as 30d or 2 weeks".into(),
+                    value: durations::hypixel(length),
+                    long: false,
+                    max_length: 32,
                     required: true,
                 },
             ),

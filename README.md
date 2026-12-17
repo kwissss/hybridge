@@ -34,6 +34,7 @@ Commands work as slash commands, and with the prefix in the game and the bridge 
 | `/guildinfo`, `/quest`, `/top`, `/member <player>` | shows guild information |
 | `/history`, `/log`, `/slow` | shows the guild history or the audit log, or turns slow chat on or off, for officers |
 | `/link [player]`, `/unlink` | links or unlinks your Minecraft account |
+| `inactivity <duration> [reason]`, `back [player]` | tells the officers that you are away, or ends the notice early. Officers can end a player's notice with `/back <player>` |
 | `/forcelink <member> <player>` | links a member to a Minecraft account without proof, and replaces their old links, for admins |
 
 Officer commands run through the bridge account, so Hypixel's rank limits apply. Each one posts an audit entry in the log channel. `/kick`, `/leave`, and `/logout` ask you to type the name first.
@@ -121,6 +122,7 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `joining.auto_accept` | `HYBRIDGE__JOINING__AUTO_ACCEPT` | `false` |
 | `joining.min_level` | `HYBRIDGE__JOINING__MIN_LEVEL` | `0`, so auto-accept checks no SkyBlock level |
 | `joining.waitlist_channel` | `HYBRIDGE__JOINING__WAITLIST_CHANNEL` | none, so the waitlist is closed |
+| `inactivity.max_duration` | `HYBRIDGE__INACTIVITY__MAX_DURATION` | `30d`, the longest inactivity notice, written as `2 weeks` or `14d` |
 | `hypixel.api_key` | `HYBRIDGE__HYPIXEL__API_KEY` | none |
 | `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!` |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |

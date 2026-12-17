@@ -1,5 +1,6 @@
 use super::auto_links::{MOJANG_STEVE, STEVE, link};
-use super::panel::{PANEL, input, panel_of, text};
+use super::joining_page::{audit_texts, private_text};
+use super::panel::{PANEL, click, input, panel_of, text};
 use super::*;
 
 const LIST_START: [&str; 3] = [
@@ -276,6 +277,87 @@ fn a_member_list_drops_the_rows_of_members_who_left() {
     let actions = core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), later);
     assert!(
         actions.contains(&Action::ForgetSeen(gone.into())),
+        "{actions:?}"
+    );
+}
+
+#[test]
+fn a_member_with_an_inactivity_notice_shows_as_away_until_its_end() {
+    let (mut core, now) = connected_core_with(Settings {
+        links: vec![link(7, "Steve")],
+        inactivity_notices: vec![InactivityNotice {
+            member: NonZeroU64::new(7).unwrap(),
+            reason: "vacation".into(),
+            until: std::time::UNIX_EPOCH + Duration::from_secs(1_701_209_600),
+        }],
+        ..settings()
+    });
+    core.handle(Event::Connected(Side::Discord), now);
+    core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
+    let opened = officer_opens(&mut core, now);
+    sends_over_time(&mut core, opened, now);
+    let shown = edited(&feed(
+        &mut core,
+        four_members(),
+        now + Duration::from_secs(6),
+    ));
+    assert!(
+        shown.contains("🟢 **Steve** · online now · <@7> · away until <t:1701209600:f>"),
+        "{shown}"
+    );
+    assert!(shown.contains("⚫ **Alex** · not seen yet\n"), "{shown}");
+}
+
+#[test]
+fn admins_change_the_longest_inactivity_notice_on_the_members_page() {
+    let (mut core, now) = ready_core();
+    let opened = officer_opens(&mut core, now);
+    assert!(!text(panel_of(&opened)).contains("inactivity"));
+    let opened = core.handle(input("open:members", &[], &[ADMIN_ROLE], false, "t2"), now);
+    let shown = text(panel_of(&opened));
+    assert!(
+        shown.contains("**Longest inactivity notice · 30d**"),
+        "{shown}"
+    );
+    let form = core.handle(click("form:inactivity.max_duration", &[], "b1"), now);
+    assert_eq!(
+        form,
+        [Action::PanelRespond {
+            interaction: Interaction {
+                id: NonZeroU64::new(901).unwrap(),
+                token: "b1".into(),
+            },
+            response: PanelResponse::Form {
+                id: format!("cfg:{PANEL}:text:inactivity.max_duration"),
+                title: "Longest inactivity notice".into(),
+                fields: vec![FormField {
+                    label: "Duration, such as 30d or 2 weeks".into(),
+                    value: "30d".into(),
+                    long: false,
+                    max_length: 32,
+                    required: true,
+                }],
+            },
+        }]
+    );
+    let refused = core.handle(click("text:inactivity.max_duration", &["long"], "b2"), now);
+    assert_eq!(
+        private_text(&refused),
+        "Write the duration as numbers and units, for example 30m, 1h30m, 2 weeks, or 1 month."
+    );
+    let actions = core.handle(
+        click("text:inactivity.max_duration", &[" 2 weeks "], "b3"),
+        now,
+    );
+    assert_eq!(
+        audit_texts(&actions),
+        ["<@7> changed the longest inactivity notice from 30d to 14d."]
+    );
+    assert!(
+        actions.iter().any(|action| matches!(
+            action,
+            Action::SaveSetting(change) if change.new.as_deref() == Some("14d")
+        )),
         "{actions:?}"
     );
 }

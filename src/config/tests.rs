@@ -258,6 +258,24 @@ fn values_and_sources() {
             |c| shown(c, Key::MinLevel),
             ("100", env_source("HYBRIDGE__JOINING__MIN_LEVEL")),
         ),
+        (
+            "longest inactivity notice by default",
+            &[TOKEN, CHANNEL],
+            &[],
+            |c| shown(c, Key::MaxInactivity),
+            ("30d", Source::Default),
+        ),
+        (
+            "longest inactivity notice from variable",
+            &[
+                TOKEN,
+                CHANNEL,
+                ("HYBRIDGE__INACTIVITY__MAX_DURATION", "2 weeks"),
+            ],
+            &[],
+            |c| shown(c, Key::MaxInactivity),
+            ("14d", env_source("HYBRIDGE__INACTIVITY__MAX_DURATION")),
+        ),
     ];
     for (name, env, files, pick, (value, source)) in cases {
         let config = run(env, files).unwrap_or_else(|e| panic!("{name}: {e:?}"));
@@ -300,7 +318,8 @@ fn rows_show_values_and_sources_without_secrets() {
     );
     assert_eq!(row("otel.service_name"), Some(("hybridge", "default")));
     assert_eq!(row("otel.logs_exporter"), Some(("otlp", "default")));
-    assert_eq!(rows.len(), 28);
+    assert_eq!(row("inactivity.max_duration"), Some(("30d", "default")));
+    assert_eq!(rows.len(), 29);
     assert!(!format!("{rows:?}").contains("t0ken"));
 }
 

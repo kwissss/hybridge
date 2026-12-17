@@ -1,7 +1,9 @@
 use std::num::NonZeroU64;
 
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, UNIX_EPOCH};
 
+use super::answer_style::duration;
+use super::durations;
 use super::roles::RoleSync;
 use super::{Core, LinkEncoder, Settings, WaitlistState};
 use crate::config::Source;
@@ -30,9 +32,10 @@ pub enum Key {
     AutoAccept,
     MinLevel,
     WaitlistChannel,
+    MaxInactivity,
 }
 
-pub const KEYS: [Key; 18] = [
+pub const KEYS: [Key; 19] = [
     Key::GuildChannel,
     Key::OfficerChannel,
     Key::LogChannel,
@@ -51,6 +54,7 @@ pub const KEYS: [Key; 18] = [
     Key::AutoAccept,
     Key::MinLevel,
     Key::WaitlistChannel,
+    Key::MaxInactivity,
 ];
 
 impl Key {
@@ -74,6 +78,7 @@ impl Key {
             Key::AutoAccept => "joining.auto_accept",
             Key::MinLevel => "joining.min_level",
             Key::WaitlistChannel => "joining.waitlist_channel",
+            Key::MaxInactivity => "inactivity.max_duration",
         }
     }
 
@@ -101,6 +106,7 @@ impl Key {
             Key::AutoAccept => "auto-accept",
             Key::MinLevel => "minimum SkyBlock level",
             Key::WaitlistChannel => "waitlist channel",
+            Key::MaxInactivity => "longest inactivity notice",
         }
     }
 
@@ -120,6 +126,7 @@ impl Key {
             Key::LinkEncoder => SettingValue::Links(LinkEncoder::Pridge),
             Key::FilteredWords => SettingValue::Words(Vec::new()),
             Key::MinLevel => SettingValue::Level(0),
+            Key::MaxInactivity => SettingValue::Duration(Duration::from_secs(30 * 86_400)),
         }
     }
 
@@ -141,6 +148,7 @@ impl Key {
             SettingValue::Links(_) => LinkEncoder::EXPECTED,
             SettingValue::Words(_) => Vec::<String>::EXPECTED,
             SettingValue::Level(_) => "a SkyBlock level, such as 100, or 0 for none",
+            SettingValue::Duration(_) => "a duration, such as 30d or 2 weeks",
         }
     }
 
@@ -155,6 +163,7 @@ impl Key {
             SettingValue::Links(_) => SettingValue::Links(LinkEncoder::parse(text)?),
             SettingValue::Words(_) => SettingValue::Words(Vec::parse(text)?),
             SettingValue::Level(_) => SettingValue::Level(text.parse().ok()?),
+            SettingValue::Duration(_) => SettingValue::Duration(durations::parse(text)?),
         })
     }
 
@@ -183,6 +192,7 @@ pub enum SettingValue {
     Links(LinkEncoder),
     Words(Vec<String>),
     Level(u16),
+    Duration(Duration),
 }
 
 impl SettingValue {
@@ -220,6 +230,7 @@ impl SettingValue {
             SettingValue::Links(LinkEncoder::Placeholder) => "none".into(),
             SettingValue::Words(words) => words.join(","),
             SettingValue::Level(level) => level.to_string(),
+            SettingValue::Duration(length) => durations::hypixel(*length),
         }
     }
 
@@ -253,6 +264,7 @@ impl SettingValue {
             SettingValue::Words(words) => format!("{} words", words.len()),
             SettingValue::Level(0) => "none".into(),
             SettingValue::Level(level) => level.to_string(),
+            SettingValue::Duration(length) => duration(*length),
         }
     }
 }
@@ -301,6 +313,8 @@ impl Default for Settings {
             min_level: 0,
             waitlist_channel: None,
             waitlist: WaitlistState::default(),
+            inactivity_notices: Vec::new(),
+            max_inactivity: Duration::ZERO,
         };
         for key in KEYS {
             settings.set(key, key.default_value());
@@ -331,6 +345,7 @@ impl Settings {
             Key::AutoAccept => SettingValue::Flag(s.auto_accept),
             Key::MinLevel => SettingValue::Level(s.min_level),
             Key::WaitlistChannel => SettingValue::Channel(s.waitlist_channel),
+            Key::MaxInactivity => SettingValue::Duration(s.max_inactivity),
         }
     }
 
@@ -355,6 +370,7 @@ impl Settings {
             (Key::AutoAccept, SettingValue::Flag(on)) => s.auto_accept = on,
             (Key::MinLevel, SettingValue::Level(level)) => s.min_level = level,
             (Key::WaitlistChannel, SettingValue::Channel(id)) => s.waitlist_channel = id,
+            (Key::MaxInactivity, SettingValue::Duration(length)) => s.max_inactivity = length,
             (key, value) => unreachable!("{value:?} is not a value of {key:?}"),
         }
     }

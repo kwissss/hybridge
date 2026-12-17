@@ -13,6 +13,7 @@ mod durations;
 mod embeds;
 mod events;
 mod in_game;
+mod inactivity;
 mod joining;
 mod last_seen;
 mod links;
@@ -67,6 +68,7 @@ pub use events::{
     Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames, ModalSubmit,
     PanelResponse, PostedEmbed, Relayed, Reply, Response, Side, SlashCommand,
 };
+pub use inactivity::InactivityNotice;
 use joining::Joining;
 use last_seen::LastSeen;
 pub use last_seen::Seen;
@@ -188,6 +190,10 @@ pub struct Settings {
     pub waitlist_channel: Option<NonZeroU64>,
     // As the store held it at start.
     pub waitlist: WaitlistState,
+    // As the store held them at start.
+    pub inactivity_notices: Vec<InactivityNotice>,
+    // The longest inactivity notice that a member can set.
+    pub max_inactivity: Duration,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -220,6 +226,7 @@ pub struct Core {
     bans: Bans,
     joining: Joining,
     waitlist: Waitlist,
+    inactivity_notices: Vec<InactivityNotice>,
 }
 
 impl Core {
@@ -236,6 +243,7 @@ impl Core {
             last_seen: LastSeen::new(std::mem::take(&mut settings.last_seen)),
             bans: Bans::new(std::mem::take(&mut settings.bans)),
             waitlist: Waitlist::new(std::mem::take(&mut settings.waitlist)),
+            inactivity_notices: std::mem::take(&mut settings.inactivity_notices),
             settings,
             connections: Connections::default(),
             bridge_account: BridgeAccount::default(),
@@ -277,6 +285,7 @@ impl Core {
         }
         actions.extend(self.expired_confirmations(now));
         actions.extend(self.expire_bans(now));
+        actions.extend(self.expire_inactivity_notices(now));
         actions.extend(self.waitlist_tick(now));
         actions.extend(self.close_idle_panels(now));
         if self.roster_due(now) {
