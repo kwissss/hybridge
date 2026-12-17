@@ -96,24 +96,24 @@ pub fn online_line(list: &OnlineList, options: &OnlineOptions, room: usize) -> S
         .map(|member| member.rsplit(' ').next().unwrap_or(member))
         .collect();
     let mut line = match &options.rank {
-        Some(rank) => format!("{rank} online:"),
-        None => format!("Online {}/{}:", list.online, list.total),
+        Some(rank) => format!("{} with the rank {rank} online", names.len()),
+        None => format!("{} of {} online", list.online, list.total),
     };
     for (shown, name) in names.iter().enumerate() {
-        let separator = if shown == 0 { " " } else { ", " };
         let rest = names.len() - shown - 1;
-        let more = if rest == 0 {
-            0
+        let end = if rest == 0 {
+            ".".len()
         } else {
-            format!(" and {rest} more").len()
+            format!(" and {rest} more.").len()
         };
-        if line.len() + separator.len() + name.len() + more > room {
+        if line.len() + ", ".len() + name.len() + end > room {
             line.push_str(&format!(" and {} more", names.len() - shown));
-            return line;
+            break;
         }
-        line.push_str(separator);
+        line.push_str(", ");
         line.push_str(name);
     }
+    line.push('.');
     line
 }
 

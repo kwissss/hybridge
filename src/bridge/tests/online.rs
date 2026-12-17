@@ -199,7 +199,8 @@ fn one_rank_too_long_for_an_embed_goes_over_several() {
 #[test]
 fn the_game_gets_the_same_online_facts_as_discord() {
     let cases = [
-        ("Officer", "", "Officer online: Steve"),
+        ("Officer", "", "1 with the rank Officer online, Steve."),
+        ("", "", "2 of 2 online, KRISTIAAAAAAAAAN, Steve."),
         ("Officer", "true", "1 with the rank Officer online."),
         ("", "true", "2 of 2 online."),
         ("Member", "", "Nobody with the rank Member is online."),
@@ -215,6 +216,26 @@ fn the_game_gets_the_same_online_facts_as_discord() {
         let sent = sends_over_time(&mut core, actions, now + Duration::from_secs(1));
         assert!(sent.contains(&gc(expected)), "{rank} {count}: {sent:?}");
     }
+}
+
+#[test]
+fn names_that_do_not_fit_the_game_line_become_a_count() {
+    let names: Vec<String> = (0..40).map(|n| format!("Player_{n:02}")).collect();
+    let (mut core, now) = ready_core();
+    let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);
+    actions.extend(feed_lines(
+        &mut core,
+        &big_list(&names, "Member"),
+        now + Duration::from_secs(1),
+    ));
+    let sent = sends_over_time(&mut core, actions, now + Duration::from_secs(1));
+    // 252 bytes of room after "gc ": 15 for the count, 11 for each name with its comma,
+    // and 13 for " and 20 more.".
+    let shown = names[..20].join(", ");
+    assert!(
+        sent.contains(&gc(&format!("40 of 40 online, {shown} and 20 more."))),
+        "{sent:?}"
+    );
 }
 
 #[test]
@@ -234,7 +255,9 @@ fn a_line_that_the_filter_guard_lengthens_still_fits() {
     let online = actions
         .iter()
         .find_map(|action| match action {
-            Action::SendInGame(text) if text.starts_with("gc Online") => Some(text.clone()),
+            Action::SendInGame(text) if text.starts_with("gc 60 of 60 online, ") => {
+                Some(text.clone())
+            }
             _ => None,
         })
         .expect("the answer goes to the game");
@@ -246,7 +269,7 @@ fn a_line_that_the_filter_guard_lengthens_still_fits() {
         .find_map(|action| match action {
             Action::PostEmbeds { embeds, .. } => embeds
                 .iter()
-                .find(|embed| embed.description.starts_with("Online"))
+                .find(|embed| embed.description.starts_with("60 of 60 online, "))
                 .map(|embed| embed.description.clone()),
             _ => None,
         })
