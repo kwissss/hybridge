@@ -311,6 +311,13 @@ fn values_and_sources() {
             |c| shown(c, Key::MuteLimit),
             ("off", env_source("HYBRIDGE__LIMITS__MUTES")),
         ),
+        (
+            "kick approval turned on by variable",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__APPROVAL__KICK", "true")],
+            &[],
+            |c| shown(c, Key::KickApproval),
+            ("true", env_source("HYBRIDGE__APPROVAL__KICK")),
+        ),
     ];
     for (name, env, files, pick, (value, source)) in cases {
         let config = run(env, files).unwrap_or_else(|e| panic!("{name}: {e:?}"));
@@ -355,7 +362,8 @@ fn rows_show_values_and_sources_without_secrets() {
     assert_eq!(row("otel.logs_exporter"), Some(("otlp", "default")));
     assert_eq!(row("inactivity.max_duration"), Some(("30d", "default")));
     assert_eq!(row("limits.kicks"), Some(("10", "default")));
-    assert_eq!(rows.len(), 34);
+    assert_eq!(row("approval.kick"), Some(("false", "default")));
+    assert_eq!(rows.len(), 37);
     assert!(!format!("{rows:?}").contains("t0ken"));
 }
 

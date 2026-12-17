@@ -1,4 +1,5 @@
 mod accounts;
+mod approvals;
 mod auto_accept;
 mod auto_link_notices;
 mod auto_links;
@@ -88,6 +89,9 @@ fn settings() -> Settings {
         mute_limit: Some(20),
         ban_limit: Some(5),
         limit_uses: Vec::new(),
+        kick_approval: false,
+        ban_approval: false,
+        demote_approval: false,
     }
 }
 

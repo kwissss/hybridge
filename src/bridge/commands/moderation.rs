@@ -2,6 +2,7 @@ use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::approvals::{Approval, ApprovalRequest};
 use super::guild::{self, GuildInput, LEAVE};
 use crate::bridge::awaiting::{NO_ANSWER, Waiter};
 use crate::bridge::commands::replies;
@@ -25,6 +26,7 @@ pub(in crate::bridge) struct ModerationRequest {
     // The daily limit that the officer who asked uses up when the action runs. None for an
     // admin and for a command without a limit.
     pub(in crate::bridge) limit: Option<DailyLimit>,
+    pub(in crate::bridge) approval: Approval,
 }
 
 impl ModerationRequest {
@@ -47,6 +49,7 @@ impl ModerationRequest {
             player: player.into(),
             line,
             limit: limited.then_some(DailyLimit::Kick),
+            approval: Approval::NotNeeded,
         }
     }
 }
@@ -56,6 +59,9 @@ pub struct Moderation {
     requests: VecDeque<ModerationRequest>,
     // Kicks that wait for the officer's confirmation, by the slash command's ID.
     pub(in crate::bridge) confirmations: HashMap<NonZeroU64, (ModerationRequest, Instant)>,
+    // Requests that wait for a second officer, by the ID of the asking interaction, with
+    // their end.
+    pub(in crate::bridge) approvals: HashMap<NonZeroU64, (ApprovalRequest, Instant)>,
 }
 
 impl Core {
@@ -119,6 +125,7 @@ impl Core {
             player,
             line,
             limit,
+            approval: self.approval(definition, level),
         };
         if definition.name == LEAVE.name && request.player.is_empty() {
             self.look_up_guild_then_leave(request, interaction.clone());
@@ -130,6 +137,13 @@ impl Core {
         if let Some(question) = guild.question {
             let question = question(&request.player, &second_argument);
             return self.ask_to_confirm(request, &question, interaction, now);
+        }
+        if request.approval == Approval::Needed {
+            let privately = |embed| Response::Embed {
+                embed,
+                ephemeral: true,
+            };
+            return self.ask_approval(ApprovalRequest::Guild(request), interaction, privately, now);
         }
         let mut actions = vec![Action::Respond {
             interaction,
@@ -240,6 +254,7 @@ impl Core {
             line: format!("g accept {player}"),
             player,
             limit: None,
+            approval: Approval::NotNeeded,
         });
         vec![Action::Respond {
             interaction,
@@ -327,13 +342,19 @@ fn finish(request: ModerationRequest, reply: String, color: u32) -> Vec<Action> 
 }
 
 pub(in crate::bridge) fn audit(request: &ModerationRequest, reply: &str, color: u32) -> Action {
-    Action::audit(audit_embed(
+    let mut embed = audit_embed(
         request.definition.title,
         request.officer,
         &request.command,
         reply,
         color,
-    ))
+    );
+    if let Approval::By(approver) = request.approval {
+        embed
+            .fields
+            .push(("Approved by".into(), format!("<@{approver}>")));
+    }
+    Action::audit(embed)
 }
 
 fn officer_label(name: &str) -> String {

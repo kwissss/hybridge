@@ -176,6 +176,10 @@ _Avoid_: Blacklist, blocklist, using "ban" for a ban from the Discord server
 The most kicks, mutes, or bans that one officer can run through the bridge in the last 24 hours, each with its own limit. An action counts when it runs, and it stops counting 24 hours later. Admins have no limit.
 _Avoid_: Quota, rate limit, cooldown
 
+**Approval request**:
+An officer's kick, ban, or demotion that waits in the officer channel until another officer or an admin approves or denies it. The officer who asked cannot answer it, and it ends unanswered after 24 hours. Admins choose on the Access page which actions need approval. An admin's action needs none.
+_Avoid_: Vote, sign-off, second approval
+
 **Auto-accept**:
 The bridge accepts a join request without an officer. The player must not be banned and must have a link, and an admin can ask for a minimum SkyBlock level. Admins turn it on on the Joining page.
 _Avoid_: Auto-join, auto-approve
