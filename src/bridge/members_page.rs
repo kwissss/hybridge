@@ -1,7 +1,10 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU64;
+use std::time::Instant;
 
 use super::embeds::{escaped, unix};
+use super::guild_api::ApiMembers;
+use super::lookups::UuidUse;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Style, button};
 use super::{Action, Core};
@@ -14,13 +17,73 @@ pub(super) struct Members {
     pages: HashMap<NonZeroU64, usize>,
     // A page opened, and the member list is on its way.
     reading: bool,
+    guild: Guild,
+    // By lowercase name.
+    uuids: HashMap<String, String>,
+    // Lowercase names whose UUIDs Mojang has yet to give.
+    naming: HashSet<String>,
+}
+
+// The guild as the Hypixel API shows it.
+#[derive(Default)]
+enum Guild {
+    // No API key.
+    #[default]
+    Off,
+    Reading,
+    Read(Result<ApiMembers, String>),
 }
 
 impl Core {
-    pub(super) fn members_opened(&mut self, panel: NonZeroU64) {
+    // Hypixel's API policy allows guild activity tracking only at a slow rate, so only an
+    // opening reads the guild, never a timer.
+    pub(super) fn members_opened(&mut self, panel: NonZeroU64, now: Instant) -> Vec<Action> {
         self.members.pages.insert(panel, 0);
         self.members.reading = true;
         self.query_roster();
+        let account = self.bridge_account.name().map(String::from);
+        let Some(account) = account.filter(|_| self.settings.lookups) else {
+            self.members.guild = Guild::Off;
+            return vec![];
+        };
+        self.members.guild = Guild::Reading;
+        let outcomes = self.lookups.guild(account, now);
+        self.lookup_outcomes(outcomes, now)
+    }
+
+    pub(super) fn members_guild_read(
+        &mut self,
+        members: Result<ApiMembers, String>,
+    ) -> Vec<Action> {
+        self.members.guild = Guild::Read(members);
+        self.members_settled()
+    }
+
+    // On success, the player is Mojang's spelling of the name.
+    pub(super) fn member_named(
+        &mut self,
+        player: &str,
+        uuid: Result<String, String>,
+    ) -> Vec<Action> {
+        let key = player.to_ascii_lowercase();
+        if !self.members.naming.remove(&key) {
+            return vec![];
+        }
+        if let Ok(uuid) = uuid {
+            self.members.uuids.insert(key, uuid);
+        }
+        self.members_settled()
+    }
+
+    // One redraw once the member list, the guild, and the UUIDs are all in.
+    fn members_settled(&mut self) -> Vec<Action> {
+        if self.members.reading
+            || !self.members.naming.is_empty()
+            || matches!(self.members.guild, Guild::Reading)
+        {
+            return vec![];
+        }
+        self.redraw_panels(|area| area == Area::Members)
     }
 
     pub(super) fn members_closed(&mut self, panel: NonZeroU64) {
@@ -35,9 +98,24 @@ impl Core {
     }
 
     // The member list came, or Hypixel did not show it.
-    pub(super) fn members_listed(&mut self) -> Vec<Action> {
+    pub(super) fn members_listed(&mut self, now: Instant) -> Vec<Action> {
+        let mut actions = Vec::new();
+        if self.members.reading && !matches!(self.members.guild, Guild::Off) {
+            let names: Vec<String> = self
+                .roster_members()
+                .map(|(name, _)| name.clone())
+                .collect();
+            self.members
+                .naming
+                .extend(names.iter().map(|name| name.to_ascii_lowercase()));
+            for name in names {
+                let outcomes = self.lookups.find_uuid(name, UuidUse::MembersPage, now);
+                actions.extend(self.lookup_outcomes(outcomes, now));
+            }
+        }
         self.members.reading = false;
-        self.redraw_panels(|area| area == Area::Members)
+        actions.extend(self.redraw_panels(|area| area == Area::Members));
+        actions
     }
 
     pub(super) fn members_page(&self, panel: NonZeroU64) -> Vec<Block> {
@@ -87,6 +165,14 @@ impl Core {
             }
             lines.push(self.member_row(name));
         }
+        match &self.members.guild {
+            Guild::Reading => lines.push("-# Reading guild experience from the Hypixel API…".into()),
+            Guild::Read(Err(_)) => lines.push(
+                "-# The Hypixel API did not answer, so guild experience and join dates are missing."
+                    .into(),
+            ),
+            _ => {}
+        }
         if pages > 1 {
             lines.push(format!("-# Page {} of {pages}", page + 1));
         }
@@ -117,8 +203,34 @@ impl Core {
         if let Some(link) = self.links.of_player(name) {
             row.push_str(&format!(" · <@{}>", link.discord));
         }
+        if let Guild::Read(Ok(members)) = &self.members.guild
+            && let Some(member) = self
+                .members
+                .uuids
+                .get(&name.to_ascii_lowercase())
+                .and_then(|uuid| members.get(uuid))
+        {
+            row.push_str(&format!(
+                " · {} guild experience in 7 days · joined <t:{}:D>",
+                grouped(member.experience),
+                unix(member.joined)
+            ));
+        }
         row
     }
+}
+
+// 12345 reads as 12,345.
+fn grouped(number: u64) -> String {
+    let digits = number.to_string();
+    let mut out = String::new();
+    for (at, digit) in digits.chars().enumerate() {
+        if at > 0 && (digits.len() - at) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
 }
 
 fn page_button(panel: NonZeroU64, page: usize, label: &str) -> super::PanelButton {

@@ -92,6 +92,10 @@ _Avoid_: Welcome message, guild description
 The last time that a guild member was in the game, as the bridge saw it: in guild chat or officer chat, in a login or logout, or with an online dot in the member list. Officers see it on the Members page. The bridge keeps it by the member's UUID, so a new name keeps it.
 _Avoid_: Last online, last active, activity
 
+**Guild experience**:
+The experience that a guild member earns for the guild by playing on Hypixel. The Hypixel API keeps each member's guild experience for the last 7 days, and officers see it on the Members page.
+_Avoid_: GEXP, GXP
+
 **Change history**:
 The record of each setting change made on Discord: who changed which setting, from what, to what, and when.
 _Avoid_: Settings log

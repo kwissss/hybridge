@@ -10,6 +10,7 @@ mod commands;
 mod connection;
 mod embeds;
 mod events;
+mod guild_api;
 mod in_game;
 mod joining;
 mod last_seen;

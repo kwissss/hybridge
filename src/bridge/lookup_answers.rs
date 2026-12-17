@@ -70,6 +70,7 @@ impl Core {
             (UuidUse::Seen(at), Ok(uuid)) => self.seen_found(player, uuid, at),
             (UuidUse::Left, Ok(uuid)) => self.left_found(uuid),
             (UuidUse::Listed, uuid) => self.listed_found(player, uuid),
+            (UuidUse::MembersPage, uuid) => self.member_named(&player, uuid),
             // Mojang cannot always name a player, and last seen times do without that player.
             (UuidUse::Seen(_) | UuidUse::Left, Err(_)) => vec![],
             (UuidUse::Ban(request), uuid) => self.ban_found(request, &player, uuid, now),
@@ -100,6 +101,7 @@ impl Core {
                     uuid,
                 } => actions.extend(self.uuid_found(purpose, player, uuid, now)),
                 Outcome::Alert(text) => actions.push(Action::alert(alert(text, RED))),
+                Outcome::Guild(members) => actions.extend(self.members_guild_read(members)),
                 Outcome::Linked(waiter) => actions.extend(self.linked_by_profile(waiter)),
                 Outcome::Named(waiter, named) => {
                     actions.extend(self.auto_link_named(waiter.player, named, now));

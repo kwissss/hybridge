@@ -120,7 +120,7 @@ impl Core {
             if level < area.level() {
                 return private(input.interaction, refusal(area.level()));
             }
-            self.area_opened(id, area);
+            let opened = self.area_opened(id, area, now);
             // A key that failed to answer before gets another check when someone looks.
             let mut checks = Vec::new();
             if self.settings.lookups && self.lookups.key == KeyState::Unknown {
@@ -143,6 +143,7 @@ impl Core {
                 response: PanelResponse::Open(panel),
             }];
             actions.extend(checks);
+            actions.extend(opened);
             return actions;
         }
         let Some((id, control)) = Control::parse(&input.control) else {
@@ -162,7 +163,7 @@ impl Core {
         match &control {
             Control::Area(area) => {
                 open.area = *area;
-                self.area_opened(id, *area);
+                actions.extend(self.area_opened(id, *area, now));
             }
             Control::Page(area, action) => {
                 match self.page_control(id, *area, action, &input, now) {
@@ -230,13 +231,14 @@ impl Core {
     }
 
     // A page that shows the game's state reads it each time it opens.
-    fn area_opened(&mut self, panel: NonZeroU64, area: Area) {
+    fn area_opened(&mut self, panel: NonZeroU64, area: Area, now: Instant) -> Vec<Action> {
         match area {
             Area::Roles => self.want_roster(),
             Area::Motd => self.motd_opened(panel),
-            Area::Members => self.members_opened(panel),
+            Area::Members => return self.members_opened(panel, now),
             _ => {}
         }
+        vec![]
     }
 
     fn page_control(
