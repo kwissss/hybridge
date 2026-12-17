@@ -1,11 +1,10 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::answer_style::thousands;
 use super::embeds::{escaped, unix};
-use super::guild_api::ApiMembers;
-use super::lookups::UuidUse;
+use super::guild_api::ApiGuild;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Style, button};
 use super::{Action, Core};
@@ -19,10 +18,6 @@ pub(super) struct Members {
     // A page opened, and the member list is on its way.
     reading: bool,
     guild: Guild,
-    // By lowercase name.
-    uuids: HashMap<String, String>,
-    // Lowercase names whose UUIDs Mojang has yet to give.
-    naming: HashSet<String>,
 }
 
 // The guild as the Hypixel API shows it.
@@ -32,7 +27,7 @@ enum Guild {
     #[default]
     Off,
     Reading,
-    Read(Result<ApiMembers, String>),
+    Read(Result<ApiGuild, String>),
 }
 
 impl Core {
@@ -52,36 +47,9 @@ impl Core {
         self.lookup_outcomes(outcomes, now)
     }
 
-    pub(super) fn members_guild_read(
-        &mut self,
-        members: Result<ApiMembers, String>,
-    ) -> Vec<Action> {
-        self.members.guild = Guild::Read(members);
-        self.members_settled()
-    }
-
-    // On success, the player is Mojang's spelling of the name.
-    pub(super) fn member_named(
-        &mut self,
-        player: &str,
-        uuid: Result<String, String>,
-    ) -> Vec<Action> {
-        let key = player.to_ascii_lowercase();
-        if !self.members.naming.remove(&key) {
-            return vec![];
-        }
-        if let Ok(uuid) = uuid {
-            self.members.uuids.insert(key, uuid);
-        }
-        self.members_settled()
-    }
-
-    // One redraw once the member list, the guild, and the UUIDs are all in.
-    fn members_settled(&mut self) -> Vec<Action> {
-        if self.members.reading
-            || !self.members.naming.is_empty()
-            || matches!(self.members.guild, Guild::Reading)
-        {
+    pub(super) fn members_guild_read(&mut self, guild: Result<ApiGuild, String>) -> Vec<Action> {
+        self.members.guild = Guild::Read(guild);
+        if self.members.reading {
             return vec![];
         }
         self.redraw_panels(|area| area == Area::Members)
@@ -99,24 +67,9 @@ impl Core {
     }
 
     // The member list came, or Hypixel did not show it.
-    pub(super) fn members_listed(&mut self, now: Instant) -> Vec<Action> {
-        let mut actions = Vec::new();
-        if self.members.reading && !matches!(self.members.guild, Guild::Off) {
-            let names: Vec<String> = self
-                .roster_members()
-                .map(|(name, _)| name.clone())
-                .collect();
-            self.members
-                .naming
-                .extend(names.iter().map(|name| name.to_ascii_lowercase()));
-            for name in names {
-                let outcomes = self.lookups.find_uuid(name, UuidUse::MembersPage, now);
-                actions.extend(self.lookup_outcomes(outcomes, now));
-            }
-        }
+    pub(super) fn members_listed(&mut self) -> Vec<Action> {
         self.members.reading = false;
-        actions.extend(self.redraw_panels(|area| area == Area::Members));
-        actions
+        self.redraw_panels(|area| area == Area::Members)
     }
 
     pub(super) fn members_page(&self, panel: NonZeroU64) -> Vec<Block> {
@@ -204,12 +157,15 @@ impl Core {
         if let Some(link) = self.links.of_player(name) {
             row.push_str(&format!(" · <@{}>", link.discord));
         }
-        if let Guild::Read(Ok(members)) = &self.members.guild
-            && let Some(member) = self
-                .members
-                .uuids
-                .get(&name.to_ascii_lowercase())
-                .and_then(|uuid| members.get(uuid))
+        // A member without a last seen row has no known UUID, and a lookup for each such
+        // member of a large guild would burst Mojang requests.
+        if let Guild::Read(Ok(guild)) = &self.members.guild
+            && let Some(member) = if self.bridge_account.is(name) {
+                Some(guild.account.as_str())
+            } else {
+                self.last_seen.uuid_of(name)
+            }
+            .and_then(|uuid| guild.members.get(uuid))
         {
             row.push_str(&format!(
                 " · {} guild experience in 7 days · joined <t:{}:D>",

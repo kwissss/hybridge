@@ -59,6 +59,13 @@ impl LastSeen {
             .find(|row| row.name.eq_ignore_ascii_case(player))
             .map(|row| row.at)
     }
+
+    pub fn uuid_of(&self, player: &str) -> Option<&str> {
+        self.rows
+            .values()
+            .find(|row| row.name.eq_ignore_ascii_case(player))
+            .map(|row| row.uuid.as_str())
+    }
 }
 
 impl Core {

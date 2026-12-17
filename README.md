@@ -76,7 +76,7 @@ Hypixel can mute an account for spam, advertising, or numbers that look like an 
 
 The key is optional. SkyBlock lookups, auto-links, and the guild experience and join dates on the Members page need it. Without it, the Members page shows only the data from the game. Register a Personal application in the [Hypixel Developer Dashboard](https://developer.hypixel.net/) and set its key in `HYBRIDGE__HYPIXEL__API_KEY`.
 
-The Members page reads the guild from the Hypixel API. The [API Policy](https://developer.hypixel.net/policies) allows this kind of guild activity tracking only with a personal application, which Hypixel grants only to the owner of a guild. So the guild owner registers the key for guild data. The policy also asks for no more than one request for the same player an hour. Hybridge reads the guild only when an officer opens the Members page, never on a timer, and keeps the answer for an hour.
+The Members page reads the guild from the Hypixel API. The [API Policy](https://developer.hypixel.net/policies) allows this kind of guild activity tracking only with a personal application, which Hypixel grants only to the owner of a guild. So the guild owner registers the key for guild data. The policy also asks for no more than one request for the same player an hour. Hybridge reads the guild only when an officer opens the Members page, never on a timer, and keeps the answer for an hour. A member shows guild experience and a join date once the bridge has seen them in the game.
 
 ## Run with Docker Compose
 

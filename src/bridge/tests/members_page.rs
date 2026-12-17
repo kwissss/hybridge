@@ -301,9 +301,26 @@ fn fetches(actions: &[Action]) -> Vec<&Fetch> {
         .collect()
 }
 
+// The bridge account, Steve, and Bob, who are both offline. Only Steve has a last seen row.
+fn steve_and_bob_offline() -> Vec<Event> {
+    list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        line("                             -- Member --"),
+        listed("[VIP] Steve ●  Bob ●  ", &[false, false]),
+    ])
+}
+
 // The page is open, the guild answer is on its way, and the member list came.
 fn opened_with_key() -> (Core, Instant) {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(Settings {
+        last_seen: vec![Seen {
+            uuid: STEVE.into(),
+            name: "Steve".into(),
+            at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
+        }],
+        ..settings()
+    });
     let opened = officer_opens(&mut core, now);
     assert_eq!(
         fetches(&opened),
@@ -321,9 +338,9 @@ fn opened_with_key() -> (Core, Instant) {
     assert_eq!(fetches(&answer), [&Fetch::Guild(BRIDGE_ACCOUNT.into())]);
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
-    let listed = feed(&mut core, steve_offline(), later);
-    assert_eq!(fetches(&listed), [&Fetch::Uuid("steve".into())]);
-    core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), later);
+    let listed = feed(&mut core, steve_and_bob_offline(), later);
+    // The last seen rows give the UUIDs, so a large guild sends no Mojang request per member.
+    assert_eq!(fetches(&listed), Vec::<&Fetch>::new());
     (core, later)
 }
 
@@ -336,11 +353,12 @@ fn with_a_key_the_page_shows_guild_experience_and_the_join_date() {
     );
     assert_eq!(
         edited(&answer),
-        "## 👥 Members\n2 members · 1 online now\n\
+        "## 👥 Members\n3 members · 1 online now\n\
          **Guild Master**\n\
          🟢 **KRISTIAAAAAAAAAN** · online now · 0 guild experience in 7 days · joined <t:1690000000:D>\n\
          **Member**\n\
-         ⚫ **Steve** · not seen yet · 12,345 guild experience in 7 days · joined <t:1700000000:D>"
+         ⚫ **Bob** · not seen yet\n\
+         ⚫ **Steve** · seen <t:1690000000:R> · 12,345 guild experience in 7 days · joined <t:1700000000:D>"
     );
 }
 
@@ -359,7 +377,7 @@ fn a_second_opening_within_an_hour_uses_the_cached_guild() {
     assert_eq!(fetches(&listed), Vec::<&Fetch>::new());
     let shown = edited(&listed);
     assert!(
-        shown.contains("⚫ **Steve** · not seen yet · 12,345 guild experience in 7 days"),
+        shown.contains("⚫ **Steve** · seen <t:1690000000:R> · 12,345 guild experience in 7 days"),
         "{shown}"
     );
 }
@@ -402,11 +420,12 @@ fn a_failed_guild_answer_shows_the_game_data_with_a_note() {
     );
     assert_eq!(
         edited(&answer),
-        "## 👥 Members\n2 members · 1 online now\n\
+        "## 👥 Members\n3 members · 1 online now\n\
          **Guild Master**\n\
          🟢 **KRISTIAAAAAAAAAN** · online now\n\
          **Member**\n\
-         ⚫ **Steve** · not seen yet\n\
+         ⚫ **Bob** · not seen yet\n\
+         ⚫ **Steve** · seen <t:1690000000:R>\n\
          -# The Hypixel API did not answer, so guild experience and join dates are missing."
     );
 }

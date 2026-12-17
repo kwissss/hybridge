@@ -14,6 +14,13 @@ pub struct ApiMember {
 // By UUID without dashes, in lowercase.
 pub type ApiMembers = HashMap<String, ApiMember>;
 
+// The guild of the bridge account, whose UUID no last seen row keeps.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ApiGuild {
+    pub account: String,
+    pub members: ApiMembers,
+}
+
 // None for an answer without a guild, such as for a player outside every guild.
 pub fn members_of(body: &str) -> Option<ApiMembers> {
     let json: Value = serde_json::from_str(body).ok()?;

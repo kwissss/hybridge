@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::bans::BanRequest;
 use super::commands;
 use super::commands::level::SkyBlockLevel;
-use super::guild_api::{ApiMembers, members_of};
+use super::guild_api::{ApiGuild, members_of};
 use super::{Interaction, Requester};
 
 // Mojang lets another player take a changed name only after 37 days, so a cached
@@ -119,8 +119,6 @@ pub enum UuidUse {
     Left,
     // A member in a full member list, who may have a last seen row under an old name.
     Listed,
-    // A member on the Members page, whose guild data the Hypixel API keeps by UUID.
-    MembersPage,
     Ban(BanRequest),
     Unban {
         officer: NonZeroU64,
@@ -152,7 +150,7 @@ pub enum Outcome {
     // The Discord name on the player's Hypixel profile, for an auto-link.
     Named(Waiter, Option<String>),
     Alert(String),
-    Guild(Result<ApiMembers, String>),
+    Guild(Result<ApiGuild, String>),
     // The player's UUID without dashes. Once found, the name is as Mojang writes it.
     Uuid {
         purpose: UuidUse,
@@ -420,8 +418,13 @@ impl Lookups {
             },
             // Nobody waits for a key check, so it has no body to use.
             Fetch::KeyCheck => vec![],
-            Fetch::Guild(_) => vec![Outcome::Guild(
-                members_of(body).ok_or_else(|| unavailable(fetch)),
+            Fetch::Guild(account) => vec![Outcome::Guild(
+                members_of(body)
+                    .map(|members| ApiGuild {
+                        account: account.clone(),
+                        members,
+                    })
+                    .ok_or_else(|| unavailable(fetch)),
             )],
             Fetch::Player(_) => {
                 let json: Value = serde_json::from_str(body).unwrap_or_default();
