@@ -8,6 +8,7 @@ mod chat_line;
 mod closed;
 mod commands;
 mod connection;
+mod durations;
 mod embeds;
 mod events;
 mod in_game;
