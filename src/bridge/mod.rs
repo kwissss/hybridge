@@ -482,32 +482,6 @@ impl Core {
         }
     }
 
-    fn add_to_batch(
-        &mut self,
-        channel: NonZeroU64,
-        embed: Embed,
-        chat: Option<Chat>,
-        now: Instant,
-    ) -> Vec<Action> {
-        let index = match self
-            .batches
-            .iter()
-            .position(|batch| batch.channel == channel)
-        {
-            Some(index) => index,
-            None => {
-                self.batches.push(Batch::new(channel, now));
-                self.batches.len() - 1
-            }
-        };
-        let Err(embed) = self.batches[index].add(embed, chat) else {
-            return vec![];
-        };
-        let mut fresh = Batch::new(channel, now);
-        let _ = fresh.add(embed, chat);
-        vec![std::mem::replace(&mut self.batches[index], fresh).post()]
-    }
-
     fn chat_of(&self, channel: NonZeroU64) -> Option<Chat> {
         [Chat::Guild, Chat::Officer]
             .into_iter()
@@ -519,26 +493,6 @@ impl Core {
             Chat::Guild => self.settings.guild_channel,
             Chat::Officer => self.settings.officer_channel,
         }
-    }
-
-    fn post_now(&mut self, channel: NonZeroU64, embed: Embed) -> Vec<Action> {
-        let post = Action::PostEmbeds {
-            channel,
-            embeds: vec![embed],
-            relayed: Vec::new(),
-        };
-        self.post_after_batches(channel, post)
-    }
-
-    // Lines that wait for their post go out first, so the new post keeps its place.
-    fn post_after_batches(&mut self, channel: NonZeroU64, post: Action) -> Vec<Action> {
-        let mut actions: Vec<Action> = self
-            .batches
-            .extract_if(.., |batch| batch.channel == channel)
-            .map(Batch::post)
-            .collect();
-        actions.push(post);
-        actions
     }
 }
 
