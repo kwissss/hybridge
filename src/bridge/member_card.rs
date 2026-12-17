@@ -5,6 +5,7 @@ use super::commands::Invocation;
 use super::commands::run::level_refusal;
 use super::commands::{Definition, bans, guild};
 use super::embeds::{RED, escaped, unix};
+use super::last_seen::Presence;
 use super::panel_view::BLURPLE;
 use super::{
     Action, Button, ButtonPress, Card, Core, FormField, Interaction, ModalSubmit, PanelResponse,
@@ -84,13 +85,10 @@ impl Core {
             .find(|(name, _)| name.eq_ignore_ascii_case(player))
             .and_then(|(_, rank)| rank.as_deref())
             .unwrap_or("not known yet");
-        let seen = if self.last_seen.online(player) {
-            "🟢 Online now".to_string()
-        } else {
-            match self.last_seen.of_player(player) {
-                Some(at) => format!("⚫ Seen <t:{}:R>", unix(at)),
-                None => "⚫ Not seen yet".into(),
-            }
+        let seen = match self.last_seen.presence(player) {
+            Presence::Online => "🟢 Online now".to_string(),
+            Presence::Seen(at) => format!("⚫ Seen <t:{}:R>", unix(at)),
+            Presence::NotSeen => "⚫ Not seen yet".into(),
         };
         let link = match self.links.of_player(player) {
             Some(link) => format!("Linked to <@{}>", link.discord),

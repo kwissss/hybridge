@@ -15,6 +15,13 @@ pub struct Seen {
     pub at: SystemTime,
 }
 
+// A guild member in the game now, or the last time that the bridge saw them.
+pub(super) enum Presence {
+    Online,
+    Seen(SystemTime),
+    NotSeen,
+}
+
 #[derive(Default)]
 pub(super) struct LastSeen {
     // By UUID.
@@ -50,6 +57,14 @@ impl LastSeen {
 
     pub fn online(&self, player: &str) -> bool {
         self.online.contains(&player.to_ascii_lowercase())
+    }
+
+    pub fn presence(&self, player: &str) -> Presence {
+        if self.online(player) {
+            return Presence::Online;
+        }
+        self.of_player(player)
+            .map_or(Presence::NotSeen, Presence::Seen)
     }
 
     pub fn names(&self) -> impl Iterator<Item = &str> {

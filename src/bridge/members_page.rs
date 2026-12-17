@@ -5,7 +5,8 @@ use std::time::Instant;
 use super::answer_style::thousands;
 use super::commands::valid_player_name;
 use super::embeds::{escaped, unix};
-use super::guild_api::ApiGuild;
+use super::guild_api::{ApiGuild, ApiMember};
+use super::last_seen::Presence;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, Select, Style, button};
@@ -62,6 +63,20 @@ impl Core {
     pub(super) fn api_guild(&self) -> Option<Result<&ApiGuild, &str>> {
         let guild = self.members.guild.as_ref()?;
         Some(guild.as_ref().map_err(String::as_str))
+    }
+
+    // A member without a last seen row has no known UUID, and a lookup for each such member
+    // of a large guild would burst Mojang requests.
+    pub(super) fn api_member(&self, name: &str) -> Option<&ApiMember> {
+        let Some(Ok(guild)) = self.api_guild() else {
+            return None;
+        };
+        let uuid = if self.bridge_account.is(name) {
+            Some(guild.account.as_str())
+        } else {
+            self.last_seen.uuid_of(name)
+        };
+        guild.members.get(uuid?)
     }
 
     pub(super) fn members_closed(&mut self, panel: NonZeroU64) {
@@ -187,13 +202,10 @@ impl Core {
 
     fn member_row(&self, name: &str) -> String {
         let shown = escaped(name);
-        let mut row = if self.last_seen.online(name) {
-            format!("🟢 **{shown}** · online now")
-        } else {
-            match self.last_seen.of_player(name) {
-                Some(at) => format!("⚫ **{shown}** · seen <t:{}:R>", unix(at)),
-                None => format!("⚫ **{shown}** · not seen yet"),
-            }
+        let mut row = match self.last_seen.presence(name) {
+            Presence::Online => format!("🟢 **{shown}** · online now"),
+            Presence::Seen(at) => format!("⚫ **{shown}** · seen <t:{}:R>", unix(at)),
+            Presence::NotSeen => format!("⚫ **{shown}** · not seen yet"),
         };
         if let Some(link) = self.links.of_player(name) {
             row.push_str(&format!(" · <@{}>", link.discord));
@@ -201,16 +213,7 @@ impl Core {
                 row.push_str(&format!(" · away until <t:{}:f>", unix(notice.until)));
             }
         }
-        // A member without a last seen row has no known UUID, and a lookup for each such
-        // member of a large guild would burst Mojang requests.
-        if let Some(Ok(guild)) = self.api_guild()
-            && let Some(member) = if self.bridge_account.is(name) {
-                Some(guild.account.as_str())
-            } else {
-                self.last_seen.uuid_of(name)
-            }
-            .and_then(|uuid| guild.members.get(uuid))
-        {
+        if let Some(member) = self.api_member(name) {
             row.push_str(&format!(
                 " · {} guild experience in 7 days · joined <t:{}:D>",
                 thousands(member.experience),

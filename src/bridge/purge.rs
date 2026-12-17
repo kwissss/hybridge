@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use super::answer_style::thousands;
 use super::commands::moderation::ModerationRequest;
 use super::embeds::{escaped, unix};
+use super::last_seen::Presence;
 use super::panel_pages::Area;
 use super::{Action, Core};
 
@@ -109,20 +110,20 @@ impl Core {
             if protected || away || self.bridge_account.is(name) {
                 continue;
             }
-            let Some(uuid) = self.last_seen.uuid_of(name) else {
+            if self.last_seen.uuid_of(name).is_none() {
                 unseen += 1;
                 continue;
-            };
-            let api = guild.and_then(|guild| guild.members.get(uuid));
+            }
+            let api = guild.and(self.api_member(name));
             if let Some(count) = new_member_days
                 && api.is_none_or(|member| since(member.joined) < days(count))
             {
                 continue;
             }
-            let seen = self
-                .last_seen
-                .of_player(name)
-                .filter(|_| !self.last_seen.online(name));
+            let seen = match self.last_seen.presence(name) {
+                Presence::Seen(at) => Some(at),
+                _ => None,
+            };
             let gone = stay
                 .last_seen_days
                 .zip(seen)
