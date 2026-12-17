@@ -34,16 +34,6 @@ pub enum Fetch {
     Guild(String),
 }
 
-impl Fetch {
-    // Hypixel's rate limit counts these fetches, and Mojang's does not.
-    fn hypixel(&self) -> bool {
-        matches!(
-            self,
-            Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck | Fetch::Guild(_)
-        )
-    }
-}
-
 #[derive(Debug, PartialEq)]
 pub struct Fetched {
     pub fetch: Fetch,
@@ -225,17 +215,15 @@ impl Lookups {
         let Fetched { fetch, result } = fetched;
         let waiters = self.waiting.remove(&fetch).unwrap_or_default();
         let mut outcomes = Vec::new();
-        if fetch.hypixel() {
-            self.in_flight = self.in_flight.saturating_sub(1);
-            if let Ok(ApiResponse {
-                rate_limit: Some(limit),
-                ..
-            }) = &result
-            {
-                self.remaining = Some(limit.remaining);
-                if limit.remaining == 0 {
-                    self.paused_until = Some(now + limit.reset);
-                }
+        self.in_flight = self.in_flight.saturating_sub(1);
+        if let Ok(ApiResponse {
+            rate_limit: Some(limit),
+            ..
+        }) = &result
+        {
+            self.remaining = Some(limit.remaining);
+            if limit.remaining == 0 {
+                self.paused_until = Some(now + limit.reset);
             }
         }
         outcomes.extend(self.answer(fetch, result, waiters, now));
@@ -254,11 +242,9 @@ impl Lookups {
             Ok(response) => response,
             Err(_) => return fail(waiters, unavailable(&fetch)),
         };
-        match (&fetch, response.status) {
-            (_, 200) => {
-                if fetch.hypixel() {
-                    self.key = KeyState::Working;
-                }
+        match response.status {
+            200 => {
+                self.key = KeyState::Working;
                 self.cache.retain(|_, (expires, _)| now < *expires);
                 // A body that cannot answer a lookup is not cached, so the next lookup asks again.
                 let (ttl, usable) = match &fetch {
@@ -282,7 +268,7 @@ impl Lookups {
                     .flat_map(|waiter| self.use_body(&fetch, &response.body, waiter))
                     .collect()
             }
-            (_, 429) if fetch.hypixel() => {
+            429 => {
                 if self.paused_until.is_none_or(|until| until <= now) {
                     self.paused_until = Some(now + THROTTLE_PAUSE);
                 }
@@ -291,7 +277,7 @@ impl Lookups {
                 vec![]
             }
             // One alert for each time the key stops working, not one for each lookup.
-            (_, 403) if fetch.hypixel() => {
+            403 => {
                 let mut outcomes = Vec::new();
                 if self.key != KeyState::Rejected {
                     outcomes.push(Outcome::Alert(format!(
