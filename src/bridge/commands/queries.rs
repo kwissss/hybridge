@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use super::online::ONLINE;
-use super::{Definition, Level, PLAYER, Run};
+use super::{Definition, GUILD_MEMBER, Level, Run};
 use crate::bridge::awaiting::{NO_ANSWER, Waiter};
 use crate::bridge::chat_line::{self, ChatLine};
 use crate::bridge::commands::moderation::{ModerationRequest, audit};
@@ -53,7 +53,7 @@ pub const TOP: Definition = query(
 );
 
 pub const MEMBER: Definition = Definition {
-    arguments: &[PLAYER],
+    arguments: &[GUILD_MEMBER],
     ..query(
         "member",
         "Guild Member",

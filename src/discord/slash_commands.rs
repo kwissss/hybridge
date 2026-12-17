@@ -109,12 +109,15 @@ fn arguments_of(definition: &Definition) -> Vec<CommandOption> {
         .iter()
         .map(|argument: &Argument| {
             let kind = match argument.kind {
-                Kind::Text => CommandOptionType::String,
+                Kind::Text | Kind::GuildMember => CommandOptionType::String,
                 Kind::Flag => CommandOptionType::Boolean,
                 Kind::Member => CommandOptionType::User,
             };
+            let text = matches!(argument.kind, Kind::Text | Kind::GuildMember);
             CommandOption {
-                max_length: (argument.kind == Kind::Text).then_some(argument.max_length),
+                // Suggestions leave the option open, so it still takes a name outside the guild.
+                autocomplete: Some(argument.kind == Kind::GuildMember),
+                max_length: text.then_some(argument.max_length),
                 required: Some(argument.required),
                 ..option(argument.name, argument.description, kind)
             }
@@ -164,4 +167,12 @@ pub fn arguments(name: &str, options: &[CommandDataOption]) -> Vec<String> {
                 .unwrap_or_default()
         })
         .collect()
+}
+
+// The option that the member types into, and what they typed so far.
+pub fn focused(options: &[CommandDataOption]) -> Option<(String, String)> {
+    options.iter().find_map(|option| match &option.value {
+        CommandOptionValue::Focused(typed, _) => Some((option.name.clone(), typed.clone())),
+        _ => None,
+    })
 }

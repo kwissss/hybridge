@@ -46,6 +46,8 @@ The waitlist lets linked players queue for a full guild. An admin picks a channe
 
 Hybridge reads `g info` to find a free slot: after a leave or a kick, a sign-up, the end of an offer, each login, when the waitlist opens, and every hour while players wait. The first player in the queue then gets an offer: `g invite` and a DM with the buttons Send the invite again, Later, and No thanks. The offer holds the slot for 24 hours, because an offline invite lasts only 5 minutes after the player comes online. Hybridge accepts a join request from the offer holder at once, also with auto-accept off. Later moves the player to the end of the queue. If the invite or the DM fails, the log channel gets an alert.
 
+The welcome message greets each player who joins the guild with a line in guild chat. It is off by default. An admin turns it on and writes it on the Joining page, with `{player}` for the player's name. With a 16-character name and after the filtered words, the line must fit in 255 bytes. A banned player who joins gets no welcome.
+
 ## Before you start
 
 ### Bridge account
@@ -141,6 +143,8 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `joining.auto_accept` | `HYBRIDGE__JOINING__AUTO_ACCEPT` | `false` |
 | `joining.min_level` | `HYBRIDGE__JOINING__MIN_LEVEL` | `0`, so auto-accept checks no SkyBlock level |
 | `joining.waitlist_channel` | `HYBRIDGE__JOINING__WAITLIST_CHANNEL` | none, so the waitlist is closed |
+| `joining.welcome` | `HYBRIDGE__JOINING__WELCOME` | `false` |
+| `joining.welcome_template` | `HYBRIDGE__JOINING__WELCOME_TEMPLATE` | `Welcome to the guild, {player}!` |
 | `hypixel.api_key` | `HYBRIDGE__HYPIXEL__API_KEY` | none |
 | `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!` |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |

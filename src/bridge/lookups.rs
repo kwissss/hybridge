@@ -505,7 +505,7 @@ fn cause(body: &str) -> String {
         .unwrap_or_else(|| "no reason".into())
 }
 
-fn player_of(body: &str) -> Option<(String, String)> {
+pub fn player_of(body: &str) -> Option<(String, String)> {
     let json: Value = serde_json::from_str(body).ok()?;
     let uuid = json["id"].as_str()?;
     let name = json["name"].as_str()?;

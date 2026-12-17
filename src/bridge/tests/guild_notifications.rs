@@ -12,10 +12,6 @@ fn guild_notifications_becomes_compact_embeds() {
             notification("Steve left.", "Steve", RED),
         ),
         (
-            "[VIP] Steve joined the guild!",
-            notification("[VIP] Steve joined the guild!", "Steve", GREEN),
-        ),
-        (
             "[MVP+] Alex left the guild!",
             notification("[MVP+] Alex left the guild!", "Alex", RED),
         ),
@@ -150,5 +146,29 @@ fn guild_news(text: &str) -> Embed {
     Embed {
         icon_url: None,
         ..notification(text, "", GREEN)
+    }
+}
+
+#[test]
+fn a_player_who_joins_the_guild_gets_a_card_with_their_head() {
+    let cases = [
+        (
+            "[VIP] Steve joined the guild!",
+            "### 👋 [VIP] Steve joined the guild!",
+            "Steve",
+        ),
+        (
+            "Alex_2 joined the guild!",
+            "### 👋 Alex\\_2 joined the guild!",
+            "Alex_2",
+        ),
+    ];
+    for (text, section, player) in cases {
+        let mut core = Core::new(settings());
+        assert_eq!(
+            without_last_seen(core.handle(line(text), Instant::now())),
+            [join_card(section, player)],
+            "{text}"
+        );
     }
 }
