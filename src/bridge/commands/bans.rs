@@ -51,6 +51,7 @@ fn ban(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
         &invocation.arguments,
         officer,
         invocation.display_name,
+        invocation.level < Level::Admin,
         interaction.clone(),
         now,
     );

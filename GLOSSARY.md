@@ -156,6 +156,10 @@ _Avoid_: Application, guild application
 The bridge's record that keeps a player out of the guild, with a reason, the officer who set it, and an optional end. It follows the player's UUID, so a new name does not escape it. Officers set and lift bans with /ban and /unban, or on the Bans page. Hypixel does not know about bans.
 _Avoid_: Blacklist, blocklist, using "ban" for a ban from the Discord server
 
+**Daily limit**:
+The most kicks, mutes, or bans that one officer can run through the bridge in the last 24 hours, each with its own limit. An action counts when it runs, and it stops counting 24 hours later. Admins have no limit.
+_Avoid_: Quota, rate limit, cooldown
+
 **Auto-accept**:
 The bridge accepts a join request without an officer. The player must not be banned and must have a link, and an admin can ask for a minimum SkyBlock level. Admins turn it on on the Joining page.
 _Avoid_: Auto-join, auto-approve

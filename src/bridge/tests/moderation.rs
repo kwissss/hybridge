@@ -1,3 +1,4 @@
+use super::daily_limits::counted;
 use super::*;
 
 // The reply texts come from research of Hypixel's guild commands, not yet captured,
@@ -115,6 +116,7 @@ fn mute_runs_in_game_and_answers_with_hypixels_reply() {
         actions,
         [
             deferred_privately("t1"),
+            Action::SaveLimitUses(vec![counted(DailyLimit::Mute, 2)]),
             Action::SendInGame("g mute Steve 1h".into())
         ]
     );

@@ -258,6 +258,13 @@ fn values_and_sources() {
             |c| shown(c, Key::MinLevel),
             ("100", env_source("HYBRIDGE__JOINING__MIN_LEVEL")),
         ),
+        (
+            "mute limit turned off by variable",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__LIMITS__MUTES", "off")],
+            &[],
+            |c| shown(c, Key::MuteLimit),
+            ("off", env_source("HYBRIDGE__LIMITS__MUTES")),
+        ),
     ];
     for (name, env, files, pick, (value, source)) in cases {
         let config = run(env, files).unwrap_or_else(|e| panic!("{name}: {e:?}"));
@@ -300,7 +307,8 @@ fn rows_show_values_and_sources_without_secrets() {
     );
     assert_eq!(row("otel.service_name"), Some(("hybridge", "default")));
     assert_eq!(row("otel.logs_exporter"), Some(("otlp", "default")));
-    assert_eq!(rows.len(), 28);
+    assert_eq!(row("limits.kicks"), Some(("10", "default")));
+    assert_eq!(rows.len(), 31);
     assert!(!format!("{rows:?}").contains("t0ken"));
 }
 

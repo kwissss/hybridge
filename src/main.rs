@@ -106,6 +106,7 @@ async fn main() -> ExitCode {
         bans: store.bans(),
         waitlist: store.waitlist(SystemTime::now()),
         motd_schedule: store.motd_schedule(),
+        limit_uses: store.limit_uses(),
         ..Settings::default()
     };
     for (key, value, source) in &config.settings {
@@ -338,6 +339,9 @@ impl Effects {
             }
             Action::SaveBans(bans) => {
                 let _ = self.store_jobs.send(StoreJob::Bans(bans));
+            }
+            Action::SaveLimitUses(uses) => {
+                let _ = self.store_jobs.send(StoreJob::LimitUses(uses));
             }
             Action::SaveWaitlist(waitlist) => {
                 let _ = self.store_jobs.send(StoreJob::Waitlist(waitlist));

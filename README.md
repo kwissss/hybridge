@@ -40,6 +40,8 @@ Officer commands run through the bridge account, so Hypixel's rank limits apply.
 
 A ban keeps a player out of the guild. A banned player's join request comes without an Accept button, and Hybridge kicks a banned player who joins anyway. A ban of a guild member asks whether to kick them now.
 
+Daily limits protect the guild from a rogue or stolen officer account. By default, each officer can kick 10, mute 20, and ban 5 times in 24 hours. After that, Hybridge refuses the command and posts an alert in the log channel. Admins have no limit, and they change or turn off each limit with `/config` on the Access page.
+
 Auto-accept is off by default. An admin turns it on with `/config` on the Joining page. It then accepts a join request from a player who is not banned and has a linked Discord account. An admin can also set a minimum SkyBlock level, which needs the Hypixel API key. A request that fails a check goes to the officers with the reason. Each auto-accept posts an audit entry.
 
 The waitlist lets linked players queue for a full guild. An admin picks a channel on the Joining page, and Hybridge posts a sign-up message with Join and Leave buttons there. The message shows how many players wait. Officers see the queue on the Joining page and can remove a player from it. While players wait, a join request from outside the queue goes to the officers with a note, and auto-accept takes no one.
@@ -121,6 +123,9 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `joining.auto_accept` | `HYBRIDGE__JOINING__AUTO_ACCEPT` | `false` |
 | `joining.min_level` | `HYBRIDGE__JOINING__MIN_LEVEL` | `0`, so auto-accept checks no SkyBlock level |
 | `joining.waitlist_channel` | `HYBRIDGE__JOINING__WAITLIST_CHANNEL` | none, so the waitlist is closed |
+| `limits.kicks` | `HYBRIDGE__LIMITS__KICKS` | `10` a day for each officer, or `off` |
+| `limits.mutes` | `HYBRIDGE__LIMITS__MUTES` | `20` a day for each officer, or `off` |
+| `limits.bans` | `HYBRIDGE__LIMITS__BANS` | `5` a day for each officer, or `off` |
 | `hypixel.api_key` | `HYBRIDGE__HYPIXEL__API_KEY` | none |
 | `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!` |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |

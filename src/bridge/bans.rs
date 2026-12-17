@@ -1,10 +1,12 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
+use super::commands::bans::BAN;
 use super::commands::guild;
 use super::commands::moderation::ModerationRequest;
 use super::commands::{self, failure_embed, result_embed};
 use super::embeds::{Embed, GREEN, YELLOW, unix};
+use super::limits::DailyLimit;
 use super::lookups::UuidUse;
 use super::panel_pages::Area;
 use super::{Action, Core, Interaction, Response, durations, in_game};
@@ -35,6 +37,10 @@ pub struct BanRequest {
     officer: NonZeroU64,
     officer_name: String,
     interaction: Interaction,
+    // Admins have no daily limit.
+    limited: bool,
+    // As the officer wrote it, for the alert of a reached limit.
+    command: String,
 }
 
 impl Bans {
@@ -78,6 +84,7 @@ impl Core {
         arguments: &[String],
         officer: NonZeroU64,
         officer_name: String,
+        limited: bool,
         interaction: Interaction,
         now: Instant,
     ) -> Result<Vec<Action>, String> {
@@ -97,12 +104,30 @@ impl Core {
         if self.kick_line(player, reason).len() > in_game::LINE_LIMIT {
             return Err("The reason is too long.".into());
         }
+        let command = commands::written(&BAN, arguments);
+        if limited
+            && let Some((text, alert)) = self.over_limit(officer, DailyLimit::Ban, &command, now)
+        {
+            let response = Response::Embed {
+                embed: failure_embed(BAN.title, &text),
+                ephemeral: true,
+            };
+            return Ok(vec![
+                Action::Respond {
+                    interaction,
+                    response,
+                },
+                alert,
+            ]);
+        }
         let request = BanRequest {
             reason: reason.into(),
             length,
             officer,
             officer_name,
             interaction: interaction.clone(),
+            limited,
+            command,
         };
         let mut actions = vec![Action::Respond {
             interaction,
@@ -163,6 +188,15 @@ impl Core {
         if self.bans.of(&uuid).is_some() {
             return edit(&format!("{player} is already banned."));
         }
+        // Other bans of the officer may have run during the lookup.
+        if request.limited
+            && let Some((text, alert)) =
+                self.over_limit(request.officer, DailyLimit::Ban, &request.command, now)
+        {
+            let mut actions = edit(&text);
+            actions.push(alert);
+            return actions;
+        }
         let at = self.wall_time(now);
         let ban = Ban {
             uuid,
@@ -192,13 +226,18 @@ impl Core {
                 request.officer,
                 request.officer_name,
                 token,
+                request.limited,
             );
             let question = format!("{text}\nKick {} now?", ban.player);
             self.confirm_later(kick, &question, request.interaction, now)
         };
         let audit = ban_audit(&ban);
+        let counted = request
+            .limited
+            .then(|| self.count_use(ban.officer, DailyLimit::Ban, now));
         self.bans.list.push(ban);
         actions.extend([Action::SaveBans(self.bans.list.clone()), audit]);
+        actions.extend(counted);
         actions.extend(self.redraw_panels(|area| area == Area::Bans));
         actions
     }

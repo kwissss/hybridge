@@ -2,7 +2,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use super::*;
-use crate::bridge::{MessageRef, MotdSchedule, Offer};
+use crate::bridge::{DailyLimit, MessageRef, MotdSchedule, Offer};
 
 // Each test gets its own folder, so the tests can run at the same time.
 struct Folder(PathBuf);
@@ -128,6 +128,26 @@ fn bans_survive_a_restart() {
 }
 
 #[test]
+fn limit_uses_survive_a_restart() {
+    let folder = Folder::new("limit-uses");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.limit_uses(), []);
+    let used = |limit: DailyLimit, seconds: u64| LimitUse {
+        officer: member(1_234_567_890_123_456_789),
+        limit,
+        at: UNIX_EPOCH + Duration::from_secs(seconds),
+    };
+    let kick = used(DailyLimit::Kick, 1_700_000_000);
+    let mute = used(DailyLimit::Mute, 1_700_000_100);
+    let ban = used(DailyLimit::Ban, 1_700_000_200);
+    store.save_limit_uses(std::slice::from_ref(&kick));
+    store.save_limit_uses(&[mute.clone(), ban.clone(), kick.clone()]);
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.limit_uses(), [mute, ban, kick]);
+}
+
+#[test]
 fn the_microsoft_token_is_replaced_and_kept() {
     let folder = Folder::new("token");
     let store = Store::open(&folder.database()).unwrap();
@@ -199,14 +219,14 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let folder = Folder::new("newer");
     drop(Store::open(&folder.database()).unwrap());
     let connection = Connection::open(folder.database()).unwrap();
-    connection.pragma_update(None, "user_version", 7).unwrap();
+    connection.pragma_update(None, "user_version", 8).unwrap();
     drop(connection);
     let Err(err) = Store::open(&folder.database()) else {
         panic!("a newer database opened");
     };
     assert_eq!(
         err.to_string(),
-        "/config/hybridge.db has schema version 7, but this Hybridge knows only up to 6. A \
+        "/config/hybridge.db has schema version 8, but this Hybridge knows only up to 7. A \
          newer Hybridge wrote it, so start that version again."
     );
 }

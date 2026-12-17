@@ -30,9 +30,12 @@ pub enum Key {
     AutoAccept,
     MinLevel,
     WaitlistChannel,
+    KickLimit,
+    MuteLimit,
+    BanLimit,
 }
 
-pub const KEYS: [Key; 18] = [
+pub const KEYS: [Key; 21] = [
     Key::GuildChannel,
     Key::OfficerChannel,
     Key::LogChannel,
@@ -51,6 +54,9 @@ pub const KEYS: [Key; 18] = [
     Key::AutoAccept,
     Key::MinLevel,
     Key::WaitlistChannel,
+    Key::KickLimit,
+    Key::MuteLimit,
+    Key::BanLimit,
 ];
 
 impl Key {
@@ -74,6 +80,9 @@ impl Key {
             Key::AutoAccept => "joining.auto_accept",
             Key::MinLevel => "joining.min_level",
             Key::WaitlistChannel => "joining.waitlist_channel",
+            Key::KickLimit => "limits.kicks",
+            Key::MuteLimit => "limits.mutes",
+            Key::BanLimit => "limits.bans",
         }
     }
 
@@ -101,6 +110,9 @@ impl Key {
             Key::AutoAccept => "auto-accept",
             Key::MinLevel => "minimum SkyBlock level",
             Key::WaitlistChannel => "waitlist channel",
+            Key::KickLimit => "kick limit",
+            Key::MuteLimit => "mute limit",
+            Key::BanLimit => "ban limit",
         }
     }
 
@@ -120,6 +132,9 @@ impl Key {
             Key::LinkEncoder => SettingValue::Links(LinkEncoder::Pridge),
             Key::FilteredWords => SettingValue::Words(Vec::new()),
             Key::MinLevel => SettingValue::Level(0),
+            Key::KickLimit => SettingValue::Limit(Some(10)),
+            Key::MuteLimit => SettingValue::Limit(Some(20)),
+            Key::BanLimit => SettingValue::Limit(Some(5)),
         }
     }
 
@@ -141,6 +156,7 @@ impl Key {
             SettingValue::Links(_) => LinkEncoder::EXPECTED,
             SettingValue::Words(_) => Vec::<String>::EXPECTED,
             SettingValue::Level(_) => "a SkyBlock level, such as 100, or 0 for none",
+            SettingValue::Limit(_) => "a number a day, such as 10, or off",
         }
     }
 
@@ -155,6 +171,10 @@ impl Key {
             SettingValue::Links(_) => SettingValue::Links(LinkEncoder::parse(text)?),
             SettingValue::Words(_) => SettingValue::Words(Vec::parse(text)?),
             SettingValue::Level(_) => SettingValue::Level(text.parse().ok()?),
+            SettingValue::Limit(_) => SettingValue::Limit(match text {
+                "off" => None,
+                number => Some(number.parse().ok()?),
+            }),
         })
     }
 
@@ -183,6 +203,8 @@ pub enum SettingValue {
     Links(LinkEncoder),
     Words(Vec<String>),
     Level(u16),
+    // None is off.
+    Limit(Option<u16>),
 }
 
 impl SettingValue {
@@ -220,6 +242,8 @@ impl SettingValue {
             SettingValue::Links(LinkEncoder::Placeholder) => "none".into(),
             SettingValue::Words(words) => words.join(","),
             SettingValue::Level(level) => level.to_string(),
+            SettingValue::Limit(Some(most)) => most.to_string(),
+            SettingValue::Limit(None) => "off".into(),
         }
     }
 
@@ -253,6 +277,8 @@ impl SettingValue {
             SettingValue::Words(words) => format!("{} words", words.len()),
             SettingValue::Level(0) => "none".into(),
             SettingValue::Level(level) => level.to_string(),
+            SettingValue::Limit(Some(most)) => format!("{most} a day"),
+            SettingValue::Limit(None) => "off".into(),
         }
     }
 }
@@ -302,6 +328,10 @@ impl Default for Settings {
             waitlist_channel: None,
             waitlist: WaitlistState::default(),
             motd_schedule: None,
+            kick_limit: None,
+            mute_limit: None,
+            ban_limit: None,
+            limit_uses: Vec::new(),
         };
         for key in KEYS {
             settings.set(key, key.default_value());
@@ -332,6 +362,9 @@ impl Settings {
             Key::AutoAccept => SettingValue::Flag(s.auto_accept),
             Key::MinLevel => SettingValue::Level(s.min_level),
             Key::WaitlistChannel => SettingValue::Channel(s.waitlist_channel),
+            Key::KickLimit => SettingValue::Limit(s.kick_limit),
+            Key::MuteLimit => SettingValue::Limit(s.mute_limit),
+            Key::BanLimit => SettingValue::Limit(s.ban_limit),
         }
     }
 
@@ -356,6 +389,9 @@ impl Settings {
             (Key::AutoAccept, SettingValue::Flag(on)) => s.auto_accept = on,
             (Key::MinLevel, SettingValue::Level(level)) => s.min_level = level,
             (Key::WaitlistChannel, SettingValue::Channel(id)) => s.waitlist_channel = id,
+            (Key::KickLimit, SettingValue::Limit(most)) => s.kick_limit = most,
+            (Key::MuteLimit, SettingValue::Limit(most)) => s.mute_limit = most,
+            (Key::BanLimit, SettingValue::Limit(most)) => s.ban_limit = most,
             (key, value) => unreachable!("{value:?} is not a value of {key:?}"),
         }
     }

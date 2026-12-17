@@ -170,6 +170,7 @@ impl Core {
                     arguments,
                     user,
                     &author,
+                    level,
                     interaction,
                     now,
                 );

@@ -1,3 +1,4 @@
+use super::daily_limits::counted;
 use super::moderation::{
     KICKED, audit, modal_interaction, officer_slash, press, result, slash_interaction, submit,
     updated,
@@ -67,6 +68,7 @@ fn a_kick_runs_only_after_the_officer_confirms() {
                     embed: answer("Kick", "Kicking **Steve**…", YELLOW),
                 },
             },
+            Action::SaveLimitUses(vec![counted(DailyLimit::Kick, 2)]),
             Action::SendInGame("g kick Steve spam".into()),
         ]
     );

@@ -106,6 +106,29 @@ impl Core {
                     "admin commands and this panel",
                     roles(Key::AdminRoles, "Admin roles", s.admin_roles.clone(), 25),
                 );
+                blocks.push(Block::Divider { big: false });
+                blocks.push(Block::Text(
+                    "### Daily limits\nEach officer can kick, mute, and ban this often in 24 hours. Admins have no limit.".into(),
+                ));
+                let limits = [
+                    (Key::KickLimit, "Kicks", "with /kick"),
+                    (Key::MuteLimit, "Mutes", "with /mute"),
+                    (Key::BanLimit, "Bans", "with /ban and the Bans page"),
+                ];
+                for (key, name, note) in limits {
+                    field(
+                        &mut blocks,
+                        key,
+                        &format!("{name} · {}", s.get(key).describe(key)),
+                        note,
+                        Some(Block::Buttons(vec![button(
+                            panel,
+                            Control::Form(key),
+                            &format!("Change {}", name.to_lowercase()),
+                            Style::Secondary,
+                        )])),
+                    );
+                }
             }
             Area::Roles => {
                 blocks.push(Block::Text(

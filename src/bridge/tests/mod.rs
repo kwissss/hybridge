@@ -5,6 +5,7 @@ mod auto_links;
 mod bans;
 mod commands;
 mod connection;
+mod daily_limits;
 mod delivery;
 mod durations;
 mod guild_notifications;
@@ -76,6 +77,10 @@ fn settings() -> Settings {
         waitlist_channel: None,
         waitlist: WaitlistState::default(),
         motd_schedule: None,
+        kick_limit: Some(10),
+        mute_limit: Some(20),
+        ban_limit: Some(5),
+        limit_uses: Vec::new(),
     }
 }
 
