@@ -23,7 +23,7 @@ fn member() -> NonZeroU64 {
 }
 
 // Steve was OldSteve when the bridge last saw him.
-fn renamed_settings(linked: bool) -> Settings {
+fn name_changed_settings(linked: bool) -> Settings {
     Settings {
         links: if linked {
             vec![Link {
@@ -97,7 +97,7 @@ fn officer_posts(actions: &[Action]) -> Vec<&Action> {
 
 #[test]
 fn a_linked_members_name_change_tells_the_officers_and_moves_the_link() {
-    let (mut core, now) = connected_core_with(renamed_settings(true));
+    let (mut core, now) = connected_core_with(name_changed_settings(true));
     let actions = list_then_mojang(&mut core, now);
     assert_eq!(
         officer_posts(&actions),
@@ -114,7 +114,7 @@ fn a_linked_members_name_change_tells_the_officers_and_moves_the_link() {
 
 #[test]
 fn a_name_change_seen_in_chat_tells_the_officers() {
-    let (mut core, now) = ready_core_with(renamed_settings(true));
+    let (mut core, now) = ready_core_with(name_changed_settings(true));
     core.handle(line("Guild > [VIP] Steve [Member]: hi"), now);
     let actions = core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
     assert_eq!(
@@ -127,7 +127,7 @@ fn a_name_change_seen_in_chat_tells_the_officers() {
 
 #[test]
 fn an_unlinked_members_name_change_has_no_notice() {
-    let (mut core, now) = connected_core_with(renamed_settings(false));
+    let (mut core, now) = connected_core_with(name_changed_settings(false));
     let actions = list_then_mojang(&mut core, now);
     assert!(
         actions
@@ -148,7 +148,7 @@ fn an_unlinked_members_name_change_has_no_notice() {
 fn without_an_officer_channel_the_nickname_still_changes() {
     let (mut core, now) = connected_core_with(Settings {
         officer_channel: None,
-        ..renamed_settings(true)
+        ..name_changed_settings(true)
     });
     let actions = list_then_mojang(&mut core, now);
     assert!(

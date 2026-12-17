@@ -1,5 +1,3 @@
-use std::time::UNIX_EPOCH;
-
 use super::motd::{
     after, answer_steps, audit_fields, feed, motd_list, officer, open_page, page_text, refusal,
 };
@@ -17,15 +15,11 @@ fn wall(now: Instant, unix: u64) -> Instant {
     now + Duration::from_secs(unix - NOW)
 }
 
-fn time(unix: u64) -> SystemTime {
-    UNIX_EPOCH + Duration::from_secs(unix)
-}
-
 fn schedule(previous: Option<&[&str]>) -> MotdSchedule {
     MotdSchedule {
         lines: vec!["Event at 11!".into()],
-        start: time(START),
-        end: Some(time(END)),
+        start: unix_time(START),
+        end: Some(unix_time(END)),
         officer: NonZeroU64::new(7).unwrap(),
         previous: previous.map(|lines| lines.iter().map(|line| line.to_string()).collect()),
     }
@@ -304,7 +298,7 @@ fn after_downtime_a_schedule_starts_late_or_is_skipped_when_its_end_passed() {
     // The bridge starts 10 minutes after the start.
     let (mut core, now) = ready_core_with(Settings {
         motd_schedule: Some(schedule(None)),
-        wall_start: time(START + 600 - 2),
+        wall_start: unix_time(START + 600 - 2),
         ..settings()
     });
     feed(&mut core, &motd_list(&["Welcome!"]), now);
@@ -315,7 +309,7 @@ fn after_downtime_a_schedule_starts_late_or_is_skipped_when_its_end_passed() {
     // The bridge starts a minute after the end.
     let mut core = Core::new(Settings {
         motd_schedule: Some(schedule(None)),
-        wall_start: time(END + 60),
+        wall_start: unix_time(END + 60),
         ..settings()
     });
     let start = Instant::now();

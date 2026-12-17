@@ -2,15 +2,18 @@ use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::approvals::{Approval, ApprovalRequest};
+use super::approvals::{Approval, ApprovalRequest, PendingApproval};
 use super::guild::{self, GuildInput, LEAVE};
 use crate::bridge::awaiting::{NO_ANSWER, Waiter};
 use crate::bridge::commands::replies;
 use crate::bridge::commands::{self, Definition, Level, audit_embed, result_embed};
+use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::alert;
 use crate::bridge::embeds::{GREEN, RED, YELLOW};
 use crate::bridge::limits::DailyLimit;
-use crate::bridge::{Action, ButtonPress, Core, Interaction, Kick, ONLINE_LINE, Response, in_game};
+use crate::bridge::{
+    Action, ButtonPress, Core, Interaction, Kick, MessageRef, ONLINE_LINE, Response, in_game,
+};
 
 pub(in crate::bridge) struct ModerationRequest {
     pub(in crate::bridge) definition: &'static Definition,
@@ -32,7 +35,8 @@ pub(in crate::bridge) struct ModerationRequest {
 }
 
 impl ModerationRequest {
-    // The kick that a ban of a guild member asks about, as if the officer ran /kick.
+    // The kick that a ban of a guild member asks about, as if the officer ran /kick. It
+    // belongs to the ban, so it does not count against the kick limit.
     pub(in crate::bridge) fn kick(
         player: &str,
         reason: &str,
@@ -40,7 +44,6 @@ impl ModerationRequest {
         officer: NonZeroU64,
         officer_name: String,
         reply_token: String,
-        limited: bool,
     ) -> Self {
         Self {
             definition: &guild::KICK,
@@ -51,7 +54,7 @@ impl ModerationRequest {
             player: player.into(),
             second: reason.into(),
             line,
-            limit: limited.then_some(DailyLimit::Kick),
+            limit: None,
             approval: Approval::NotNeeded,
             purge: false,
         }
@@ -71,8 +74,21 @@ pub struct Moderation {
     // Kicks that wait for the officer's confirmation, by the slash command's ID.
     pub(in crate::bridge) confirmations: HashMap<NonZeroU64, (ModerationRequest, Instant)>,
     // Requests that wait for a second officer, by the ID of the asking interaction, with
-    // their end.
-    pub(in crate::bridge) approvals: HashMap<NonZeroU64, (ApprovalRequest, Instant)>,
+    // their end and their post.
+    pub(in crate::bridge) approvals: HashMap<NonZeroU64, Waiting>,
+    // Requests from before a restart, which the start ends.
+    pub(in crate::bridge) kept_approvals: Vec<PendingApproval>,
+}
+
+pub(in crate::bridge) type Waiting = (ApprovalRequest, Instant, Option<MessageRef>);
+
+impl Moderation {
+    pub(in crate::bridge) fn new(kept_approvals: Vec<PendingApproval>) -> Self {
+        Self {
+            kept_approvals,
+            ..Self::default()
+        }
+    }
 }
 
 impl Core {
@@ -102,7 +118,7 @@ impl Core {
         };
         let guild = guild::of(definition);
         if !self.connections.minecraft() && !guild.offline {
-            return refuse("The bridge is not connected to Hypixel.");
+            return refuse(NOT_CONNECTED);
         }
         let mut input = GuildInput {
             player: arguments.first().cloned().unwrap_or_default(),
@@ -120,9 +136,7 @@ impl Core {
             return refuse("The reason is too long.");
         }
         let limit = DailyLimit::of(definition).filter(|_| level < Level::Admin);
-        if let Some(limit) = limit
-            && let Some((text, alert)) = self.over_limit(officer, limit, &command, now)
-        {
+        if let Some((text, alert)) = self.over_limit(officer, limit, &command, now) {
             let mut actions = refuse(&text);
             actions.push(alert);
             return actions;
@@ -162,11 +176,7 @@ impl Core {
             interaction,
             response: Response::Deferred { ephemeral: true },
         }];
-        actions.extend(
-            request
-                .limit
-                .map(|limit| self.count_use(officer, limit, now)),
-        );
+        actions.extend(self.count_use(officer, request.limit, now));
         self.queue_moderation(request);
         actions
     }
@@ -222,7 +232,7 @@ impl Core {
             return vec![];
         }
         if !self.connections.minecraft() {
-            return refuse("The bridge is not connected to Hypixel.");
+            return refuse(NOT_CONNECTED);
         }
         self.queue_moderation(ModerationRequest {
             definition,

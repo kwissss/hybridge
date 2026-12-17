@@ -5,7 +5,7 @@ use super::{
     result_embed,
 };
 use crate::bridge::embeds::GREEN;
-use crate::bridge::inactivity::Changed;
+use crate::bridge::inactivity::NoticeChange;
 use crate::bridge::{Action, Caller, Core, Link, Requester, Response, durations};
 
 pub const INACTIVITY: Definition = Definition {
@@ -95,7 +95,7 @@ fn answer(
     core: &mut Core,
     requester: Requester,
     title: &str,
-    changed: Result<Changed, String>,
+    changed: Result<NoticeChange, String>,
     now: Instant,
 ) -> Vec<Action> {
     match (requester, changed) {

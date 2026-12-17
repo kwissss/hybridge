@@ -5,11 +5,6 @@ use super::moderation::{
 use super::panel::{PANEL, click, input, panel_of, text};
 use super::*;
 
-// ready_core starts 2 seconds after the wall clock of settings().
-fn wall(seconds: u64) -> SystemTime {
-    std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000 + seconds)
-}
-
 pub(super) fn counted(limit: DailyLimit, seconds: u64) -> LimitUse {
     LimitUse {
         officer: OFFICER,
@@ -145,6 +140,24 @@ fn a_ban_over_the_limit_is_refused_before_the_lookup() {
                 RED
             ),
         ]
+    );
+}
+
+// The kick that follows a ban belongs to the ban, so the kick limit neither stops nor
+// counts it.
+#[test]
+fn the_kick_after_a_ban_is_outside_the_kick_limit() {
+    let (mut core, now) = ready_core_with(Settings {
+        kick_limit: Some(0),
+        ..settings()
+    });
+    core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now);
+    core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
+    core.handle(press("confirm:600", "b1"), now);
+    let actions = core.handle(submit("Steve"), now);
+    assert_eq!(
+        actions[1..],
+        [Action::SendInGame("g kick Steve griefing".into())]
     );
 }
 

@@ -32,6 +32,7 @@ mod offers;
 mod online;
 mod panel;
 mod panel_access;
+mod pending_approvals;
 mod purge;
 mod purge_kicks;
 mod queries;
@@ -57,6 +58,15 @@ const OTHER_CHANNEL: NonZeroU64 = NonZeroU64::new(44).unwrap();
 const LOG_CHANNEL: NonZeroU64 = NonZeroU64::new(45).unwrap();
 
 const MESSAGE_ID: NonZeroU64 = NonZeroU64::new(1000).unwrap();
+
+fn unix_time(seconds: u64) -> SystemTime {
+    std::time::UNIX_EPOCH + Duration::from_secs(seconds)
+}
+
+// Seconds after the wall clock of settings(). ready_core starts 2 seconds after it.
+fn wall(seconds: u64) -> SystemTime {
+    unix_time(1_700_000_000 + seconds)
+}
 
 fn settings() -> Settings {
     Settings {
@@ -100,6 +110,7 @@ fn settings() -> Settings {
         kick_approval: false,
         ban_approval: false,
         demote_approval: false,
+        pending_approvals: Vec::new(),
         stay: StayConditions::default(),
     }
 }

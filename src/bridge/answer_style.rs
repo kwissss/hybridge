@@ -1,5 +1,13 @@
 use std::time::Duration;
 
+pub fn plural(count: u64, noun: &str) -> String {
+    if count == 1 {
+        format!("1 {noun}")
+    } else {
+        format!("{count} {noun}s")
+    }
+}
+
 pub fn thousands(number: u64) -> String {
     let digits = number.to_string();
     let mut text = String::new();
@@ -12,7 +20,6 @@ pub fn thousands(number: u64) -> String {
     text
 }
 
-// The two largest parts from the first one that is not zero, without the parts that are zero.
 pub fn duration(duration: Duration) -> String {
     let seconds = duration.as_secs();
     let parts = [

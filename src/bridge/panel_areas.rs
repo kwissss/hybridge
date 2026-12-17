@@ -131,7 +131,7 @@ impl Core {
                 }
                 blocks.push(Block::Divider { big: false });
                 blocks.push(Block::Text(
-                    "### Second-officer approval\nAn officer's action waits in the officer channel until another officer or an admin approves it. Admins need no approval.".into(),
+                    "### Approval requests\nAn officer's action waits in the officer channel until another officer or an admin approves it. Admins need no approval.".into(),
                 ));
                 let approvals = [
                     (Key::KickApproval, "Kicks", "with /kick"),
@@ -281,6 +281,7 @@ impl Core {
                     "how Discord links appear in the game",
                     Some(Block::Select(Select::Choice {
                         id: Control::Set(Key::LinkEncoder).id(panel),
+                        placeholder: "Pick one".into(),
                         options: vec![
                             ("Pridge links".into(), "pridge".into()),
                             ("[link] and [image]".into(), "none".into()),

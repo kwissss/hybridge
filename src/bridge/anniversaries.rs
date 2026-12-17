@@ -1,6 +1,8 @@
 use std::time::{Instant, SystemTime};
 
-use super::embeds::{GREEN, escaped, unix};
+use super::answer_style::plural;
+use super::calendar::{date, is_leap};
+use super::embeds::{GREEN, escaped};
 use super::{Action, Card, Chat, Core};
 
 // When a guild member joined the guild. The UUID keeps it across name changes.
@@ -12,32 +14,12 @@ pub struct JoinDate {
     pub celebrated: Option<SystemTime>,
 }
 
-// The UTC date of the time as year, month, and day.
-fn date(time: SystemTime) -> (u64, u64, u64) {
-    // Days from 0000-03-01, in years that start in March, so that the leap day comes last.
-    let days = unix(time) / 86_400 + 719_468;
-    let (era, day_of_era) = (days / 146_097, days % 146_097);
-    let year_of_era =
-        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let month_from_march = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * month_from_march + 2) / 5 + 1;
-    let month = if month_from_march < 10 {
-        month_from_march + 3
-    } else {
-        month_from_march - 9
-    };
-    let year = era * 400 + year_of_era + u64::from(month <= 2);
-    (year, month, day)
-}
-
 // The full years since the join, if today is their anniversary.
 fn years_today(joined: SystemTime, today: (u64, u64, u64)) -> Option<u64> {
     let (year, month, day) = date(joined);
     let (this_year, this_month, this_day) = today;
-    let leap = this_year % 4 == 0 && (this_year % 100 != 0 || this_year % 400 == 0);
     // A member who joined on 29 February celebrates on 28 February in other years.
-    let day = if (month, day) == (2, 29) && !leap {
+    let day = if (month, day) == (2, 29) && !is_leap(this_year) {
         28
     } else {
         day
@@ -72,8 +54,10 @@ impl Core {
         let mut actions = Vec::new();
         for (joined, name, years) in due {
             actions.push(Action::SaveJoinDate(joined));
-            let plural = if years == 1 { "" } else { "s" };
-            let text = format!("{name} joined the guild {years} year{plural} ago today.");
+            let text = format!(
+                "{name} joined the guild {} ago today.",
+                plural(years, "year")
+            );
             if let Some(channel) = self.settings.guild_channel {
                 let section = format!("### 🎉 {}", escaped(&text));
                 let card = Card::new(GREEN, Some(&name), vec![section], Vec::new());

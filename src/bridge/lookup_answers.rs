@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use super::commands::level::{LEVEL, SkyBlockLevel, level_embed, level_line};
+use super::commands::level::{LEVEL, level_answer, skyblock_level};
 use super::commands::skyblock::{
     Answer, CATACOMBS, SKILLS, SLAYER, Skill, Slayer, catacombs_answer, skills_answer,
     slayer_answer,
@@ -33,10 +33,7 @@ impl Lookup {
 
     fn answer(&self, profile: &MemberProfile) -> Answer {
         match self {
-            Lookup::Level => {
-                let level = SkyBlockLevel::of(profile);
-                Ok((level_line(&level), level_embed(&level)))
-            }
+            Lookup::Level => level_answer(profile),
             Lookup::Skills(skill) => skills_answer(profile, *skill),
             Lookup::Catacombs(class) => catacombs_answer(profile, *class),
             Lookup::Slayer(slayer) => slayer_answer(profile, *slayer),
@@ -180,7 +177,7 @@ impl Core {
                     },
                     answer,
                 ) => {
-                    let level = answer.map(|profile| SkyBlockLevel::of(&profile).level());
+                    let level = answer.map(|profile| skyblock_level(&profile));
                     actions.extend(self.join_request(&player, check, Some(level), now));
                 }
                 Outcome::Answer(waiter, answer)

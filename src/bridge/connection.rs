@@ -5,6 +5,7 @@ use super::{
 };
 
 const RECONNECTING: &str = "The bridge is reconnecting.";
+pub(super) const NOT_CONNECTED: &str = "The bridge is not connected to Hypixel.";
 const RECONNECT_GRACE: Duration = Duration::from_secs(60);
 // Discord closes gateway sessions now and then and the session resumes within a second, so
 // only a longer outage reaches the admins.

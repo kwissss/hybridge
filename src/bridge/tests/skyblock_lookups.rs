@@ -5,7 +5,7 @@ use super::*;
 // /v2/resources/skyblock/skills (version 0.28.0.12) and of the SkyBlock wiki for
 // Catacombs and slayers.
 const MOJANG_POLARBLUNK: &str = include_str!("fixtures/mojang_polarblunk.json");
-const HYPIXEL_STATS: &str = include_str!("fixtures/hypixel_skyblock_stats.json");
+const HYPIXEL_MEMBER_PROFILES: &str = include_str!("fixtures/hypixel_member_profiles.json");
 const HYPIXEL_SKILLS_OFF: &str = include_str!("fixtures/hypixel_skills_off.json");
 
 const POLARBLUNK: &str = "02dc5178f7ec425484011a57a7442a2f";
@@ -44,11 +44,22 @@ fn game_answer(command: &str, profiles: &str) -> String {
 
 #[test]
 fn skills_show_the_skill_average_and_each_skill_level() {
-    let answer = game_answer("!skills PolarBlunk", HYPIXEL_STATS);
+    let answer = game_answer("!skills PolarBlunk", HYPIXEL_MEMBER_PROFILES);
     assert_eq!(
         answer,
         "Skill average for PolarBlunk (Apple) is 31.8, with Farming 60, Mining 51, Combat 39, \
          Foraging 0, Fishing 29, Enchanting 60, Alchemy 50, Carpentry 4, Taming 25 and Hunting 0."
+    );
+    assert!(!answer.contains(": "), "{answer}");
+}
+
+#[test]
+fn catacombs_show_the_catacombs_level_and_each_class_level() {
+    let answer = game_answer("!catacombs PolarBlunk", HYPIXEL_MEMBER_PROFILES);
+    assert_eq!(
+        answer,
+        "Catacombs level for PolarBlunk (Apple) is 50, with Healer 26, Mage 39, Berserk 9, \
+         Archer 0 and Tank 1."
     );
     assert!(!answer.contains(": "), "{answer}");
 }
@@ -77,10 +88,6 @@ fn level_answers_take_the_shape_of_pridge_level_rules() {
             "Hunting level for PolarBlunk (Apple): 0 | Total XP: 49 | XP for level 1: 1",
         ),
         (
-            "!catacombs PolarBlunk",
-            "Catacombs level for PolarBlunk (Apple): 50 | Total XP: 600,000,000 | Overflow XP: 30,190,360",
-        ),
-        (
             "!catacombs PolarBlunk mage",
             "Mage level for PolarBlunk (Apple): 39 | Total XP: 50,000,000 | XP for level 40: 1,559,640",
         ),
@@ -102,7 +109,7 @@ fn level_answers_take_the_shape_of_pridge_level_rules() {
         ),
     ];
     for (command, expected) in cases {
-        let answer = game_answer(command, HYPIXEL_STATS);
+        let answer = game_answer(command, HYPIXEL_MEMBER_PROFILES);
         assert_eq!(answer, expected, "{command}");
         let pattern = if answer.contains("Overflow XP") {
             PRIDGE_MAX_LEVEL
@@ -115,7 +122,7 @@ fn level_answers_take_the_shape_of_pridge_level_rules() {
 
 #[test]
 fn slayer_answers_show_each_level_or_one_slayer_in_pridge_shape() {
-    let answer = game_answer("!slayer PolarBlunk", HYPIXEL_STATS);
+    let answer = game_answer("!slayer PolarBlunk", HYPIXEL_MEMBER_PROFILES);
     assert_eq!(
         answer,
         "Slayer levels for PolarBlunk (Apple) are Zombie 9, Spider 8, Wolf 4, Enderman 0, \
@@ -137,7 +144,7 @@ fn slayer_answers_show_each_level_or_one_slayer_in_pridge_shape() {
         ),
     ];
     for (command, expected) in cases {
-        let answer = game_answer(command, HYPIXEL_STATS);
+        let answer = game_answer(command, HYPIXEL_MEMBER_PROFILES);
         assert_eq!(answer, expected, "{command}");
         assert!(matches(PRIDGE_SLAYER, &answer), "{command}: {answer}");
     }
@@ -161,7 +168,7 @@ fn an_unknown_skill_class_or_slayer_gets_the_list_of_names() {
         ),
     ];
     for (command, expected) in cases {
-        let answer = game_answer(command, HYPIXEL_STATS);
+        let answer = game_answer(command, HYPIXEL_MEMBER_PROFILES);
         assert_eq!(answer, expected, "{command}");
     }
 }
@@ -195,7 +202,7 @@ fn slash_skills_answers_with_an_embed() {
         now,
     );
     let actions = core.handle(
-        fetched(Fetch::Profiles(POLARBLUNK.into()), HYPIXEL_STATS),
+        fetched(Fetch::Profiles(POLARBLUNK.into()), HYPIXEL_MEMBER_PROFILES),
         now,
     );
     let field = |name: &str, value: &str| (name.to_string(), value.to_string());

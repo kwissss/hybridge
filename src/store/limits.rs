@@ -1,8 +1,6 @@
-use std::time::{Duration, UNIX_EPOCH};
-
 use rusqlite::params;
 
-use super::{Store, discord_id, sql_id, unix};
+use super::{Store, discord_id, sql_id, time, unix};
 use crate::bridge::{DailyLimit, LimitUse};
 
 impl Store {
@@ -13,8 +11,7 @@ impl Store {
             [],
             |row| {
                 let action: String = row.get(1)?;
-                let at = UNIX_EPOCH
-                    + Duration::from_secs(u64::try_from(row.get::<_, i64>(2)?).unwrap_or(0));
+                let at = time(row.get(2)?);
                 Ok(discord_id(row.get(0)?)
                     .zip(DailyLimit::from_name(&action))
                     .map(|(officer, limit)| LimitUse { officer, limit, at }))

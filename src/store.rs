@@ -12,9 +12,10 @@ use tracing::warn;
 
 use crate::bridge::{
     self, Ban, Change, Departure, InactivityNotice, JoinDate, LimitUse, Link, MotdSchedule,
-    Refusal, Seen, WaitlistState,
+    PendingApproval, Refusal, Seen, WaitlistState,
 };
 
+mod approvals;
 mod departures;
 mod inactivity;
 mod join_dates;
@@ -109,6 +110,15 @@ const MIGRATIONS: &[&str] = &[
         officer INTEGER,
         kicker TEXT,
         reason TEXT
+    );
+",
+    "
+    CREATE TABLE approvals (
+        channel INTEGER NOT NULL,
+        message INTEGER NOT NULL,
+        officer INTEGER NOT NULL,
+        command TEXT NOT NULL,
+        player TEXT NOT NULL
     );
 ",
 ];
@@ -254,9 +264,6 @@ impl Store {
             "SELECT uuid, player, reason, officer, at, until FROM bans ORDER BY rowid",
             [],
             |row| {
-                let time = |seconds: i64| {
-                    UNIX_EPOCH + Duration::from_secs(u64::try_from(seconds).unwrap_or_default())
-                };
                 let (uuid, player, reason) = (row.get(0)?, row.get(1)?, row.get(2)?);
                 let (at, until) = (time(row.get(4)?), row.get::<_, Option<i64>>(5)?.map(time));
                 Ok(discord_id(row.get(3)?).map(|officer| Ban {
@@ -404,10 +411,10 @@ impl Store {
             "SELECT at, member, setting, old, new FROM history ORDER BY id DESC LIMIT ?1",
             [i64::try_from(limit).unwrap_or(i64::MAX)],
             |row| {
-                let at = u64::try_from(row.get::<_, i64>(0)?).unwrap_or_default();
+                let at = time(row.get(0)?);
                 let (setting, old, new) = (row.get(2)?, row.get(3)?, row.get(4)?);
                 Ok(discord_id(row.get(1)?).map(|member| Change {
-                    at: UNIX_EPOCH + Duration::from_secs(at),
+                    at,
                     member,
                     setting,
                     old,
@@ -423,11 +430,10 @@ impl Store {
             "SELECT uuid, name, at FROM last_seen ORDER BY rowid",
             [],
             |row| {
-                let at = u64::try_from(row.get::<_, i64>(2)?).unwrap_or_default();
                 Ok(Some(Seen {
                     uuid: row.get(0)?,
                     name: row.get(1)?,
-                    at: UNIX_EPOCH + Duration::from_secs(at),
+                    at: time(row.get(2)?),
                 }))
             },
         )
@@ -524,6 +530,10 @@ fn unix(time: SystemTime) -> i64 {
     i64::try_from(bridge::unix(time)).unwrap_or(i64::MAX)
 }
 
+fn time(seconds: i64) -> SystemTime {
+    UNIX_EPOCH + Duration::from_secs(u64::try_from(seconds).unwrap_or_default())
+}
+
 pub enum StoreJob {
     Links(Vec<Link>),
     LinkNotices(Vec<Link>),
@@ -536,6 +546,7 @@ pub enum StoreJob {
     ForgetSeen(String),
     Bans(Vec<Ban>),
     LimitUses(Vec<LimitUse>),
+    PendingApprovals(Vec<PendingApproval>),
     Waitlist(WaitlistState),
     MotdSchedule(Option<MotdSchedule>),
     InactivityNotices(Vec<InactivityNotice>),
@@ -559,6 +570,7 @@ pub fn spawn(store: Store) -> (mpsc::UnboundedSender<StoreJob>, JoinHandle<()>) 
                 StoreJob::Departure(departure) => store.save_departure(&departure),
                 StoreJob::Bans(bans) => store.save_bans(&bans),
                 StoreJob::LimitUses(uses) => store.save_limit_uses(&uses),
+                StoreJob::PendingApprovals(pending) => store.save_pending_approvals(&pending),
                 StoreJob::Waitlist(waitlist) => store.save_waitlist(&waitlist, SystemTime::now()),
                 StoreJob::MotdSchedule(schedule) => store.save_motd_schedule(schedule.as_ref()),
                 StoreJob::InactivityNotices(notices) => store.save_inactivity_notices(&notices),

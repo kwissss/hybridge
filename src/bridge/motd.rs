@@ -5,6 +5,7 @@ use std::time::Instant;
 use super::awaiting::{NO_ANSWER, Waiter};
 use super::chat_line::{self, MotdReply};
 use super::commands::{replies, result_embed};
+use super::connection::NOT_CONNECTED;
 use super::embeds::{GREEN, RED, YELLOW};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
@@ -229,7 +230,7 @@ impl Core {
             }
             "save" => {
                 if !self.connections.minecraft() {
-                    return refuse("The bridge is not connected to Hypixel.");
+                    return refuse(NOT_CONNECTED);
                 }
                 if self.motd.save.is_some() {
                     return refuse("Another MOTD change is saving. Try again when it is done.");

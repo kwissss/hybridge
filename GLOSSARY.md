@@ -101,7 +101,7 @@ The experience that a guild member earns for the guild by playing on Hypixel. Th
 _Avoid_: GEXP, GXP
 
 **Member card**:
-The private card that an officer opens for one guild member from the Members page. It shows the member's rank, last seen, link, and ban, and its buttons run the commands for that member, such as /promote, /mute, /kick, and /ban, with the same checks.
+The private card that an officer opens for one guild member from the Members page. It shows the member's rank, last seen, link, inactivity notice, and ban, and its buttons run the commands for that member, such as /promote, /mute, /kick, and /ban, with the same checks.
 _Avoid_: Member panel, profile (a profile is a SkyBlock save)
 
 **Inactivity notice**:
@@ -189,7 +189,7 @@ The most kicks, mutes, or bans that one officer can run through the bridge in th
 _Avoid_: Quota, rate limit, cooldown
 
 **Approval request**:
-An officer's kick, ban, or demotion that waits in the officer channel until another officer or an admin approves or denies it. The officer who asked cannot answer it, and it ends unanswered after 24 hours. Admins choose on the Access page which actions need approval. An admin's action needs none.
+An officer's kick, ban, or demotion that waits in the officer channel until another officer or an admin approves or denies it. The officer who asked cannot answer it, and it ends unanswered after 24 hours or when the bridge restarts. Admins choose on the Access page which actions need approval. An admin's action needs none.
 _Avoid_: Vote, sign-off, second approval
 
 **Purge**:

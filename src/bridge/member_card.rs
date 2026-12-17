@@ -5,6 +5,7 @@ use super::commands::Invocation;
 use super::commands::run::level_refusal;
 use super::commands::{Definition, bans, guild};
 use super::embeds::{RED, escaped, unix};
+use super::last_seen::Presence;
 use super::panel_view::BLURPLE;
 use super::{
     Action, Button, ButtonPress, Card, Core, FormField, Interaction, ModalSubmit, PanelResponse,
@@ -84,18 +85,22 @@ impl Core {
             .find(|(name, _)| name.eq_ignore_ascii_case(player))
             .and_then(|(_, rank)| rank.as_deref())
             .unwrap_or("not known yet");
-        let seen = if self.last_seen.online(player) {
-            "🟢 Online now".to_string()
-        } else {
-            match self.last_seen.of_player(player) {
-                Some(at) => format!("⚫ Seen <t:{}:R>", unix(at)),
-                None => "⚫ Not seen yet".into(),
-            }
+        let seen = match self.last_seen.presence(player) {
+            Presence::Online => "🟢 Online now".to_string(),
+            Presence::Seen(at) => format!("⚫ Seen <t:{}:R>", unix(at)),
+            Presence::NotSeen => "⚫ Not seen yet".into(),
         };
-        let link = match self.links.of_player(player) {
+        let linked = self.links.of_player(player);
+        let mut link = match linked {
             Some(link) => format!("Linked to <@{}>", link.discord),
             None => "No linked Discord user".into(),
         };
+        if let Some(notice) = linked.and_then(|link| self.inactivity_notice(link.discord)) {
+            link.push_str(&format!("\nAway until <t:{}:f>", unix(notice.until)));
+            if !notice.reason.is_empty() {
+                link.push_str(&format!("\n-# {}", notice.reason));
+            }
+        }
         // A ban follows the UUID, and a member without a last seen row has none known.
         let ban = self
             .last_seen

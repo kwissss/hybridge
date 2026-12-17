@@ -7,7 +7,7 @@ use twilight_model::http::interaction::InteractionResponseData;
 
 use super::panel::text;
 use super::post::row_of;
-use crate::bridge::Card;
+use crate::bridge::{BUTTONS_IN_A_ROW, Card};
 use crate::heads::Head;
 
 const FILE: &str = "head.png";
@@ -34,10 +34,9 @@ pub fn components(card: &Card, head: &Head, enabled: bool) -> Vec<Component> {
     }
     if !card.buttons.is_empty() {
         inner.push(divider());
-        // Discord allows 5 buttons in a row.
         inner.extend(
             card.buttons
-                .chunks(5)
+                .chunks(BUTTONS_IN_A_ROW)
                 .map(|buttons| row_of(buttons, enabled)),
         );
     }

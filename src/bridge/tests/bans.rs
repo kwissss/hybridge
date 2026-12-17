@@ -12,11 +12,6 @@ fn steve() -> Event {
     fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE)
 }
 
-// ready_core starts 2 seconds after the wall clock of settings().
-fn wall(seconds: u64) -> SystemTime {
-    std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000 + seconds)
-}
-
 fn ban(reason: &str, until: Option<SystemTime>) -> Ban {
     Ban {
         uuid: STEVE.into(),
@@ -96,11 +91,6 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
                     embed: answer("Kick", "Kicking **Steve**…", YELLOW),
                 },
             },
-            // The kick that follows a ban counts as a kick too.
-            Action::SaveLimitUses(vec![
-                counted(DailyLimit::Ban, 2),
-                counted(DailyLimit::Kick, 2)
-            ]),
             Action::SendInGame("g kick Steve griefing".into()),
         ]
     );

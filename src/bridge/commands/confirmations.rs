@@ -5,6 +5,7 @@ use super::approvals::{Approval, ApprovalRequest};
 use super::guild::{self, LOGOUT};
 use crate::bridge::commands::moderation::{ModerationRequest, audit};
 use crate::bridge::commands::{self, Level, result_embed};
+use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::Embed;
 use crate::bridge::embeds::{GREEN, RED, YELLOW};
 use crate::bridge::{Action, Button, ButtonPress, Core, Interaction, ModalSubmit, Response};
@@ -265,13 +266,14 @@ impl Core {
             return self.log_out(request, interaction);
         }
         if !self.connections.minecraft() {
-            let offline = "The bridge is not connected to Hypixel.";
-            return vec![refuse(offline, interaction), audit(&request, offline, RED)];
+            return vec![
+                refuse(NOT_CONNECTED, interaction),
+                audit(&request, NOT_CONNECTED, RED),
+            ];
         }
         // Other actions of the officer may have run since the question.
-        if let Some(limit) = request.limit
-            && let Some((text, alert)) =
-                self.over_limit(request.officer, limit, &request.command, now)
+        if let Some((text, alert)) =
+            self.over_limit(request.officer, request.limit, &request.command, now)
         {
             return vec![
                 refuse(&text, interaction),
@@ -283,9 +285,7 @@ impl Core {
             let update = |embed| Response::Update { embed };
             return self.ask_approval(ApprovalRequest::Guild(request), interaction, update, now);
         }
-        let counted = request
-            .limit
-            .map(|limit| self.count_use(request.officer, limit, now));
+        let counted = self.count_use(request.officer, request.limit, now);
         let embed = result_embed(
             title,
             &format!("{} **{}**…", check.doing, request.player),

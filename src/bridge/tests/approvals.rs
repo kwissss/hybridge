@@ -6,9 +6,9 @@ use super::*;
 
 const DEMOTED: &str = "[VIP] Steve was demoted from Officer to Member";
 
-const SECOND_OFFICER: u64 = 9;
+pub(super) const SECOND_OFFICER: u64 = 9;
 
-fn with_approval() -> Settings {
+pub(super) fn with_approval() -> Settings {
     Settings {
         kick_approval: true,
         ban_approval: true,
@@ -17,7 +17,7 @@ fn with_approval() -> Settings {
     }
 }
 
-fn press_by(button: &str, user: u64, role: u64, token: &str) -> Event {
+pub(super) fn press_by(button: &str, user: u64, role: u64, token: &str) -> Event {
     Event::ButtonPress(ButtonPress {
         interaction: Interaction {
             id: NonZeroU64::new(700).unwrap(),
@@ -41,7 +41,8 @@ fn pressed(token: &str, response: Response) -> Action {
 }
 
 fn waits(id: u64, title: &str, command: &str) -> Action {
-    Action::PostButtons {
+    Action::PostApprovalRequest {
+        request: NonZeroU64::new(id).unwrap(),
         channel: OFFICER_CHANNEL,
         embed: answer(
             title,
@@ -177,7 +178,7 @@ fn the_officer_who_asked_cannot_answer_their_own_request() {
     );
 }
 
-fn told(text: &str) -> Action {
+pub(super) fn told(text: &str) -> Action {
     Action::DirectMessage {
         member: OFFICER,
         card: Card {
@@ -189,7 +190,7 @@ fn told(text: &str) -> Action {
     }
 }
 
-fn audit_of(title: &str, command: &str, reply: &str, color: u32) -> Action {
+pub(super) fn audit_of(title: &str, command: &str, reply: &str, color: u32) -> Action {
     Action::Audit {
         channel: Some(LOG_CHANNEL),
         embed: Embed {
@@ -524,7 +525,7 @@ fn admins_turn_approval_on_for_each_action_on_the_access_page() {
     let (mut core, now) = ready_core();
     let opened = core.handle(input("open:access", &[], &[ADMIN_ROLE], false, "t1"), now);
     let shown = text(panel_of(&opened));
-    assert!(shown.contains("Second-officer approval"), "{shown}");
+    assert!(shown.contains("### Approval requests"), "{shown}");
     let actions = core.handle(click("toggle:approval.kick", &[], "b1"), now);
     let audits: Vec<&str> = actions
         .iter()

@@ -6,6 +6,7 @@ mod awaiting;
 mod bans;
 mod bans_page;
 mod bridge_account;
+mod calendar;
 mod cards;
 mod chat_line;
 mod closed;
@@ -68,6 +69,7 @@ pub use chat_line::Chat;
 use chat_line::{ChatLine, Rejection};
 pub use closed::stop_reason;
 use commands::Level;
+pub use commands::approvals::PendingApproval;
 use commands::moderation::Moderation;
 use commands::online::OnlineList;
 use commands::queries::Queries;
@@ -80,9 +82,10 @@ use embeds::{
 };
 pub use embeds::{Embed, head, unix};
 pub use events::{
-    AccountState, Action, Attachment, Autocomplete, Button, ButtonPress, ChatText, DiscordMessage,
-    DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames,
-    ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response, Side, SlashCommand,
+    AccountState, Action, Attachment, Autocomplete, BUTTONS_IN_A_ROW, Button, ButtonPress,
+    ChatText, DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder,
+    MemberSearch, MentionNames, ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response,
+    Side, SlashCommand,
 };
 pub use inactivity::InactivityNotice;
 use join_cards::JoinCards;
@@ -215,9 +218,7 @@ pub struct Settings {
     pub welcome: bool,
     // The welcome message, with {player} for the player's name.
     pub welcome_template: String,
-    // As the store held it at start.
     pub motd_schedule: Option<MotdSchedule>,
-    // As the store held them at start.
     pub inactivity_notices: Vec<InactivityNotice>,
     // The longest inactivity notice that a member can set.
     pub max_inactivity: Duration,
@@ -225,16 +226,15 @@ pub struct Settings {
     pub kick_limit: Option<u16>,
     pub mute_limit: Option<u16>,
     pub ban_limit: Option<u16>,
-    // As the store held them at start.
     pub limit_uses: Vec<LimitUse>,
     // The join date of each guild member, as the store held them.
     pub join_dates: Vec<JoinDate>,
-    // As the store held them at start.
     pub departures: Vec<Departure>,
     // Whether an officer's kick, ban, or demotion waits for a second officer.
     pub kick_approval: bool,
     pub ban_approval: bool,
     pub demote_approval: bool,
+    pub pending_approvals: Vec<PendingApproval>,
     pub stay: StayConditions,
 }
 
@@ -272,7 +272,6 @@ pub struct Core {
     waitlist: Waitlist,
     inactivity_notices: Vec<InactivityNotice>,
     limit_uses: LimitUses,
-    // By UUID.
     join_dates: HashMap<String, JoinDate>,
     departures: Vec<Departure>,
 }
@@ -299,6 +298,7 @@ impl Core {
                 .map(|date| (date.uuid.clone(), date))
                 .collect(),
             departures: std::mem::take(&mut settings.departures),
+            moderation: Moderation::new(std::mem::take(&mut settings.pending_approvals)),
             settings,
             connections: Connections::default(),
             bridge_account: BridgeAccount::default(),
@@ -310,7 +310,6 @@ impl Core {
             started: None,
             logout_reply: None,
             lookups: Lookups::default(),
-            moderation: Moderation::default(),
             queries: Queries::default(),
             members: Members::default(),
             purge: purge::Purge::default(),
@@ -328,6 +327,7 @@ impl Core {
         let mut actions = self.apply(event, now);
         if first {
             actions.extend(self.start_waitlist(now));
+            actions.extend(self.end_kept_approvals());
         }
         actions.extend(self.connection_tick(now));
         for waiter in self.awaiting.expired(now) {
@@ -480,36 +480,13 @@ impl Core {
             Event::JoinRequestPosted { player, message } => {
                 self.join_request_posted(&player, message)
             }
+            Event::ApprovalRequestPosted { request, message } => {
+                self.approval_posted(request, message)
+            }
             Event::DirectMessageSent { member, message } => {
                 self.offer_dm_sent(member, message, now)
             }
         }
-    }
-
-    fn add_to_batch(
-        &mut self,
-        channel: NonZeroU64,
-        embed: Embed,
-        chat: Option<Chat>,
-        now: Instant,
-    ) -> Vec<Action> {
-        let index = match self
-            .batches
-            .iter()
-            .position(|batch| batch.channel == channel)
-        {
-            Some(index) => index,
-            None => {
-                self.batches.push(Batch::new(channel, now));
-                self.batches.len() - 1
-            }
-        };
-        let Err(embed) = self.batches[index].add(embed, chat) else {
-            return vec![];
-        };
-        let mut fresh = Batch::new(channel, now);
-        let _ = fresh.add(embed, chat);
-        vec![std::mem::replace(&mut self.batches[index], fresh).post()]
     }
 
     fn chat_of(&self, channel: NonZeroU64) -> Option<Chat> {
@@ -523,26 +500,6 @@ impl Core {
             Chat::Guild => self.settings.guild_channel,
             Chat::Officer => self.settings.officer_channel,
         }
-    }
-
-    fn post_now(&mut self, channel: NonZeroU64, embed: Embed) -> Vec<Action> {
-        let post = Action::PostEmbeds {
-            channel,
-            embeds: vec![embed],
-            relayed: Vec::new(),
-        };
-        self.post_after_batches(channel, post)
-    }
-
-    // Lines that wait for their post go out first, so the new post keeps its place.
-    fn post_after_batches(&mut self, channel: NonZeroU64, post: Action) -> Vec<Action> {
-        let mut actions: Vec<Action> = self
-            .batches
-            .extract_if(.., |batch| batch.channel == channel)
-            .map(Batch::post)
-            .collect();
-        actions.push(post);
-        actions
     }
 }
 

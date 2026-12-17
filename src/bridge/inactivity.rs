@@ -19,7 +19,7 @@ pub struct InactivityNotice {
 }
 
 // A changed notice: the answer in the game, the answer on Discord, and what follows.
-pub(super) struct Changed {
+pub(super) struct NoticeChange {
     pub(super) line: String,
     pub(super) text: String,
     pub(super) actions: Vec<Action>,
@@ -38,7 +38,7 @@ impl Core {
         length: &str,
         reason: &str,
         now: Instant,
-    ) -> Result<Changed, String> {
+    ) -> Result<NoticeChange, String> {
         let link = link.ok_or(LINK_FIRST)?;
         let length = durations::parse(length).ok_or(durations::UNREADABLE)?;
         // The purge skips members who are away, so a notice needs an end that admins accept.
@@ -68,7 +68,7 @@ impl Core {
             fields,
             ..notification_embed(&text, Some(player), YELLOW)
         };
-        Ok(Changed {
+        Ok(NoticeChange {
             line: format!("Inactivity notice set for {}.", duration(length)),
             text: format!(
                 "Inactivity notice set for {}, until {ends}.",
@@ -85,7 +85,7 @@ impl Core {
         player: Option<String>,
         level: Level,
         officer: &str,
-    ) -> Result<Changed, String> {
+    ) -> Result<NoticeChange, String> {
         let own = |link: &Option<Link>, player: &str| {
             link.as_ref()
                 .is_some_and(|link| link.minecraft.eq_ignore_ascii_case(player))
@@ -100,7 +100,10 @@ impl Core {
                 let target = self.links.of_player(&player).cloned();
                 let target = target
                     .filter(|target| self.inactivity_notice(target.discord).is_some())
-                    .ok_or(format!("{player} has no inactivity notice."))?;
+                    .ok_or(format!(
+                        "{player} has no inactivity notice. Check the name, or see who is away \
+                         on the Members page."
+                    ))?;
                 let name = target.minecraft.clone();
                 let text = format!("Removed the inactivity notice of {name}.");
                 let post = format!("{officer} removed the inactivity notice of {name}");
@@ -109,7 +112,11 @@ impl Core {
             None => {
                 let link = link.ok_or(LINK_FIRST)?;
                 if self.inactivity_notice(link.discord).is_none() {
-                    return Err("You have no inactivity notice.".into());
+                    return Err(
+                        "You have no inactivity notice. Set one with the inactivity \
+                                command before you go away."
+                            .into(),
+                    );
                 }
                 let post = format!("{} is back", link.minecraft);
                 let post = notification_embed(&post, Some(&link.minecraft), GREEN);
@@ -118,7 +125,7 @@ impl Core {
         };
         self.inactivity_notices
             .retain(|notice| notice.member != target.discord);
-        Ok(Changed {
+        Ok(NoticeChange {
             line: text.clone(),
             text,
             actions: self.inactivity_changed(post),

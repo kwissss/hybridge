@@ -2,11 +2,6 @@ use super::auto_links::link;
 use super::moderation::{officer_slash, refused, slash_interaction};
 use super::*;
 
-// ready_core starts 2 seconds after the wall clock of settings().
-fn wall(seconds: u64) -> SystemTime {
-    std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000 + seconds)
-}
-
 const TWO_WEEKS: u64 = 14 * 86_400;
 
 fn linked() -> Settings {
@@ -217,7 +212,10 @@ fn the_member_ends_the_notice_early() {
     );
     assert_eq!(
         core.handle(member_slash("back", &[""]), now + Duration::from_secs(10)),
-        [refused("Back", "You have no inactivity notice.")]
+        [refused(
+            "Back",
+            "You have no inactivity notice. Set one with the inactivity command before you go away."
+        )]
     );
 }
 
@@ -258,7 +256,10 @@ fn an_officer_removes_a_notice() {
     );
     assert_eq!(
         core.handle(officer_slash("back", &["Steve"], "t1"), now),
-        [refused("Back", "Steve has no inactivity notice.")]
+        [refused(
+            "Back",
+            "Steve has no inactivity notice. Check the name, or see who is away on the Members page."
+        )]
     );
 }
 

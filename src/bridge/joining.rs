@@ -5,7 +5,7 @@ use super::awaiting::{NO_ANSWER, Waiter};
 use super::chat_line::Notification;
 use super::commands::Definition;
 use super::commands::guild::{self, ACCEPT, INVITE};
-use super::commands::level::SkyBlockLevel;
+use super::commands::level::skyblock_level;
 use super::commands::{replies, result_embed};
 use super::embeds::{Embed, GREEN, RED, YELLOW, alert};
 use super::join_cards::JoinCheck;
@@ -225,7 +225,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         match profile {
-            Ok(profile) => self.auto_accept(player, Some(SkyBlockLevel::of(&profile).level()), now),
+            Ok(profile) => self.auto_accept(player, Some(skyblock_level(&profile)), now),
             Err(text) => {
                 let why = "Hybridge could not check the SkyBlock level";
                 self.not_taken(player, why, Some(Err(text)), now)

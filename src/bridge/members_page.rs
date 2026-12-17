@@ -5,7 +5,8 @@ use std::time::Instant;
 use super::answer_style::thousands;
 use super::commands::valid_player_name;
 use super::embeds::{escaped, unix};
-use super::guild_api::ApiGuild;
+use super::guild_api::{ApiGuild, ApiMember};
+use super::last_seen::Presence;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, Select, Style, button};
@@ -19,17 +20,10 @@ pub(super) struct Members {
     pages: HashMap<NonZeroU64, usize>,
     // A page opened, and the member list is on its way.
     reading: bool,
-    guild: Guild,
-}
-
-// The guild as the Hypixel API shows it.
-#[derive(Default)]
-enum Guild {
-    // No API key.
-    #[default]
-    Off,
-    Reading,
-    Read(Result<ApiGuild, String>),
+    // The guild as the Hypixel API last showed it. None without a key.
+    guild: Option<Result<ApiGuild, String>>,
+    // A new read of the guild is on its way.
+    guild_reading: bool,
 }
 
 impl Core {
@@ -41,10 +35,11 @@ impl Core {
         self.query_roster();
         let account = self.bridge_account.name().map(String::from);
         let Some(account) = account.filter(|_| self.settings.lookups) else {
-            self.members.guild = Guild::Off;
+            self.members.guild = None;
+            self.members.guild_reading = false;
             return vec![];
         };
-        self.members.guild = Guild::Reading;
+        self.members.guild_reading = true;
         let outcomes = self.lookups.guild(account, now);
         self.lookup_outcomes(outcomes, now)
     }
@@ -56,19 +51,32 @@ impl Core {
                 actions.extend(self.joined_on(uuid, member.joined));
             }
         }
-        self.members.guild = Guild::Read(guild);
+        self.members.guild = Some(guild);
+        self.members.guild_reading = false;
         if !self.members.reading {
             actions.extend(self.redraw_panels(|area| matches!(area, Area::Members | Area::Purge)));
         }
         actions
     }
 
-    // None while the guild is on its way, and without a key.
+    // None before the first read of the guild, and without a key.
     pub(super) fn api_guild(&self) -> Option<Result<&ApiGuild, &str>> {
-        match &self.members.guild {
-            Guild::Read(guild) => Some(guild.as_ref().map_err(String::as_str)),
-            _ => None,
-        }
+        let guild = self.members.guild.as_ref()?;
+        Some(guild.as_ref().map_err(String::as_str))
+    }
+
+    // A member without a last seen row has no known UUID, and a lookup for each such member
+    // of a large guild would burst Mojang requests.
+    pub(super) fn api_member(&self, name: &str) -> Option<&ApiMember> {
+        let Some(Ok(guild)) = self.api_guild() else {
+            return None;
+        };
+        let uuid = if self.bridge_account.is(name) {
+            Some(guild.account.as_str())
+        } else {
+            self.last_seen.uuid_of(name)
+        };
+        guild.members.get(uuid?)
     }
 
     pub(super) fn members_closed(&mut self, panel: NonZeroU64) {
@@ -153,13 +161,16 @@ impl Core {
             }
             lines.push(self.member_row(name));
         }
-        match &self.members.guild {
-            Guild::Reading => lines.push("-# Reading guild experience from the Hypixel API…".into()),
-            Guild::Read(Err(_)) => lines.push(
+        match self.api_guild() {
+            Some(Ok(_)) => {}
+            _ if self.members.guild_reading => {
+                lines.push("-# Reading guild experience from the Hypixel API…".into())
+            }
+            Some(Err(_)) => lines.push(
                 "-# The Hypixel API did not answer, so guild experience and join dates are missing."
                     .into(),
             ),
-            _ => {}
+            None => {}
         }
         if pages > 1 {
             lines.push(format!("-# Page {} of {pages}", page + 1));
@@ -169,6 +180,7 @@ impl Core {
         if !shown.is_empty() {
             blocks.push(Block::Select(Select::Choice {
                 id: Control::Page(Area::Members, "card".into()).id(panel),
+                placeholder: "Pick a member".into(),
                 options: shown
                     .iter()
                     .map(|(name, _)| (name.clone(), name.clone()))
@@ -191,13 +203,10 @@ impl Core {
 
     fn member_row(&self, name: &str) -> String {
         let shown = escaped(name);
-        let mut row = if self.last_seen.online(name) {
-            format!("🟢 **{shown}** · online now")
-        } else {
-            match self.last_seen.of_player(name) {
-                Some(at) => format!("⚫ **{shown}** · seen <t:{}:R>", unix(at)),
-                None => format!("⚫ **{shown}** · not seen yet"),
-            }
+        let mut row = match self.last_seen.presence(name) {
+            Presence::Online => format!("🟢 **{shown}** · online now"),
+            Presence::Seen(at) => format!("⚫ **{shown}** · seen <t:{}:R>", unix(at)),
+            Presence::NotSeen => format!("⚫ **{shown}** · not seen yet"),
         };
         if let Some(link) = self.links.of_player(name) {
             row.push_str(&format!(" · <@{}>", link.discord));
@@ -205,16 +214,7 @@ impl Core {
                 row.push_str(&format!(" · away until <t:{}:f>", unix(notice.until)));
             }
         }
-        // A member without a last seen row has no known UUID, and a lookup for each such
-        // member of a large guild would burst Mojang requests.
-        if let Guild::Read(Ok(guild)) = &self.members.guild
-            && let Some(member) = if self.bridge_account.is(name) {
-                Some(guild.account.as_str())
-            } else {
-                self.last_seen.uuid_of(name)
-            }
-            .and_then(|uuid| guild.members.get(uuid))
-        {
+        if let Some(member) = self.api_member(name) {
             row.push_str(&format!(
                 " · {} guild experience in 7 days · joined <t:{}:D>",
                 thousands(member.experience),

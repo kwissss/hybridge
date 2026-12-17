@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
+use super::answer_style::plural;
 use super::commands::Definition;
 use super::embeds::{RED, alert, unix};
 use super::{Action, Core};
@@ -58,11 +59,6 @@ impl LimitUses {
     }
 }
 
-fn plural(count: u16, limit: DailyLimit) -> String {
-    let s = if count == 1 { "" } else { "s" };
-    format!("{count} {}{s}", limit.name())
-}
-
 impl Core {
     fn limit_of(&self, limit: DailyLimit) -> Option<u16> {
         match limit {
@@ -73,13 +69,15 @@ impl Core {
     }
 
     // The officer's answer and the admins' alert when one more action goes over the limit.
+    // None is the limit of an admin or of an action without one.
     pub(super) fn over_limit(
         &self,
         officer: NonZeroU64,
-        limit: DailyLimit,
+        limit: Option<DailyLimit>,
         command: &str,
         now: Instant,
     ) -> Option<(String, Action)> {
+        let limit = limit?;
         let most = self.limit_of(limit)?;
         let wall = self.wall_time(now);
         let mut counted: Vec<SystemTime> = self
@@ -106,7 +104,7 @@ impl Core {
                 )
             },
         );
-        let reached = format!("daily limit of {}", plural(most, limit));
+        let reached = format!("daily limit of {}", plural(u64::from(most), limit.name()));
         let answer = format!("You reached your {reached}.{next}");
         let text = format!("<@{officer}> reached the {reached}, so {command} did not run.");
         Some((answer, Action::alert(alert(text, RED))))
@@ -115,9 +113,10 @@ impl Core {
     pub(super) fn count_use(
         &mut self,
         officer: NonZeroU64,
-        limit: DailyLimit,
+        limit: Option<DailyLimit>,
         now: Instant,
-    ) -> Action {
+    ) -> Option<Action> {
+        let limit = limit?;
         let wall = self.wall_time(now);
         let list = &mut self.limit_uses.list;
         list.retain(|used| wall < used.at + WINDOW);
@@ -126,6 +125,6 @@ impl Core {
             limit,
             at: wall,
         });
-        Action::SaveLimitUses(list.clone())
+        Some(Action::SaveLimitUses(list.clone()))
     }
 }

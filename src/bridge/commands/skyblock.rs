@@ -194,7 +194,19 @@ fn level_of(experience: u64, totals: &[u64]) -> usize {
     totals.iter().filter(|&&total| total <= experience).count()
 }
 
-fn stats_embed(profile: &MemberProfile, mut fields: Vec<(String, String)>) -> Embed {
+fn level_list(levels: &[(&str, usize)]) -> (String, Vec<(String, String)>) {
+    let listed: Vec<String> = levels
+        .iter()
+        .map(|(name, level)| format!("{name} {level}"))
+        .collect();
+    let fields = levels
+        .iter()
+        .map(|(name, level)| (name.to_string(), level.to_string()))
+        .collect();
+    (and_list(&listed), fields)
+}
+
+fn profile_embed(profile: &MemberProfile, mut fields: Vec<(String, String)>) -> Embed {
     fields.push(("Profile".into(), profile.profile.clone()));
     Embed {
         author: Some(profile.player.clone()),
@@ -205,17 +217,29 @@ fn stats_embed(profile: &MemberProfile, mut fields: Vec<(String, String)>) -> Em
     }
 }
 
-// Pridge redraws a line in the exact shape of one of its two level rules as a block.
 fn level_answer(name: &str, profile: &MemberProfile, experience: u64, totals: &[u64]) -> Answer {
     let level = level_of(experience, totals);
     let (label, rest) = match totals.get(level) {
         Some(next) => (format!("XP for level {}", level + 1), next - experience),
         None => ("Overflow XP".into(), experience - totals[totals.len() - 1]),
     };
+    pridge_level(name, profile, level as u64, experience, label, rest)
+}
+
+// Pridge redraws a line in the exact shape of one of its two level rules as a block.
+pub(super) fn pridge_level(
+    name: &str,
+    profile: &MemberProfile,
+    level: u64,
+    experience: u64,
+    label: String,
+    rest: u64,
+) -> Answer {
     let line = format!(
-        "{name} level for {} ({}): {level} | Total XP: {} | {label}: {}",
+        "{name} level for {} ({}): {} | Total XP: {} | {label}: {}",
         profile.player,
         profile.profile,
+        thousands(level),
         thousands(experience),
         thousands(rest)
     );
@@ -224,13 +248,13 @@ fn level_answer(name: &str, profile: &MemberProfile, experience: u64, totals: &[
         ("Total XP".into(), thousands(experience)),
         (label, thousands(rest)),
     ];
-    Ok((line, stats_embed(profile, fields)))
+    Ok((line, profile_embed(profile, fields)))
 }
 
 // The game line and the embed of a lookup, or the text of a failure.
 pub type Answer = Result<(String, Embed), String>;
 
-fn experience(value: &serde_json::Value) -> u64 {
+pub(super) fn experience(value: &serde_json::Value) -> u64 {
     value.as_f64().unwrap_or(0.0) as u64
 }
 
@@ -257,38 +281,37 @@ pub fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Answer {
         })
         .collect();
     let average = levels.iter().map(|(_, level)| level).sum::<usize>() as f64 / 10.0;
-    let listed: Vec<String> = levels
-        .iter()
-        .map(|(name, level)| format!("{name} {level}"))
-        .collect();
+    let (listed, mut fields) = level_list(&levels);
     let line = format!(
-        "Skill average for {} ({}) is {average:.1}, with {}.",
-        profile.player,
-        profile.profile,
-        and_list(&listed)
+        "Skill average for {} ({}) is {average:.1}, with {listed}.",
+        profile.player, profile.profile,
     );
-    let fields = std::iter::once(("Skill Average".into(), format!("{average:.1}")))
-        .chain(
-            levels
-                .iter()
-                .map(|(name, level)| (name.to_string(), level.to_string())),
-        )
-        .collect();
-    Ok((line, stats_embed(profile, fields)))
+    fields.insert(0, ("Skill Average".into(), format!("{average:.1}")));
+    Ok((line, profile_embed(profile, fields)))
 }
 
 pub fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer {
     let dungeons = &profile.member["dungeons"];
-    match class {
-        Some(class) => {
-            let xp = &dungeons["player_classes"][class.to_lowercase()]["experience"];
-            level_answer(class, profile, experience(xp), &DUNGEON_XP)
-        }
-        None => {
-            let xp = &dungeons["dungeon_types"]["catacombs"]["experience"];
-            level_answer("Catacombs", profile, experience(xp), &DUNGEON_XP)
-        }
+    let class_xp =
+        |class: &str| experience(&dungeons["player_classes"][class.to_lowercase()]["experience"]);
+    if let Some(class) = class {
+        return level_answer(class, profile, class_xp(class), &DUNGEON_XP);
     }
+    let catacombs = level_of(
+        experience(&dungeons["dungeon_types"]["catacombs"]["experience"]),
+        &DUNGEON_XP,
+    );
+    let levels: Vec<(&str, usize)> = CLASSES
+        .iter()
+        .map(|class| (*class, level_of(class_xp(class), &DUNGEON_XP)))
+        .collect();
+    let (listed, mut fields) = level_list(&levels);
+    let line = format!(
+        "Catacombs level for {} ({}) is {catacombs}, with {listed}.",
+        profile.player, profile.profile,
+    );
+    fields.insert(0, ("Catacombs Level".into(), catacombs.to_string()));
+    Ok((line, profile_embed(profile, fields)))
 }
 
 pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer {
@@ -299,21 +322,12 @@ pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer
             .iter()
             .map(|slayer| (slayer.name, level_of(xp(slayer), slayer.levels)))
             .collect();
-        let listed: Vec<String> = levels
-            .iter()
-            .map(|(name, level)| format!("{name} {level}"))
-            .collect();
+        let (listed, fields) = level_list(&levels);
         let line = format!(
-            "Slayer levels for {} ({}) are {}.",
-            profile.player,
-            profile.profile,
-            and_list(&listed)
+            "Slayer levels for {} ({}) are {listed}.",
+            profile.player, profile.profile,
         );
-        let fields = levels
-            .iter()
-            .map(|(name, level)| (name.to_string(), level.to_string()))
-            .collect();
-        return Ok((line, stats_embed(profile, fields)));
+        return Ok((line, profile_embed(profile, fields)));
     };
     let boss = &bosses[slayer.name.to_lowercase()];
     let kills: Vec<String> = (0..5)
@@ -336,5 +350,5 @@ pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer
                 .map(|(tier, count)| (format!("Tier {} kills", tier + 1), count)),
         )
         .collect();
-    Ok((line, stats_embed(profile, fields)))
+    Ok((line, profile_embed(profile, fields)))
 }

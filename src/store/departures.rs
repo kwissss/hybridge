@@ -1,8 +1,6 @@
-use std::time::{Duration, UNIX_EPOCH};
-
 use rusqlite::params;
 
-use super::{Store, discord_id, sql_id, unix};
+use super::{Store, discord_id, sql_id, time, unix};
 use crate::bridge::{Departure, Kick};
 
 impl Store {
@@ -12,7 +10,6 @@ impl Store {
             "SELECT uuid, name, at, officer, kicker, reason FROM departures ORDER BY rowid",
             [],
             |row| {
-                let at = u64::try_from(row.get::<_, i64>(2)?).unwrap_or_default();
                 let officer = row.get::<_, Option<i64>>(3)?.and_then(discord_id);
                 let kick = match (officer, row.get::<_, Option<String>>(4)?) {
                     (Some(officer), _) => Some(Kick::Discord {
@@ -25,7 +22,7 @@ impl Store {
                 Ok(Some(Departure {
                     uuid: row.get(0)?,
                     name: row.get(1)?,
-                    at: UNIX_EPOCH + Duration::from_secs(at),
+                    at: time(row.get(2)?),
                     kick,
                 }))
             },
