@@ -6,7 +6,12 @@ use super::*;
 
 // The Members page lists four members. Steve is linked to <@7>, Alex was seen, and Bob is banned.
 fn page_open() -> (Core, Instant) {
+    page_open_with(Vec::new())
+}
+
+fn page_open_with(inactivity_notices: Vec<InactivityNotice>) -> (Core, Instant) {
     let (mut core, now) = ready_core_with(Settings {
+        inactivity_notices,
         links: vec![super::auto_links::link(7, "Steve")],
         last_seen: vec![Seen {
             uuid: "0123456789abcdef0123456789abcdef".into(),
@@ -154,6 +159,30 @@ fn picking_a_member_opens_a_private_card() {
             ],
             buttons: card_buttons("Alex"),
         })]
+    );
+}
+
+#[test]
+fn the_card_of_a_member_who_is_away_shows_the_inactivity_notice() {
+    let (mut core, later) = page_open_with(vec![InactivityNotice {
+        member: NonZeroU64::new(7).unwrap(),
+        reason: "vacation".into(),
+        until: unix_time(1_701_000_000),
+    }]);
+    let actions = picks(&mut core, "Steve", later);
+    let [
+        Action::Respond {
+            response: Response::PrivateCard(card),
+            ..
+        },
+    ] = actions.as_slice()
+    else {
+        panic!("{actions:?}");
+    };
+    assert_eq!(
+        card.sections[0],
+        "## Steve\nRank **Officer**\n🟢 Online now\nLinked to <@7>\n\
+         Away until <t:1701000000:f>\n-# vacation"
     );
 }
 
