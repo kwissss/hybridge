@@ -9,9 +9,7 @@ use crate::bridge::commands::{self, Definition, Level, audit_embed, result_embed
 use crate::bridge::embeds::alert;
 use crate::bridge::embeds::{GREEN, RED, YELLOW};
 use crate::bridge::limits::DailyLimit;
-use crate::bridge::{
-    Action, Button, ButtonPress, Core, DiscordUser, Interaction, ONLINE_LINE, Response, in_game,
-};
+use crate::bridge::{Action, ButtonPress, Core, Interaction, Kick, ONLINE_LINE, Response, in_game};
 
 pub(in crate::bridge) struct ModerationRequest {
     pub(in crate::bridge) definition: &'static Definition,
@@ -21,6 +19,8 @@ pub(in crate::bridge) struct ModerationRequest {
     // As the officer wrote it, for the audit entry.
     pub(in crate::bridge) command: String,
     pub(in crate::bridge) player: String,
+    // The second argument, such as the reason of a kick.
+    second: String,
     line: String,
     // The daily limit that the officer who asked uses up when the action runs. None for an
     // admin and for a command without a limit.
@@ -47,11 +47,19 @@ impl ModerationRequest {
             officer_name,
             command: commands::written(&guild::KICK, &[player.into(), reason.into()]),
             player: player.into(),
+            second: reason.into(),
             line,
             limit: limited.then_some(DailyLimit::Kick),
             purge: false,
         }
     }
+}
+
+// The officer that the guild notification of a guild command names instead of the bridge
+// account.
+pub(in crate::bridge) struct Credit {
+    pub(in crate::bridge) label: String,
+    pub(in crate::bridge) kick: Option<Kick>,
 }
 
 #[derive(Default)]
@@ -68,7 +76,7 @@ impl Core {
         definition: &'static Definition,
         arguments: Vec<String>,
         officer: NonZeroU64,
-        author: &DiscordUser,
+        officer_name: String,
         level: Level,
         interaction: Interaction,
         now: Instant,
@@ -117,9 +125,10 @@ impl Core {
             definition,
             reply_token: interaction.token.clone(),
             officer,
-            officer_name: author.display_name.clone(),
+            officer_name,
             command,
             player,
+            second: second_argument.clone(),
             line,
             limit,
             purge: false,
@@ -165,35 +174,6 @@ impl Core {
         ))]
     }
 
-    // Officers see join requests where they talk, or else where alerts go. The note says what
-    // the bridge found out about the player.
-    pub(in crate::bridge) fn join_request(
-        &self,
-        player: &str,
-        note: &str,
-        accept: bool,
-    ) -> Vec<Action> {
-        let channel = self.settings.officer_channel.or(self.settings.log_channel);
-        let Some(channel) = channel.filter(|_| commands::valid_player_name(player)) else {
-            return vec![];
-        };
-        let mut embed = commands::join_request_embed(player);
-        embed.description = note.into();
-        let buttons = accept
-            .then(|| Button {
-                id: format!("join-accept:{player}"),
-                label: "Accept",
-                danger: false,
-            })
-            .into_iter()
-            .collect();
-        vec![Action::PostButtons {
-            channel,
-            embed,
-            buttons,
-        }]
-    }
-
     // The button is on a message that the officers share, so anyone there can press it.
     pub(in crate::bridge) fn accept_pressed(
         &mut self,
@@ -230,11 +210,6 @@ impl Core {
         if !self.connections.minecraft() {
             return refuse("The bridge is not connected to Hypixel.");
         }
-        let embed = result_embed(
-            definition.title,
-            &format!("{} accepts {player}…", author.display_name),
-            YELLOW,
-        );
         self.queue_moderation(ModerationRequest {
             definition,
             reply_token: interaction.token.clone(),
@@ -243,12 +218,15 @@ impl Core {
             command,
             line: format!("g accept {player}"),
             player,
+            second: String::new(),
             limit: None,
             purge: false,
         });
+        // The card is in Discord's layout components, which take no embed, so the officer
+        // gets the reply on their own.
         vec![Action::Respond {
             interaction,
-            response: Response::Update { embed },
+            response: Response::Deferred { ephemeral: true },
         }]
     }
 
@@ -263,7 +241,7 @@ impl Core {
     pub(in crate::bridge) fn moderation_reply(
         &mut self,
         line: &str,
-    ) -> (Vec<Action>, Option<String>) {
+    ) -> (Vec<Action>, Option<Credit>) {
         if !self.awaiting.order().contains(&Waiter::Moderation) {
             return (vec![], None);
         }
@@ -286,7 +264,13 @@ impl Core {
             .pop_front()
             .expect("the request is still pending");
         self.awaiting.done(Waiter::Moderation);
-        let officer = (success && guild.credit).then(|| officer_label(&request.officer_name));
+        let officer = (success && guild.credit).then(|| Credit {
+            label: officer_label(&request.officer_name),
+            kick: (request.definition.name == guild::KICK.name).then(|| Kick::Discord {
+                officer: request.officer,
+                reason: request.second.clone(),
+            }),
+        });
         let reply = (guild.explain)(&request.player, reply);
         let color = if success { GREEN } else { RED };
         (self.finish(request, reply, success, color), officer)

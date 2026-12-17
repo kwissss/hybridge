@@ -141,7 +141,9 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                 if interaction.kind == InteractionType::ModalSubmit =>
             {
                 let interaction = interaction.0;
-                let Some(InteractionData::ModalSubmit(data)) = &interaction.data else {
+                let (Some(InteractionData::ModalSubmit(data)), Some(user)) =
+                    (&interaction.data, interaction.author())
+                else {
                     continue;
                 };
                 Event::ModalSubmit(ModalSubmit {
@@ -150,11 +152,10 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                         token: interaction.token.clone(),
                     },
                     modal: data.custom_id.clone(),
-                    value: data
-                        .components
-                        .iter()
-                        .find_map(typed_text)
-                        .unwrap_or_default(),
+                    values: data.components.iter().filter_map(typed_text).collect(),
+                    user: user.id.into_nonzero(),
+                    author: discord_user(user, interaction.member.as_ref(), false),
+                    roles: guild_member_roles(interaction.member.as_ref()),
                 })
             }
             Ok(GatewayEvent::Resumed) => Event::Connected(Side::Discord),

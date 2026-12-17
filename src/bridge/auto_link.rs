@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::commands::result_embed;
 use super::embeds::{GREEN, escaped};
-use super::lookups::{KeyState, LinkCheck};
+use super::lookups::{KeyState, LinkCheck, Purpose};
 use super::{Action, Block, Core, Link, MemberSearch, MessageRef, Panel, PanelButton, Style};
 
 // Members set their Discord name on the profile at any time, so a profile without a match
@@ -113,7 +113,9 @@ impl Core {
             return vec![];
         };
         self.auto_links.current = Some((player.clone(), None));
-        let outcomes = self.lookups.start(player, None, Some(LinkCheck::Auto), now);
+        let outcomes = self
+            .lookups
+            .start(player, None, Purpose::Link(LinkCheck::Auto), now);
         self.lookup_outcomes(outcomes, now)
     }
 

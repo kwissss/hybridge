@@ -1,4 +1,5 @@
 mod accounts;
+mod anniversaries;
 mod answer_style;
 mod auto_link;
 mod awaiting;
@@ -10,18 +11,21 @@ mod chat_line;
 mod closed;
 mod commands;
 mod connection;
+mod departures;
 mod durations;
 mod embeds;
 mod events;
 mod guild_api;
 mod in_game;
 mod inactivity;
+mod join_cards;
 mod joining;
 mod last_seen;
 mod limits;
 mod links;
 mod lookup_answers;
 mod lookups;
+mod member_card;
 mod members_page;
 mod motd;
 mod motd_schedule;
@@ -52,6 +56,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 pub use accounts::Link;
 use accounts::Links;
+pub use anniversaries::JoinDate;
 use auto_link::AutoLinks;
 pub use auto_link::Refusal;
 use awaiting::{Awaiting, Waiter};
@@ -68,6 +73,7 @@ use commands::online::OnlineList;
 use commands::queries::Queries;
 pub use commands::{Argument, Definition, Kind, all as all_commands};
 use connection::Connections;
+pub use departures::{Departure, Kick};
 use embeds::{
     BATCH_WINDOW, Batch, GREEN, RED, YELLOW, alert, chat_embed, login_prompt, notice,
     notification_embed,
@@ -79,6 +85,7 @@ pub use events::{
     ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response, Side, SlashCommand,
 };
 pub use inactivity::InactivityNotice;
+use join_cards::JoinCards;
 use joining::Joining;
 use last_seen::LastSeen;
 pub use last_seen::Seen;
@@ -220,6 +227,10 @@ pub struct Settings {
     pub ban_limit: Option<u16>,
     // As the store held them at start.
     pub limit_uses: Vec<LimitUse>,
+    // The join date of each guild member, as the store held them.
+    pub join_dates: Vec<JoinDate>,
+    // As the store held them at start.
+    pub departures: Vec<Departure>,
     pub stay: StayConditions,
 }
 
@@ -253,9 +264,13 @@ pub struct Core {
     purge: purge::Purge,
     bans: Bans,
     joining: Joining,
+    join_cards: JoinCards,
     waitlist: Waitlist,
     inactivity_notices: Vec<InactivityNotice>,
     limit_uses: LimitUses,
+    // By UUID.
+    join_dates: HashMap<String, JoinDate>,
+    departures: Vec<Departure>,
 }
 
 impl Core {
@@ -275,6 +290,11 @@ impl Core {
             inactivity_notices: std::mem::take(&mut settings.inactivity_notices),
             motd: Motd::new(settings.motd_schedule.take()),
             limit_uses: LimitUses::new(std::mem::take(&mut settings.limit_uses)),
+            join_dates: std::mem::take(&mut settings.join_dates)
+                .into_iter()
+                .map(|date| (date.uuid.clone(), date))
+                .collect(),
+            departures: std::mem::take(&mut settings.departures),
             settings,
             connections: Connections::default(),
             bridge_account: BridgeAccount::default(),
@@ -291,6 +311,7 @@ impl Core {
             members: Members::default(),
             purge: purge::Purge::default(),
             joining: Joining::default(),
+            join_cards: JoinCards::default(),
         }
     }
 
@@ -317,7 +338,9 @@ impl Core {
         actions.extend(self.expired_confirmations(now));
         actions.extend(self.expire_bans(now));
         actions.extend(self.expire_inactivity_notices(now));
+        actions.extend(self.expire_join_requests(now));
         actions.extend(self.motd_schedule_tick(now));
+        actions.extend(self.anniversaries_tick(now));
 
         actions.extend(self.waitlist_tick(now));
         actions.extend(self.close_idle_panels(now));
@@ -449,6 +472,9 @@ impl Core {
             Event::MemberFound { username, search } => self.member_found(&username, search, now),
             Event::DirectMessageFailed(link) => self.link_notice_failed(link),
             Event::SignUpPosted { channel, message } => self.sign_up_posted(channel, message, now),
+            Event::JoinRequestPosted { player, message } => {
+                self.join_request_posted(&player, message)
+            }
             Event::DirectMessageSent { member, message } => {
                 self.offer_dm_sent(member, message, now)
             }

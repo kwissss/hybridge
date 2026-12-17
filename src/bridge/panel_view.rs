@@ -10,7 +10,7 @@ use super::setting::{Key, describe};
 
 // Discord allows 40 components in a message, and a section with its button takes 3.
 pub(super) const SHOWN: usize = 8;
-const BLURPLE: u32 = 0x5865F2;
+pub(super) const BLURPLE: u32 = 0x5865F2;
 const GREY: u32 = 0x4F545C;
 
 // A settings panel in the shape of Discord's layout components, which the adapter draws.

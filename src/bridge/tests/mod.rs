@@ -1,4 +1,5 @@
 mod accounts;
+mod anniversaries;
 mod auto_accept;
 mod auto_link_notices;
 mod auto_links;
@@ -18,6 +19,7 @@ mod kicks;
 mod last_seen;
 mod links;
 mod lookups;
+mod member_card;
 mod members_page;
 mod membership;
 mod moderation;
@@ -33,7 +35,9 @@ mod purge;
 mod purge_kicks;
 mod queries;
 mod relay_counts;
+mod returning_players;
 mod roles;
+mod skyblock_lookups;
 mod suggestions;
 mod to_discord;
 mod to_game;
@@ -90,6 +94,8 @@ fn settings() -> Settings {
         mute_limit: Some(20),
         ban_limit: Some(5),
         limit_uses: Vec::new(),
+        join_dates: Vec::new(),
+        departures: Vec::new(),
         stay: StayConditions::default(),
     }
 }

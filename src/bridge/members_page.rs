@@ -3,10 +3,12 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::answer_style::thousands;
+use super::commands::valid_player_name;
 use super::embeds::{escaped, unix};
 use super::guild_api::ApiGuild;
-use super::panel_pages::{Area, Control};
-use super::panel_view::{Block, Style, button};
+use super::panel::PanelInput;
+use super::panel_pages::{Answer, Area, Control};
+use super::panel_view::{Block, Select, Style, button};
 use super::{Action, Core};
 
 const PAGE_SIZE: usize = 25;
@@ -48,11 +50,17 @@ impl Core {
     }
 
     pub(super) fn members_guild_read(&mut self, guild: Result<ApiGuild, String>) -> Vec<Action> {
-        self.members.guild = Guild::Read(guild);
-        if self.members.reading {
-            return vec![];
+        let mut actions = Vec::new();
+        if let Ok(guild) = &guild {
+            for (uuid, member) in &guild.members {
+                actions.extend(self.joined_on(uuid, member.joined));
+            }
         }
-        self.redraw_panels(|area| matches!(area, Area::Members | Area::Purge))
+        self.members.guild = Guild::Read(guild);
+        if !self.members.reading {
+            actions.extend(self.redraw_panels(|area| matches!(area, Area::Members | Area::Purge)));
+        }
+        actions
     }
 
     // None while the guild is on its way, and without a key.
@@ -67,11 +75,24 @@ impl Core {
         self.members.pages.remove(&panel);
     }
 
-    pub(super) fn members_control(&mut self, panel: NonZeroU64, action: &str) -> Vec<Action> {
+    pub(super) fn members_control(
+        &mut self,
+        panel: NonZeroU64,
+        action: &str,
+        input: &PanelInput,
+    ) -> Answer {
+        if action == "card" {
+            return match input.values.first().filter(|name| valid_player_name(name)) {
+                Some(player) => {
+                    Answer::Reply(self.member_picked(player, input.interaction.clone()))
+                }
+                None => Answer::Redraw(vec![]),
+            };
+        }
         if let Ok(page) = action.parse() {
             self.members.pages.insert(panel, page);
         }
-        vec![]
+        Answer::Redraw(vec![])
     }
 
     // The member list came, or Hypixel did not show it.
@@ -117,7 +138,12 @@ impl Core {
             format!("{} members · {online} online now", members.len()),
         ];
         let mut heading = None;
-        for (name, rank) in members.iter().skip(page * PAGE_SIZE).take(PAGE_SIZE) {
+        let shown: Vec<&&(String, Option<String>)> = members
+            .iter()
+            .skip(page * PAGE_SIZE)
+            .take(PAGE_SIZE)
+            .collect();
+        for (name, rank) in shown.iter().copied() {
             if heading != Some(rank) {
                 heading = Some(rank);
                 lines.push(format!(
@@ -139,6 +165,17 @@ impl Core {
             lines.push(format!("-# Page {} of {pages}", page + 1));
         }
         let mut blocks = vec![Block::Text(lines.join("\n"))];
+        // Discord allows 25 options in a select menu, as many as a page shows.
+        if !shown.is_empty() {
+            blocks.push(Block::Select(Select::Choice {
+                id: Control::Page(Area::Members, "card".into()).id(panel),
+                options: shown
+                    .iter()
+                    .map(|(name, _)| (name.clone(), name.clone()))
+                    .collect(),
+                selected: String::new(),
+            }));
+        }
         let mut row = Vec::new();
         if page > 0 {
             row.push(page_button(panel, page - 1, "Previous"));

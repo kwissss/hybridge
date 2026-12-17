@@ -3,8 +3,9 @@ use std::num::NonZeroU64;
 use std::time::Duration;
 
 use super::{
-    Ban, BotAccess, Card, Change, Chat, Embed, Fetch, Fetched, InactivityNotice, LimitUse, Link,
-    MessageRef, MotdSchedule, Panel, PanelInput, Refusal, Seen, WaitlistState,
+    Ban, BotAccess, Card, Change, Chat, Departure, Embed, Fetch, Fetched, InactivityNotice,
+    JoinDate, LimitUse, Link, MessageRef, MotdSchedule, Panel, PanelInput, Refusal, Seen,
+    WaitlistState,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -48,6 +49,11 @@ pub enum Event {
     SignUpPosted {
         channel: NonZeroU64,
         message: Option<NonZeroU64>,
+    },
+    // The card of this player's join request, or None when Discord refused it.
+    JoinRequestPosted {
+        player: String,
+        message: Option<MessageRef>,
     },
     // The DM to this member, or None when Discord refused it.
     DirectMessageSent {
@@ -104,8 +110,11 @@ pub struct ButtonPress {
 pub struct ModalSubmit {
     pub interaction: Interaction,
     pub modal: String,
-    // What the member typed into the modal's one text field.
-    pub value: String,
+    // What the member typed into the modal's text fields, in order.
+    pub values: Vec<String>,
+    pub user: NonZeroU64,
+    pub author: DiscordUser,
+    pub roles: Vec<NonZeroU64>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -129,6 +138,8 @@ pub enum Response {
     },
     // Replaces the card of a pressed button.
     UpdateCard(Card),
+    // A card that only the member who pressed or picked sees.
+    PrivateCard(Card),
     // A form with one text field, shown to the member who pressed a button.
     Modal {
         id: String,
@@ -302,6 +313,11 @@ pub enum Action {
     // A member's last seen time changed, or the member left the guild and their row goes.
     SaveSeen(Seen),
     ForgetSeen(String),
+    // A member joined the guild, the guild data showed a new join date, or the anniversary
+    // was posted.
+    SaveJoinDate(JoinDate),
+    // A member left the guild or was kicked.
+    SaveDeparture(Departure),
     // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname.
     // The guild channel finds the Discord server.
     SyncRoles {
@@ -311,10 +327,11 @@ pub enum Action {
         remove: Vec<NonZeroU64>,
         nickname: Option<String>,
     },
-    PostButtons {
+    // The card of a join request. Event::JoinRequestPosted gives its ID back.
+    PostJoinRequest {
         channel: NonZeroU64,
-        embed: Embed,
-        buttons: Vec<Button>,
+        player: String,
+        card: Card,
     },
     // The waitlist's sign-up message. Event::SignUpPosted gives its ID back.
     PostSignUp {

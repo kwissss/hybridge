@@ -44,6 +44,8 @@ impl Default for Settings {
             mute_limit: None,
             ban_limit: None,
             limit_uses: Vec::new(),
+            join_dates: Vec::new(),
+            departures: Vec::new(),
             stay: StayConditions::default(),
         };
         for key in KEYS {

@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 
 use super::{Invocation, Run};
 use crate::bridge::{
-    Action, Caller, Core, DiscordMessage, Level, MentionNames, RED, Requester, Response,
-    SlashCommand, commands, in_game,
+    Action, Caller, Core, DiscordMessage, Interaction, Level, MentionNames, RED, Requester,
+    Response, SlashCommand, commands, in_game,
 };
 
 impl Core {
@@ -82,19 +82,30 @@ impl Core {
     pub(in crate::bridge) fn prefix_command(
         &self,
         text: &str,
-    ) -> Option<(&'static commands::Definition, Option<String>)> {
+    ) -> Option<(&'static commands::Definition, Vec<String>)> {
         let mut words = text
             .strip_prefix(self.settings.command_prefix.as_str())?
             .split(' ');
         let definition = commands::find(words.next()?).filter(|d| commands::works_in_game(d))?;
         // The reason of an inactivity notice has spaces, so it takes the rest of the line.
-        let argument = if definition.name == commands::inactivity::INACTIVITY.name {
-            Some(words.collect::<Vec<_>>().join(" ").trim().to_string())
-                .filter(|rest| !rest.is_empty())
-        } else {
-            words.find(|word| !word.is_empty()).map(String::from)
-        };
-        Some((definition, argument))
+        if definition.name == commands::inactivity::INACTIVITY.name {
+            let rest = words.collect::<Vec<_>>().join(" ").trim().to_string();
+            return Some((
+                definition,
+                Some(rest)
+                    .filter(|rest| !rest.is_empty())
+                    .into_iter()
+                    .collect(),
+            ));
+        }
+        // Only text arguments can be written in chat, and the first other kind ends them.
+        let arguments = words
+            .filter(|word| !word.is_empty())
+            .zip(definition.arguments)
+            .take_while(|(_, argument)| argument.kind == commands::Kind::Text)
+            .map(|(word, _)| word.to_string())
+            .collect();
+        Some((definition, arguments))
     }
 
     // Discord's Administrator permission counts for nothing; only the configured roles do.
@@ -111,6 +122,36 @@ impl Core {
             Level::Officer
         } else {
             Level::Everyone
+        }
+    }
+
+    // A command that answers only the member on Discord. The member card runs its commands here
+    // too, so they get the same checks.
+    pub(in crate::bridge) fn run_privately(
+        &mut self,
+        definition: &'static commands::Definition,
+        invocation: Invocation,
+        now: Instant,
+    ) -> Vec<Action> {
+        match definition.run {
+            Run::Private(run) => run(self, invocation, now),
+            Run::Guild(_) => {
+                let (Caller::Discord(officer), Requester::Slash(interaction, _)) =
+                    (invocation.caller, invocation.requester)
+                else {
+                    return vec![];
+                };
+                self.start_moderation(
+                    definition,
+                    invocation.arguments,
+                    officer,
+                    invocation.display_name,
+                    invocation.level,
+                    interaction,
+                    now,
+                )
+            }
+            Run::Answer(_) | Run::Query(_) => vec![],
         }
     }
 
@@ -145,45 +186,12 @@ impl Core {
         };
         let level = self.level_of(&roles);
         if level < definition.level {
-            let text = format!("Only {} can use /{name}.", definition.level.members());
-            let mut actions = refusal("Not allowed", text.clone());
-            if matches!(definition.run, Run::Guild(_)) {
-                actions.push(Action::audit(commands::audit_embed(
-                    definition.title,
-                    user,
-                    &commands::written(definition, &arguments),
-                    &text,
-                    RED,
-                )));
-            }
-            return actions;
+            return level_refusal(definition, user, &arguments, interaction);
         }
-        match definition.run {
-            Run::Private(run) => {
-                let invocation = Invocation {
-                    arguments,
-                    caller: Caller::Discord(user),
-                    requester: Requester::Slash(interaction, None),
-                    level,
-                    username: author.username.clone(),
-                    display_name: author.display_name.clone(),
-                };
-                return run(self, invocation, now);
-            }
-            Run::Guild(_) => {
-                return self.start_moderation(
-                    definition,
-                    arguments,
-                    user,
-                    &author,
-                    level,
-                    interaction,
-                    now,
-                );
-            }
-            Run::Answer(_) | Run::Query(_) => {}
+        if matches!(definition.run, Run::Private(_) | Run::Guild(_)) {
+            let invocation = Invocation::on_discord(arguments, user, &author, level, interaction);
+            return self.run_privately(definition, invocation, now);
         }
-        let argument = arguments.first().cloned();
         let caller = Caller::Discord(user);
         let chat = self
             .chat_of(channel)
@@ -191,10 +199,18 @@ impl Core {
         if let Some(chat) = chat
             && !self.cooling_down(&caller, definition, now)
         {
-            let content = match &argument {
-                Some(argument) => format!("/{name} {argument}"),
-                None => format!("/{name}"),
-            };
+            let content = std::iter::once(format!("/{name}"))
+                .chain(
+                    arguments
+                        .iter()
+                        .zip(definition.arguments)
+                        .filter(|(text, argument)| {
+                            argument.kind == commands::Kind::Text && !text.is_empty()
+                        })
+                        .map(|(text, _)| text.clone()),
+                )
+                .collect::<Vec<_>>()
+                .join(" ");
             let message = DiscordMessage {
                 id: interaction.id,
                 channel,
@@ -226,4 +242,35 @@ impl Core {
             now,
         )
     }
+}
+
+// A guild command refused for the level leaves an audit entry too.
+pub(in crate::bridge) fn level_refusal(
+    definition: &commands::Definition,
+    user: NonZeroU64,
+    arguments: &[String],
+    interaction: Interaction,
+) -> Vec<Action> {
+    let text = format!(
+        "Only {} can use /{}.",
+        definition.level.members(),
+        definition.name
+    );
+    let mut actions = vec![Action::Respond {
+        interaction,
+        response: Response::Embed {
+            embed: commands::failure_embed("Not allowed", &text),
+            ephemeral: true,
+        },
+    }];
+    if matches!(definition.run, Run::Guild(_)) {
+        actions.push(Action::audit(commands::audit_embed(
+            definition.title,
+            user,
+            &commands::written(definition, arguments),
+            &text,
+            RED,
+        )));
+    }
+    actions
 }

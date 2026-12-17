@@ -29,14 +29,14 @@ pub(super) fn listed(text: &str, online: &[bool]) -> Event {
     })
 }
 
-fn officer_opens(core: &mut Core, now: Instant) -> Vec<Action> {
+pub(super) fn officer_opens(core: &mut Core, now: Instant) -> Vec<Action> {
     core.handle(
         input("open:members", &[], &[OFFICER_ROLE], false, "t1"),
         now,
     )
 }
 
-fn officer_clicks(core: &mut Core, control: &str, now: Instant) -> Vec<Action> {
+pub(super) fn officer_clicks(core: &mut Core, control: &str, now: Instant) -> Vec<Action> {
     core.handle(
         input(
             &format!("cfg:{PANEL}:{control}"),
@@ -313,7 +313,7 @@ fn steve_and_bob_offline() -> Vec<Event> {
 }
 
 // The page is open, the guild answer is on its way, and the member list came.
-fn opened_with_key() -> (Core, Instant) {
+pub(super) fn opened_with_key() -> (Core, Instant) {
     let (mut core, now) = ready_core_with(Settings {
         last_seen: vec![Seen {
             uuid: STEVE.into(),
