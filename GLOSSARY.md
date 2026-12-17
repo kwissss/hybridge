@@ -122,6 +122,10 @@ _Avoid_: Blocked word, bad word
 A post in a bridge channel about the bridge itself, such as that it is online, offline, or reconnecting.
 _Avoid_: Announcement, status message
 
+**Card**:
+A post for players in Discord's layout components: a box with the player's head, sections, and buttons. The sign-up message, the DM about an offer, and the post about a player who joined the guild are cards.
+_Avoid_: Embed (the older layout), panel (the `/config` screen)
+
 **Alert**:
 A message in the log channel that tells staff about the state of the bridge, such as a connect, a kick, or a login prompt.
 _Avoid_: Log message, guild notification
@@ -161,7 +165,7 @@ The queue of linked players who wait for a free slot in a full guild. Players jo
 _Avoid_: Queue list, application list
 
 **Sign-up message**:
-The message with the Join and Leave buttons of the waitlist and the number of players who wait. The bridge keeps it up to date.
+The card with the Join and Leave buttons of the waitlist, and a bar with the number of players who wait. The bridge keeps it up to date.
 _Avoid_: Waitlist panel, queue message
 
 **Offer**:

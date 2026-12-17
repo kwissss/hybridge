@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use std::time::Duration;
 
 use super::{
-    Ban, BotAccess, Change, Chat, Embed, Fetch, Fetched, Link, MessageRef, Panel, PanelInput,
+    Ban, BotAccess, Card, Change, Chat, Embed, Fetch, Fetched, Link, MessageRef, Panel, PanelInput,
     Refusal, Seen, WaitlistState,
 };
 
@@ -117,6 +117,8 @@ pub enum Response {
     Update {
         embed: Embed,
     },
+    // Replaces the card of a pressed button.
+    UpdateCard(Card),
     // A form with one text field, shown to the member who pressed a button.
     Modal {
         id: String,
@@ -225,6 +227,10 @@ pub enum Action {
         embeds: Vec<Embed>,
         relayed: Vec<Relayed>,
     },
+    PostCard {
+        channel: NonZeroU64,
+        card: Card,
+    },
     SetReadiness(bool),
     SendInGame(String),
     // An embed that answers one Discord message, as a Discord reply to it.
@@ -297,21 +303,18 @@ pub enum Action {
     // The waitlist's sign-up message. Event::SignUpPosted gives its ID back.
     PostSignUp {
         channel: NonZeroU64,
-        embed: Embed,
-        buttons: Vec<Button>,
+        card: Card,
     },
-    // A DM with buttons. Event::DirectMessageSent gives its ID back.
+    // A DM with a card. Event::DirectMessageSent gives its ID back.
     DirectMessage {
         member: NonZeroU64,
-        embed: Embed,
-        buttons: Vec<Button>,
+        card: Card,
     },
-    // Replaces a message that the bot posted. Buttons that are not enabled show, but nobody can
+    // Replaces a card that the bot posted. Buttons that are not enabled show, but nobody can
     // press them.
     EditMessage {
         message: MessageRef,
-        embed: Embed,
-        buttons: Vec<Button>,
+        card: Card,
         enabled: bool,
     },
     SetAccountState(AccountState),

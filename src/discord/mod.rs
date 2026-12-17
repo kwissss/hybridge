@@ -1,3 +1,4 @@
+mod card;
 mod http;
 pub mod members;
 pub mod panel;
