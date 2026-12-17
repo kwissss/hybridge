@@ -8,6 +8,7 @@ steps {
   }
   ["actionlint"] = Builtins.actionlint
   ["zizmor"] = Builtins.zizmor
+  ["shellcheck"] = Builtins.shellcheck
   ["file-size"] = new Step {
     check = "mise run file-size HEAD"
   }
