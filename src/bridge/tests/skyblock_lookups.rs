@@ -54,6 +54,17 @@ fn skills_show_the_skill_average_and_each_skill_level() {
 }
 
 #[test]
+fn catacombs_show_the_catacombs_level_and_each_class_level() {
+    let answer = game_answer("!catacombs PolarBlunk", HYPIXEL_STATS);
+    assert_eq!(
+        answer,
+        "Catacombs level for PolarBlunk (Apple) is 50, with Healer 26, Mage 39, Berserk 9, \
+         Archer 0 and Tank 1."
+    );
+    assert!(!answer.contains(": "), "{answer}");
+}
+
+#[test]
 fn level_answers_take_the_shape_of_pridge_level_rules() {
     let cases = [
         (
@@ -75,10 +86,6 @@ fn level_answers_take_the_shape_of_pridge_level_rules() {
         (
             "!skills PolarBlunk hunting",
             "Hunting level for PolarBlunk (Apple): 0 | Total XP: 49 | XP for level 1: 1",
-        ),
-        (
-            "!catacombs PolarBlunk",
-            "Catacombs level for PolarBlunk (Apple): 50 | Total XP: 600,000,000 | Overflow XP: 30,190,360",
         ),
         (
             "!catacombs PolarBlunk mage",
