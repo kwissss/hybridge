@@ -6,6 +6,7 @@ mod awaiting;
 mod bans;
 mod bans_page;
 mod bridge_account;
+mod calendar;
 mod cards;
 mod chat_line;
 mod closed;

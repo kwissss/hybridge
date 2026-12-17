@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime};
 
+use super::calendar::{days_in_month, midnight};
 use super::commands::result_embed;
 use super::embeds::{YELLOW, unix};
 use super::motd::{Purpose, numbered};
@@ -29,29 +30,15 @@ fn utc(text: &str) -> Option<SystemTime> {
     let (date, time) = text.trim().split_once(' ')?;
     let [year, month, day] = numbers(date, '-')?;
     let [hour, minute] = numbers(time, ':')?;
-    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-    let days_in_month = match month {
-        2 if leap => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    };
     let valid = year >= 1970
         && (1..=12).contains(&month)
-        && (1..=days_in_month).contains(&day)
+        && (1..=days_in_month(year, month)).contains(&day)
         && hour < 24
         && minute < 60;
     if !valid {
         return None;
     }
-    // Days from 1970-01-01 to the date, counted in years that start in March, so that the
-    // leap day comes last.
-    let year = if month <= 2 { year - 1 } else { year };
-    let (era, year_of_era) = (year / 400, year % 400);
-    let day_of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
-    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    let days = era * 146_097 + day_of_era - 719_468;
-    Some(UNIX_EPOCH + Duration::from_secs(days * 86_400 + hour * 3600 + minute * 60))
+    Some(midnight(year, month, day) + Duration::from_secs(hour * 3600 + minute * 60))
 }
 
 fn numbers<const N: usize>(text: &str, separator: char) -> Option<[u64; N]> {
