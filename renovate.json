@@ -7,6 +7,20 @@
   ],
   "semanticCommits": "enabled",
   "platformAutomerge": false,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The hk config package in hk.pkl, whose release must match the hk tool in mise.toml.",
+      "managerFilePatterns": ["/^hk\\.pkl$/"],
+      "matchStrings": [
+        "package://github\\.com/jdx/hk/releases/download/v(?<currentValue>\\d+\\.\\d+\\.\\d+)/hk@\\d+\\.\\d+\\.\\d+#"
+      ],
+      "depNameTemplate": "hk",
+      "packageNameTemplate": "jdx/hk",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    }
+  ],
   "packageRules": [
     {
       "matchUpdateTypes": ["patch", "digest"],
@@ -15,6 +29,14 @@
     {
       "description": "One PR for all mise tools: separate PRs change neighboring lines of mise.toml, so each merge conflicts with the rest.",
       "matchManagers": ["mise"],
+      "groupName": "mise tools",
+      "groupSlug": "mise-tools",
+      "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "hk.pkl moves in the same PR as the hk tool.",
+      "matchManagers": ["custom.regex"],
+      "matchDepNames": ["hk"],
       "groupName": "mise tools",
       "groupSlug": "mise-tools",
       "minimumReleaseAge": "3 days"

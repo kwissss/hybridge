@@ -7,7 +7,7 @@ publish = false
 
 [dependencies]
 axum = "0.8.9"
-azalea = { git = "https://github.com/azalea-rs/azalea", rev = "4e1b325e089efe137e23cf13522c335ea7907531", version = "0.16.0", default-features = false, features = ["online-mode"] }
+azalea = { version = "0.17.0", default-features = false, features = ["online-mode"] }
 emojis = "0.9.1"
 flate2 = "1.1.11"
 opentelemetry = { version = "0.33.1", default-features = false, features = ["trace", "metrics", "logs"] }
