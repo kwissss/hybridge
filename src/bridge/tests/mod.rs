@@ -59,6 +59,15 @@ const LOG_CHANNEL: NonZeroU64 = NonZeroU64::new(45).unwrap();
 
 const MESSAGE_ID: NonZeroU64 = NonZeroU64::new(1000).unwrap();
 
+fn unix_time(seconds: u64) -> SystemTime {
+    std::time::UNIX_EPOCH + Duration::from_secs(seconds)
+}
+
+// Seconds after the wall clock of settings(). ready_core starts 2 seconds after it.
+fn wall(seconds: u64) -> SystemTime {
+    unix_time(1_700_000_000 + seconds)
+}
+
 fn settings() -> Settings {
     Settings {
         guild_channel: Some(GUILD_CHANNEL),

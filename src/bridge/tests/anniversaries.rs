@@ -1,5 +1,3 @@
-use std::time::UNIX_EPOCH;
-
 use super::auto_links::{MOJANG_STEVE, STEVE};
 use super::members_page::{BRIDGE_ACCOUNT, HYPIXEL_GUILD, opened_with_key};
 use super::*;
@@ -10,26 +8,22 @@ const STEVE_JOINED: u64 = 1_700_000_000;
 const FIRST_ANNIVERSARY: u64 = 1_731_546_000;
 const DAY: u64 = 86_400;
 
-fn at(seconds: u64) -> SystemTime {
-    UNIX_EPOCH + Duration::from_secs(seconds)
-}
-
 fn joined(joined: u64, celebrated: Option<u64>) -> JoinDate {
     JoinDate {
         uuid: STEVE.into(),
-        joined: at(joined),
-        celebrated: celebrated.map(at),
+        joined: unix_time(joined),
+        celebrated: celebrated.map(unix_time),
     }
 }
 
 // The bridge starts at the wall time, and Discord connects 2 seconds later.
 fn start_on(wall: u64, join_dates: Vec<JoinDate>, filtered_words: Vec<String>) -> Started {
     let (mut core, now) = connected_core_with(Settings {
-        wall_start: at(wall),
+        wall_start: unix_time(wall),
         last_seen: vec![Seen {
             uuid: STEVE.into(),
             name: "Steve".into(),
-            at: at(STEVE_JOINED),
+            at: unix_time(STEVE_JOINED),
         }],
         join_dates,
         filtered_words,

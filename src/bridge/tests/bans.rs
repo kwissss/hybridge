@@ -12,11 +12,6 @@ fn steve() -> Event {
     fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE)
 }
 
-// ready_core starts 2 seconds after the wall clock of settings().
-fn wall(seconds: u64) -> SystemTime {
-    std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000 + seconds)
-}
-
 fn ban(reason: &str, until: Option<SystemTime>) -> Ban {
     Ban {
         uuid: STEVE.into(),

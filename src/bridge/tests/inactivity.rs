@@ -2,11 +2,6 @@ use super::auto_links::link;
 use super::moderation::{officer_slash, refused, slash_interaction};
 use super::*;
 
-// ready_core starts 2 seconds after the wall clock of settings().
-fn wall(seconds: u64) -> SystemTime {
-    std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000 + seconds)
-}
-
 const TWO_WEEKS: u64 = 14 * 86_400;
 
 fn linked() -> Settings {

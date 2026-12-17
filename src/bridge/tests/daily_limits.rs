@@ -5,11 +5,6 @@ use super::moderation::{
 use super::panel::{PANEL, click, input, panel_of, text};
 use super::*;
 
-// ready_core starts 2 seconds after the wall clock of settings().
-fn wall(seconds: u64) -> SystemTime {
-    std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000 + seconds)
-}
-
 pub(super) fn counted(limit: DailyLimit, seconds: u64) -> LimitUse {
     LimitUse {
         officer: OFFICER,
