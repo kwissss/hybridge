@@ -93,6 +93,7 @@ impl Core {
             return self.lookup_outcomes(outcomes, now);
         }
         let mut facts = vec![self.request_facts(player, &check.ban, level)];
+        facts.extend(self.history(player, now));
         if !check.note.is_empty() {
             facts.push(check.note);
         }

@@ -112,6 +112,7 @@ async fn main() -> ExitCode {
         inactivity_notices: store.inactivity_notices(),
         limit_uses: store.limit_uses(),
         join_dates: store.join_dates(),
+        departures: store.departures(),
         ..Settings::default()
     };
     for (key, value, source) in &config.settings {
@@ -359,6 +360,9 @@ impl Effects {
             }
             Action::SaveJoinDate(date) => {
                 let _ = self.store_jobs.send(StoreJob::JoinDate(date));
+            }
+            Action::SaveDeparture(departure) => {
+                let _ = self.store_jobs.send(StoreJob::Departure(departure));
             }
             Action::ForgetSeen(uuid) => {
                 let _ = self.store_jobs.send(StoreJob::ForgetSeen(uuid));

@@ -110,10 +110,7 @@ impl Core {
             }
             Notification::LeftGuild | Notification::Kicked => {
                 self.last_seen.online.remove(&key);
-                let outcomes = self
-                    .lookups
-                    .find_uuid(player.to_string(), UuidUse::Left, now);
-                return self.lookup_outcomes(outcomes, now);
+                return vec![];
             }
             _ => return vec![],
         }

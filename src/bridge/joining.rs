@@ -78,9 +78,12 @@ fn accept_audit(player: String, reason: String, reply: &str, color: u32) -> Acti
 }
 
 impl Core {
-    // Without bans and offers, the check needs no UUID.
+    // Without bans, offers, and departures, the check needs no UUID.
     pub(super) fn join_requested(&mut self, player: &str, now: Instant) -> Vec<Action> {
-        if self.bans.all().is_empty() && self.waitlist.offers.is_empty() {
+        if self.bans.all().is_empty()
+            && self.waitlist.offers.is_empty()
+            && self.departures.is_empty()
+        {
             return self.join_unbanned(player, None, now);
         }
         self.find_uuid(player, UuidUse::JoinRequest, now)
@@ -123,7 +126,7 @@ impl Core {
     ) -> Vec<Action> {
         let uuid = match uuid {
             Ok(uuid) => uuid,
-            // Only the offer needed the UUID, so the offer holder is found by name.
+            // The history can wait, and the offer holder is found by name.
             Err(_) if self.bans.all().is_empty() => return self.join_unbanned(player, None, now),
             Err(text) => {
                 let check = JoinCheck {

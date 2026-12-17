@@ -9,7 +9,7 @@ use crate::bridge::commands::{self, Definition, Level, audit_embed, result_embed
 use crate::bridge::embeds::alert;
 use crate::bridge::embeds::{GREEN, RED, YELLOW};
 use crate::bridge::limits::DailyLimit;
-use crate::bridge::{Action, ButtonPress, Core, Interaction, ONLINE_LINE, Response, in_game};
+use crate::bridge::{Action, ButtonPress, Core, Interaction, Kick, ONLINE_LINE, Response, in_game};
 
 pub(in crate::bridge) struct ModerationRequest {
     pub(in crate::bridge) definition: &'static Definition,
@@ -19,6 +19,8 @@ pub(in crate::bridge) struct ModerationRequest {
     // As the officer wrote it, for the audit entry.
     pub(in crate::bridge) command: String,
     pub(in crate::bridge) player: String,
+    // The second argument, such as the reason of a kick.
+    second: String,
     line: String,
     // The daily limit that the officer who asked uses up when the action runs. None for an
     // admin and for a command without a limit.
@@ -43,10 +45,18 @@ impl ModerationRequest {
             officer_name,
             command: commands::written(&guild::KICK, &[player.into(), reason.into()]),
             player: player.into(),
+            second: reason.into(),
             line,
             limit: limited.then_some(DailyLimit::Kick),
         }
     }
+}
+
+// The officer that the guild notification of a guild command names instead of the bridge
+// account.
+pub(in crate::bridge) struct Credit {
+    pub(in crate::bridge) label: String,
+    pub(in crate::bridge) kick: Option<Kick>,
 }
 
 #[derive(Default)]
@@ -115,6 +125,7 @@ impl Core {
             officer_name,
             command,
             player,
+            second: second_argument.clone(),
             line,
             limit,
         };
@@ -203,6 +214,7 @@ impl Core {
             command,
             line: format!("g accept {player}"),
             player,
+            second: String::new(),
             limit: None,
         });
         // The card is in Discord's layout components, which take no embed, so the officer
@@ -224,7 +236,7 @@ impl Core {
     pub(in crate::bridge) fn moderation_reply(
         &mut self,
         line: &str,
-    ) -> (Vec<Action>, Option<String>) {
+    ) -> (Vec<Action>, Option<Credit>) {
         if !self.awaiting.order().contains(&Waiter::Moderation) {
             return (vec![], None);
         }
@@ -247,7 +259,13 @@ impl Core {
             .pop_front()
             .expect("the request is still pending");
         self.awaiting.done(Waiter::Moderation);
-        let officer = (success && guild.credit).then(|| officer_label(&request.officer_name));
+        let officer = (success && guild.credit).then(|| Credit {
+            label: officer_label(&request.officer_name),
+            kick: (request.definition.name == guild::KICK.name).then(|| Kick::Discord {
+                officer: request.officer,
+                reason: request.second.clone(),
+            }),
+        });
         let reply = (guild.explain)(&request.player, reply);
         (
             finish(request, reply, if success { GREEN } else { RED }),
