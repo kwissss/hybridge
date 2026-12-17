@@ -5,6 +5,7 @@ mod auto_links;
 mod bans;
 mod commands;
 mod connection;
+mod daily_limits;
 mod delivery;
 mod durations;
 mod guild_notifications;
@@ -83,6 +84,10 @@ fn settings() -> Settings {
         motd_schedule: None,
         inactivity_notices: Vec::new(),
         max_inactivity: Duration::from_secs(30 * 86_400),
+        kick_limit: Some(10),
+        mute_limit: Some(20),
+        ban_limit: Some(5),
+        limit_uses: Vec::new(),
     }
 }
 

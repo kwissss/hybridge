@@ -8,6 +8,7 @@ use crate::bridge::commands::replies;
 use crate::bridge::commands::{self, Definition, Level, audit_embed, result_embed};
 use crate::bridge::embeds::alert;
 use crate::bridge::embeds::{GREEN, RED, YELLOW};
+use crate::bridge::limits::DailyLimit;
 use crate::bridge::{
     Action, Button, ButtonPress, Core, DiscordUser, Interaction, ONLINE_LINE, Response, in_game,
 };
@@ -15,12 +16,15 @@ use crate::bridge::{
 pub(in crate::bridge) struct ModerationRequest {
     pub(in crate::bridge) definition: &'static Definition,
     pub(in crate::bridge) reply_token: String,
-    officer: NonZeroU64,
+    pub(in crate::bridge) officer: NonZeroU64,
     officer_name: String,
     // As the officer wrote it, for the audit entry.
-    command: String,
+    pub(in crate::bridge) command: String,
     pub(in crate::bridge) player: String,
     line: String,
+    // The daily limit that the officer who asked uses up when the action runs. None for an
+    // admin and for a command without a limit.
+    pub(in crate::bridge) limit: Option<DailyLimit>,
 }
 
 impl ModerationRequest {
@@ -32,6 +36,7 @@ impl ModerationRequest {
         officer: NonZeroU64,
         officer_name: String,
         reply_token: String,
+        limited: bool,
     ) -> Self {
         Self {
             definition: &guild::KICK,
@@ -41,6 +46,7 @@ impl ModerationRequest {
             command: commands::written(&guild::KICK, &[player.into(), reason.into()]),
             player: player.into(),
             line,
+            limit: limited.then_some(DailyLimit::Kick),
         }
     }
 }
@@ -53,12 +59,14 @@ pub struct Moderation {
 }
 
 impl Core {
+    #[allow(clippy::too_many_arguments)]
     pub(in crate::bridge) fn start_moderation(
         &mut self,
         definition: &'static Definition,
         arguments: Vec<String>,
         officer: NonZeroU64,
         author: &DiscordUser,
+        level: Level,
         interaction: Interaction,
         now: Instant,
     ) -> Vec<Action> {
@@ -94,6 +102,14 @@ impl Core {
         if line.len() > in_game::LINE_LIMIT {
             return refuse("The reason is too long.");
         }
+        let limit = DailyLimit::of(definition).filter(|_| level < Level::Admin);
+        if let Some(limit) = limit
+            && let Some((text, alert)) = self.over_limit(officer, limit, &command, now)
+        {
+            let mut actions = refuse(&text);
+            actions.push(alert);
+            return actions;
+        }
         let request = ModerationRequest {
             definition,
             reply_token: interaction.token.clone(),
@@ -102,6 +118,7 @@ impl Core {
             command,
             player,
             line,
+            limit,
         };
         if definition.name == LEAVE.name && request.player.is_empty() {
             self.look_up_guild_then_leave(request, interaction.clone());
@@ -114,11 +131,17 @@ impl Core {
             let question = question(&request.player, &second_argument);
             return self.ask_to_confirm(request, &question, interaction, now);
         }
-        self.queue_moderation(request);
-        vec![Action::Respond {
+        let mut actions = vec![Action::Respond {
             interaction,
             response: Response::Deferred { ephemeral: true },
-        }]
+        }];
+        actions.extend(
+            request
+                .limit
+                .map(|limit| self.count_use(officer, limit, now)),
+        );
+        self.queue_moderation(request);
+        actions
     }
 
     // An account in no guild has nothing to relay, so it takes the first invitation at once:
@@ -216,6 +239,7 @@ impl Core {
             command,
             line: format!("g accept {player}"),
             player,
+            limit: None,
         });
         vec![Action::Respond {
             interaction,

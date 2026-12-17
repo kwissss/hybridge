@@ -44,7 +44,13 @@ impl Area {
             Area::Access => (
                 "access",
                 Level::Admin,
-                &[Key::OfficerRoles, Key::AdminRoles],
+                &[
+                    Key::OfficerRoles,
+                    Key::AdminRoles,
+                    Key::KickLimit,
+                    Key::MuteLimit,
+                    Key::BanLimit,
+                ],
             ),
             Area::Roles => (
                 "roles",

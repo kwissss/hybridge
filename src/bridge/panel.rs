@@ -170,7 +170,7 @@ impl Core {
                 actions.extend(self.area_opened(id, *area, now));
             }
             Control::Page(area, action) => {
-                match self.page_control(id, *area, action, &input, now) {
+                match self.page_control(id, *area, action, &input, level, now) {
                     Answer::Redraw(more) => actions.extend(more),
                     Answer::Form(form) => {
                         return vec![Action::PanelRespond {
@@ -251,12 +251,13 @@ impl Core {
         area: Area,
         action: &str,
         input: &PanelInput,
+        level: Level,
         now: Instant,
     ) -> Answer {
         match area {
             Area::Motd => self.motd_control(panel, action, input, now),
             Area::Members => Answer::Redraw(self.members_control(panel, action)),
-            Area::Bans => self.bans_control(panel, action, input, now),
+            Area::Bans => self.bans_control(panel, action, input, level, now),
             Area::Joining => Answer::Redraw(self.joining_control(action, input, now)),
             _ => Answer::Redraw(vec![]),
         }
@@ -305,6 +306,14 @@ impl Core {
             (Control::Text(_), SettingValue::Duration(_)) => {
                 SettingValue::Duration(durations::parse(first).ok_or(durations::UNREADABLE)?)
             }
+            (Control::Text(_), SettingValue::Limit(_)) => match first.trim() {
+                off if off.eq_ignore_ascii_case("off") => SettingValue::Limit(None),
+                number => SettingValue::Limit(Some(
+                    number
+                        .parse()
+                        .map_err(|_| "Write the limit as a whole number, such as 10, or off.")?,
+                )),
+            },
             _ => return Err("This control does not change that setting.".into()),
         })
     }
@@ -361,6 +370,21 @@ impl Core {
                     required: true,
                 },
             ),
+            SettingValue::Limit(most) => {
+                let (title, actions) = match key {
+                    Key::KickLimit => ("Kick limit", "Kicks"),
+                    Key::MuteLimit => ("Mute limit", "Mutes"),
+                    _ => ("Ban limit", "Bans"),
+                };
+                let field = FormField {
+                    label: format!("{actions} a day for each officer, or off"),
+                    value: most.map_or("off".into(), |most| most.to_string()),
+                    long: false,
+                    max_length: 5,
+                    required: true,
+                };
+                (title, field)
+            }
             _ => return None,
         };
         Some(PanelResponse::Form {

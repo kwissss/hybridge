@@ -36,9 +36,12 @@ pub enum Key {
     Welcome,
     WelcomeTemplate,
     MaxInactivity,
+    KickLimit,
+    MuteLimit,
+    BanLimit,
 }
 
-pub const KEYS: [Key; 21] = [
+pub const KEYS: [Key; 24] = [
     Key::GuildChannel,
     Key::OfficerChannel,
     Key::LogChannel,
@@ -60,6 +63,9 @@ pub const KEYS: [Key; 21] = [
     Key::Welcome,
     Key::WelcomeTemplate,
     Key::MaxInactivity,
+    Key::KickLimit,
+    Key::MuteLimit,
+    Key::BanLimit,
 ];
 
 impl Key {
@@ -86,6 +92,9 @@ impl Key {
             Key::Welcome => "joining.welcome",
             Key::WelcomeTemplate => "joining.welcome_template",
             Key::MaxInactivity => "inactivity.max_duration",
+            Key::KickLimit => "limits.kicks",
+            Key::MuteLimit => "limits.mutes",
+            Key::BanLimit => "limits.bans",
         }
     }
 
@@ -116,6 +125,9 @@ impl Key {
             Key::Welcome => "welcome message",
             Key::WelcomeTemplate => "welcome template",
             Key::MaxInactivity => "longest inactivity notice",
+            Key::KickLimit => "kick limit",
+            Key::MuteLimit => "mute limit",
+            Key::BanLimit => "ban limit",
         }
     }
 
@@ -137,6 +149,9 @@ impl Key {
             Key::MinLevel => SettingValue::Level(0),
             Key::WelcomeTemplate => SettingValue::Template(DEFAULT_WELCOME.into()),
             Key::MaxInactivity => SettingValue::Duration(Duration::from_secs(30 * 86_400)),
+            Key::KickLimit => SettingValue::Limit(Some(10)),
+            Key::MuteLimit => SettingValue::Limit(Some(20)),
+            Key::BanLimit => SettingValue::Limit(Some(5)),
         }
     }
 
@@ -160,6 +175,7 @@ impl Key {
             SettingValue::Level(_) => "a SkyBlock level, such as 100, or 0 for none",
             SettingValue::Template(_) => String::EXPECTED,
             SettingValue::Duration(_) => "a duration, such as 30d or 2 weeks",
+            SettingValue::Limit(_) => "a number a day, such as 10, or off",
         }
     }
 
@@ -176,6 +192,10 @@ impl Key {
             SettingValue::Level(_) => SettingValue::Level(text.parse().ok()?),
             SettingValue::Template(_) => SettingValue::Template(String::parse(text)?),
             SettingValue::Duration(_) => SettingValue::Duration(durations::parse(text)?),
+            SettingValue::Limit(_) => SettingValue::Limit(match text {
+                "off" => None,
+                number => Some(number.parse().ok()?),
+            }),
         })
     }
 
@@ -207,6 +227,8 @@ pub enum SettingValue {
     // A line for the game, with a placeholder such as {player}.
     Template(String),
     Duration(Duration),
+    // None is off.
+    Limit(Option<u16>),
 }
 
 impl SettingValue {
@@ -245,6 +267,8 @@ impl SettingValue {
             SettingValue::Words(words) => words.join(","),
             SettingValue::Level(level) => level.to_string(),
             SettingValue::Duration(length) => durations::hypixel(*length),
+            SettingValue::Limit(Some(most)) => most.to_string(),
+            SettingValue::Limit(None) => "off".into(),
         }
     }
 
@@ -279,6 +303,8 @@ impl SettingValue {
             SettingValue::Level(0) => "none".into(),
             SettingValue::Level(level) => level.to_string(),
             SettingValue::Duration(length) => duration(*length),
+            SettingValue::Limit(Some(most)) => format!("{most} a day"),
+            SettingValue::Limit(None) => "off".into(),
         }
     }
 }
@@ -332,6 +358,10 @@ impl Default for Settings {
             motd_schedule: None,
             inactivity_notices: Vec::new(),
             max_inactivity: Duration::ZERO,
+            kick_limit: None,
+            mute_limit: None,
+            ban_limit: None,
+            limit_uses: Vec::new(),
         };
         for key in KEYS {
             settings.set(key, key.default_value());
@@ -365,6 +395,9 @@ impl Settings {
             Key::Welcome => SettingValue::Flag(s.welcome),
             Key::WelcomeTemplate => SettingValue::Template(s.welcome_template.clone()),
             Key::MaxInactivity => SettingValue::Duration(s.max_inactivity),
+            Key::KickLimit => SettingValue::Limit(s.kick_limit),
+            Key::MuteLimit => SettingValue::Limit(s.mute_limit),
+            Key::BanLimit => SettingValue::Limit(s.ban_limit),
         }
     }
 
@@ -392,6 +425,9 @@ impl Settings {
             (Key::Welcome, SettingValue::Flag(on)) => s.welcome = on,
             (Key::WelcomeTemplate, SettingValue::Template(text)) => s.welcome_template = text,
             (Key::MaxInactivity, SettingValue::Duration(length)) => s.max_inactivity = length,
+            (Key::KickLimit, SettingValue::Limit(most)) => s.kick_limit = most,
+            (Key::MuteLimit, SettingValue::Limit(most)) => s.mute_limit = most,
+            (Key::BanLimit, SettingValue::Limit(most)) => s.ban_limit = most,
             (key, value) => unreachable!("{value:?} is not a value of {key:?}"),
         }
     }

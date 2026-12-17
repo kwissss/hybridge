@@ -249,6 +249,20 @@ impl Core {
             let offline = "The bridge is not connected to Hypixel.";
             return vec![refuse(offline, interaction), audit(&request, offline, RED)];
         }
+        // Other actions of the officer may have run since the question.
+        let mut counted = None;
+        if let Some(limit) = request.limit {
+            if let Some((text, alert)) =
+                self.over_limit(request.officer, limit, &request.command, now)
+            {
+                return vec![
+                    refuse(&text, interaction),
+                    audit(&request, &text, RED),
+                    alert,
+                ];
+            }
+            counted = Some(self.count_use(request.officer, limit, now));
+        }
         let embed = result_embed(
             title,
             &format!("{} **{}**…", check.doing, request.player),
@@ -256,10 +270,12 @@ impl Core {
         );
         request.reply_token = interaction.token.clone();
         self.queue_moderation(request);
-        vec![Action::Respond {
+        let mut actions = vec![Action::Respond {
             interaction,
             response: Response::Update { embed },
-        }]
+        }];
+        actions.extend(counted);
+        actions
     }
 
     // The login link goes to this reply too, so the admin can stay in their channel.

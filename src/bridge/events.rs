@@ -3,8 +3,8 @@ use std::num::NonZeroU64;
 use std::time::Duration;
 
 use super::{
-    Ban, BotAccess, Card, Change, Chat, Embed, Fetch, Fetched, InactivityNotice, Link, MessageRef,
-    MotdSchedule, Panel, PanelInput, Refusal, Seen, WaitlistState,
+    Ban, BotAccess, Card, Change, Chat, Embed, Fetch, Fetched, InactivityNotice, LimitUse, Link,
+    MessageRef, MotdSchedule, Panel, PanelInput, Refusal, Seen, WaitlistState,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -292,6 +292,7 @@ pub enum Action {
     },
     // The bans changed, so the store gets all of them.
     SaveBans(Vec<Ban>),
+    SaveLimitUses(Vec<LimitUse>),
     SaveWaitlist(WaitlistState),
     // The inactivity notices changed, so the store gets all of them.
     SaveInactivityNotices(Vec<InactivityNotice>),

@@ -1,4 +1,5 @@
 use super::auto_links::{MOJANG_STEVE, STEVE};
+use super::daily_limits::counted;
 use super::join_requests::{JOINED, REQUEST};
 use super::moderation::{
     KICKED, OFFICER, deferred_privately, modal_interaction, officer_slash, press, refused, result,
@@ -82,6 +83,7 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
             },
             Action::SaveBans(vec![ban("griefing", None)]),
             ban_audit("griefing", "No end"),
+            Action::SaveLimitUses(vec![counted(DailyLimit::Ban, 2)]),
         ]
     );
     core.handle(press("confirm:600", "b1"), now);
@@ -94,6 +96,11 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
                     embed: answer("Kick", "Kicking **Steve**…", YELLOW),
                 },
             },
+            // The kick that follows a ban counts as a kick too.
+            Action::SaveLimitUses(vec![
+                counted(DailyLimit::Ban, 2),
+                counted(DailyLimit::Kick, 2)
+            ]),
             Action::SendInGame("g kick Steve griefing".into()),
         ]
     );

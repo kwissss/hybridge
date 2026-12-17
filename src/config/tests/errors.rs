@@ -248,6 +248,15 @@ fn errors() {
             }],
         ),
         (
+            "daily limit that is no number",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__LIMITS__BANS", "few")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__LIMITS__BANS"),
+                expected: "a number a day, such as 10, or off",
+            }],
+        ),
+        (
             "guild channel zero",
             &[TOKEN, ("HYBRIDGE__DISCORD__GUILD_CHANNEL", "0")],
             &[],

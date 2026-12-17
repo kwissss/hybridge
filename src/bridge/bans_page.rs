@@ -2,6 +2,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::bans::Ban;
+use super::commands::Level;
 use super::embeds::unix;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
@@ -77,6 +78,7 @@ impl Core {
         panel: NonZeroU64,
         action: &str,
         input: &PanelInput,
+        level: Level,
         now: Instant,
     ) -> Answer {
         if let Some(uuid) = action.strip_prefix("remove:") {
@@ -103,6 +105,7 @@ impl Core {
                     &input.values,
                     input.user,
                     input.name.clone(),
+                    level < Level::Admin,
                     input.interaction.clone(),
                     now,
                 );

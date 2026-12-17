@@ -18,6 +18,7 @@ mod in_game;
 mod inactivity;
 mod joining;
 mod last_seen;
+mod limits;
 mod links;
 mod lookup_answers;
 mod lookups;
@@ -77,6 +78,8 @@ pub use inactivity::InactivityNotice;
 use joining::Joining;
 use last_seen::LastSeen;
 pub use last_seen::Seen;
+use limits::LimitUses;
+pub use limits::{DailyLimit, LimitUse};
 use lookups::Lookups;
 pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit, player_of};
 use members_page::Members;
@@ -206,6 +209,12 @@ pub struct Settings {
     pub inactivity_notices: Vec<InactivityNotice>,
     // The longest inactivity notice that a member can set.
     pub max_inactivity: Duration,
+    // Each officer's kicks, mutes, and bans in 24 hours, or None for no limit.
+    pub kick_limit: Option<u16>,
+    pub mute_limit: Option<u16>,
+    pub ban_limit: Option<u16>,
+    // As the store held them at start.
+    pub limit_uses: Vec<LimitUse>,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -239,6 +248,7 @@ pub struct Core {
     joining: Joining,
     waitlist: Waitlist,
     inactivity_notices: Vec<InactivityNotice>,
+    limit_uses: LimitUses,
 }
 
 impl Core {
@@ -257,6 +267,7 @@ impl Core {
             waitlist: Waitlist::new(std::mem::take(&mut settings.waitlist)),
             inactivity_notices: std::mem::take(&mut settings.inactivity_notices),
             motd: Motd::new(settings.motd_schedule.take()),
+            limit_uses: LimitUses::new(std::mem::take(&mut settings.limit_uses)),
             settings,
             connections: Connections::default(),
             bridge_account: BridgeAccount::default(),
