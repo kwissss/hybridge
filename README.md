@@ -56,7 +56,7 @@ The bridge account is the Minecraft account that Hybridge logs in with.
 
 1. Use a separate Minecraft account, not your own.
 2. Invite it to your guild. Hybridge accepts the invitation by itself.
-3. Give it a guild rank with officer chat and the permissions for the moderation commands that you want.
+3. Give it a guild rank as described in [Guild rank](#guild-rank).
 4. Keep its game language on English, and its guild join and leave notifications on.
 
 > [!WARNING]
@@ -65,6 +65,24 @@ The bridge account is the Minecraft account that Hybridge logs in with.
 On the first start, Hybridge posts a Microsoft login link in the log and the log channel. Open it and log in with the bridge account.
 
 Hypixel can mute an account for spam, advertising, or numbers that look like an IP address. Hybridge cuts a Discord message to four lines in the game, and writes `192.168.0.1` as `192,168,0,1`.
+
+#### Guild rank
+
+The moderation commands run as the bridge account, so the guild rank of the bridge account decides what they can do. Hypixel lets a rank kick, mute, promote, and demote members only up to its own rank. Give the bridge account the highest rank below Guild Master, usually the officer rank, so that the commands work on all other members.
+
+In the game, the Guild Master turns on these permissions for the rank with `/g permissions`:
+
+| Permission | Needed for |
+| --- | --- |
+| Officer Chat | the officer channel |
+| Invite members | `/invite` and the waitlist offers |
+| Kick Members | `/kick`, and the kick of a banned player |
+| Mute Members | `/mute` and `/unmute` |
+| Change ranks | `/promote`, `/demote`, and `/setrank` |
+| Modify Guild MOTD | the MOTD page |
+| Audit Log | `/log` |
+
+If the rank lacks a permission, the command fails, and the officer sees Hypixel's reply.
 
 ### Discord bot
 
@@ -174,7 +192,7 @@ The two bridge account metrics have no value until Hypixel shows how the account
 
 ## Releases
 
-Each release publishes one amd64 image to `ghcr.io/kwissss/hybridge`, with the tags `<version>` and `<major>.<minor>`. It also publishes the Helm chart to `oci://ghcr.io/kwissss/charts/hybridge` with the same version, pinned to the image digest. Each image has an SBOM and a build provenance attestation. The image and the chart are signed with cosign keyless signing, and the summary of each release run lists the `cosign verify` commands.
+Each release publishes one amd64 image to `ghcr.io/kwissss/hybridge`, with the tags `<version>` and `<major>.<minor>`. It also publishes the Helm chart to `oci://ghcr.io/kwissss/charts/hybridge` with the same version, pinned to the image digest. Each image has an SBOM and a build provenance attestation. Cosign keyless signing signs the chart and the attestation manifest of the image, which names the image digest. The summary of each release run lists the `cosign verify` commands.
 
 ## License
 
