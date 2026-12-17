@@ -25,10 +25,10 @@ use twilight_model::id::marker::UserMarker;
 use twilight_model::user::User;
 
 use crate::bridge::{
-    Attachment, ButtonPress, DiscordMessage, DiscordUser, Event, Interaction, MentionNames,
-    ModalSubmit, PostedEmbed, Reply, Side, SlashCommand,
+    Attachment, Autocomplete, ButtonPress, DiscordMessage, DiscordUser, Event, Interaction,
+    MentionNames, ModalSubmit, PostedEmbed, Reply, Side, SlashCommand,
 };
-use slash_commands::{arguments, register_commands};
+use slash_commands::{arguments, focused, register_commands};
 
 pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
     let intents = Intents::GUILDS | Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
@@ -95,6 +95,26 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                     user: user.id.into_nonzero(),
                     author: discord_user(user, interaction.member.as_ref(), false),
                     roles: guild_member_roles(interaction.member.as_ref()),
+                })
+            }
+            Ok(GatewayEvent::InteractionCreate(interaction))
+                if interaction.kind == InteractionType::ApplicationCommandAutocomplete =>
+            {
+                let interaction = interaction.0;
+                let Some(InteractionData::ApplicationCommand(data)) = &interaction.data else {
+                    continue;
+                };
+                let Some((option, typed)) = focused(&data.options) else {
+                    continue;
+                };
+                Event::Autocomplete(Autocomplete {
+                    interaction: Interaction {
+                        id: interaction.id.into_nonzero(),
+                        token: interaction.token.clone(),
+                    },
+                    command: data.name.clone(),
+                    option,
+                    typed,
                 })
             }
             Ok(GatewayEvent::InteractionCreate(interaction))

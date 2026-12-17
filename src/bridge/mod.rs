@@ -33,6 +33,7 @@ mod panel_view;
 mod roles;
 mod send_queue;
 mod setting;
+mod suggestions;
 mod to_discord;
 mod to_game;
 mod waitlist;
@@ -67,9 +68,9 @@ use embeds::{
 };
 pub use embeds::{Embed, head, unix};
 pub use events::{
-    AccountState, Action, Attachment, Button, ButtonPress, ChatText, DiscordMessage, DiscordUser,
-    Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames, ModalSubmit,
-    PanelResponse, PostedEmbed, Relayed, Reply, Response, Side, SlashCommand,
+    AccountState, Action, Attachment, Autocomplete, Button, ButtonPress, ChatText, DiscordMessage,
+    DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames,
+    ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response, Side, SlashCommand,
 };
 use joining::Joining;
 use last_seen::LastSeen;
@@ -363,6 +364,7 @@ impl Core {
                 self.chat_line(line, &colors, None, now)
             }
             Event::SlashCommand(command) => self.slash_command(command, now),
+            Event::Autocomplete(request) => self.suggest(request),
             Event::Connected(side) => self.set_connection(side, true, now),
             Event::Disconnected(side) => self.set_connection(side, false, now),
             Event::BridgeAccount(name) => {

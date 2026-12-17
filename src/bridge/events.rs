@@ -28,6 +28,7 @@ pub enum Event {
     LoginPrompt(String),
     DiscordMessage(Box<DiscordMessage>),
     SlashCommand(SlashCommand),
+    Autocomplete(Autocomplete),
     ButtonPress(ButtonPress),
     ModalSubmit(ModalSubmit),
     PanelInput(PanelInput),
@@ -81,6 +82,15 @@ pub struct SlashCommand {
     pub roles: Vec<NonZeroU64>,
 }
 
+// A member types into an option of a slash command, and Discord asks for suggestions.
+#[derive(Debug, PartialEq)]
+pub struct Autocomplete {
+    pub interaction: Interaction,
+    pub command: String,
+    pub option: String,
+    pub typed: String,
+}
+
 #[derive(Debug, PartialEq)]
 pub struct ButtonPress {
     pub interaction: Interaction,
@@ -126,6 +136,8 @@ pub enum Response {
         label: String,
         description: String,
     },
+    // The names that Discord offers under an option while the member types.
+    Suggestions(Vec<String>),
 }
 
 #[derive(Debug, PartialEq)]

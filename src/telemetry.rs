@@ -372,6 +372,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::LoginPrompt(_) => "login_prompt",
         Event::DiscordMessage(_) => "discord_message",
         Event::SlashCommand(_) => "slash_command",
+        Event::Autocomplete(_) => "autocomplete",
         Event::ButtonPress(_) => "button_press",
         Event::ModalSubmit(_) => "modal_submit",
         Event::PanelInput(_) => "panel_input",

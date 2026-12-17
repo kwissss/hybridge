@@ -52,6 +52,10 @@ impl LastSeen {
         self.online.contains(&player.to_ascii_lowercase())
     }
 
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.rows.values().map(|row| row.name.as_str())
+    }
+
     // A row takes a member's new name at a sighting and after a full member list.
     pub fn of_player(&self, player: &str) -> Option<SystemTime> {
         self.rows
