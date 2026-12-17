@@ -23,7 +23,7 @@ pub(super) fn days_in_month(year: u64, month: u64) -> u64 {
     }
 }
 
-// The UTC date of the time as year, month, and day.
+// Year, month, and day.
 pub(super) fn date(time: SystemTime) -> (u64, u64, u64) {
     let days = unix(time) / DAY + TO_EPOCH;
     let (era, day_of_era) = (days / ERA, days % ERA);
