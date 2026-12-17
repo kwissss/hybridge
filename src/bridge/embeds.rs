@@ -1,5 +1,5 @@
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::Action;
 
@@ -14,6 +14,16 @@ const NO_RANK_COLOR: u32 = 0xAAAAAA;
 pub const GREEN: u32 = 0x57F287;
 pub const RED: u32 = 0xED4245;
 pub const YELLOW: u32 = 0xFEE75C;
+
+pub fn unix(time: SystemTime) -> u64 {
+    time.duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
+// An underscore in a player name would start italics.
+pub fn escaped(name: &str) -> String {
+    name.replace('_', "\\_")
+}
 
 #[derive(Debug, PartialEq)]
 pub struct Embed {

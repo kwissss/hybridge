@@ -23,6 +23,7 @@ pub(super) fn input(
         control: control.into(),
         values: values.iter().map(|&value| value.into()).collect(),
         user: NonZeroU64::new(MEMBER).unwrap(),
+        name: "Alice".into(),
         roles: roles
             .iter()
             .map(|&role| NonZeroU64::new(role).unwrap())
@@ -42,7 +43,7 @@ pub(super) fn click(control: &str, values: &[&str], token: &str) -> Event {
     )
 }
 
-fn text(panel: &Panel) -> String {
+pub(super) fn text(panel: &Panel) -> String {
     let mut lines = Vec::new();
     for block in &panel.blocks {
         match block {
@@ -55,7 +56,7 @@ fn text(panel: &Panel) -> String {
     lines.join("\n")
 }
 
-fn panel_of(actions: &[Action]) -> &Panel {
+pub(super) fn panel_of(actions: &[Action]) -> &Panel {
     match actions.first() {
         Some(Action::PanelRespond {
             response: PanelResponse::Open(panel) | PanelResponse::Update(panel),
@@ -82,50 +83,20 @@ fn audits(actions: &[Action]) -> Vec<String> {
 #[test]
 fn manage_server_or_an_admin_role_opens_the_panel() {
     let (mut core, now) = ready_core();
-    let refused = core.handle(
-        input("open:overview", &[], &[OFFICER_ROLE], false, "t0"),
-        now,
+    let by_manager = text(panel_of(
+        &core.handle(input("open:overview", &[], &[], true, "t1"), now),
+    ));
+    assert!(
+        by_manager.contains("✅ Relaying guild chat"),
+        "{by_manager}"
     );
-    let [
-        Action::Respond {
-            response:
-                Response::Embed {
-                    embed,
-                    ephemeral: true,
-                },
-            ..
-        },
-    ] = refused.as_slice()
-    else {
-        panic!("{refused:?}");
-    };
-    assert_eq!(embed.description, "Only admins can change settings.");
-    let by_manager = core.handle(input("open:overview", &[], &[], true, "t1"), now);
-    assert!(text(panel_of(&by_manager)).contains("✅ Relaying guild chat"));
+    assert!(
+        by_manager.contains("Guild <#42> · Officer <#43>"),
+        "{by_manager}"
+    );
     let shown = text(&open(&mut core, now));
     assert!(shown.contains("Guild <#42> · Officer <#43>"), "{shown}");
     assert!(shown.contains("Log <#45> · Notifications <#42>"), "{shown}");
-}
-
-#[test]
-fn a_member_without_access_cannot_use_a_panel() {
-    let (mut core, now) = ready_core();
-    open(&mut core, now);
-    let control = format!("cfg:{PANEL}:set:discord.officer_channel");
-    let actions = core.handle(input(&control, &["99"], &[OFFICER_ROLE], false, "b1"), now);
-    assert!(
-        matches!(
-            actions.as_slice(),
-            [Action::Respond {
-                response: Response::Embed {
-                    ephemeral: true,
-                    ..
-                },
-                ..
-            }]
-        ),
-        "{actions:?}"
-    );
 }
 
 #[test]
@@ -228,16 +199,14 @@ fn filtered_words_stay_out_of_the_panel_and_the_audit_entry() {
     let form = core.handle(click("form:relay.filtered_words", &[], "b2"), now);
     let [
         Action::PanelRespond {
-            response: PanelResponse::Form {
-                value, long: true, ..
-            },
+            response: PanelResponse::Form { fields, .. },
             ..
         },
     ] = form.as_slice()
     else {
         panic!("{form:?}");
     };
-    assert_eq!(value, "secret\nhidden word");
+    assert_eq!(fields[0].value, "secret\nhidden word");
     let actions = core.handle(
         click("text:relay.filtered_words", &["secret\nnew"], "b3"),
         now,

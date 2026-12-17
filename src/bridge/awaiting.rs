@@ -12,6 +12,10 @@ pub(super) enum Waiter {
     Moderation,
     Query,
     Online,
+    // One step of a MOTD save.
+    Motd,
+    // A join request that the bridge accepts on its own.
+    Joining,
 }
 
 struct Entry {

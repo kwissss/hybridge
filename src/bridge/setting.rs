@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use std::time::UNIX_EPOCH;
 
 use super::roles::RoleSync;
-use super::{Core, LinkEncoder, Settings};
+use super::{Core, LinkEncoder, Settings, WaitlistState};
 use crate::config::Source;
 use crate::config::{RankRoles, Value};
 
@@ -27,9 +27,12 @@ pub enum Key {
     LinkEncoder,
     FilteredWords,
     Notifications,
+    AutoAccept,
+    MinLevel,
+    WaitlistChannel,
 }
 
-pub const KEYS: [Key; 15] = [
+pub const KEYS: [Key; 18] = [
     Key::GuildChannel,
     Key::OfficerChannel,
     Key::LogChannel,
@@ -45,6 +48,9 @@ pub const KEYS: [Key; 15] = [
     Key::LinkEncoder,
     Key::FilteredWords,
     Key::Notifications,
+    Key::AutoAccept,
+    Key::MinLevel,
+    Key::WaitlistChannel,
 ];
 
 impl Key {
@@ -65,6 +71,9 @@ impl Key {
             Key::LinkEncoder => "relay.link_encoder",
             Key::FilteredWords => "relay.filtered_words",
             Key::Notifications => "guild_notifications.enabled",
+            Key::AutoAccept => "joining.auto_accept",
+            Key::MinLevel => "joining.min_level",
+            Key::WaitlistChannel => "joining.waitlist_channel",
         }
     }
 
@@ -89,6 +98,9 @@ impl Key {
             Key::LinkEncoder => "link format",
             Key::FilteredWords => "filtered words",
             Key::Notifications => "guild notifications posts",
+            Key::AutoAccept => "auto-accept",
+            Key::MinLevel => "minimum SkyBlock level",
+            Key::WaitlistChannel => "waitlist channel",
         }
     }
 
@@ -97,15 +109,17 @@ impl Key {
             Key::GuildChannel
             | Key::OfficerChannel
             | Key::LogChannel
-            | Key::NotificationChannel => SettingValue::Channel(None),
+            | Key::NotificationChannel
+            | Key::WaitlistChannel => SettingValue::Channel(None),
             Key::OfficerRoles | Key::AdminRoles => SettingValue::Roles(Vec::new()),
             Key::VerifiedRole | Key::GuildMemberRole => SettingValue::Role(None),
             Key::RankRoles => SettingValue::Ranks(Vec::new()),
-            Key::SyncNicknames => SettingValue::Flag(false),
+            Key::SyncNicknames | Key::AutoAccept => SettingValue::Flag(false),
             Key::Notifications | Key::AutoLink => SettingValue::Flag(true),
             Key::Prefix => SettingValue::Prefix(DEFAULT_PREFIX.into()),
             Key::LinkEncoder => SettingValue::Links(LinkEncoder::Pridge),
             Key::FilteredWords => SettingValue::Words(Vec::new()),
+            Key::MinLevel => SettingValue::Level(0),
         }
     }
 
@@ -126,6 +140,7 @@ impl Key {
             SettingValue::Prefix(_) => String::EXPECTED,
             SettingValue::Links(_) => LinkEncoder::EXPECTED,
             SettingValue::Words(_) => Vec::<String>::EXPECTED,
+            SettingValue::Level(_) => "a SkyBlock level, such as 100, or 0 for none",
         }
     }
 
@@ -139,6 +154,7 @@ impl Key {
             SettingValue::Prefix(_) => SettingValue::Prefix(String::parse(text)?),
             SettingValue::Links(_) => SettingValue::Links(LinkEncoder::parse(text)?),
             SettingValue::Words(_) => SettingValue::Words(Vec::parse(text)?),
+            SettingValue::Level(_) => SettingValue::Level(text.parse().ok()?),
         })
     }
 
@@ -166,6 +182,7 @@ pub enum SettingValue {
     Prefix(String),
     Links(LinkEncoder),
     Words(Vec<String>),
+    Level(u16),
 }
 
 impl SettingValue {
@@ -202,6 +219,7 @@ impl SettingValue {
             SettingValue::Links(LinkEncoder::Pridge) => "pridge".into(),
             SettingValue::Links(LinkEncoder::Placeholder) => "none".into(),
             SettingValue::Words(words) => words.join(","),
+            SettingValue::Level(level) => level.to_string(),
         }
     }
 
@@ -233,6 +251,8 @@ impl SettingValue {
             SettingValue::Links(LinkEncoder::Pridge) => "Pridge".into(),
             SettingValue::Links(LinkEncoder::Placeholder) => "[link] and [image]".into(),
             SettingValue::Words(words) => format!("{} words", words.len()),
+            SettingValue::Level(0) => "none".into(),
+            SettingValue::Level(level) => level.to_string(),
         }
     }
 }
@@ -275,6 +295,12 @@ impl Default for Settings {
             mutes: Vec::new(),
             wall_start: UNIX_EPOCH,
             history: Vec::new(),
+            last_seen: Vec::new(),
+            bans: Vec::new(),
+            auto_accept: false,
+            min_level: 0,
+            waitlist_channel: None,
+            waitlist: WaitlistState::default(),
         };
         for key in KEYS {
             settings.set(key, key.default_value());
@@ -302,6 +328,9 @@ impl Settings {
             Key::LinkEncoder => SettingValue::Links(s.link_encoder),
             Key::FilteredWords => SettingValue::Words(s.filtered_words.clone()),
             Key::Notifications => SettingValue::Flag(s.notifications),
+            Key::AutoAccept => SettingValue::Flag(s.auto_accept),
+            Key::MinLevel => SettingValue::Level(s.min_level),
+            Key::WaitlistChannel => SettingValue::Channel(s.waitlist_channel),
         }
     }
 
@@ -323,6 +352,9 @@ impl Settings {
             (Key::LinkEncoder, SettingValue::Links(encoder)) => s.link_encoder = encoder,
             (Key::FilteredWords, SettingValue::Words(words)) => s.filtered_words = words,
             (Key::Notifications, SettingValue::Flag(on)) => s.notifications = on,
+            (Key::AutoAccept, SettingValue::Flag(on)) => s.auto_accept = on,
+            (Key::MinLevel, SettingValue::Level(level)) => s.min_level = level,
+            (Key::WaitlistChannel, SettingValue::Channel(id)) => s.waitlist_channel = id,
             (key, value) => unreachable!("{value:?} is not a value of {key:?}"),
         }
     }

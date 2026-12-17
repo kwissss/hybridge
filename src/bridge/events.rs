@@ -2,7 +2,10 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Duration;
 
-use super::{BotAccess, Change, Embed, Fetch, Fetched, Link, Panel, PanelInput, Refusal};
+use super::{
+    Ban, BotAccess, Change, Embed, Fetch, Fetched, Link, MessageRef, Panel, PanelInput, Refusal,
+    Seen, WaitlistState,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Side {
@@ -39,6 +42,16 @@ pub enum Event {
     MemberFound {
         username: String,
         search: MemberSearch,
+    },
+    // The waitlist's sign-up message is in this channel now, or None when Discord refused it.
+    SignUpPosted {
+        channel: NonZeroU64,
+        message: Option<NonZeroU64>,
+    },
+    // The DM to this member, or None when Discord refused it.
+    DirectMessageSent {
+        member: NonZeroU64,
+        message: Option<MessageRef>,
     },
 }
 
@@ -119,14 +132,21 @@ pub enum PanelResponse {
     Open(Panel),
     // Replaces the panel of a pressed control.
     Update(Panel),
-    // A form with one text field that holds the current value.
+    // A form whose text fields hold the current values.
     Form {
         id: String,
         title: String,
-        label: String,
-        value: String,
-        long: bool,
+        fields: Vec<FormField>,
     },
+}
+
+#[derive(Debug, PartialEq)]
+pub struct FormField {
+    pub label: String,
+    pub value: String,
+    pub long: bool,
+    pub max_length: u16,
+    pub required: bool,
 }
 
 #[derive(Debug, PartialEq)]
@@ -251,8 +271,14 @@ pub enum Action {
         channel: Option<NonZeroU64>,
         username: String,
     },
+    // The bans changed, so the store gets all of them.
+    SaveBans(Vec<Ban>),
+    SaveWaitlist(WaitlistState),
     // The game mutes changed, so the store gets them with the time left on each.
     SaveMutes(Vec<(String, Duration)>),
+    // A member's last seen time changed, or the member left the guild and their row goes.
+    SaveSeen(Seen),
+    ForgetSeen(String),
     // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname.
     // The guild channel finds the Discord server.
     SyncRoles {
@@ -266,6 +292,26 @@ pub enum Action {
         channel: NonZeroU64,
         embed: Embed,
         buttons: Vec<Button>,
+    },
+    // The waitlist's sign-up message. Event::SignUpPosted gives its ID back.
+    PostSignUp {
+        channel: NonZeroU64,
+        embed: Embed,
+        buttons: Vec<Button>,
+    },
+    // A DM with buttons. Event::DirectMessageSent gives its ID back.
+    DirectMessage {
+        member: NonZeroU64,
+        embed: Embed,
+        buttons: Vec<Button>,
+    },
+    // Replaces a message that the bot posted. Buttons that are not enabled show, but nobody can
+    // press them.
+    EditMessage {
+        message: MessageRef,
+        embed: Embed,
+        buttons: Vec<Button>,
+        enabled: bool,
     },
     SetAccountState(AccountState),
     Respond {

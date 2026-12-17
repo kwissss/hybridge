@@ -69,3 +69,99 @@ fn a_form_does_not_keep_the_panel_open_past_its_token() {
         "{closed:?}"
     );
 }
+
+fn refusal(actions: &[Action]) -> &str {
+    match actions {
+        [
+            Action::Respond {
+                response:
+                    Response::Embed {
+                        embed,
+                        ephemeral: true,
+                    },
+                ..
+            },
+        ] => &embed.description,
+        other => panic!("no private refusal: {other:?}"),
+    }
+}
+
+fn sections(actions: &[Action]) -> Vec<String> {
+    let Some(Action::PanelRespond {
+        response: PanelResponse::Open(panel) | PanelResponse::Update(panel),
+        ..
+    }) = actions.first()
+    else {
+        panic!("no panel: {actions:?}");
+    };
+    panel
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Section { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn an_officer_opens_the_panel_on_the_guild_pages() {
+    let (mut core, now) = ready_core();
+    let by_officer = core.handle(
+        input("open:overview", &[], &[OFFICER_ROLE], false, "t1"),
+        now,
+    );
+    let shown = sections(&by_officer);
+    assert_eq!(shown.len(), 4, "{shown:?}");
+    assert!(shown[0].starts_with("### 📝 MOTD"), "{shown:?}");
+    assert!(shown[1].starts_with("### 👥 Members"), "{shown:?}");
+    assert_eq!(shown[2], "### 🚫 Bans\nNo player is banned", "{shown:?}");
+    assert_eq!(shown[3], "### 🚪 Joining\nAuto-accept off", "{shown:?}");
+    let by_admin = core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t2"), now);
+    let shown = sections(&by_admin);
+    assert!(shown[0].starts_with("### 💬 Channels"), "{shown:?}");
+    assert!(
+        shown.iter().any(|text| text.starts_with("### 📝 MOTD")),
+        "{shown:?}"
+    );
+}
+
+#[test]
+fn an_officer_cannot_open_or_use_an_admin_page() {
+    let (mut core, now) = ready_core();
+    let officer = |control: &str, token: &str| input(control, &[], &[OFFICER_ROLE], false, token);
+    assert_eq!(
+        refusal(&core.handle(officer("open:channels", "t0"), now)),
+        "Only admins can change settings."
+    );
+    open(&mut core, now);
+    for control in [
+        "area:channels",
+        "set:discord.officer_channel",
+        "toggle:discord.sync_nicknames",
+        "reset:relay",
+    ] {
+        let actions = core.handle(officer(&format!("cfg:{PANEL}:{control}"), "b1"), now);
+        assert_eq!(
+            refusal(&actions),
+            "Only admins can change settings.",
+            "{control}"
+        );
+    }
+    let page = core.handle(officer(&format!("cfg:{PANEL}:area:motd"), "b2"), now);
+    assert!(
+        matches!(page.first(), Some(Action::PanelRespond { .. })),
+        "{page:?}"
+    );
+}
+
+#[test]
+fn a_member_without_a_staff_role_cannot_open_the_panel() {
+    let (mut core, now) = ready_core();
+    let actions = core.handle(input("open:overview", &[], &[], false, "t1"), now);
+    assert_eq!(refusal(&actions), "Only officers can use this page.");
+    open(&mut core, now);
+    let control = format!("cfg:{PANEL}:area:motd");
+    let actions = core.handle(input(&control, &[], &[], false, "b1"), now);
+    assert_eq!(refusal(&actions), "Only officers can use this page.");
+}

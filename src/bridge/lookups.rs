@@ -1,12 +1,13 @@
 use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::Value;
 
-use super::Requester;
+use super::bans::BanRequest;
 use super::commands;
 use super::commands::level::SkyBlockLevel;
+use super::{Interaction, Requester};
 
 // Mojang lets another player take a changed name only after 37 days, so a cached
 // name never points at the wrong player.
@@ -62,8 +63,64 @@ pub struct Waiter {
     // Nobody waits for an auto-link.
     pub requester: Option<Requester>,
     pub player: String,
+    pub purpose: Purpose,
+}
+
+pub enum Purpose {
+    // The SkyBlock level, for a command.
+    Level,
     // A link check instead of a lookup.
-    pub link: Option<LinkCheck>,
+    Link(LinkCheck),
+    // Only the player's UUID.
+    Uuid(UuidUse),
+    // The SkyBlock level of a join request, which auto-accept checks.
+    AutoAccept,
+}
+
+impl Waiter {
+    fn failed(self, text: String) -> Outcome {
+        let Waiter {
+            requester,
+            player,
+            purpose,
+        } = self;
+        match purpose {
+            Purpose::Uuid(purpose) => Outcome::Uuid {
+                purpose,
+                player,
+                uuid: Err(text),
+            },
+            purpose => Outcome::Answer(
+                Waiter {
+                    requester,
+                    player,
+                    purpose,
+                },
+                Err(text),
+            ),
+        }
+    }
+}
+
+// What the bridge does with a player's UUID once Mojang names it.
+pub enum UuidUse {
+    // The player was in the game at this time.
+    Seen(SystemTime),
+    // The player left the guild.
+    Left,
+    // A member in a full member list, who may have a last seen row under an old name.
+    Listed,
+    Ban(BanRequest),
+    Unban {
+        officer: NonZeroU64,
+        interaction: Interaction,
+    },
+    // A join request, which a banned player makes without an Accept button.
+    JoinRequest,
+    // The player joined the guild, which a banned player must leave, and which ends an offer.
+    Joined,
+    // The player of a new offer, so the offer follows a new name.
+    Offer(NonZeroU64),
 }
 
 pub enum LinkCheck {
@@ -84,6 +141,12 @@ pub enum Outcome {
     // The Discord name on the player's Hypixel profile, for an auto-link.
     Named(Waiter, Option<String>),
     Alert(String),
+    // The player's UUID without dashes. Once found, the name is as Mojang writes it.
+    Uuid {
+        purpose: UuidUse,
+        player: String,
+        uuid: Result<String, String>,
+    },
 }
 
 // Whether Hypixel accepts the API key, as the last lookup showed.
@@ -124,13 +187,32 @@ impl Lookups {
         let waiter = Waiter {
             requester,
             player,
-            link,
+            purpose: link.map_or(Purpose::Level, Purpose::Link),
         };
+        self.need_uuid(waiter, now)
+    }
+
+    pub fn level_for_auto_accept(&mut self, player: String, now: Instant) -> Vec<Outcome> {
+        let waiter = Waiter {
+            requester: None,
+            player,
+            purpose: Purpose::AutoAccept,
+        };
+        self.need_uuid(waiter, now)
+    }
+
+    pub fn find_uuid(&mut self, player: String, purpose: UuidUse, now: Instant) -> Vec<Outcome> {
+        let waiter = Waiter {
+            requester: None,
+            player,
+            purpose: Purpose::Uuid(purpose),
+        };
+        self.need_uuid(waiter, now)
+    }
+
+    fn need_uuid(&mut self, waiter: Waiter, now: Instant) -> Vec<Outcome> {
         if !commands::valid_player_name(&waiter.player) {
-            return vec![Outcome::Answer(
-                waiter,
-                Err("That is not a valid player name.".into()),
-            )];
+            return vec![waiter.failed("That is not a valid player name.".into())];
         }
         let fetch = Fetch::Uuid(waiter.player.to_ascii_lowercase());
         self.need(fetch, waiter, now)
@@ -236,7 +318,7 @@ impl Lookups {
                 .into_iter()
                 .map(|waiter| {
                     let text = format!("No player is named {}.", waiter.player);
-                    Outcome::Answer(waiter, Err(text))
+                    waiter.failed(text)
                 })
                 .collect(),
             (_, 429) if fetch.hypixel() => {
@@ -292,15 +374,27 @@ impl Lookups {
     ) -> Vec<Outcome> {
         match fetch {
             Fetch::Uuid(_) => match player_of(body) {
-                Some((uuid, player)) => {
-                    let next = if waiter.link.is_some() {
-                        Fetch::Player(uuid)
-                    } else {
-                        Fetch::Profiles(uuid)
-                    };
-                    self.need(next, Waiter { player, ..waiter }, now)
-                }
-                None => vec![Outcome::Answer(waiter, Err(unavailable(fetch)))],
+                Some((uuid, player)) => match waiter.purpose {
+                    Purpose::Uuid(purpose) => vec![Outcome::Uuid {
+                        purpose,
+                        player,
+                        uuid: Ok(uuid),
+                    }],
+                    purpose => {
+                        let next = if matches!(purpose, Purpose::Link(_)) {
+                            Fetch::Player(uuid)
+                        } else {
+                            Fetch::Profiles(uuid)
+                        };
+                        let waiter = Waiter {
+                            player,
+                            purpose,
+                            ..waiter
+                        };
+                        self.need(next, waiter, now)
+                    }
+                },
+                None => vec![waiter.failed(unavailable(fetch))],
             },
             // Nobody waits for a key check, so it has no body to use.
             Fetch::KeyCheck => vec![],
@@ -310,13 +404,13 @@ impl Lookups {
                     return vec![Outcome::Answer(waiter, Err(unavailable(fetch)))];
                 }
                 let named = json["player"]["socialMedia"]["links"]["DISCORD"].as_str();
-                let username = match &waiter.link {
-                    Some(LinkCheck::Auto) => {
+                let username = match &waiter.purpose {
+                    Purpose::Link(LinkCheck::Auto) => {
                         let named = named.map(String::from);
                         return vec![Outcome::Named(waiter, named)];
                     }
-                    Some(LinkCheck::Member { username, .. }) => Some(username.as_str()),
-                    None => None,
+                    Purpose::Link(LinkCheck::Member { username, .. }) => Some(username.as_str()),
+                    _ => None,
                 };
                 match named {
                     Some(named)
@@ -364,7 +458,7 @@ impl Lookups {
 fn fail(waiters: Vec<Waiter>, text: String) -> Vec<Outcome> {
     waiters
         .into_iter()
-        .map(|waiter| Outcome::Answer(waiter, Err(text.clone())))
+        .map(|waiter| waiter.failed(text.clone()))
         .collect()
 }
 

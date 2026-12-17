@@ -336,7 +336,7 @@ fn hypixel_fetches_wait_while_the_rate_limit_is_used_up() {
     let steve = "0123456789abcdef0123456789abcdef";
     let mojang_steve = format!(r#"{{"id":"{steve}","name":"Steve"}}"#);
     assert_eq!(
-        core.handle(answered(uuid("steve"), 200, &mojang_steve), at(1)),
+        without_last_seen(core.handle(answered(uuid("steve"), 200, &mojang_steve), at(1))),
         []
     );
     assert_eq!(fetches(core.handle(Event::Tick, at(29))), []);

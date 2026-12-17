@@ -10,7 +10,7 @@ pub const LINK: Definition = Definition {
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
     arguments: &[OPTIONAL_PLAYER],
-    run: Run::Account(link),
+    run: Run::Private(link),
 };
 
 pub const UNLINK: Definition = Definition {
@@ -20,7 +20,7 @@ pub const UNLINK: Definition = Definition {
     level: Level::Everyone,
     cooldown: Duration::ZERO,
     arguments: &[OPTIONAL_PLAYER],
-    run: Run::Account(unlink),
+    run: Run::Private(unlink),
 };
 
 pub const FORCELINK: Definition = Definition {
@@ -39,7 +39,7 @@ pub const FORCELINK: Definition = Definition {
         },
         PLAYER,
     ],
-    run: Run::Account(force_link),
+    run: Run::Private(force_link),
 };
 
 pub(super) const COMMANDS: &[Definition] = &[LINK, UNLINK, FORCELINK];

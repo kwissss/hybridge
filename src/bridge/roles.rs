@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::chat_line::{self, ChatLine, ListLine};
+use super::chat_line::{self, ChatLine, ListLine, Notification};
 use super::{Action, Core, Link};
 
 // A full look at the member list catches changes that guild notifications missed.
@@ -64,12 +64,18 @@ impl Core {
     }
 
     // A refusal or a cut list would look like a guild without members, so the old list stays.
-    pub(super) fn roster_failed(&mut self, now: Instant) {
+    pub(super) fn roster_failed(&mut self, now: Instant) -> Vec<Action> {
         self.roster.next_refresh = Some(now + ROSTER_RETRY);
+        self.members_listed()
     }
 
     // The member list comes as Hypixel's online list format, rank by rank.
-    pub(super) fn roster_received(&mut self, lines: &[&str], now: Instant) -> Vec<Action> {
+    pub(super) fn roster_received(
+        &mut self,
+        lines: &[&str],
+        online: Vec<String>,
+        now: Instant,
+    ) -> Vec<Action> {
         let complete = lines.iter().any(|line| {
             matches!(
                 chat_line::parse(line),
@@ -77,8 +83,7 @@ impl Core {
             )
         });
         if !complete {
-            self.roster_failed(now);
-            return vec![];
+            return self.roster_failed(now);
         }
         let mut members = HashMap::new();
         let mut ranks = Vec::new();
@@ -109,6 +114,7 @@ impl Core {
             .filter_map(|link| self.sync_link(link))
             .collect();
         actions.extend(self.show_ranks());
+        actions.extend(self.seen_in_list(online, now));
         let mut players: Vec<String> = self
             .roster
             .members
@@ -116,6 +122,8 @@ impl Core {
             .map(|(name, _)| name.clone())
             .collect();
         players.sort_by_key(|name| name.to_ascii_lowercase());
+        actions.extend(self.last_seen_listed(&players, now));
+        actions.extend(self.members_listed());
         actions.extend(self.auto_link_queue(players, now));
         actions
     }
@@ -123,32 +131,34 @@ impl Core {
     // Joins, leaves, kicks, and rank changes come as guild notifications, between full lists.
     pub(super) fn roster_notification(
         &mut self,
+        kind: Notification,
         text: &str,
         player: &str,
         now: Instant,
     ) -> Vec<Action> {
         let key = player.to_ascii_lowercase();
-        if text.ends_with(" joined the guild!") {
-            self.roster.members.insert(key, (player.to_string(), None));
-            if self.links.of_player(player).is_none() {
-                return self.auto_link_queue(vec![player.to_string()], now);
+        match kind {
+            Notification::JoinedGuild => {
+                self.roster.members.insert(key, (player.to_string(), None));
+                if self.links.of_player(player).is_none() {
+                    return self.auto_link_queue(vec![player.to_string()], now);
+                }
             }
-        } else if text.ends_with(" left the guild!")
-            || text.contains(" was kicked from the guild by ")
-        {
-            self.roster.members.remove(&key);
-        } else if text.contains(" was promoted from ") || text.contains(" was demoted from ") {
-            let rank = text
-                .rsplit(" to ")
-                .next()
-                .unwrap_or_default()
-                .trim()
-                .to_string();
-            self.roster
-                .members
-                .insert(key, (player.to_string(), Some(rank)));
-        } else {
-            return vec![];
+            Notification::LeftGuild | Notification::Kicked => {
+                self.roster.members.remove(&key);
+            }
+            Notification::Promoted | Notification::Demoted => {
+                let rank = text
+                    .rsplit(" to ")
+                    .next()
+                    .unwrap_or_default()
+                    .trim()
+                    .to_string();
+                self.roster
+                    .members
+                    .insert(key, (player.to_string(), Some(rank)));
+            }
+            _ => return vec![],
         }
         let link = self.links.of_player(player).cloned();
         link.and_then(|link| self.sync_link(&link))
@@ -198,6 +208,20 @@ impl Core {
 
     pub(super) fn roster_ranks(&self) -> Vec<String> {
         self.roster.ranks.clone()
+    }
+
+    // Each member's name as Hypixel writes it, and their guild rank if known.
+    pub(super) fn roster_members(&self) -> impl Iterator<Item = &(String, Option<String>)> {
+        self.roster.members.values()
+    }
+
+    // None until the first full member list.
+    pub(super) fn roster_lists(&self, player: &str) -> Option<bool> {
+        self.roster.known.then(|| {
+            self.roster
+                .members
+                .contains_key(&player.to_ascii_lowercase())
+        })
     }
 
     pub(super) fn roster_known(&self) -> bool {

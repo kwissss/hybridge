@@ -49,7 +49,7 @@ A change in the guild that Hypixel announces in chat. Examples are a member who 
 _Avoid_: Guild activity, guild event (events are SkyBlock events, such as the Spooky Festival), guild log
 
 **Officer**:
-A guild member whose guild rank gives access to officer chat. On Discord, a member with a role from the officer roles, who can run moderation commands.
+A guild member whose guild rank gives access to officer chat. On Discord, a member with a role from the officer roles, who can run moderation commands and use the guild pages of `/config`.
 _Avoid_: Moderator
 
 **Admin**:
@@ -79,6 +79,18 @@ _Avoid_: Configuration file, preferences
 **Setting**:
 One choice in the config, such as a bridge channel, an officer role, or the command prefix. An environment variable can lock a setting, so it cannot change on Discord.
 _Avoid_: Option
+
+**Page**:
+One screen of the `/config` panel, such as Channels or MOTD. Only admins use the settings pages. Officers use the guild pages, such as the MOTD page. In the code, a page is an `Area`.
+_Avoid_: Tab, screen
+
+**MOTD**:
+The guild's message of the day: up to 9 lines that Hypixel shows to guild members when they log in. Officers edit it on the MOTD page.
+_Avoid_: Welcome message, guild description
+
+**Last seen**:
+The last time that a guild member was in the game, as the bridge saw it: in guild chat or officer chat, in a login or logout, or with an online dot in the member list. Officers see it on the Members page. The bridge keeps it by the member's UUID, so a new name keeps it.
+_Avoid_: Last online, last active, activity
 
 **Change history**:
 The record of each setting change made on Discord: who changed which setting, from what, to what, and when.
@@ -135,6 +147,26 @@ _Avoid_: Mod log, action log
 **Join request**:
 A player's request to join the guild, which an officer accepts in the game or on Discord.
 _Avoid_: Application, guild application
+
+**Ban**:
+The bridge's record that keeps a player out of the guild, with a reason, the officer who set it, and an optional end. It follows the player's UUID, so a new name does not escape it. Officers set and lift bans with /ban and /unban, or on the Bans page. Hypixel does not know about bans.
+_Avoid_: Blacklist, blocklist, using "ban" for a ban from the Discord server
+
+**Auto-accept**:
+The bridge accepts a join request without an officer. The player must not be banned and must have a link, and an admin can ask for a minimum SkyBlock level. Admins turn it on on the Joining page.
+_Avoid_: Auto-join, auto-approve
+
+**Waitlist**:
+The queue of linked players who wait for a free slot in a full guild. Players join and leave it with the buttons of the sign-up message, which an admin posts on the Joining page.
+_Avoid_: Queue list, application list
+
+**Sign-up message**:
+The message with the Join and Leave buttons of the waitlist and the number of players who wait. The bridge keeps it up to date.
+_Avoid_: Waitlist panel, queue message
+
+**Offer**:
+A free slot that the waitlist holds for 24 hours for the first player in the queue. The player gets a guild invite and a DM. The offer ends when the player joins, presses Later or No thanks, or after 24 hours.
+_Avoid_: Invite (the guild invite is only one part of an offer), reservation
 
 **Link**:
 The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile. An admin can also set one with /forcelink, and the bridge makes auto-links.

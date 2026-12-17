@@ -43,6 +43,22 @@ impl Core {
         }]
     }
 
+    // The reply was deferred while Hybridge looked something up, such as the UUID for a ban.
+    pub(in crate::bridge) fn confirm_later(
+        &mut self,
+        request: ModerationRequest,
+        question: &str,
+        interaction: Interaction,
+        now: Instant,
+    ) -> Vec<Action> {
+        let (embed, buttons) = self.confirmation(request, question, interaction.id, now);
+        vec![Action::EditButtons {
+            token: interaction.token,
+            embed,
+            buttons,
+        }]
+    }
+
     fn confirmation(
         &mut self,
         request: ModerationRequest,
@@ -103,6 +119,14 @@ impl Core {
             let player = player.to_string();
             return self.accept_pressed(press, player);
         }
+        if let Some(action) = press.button.strip_prefix("waitlist:") {
+            let action = action.to_string();
+            return self.waitlist_pressed(press, &action, now);
+        }
+        if let Some(action) = press.button.strip_prefix("offer:") {
+            let action = action.to_string();
+            return self.offer_pressed(press, &action, now);
+        }
         let ButtonPress {
             interaction,
             button,
@@ -123,7 +147,7 @@ impl Core {
             .parse()
             .ok()
             .and_then(|id| self.moderation.confirmations.remove(&id));
-        let Some((mut request, expires)) = confirmation else {
+        let Some((request, expires)) = confirmation else {
             return update(commands::failure_embed(
                 "Expired",
                 "This confirmation expired. Run the command again.",
@@ -145,32 +169,23 @@ impl Core {
             return actions;
         }
         // A kick, a leave, or a logout cannot be undone from Discord, so the member types the name.
-        if let Some(check) = &guild::of(request.definition).name_check {
-            let response = Response::Modal {
-                id: format!("check:{id}"),
-                title: check.title.into(),
-                label: check.label.into(),
-                description: format!("Type {} to {}.", request.player, check.action),
-            };
-            self.moderation
-                .confirmations
-                .insert(id.parse().expect("the ID parsed above"), (request, expires));
-            return vec![Action::Respond {
-                interaction,
-                response,
-            }];
-        }
-        if !self.connections.minecraft() {
-            let offline = "The bridge is not connected to Hypixel.";
-            let mut actions = update(commands::failure_embed(title, offline));
-            actions.push(audit(&request, offline, RED));
-            return actions;
-        }
-        // Only clearing the MOTD runs on Confirm alone; a kick or a leave asks for a name first.
-        let embed = result_embed(title, "Clearing the MOTD…", YELLOW);
-        request.reply_token = interaction.token.clone();
-        self.read_motd_then_clear(request);
-        update(embed)
+        let check = guild::of(request.definition)
+            .name_check
+            .as_ref()
+            .expect("only commands with a name check ask first");
+        let response = Response::Modal {
+            id: format!("check:{id}"),
+            title: check.title.into(),
+            label: check.label.into(),
+            description: format!("Type {} to {}.", request.player, check.action),
+        };
+        self.moderation
+            .confirmations
+            .insert(id.parse().expect("the ID parsed above"), (request, expires));
+        vec![Action::Respond {
+            interaction,
+            response,
+        }]
     }
 
     pub(in crate::bridge) fn modal_submitted(

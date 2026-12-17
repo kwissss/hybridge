@@ -1,6 +1,8 @@
 mod accounts;
 mod auto_link;
 mod awaiting;
+mod bans;
+mod bans_page;
 mod bridge_account;
 mod chat_line;
 mod closed;
@@ -9,18 +11,26 @@ mod connection;
 mod embeds;
 mod events;
 mod in_game;
+mod joining;
+mod last_seen;
 mod links;
 mod lookup_answers;
 mod lookups;
+mod members_page;
+mod motd;
 mod mute_sync;
+mod offers;
 mod panel;
 mod panel_areas;
+mod panel_pages;
 mod panel_view;
 mod roles;
 mod send_queue;
 mod setting;
 mod to_discord;
 mod to_game;
+mod waitlist;
+mod waitlist_page;
 
 use crate::config::Source;
 use std::collections::HashMap;
@@ -32,6 +42,8 @@ use accounts::Links;
 use auto_link::AutoLinks;
 pub use auto_link::Refusal;
 use awaiting::{Awaiting, Waiter};
+pub use bans::Ban;
+use bans::Bans;
 use bridge_account::BridgeAccount;
 use chat_line::{Chat, ChatLine, Rejection};
 pub use closed::stop_reason;
@@ -41,19 +53,25 @@ use commands::online::OnlineList;
 use commands::queries::Queries;
 pub use commands::{Argument, Definition, Kind, all as all_commands};
 use connection::Connections;
-pub use embeds::Embed;
 use embeds::{
     BATCH_WINDOW, Batch, GREEN, RED, YELLOW, alert, chat_embed, login_prompt, notice,
     notification_embed,
 };
+pub use embeds::{Embed, unix};
 pub use events::{
     AccountState, Action, Attachment, Button, ButtonPress, ChatText, DiscordMessage, DiscordUser,
-    Event, Interaction, LinkEncoder, MemberSearch, MentionNames, ModalSubmit, PanelResponse,
-    PostedEmbed, Reply, Response, Side, SlashCommand,
+    Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames, ModalSubmit,
+    PanelResponse, PostedEmbed, Reply, Response, Side, SlashCommand,
 };
+use joining::Joining;
+use last_seen::LastSeen;
+pub use last_seen::Seen;
 use lookups::Lookups;
 pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit};
+use members_page::Members;
+use motd::Motd;
 use mute_sync::Mutes;
+pub use offers::Offer;
 use panel::Panels;
 pub use panel::{BotAccess, Change, PanelInput};
 pub use panel_view::{Block, Panel, PanelButton, Select, Style};
@@ -61,6 +79,8 @@ pub use roles::RoleSync;
 use roles::Roster;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue};
+use waitlist::Waitlist;
+pub use waitlist::WaitlistState;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum Caller {
@@ -84,9 +104,9 @@ struct OnlineRequest {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-struct MessageRef {
-    channel: NonZeroU64,
-    message: NonZeroU64,
+pub struct MessageRef {
+    pub channel: NonZeroU64,
+    pub message: NonZeroU64,
 }
 
 impl MessageRef {
@@ -152,6 +172,18 @@ pub struct Settings {
     pub wall_start: SystemTime,
     // The latest setting changes, newest first, as the store held them.
     pub history: Vec<Change>,
+    // The last seen time of each guild member, as the store held them.
+    pub last_seen: Vec<Seen>,
+    // As the store held them at start.
+    pub bans: Vec<Ban>,
+    // Accepts join requests from linked players who are not banned.
+    pub auto_accept: bool,
+    // The SkyBlock level that auto-accept asks for. 0 asks for none.
+    pub min_level: u16,
+    // The waitlist is open while it has a channel for its sign-up message.
+    pub waitlist_channel: Option<NonZeroU64>,
+    // As the store held it at start.
+    pub waitlist: WaitlistState,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -178,6 +210,12 @@ pub struct Core {
     moderation: Moderation,
     queries: Queries,
     panels: Panels,
+    motd: Motd,
+    last_seen: LastSeen,
+    members: Members,
+    bans: Bans,
+    joining: Joining,
+    waitlist: Waitlist,
 }
 
 impl Core {
@@ -191,6 +229,9 @@ impl Core {
             roster: Roster::default(),
             mutes: Mutes::new(std::mem::take(&mut settings.mutes)),
             panels: Panels::new(std::mem::take(&mut settings.history)),
+            last_seen: LastSeen::new(std::mem::take(&mut settings.last_seen)),
+            bans: Bans::new(std::mem::take(&mut settings.bans)),
+            waitlist: Waitlist::new(std::mem::take(&mut settings.waitlist)),
             settings,
             connections: Connections::default(),
             bridge_account: BridgeAccount::default(),
@@ -204,24 +245,35 @@ impl Core {
             lookups: Lookups::default(),
             moderation: Moderation::default(),
             queries: Queries::default(),
+            motd: Motd::default(),
+            members: Members::default(),
+            joining: Joining::default(),
         }
     }
 
     pub fn handle(&mut self, event: Event, now: Instant) -> Vec<Action> {
-        if self.started.is_none() {
+        let first = self.started.is_none();
+        if first {
             self.start_mutes(now);
         }
         self.started.get_or_insert(now);
         let mut actions = self.apply(event, now);
+        if first {
+            actions.extend(self.start_waitlist(now));
+        }
         actions.extend(self.connection_tick(now));
         for waiter in self.awaiting.expired(now) {
             actions.extend(match waiter {
                 Waiter::Moderation => self.moderation_expired(),
                 Waiter::Query => self.query_expired(now),
                 Waiter::Online => self.online_expired(now),
+                Waiter::Motd => self.motd_expired(),
+                Waiter::Joining => self.joining_expired(),
             });
         }
         actions.extend(self.expired_confirmations(now));
+        actions.extend(self.expire_bans(now));
+        actions.extend(self.waitlist_tick(now));
         actions.extend(self.close_idle_panels(now));
         if self.roster_due(now) {
             self.query_roster();
@@ -267,7 +319,7 @@ impl Core {
                 for waiter in self.awaiting.order() {
                     match waiter {
                         Waiter::Query => {
-                            if let Some(actions) = self.query_line(&line, now) {
+                            if let Some(actions) = self.query_line(&line, &colors, now) {
                                 return actions;
                             }
                         }
@@ -275,6 +327,18 @@ impl Core {
                             let (mut actions, officer) = self.moderation_reply(&line);
                             if !actions.is_empty() {
                                 actions.extend(self.chat_line(line, &colors, officer, now));
+                                return actions;
+                            }
+                        }
+                        Waiter::Motd => {
+                            if let Some(mut actions) = self.motd_reply(&line) {
+                                actions.extend(self.chat_line(line, &colors, None, now));
+                                return actions;
+                            }
+                        }
+                        Waiter::Joining => {
+                            if let Some(mut actions) = self.joining_reply(&line) {
+                                actions.extend(self.chat_line(line, &colors, None, now));
                                 return actions;
                             }
                         }
@@ -337,6 +401,10 @@ impl Core {
             Event::DiscordMessage(message) => self.discord_message(*message, now),
             Event::MemberFound { username, search } => self.member_found(&username, search, now),
             Event::DirectMessageFailed(link) => self.link_notice_failed(link),
+            Event::SignUpPosted { channel, message } => self.sign_up_posted(channel, message, now),
+            Event::DirectMessageSent { member, message } => {
+                self.offer_dm_sent(member, message, now)
+            }
         }
     }
 

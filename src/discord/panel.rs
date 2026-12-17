@@ -24,8 +24,8 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, UserMarker};
 
 use crate::bridge::{
-    Block, BotAccess, Event, Interaction, Panel, PanelButton, PanelInput, PanelResponse, Select,
-    Style,
+    Block, BotAccess, Event, FormField, Interaction, Panel, PanelButton, PanelInput, PanelResponse,
+    Select, Style,
 };
 
 // The panel's warnings need the bot's own member and roles, and its avatar.
@@ -87,12 +87,7 @@ fn panel_events(
         }
         Some(InteractionData::ModalSubmit(modal)) => (
             modal.custom_id.clone(),
-            modal
-                .components
-                .iter()
-                .find_map(typed)
-                .into_iter()
-                .collect(),
+            modal.components.iter().filter_map(typed).collect(),
         ),
         _ => return Vec::new(),
     };
@@ -110,6 +105,7 @@ fn panel_events(
         control,
         values,
         user: user.id.into_nonzero(),
+        name: super::discord_user(user, member, false).display_name,
         roles: member
             .map(|member| {
                 member
@@ -232,16 +228,9 @@ impl PanelPoster {
             PanelResponse::Update(panel) => {
                 (InteractionResponseType::UpdateMessage, panel_data(&panel))
             }
-            PanelResponse::Form {
-                id,
-                title,
-                label,
-                value,
-                long,
-            } => (
-                InteractionResponseType::Modal,
-                form_data(id, title, label, value, long),
-            ),
+            PanelResponse::Form { id, title, fields } => {
+                (InteractionResponseType::Modal, form_data(id, title, fields))
+            }
         };
         let response = InteractionResponse {
             kind,
@@ -480,35 +469,36 @@ fn menu(select: &Select) -> Component {
 
 // twilight's TextInput still has the deprecated label field, and a literal must set it.
 #[allow(deprecated)]
-fn form_data(
-    id: String,
-    title: String,
-    label: String,
-    value: String,
-    long: bool,
-) -> InteractionResponseData {
-    let input = Component::TextInput(TextInput {
-        custom_id: "value".into(),
-        id: None,
-        label: None,
-        max_length: Some(if long { 4000 } else { 5 }),
-        min_length: None,
-        placeholder: None,
-        required: Some(!long),
-        style: if long {
-            TextInputStyle::Paragraph
-        } else {
-            TextInputStyle::Short
-        },
-        value: (!value.is_empty()).then_some(value),
-    });
+fn form_data(id: String, title: String, fields: Vec<FormField>) -> InteractionResponseData {
+    let components = fields
+        .into_iter()
+        .enumerate()
+        .map(|(index, field)| {
+            let input = Component::TextInput(TextInput {
+                custom_id: format!("field{index}"),
+                id: None,
+                label: None,
+                max_length: Some(field.max_length),
+                min_length: None,
+                placeholder: None,
+                required: Some(field.required),
+                style: if field.long {
+                    TextInputStyle::Paragraph
+                } else {
+                    TextInputStyle::Short
+                },
+                value: (!field.value.is_empty()).then_some(field.value),
+            });
+            Component::Label(Label {
+                component: Box::new(input),
+                description: None,
+                id: None,
+                label: field.label,
+            })
+        })
+        .collect();
     InteractionResponseData {
-        components: Some(vec![Component::Label(Label {
-            component: Box::new(input),
-            description: None,
-            id: None,
-            label,
-        })]),
+        components: Some(components),
         custom_id: Some(id),
         title: Some(title),
         ..InteractionResponseData::default()

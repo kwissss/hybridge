@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::commands::result_embed;
-use super::embeds::GREEN;
+use super::embeds::{GREEN, escaped};
 use super::lookups::{KeyState, LinkCheck};
 use super::{Action, Block, Core, Link, MemberSearch, MessageRef, Panel, PanelButton, Style};
 
@@ -242,8 +242,7 @@ impl Core {
         let link = self.auto_links.notices.remove(at);
         let mut actions = vec![Action::SaveLinkNotices(self.auto_links.notices.clone())];
         if self.links.of_discord(member) == Some(&link) {
-            // An underscore in a player name would start italics.
-            let player = link.minecraft.replace('_', "\\_");
+            let player = escaped(&link.minecraft);
             let text = format!(
                 "### Link\nYou were linked to **{player}** automatically, because that player's Hypixel profile names your Discord account. If that is not you, press Unlink."
             );

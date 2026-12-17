@@ -42,14 +42,22 @@ impl Core {
                 }
                 actions
             }
-            Some(ChatLine::JoinRequest { player }) => self.join_request(&player),
+            Some(ChatLine::JoinRequest { player }) => self.join_requested(&player, now),
             Some(ChatLine::Invitation { inviter, guild }) => self.invited(&inviter, &guild),
-            Some(ChatLine::GuildNotification { text, player, good }) => {
+            Some(ChatLine::GuildNotification {
+                kind,
+                text,
+                player,
+                good,
+            }) => {
                 // The member list follows guild notifications, also without notification notices.
                 let mut actions = Vec::new();
                 if let Some(player) = player.as_deref() {
-                    actions.extend(self.roster_notification(&text, player, now));
-                    actions.extend(self.mute_notification(&text, player, now));
+                    actions.extend(self.roster_notification(kind, &text, player, now));
+                    actions.extend(self.mute_notification(kind, &text, player, now));
+                    actions.extend(self.seen_notification(kind, player, now));
+                    actions.extend(self.guild_joined(kind, player, now));
+                    self.slot_freed(kind, now);
                 }
                 let channel = self
                     .settings
@@ -80,6 +88,7 @@ impl Core {
                 name,
                 message,
             }) => {
+                let seen = self.seen_in_chat(&name, now);
                 let command = self.prefix_command(&message);
                 let mut actions = self.relay_line(chat, rank, &name, message, colors, now);
                 // A muted account cannot answer, and Discord must not show a reply the game never saw.
@@ -95,6 +104,7 @@ impl Core {
                         now,
                     ));
                 }
+                actions.extend(seen);
                 actions
             }
             None => vec![],

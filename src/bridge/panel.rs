@@ -5,8 +5,9 @@ use std::time::{Duration, Instant, SystemTime};
 use super::commands::{Level, failure_embed};
 use super::embeds::{Embed, YELLOW};
 use super::lookups::KeyState;
+use super::panel_pages::{Answer, Area, Control};
 use super::setting::{self, Key, SettingValue};
-use super::{Action, Core, Interaction, LinkEncoder, PanelResponse, Response};
+use super::{Action, Core, FormField, Interaction, LinkEncoder, PanelResponse, Response};
 use crate::config::Source;
 
 // A panel without use for this long closes, before Discord's 15-minute interaction token
@@ -14,6 +15,7 @@ use crate::config::Source;
 const IDLE: Duration = Duration::from_secs(600);
 const HISTORY: usize = 5;
 const NOT_ALLOWED: &str = "Only admins can change settings.";
+const OFFICERS_ONLY: &str = "Only officers can use this page.";
 const OTHER_SERVER: &str =
     "This bridge belongs to another Discord server, so its settings cannot change here.";
 
@@ -25,6 +27,8 @@ pub struct PanelInput {
     // The picked channels, roles, or option, or the text of a form.
     pub values: Vec<String>,
     pub user: NonZeroU64,
+    // The member's name as the server shows it, for a guild notification notice.
+    pub name: String,
     pub roles: Vec<NonZeroU64>,
     // Discord's Manage Server permission, which opens /config before any role is set.
     pub manager: bool,
@@ -54,116 +58,13 @@ pub struct Change {
     pub new: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Area {
-    Overview,
-    Channels,
-    Access,
-    Roles,
-    Relay,
-    Notifications,
-    Hypixel,
-}
-
-impl Area {
-    pub fn name(self) -> &'static str {
-        match self {
-            Area::Overview => "overview",
-            Area::Channels => "channels",
-            Area::Access => "access",
-            Area::Roles => "roles",
-            Area::Relay => "relay",
-            Area::Notifications => "notifications",
-            Area::Hypixel => "hypixel",
-        }
-    }
-
-    fn from_name(name: &str) -> Area {
-        [
-            Area::Channels,
-            Area::Access,
-            Area::Roles,
-            Area::Relay,
-            Area::Notifications,
-            Area::Hypixel,
-        ]
-        .into_iter()
-        .find(|area| area.name() == name)
-        .unwrap_or(Area::Overview)
-    }
-
-    pub fn keys(self) -> &'static [Key] {
-        match self {
-            Area::Channels => &[
-                Key::GuildChannel,
-                Key::OfficerChannel,
-                Key::LogChannel,
-                Key::NotificationChannel,
-            ],
-            Area::Access => &[Key::OfficerRoles, Key::AdminRoles],
-            Area::Roles => &[
-                Key::VerifiedRole,
-                Key::GuildMemberRole,
-                Key::RankRoles,
-                Key::SyncNicknames,
-                Key::AutoLink,
-            ],
-            Area::Relay => &[Key::Prefix, Key::LinkEncoder, Key::FilteredWords],
-            Area::Notifications => &[Key::Notifications],
-            Area::Overview | Area::Hypixel => &[],
-        }
-    }
-}
-
-// A control of a settings panel. Discord sends it back as cfg:{panel}:{verb}:{argument}.
-#[derive(Debug, Clone, PartialEq)]
-pub(super) enum Control {
-    Area(Area),
-    Reset(Area),
-    Form(Key),
-    Text(Key),
-    Set(Key),
-    Toggle(Key),
-    Rank(String),
-}
-
-impl Control {
-    pub(super) fn id(&self, panel: NonZeroU64) -> String {
-        let (verb, argument) = match self {
-            Control::Area(area) => ("area", area.name()),
-            Control::Reset(area) => ("reset", area.name()),
-            Control::Form(key) => ("form", key.name()),
-            Control::Text(key) => ("text", key.name()),
-            Control::Set(key) => ("set", key.name()),
-            Control::Toggle(key) => ("toggle", key.name()),
-            Control::Rank(rank) => ("rank", rank.as_str()),
-        };
-        format!("cfg:{panel}:{verb}:{argument}")
-    }
-
-    fn parse(id: &str) -> Option<(NonZeroU64, Control)> {
-        let (panel, rest) = id.strip_prefix("cfg:")?.split_once(':')?;
-        let (verb, argument) = rest.split_once(':')?;
-        let key = || Key::from_name(argument);
-        let control = match verb {
-            "area" => Control::Area(Area::from_name(argument)),
-            "reset" => Control::Reset(Area::from_name(argument)),
-            "form" => Control::Form(key()?),
-            "text" => Control::Text(key()?),
-            "set" => Control::Set(key()?),
-            "toggle" => Control::Toggle(key()?),
-            "rank" => Control::Rank(argument.into()),
-            _ => return None,
-        };
-        Some((panel.parse().ok()?, control))
-    }
-}
-
 struct OpenPanel {
     // The latest interaction's token, which can still edit the panel when it closes.
     token: String,
     used: Instant,
     area: Area,
+    // The level of the member who opened it, which decides the pages that it shows.
+    level: Level,
     changes: Vec<String>,
 }
 
@@ -185,6 +86,14 @@ impl Panels {
     }
 }
 
+fn refusal(level: Level) -> &'static str {
+    if level == Level::Admin {
+        NOT_ALLOWED
+    } else {
+        OFFICERS_ONLY
+    }
+}
+
 fn private(interaction: Interaction, text: &str) -> Vec<Action> {
     vec![Action::Respond {
         interaction,
@@ -200,32 +109,35 @@ impl Core {
         if self.other_server() {
             return private(input.interaction, OTHER_SERVER);
         }
-        let allowed = input.manager || self.level_of(&input.roles) == Level::Admin;
+        let level = if input.manager {
+            Level::Admin
+        } else {
+            self.level_of(&input.roles)
+        };
+        let id = input.interaction.id;
         if let Some(area) = input.control.strip_prefix("open:") {
-            if !allowed {
-                return private(input.interaction, NOT_ALLOWED);
-            }
             let area = Area::from_name(area);
-            if area == Area::Roles {
-                self.want_roster();
+            if level < area.level() {
+                return private(input.interaction, refusal(area.level()));
             }
+            self.area_opened(id, area);
             // A key that failed to answer before gets another check when someone looks.
             let mut checks = Vec::new();
             if self.settings.lookups && self.lookups.key == KeyState::Unknown {
                 let outcomes = self.lookups.check_key(now);
                 checks = self.lookup_outcomes(outcomes, now);
             }
-            let id = input.interaction.id;
             self.panels.open.insert(
                 id,
                 OpenPanel {
                     token: input.interaction.token.clone(),
                     used: now,
                     area,
+                    level,
                     changes: Vec::new(),
                 },
             );
-            let panel = self.panel_view(id, area);
+            let panel = self.panel_view(id, area, level);
             let mut actions = vec![Action::PanelRespond {
                 interaction: input.interaction,
                 response: PanelResponse::Open(panel),
@@ -236,8 +148,8 @@ impl Core {
         let Some((id, control)) = Control::parse(&input.control) else {
             return vec![];
         };
-        if !allowed {
-            return private(input.interaction, NOT_ALLOWED);
+        if level < control.level() {
+            return private(input.interaction, refusal(control.level()));
         }
         // After a restart, the old panel's controls lead nowhere.
         let Some(open) = self.panels.open.get_mut(&id) else {
@@ -250,8 +162,19 @@ impl Core {
         match &control {
             Control::Area(area) => {
                 open.area = *area;
-                if *area == Area::Roles {
-                    self.want_roster();
+                self.area_opened(id, *area);
+            }
+            Control::Page(area, action) => {
+                match self.page_control(id, *area, action, &input, now) {
+                    Answer::Redraw(more) => actions.extend(more),
+                    Answer::Form(form) => {
+                        return vec![Action::PanelRespond {
+                            interaction: input.interaction,
+                            response: form,
+                        }];
+                    }
+                    Answer::Refusal(text) => return private(input.interaction, &text),
+                    Answer::Reply(actions) => return actions,
                 }
             }
             Control::Form(key) => {
@@ -286,16 +209,16 @@ impl Core {
         }
         // Only a token whose answer updated the panel can edit it later. A form's modal and a
         // private reply cannot.
-        let area = match self.panels.open.get_mut(&id) {
+        let (area, level) = match self.panels.open.get_mut(&id) {
             // The idle time counts from the token that closes the panel.
             Some(open) => {
                 open.token = input.interaction.token.clone();
                 open.used = now;
-                open.area
+                (open.area, open.level)
             }
-            None => Area::Overview,
+            None => (Area::Overview, level),
         };
-        let panel = self.panel_view(id, area);
+        let panel = self.panel_view(id, area, level);
         actions.insert(
             0,
             Action::PanelRespond {
@@ -304,6 +227,33 @@ impl Core {
             },
         );
         actions
+    }
+
+    // A page that shows the game's state reads it each time it opens.
+    fn area_opened(&mut self, panel: NonZeroU64, area: Area) {
+        match area {
+            Area::Roles => self.want_roster(),
+            Area::Motd => self.motd_opened(panel),
+            Area::Members => self.members_opened(panel),
+            _ => {}
+        }
+    }
+
+    fn page_control(
+        &mut self,
+        panel: NonZeroU64,
+        area: Area,
+        action: &str,
+        input: &PanelInput,
+        now: Instant,
+    ) -> Answer {
+        match area {
+            Area::Motd => self.motd_control(panel, action, input),
+            Area::Members => Answer::Redraw(self.members_control(panel, action)),
+            Area::Bans => self.bans_control(panel, action, input, now),
+            Area::Joining => Answer::Redraw(self.joining_control(action, input, now)),
+            _ => Answer::Redraw(vec![]),
+        }
     }
 
     // The new value from a picker, a toggle, or a form.
@@ -337,32 +287,54 @@ impl Core {
             (Control::Text(_), SettingValue::Words(_)) => {
                 SettingValue::Words(setting::words(first))
             }
+            (Control::Text(_), SettingValue::Level(_)) => SettingValue::Level(
+                first
+                    .trim()
+                    .parse()
+                    .map_err(|_| "Write the level as a whole number, such as 100.")?,
+            ),
             _ => return Err("This control does not change that setting."),
         })
     }
 
     fn form(&self, panel: NonZeroU64, key: Key) -> Option<PanelResponse> {
-        let (title, label, value, long) = match self.settings.get(key) {
+        let (title, field) = match self.settings.get(key) {
             SettingValue::Prefix(prefix) => (
                 "Command prefix",
-                "Prefix for commands in the game",
-                prefix,
-                false,
+                FormField {
+                    label: "Prefix for commands in the game".into(),
+                    value: prefix,
+                    long: false,
+                    max_length: 5,
+                    required: true,
+                },
             ),
             SettingValue::Words(words) => (
                 "Filtered words",
-                "One word or phrase per line",
-                words.join("\n"),
-                true,
+                FormField {
+                    label: "One word or phrase per line".into(),
+                    value: words.join("\n"),
+                    long: true,
+                    max_length: 4000,
+                    required: false,
+                },
+            ),
+            SettingValue::Level(level) => (
+                "Minimum SkyBlock level",
+                FormField {
+                    label: "Level for auto-accept, 0 for none".into(),
+                    value: level.to_string(),
+                    long: false,
+                    max_length: 3,
+                    required: true,
+                },
             ),
             _ => return None,
         };
         Some(PanelResponse::Form {
             id: Control::Text(key).id(panel),
             title: title.into(),
-            label: label.into(),
-            value,
-            long,
+            fields: vec![field],
         })
     }
 
@@ -411,6 +383,10 @@ impl Core {
             description: audit,
             fields: Vec::new(),
         }));
+        if key == Key::WaitlistChannel {
+            actions.extend(self.waitlist_moved(now));
+            self.read_slots(now);
+        }
         if key.role_sync() {
             let dropped: Vec<NonZeroU64> = managed_before
                 .into_iter()
@@ -435,7 +411,11 @@ impl Core {
             .map(|(&id, _)| id)
             .collect();
         idle.into_iter()
-            .filter_map(|id| self.panels.open.remove(&id))
+            .filter_map(|id| {
+                self.motd_closed(id);
+                self.members_closed(id);
+                self.panels.open.remove(&id)
+            })
             .map(|open| Action::EditPanel {
                 token: open.token,
                 panel: super::panel_view::closed(&open.changes),
@@ -456,7 +436,7 @@ impl Core {
             .filter(|(_, open)| shows(open.area))
             .map(|(&id, open)| Action::EditPanel {
                 token: open.token.clone(),
-                panel: self.panel_view(id, open.area),
+                panel: self.panel_view(id, open.area, open.level),
             })
             .collect()
     }

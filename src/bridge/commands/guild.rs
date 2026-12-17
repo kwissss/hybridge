@@ -83,14 +83,6 @@ const fn officer(
     }
 }
 
-const MOTD_TEXT: Argument = Argument {
-    name: "text",
-    description: "The text of the line",
-    max_length: 100,
-    required: true,
-    kind: Kind::Text,
-};
-
 // Like a moderation command, a logout asks for a typed name first and leaves an audit entry.
 pub const LOGOUT: Definition = Definition {
     level: Level::Admin,
@@ -262,46 +254,6 @@ pub const JOIN: Definition = Definition {
     )
 };
 
-pub const MOTD_ADD: Definition = officer(
-    "motd add",
-    "MOTD",
-    "Add a line to the MOTD",
-    &[MOTD_TEXT],
-    plain(motd_add_line, line_set),
-);
-
-pub const MOTD_SET: Definition = officer(
-    "motd set",
-    "MOTD",
-    "Replace a line of the MOTD",
-    &[
-        Argument {
-            name: "line",
-            description: "The number of the line, as /motd list shows it",
-            max_length: 2,
-            required: true,
-            kind: Kind::Text,
-        },
-        MOTD_TEXT,
-    ],
-    Guild {
-        explain: motd_set_explained,
-        ..plain(motd_set_line, line_set)
-    },
-);
-
-// Clearing reads the MOTD first, so the audit entry keeps what was there.
-pub const MOTD_CLEAR: Definition = officer(
-    "motd clear",
-    "MOTD",
-    "Clear the MOTD",
-    &[],
-    Guild {
-        question: Some(motd_clear_question),
-        ..plain(motd_clear_line, motd_cleared)
-    },
-);
-
 pub const SLOW: Definition = officer(
     "slow",
     "Slow Chat",
@@ -311,8 +263,7 @@ pub const SLOW: Definition = officer(
 );
 
 pub(super) const COMMANDS: &[Definition] = &[
-    LOGOUT, MUTE, UNMUTE, INVITE, KICK, PROMOTE, DEMOTE, SETRANK, ACCEPT, LEAVE, JOIN, MOTD_ADD,
-    MOTD_SET, MOTD_CLEAR, SLOW,
+    LOGOUT, MUTE, UNMUTE, INVITE, KICK, PROMOTE, DEMOTE, SETRANK, ACCEPT, LEAVE, JOIN, SLOW,
 ];
 
 // The guild command of a definition, for code that only ever sees guild commands.
@@ -420,26 +371,6 @@ fn join_line(input: &mut GuildInput) -> Result<String, &'static str> {
     Ok(format!("g join {}", input.player))
 }
 
-fn motd_add_line(input: &mut GuildInput) -> Result<String, &'static str> {
-    Ok(format!("g motd add {}", censored(&input.player, input)))
-}
-
-// The line number comes before the text, so a space in it would shift the text.
-fn motd_set_line(input: &mut GuildInput) -> Result<String, &'static str> {
-    if !(1..=2).contains(&input.player.len()) || !input.player.bytes().all(|b| b.is_ascii_digit()) {
-        return Err("Write the line as a number, as /motd list shows it.");
-    }
-    Ok(format!(
-        "g motd set {} {}",
-        input.player,
-        censored(&input.second, input)
-    ))
-}
-
-fn motd_clear_line(_: &mut GuildInput) -> Result<String, &'static str> {
-    Ok("g motd clear".into())
-}
-
 fn slow_line(_: &mut GuildInput) -> Result<String, &'static str> {
     Ok("g slow".into())
 }
@@ -496,15 +427,6 @@ fn accepted(reply: &Reply) -> bool {
     names_player(reply, &[" joined the guild!"])
 }
 
-// The MOTD commands name no player, so the marker alone answers.
-fn line_set(reply: &Reply) -> bool {
-    reply.line.starts_with("Set line #")
-}
-
-fn motd_cleared(reply: &Reply) -> bool {
-    reply.line == "Cleared Guild MOTD"
-}
-
 fn slowed(reply: &Reply) -> bool {
     reply.by_bridge
         && (reply.line.contains(" enabled the chat throttle!")
@@ -529,16 +451,6 @@ fn accept_explained(player: &str, reply: String) -> String {
     reply
 }
 
-// Hypixel points to its in-game command, but the officer is on Discord.
-fn motd_set_explained(player: &str, reply: String) -> String {
-    if reply.starts_with("There is no line #") {
-        return format!(
-            "There is no line {player}. Add lines with /motd add, and see their numbers with /motd list."
-        );
-    }
-    reply
-}
-
 fn logout_question(account: &str, _: &str) -> String {
     format!(
         "Log out **{account}**? Nothing is relayed until someone logs in again with the link that \
@@ -552,8 +464,4 @@ fn kick_question(player: &str, reason: &str) -> String {
 
 pub(in crate::bridge) fn leave_question(guild: &str, _: &str) -> String {
     format!("Leave **{guild}**? Nothing is relayed until the bridge account joins a guild again.")
-}
-
-fn motd_clear_question(_: &str, _: &str) -> String {
-    "Clear the MOTD? All its lines go away.".into()
 }

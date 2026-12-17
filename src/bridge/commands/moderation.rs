@@ -21,8 +21,28 @@ pub(in crate::bridge) struct ModerationRequest {
     command: String,
     pub(in crate::bridge) player: String,
     line: String,
-    // What the command replaces, such as the MOTD before /motd clear, for the audit entry.
-    pub(in crate::bridge) before: Option<String>,
+}
+
+impl ModerationRequest {
+    // The kick that a ban of a guild member asks about, as if the officer ran /kick.
+    pub(in crate::bridge) fn kick(
+        player: &str,
+        reason: &str,
+        line: String,
+        officer: NonZeroU64,
+        officer_name: String,
+        reply_token: String,
+    ) -> Self {
+        Self {
+            definition: &guild::KICK,
+            reply_token,
+            officer,
+            officer_name,
+            command: commands::written(&guild::KICK, &[player.into(), reason.into()]),
+            player: player.into(),
+            line,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -82,7 +102,6 @@ impl Core {
             command,
             player,
             line,
-            before: None,
         };
         if definition.name == LEAVE.name && request.player.is_empty() {
             self.look_up_guild_then_leave(request, interaction.clone());
@@ -119,20 +138,32 @@ impl Core {
         ))]
     }
 
-    // Officers see join requests where they talk, or else where alerts go.
-    pub(in crate::bridge) fn join_request(&self, player: &str) -> Vec<Action> {
+    // Officers see join requests where they talk, or else where alerts go. The note says what
+    // the bridge found out about the player.
+    pub(in crate::bridge) fn join_request(
+        &self,
+        player: &str,
+        note: &str,
+        accept: bool,
+    ) -> Vec<Action> {
         let channel = self.settings.officer_channel.or(self.settings.log_channel);
         let Some(channel) = channel.filter(|_| commands::valid_player_name(player)) else {
             return vec![];
         };
-        vec![Action::PostButtons {
-            channel,
-            embed: commands::join_request_embed(player),
-            buttons: vec![Button {
+        let mut embed = commands::join_request_embed(player);
+        embed.description = note.into();
+        let buttons = accept
+            .then(|| Button {
                 id: format!("join-accept:{player}"),
                 label: "Accept",
                 danger: false,
-            }],
+            })
+            .into_iter()
+            .collect();
+        vec![Action::PostButtons {
+            channel,
+            embed,
+            buttons,
         }]
     }
 
@@ -185,7 +216,6 @@ impl Core {
             command,
             line: format!("g accept {player}"),
             player,
-            before: None,
         });
         vec![Action::Respond {
             interaction,
@@ -242,6 +272,23 @@ impl Core {
             None => vec![],
         }
     }
+
+    // The game line of a guild command that the bridge runs on its own, for a valid player.
+    pub(in crate::bridge) fn guild_line(
+        &self,
+        definition: &Definition,
+        player: &str,
+        second: &str,
+    ) -> String {
+        let mut input = GuildInput {
+            player: player.into(),
+            second: second.into(),
+            filtered_words: &self.settings.filtered_words,
+            account: None,
+            guild: None,
+        };
+        (guild::of(definition).line)(&mut input).unwrap_or_default()
+    }
 }
 
 fn finish(request: ModerationRequest, reply: String, color: u32) -> Vec<Action> {
@@ -256,27 +303,13 @@ fn finish(request: ModerationRequest, reply: String, color: u32) -> Vec<Action> 
 }
 
 pub(in crate::bridge) fn audit(request: &ModerationRequest, reply: &str, color: u32) -> Action {
-    let mut embed = audit_embed(
+    Action::audit(audit_embed(
         request.definition.title,
         request.officer,
         &request.command,
         reply,
         color,
-    );
-    // Discord refuses an embed field over 1024 characters.
-    if let Some(before) = &request.before {
-        let mut before = before.clone();
-        if before.len() > 1000 {
-            let cut = (0..=1000)
-                .rev()
-                .find(|&end| before.is_char_boundary(end))
-                .unwrap_or(0);
-            before.truncate(cut);
-            before.push('…');
-        }
-        embed.fields.push(("Before".into(), before));
-    }
-    Action::audit(embed)
+    ))
 }
 
 fn officer_label(name: &str) -> String {

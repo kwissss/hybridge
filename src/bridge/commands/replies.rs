@@ -2,7 +2,7 @@ use super::guild::Reply;
 use crate::bridge::chat_line::{self, ChatLine};
 
 // Hypixel's rejections of a guild command. A line that holds a colon is chat.
-const COMMAND_REJECTIONS: [&str; 32] = [
+const COMMAND_REJECTIONS: [&str; 33] = [
     "You must be the Guild Master to use that command",
     "You do not have permission to use this command!",
     "Your guild rank does not have permission to use this!",
@@ -34,6 +34,7 @@ const COMMAND_REJECTIONS: [&str; 32] = [
     "is not muted!",
     "They already have that rank!",
     "There is no line #",
+    "The Guild MOTD can only be 9 lines!",
     "I couldn't find a rank by the name of",
 ];
 

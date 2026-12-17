@@ -1,11 +1,15 @@
 use std::num::NonZeroU64;
-use std::time::UNIX_EPOCH;
 
 use super::Core;
+use super::commands::Level;
+use super::embeds::unix;
 use super::lookups::KeyState;
-use super::panel::{Area, Change, Control};
+use super::panel::Change;
+use super::panel_pages::{Area, Control};
 use super::setting::{Key, describe};
 
+// Discord allows 40 components in a message, and a section with its button takes 3.
+pub(super) const SHOWN: usize = 8;
 const BLURPLE: u32 = 0x5865F2;
 const GREY: u32 = 0x4F545C;
 
@@ -111,11 +115,11 @@ pub(super) fn button(
 }
 
 impl Core {
-    pub(super) fn panel_view(&self, panel: NonZeroU64, area: Area) -> Panel {
+    pub(super) fn panel_view(&self, panel: NonZeroU64, area: Area, level: Level) -> Panel {
         let blocks = match area {
-            Area::Overview => self.overview(panel),
+            Area::Overview => self.overview(panel, level),
             _ => {
-                let mut blocks = self.area_page(panel, area);
+                let mut blocks = self.area_page(panel, area, level);
                 blocks.push(Block::Divider { big: true });
                 let mut row = vec![button(
                     panel,
@@ -198,7 +202,61 @@ impl Core {
         lines.join("\n")
     }
 
-    fn overview(&self, panel: NonZeroU64) -> Vec<Block> {
+    // An officer sees only the guild pages, which come after the settings.
+    fn overview(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
+        let edit = |area: Area| button(panel, Control::Area(area), "Edit", Style::Secondary);
+        let mut blocks = vec![
+            Block::Header {
+                text: format!("## ⚙️ Hybridge settings\n{}", self.status()),
+                avatar: self
+                    .panels
+                    .access
+                    .as_ref()
+                    .and_then(|access| access.avatar.clone()),
+            },
+            Block::Divider { big: true },
+        ];
+        if level == Level::Admin {
+            blocks.extend(self.settings_sections(panel));
+            blocks.push(Block::Divider { big: false });
+        }
+        blocks.extend([
+            Block::Section {
+                text: "### 📝 MOTD\nThe guild's message of the day".into(),
+                button: edit(Area::Motd),
+            },
+            Block::Divider { big: false },
+            Block::Section {
+                text:
+                    "### 👥 Members\nThe guild's members, when each was last seen, and their links"
+                        .into(),
+                button: edit(Area::Members),
+            },
+            Block::Divider { big: false },
+            Block::Section {
+                text: match self.bans.all().len() {
+                    0 => "### 🚫 Bans\nNo player is banned".into(),
+                    count => format!("### 🚫 Bans\n{}", plural(count, "banned player")),
+                },
+                button: edit(Area::Bans),
+            },
+            Block::Divider { big: false },
+            Block::Section {
+                text: format!(
+                    "### 🚪 Joining\nAuto-accept {}",
+                    self.shown(Key::AutoAccept)
+                ),
+                button: edit(Area::Joining),
+            },
+            Block::Divider { big: true },
+        ]);
+        if level == Level::Admin {
+            blocks.push(Block::Text(self.history_text()));
+        }
+        blocks
+    }
+
+    fn settings_sections(&self, panel: NonZeroU64) -> Vec<Block> {
         let edit = |area: Area| button(panel, Control::Area(area), "Edit", Style::Secondary);
         let ranks = self.roster_ranks();
         let rank_count = if ranks.is_empty() {
@@ -216,16 +274,7 @@ impl Core {
                 .count();
             format!("{set} of {}", ranks.len())
         };
-        let mut blocks = vec![
-            Block::Header {
-                text: format!("## ⚙️ Hybridge settings\n{}", self.status()),
-                avatar: self
-                    .panels
-                    .access
-                    .as_ref()
-                    .and_then(|access| access.avatar.clone()),
-            },
-            Block::Divider { big: true },
+        vec![
             Block::Section {
                 text: format!(
                     "### 💬 Channels\nGuild {} · Officer {}\nLog {} · Notifications {}",
@@ -284,10 +333,7 @@ impl Core {
                     Style::Secondary,
                 ),
             },
-            Block::Divider { big: true },
-        ];
-        blocks.push(Block::Text(self.history_text()));
-        blocks
+        ]
     }
 
     fn history_text(&self) -> String {
@@ -311,10 +357,7 @@ impl Core {
 }
 
 fn history_line(change: &Change) -> String {
-    let when = change
-        .at
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs());
+    let when = unix(change.at);
     let what = match Key::from_name(&change.setting) {
         Some(Key::FilteredWords) => "changed the filtered words".into(),
         Some(key) => format!(

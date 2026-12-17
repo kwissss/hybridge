@@ -2,6 +2,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use super::*;
+use crate::bridge::{MessageRef, Offer};
 
 // Each test gets its own folder, so the tests can run at the same time.
 struct Folder(PathBuf);
@@ -101,6 +102,32 @@ fn mutes_keep_their_end_across_a_restart() {
 }
 
 #[test]
+fn bans_survive_a_restart() {
+    let folder = Folder::new("bans");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.bans(), []);
+    let ban = |uuid: &str, player: &str, until: Option<u64>| Ban {
+        uuid: uuid.into(),
+        player: player.into(),
+        reason: "griefing".into(),
+        officer: member(1_234_567_890_123_456_789),
+        at: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+        until: until.map(|seconds| UNIX_EPOCH + Duration::from_secs(seconds)),
+    };
+    let steve = ban("8667ba71b85a4004af54457a9734eed7", "Steve", None);
+    let alex = ban(
+        "ec561538f3fd461daff5086b22154bce",
+        "Alex",
+        Some(1_702_592_000),
+    );
+    store.save_bans(std::slice::from_ref(&steve));
+    store.save_bans(&[steve.clone(), alex.clone()]);
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.bans(), [steve, alex]);
+}
+
+#[test]
 fn the_microsoft_token_is_replaced_and_kept() {
     let folder = Folder::new("token");
     let store = Store::open(&folder.database()).unwrap();
@@ -172,14 +199,14 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let folder = Folder::new("newer");
     drop(Store::open(&folder.database()).unwrap());
     let connection = Connection::open(folder.database()).unwrap();
-    connection.pragma_update(None, "user_version", 3).unwrap();
+    connection.pragma_update(None, "user_version", 6).unwrap();
     drop(connection);
     let Err(err) = Store::open(&folder.database()) else {
         panic!("a newer database opened");
     };
     assert_eq!(
         err.to_string(),
-        "/config/hybridge.db has schema version 3, but this Hybridge knows only up to 2. A \
+        "/config/hybridge.db has schema version 6, but this Hybridge knows only up to 5. A \
          newer Hybridge wrote it, so start that version again."
     );
 }
@@ -194,4 +221,68 @@ fn only_the_bridge_user_can_read_the_database() {
         .permissions()
         .mode();
     assert_eq!(mode & 0o777, 0o600);
+}
+
+#[test]
+fn last_seen_survives_a_restart_and_follows_the_uuid() {
+    let folder = Folder::new("last-seen");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.last_seen(), []);
+    let seen = |uuid: &str, name: &str, at: u64| Seen {
+        uuid: uuid.into(),
+        name: name.into(),
+        at: UNIX_EPOCH + Duration::from_secs(at),
+    };
+    let steve = "8667ba71b85a4004af54457a9734eed7";
+    let polarblunk = "02dc5178f7ec425484011a57a7442a2f";
+    store.save_seen(&seen(steve, "Steve", 1_700_000_000));
+    store.save_seen(&seen(polarblunk, "PolarBlunk", 1_700_000_100));
+    store.save_seen(&seen(steve, "Steve2", 1_700_000_200));
+    store.forget_seen(polarblunk);
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.last_seen(), [seen(steve, "Steve2", 1_700_000_200)]);
+}
+
+#[test]
+fn the_waitlist_survives_a_restart() {
+    let folder = Folder::new("waitlist");
+    let store = Store::open(&folder.database()).unwrap();
+    let now = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    assert_eq!(store.waitlist(now), WaitlistState::default());
+    let sign_up = MessageRef {
+        channel: member(50),
+        message: member(1_234_567_890_123_456_789),
+    };
+    let offer = |player: &str, left: u64, dm| Offer {
+        member: member(6),
+        player: player.into(),
+        uuid: Some("8667ba71b85a4004af54457a9734eed7".into()),
+        left: Duration::from_secs(left),
+        dm,
+    };
+    let waitlist = WaitlistState {
+        queue: vec![member(9), member(7), member(8)],
+        sign_up: Some(sign_up),
+        offers: vec![offer("Steve", 3600, Some(sign_up))],
+    };
+    store.save_waitlist(&waitlist, now);
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    // A restart 10 minutes later leaves 50 minutes of the offer.
+    let later = now + Duration::from_secs(600);
+    assert_eq!(
+        store.waitlist(later),
+        WaitlistState {
+            offers: vec![offer("Steve", 3000, Some(sign_up))],
+            ..waitlist.clone()
+        }
+    );
+    assert_eq!(
+        store.waitlist(now + Duration::from_secs(7200)).offers,
+        [offer("Steve", 0, Some(sign_up))],
+        "an offer that ended while the bridge was off"
+    );
+    store.save_waitlist(&WaitlistState::default(), now);
+    assert_eq!(store.waitlist(now), WaitlistState::default());
 }

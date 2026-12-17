@@ -7,17 +7,13 @@ use twilight_model::application::command::{
 use twilight_model::application::interaction::application_command::{
     CommandDataOption, CommandOptionValue,
 };
-use twilight_model::guild::Permissions;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, GuildMarker};
 
 use crate::bridge::{Argument, Definition, Kind, all_commands};
 
-// A definition named "motd add" is the subcommand "add" of the Discord command "motd".
-const GROUPS: [(&str, &str); 1] = [("motd", "Show or change the guild's MOTD")];
-
 // A command with subcommands cannot run alone, so /config takes its area as a choice.
-const CONFIG_AREAS: [(&str, &str); 6] = [
+const CONFIG_AREAS: [(&str, &str); 10] = [
     (
         "channels",
         "Channels: guild chat, officer chat, log, guild notifications",
@@ -30,6 +26,10 @@ const CONFIG_AREAS: [(&str, &str); 6] = [
     ("relay", "Relay: command prefix, links, filtered words"),
     ("notifications", "Guild notifications"),
     ("hypixel", "Hypixel API key"),
+    ("motd", "MOTD: the guild's message of the day"),
+    ("members", "Members: last seen times and links"),
+    ("bans", "Bans: players who cannot join the guild"),
+    ("joining", "Joining: auto-accept and the waitlist"),
 ];
 
 // twilight's Command still has the deprecated dm_permission field, and a literal must set it.
@@ -58,7 +58,6 @@ pub async fn register_commands(
         version: Id::new(1),
     };
     let mut commands: Vec<Command> = all_commands()
-        .filter(|definition| !definition.name.contains(' '))
         .map(|definition| {
             command(
                 definition.name,
@@ -67,20 +66,6 @@ pub async fn register_commands(
             )
         })
         .collect();
-    for (group, description) in GROUPS {
-        let subcommands = all_commands()
-            .filter_map(|definition| {
-                let name = definition.name.strip_prefix(group)?.strip_prefix(' ')?;
-                Some(option(
-                    name,
-                    definition.description,
-                    CommandOptionType::SubCommand,
-                    Some(arguments_of(definition)),
-                ))
-            })
-            .collect();
-        commands.push(command(group, description, subcommands));
-    }
     let area = CommandOption {
         choices: Some(
             CONFIG_AREAS
@@ -97,14 +82,14 @@ pub async fn register_commands(
             "area",
             "The area to open, or none for the overview",
             CommandOptionType::String,
-            None,
         )
     };
-    // Discord shows /config only to members with Manage Server, until the server changes it.
-    commands.push(Command {
-        default_member_permissions: Some(Permissions::MANAGE_GUILD),
-        ..command("config", "Open the settings panel", vec![area])
-    });
+    // Officers open /config too, and Discord knows no officer permission, so every member sees it.
+    commands.push(command(
+        "config",
+        "Open the panel for the guild and the settings",
+        vec![area],
+    ));
     let result = client
         .interaction(application_id)
         .set_guild_commands(guild, &commands)
@@ -127,18 +112,13 @@ fn arguments_of(definition: &Definition) -> Vec<CommandOption> {
             CommandOption {
                 max_length: (argument.kind == Kind::Text).then_some(argument.max_length),
                 required: Some(argument.required),
-                ..option(argument.name, argument.description, kind, None)
+                ..option(argument.name, argument.description, kind)
             }
         })
         .collect()
 }
 
-fn option(
-    name: &str,
-    description: &str,
-    kind: CommandOptionType,
-    options: Option<Vec<CommandOption>>,
-) -> CommandOption {
+fn option(name: &str, description: &str, kind: CommandOptionType) -> CommandOption {
     CommandOption {
         autocomplete: None,
         channel_types: None,
@@ -152,29 +132,15 @@ fn option(
         min_value: None,
         name: name.into(),
         name_localizations: None,
-        options,
+        options: None,
         file_types: None,
         required: None,
     }
 }
 
-// A subcommand comes as the command's only option, with the arguments inside it.
-pub fn read(name: &str, options: &[CommandDataOption]) -> (String, Vec<String>) {
-    let (name, options) = match options {
-        [
-            CommandDataOption {
-                name: subcommand,
-                value: CommandOptionValue::SubCommand(inner),
-            },
-        ] => (format!("{name} {subcommand}"), inner.as_slice()),
-        _ => (name.to_string(), options),
-    };
-    (name.clone(), arguments(&name, options))
-}
-
 // Discord may send the options in any order, so they follow the definition. A missing
 // optional argument is an empty text.
-fn arguments(name: &str, options: &[CommandDataOption]) -> Vec<String> {
+pub fn arguments(name: &str, options: &[CommandDataOption]) -> Vec<String> {
     let Some(definition) = all_commands().find(|definition| definition.name == name) else {
         return Vec::new();
     };

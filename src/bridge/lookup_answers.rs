@@ -3,7 +3,7 @@ use std::time::Instant;
 use super::commands;
 use super::commands::level::{level_embed, level_line};
 use super::embeds::{RED, alert};
-use super::lookups::Outcome;
+use super::lookups::{Outcome, Purpose, UuidUse};
 use super::{Action, Caller, Core, Requester, Response};
 
 impl Core {
@@ -58,18 +58,55 @@ impl Core {
         }
     }
 
+    // On success, the player is Mojang's spelling of the name.
+    fn uuid_found(
+        &mut self,
+        purpose: UuidUse,
+        player: String,
+        uuid: Result<String, String>,
+        now: Instant,
+    ) -> Vec<Action> {
+        match (purpose, uuid) {
+            (UuidUse::Seen(at), Ok(uuid)) => self.seen_found(player, uuid, at),
+            (UuidUse::Left, Ok(uuid)) => self.left_found(uuid),
+            (UuidUse::Listed, uuid) => self.listed_found(player, uuid),
+            // Mojang cannot always name a player, and last seen times do without that player.
+            (UuidUse::Seen(_) | UuidUse::Left, Err(_)) => vec![],
+            (UuidUse::Ban(request), uuid) => self.ban_found(request, &player, uuid, now),
+            (
+                UuidUse::Unban {
+                    officer,
+                    interaction,
+                },
+                uuid,
+            ) => self.unban_found(officer, interaction.token, &player, uuid),
+            (UuidUse::JoinRequest, uuid) => self.join_request_checked(&player, uuid, now),
+            (UuidUse::Joined, uuid) => self.join_checked(&player, uuid, now),
+            (UuidUse::Offer(member), Ok(uuid)) => self.offer_uuid_found(member, uuid, now),
+            // The offer holder is then found by name.
+            (UuidUse::Offer(_), Err(_)) => vec![],
+        }
+    }
+
     // A slash lookup is always deferred, so its answer edits the first response.
     pub(super) fn lookup_outcomes(&mut self, outcomes: Vec<Outcome>, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
         for outcome in outcomes {
             match outcome {
                 Outcome::Fetch(fetch) => actions.push(Action::Fetch(fetch)),
+                Outcome::Uuid {
+                    purpose,
+                    player,
+                    uuid,
+                } => actions.extend(self.uuid_found(purpose, player, uuid, now)),
                 Outcome::Alert(text) => actions.push(Action::alert(alert(text, RED))),
                 Outcome::Linked(waiter) => actions.extend(self.linked_by_profile(waiter)),
                 Outcome::Named(waiter, named) => {
                     actions.extend(self.auto_link_named(waiter.player, named, now));
                 }
-                Outcome::Answer(waiter, Err(text)) if waiter.link.is_some() => {
+                Outcome::Answer(waiter, Err(text))
+                    if matches!(waiter.purpose, Purpose::Link(_)) =>
+                {
                     match waiter.requester {
                         Some(Requester::Slash(interaction, _)) => {
                             actions.push(Action::EditResponse {
@@ -80,6 +117,11 @@ impl Core {
                         Some(Requester::Game(_)) => {}
                         None => actions.extend(self.auto_link_failed(now)),
                     }
+                }
+                Outcome::Answer(waiter, answer)
+                    if matches!(waiter.purpose, Purpose::AutoAccept) =>
+                {
+                    actions.extend(self.join_level_found(&waiter.player, answer));
                 }
                 Outcome::Answer(waiter, answer) => {
                     let Some(requester) = waiter.requester else {

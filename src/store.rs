@@ -10,7 +10,9 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::warn;
 
-use crate::bridge::{Change, Link, Refusal};
+use crate::bridge::{self, Ban, Change, Link, Refusal, Seen, WaitlistState};
+
+mod waitlist;
 
 pub const DATABASE: &str = "/config/hybridge.db";
 
@@ -37,6 +39,35 @@ const MIGRATIONS: &[&str] = &[
         minecraft TEXT PRIMARY KEY COLLATE NOCASE,
         discord INTEGER NOT NULL,
         named TEXT
+    );
+",
+    "
+    CREATE TABLE last_seen (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL);
+",
+    "
+    CREATE TABLE bans (
+        uuid TEXT PRIMARY KEY,
+        player TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        officer INTEGER NOT NULL,
+        at INTEGER NOT NULL,
+        until INTEGER
+    );
+",
+    "
+    CREATE TABLE waitlist (place INTEGER PRIMARY KEY, member INTEGER NOT NULL);
+    CREATE TABLE sign_up (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        channel INTEGER NOT NULL,
+        message INTEGER NOT NULL
+    );
+    CREATE TABLE offers (
+        member INTEGER PRIMARY KEY,
+        player TEXT NOT NULL,
+        uuid TEXT,
+        until INTEGER NOT NULL,
+        dm_channel INTEGER,
+        dm_message INTEGER
     );
 ",
 ];
@@ -176,6 +207,50 @@ impl Store {
         });
     }
 
+    pub fn bans(&self) -> Vec<Ban> {
+        self.rows(
+            "bans",
+            "SELECT uuid, player, reason, officer, at, until FROM bans ORDER BY rowid",
+            [],
+            |row| {
+                let time = |seconds: i64| {
+                    UNIX_EPOCH + Duration::from_secs(u64::try_from(seconds).unwrap_or_default())
+                };
+                let (uuid, player, reason) = (row.get(0)?, row.get(1)?, row.get(2)?);
+                let (at, until) = (time(row.get(4)?), row.get::<_, Option<i64>>(5)?.map(time));
+                Ok(discord_id(row.get(3)?).map(|officer| Ban {
+                    uuid,
+                    player,
+                    reason,
+                    officer,
+                    at,
+                    until,
+                }))
+            },
+        )
+    }
+
+    pub fn save_bans(&self, bans: &[Ban]) {
+        self.write("bans", |transaction| {
+            transaction.execute("DELETE FROM bans", [])?;
+            for ban in bans {
+                transaction.execute(
+                    "INSERT OR REPLACE INTO bans (uuid, player, reason, officer, at, until) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    params![
+                        ban.uuid,
+                        ban.player,
+                        ban.reason,
+                        sql_id(ban.officer),
+                        unix(ban.at),
+                        ban.until.map(unix)
+                    ],
+                )?;
+            }
+            Ok(())
+        });
+    }
+
     // The core has no clock of its own, so the store keeps each mute's end as Unix time and
     // the core gets the time left.
     pub fn mutes(&self, now: SystemTime) -> Vec<(String, Duration)> {
@@ -301,6 +376,39 @@ impl Store {
         )
     }
 
+    pub fn last_seen(&self) -> Vec<Seen> {
+        self.rows(
+            "the last seen times",
+            "SELECT uuid, name, at FROM last_seen ORDER BY rowid",
+            [],
+            |row| {
+                let at = u64::try_from(row.get::<_, i64>(2)?).unwrap_or_default();
+                Ok(Some(Seen {
+                    uuid: row.get(0)?,
+                    name: row.get(1)?,
+                    at: UNIX_EPOCH + Duration::from_secs(at),
+                }))
+            },
+        )
+    }
+
+    pub fn save_seen(&self, seen: &Seen) {
+        self.write("a last seen time", |transaction| {
+            transaction.execute(
+                "INSERT OR REPLACE INTO last_seen (uuid, name, at) VALUES (?1, ?2, ?3)",
+                params![seen.uuid, seen.name, unix(seen.at)],
+            )?;
+            Ok(())
+        });
+    }
+
+    pub fn forget_seen(&self, uuid: &str) {
+        self.write("a last seen time", |transaction| {
+            transaction.execute("DELETE FROM last_seen WHERE uuid = ?1", [uuid])?;
+            Ok(())
+        });
+    }
+
     // A failed read starts the bridge without that state instead of stopping it.
     fn rows<T>(
         &self,
@@ -372,9 +480,7 @@ fn discord_id(id: i64) -> Option<NonZeroU64> {
 }
 
 fn unix(time: SystemTime) -> i64 {
-    time.duration_since(UNIX_EPOCH).map_or(0, |since| {
-        i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
-    })
+    i64::try_from(bridge::unix(time)).unwrap_or(i64::MAX)
 }
 
 pub enum StoreJob {
@@ -383,6 +489,10 @@ pub enum StoreJob {
     LinkRefusals(Vec<Refusal>),
     Mutes(Vec<(String, Duration)>),
     Setting(Change),
+    Seen(Seen),
+    ForgetSeen(String),
+    Bans(Vec<Ban>),
+    Waitlist(WaitlistState),
 }
 
 // SQLite blocks, so the writes leave the core's task, one at a time and in order.
@@ -397,6 +507,10 @@ pub fn spawn(store: Store) -> (mpsc::UnboundedSender<StoreJob>, JoinHandle<()>) 
                 StoreJob::LinkRefusals(refusals) => store.save_link_refusals(&refusals),
                 StoreJob::Mutes(mutes) => store.save_mutes(&mutes, SystemTime::now()),
                 StoreJob::Setting(change) => store.change_setting(&change),
+                StoreJob::Seen(seen) => store.save_seen(&seen),
+                StoreJob::ForgetSeen(uuid) => store.forget_seen(&uuid),
+                StoreJob::Bans(bans) => store.save_bans(&bans),
+                StoreJob::Waitlist(waitlist) => store.save_waitlist(&waitlist, SystemTime::now()),
             })
             .await;
         }

@@ -44,7 +44,7 @@ impl Core {
             .insert((caller.clone(), definition.name), now);
         let argument = arguments.first().cloned();
         match &definition.run {
-            Run::Answer(run) | Run::Account(run) => run(
+            Run::Answer(run) | Run::Private(run) => run(
                 self,
                 Invocation {
                     arguments,
@@ -52,6 +52,7 @@ impl Core {
                     requester,
                     level,
                     username: String::new(),
+                    display_name: String::new(),
                 },
                 now,
             ),
@@ -152,14 +153,14 @@ impl Core {
             return actions;
         }
         match definition.run {
-            // Linking is about the member's own accounts, so it never shows in the game.
-            Run::Account(run) => {
+            Run::Private(run) => {
                 let invocation = Invocation {
                     arguments,
                     caller: Caller::Discord(user),
                     requester: Requester::Slash(interaction, None),
                     level,
                     username: author.username.clone(),
+                    display_name: author.display_name.clone(),
                 };
                 return run(self, invocation, now);
             }

@@ -25,17 +25,26 @@ Commands work as slash commands, and with the prefix in the game and the bridge 
 | `online [rank] [count]` | lists the online guild members |
 | `status` | shows the connections and the uptime |
 | `help` | lists the commands |
-| `/config [area]` | opens the settings panel |
+| `/config [area]` | opens the panel, where officers edit the MOTD and the bans and see the members, and admins change the settings |
 | `/reconnect`, `/logout` | starts a new Minecraft session, or logs the bridge account out, for admins |
 | `/mute`, `/unmute`, `/invite`, `/kick`, `/promote`, `/demote`, `/setrank` | runs the guild command, for officers |
 | `/accept <player>` | accepts a join request, for officers |
+| `/ban <player> <reason> [duration]`, `/unban <player>` | bans a player from the guild or lifts the ban, for officers |
 | `/join <guild>`, `/leave` | joins or leaves a guild with the bridge account, for admins |
 | `/guildinfo`, `/quest`, `/top`, `/member <player>` | shows guild information |
-| `/history`, `/log`, `/motd`, `/slow` | shows the guild history, the audit log, or the MOTD, or turns slow chat on or off, for officers |
+| `/history`, `/log`, `/slow` | shows the guild history or the audit log, or turns slow chat on or off, for officers |
 | `/link [player]`, `/unlink` | links or unlinks your Minecraft account |
 | `/forcelink <member> <player>` | links a member to a Minecraft account without proof, and replaces their old links, for admins |
 
 Officer commands run through the bridge account, so Hypixel's rank limits apply. Each one posts an audit entry in the log channel. `/kick`, `/leave`, and `/logout` ask you to type the name first.
+
+A ban keeps a player out of the guild. A banned player's join request comes without an Accept button, and Hybridge kicks a banned player who joins anyway. A ban of a guild member asks whether to kick them now.
+
+Auto-accept is off by default. An admin turns it on with `/config` on the Joining page. It then accepts a join request from a player who is not banned and has a linked Discord account. An admin can also set a minimum SkyBlock level, which needs the Hypixel API key. A request that fails a check goes to the officers with the reason. Each auto-accept posts an audit entry.
+
+The waitlist lets linked players queue for a full guild. An admin picks a channel on the Joining page, and Hybridge posts a sign-up message with Join and Leave buttons there. The message shows how many players wait. Officers see the queue on the Joining page and can remove a player from it. While players wait, a join request from outside the queue goes to the officers with a note, and auto-accept takes no one.
+
+Hybridge reads `g info` to find a free slot: after a leave or a kick, a sign-up, the end of an offer, each login, when the waitlist opens, and every hour while players wait. The first player in the queue then gets an offer: `g invite` and a DM with the buttons Send the invite again, Later, and No thanks. The offer holds the slot for 24 hours, because an offline invite lasts only 5 minutes after the player comes online. Hybridge accepts a join request from the offer holder at once, also with auto-accept off. Later moves the player to the end of the queue. If the invite or the DM fails, the log channel gets an alert.
 
 ## Before you start
 
@@ -90,7 +99,7 @@ Then run `/config` on Discord.
 
 ## Configuration
 
-Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set with `/config` on Discord, which Discord shows to members with Manage Server. A setting can also come from an environment variable, which then locks it in the panel.
+Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set with `/config` on Discord, by admins and by members with Manage Server. A setting can also come from an environment variable, which then locks it in the panel.
 
 | Setting | Variable | Default |
 | --- | --- | --- |
@@ -109,6 +118,9 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `relay.filtered_words` | `HYBRIDGE__RELAY__FILTERED_WORDS` | none, written as `word,two words` |
 | `guild_notifications.enabled` | `HYBRIDGE__GUILD_NOTIFICATIONS__ENABLED` | `true` |
 | `guild_notifications.channel` | `HYBRIDGE__GUILD_NOTIFICATIONS__CHANNEL` | the guild channel |
+| `joining.auto_accept` | `HYBRIDGE__JOINING__AUTO_ACCEPT` | `false` |
+| `joining.min_level` | `HYBRIDGE__JOINING__MIN_LEVEL` | `0`, so auto-accept checks no SkyBlock level |
+| `joining.waitlist_channel` | `HYBRIDGE__JOINING__WAITLIST_CHANNEL` | none, so the waitlist is closed |
 | `hypixel.api_key` | `HYBRIDGE__HYPIXEL__API_KEY` | none |
 | `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!` |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |

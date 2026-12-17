@@ -1,3 +1,4 @@
+pub(super) mod bans;
 pub(super) mod confirmations;
 pub(super) mod guild;
 pub(super) mod level;
@@ -21,8 +22,9 @@ pub enum Run {
     // The core answers from what it knows. A command for everyone also works in the game, and
     // from a bridge channel it shows there too.
     Answer(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
-    // About the member's own accounts, so from Discord it never shows in the game.
-    Account(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
+    // The core answers, but on Discord the command never shows in the game, such as a link or
+    // a ban.
+    Private(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
     // The bridge account runs a guild command, and the reply goes into an audit entry.
     Guild(Guild),
     // The bridge account runs a guild command that only shows something, and the member sees
@@ -38,6 +40,8 @@ pub struct Invocation {
     // Everyone in the game; on Discord, the member's level and username.
     pub(in crate::bridge) level: Level,
     pub(in crate::bridge) username: String,
+    // On Discord, the member's name as the server shows it, for a guild notification notice.
+    pub(in crate::bridge) display_name: String,
 }
 
 impl Invocation {
@@ -129,6 +133,7 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .chain(guild::COMMANDS)
         .chain(queries::COMMANDS)
         .chain(link::COMMANDS)
+        .chain(bans::COMMANDS)
 }
 
 // The command as the member wrote it, for an audit entry.
@@ -154,7 +159,7 @@ pub fn find(name: &str) -> Option<&'static Definition> {
 // The core answers these itself, so they also work with the prefix in the game.
 pub fn works_in_game(definition: &Definition) -> bool {
     definition.level == Level::Everyone
-        && matches!(definition.run, Run::Answer(_) | Run::Account(_))
+        && matches!(definition.run, Run::Answer(_) | Run::Private(_))
 }
 
 pub fn failure_embed(title: &str, text: &str) -> Embed {
