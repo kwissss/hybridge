@@ -19,6 +19,7 @@ mod lookups;
 mod members_page;
 mod motd;
 mod mute_sync;
+mod name_changes;
 mod offers;
 mod panel;
 mod panel_areas;
