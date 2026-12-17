@@ -217,17 +217,29 @@ fn profile_embed(profile: &MemberProfile, mut fields: Vec<(String, String)>) -> 
     }
 }
 
-// Pridge redraws a line in the exact shape of one of its two level rules as a block.
 fn level_answer(name: &str, profile: &MemberProfile, experience: u64, totals: &[u64]) -> Answer {
     let level = level_of(experience, totals);
     let (label, rest) = match totals.get(level) {
         Some(next) => (format!("XP for level {}", level + 1), next - experience),
         None => ("Overflow XP".into(), experience - totals[totals.len() - 1]),
     };
+    pridge_level(name, profile, level as u64, experience, label, rest)
+}
+
+// Pridge redraws a line in the exact shape of one of its two level rules as a block.
+pub(super) fn pridge_level(
+    name: &str,
+    profile: &MemberProfile,
+    level: u64,
+    experience: u64,
+    label: String,
+    rest: u64,
+) -> Answer {
     let line = format!(
-        "{name} level for {} ({}): {level} | Total XP: {} | {label}: {}",
+        "{name} level for {} ({}): {} | Total XP: {} | {label}: {}",
         profile.player,
         profile.profile,
+        thousands(level),
         thousands(experience),
         thousands(rest)
     );
@@ -242,7 +254,7 @@ fn level_answer(name: &str, profile: &MemberProfile, experience: u64, totals: &[
 // The game line and the embed of a lookup, or the text of a failure.
 pub type Answer = Result<(String, Embed), String>;
 
-fn experience(value: &serde_json::Value) -> u64 {
+pub(super) fn experience(value: &serde_json::Value) -> u64 {
     value.as_f64().unwrap_or(0.0) as u64
 }
 

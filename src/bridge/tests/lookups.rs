@@ -61,7 +61,8 @@ fn failed(text: &str) -> Embed {
     answer("SkyBlock Level", text, RED)
 }
 
-// PolarBlunk's selected profile, Apple, has 53923 experience.
+// PolarBlunk's selected profile, Apple, has 53923 experience. The embed shows the facts of
+// the game line.
 fn polarblunk_level() -> Embed {
     Embed {
         author: Some("PolarBlunk".into()),
@@ -70,7 +71,8 @@ fn polarblunk_level() -> Embed {
         description: String::new(),
         fields: vec![
             ("SkyBlock Level".into(), "539".into()),
-            ("Progress".into(), "23/100 XP".into()),
+            ("Total XP".into(), "53,923".into()),
+            ("XP for level 540".into(), "77".into()),
             ("Profile".into(), "Apple".into()),
         ],
     }
@@ -231,7 +233,8 @@ fn a_member_who_left_a_co_op_reads_the_remaining_profile() {
         embed.fields,
         [
             ("SkyBlock Level".to_string(), "285".to_string()),
-            ("Progress".into(), "67/100 XP".into()),
+            ("Total XP".into(), "28,567".into()),
+            ("XP for level 286".into(), "33".into()),
             ("Profile".into(), "Coconut".into()),
         ]
     );
