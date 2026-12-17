@@ -257,6 +257,16 @@ fn errors() {
             }],
         ),
         (
+            // A zero would put every member who is not online on the purge list.
+            "last seen condition of zero days",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__PURGE__LAST_SEEN_DAYS", "0")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__PURGE__LAST_SEEN_DAYS"),
+                expected: "a whole number above 0, such as 30, or off",
+            }],
+        ),
+        (
             "guild channel zero",
             &[TOKEN, ("HYBRIDGE__DISCORD__GUILD_CHANNEL", "0")],
             &[],

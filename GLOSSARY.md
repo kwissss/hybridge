@@ -176,6 +176,18 @@ _Avoid_: Blacklist, blocklist, using "ban" for a ban from the Discord server
 The most kicks, mutes, or bans that one officer can run through the bridge in the last 24 hours, each with its own limit. An action counts when it runs, and it stops counting 24 hours later. Admins have no limit.
 _Avoid_: Quota, rate limit, cooldown
 
+**Purge**:
+The kicks of all guild members who fail a stay condition. An admin starts it on the Purge page, which is reached from the Members page, checks the list, and confirms. The kicks then run one at a time until the list ends or the admin presses Stop. Each kick has an audit entry, and no kick counts against a daily limit, because only admins purge.
+_Avoid_: Cleanup, mass kick, prune
+
+**Stay condition**:
+A rule that a guild member must meet to stay off the purge list: at most a number of days since last seen, or, with the Hypixel API key, at least an amount of guild experience in 7 days. With the key, a member who joined fewer days ago than the new member protection is never on the list.
+_Avoid_: Requirement, activity check
+
+**Protected rank**:
+A guild rank whose members are never on the purge list. Admins pick the protected ranks on the Purge page.
+_Avoid_: Exempt rank, immune rank
+
 **Auto-accept**:
 The bridge accepts a join request without an officer. The player must not be banned and must have a link, and an admin can ask for a minimum SkyBlock level. Admins turn it on on the Joining page.
 _Avoid_: Auto-join, auto-approve

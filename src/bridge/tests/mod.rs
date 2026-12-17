@@ -29,6 +29,8 @@ mod offers;
 mod online;
 mod panel;
 mod panel_access;
+mod purge;
+mod purge_kicks;
 mod queries;
 mod relay_counts;
 mod roles;
@@ -88,6 +90,7 @@ fn settings() -> Settings {
         mute_limit: Some(20),
         ban_limit: Some(5),
         limit_uses: Vec::new(),
+        stay: StayConditions::default(),
     }
 }
 

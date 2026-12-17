@@ -17,7 +17,7 @@ const LIST_END: [&str; 3] = [
 // A line of the member list, whose dot is green for an online member and red for the others.
 // The texts follow the captured /g members output. The dot colors are Minecraft's green and
 // red, which no capture shows yet.
-fn listed(text: &str, online: &[bool]) -> Event {
+pub(super) fn listed(text: &str, online: &[bool]) -> Event {
     let mut colors = vec![(0, 0xFFFFFF)];
     for ((at, _), &on) in text.match_indices('●').zip(online) {
         colors.push((at, if on { 0x55FF55 } else { 0xFF5555 }));
@@ -49,14 +49,14 @@ fn officer_clicks(core: &mut Core, control: &str, now: Instant) -> Vec<Action> {
     )
 }
 
-fn feed(core: &mut Core, events: Vec<Event>, now: Instant) -> Vec<Action> {
+pub(super) fn feed(core: &mut Core, events: Vec<Event>, now: Instant) -> Vec<Action> {
     events
         .into_iter()
         .flat_map(|event| core.handle(event, now))
         .collect()
 }
 
-fn list_of(rows: Vec<Event>) -> Vec<Event> {
+pub(super) fn list_of(rows: Vec<Event>) -> Vec<Event> {
     LIST_START
         .iter()
         .map(|text| line(text))
@@ -65,7 +65,7 @@ fn list_of(rows: Vec<Event>) -> Vec<Event> {
         .collect()
 }
 
-fn four_members() -> Vec<Event> {
+pub(super) fn four_members() -> Vec<Event> {
     list_of(vec![
         line("                             -- Guild Master --"),
         listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
@@ -78,7 +78,7 @@ fn four_members() -> Vec<Event> {
     ])
 }
 
-fn edited(actions: &[Action]) -> String {
+pub(super) fn edited(actions: &[Action]) -> String {
     let panels: Vec<&Panel> = actions
         .iter()
         .filter_map(|action| match action {
@@ -287,12 +287,12 @@ fn a_member_list_drops_the_rows_of_members_who_left() {
 
 // Written by hand in the shape of the guild endpoint, as Hypixel's own Java client reads it:
 // each member's UUID, join time in milliseconds, and guild experience by day for 7 days.
-const HYPIXEL_GUILD: &str = include_str!("fixtures/hypixel_guild.json");
-const MOJANG_BRIDGE_ACCOUNT: &str =
+pub(super) const HYPIXEL_GUILD: &str = include_str!("fixtures/hypixel_guild.json");
+pub(super) const MOJANG_BRIDGE_ACCOUNT: &str =
     r#"{"id":"4e2d8f3a9b1c4d5e8f7a6b5c4d3e2f1a","name":"KRISTIAAAAAAAAAN"}"#;
-const BRIDGE_ACCOUNT: &str = "4e2d8f3a9b1c4d5e8f7a6b5c4d3e2f1a";
+pub(super) const BRIDGE_ACCOUNT: &str = "4e2d8f3a9b1c4d5e8f7a6b5c4d3e2f1a";
 
-fn fetches(actions: &[Action]) -> Vec<&Fetch> {
+pub(super) fn fetches(actions: &[Action]) -> Vec<&Fetch> {
     actions
         .iter()
         .filter_map(|action| match action {

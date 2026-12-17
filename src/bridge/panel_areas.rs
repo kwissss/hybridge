@@ -335,9 +335,16 @@ impl Core {
                             Style::Secondary,
                         )])),
                     );
+                    blocks.push(Block::Buttons(vec![button(
+                        panel,
+                        Control::Area(Area::Purge),
+                        "Purge members",
+                        Style::Danger,
+                    )]));
                 }
             }
             Area::Bans => blocks.extend(self.bans_page(panel)),
+            Area::Purge => blocks.extend(self.purge_page(panel)),
             Area::Joining => {
                 blocks.push(Block::Text(
                     "## 🚪 Joining\nHow players get into the guild without an officer.".into(),

@@ -52,7 +52,15 @@ impl Core {
         if self.members.reading {
             return vec![];
         }
-        self.redraw_panels(|area| area == Area::Members)
+        self.redraw_panels(|area| matches!(area, Area::Members | Area::Purge))
+    }
+
+    // None while the guild is on its way, and without a key.
+    pub(super) fn api_guild(&self) -> Option<Result<&ApiGuild, &str>> {
+        match &self.members.guild {
+            Guild::Read(guild) => Some(guild.as_ref().map_err(String::as_str)),
+            _ => None,
+        }
     }
 
     pub(super) fn members_closed(&mut self, panel: NonZeroU64) {
@@ -69,7 +77,7 @@ impl Core {
     // The member list came, or Hypixel did not show it.
     pub(super) fn members_listed(&mut self) -> Vec<Action> {
         self.members.reading = false;
-        self.redraw_panels(|area| area == Area::Members)
+        self.redraw_panels(|area| matches!(area, Area::Members | Area::Purge))
     }
 
     pub(super) fn members_page(&self, panel: NonZeroU64) -> Vec<Block> {

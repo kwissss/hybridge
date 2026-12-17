@@ -17,6 +17,7 @@ pub enum Area {
     Members,
     Bans,
     Joining,
+    Purge,
 }
 
 // A page's name in control IDs, who can open it, and its settings.
@@ -78,6 +79,16 @@ impl Area {
                 Level::Officer,
                 &[Key::AutoAccept, Key::MinLevel, Key::WaitlistChannel],
             ),
+            Area::Purge => (
+                "purge",
+                Level::Admin,
+                &[
+                    Key::PurgeLastSeen,
+                    Key::PurgeExperience,
+                    Key::PurgeNewMembers,
+                    Key::ProtectedRanks,
+                ],
+            ),
         };
         Page { name, level, keys }
     }
@@ -99,6 +110,7 @@ impl Area {
             Area::Members,
             Area::Bans,
             Area::Joining,
+            Area::Purge,
         ]
         .into_iter()
         .find(|area| area.name() == name)

@@ -1,5 +1,6 @@
 use std::time::{Duration, UNIX_EPOCH};
 
+use super::purge::StayConditions;
 use super::roles::RoleSync;
 use super::setting::{DEFAULT_PREFIX, DEFAULT_WELCOME, KEYS, Key, SettingValue};
 use super::{LinkEncoder, Settings, WaitlistState};
@@ -43,6 +44,7 @@ impl Default for Settings {
             mute_limit: None,
             ban_limit: None,
             limit_uses: Vec::new(),
+            stay: StayConditions::default(),
         };
         for key in KEYS {
             settings.set(key, key.default_value());
@@ -79,6 +81,10 @@ impl Settings {
             Key::KickLimit => SettingValue::Limit(s.kick_limit),
             Key::MuteLimit => SettingValue::Limit(s.mute_limit),
             Key::BanLimit => SettingValue::Limit(s.ban_limit),
+            Key::PurgeLastSeen => SettingValue::Condition(s.stay.last_seen_days),
+            Key::PurgeExperience => SettingValue::Condition(s.stay.min_experience),
+            Key::PurgeNewMembers => SettingValue::Condition(s.stay.new_member_days),
+            Key::ProtectedRanks => SettingValue::Words(s.stay.protected_ranks.clone()),
         }
     }
 
@@ -109,6 +115,12 @@ impl Settings {
             (Key::KickLimit, SettingValue::Limit(most)) => s.kick_limit = most,
             (Key::MuteLimit, SettingValue::Limit(most)) => s.mute_limit = most,
             (Key::BanLimit, SettingValue::Limit(most)) => s.ban_limit = most,
+            (Key::PurgeLastSeen, SettingValue::Condition(days)) => s.stay.last_seen_days = days,
+            (Key::PurgeExperience, SettingValue::Condition(amount)) => {
+                s.stay.min_experience = amount
+            }
+            (Key::PurgeNewMembers, SettingValue::Condition(days)) => s.stay.new_member_days = days,
+            (Key::ProtectedRanks, SettingValue::Words(ranks)) => s.stay.protected_ranks = ranks,
             (key, value) => unreachable!("{value:?} is not a value of {key:?}"),
         }
     }
