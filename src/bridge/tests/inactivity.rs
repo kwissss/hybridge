@@ -212,7 +212,10 @@ fn the_member_ends_the_notice_early() {
     );
     assert_eq!(
         core.handle(member_slash("back", &[""]), now + Duration::from_secs(10)),
-        [refused("Back", "You have no inactivity notice.")]
+        [refused(
+            "Back",
+            "You have no inactivity notice. Set one with the inactivity command before you go away."
+        )]
     );
 }
 
@@ -253,7 +256,10 @@ fn an_officer_removes_a_notice() {
     );
     assert_eq!(
         core.handle(officer_slash("back", &["Steve"], "t1"), now),
-        [refused("Back", "Steve has no inactivity notice.")]
+        [refused(
+            "Back",
+            "Steve has no inactivity notice. Check the name, or see who is away on the Members page."
+        )]
     );
 }
 

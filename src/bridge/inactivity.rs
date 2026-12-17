@@ -100,7 +100,10 @@ impl Core {
                 let target = self.links.of_player(&player).cloned();
                 let target = target
                     .filter(|target| self.inactivity_notice(target.discord).is_some())
-                    .ok_or(format!("{player} has no inactivity notice."))?;
+                    .ok_or(format!(
+                        "{player} has no inactivity notice. Check the name, or see who is away \
+                         on the Members page."
+                    ))?;
                 let name = target.minecraft.clone();
                 let text = format!("Removed the inactivity notice of {name}.");
                 let post = format!("{officer} removed the inactivity notice of {name}");
@@ -109,7 +112,11 @@ impl Core {
             None => {
                 let link = link.ok_or(LINK_FIRST)?;
                 if self.inactivity_notice(link.discord).is_none() {
-                    return Err("You have no inactivity notice.".into());
+                    return Err(
+                        "You have no inactivity notice. Set one with the inactivity \
+                                command before you go away."
+                            .into(),
+                    );
                 }
                 let post = format!("{} is back", link.minecraft);
                 let post = notification_embed(&post, Some(&link.minecraft), GREEN);
