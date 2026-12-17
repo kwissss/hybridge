@@ -4,6 +4,7 @@ This file is an index. The rules live in `docs/standards/`, and checks enforce m
 
 - When you write or review Rust code, read `docs/standards/code.md`. It covers the core and the adapters, names, comments, and file size.
 - When you write or review a test, read `docs/standards/tests.md`.
+- When you write or review an answer that goes into the game, read `docs/standards/answers.md`.
 
 ## Rules and their checks
 
@@ -24,3 +25,5 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | Code uses the terms of `GLOSSARY.md` | judgment |
 | A comment states a constraint, not what the code does | judgment |
 | Tests drive only `Core::handle` and `config::resolve` | judgment |
+| An in-game answer has no `: ` unless it takes the shape of a Pridge rule | `game_answers_hold_no_colon_with_a_space`, `mise run test` |
+| An in-game answer follows the style of `docs/standards/answers.md` | judgment |
