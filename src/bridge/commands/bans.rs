@@ -22,8 +22,8 @@ pub const BAN: Definition = Definition {
         },
         Argument {
             name: "duration",
-            description: "How long, for example 12h or 30d. Without it, the ban has no end",
-            max_length: 8,
+            description: "How long, for example 12h or 2 weeks. Without it, the ban has no end",
+            max_length: 32,
             required: false,
             kind: Kind::Text,
         },

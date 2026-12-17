@@ -88,6 +88,10 @@ _Avoid_: Tab, screen
 The guild's message of the day: up to 9 lines that Hypixel shows to guild members when they log in. Officers edit it on the MOTD page.
 _Avoid_: Welcome message, guild description
 
+**Scheduled MOTD**:
+A MOTD that the bridge writes at a start time that an officer sets on the MOTD page. At the optional end time, the bridge writes the MOTD from before again, unless someone changed the MOTD in the game in between. There is one schedule at a time.
+_Avoid_: Timed MOTD, MOTD event
+
 **Last seen**:
 The last time that a guild member was in the game, as the bridge saw it: in guild chat or officer chat, in a login or logout, or with an online dot in the member list. Officers see it on the Members page. The bridge keeps it by the member's UUID, so a new name keeps it.
 _Avoid_: Last online, last active, activity

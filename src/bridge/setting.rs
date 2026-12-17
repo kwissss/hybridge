@@ -301,6 +301,7 @@ impl Default for Settings {
             min_level: 0,
             waitlist_channel: None,
             waitlist: WaitlistState::default(),
+            motd_schedule: None,
         };
         for key in KEYS {
             settings.set(key, key.default_value());

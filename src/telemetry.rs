@@ -403,6 +403,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::FindMember { .. } => "find_member",
         Action::SaveBans(_) => "save_bans",
         Action::SaveWaitlist(_) => "save_waitlist",
+        Action::SaveMotdSchedule(_) => "save_motd_schedule",
         Action::SaveMutes(_) => "save_mutes",
         Action::SaveSeen(_) => "save_seen",
         Action::ForgetSeen(_) => "forget_seen",
