@@ -109,9 +109,11 @@ fn game_level_replies_in_one_line_and_on_discord() {
     assert_eq!(
         posted,
         [
-            embeds_to(
+            chat_post(
                 GUILD_CHANNEL,
-                vec![embed(Some("VIP"), "Steve", GRAY, &["!level PolarBlunk"])]
+                vec![embed(Some("VIP"), "Steve", GRAY, &["!level PolarBlunk"])],
+                Chat::Guild,
+                1
             ),
             embeds_to(
                 GUILD_CHANNEL,

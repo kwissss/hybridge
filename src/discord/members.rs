@@ -3,6 +3,7 @@ use std::num::NonZeroU64;
 use tracing::warn;
 use twilight_http::Client;
 
+use super::http::send;
 use super::role_sync::{CallError, ServerCache};
 use crate::bridge::MemberSearch;
 
@@ -27,13 +28,16 @@ impl MemberFinder {
     pub async fn find(&self, channel: Option<NonZeroU64>, username: &str) -> MemberSearch {
         let members = async {
             let server = self.servers.of(&self.client, channel).await?;
-            self.client
-                .search_guild_members(server, username)
-                .limit(SEARCH_LIMIT)
-                .await?
-                .models()
-                .await
-                .map_err(CallError::from)
+            send(
+                &self.client,
+                self.client
+                    .search_guild_members(server, username)
+                    .limit(SEARCH_LIMIT),
+            )
+            .await?
+            .models()
+            .await
+            .map_err(CallError::from)
         }
         .await;
         let members = match members {

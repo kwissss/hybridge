@@ -88,9 +88,11 @@ fn notices_come_after_waiting_lines() {
     let (mut core, now) = connected_core();
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(line("Guild > [VIP] Steve: bye"), now);
-    let steve = embeds_to(
+    let steve = chat_post(
         GUILD_CHANNEL,
         vec![embed(Some("VIP"), "Steve", GRAY, &["bye"])],
+        Chat::Guild,
+        1,
     );
     assert_eq!(
         without_alerts(core.handle(Event::Disconnected(Side::Minecraft), now)),
@@ -111,9 +113,11 @@ fn shutdown_posts_waiting_lines_first() {
         core.handle(Event::ShuttingDown, now),
         [
             alert("Hybridge is stopping.", YELLOW),
-            embeds_to(
+            chat_post(
                 GUILD_CHANNEL,
                 vec![embed(Some("VIP"), "Steve", GRAY, &["last words"])],
+                Chat::Guild,
+                1
             ),
             notice("The bridge is offline.", RED),
         ]

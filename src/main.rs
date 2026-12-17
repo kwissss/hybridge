@@ -4,29 +4,24 @@ mod config;
 mod discord;
 mod minecraft;
 mod store;
+mod telemetry;
 
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
 use axum::Router;
 use axum::http::{StatusCode, header};
-use axum::response::IntoResponse;
 use axum::routing::get;
-use prometheus_client::encoding::text::encode;
-use prometheus_client::metrics::gauge::Gauge;
-use prometheus_client::metrics::info::Info;
-use prometheus_client::registry::Registry;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::mpsc;
-use tracing::{error, info, warn};
-use tracing_subscriber::EnvFilter;
+use tracing::{Instrument, Span, error, info, info_span, warn};
 
 use crate::api::Api;
-use crate::bridge::{AccountState, Action, Core, Event, Key, SettingValue, Settings};
+use crate::bridge::{Action, Core, Event, Key, Relayed, SettingValue, Settings, Side};
 use crate::config::{Config, HEALTH_PORT};
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
@@ -34,16 +29,12 @@ use crate::discord::post::Poster;
 use crate::discord::role_sync::RoleJob;
 use crate::minecraft::ToMinecraft;
 use crate::store::{Store, StoreJob};
+use crate::telemetry::{Instruments, Telemetry};
 
 #[tokio::main]
 async fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    tracing_subscriber::fmt()
-        .json()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .init();
+    let stdout = tracing::subscriber::set_default(telemetry::stdout());
     if !args.is_empty() {
         error!(
             ?args,
@@ -70,6 +61,14 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let telemetry = match Telemetry::init(&config.otlp) {
+        Ok(telemetry) => telemetry,
+        Err(err) => {
+            error!(error = %err, "cannot set up the OTLP export");
+            return ExitCode::FAILURE;
+        }
+    };
+    drop(stdout);
     log_config(&config);
     if config.setting(Key::GuildChannel).0 == &SettingValue::Channel(None) {
         warn!(
@@ -125,27 +124,6 @@ async fn main() -> ExitCode {
             .expect("building the Minecraft runtime")
             .block_on(minecraft::run(events, to_minecraft_rx, logout_rx, store));
     });
-    // NaN means unknown until Hypixel shows how the bridge account stands.
-    let account_muted = AccountGauge::default();
-    let account_in_guild = AccountGauge::default();
-    account_muted.set(f64::NAN);
-    account_in_guild.set(f64::NAN);
-    let mut registry = Registry::default();
-    registry.register(
-        "hybridge_build",
-        "Build information",
-        Info::new(vec![("version", env!("CARGO_PKG_VERSION"))]),
-    );
-    registry.register(
-        "hybridge_bridge_account_muted",
-        "1 while Hypixel reports the bridge account as muted",
-        account_muted.clone(),
-    );
-    registry.register(
-        "hybridge_bridge_account_in_guild",
-        "0 while Hypixel reports the bridge account outside a guild",
-        account_in_guild.clone(),
-    );
     let effects = Effects {
         to_minecraft,
         poster,
@@ -157,8 +135,7 @@ async fn main() -> ExitCode {
         role_jobs,
         store_jobs,
         logout,
-        account_muted,
-        account_in_guild,
+        instruments: Instruments::new(),
     };
     let _ = shutdown.send(Event::CheckKey);
     let core_task = tokio::spawn(run_core(core, events_rx, effects));
@@ -169,7 +146,7 @@ async fn main() -> ExitCode {
             let metrics = serve(
                 "metrics",
                 config.metrics.port.value,
-                metrics_router(registry),
+                telemetry.metrics_router(),
             );
             tokio::try_join!(health, metrics).map(|_| ())
         } else {
@@ -190,6 +167,7 @@ async fn main() -> ExitCode {
             Ok(())
         }
     };
+    telemetry.shutdown();
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
@@ -205,8 +183,6 @@ fn log_config(config: &Config) {
     }
 }
 
-type AccountGauge = Gauge<f64, AtomicU64>;
-
 struct Effects {
     to_minecraft: mpsc::UnboundedSender<ToMinecraft>,
     poster: Poster,
@@ -218,8 +194,7 @@ struct Effects {
     role_jobs: mpsc::UnboundedSender<RoleJob>,
     store_jobs: mpsc::UnboundedSender<StoreJob>,
     logout: mpsc::UnboundedSender<()>,
-    account_muted: AccountGauge,
-    account_in_guild: AccountGauge,
+    instruments: Instruments,
 }
 
 impl Effects {
@@ -233,8 +208,17 @@ impl Effects {
             Action::SaveSetting(change) => {
                 let _ = self.store_jobs.send(StoreJob::Setting(change));
             }
-            Action::PostEmbeds { channel, embeds } => {
-                self.poster.post(channel, &embeds, &[], None).await
+            Action::PostEmbeds {
+                channel,
+                embeds,
+                relayed,
+            } => {
+                let posted = self.poster.post(channel, &embeds, &[], None).await;
+                if posted {
+                    for Relayed { chat, messages } in relayed {
+                        self.instruments.relayed(Side::Discord, chat, messages);
+                    }
+                }
             }
             Action::Reply {
                 channel,
@@ -244,7 +228,7 @@ impl Effects {
             } => {
                 self.poster
                     .post(channel, &[embed], &buttons, Some(message))
-                    .await
+                    .await;
             }
             Action::SendInGame(text) => {
                 let _ = self.to_minecraft.send(ToMinecraft::Send(text));
@@ -258,9 +242,12 @@ impl Effects {
             // A slow API must not hold up the relay, so each fetch runs on its own.
             Action::Fetch(fetch) => {
                 let (api, fetched) = (self.api.clone(), self.fetched.clone());
-                tokio::spawn(async move {
-                    let _ = fetched.send(Event::Fetched(api.fetch(fetch).await));
-                });
+                tokio::spawn(
+                    async move {
+                        let _ = fetched.send(Event::Fetched(api.fetch(fetch).await));
+                    }
+                    .in_current_span(),
+                );
             }
             Action::AddReaction {
                 channel,
@@ -282,7 +269,9 @@ impl Effects {
                 channel,
                 embed,
                 buttons,
-            } => self.poster.post(channel, &[embed], &buttons, None).await,
+            } => {
+                self.poster.post(channel, &[embed], &buttons, None).await;
+            }
             Action::PostSignUp {
                 channel,
                 embed,
@@ -338,10 +327,13 @@ impl Effects {
             }
             Action::FindMember { channel, username } => {
                 let (finder, events) = (self.member_finder.clone(), self.fetched.clone());
-                tokio::spawn(async move {
-                    let search = finder.find(channel, &username).await;
-                    let _ = events.send(Event::MemberFound { username, search });
-                });
+                tokio::spawn(
+                    async move {
+                        let search = finder.find(channel, &username).await;
+                        let _ = events.send(Event::MemberFound { username, search });
+                    }
+                    .in_current_span(),
+                );
             }
             Action::SaveBans(bans) => {
                 let _ = self.store_jobs.send(StoreJob::Bans(bans));
@@ -384,12 +376,8 @@ impl Effects {
                     self.poster.post(channel, &[embed], &[], None).await;
                 }
             }
-            Action::SetAccountState(state) => {
-                self.account_muted
-                    .set(f64::from(u8::from(state == AccountState::Muted)));
-                self.account_in_guild
-                    .set(f64::from(u8::from(state != AccountState::OutsideGuild)));
-            }
+            Action::SetAccountState(state) => self.instruments.account_state(state),
+            Action::RelayedToGame(chat) => self.instruments.relayed(Side::Minecraft, chat, 1),
             Action::Respond {
                 interaction,
                 response,
@@ -421,9 +409,34 @@ async fn run_core(mut core: Core, mut events: mpsc::UnboundedReceiver<Event>, ef
             _ = ticks.tick() => Event::Tick,
         };
         let stop = event == Event::ShuttingDown;
-        for action in core.handle(event, Instant::now()) {
-            effects.apply(action).await;
+        match event {
+            Event::Connected(side) => effects.instruments.connection(side, true),
+            Event::Disconnected(side) => effects.instruments.connection(side, false),
+            _ => {}
         }
+        let name = telemetry::event_name(&event);
+        let now = Instant::now();
+        let event_span = || info_span!("event", otel.name = name);
+        // Ticks come ten times a second, so only a tick with actions gets a span.
+        let span = match event {
+            Event::Tick => Span::none(),
+            _ => event_span(),
+        };
+        let actions = span.in_scope(|| core.handle(event, now));
+        let span = if span.is_none() && !actions.is_empty() {
+            event_span()
+        } else {
+            span
+        };
+        async {
+            for action in actions {
+                let span = info_span!("action", otel.name = telemetry::action_name(&action));
+                effects.apply(action).instrument(span).await;
+            }
+        }
+        .instrument(span)
+        .await;
+        effects.instruments.event(name, now.elapsed());
         if stop {
             return;
         }
@@ -475,26 +488,4 @@ fn ready_code(ready: bool) -> StatusCode {
     } else {
         StatusCode::SERVICE_UNAVAILABLE
     }
-}
-
-fn metrics_router(registry: Registry) -> Router {
-    let registry = Arc::new(registry);
-    Router::new().route(
-        "/metrics",
-        get(move || {
-            let mut body = String::new();
-            encode(&mut body, &registry).expect("writing to a String does not fail");
-            metrics(body)
-        }),
-    )
-}
-
-async fn metrics(body: String) -> impl IntoResponse {
-    (
-        [(
-            header::CONTENT_TYPE,
-            "application/openmetrics-text; version=1.0.0; charset=utf-8",
-        )],
-        body,
-    )
 }

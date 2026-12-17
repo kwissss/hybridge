@@ -1,0 +1,24 @@
+# OpenTelemetry with a Prometheus endpoint
+
+Hybridge records its metrics once, with the OpenTelemetry API. One meter provider gives them to two readers: a Prometheus exporter behind `/metrics`, which is always on, and an OTLP exporter that pushes them to a collector. Traces and logs go over OTLP too, through `tracing-opentelemetry` and `opentelemetry-appender-tracing`. The JSON logs on stdout stay as they are.
+
+OTLP is off until `OTEL_EXPORTER_OTLP_ENDPOINT` or the endpoint of one signal is set. Hybridge reads the standard `OTEL_*` variables, because collectors, the OpenTelemetry Operator, and hosted backends set those names. Hybridge checks only the variables that it reads itself: the endpoints, the protocols, the service name, and the exporter of each signal. A wrong value there stops Hybridge at start, as any other wrong configuration does. The SDK and the exporter read the other variables, and they log a warning for a value that they skip. If the collector is down at run time, the SDK logs each failed export and the bridge keeps running.
+
+The only transport is HTTP with protobuf. The OTLP specification makes it the default, and it names this transport for an SDK that supports only one. It reuses the reqwest client and rustls that Hybridge already has, so the image needs no tonic. The batch processors of the SDK export from their own threads, so the exporter uses the blocking reqwest client.
+
+## Considered Options
+
+- Keeping `prometheus-client` and sending only traces and logs over OTLP: rejected. Then metrics never reach a collector.
+- OTLP only, without `/metrics`: rejected. A Prometheus scrape needs no collector, and the chart's ServiceMonitor depends on it.
+- gRPC: rejected. It adds tonic, and some proxies and ingresses do not pass HTTP/2. If a user asks, it can come back as a second transport behind a cargo feature.
+- `HYBRIDGE__OTLP__*` variables: rejected. Tools that inject the standard names then need a mapping.
+
+## Consequences
+
+- An update of the SDK needs no change to the checks, and a new variable works without one. The cost is that a typo in a variable of the SDK, such as the sampler, only gives a warning.
+- The exporter can compress with gzip or zstd. zstd builds libzstd from C, as aws-lc-sys already builds C, and its BSD-2-Clause code is allowed in `deny.toml`.
+- The SDK drops NaN, so a gauge without a known value has no series. The bridge account gauges appear once Hypixel shows how the account stands.
+- The `OTEL_*` variables have no `_FILE` form, so a header with a token comes from a Secret as an environment variable.
+- `/metrics` serves the Prometheus text format, not OpenMetrics, and each series has an `otel_scope_name` label.
+- The instruments come from the global meter provider, which `Telemetry::init` sets. An instrument made before that stays a no-op, so the shared ones start on first use.
+- twilight opens its own span for each Discord request, but without the status. The trace export drops that span and keeps the one from `discord::http::send`.

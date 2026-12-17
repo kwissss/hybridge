@@ -2,9 +2,13 @@ use std::time::Duration;
 
 use reqwest::Client;
 use reqwest::header::HeaderMap;
-use tracing::warn;
+use tracing::{Instrument, warn};
 
 use crate::bridge::{ApiResponse, Fetch, Fetched, RateLimit};
+use crate::telemetry::{self, HttpRequest, Outcome};
+
+const HYPIXEL: &str = "api.hypixel.net";
+const MOJANG: &str = "api.minecraftservices.com";
 
 // A member waits for the answer, so a slow API fails the lookup instead.
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -27,27 +31,29 @@ impl Api {
     }
 
     pub async fn fetch(&self, fetch: Fetch) -> Fetched {
-        // The core checks the name and the UUID, so both are safe in a URL path.
-        let request = match &fetch {
-            Fetch::Uuid(name) => self.client.get(format!(
-                "https://api.minecraftservices.com/minecraft/profile/lookup/name/{name}"
-            )),
-            Fetch::Player(uuid) => self
-                .client
-                .get(format!("https://api.hypixel.net/v2/player?uuid={uuid}"))
-                .header("API-Key", &self.key),
+        // The core checks the name and the UUID, so both are safe in a URL path. The template
+        // leaves the player out, so the metric has few series.
+        let (host, template, path) = match &fetch {
+            Fetch::Uuid(name) => (
+                MOJANG,
+                "/minecraft/profile/lookup/name/{name}",
+                format!("/minecraft/profile/lookup/name/{name}"),
+            ),
+            Fetch::Player(uuid) => (HYPIXEL, "/v2/player", format!("/v2/player?uuid={uuid}")),
             // The smallest Hypixel endpoint that needs a key.
-            Fetch::KeyCheck => self
-                .client
-                .get("https://api.hypixel.net/v2/punishmentstats")
-                .header("API-Key", &self.key),
-            Fetch::Profiles(uuid) => self
-                .client
-                .get(format!(
-                    "https://api.hypixel.net/v2/skyblock/profiles?uuid={uuid}"
-                ))
-                .header("API-Key", &self.key),
+            Fetch::KeyCheck => (HYPIXEL, "/v2/punishmentstats", "/v2/punishmentstats".into()),
+            Fetch::Profiles(uuid) => (
+                HYPIXEL,
+                "/v2/skyblock/profiles",
+                format!("/v2/skyblock/profiles?uuid={uuid}"),
+            ),
         };
+        let mut request = self.client.get(format!("https://{host}{path}"));
+        if host == HYPIXEL {
+            request = request.header("API-Key", &self.key);
+        }
+        let http = HttpRequest::start(host, "GET", template.into());
+        let span = http.span();
         let result = async {
             let response = request.send().await?;
             let status = response.status().as_u16();
@@ -59,9 +65,23 @@ impl Api {
                 rate_limit,
             })
         }
-        .await
-        .map_err(|err| {
-            warn!(error = %err, ?fetch, "a lookup fetch failed");
+        .instrument(span.clone())
+        .await;
+        http.finish(match &result {
+            Ok(response) => Outcome::Status(response.status),
+            Err(err) if err.is_timeout() => Outcome::Timeout,
+            Err(_) => Outcome::Failed,
+        });
+        if let Ok(ApiResponse {
+            rate_limit: Some(limit),
+            ..
+        }) = &result
+            && host == HYPIXEL
+        {
+            telemetry::hypixel_rate_limit(limit.remaining);
+        }
+        let result = result.map_err(|err| {
+            span.in_scope(|| warn!(error = %err, ?fetch, "a lookup fetch failed"));
             err.to_string()
         });
         Fetched { fetch, result }

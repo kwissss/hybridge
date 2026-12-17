@@ -10,6 +10,7 @@ use twilight_model::application::interaction::application_command::{
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, GuildMarker};
 
+use super::http::send;
 use crate::bridge::{Argument, Definition, Kind, all_commands};
 
 // A command with subcommands cannot run alone, so /config takes its area as a choice.
@@ -90,10 +91,13 @@ pub async fn register_commands(
         "Open the panel for the guild and the settings",
         vec![area],
     ));
-    let result = client
-        .interaction(application_id)
-        .set_guild_commands(guild, &commands)
-        .await;
+    let result = send(
+        client,
+        client
+            .interaction(application_id)
+            .set_guild_commands(guild, &commands),
+    )
+    .await;
     if let Err(err) = result {
         warn!(error = %err, "cannot register the slash commands");
     }

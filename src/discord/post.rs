@@ -1,4 +1,3 @@
-use std::future::IntoFuture;
 use std::num::NonZeroU64;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -21,6 +20,7 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::ApplicationMarker;
 use twilight_model::util::Timestamp;
 
+use super::http::send;
 use crate::bridge::{Button, Embed, Interaction, MessageRef, Response};
 
 // Discord's server errors and network errors often pass within seconds, so a post gets three
@@ -53,7 +53,7 @@ pub async fn create_message(
         if let Some(message) = reply {
             request = request.reply(Id::from(message));
         }
-        let err = match request.into_future().await {
+        let err = match send(client, request).await {
             Ok(posted) => return Some(posted),
             Err(err) => err,
         };
@@ -149,11 +149,13 @@ impl Poster {
         embeds: &[Embed],
         buttons: &[Button],
         reply: Option<NonZeroU64>,
-    ) {
+    ) -> bool {
         let embeds: Vec<DiscordEmbed> = embeds.iter().map(discord_embed).collect();
         let components = (!buttons.is_empty()).then(|| [button_row(buttons)]);
         let components = components.as_ref().map(|row| row.as_slice());
-        create_message(&self.client, channel, &embeds, components, reply).await;
+        create_message(&self.client, channel, &embeds, components, reply)
+            .await
+            .is_some()
     }
 
     pub async fn post_with_id(
@@ -177,7 +179,11 @@ impl Poster {
         buttons: &[Button],
     ) -> Option<MessageRef> {
         let channel = async {
-            let channel = self.client.create_private_channel(Id::from(member)).await?;
+            let channel = send(
+                &self.client,
+                self.client.create_private_channel(Id::from(member)),
+            )
+            .await?;
             Ok::<_, Box<dyn std::error::Error + Send + Sync>>(channel.model().await?.id)
         };
         let channel = channel
@@ -198,12 +204,14 @@ impl Poster {
     ) {
         let embeds = [discord_embed(embed)];
         let row = [row_of(buttons, enabled)];
-        let result = self
-            .client
-            .update_message(Id::from(message.channel), Id::from(message.message))
-            .embeds(Some(&embeds))
-            .components(Some(if buttons.is_empty() { &[] } else { &row }))
-            .await;
+        let result = send(
+            &self.client,
+            self.client
+                .update_message(Id::from(message.channel), Id::from(message.message))
+                .embeds(Some(&embeds))
+                .components(Some(if buttons.is_empty() { &[] } else { &row })),
+        )
+        .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot edit a message");
         }
@@ -263,11 +271,15 @@ impl Poster {
                 }),
             },
         };
-        let result = self
-            .client
-            .interaction(application_id)
-            .create_response(Id::from(interaction.id), &interaction.token, &response)
-            .await;
+        let result = send(
+            &self.client,
+            self.client.interaction(application_id).create_response(
+                Id::from(interaction.id),
+                &interaction.token,
+                &response,
+            ),
+        )
+        .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot answer a slash command");
         }
@@ -278,13 +290,15 @@ impl Poster {
             return;
         };
         let embeds = [discord_embed(&embed)];
-        let result = self
-            .client
-            .interaction(application_id)
-            .create_followup(token)
-            .embeds(&embeds)
-            .allowed_mentions(Some(&AllowedMentions::default()))
-            .await;
+        let result = send(
+            &self.client,
+            self.client
+                .interaction(application_id)
+                .create_followup(token)
+                .embeds(&embeds)
+                .allowed_mentions(Some(&AllowedMentions::default())),
+        )
+        .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot answer a slash command");
         }
@@ -297,13 +311,15 @@ impl Poster {
         };
         let embeds = [discord_embed(&embed)];
         let row = [button_row(buttons)];
-        let result = self
-            .client
-            .interaction(application_id)
-            .update_response(token)
-            .embeds(Some(&embeds))
-            .components((!buttons.is_empty()).then_some(&row[..]))
-            .await;
+        let result = send(
+            &self.client,
+            self.client
+                .interaction(application_id)
+                .update_response(token)
+                .embeds(Some(&embeds))
+                .components((!buttons.is_empty()).then_some(&row[..])),
+        )
+        .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot answer a slash command");
         }
@@ -313,7 +329,7 @@ impl Poster {
         let fetched = self
             .application_id
             .get_or_try_init(|| async {
-                let response = self.client.current_user_application().await?;
+                let response = send(&self.client, self.client.current_user_application()).await?;
                 let application = response.model().await?;
                 Ok::<_, Box<dyn std::error::Error + Send + Sync>>(application.id)
             })
@@ -329,10 +345,12 @@ impl Poster {
 
     pub async fn add_reaction(&self, channel: NonZeroU64, message: NonZeroU64, emoji: &str) {
         let emoji = RequestReactionType::Unicode { name: emoji };
-        let result = self
-            .client
-            .create_reaction(Id::from(channel), Id::from(message), &emoji)
-            .await;
+        let result = send(
+            &self.client,
+            self.client
+                .create_reaction(Id::from(channel), Id::from(message), &emoji),
+        )
+        .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot add a reaction");
         }
@@ -340,10 +358,12 @@ impl Poster {
 
     pub async fn remove_reaction(&self, channel: NonZeroU64, message: NonZeroU64, emoji: &str) {
         let emoji = RequestReactionType::Unicode { name: emoji };
-        let result = self
-            .client
-            .delete_current_user_reaction(Id::from(channel), Id::from(message), &emoji)
-            .await;
+        let result = send(
+            &self.client,
+            self.client
+                .delete_current_user_reaction(Id::from(channel), Id::from(message), &emoji),
+        )
+        .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot remove a reaction");
         }

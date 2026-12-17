@@ -45,7 +45,8 @@ use awaiting::{Awaiting, Waiter};
 pub use bans::Ban;
 use bans::Bans;
 use bridge_account::BridgeAccount;
-use chat_line::{Chat, ChatLine, Rejection};
+pub use chat_line::Chat;
+use chat_line::{ChatLine, Rejection};
 pub use closed::stop_reason;
 use commands::Level;
 use commands::moderation::Moderation;
@@ -61,7 +62,7 @@ pub use embeds::{Embed, unix};
 pub use events::{
     AccountState, Action, Attachment, Button, ButtonPress, ChatText, DiscordMessage, DiscordUser,
     Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames, ModalSubmit,
-    PanelResponse, PostedEmbed, Reply, Response, Side, SlashCommand,
+    PanelResponse, PostedEmbed, Relayed, Reply, Response, Side, SlashCommand,
 };
 use joining::Joining;
 use last_seen::LastSeen;
@@ -408,7 +409,13 @@ impl Core {
         }
     }
 
-    fn add_to_batch(&mut self, channel: NonZeroU64, embed: Embed, now: Instant) -> Vec<Action> {
+    fn add_to_batch(
+        &mut self,
+        channel: NonZeroU64,
+        embed: Embed,
+        chat: Option<Chat>,
+        now: Instant,
+    ) -> Vec<Action> {
         let index = match self
             .batches
             .iter()
@@ -420,11 +427,11 @@ impl Core {
                 self.batches.len() - 1
             }
         };
-        let Err(embed) = self.batches[index].add(embed) else {
+        let Err(embed) = self.batches[index].add(embed, chat) else {
             return vec![];
         };
         let mut fresh = Batch::new(channel, now);
-        let _ = fresh.add(embed);
+        let _ = fresh.add(embed, chat);
         vec![std::mem::replace(&mut self.batches[index], fresh).post()]
     }
 
@@ -451,6 +458,7 @@ impl Core {
         actions.push(Action::PostEmbeds {
             channel,
             embeds: vec![embed],
+            relayed: Vec::new(),
         });
         actions
     }

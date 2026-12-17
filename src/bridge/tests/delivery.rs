@@ -160,7 +160,10 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
         (
             line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: one"),
             2,
-            vec![Action::SetAccountState(AccountState::Speaking)],
+            vec![
+                Action::RelayedToGame(Chat::Guild),
+                Action::SetAccountState(AccountState::Speaking),
+            ],
         ),
         (line(repeat), 2, vec![]),
         (discord_with_id(2, "two"), 3, vec![gc("Alice: two")]),
@@ -314,9 +317,11 @@ fn a_muted_bridge_account_raises_one_alert() {
             discord_with_id(2, "two"),
             3,
             vec![
-                embeds_to(
+                chat_post(
                     GUILD_CHANNEL,
                     vec![embed(Some("MVP+"), "Steve", GRAY, &["still here"])],
+                    Chat::Guild,
+                    1,
                 ),
                 gc("Alice: two"),
             ],
@@ -327,6 +332,7 @@ fn a_muted_bridge_account_raises_one_alert() {
             line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: three"),
             4,
             vec![
+                Action::RelayedToGame(Chat::Guild),
                 alert("The bridge account can speak again.", GREEN),
                 Action::SetAccountState(AccountState::Speaking),
             ],
@@ -387,7 +393,10 @@ fn the_first_delivered_message_sets_the_state_quietly() {
     core.handle(discord("Alice", "hi"), now);
     assert_eq!(
         core.handle(line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hi"), now),
-        [Action::SetAccountState(AccountState::Speaking)]
+        [
+            Action::RelayedToGame(Chat::Guild),
+            Action::SetAccountState(AccountState::Speaking),
+        ]
     );
     assert_eq!(
         core.handle(line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hi"), now),

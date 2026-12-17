@@ -4,8 +4,10 @@ use std::io;
 
 use crate::bridge::{KEYS, Key, SettingValue};
 
+mod otel;
 mod values;
 
+pub use otel::Otlp;
 use values::Show;
 pub(crate) use values::Value;
 pub use values::{RankRoles, Secret};
@@ -18,6 +20,7 @@ pub struct Config {
     pub discord: Discord,
     pub hypixel: Hypixel,
     pub metrics: Metrics,
+    pub otlp: Otlp,
     // The settings that /config also changes, each with its value and source.
     pub settings: Vec<(Key, SettingValue, Source)>,
 }
@@ -43,6 +46,7 @@ impl Config {
             row("metrics.enabled", &self.metrics.enabled),
             row("metrics.port", &self.metrics.port),
         ];
+        rows.extend_from_slice(self.otlp.rows());
         rows.extend(self.settings.iter().map(|(key, value, source)| {
             (key.name().to_string(), value.show(), source.to_string())
         }));
@@ -328,6 +332,7 @@ pub fn resolve(
             source: metrics.port.source.clone(),
         });
     }
+    let otlp = otel::resolve(&r.env, &mut r.errors);
     for source in r.unknown_sources() {
         r.errors.push(ConfigError::Unknown { source });
     }
@@ -336,6 +341,7 @@ pub fn resolve(
             discord: Discord { token },
             hypixel,
             metrics,
+            otlp,
             settings,
         }),
         _ => Err(r.errors),

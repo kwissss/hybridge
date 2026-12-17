@@ -25,6 +25,7 @@ mod online;
 mod panel;
 mod panel_access;
 mod queries;
+mod relay_counts;
 mod roles;
 mod to_discord;
 mod to_game;
@@ -94,6 +95,7 @@ fn notice(text: &str, color: u32) -> Action {
             description: String::new(),
             fields: Vec::new(),
         }],
+        relayed: Vec::new(),
     }
 }
 
@@ -133,7 +135,20 @@ fn embed(rank: Option<&str>, name: &str, color: u32, lines: &[&str]) -> Embed {
 }
 
 fn embeds_to(channel: NonZeroU64, embeds: Vec<Embed>) -> Action {
-    Action::PostEmbeds { channel, embeds }
+    Action::PostEmbeds {
+        channel,
+        embeds,
+        relayed: Vec::new(),
+    }
+}
+
+// A post of chat lines from the game, which count for the metric of relayed messages.
+fn chat_post(channel: NonZeroU64, embeds: Vec<Embed>, chat: Chat, messages: u32) -> Action {
+    Action::PostEmbeds {
+        channel,
+        embeds,
+        relayed: vec![Relayed { chat, messages }],
+    }
 }
 
 // Lines wait up to a second for more lines, so the post comes with a tick.
@@ -221,7 +236,11 @@ fn answer(author: &str, description: &str, color: u32) -> Embed {
 
 // Both connections are up, and the bridge account is known.
 fn ready_core() -> (Core, Instant) {
-    let (mut core, now) = connected_core();
+    ready_core_with(settings())
+}
+
+fn ready_core_with(settings: Settings) -> (Core, Instant) {
+    let (mut core, now) = connected_core_with(settings);
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
     (core, now)

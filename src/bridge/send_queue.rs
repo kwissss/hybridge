@@ -14,6 +14,8 @@ struct Line {
     // A command reply, which Hypixel can call a repeat of the last one, such as a second
     // !online in a row. It goes again once, with a mark at its end.
     reply: bool,
+    // The chat of a relayed message, on its last part only, so the message counts once.
+    relayed: Option<Chat>,
 }
 
 // The last send. Hypixel answers a send at once, so a rejection belongs to it.
@@ -21,6 +23,7 @@ struct InFlight {
     origin: Option<MessageRef>,
     reply: Option<String>,
     online_line: bool,
+    relayed: Option<Chat>,
 }
 
 pub(super) struct Sent {
@@ -59,6 +62,7 @@ impl SendQueue {
             origin,
             last_part,
             reply,
+            relayed: None,
         });
     }
 
@@ -70,10 +74,17 @@ impl SendQueue {
         self.push_line(line, None, true, true);
     }
 
-    pub(super) fn push_message(&mut self, origin: MessageRef, parts: Vec<String>) {
+    pub(super) fn push_message(&mut self, origin: MessageRef, chat: Chat, parts: Vec<String>) {
         let count = parts.len();
         for (index, text) in parts.into_iter().enumerate() {
-            self.push_line(text, Some(origin), index + 1 == count, false);
+            let last_part = index + 1 == count;
+            self.lines.push_back(Line {
+                text,
+                origin: Some(origin),
+                last_part,
+                reply: false,
+                relayed: last_part.then_some(chat),
+            });
         }
         self.just_queued = Some(origin);
     }
@@ -86,6 +97,7 @@ impl SendQueue {
                 origin: None,
                 last_part: true,
                 reply: false,
+                relayed: None,
             });
         }
     }
@@ -115,6 +127,7 @@ impl SendQueue {
             origin: line.origin,
             reply: line.reply.then(|| line.text.clone()),
             online_line: line.text == ONLINE_LINE,
+            relayed: line.relayed,
         });
         let mut reactions = Vec::new();
         if let Some(origin) = line.origin
@@ -139,9 +152,10 @@ impl SendQueue {
         Some(origin.react(WAITING))
     }
 
-    // The bridge account's own line came back from the game.
-    pub(super) fn delivered(&mut self) {
-        self.in_flight = None;
+    // The bridge account's own line came back from the game. The chat of a relayed message
+    // comes back with its last part.
+    pub(super) fn delivered(&mut self) -> Option<Chat> {
+        self.in_flight.take().and_then(|sent| sent.relayed)
     }
 
     // The rest of a rejected message is dropped, and a repeated reply goes again once.
@@ -218,7 +232,7 @@ impl Core {
             return vec![];
         };
         let account = self.bridge_account.name().unwrap_or_default().to_string();
-        self.add_to_batch(channel, chat_embed(None, &account, text), now)
+        self.add_to_batch(channel, chat_embed(None, &account, text), None, now)
     }
 
     pub(super) fn send_next(&mut self, now: Instant) -> Vec<Action> {

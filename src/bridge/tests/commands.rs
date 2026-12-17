@@ -175,9 +175,11 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
     assert_eq!(
         posted,
         [
-            embeds_to(
+            chat_post(
                 OFFICER_CHANNEL,
-                vec![embed(Some("VIP"), "Steve", GRAY, &["!status"])]
+                vec![embed(Some("VIP"), "Steve", GRAY, &["!status"])],
+                Chat::Officer,
+                1
             ),
             embeds_to(
                 OFFICER_CHANNEL,

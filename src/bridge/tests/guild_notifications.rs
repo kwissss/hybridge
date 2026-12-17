@@ -132,9 +132,11 @@ fn guild_notifications_comes_after_waiting_lines() {
     assert_eq!(
         core.handle(line("Guild > Steve left."), now),
         [
-            embeds_to(
+            chat_post(
                 GUILD_CHANNEL,
-                vec![embed(Some("VIP"), "Steve", GRAY, &["bye all"])]
+                vec![embed(Some("VIP"), "Steve", GRAY, &["bye all"])],
+                Chat::Guild,
+                1
             ),
             embeds_to(
                 GUILD_CHANNEL,
