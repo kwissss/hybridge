@@ -104,8 +104,11 @@ pub struct ButtonPress {
 pub struct ModalSubmit {
     pub interaction: Interaction,
     pub modal: String,
-    // What the member typed into the modal's one text field.
-    pub value: String,
+    // What the member typed into the modal's text fields, in order.
+    pub values: Vec<String>,
+    pub user: NonZeroU64,
+    pub author: DiscordUser,
+    pub roles: Vec<NonZeroU64>,
 }
 
 #[derive(Debug, PartialEq)]

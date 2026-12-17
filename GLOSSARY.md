@@ -100,6 +100,10 @@ _Avoid_: Last online, last active, activity
 The experience that a guild member earns for the guild by playing on Hypixel. The Hypixel API keeps each member's guild experience for the last 7 days, and officers see it on the Members page.
 _Avoid_: GEXP, GXP
 
+**Member card**:
+The private card that an officer opens for one guild member from the Members page. It shows the member's rank, last seen, link, and ban, and its buttons run the commands for that member, such as /promote, /mute, /kick, and /ban, with the same checks.
+_Avoid_: Member panel, profile (a profile is a SkyBlock save)
+
 **Change history**:
 The record of each setting change made on Discord: who changed which setting, from what, to what, and when.
 _Avoid_: Settings log

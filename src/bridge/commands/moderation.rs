@@ -9,7 +9,7 @@ use crate::bridge::commands::{self, Definition, Level, audit_embed, result_embed
 use crate::bridge::embeds::alert;
 use crate::bridge::embeds::{GREEN, RED, YELLOW};
 use crate::bridge::{
-    Action, Button, ButtonPress, Core, DiscordUser, Interaction, ONLINE_LINE, Response, in_game,
+    Action, Button, ButtonPress, Core, Interaction, ONLINE_LINE, Response, in_game,
 };
 
 pub(in crate::bridge) struct ModerationRequest {
@@ -58,7 +58,7 @@ impl Core {
         definition: &'static Definition,
         arguments: Vec<String>,
         officer: NonZeroU64,
-        author: &DiscordUser,
+        officer_name: String,
         interaction: Interaction,
         now: Instant,
     ) -> Vec<Action> {
@@ -98,7 +98,7 @@ impl Core {
             definition,
             reply_token: interaction.token.clone(),
             officer,
-            officer_name: author.display_name.clone(),
+            officer_name,
             command,
             player,
             line,
