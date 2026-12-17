@@ -16,7 +16,6 @@ pub struct MotdSchedule {
     pub start: SystemTime,
     // None for a schedule without an end.
     pub end: Option<SystemTime>,
-    // The officer who set the schedule.
     pub officer: NonZeroU64,
     // The MOTD from before, once the start wrote the lines. The lines are then what the game
     // took.

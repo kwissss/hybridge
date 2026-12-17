@@ -1,12 +1,12 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::Core;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, PanelButton, Style, button};
 use super::purge::{Review, Run};
 use super::setting::{Key, SettingValue};
+use super::{BUTTONS_IN_A_ROW, Core};
 
 const PAGE_SIZE: usize = 25;
 
@@ -127,8 +127,7 @@ impl Core {
                 "-# Reading the guild's ranks from its member list…".into(),
             ));
         }
-        // Discord fits 5 buttons in a row.
-        for row in ranks.chunks(5) {
+        for row in ranks.chunks(BUTTONS_IN_A_ROW) {
             blocks.push(Block::Buttons(
                 row.iter()
                     .map(|rank| {

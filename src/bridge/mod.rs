@@ -80,9 +80,10 @@ use embeds::{
 };
 pub use embeds::{Embed, head, unix};
 pub use events::{
-    AccountState, Action, Attachment, Autocomplete, Button, ButtonPress, ChatText, DiscordMessage,
-    DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames,
-    ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response, Side, SlashCommand,
+    AccountState, Action, Attachment, Autocomplete, BUTTONS_IN_A_ROW, Button, ButtonPress,
+    ChatText, DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder,
+    MemberSearch, MentionNames, ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response,
+    Side, SlashCommand,
 };
 pub use inactivity::InactivityNotice;
 use join_cards::JoinCards;
@@ -215,9 +216,7 @@ pub struct Settings {
     pub welcome: bool,
     // The welcome message, with {player} for the player's name.
     pub welcome_template: String,
-    // As the store held it at start.
     pub motd_schedule: Option<MotdSchedule>,
-    // As the store held them at start.
     pub inactivity_notices: Vec<InactivityNotice>,
     // The longest inactivity notice that a member can set.
     pub max_inactivity: Duration,
@@ -225,11 +224,9 @@ pub struct Settings {
     pub kick_limit: Option<u16>,
     pub mute_limit: Option<u16>,
     pub ban_limit: Option<u16>,
-    // As the store held them at start.
     pub limit_uses: Vec<LimitUse>,
     // The join date of each guild member, as the store held them.
     pub join_dates: Vec<JoinDate>,
-    // As the store held them at start.
     pub departures: Vec<Departure>,
     // Whether an officer's kick, ban, or demotion waits for a second officer.
     pub kick_approval: bool,
@@ -272,7 +269,6 @@ pub struct Core {
     waitlist: Waitlist,
     inactivity_notices: Vec<InactivityNotice>,
     limit_uses: LimitUses,
-    // By UUID.
     join_dates: HashMap<String, JoinDate>,
     departures: Vec<Departure>,
 }
