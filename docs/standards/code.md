@@ -19,7 +19,7 @@
 
 - A command answers in two forms that show the same facts: one line in the game, and for a slash command an embed. Only the layout differs.
 - The bridge channel shows the answer to an in-game command as the game shows it, as one line.
-- The in-game line of a lookup reads `<Subject> for <player> (<profile>) is <value> | <detail> | <detail>`, for example `SkyBlock level for PolarBlunk (Apple) is 539.23 | 77 XP to level 540`. It has no colon, because bridge mods read the text before a colon as the author of a Discord message.
+- The in-game line follows the style in `docs/standards/answers.md`.
 
 ## Names
 

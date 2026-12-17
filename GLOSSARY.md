@@ -180,6 +180,10 @@ _Avoid_: Connection
 A link that the bridge makes without the member, because the player is in the guild and their Hypixel profile names the member's Discord username. It never replaces a link, and the member hears about it the next time they speak in a bridge channel.
 _Avoid_: Auto-verify
 
+**Name change**:
+A new Minecraft name of a guild member, which the bridge notices by UUID in the member list or in chat. A linked member's link moves to the new name, and the officer channel gets a post such as "Steve is now Alex".
+_Avoid_: Rename, name update
+
 **Verification**:
 The Discord roles and nickname that follow a link: the verified role for every linked member, the guild member role while the player is in the guild, and the rank roles.
 _Avoid_: Verify, for the link itself

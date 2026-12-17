@@ -1,4 +1,5 @@
 mod accounts;
+mod answer_style;
 mod auto_link;
 mod awaiting;
 mod bans;
@@ -20,6 +21,7 @@ mod members_page;
 mod motd;
 mod motd_schedule;
 mod mute_sync;
+mod name_changes;
 mod offers;
 mod panel;
 mod panel_areas;

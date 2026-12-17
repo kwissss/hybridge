@@ -21,6 +21,7 @@ mod moderation;
 mod motd;
 mod motd_schedule;
 mod mute_sync;
+mod name_changes;
 mod offers;
 mod online;
 mod panel;
