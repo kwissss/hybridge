@@ -86,7 +86,7 @@ _Avoid_: Tab, screen
 
 **MOTD**:
 The guild's message of the day: up to 9 lines that Hypixel shows to guild members when they log in. Officers edit it on the MOTD page.
-_Avoid_: Welcome message, guild description
+_Avoid_: Welcome message (the line for a player who joins), guild description
 
 **Scheduled MOTD**:
 A MOTD that the bridge writes at a start time that an officer sets on the MOTD page. At the optional end time, the bridge writes the MOTD from before again, unless someone changed the MOTD in the game in between. There is one schedule at a time.
