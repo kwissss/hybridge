@@ -53,12 +53,12 @@ impl Core {
                 {
                     let (hint, buttons) = self.link_hint(message.user);
                     actions.push(origin.reply(hint, buttons));
-                } else if let Some((definition, argument)) = command
+                } else if let Some((definition, arguments)) = command
                     && self.bridge_account.can_speak()
                 {
                     actions.extend(self.run_command(
                         definition,
-                        argument.into_iter().collect(),
+                        arguments,
                         Caller::Discord(message.user),
                         Requester::Game(chat),
                         Level::Everyone,

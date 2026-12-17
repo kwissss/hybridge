@@ -94,12 +94,12 @@ impl Core {
                 let command = self.prefix_command(&message);
                 let mut actions = self.relay_line(chat, rank, &name, message, colors, now);
                 // A muted account cannot answer, and Discord must not show a reply the game never saw.
-                if let Some((definition, argument)) = command
+                if let Some((definition, arguments)) = command
                     && self.bridge_account.can_speak()
                 {
                     actions.extend(self.run_command(
                         definition,
-                        argument.into_iter().collect(),
+                        arguments,
                         Caller::Game(name),
                         Requester::Game(chat),
                         Level::Everyone,
