@@ -33,7 +33,7 @@ fn status_counts_the_discord_messages_that_wait() {
             "t1",
             answer(
                 "Status",
-                "Hypixel: connected\nDiscord: connected\nUptime: 1h 2m 7s\nSend queue: 1",
+                "Hypixel: connected\nDiscord: connected\nUptime: 1h 2m\nSend queue: 1",
                 GREEN
             ),
             false
@@ -50,12 +50,36 @@ fn slash_status_answers_at_once() {
             "t1",
             answer(
                 "Status",
-                "Hypixel: connected\nDiscord: connected\nUptime: 0h 0m 2s",
+                "Hypixel: connected\nDiscord: connected\nUptime: 2s",
                 GREEN
             ),
             false
         )]
     );
+}
+
+// The core started two seconds before `now`.
+#[test]
+fn status_shows_the_two_largest_parts_of_the_uptime() {
+    let cases = [
+        (0, "2s"),
+        (58, "1m"),
+        (3 * 60 + 3, "3m 5s"),
+        (3600 + 5, "1h"),
+        (2 * 3600 + 15 * 60 + 40, "2h 15m"),
+        (3 * 86_400 + 4 * 3600 + 5 * 60, "3d 4h"),
+        (2 * 86_400 + 30 * 60, "2d"),
+    ];
+    for (seconds, uptime) in cases {
+        let (mut core, now) = ready_core();
+        let at = now + Duration::from_secs(seconds);
+        let actions = core.handle(slash_in(GUILD_CHANNEL, "status", None), at);
+        let sent = sends_over_time(&mut core, actions, at);
+        let expected = gc(&format!(
+            "Hypixel connected, Discord connected, up {uptime}."
+        ));
+        assert!(sent.contains(&expected), "{seconds}: {sent:?}");
+    }
 }
 
 #[test]
@@ -149,7 +173,7 @@ fn slash_cooldown_answers_only_the_user() {
             "t4",
             answer(
                 "Status",
-                "Hypixel: connected\nDiscord: connected\nUptime: 0h 0m 12s",
+                "Hypixel: connected\nDiscord: connected\nUptime: 12s",
                 GREEN
             ),
             false
@@ -169,7 +193,7 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
     assert_eq!(
         sent,
         [Action::SendInGame(
-            "oc Hypixel connected, Discord connected, up 0h 0m 2s".into()
+            "oc Hypixel connected, Discord connected, up 2s.".into()
         )]
     );
     assert_eq!(
@@ -187,7 +211,7 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
                     None,
                     "KRISTIAAAAAAAAAN",
                     GRAY,
-                    &["Hypixel connected, Discord connected, up 0h 0m 2s"]
+                    &["Hypixel connected, Discord connected, up 2s."]
                 )]
             ),
         ]
@@ -202,7 +226,9 @@ fn game_online_lists_names_in_one_line() {
     feed_online_list(&mut core, now);
     assert_eq!(
         sends(core.handle(Event::Tick, now + Duration::from_secs(1))),
-        [Action::SendInGame("gc Online 1/1: KRISTIAAAAAAAAAN".into())]
+        [Action::SendInGame(
+            "gc 1 of 1 online, KRISTIAAAAAAAAAN.".into()
+        )]
     );
 }
 
@@ -212,9 +238,38 @@ fn help_in_the_game_lists_the_game_commands_in_one_line() {
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
         [Action::SendInGame(
-            "gc Commands: !level, !online, !status, !help, !link, !unlink".into()
+            "gc The commands are !level, !online, !status, !help, !link and !unlink.".into()
         )]
     );
+}
+
+// Pridge shows a line with ": " from the bridge account as a Discord message.
+#[test]
+fn game_answers_hold_no_colon_with_a_space() {
+    let commands = [
+        "!online",
+        "!status",
+        "!help",
+        "!link",
+        "!link ABC123",
+        "!unlink",
+    ];
+    for command in commands {
+        let (mut core, now) = ready_core();
+        let mut actions = core.handle(
+            line(&format!("Guild > [VIP] Steve [Member]: {command}")),
+            now,
+        );
+        actions.extend(feed_online_list(&mut core, now));
+        let answers: Vec<Action> = sends_over_time(&mut core, actions, now)
+            .into_iter()
+            .filter(|action| *action != Action::SendInGame(ONLINE_QUERY.into()))
+            .collect();
+        let [Action::SendInGame(answer)] = answers.as_slice() else {
+            panic!("{command}: {answers:?}");
+        };
+        assert!(!answer.contains(": "), "{command}: {answer}");
+    }
 }
 
 #[test]
@@ -262,7 +317,7 @@ fn a_reply_that_hypixel_calls_a_repeat_goes_again_once_with_a_mark() {
     let repeat = "You cannot say the same message twice!";
     core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);
     feed_online_list(&mut core, now);
-    let reply = "gc Online 1/1: KRISTIAAAAAAAAAN";
+    let reply = "gc 1 of 1 online, KRISTIAAAAAAAAAN.";
     assert_eq!(
         sends(core.handle(Event::Tick, at(1))),
         [Action::SendInGame(reply.into())]
@@ -365,7 +420,7 @@ fn slash_commands_in_a_bridge_channel_also_answer_in_game() {
                 "t1",
                 answer(
                     "Status",
-                    "Hypixel: connected\nDiscord: connected\nUptime: 0h 0m 2s",
+                    "Hypixel: connected\nDiscord: connected\nUptime: 2s",
                     GREEN
                 ),
                 false
@@ -376,7 +431,7 @@ fn slash_commands_in_a_bridge_channel_also_answer_in_game() {
             [
                 Action::SendInGame(format!("{prefix} Alice: /status")),
                 Action::SendInGame(format!(
-                    "{prefix} Hypixel connected, Discord connected, up 0h 0m 2s"
+                    "{prefix} Hypixel connected, Discord connected, up 2s."
                 )),
             ]
         );
@@ -394,7 +449,7 @@ fn slash_online_in_a_bridge_channel_also_answers_in_game() {
         [
             gc("Alice: /online"),
             Action::SendInGame(ONLINE_QUERY.into()),
-            gc("Online 1/1: KRISTIAAAAAAAAAN"),
+            gc("1 of 1 online, KRISTIAAAAAAAAAN."),
         ]
     );
 }
@@ -407,7 +462,7 @@ fn slash_commands_show_in_game_only_from_bridge_channels_and_for_members() {
             "status",
             vec![
                 gc("Alice: /status"),
-                gc("Hypixel connected, Discord connected, up 0h 0m 2s"),
+                gc("Hypixel connected, Discord connected, up 2s."),
             ],
         ),
         (OTHER_CHANNEL, "status", vec![]),
@@ -455,7 +510,7 @@ fn prefix_commands_from_discord_run_after_the_relayed_message() {
         );
         sent.extend(sends(actions));
     }
-    let answer = "Hypixel connected, Discord connected, up 0h 0m 2s";
+    let answer = "Hypixel connected, Discord connected, up 2s.";
     assert_eq!(sent, [gc("Alice: !status"), gc(answer)]);
     assert_eq!(
         posted,
