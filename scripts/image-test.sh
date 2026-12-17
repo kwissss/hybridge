@@ -14,7 +14,7 @@ binary=$(mktemp)
 copy=$(docker create "$image")
 docker cp -q "$copy:/hybridge" "$binary"
 docker rm "$copy" >/dev/null
-if ! file "$binary" | grep -Eq 'statically linked|static-pie linked'; then
+if ! grep -Eq 'statically linked|static-pie linked' <<<"$(file "$binary")"; then
   file "$binary" >&2
   echo "the binary is not static" >&2
   exit 1
