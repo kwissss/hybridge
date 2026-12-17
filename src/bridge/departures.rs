@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
+use super::answer_style::plural;
 use super::chat_line::Notification;
 use super::embeds::{escaped, unix};
 use super::lookups::UuidUse;
@@ -23,6 +24,9 @@ pub enum Kick {
     // A player in the game. Hypixel's kick line shows no reason.
     Game { by: String },
 }
+
+// Discord allows 4,000 characters of text in one card, and a reason can be long.
+const SHOWN: usize = 5;
 
 impl Core {
     // The kick of an officer on Discord comes from the command, because the line names the
@@ -70,10 +74,14 @@ impl Core {
     // The join request looked up the UUID just before, so Mojang's answer is still cached.
     pub(super) fn history(&self, player: &str, now: Instant) -> Option<String> {
         let uuid = self.lookups.cached_uuid(player, now)?;
-        let lines: Vec<String> = self
+        let departures: Vec<&Departure> = self
             .departures
             .iter()
             .filter(|departure| departure.uuid == uuid)
+            .collect();
+        let earlier = departures.len().saturating_sub(SHOWN);
+        let mut lines: Vec<String> = departures[earlier..]
+            .iter()
             .map(|departure| {
                 let when = format!("on <t:{}:f>", unix(departure.at));
                 let name = if departure.name.eq_ignore_ascii_case(player) {
@@ -93,6 +101,11 @@ impl Core {
                 }
             })
             .collect();
+        if earlier > 0 {
+            let verb = if earlier == 1 { "is" } else { "are" };
+            let earlier = plural(earlier as u64, "earlier departure");
+            lines.push(format!("-# {earlier} {verb} not shown."));
+        }
         (!lines.is_empty()).then(|| lines.join("\n"))
     }
 }

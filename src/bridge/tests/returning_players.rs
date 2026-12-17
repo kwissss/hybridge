@@ -117,6 +117,37 @@ fn a_join_request_shows_the_leaves_and_kicks_of_the_player() {
     );
 }
 
+// Discord allows 4,000 characters of text in one card, so only the latest leaves show.
+#[test]
+fn a_long_history_shows_the_latest_five_departures() {
+    let leaves = (1..=7)
+        .map(|n| steve_left(1_600_000_000 + n, None))
+        .collect();
+    let (mut core, now) = connected_core_with(Settings {
+        departures: leaves,
+        ..without_key()
+    });
+    core.handle(line(REQUEST), now);
+    let history = [
+        "🚪 Left the guild on <t:1600000003:f>.",
+        "🚪 Left the guild on <t:1600000004:f>.",
+        "🚪 Left the guild on <t:1600000005:f>.",
+        "🚪 Left the guild on <t:1600000006:f>.",
+        "🚪 Left the guild on <t:1600000007:f>.",
+        "-# 2 earlier departures are not shown.",
+    ];
+    let mut card = request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true);
+    card.sections.push(history.join("\n"));
+    assert_eq!(
+        core.handle(mojang_steve(), now),
+        [Action::PostJoinRequest {
+            channel: OFFICER_CHANNEL,
+            player: "Steve".into(),
+            card,
+        }]
+    );
+}
+
 #[test]
 fn a_player_without_departures_gets_no_history() {
     let alex = Departure {
