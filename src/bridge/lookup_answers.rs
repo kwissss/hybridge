@@ -68,10 +68,14 @@ impl Core {
     ) -> Vec<Action> {
         match (purpose, uuid) {
             (UuidUse::Seen(at), Ok(uuid)) => self.seen_found(player, uuid, at),
-            (UuidUse::Left, Ok(uuid)) => self.left_found(uuid),
+            (UuidUse::Left { at, kick }, Ok(uuid)) => {
+                let mut actions = self.left_found(uuid.clone());
+                actions.extend(self.departed(uuid, player, at, kick));
+                actions
+            }
             (UuidUse::Listed, uuid) => self.listed_found(player, uuid),
             // Mojang cannot always name a player, and last seen times and join dates do without them.
-            (UuidUse::Seen(_) | UuidUse::Left | UuidUse::JoinDate(_), Err(_)) => vec![],
+            (UuidUse::Seen(_) | UuidUse::Left { .. } | UuidUse::JoinDate(_), Err(_)) => vec![],
             (UuidUse::JoinDate(at), Ok(uuid)) => self.joined_on(&uuid, at),
             (UuidUse::Ban(request), uuid) => self.ban_found(request, &player, uuid, now),
             (

@@ -5,7 +5,8 @@ use super::commands::Level;
 use super::embeds::escaped;
 use super::{
     Action, Caller, Card, Chat, ChatLine, Core, GREEN, ONLINE_LINE, RED, Rejection, Requester,
-    YELLOW, alert, chat_embed, chat_line, commands::moderation, notification_embed,
+    YELLOW, alert, chat_embed, chat_line, commands::moderation, commands::moderation::Credit,
+    notification_embed,
 };
 
 impl Core {
@@ -13,7 +14,7 @@ impl Core {
         &mut self,
         line: String,
         colors: &[(usize, u32)],
-        officer: Option<String>,
+        officer: Option<Credit>,
         now: Instant,
     ) -> Vec<Action> {
         match chat_line::parse(&line) {
@@ -60,6 +61,8 @@ impl Core {
                     actions.extend(self.roster_notification(kind, &text, player, now));
                     actions.extend(self.mute_notification(kind, &text, player, now));
                     actions.extend(self.seen_notification(kind, player, now));
+                    let kick = officer.as_ref().and_then(|officer| officer.kick.clone());
+                    actions.extend(self.leave_notification(kind, &text, player, kick, now));
                     actions.extend(self.guild_joined(kind, player, now));
                     self.slot_freed(kind, now);
                 }
@@ -72,7 +75,8 @@ impl Core {
                 };
                 let (text, player) = match officer {
                     Some(officer) => {
-                        let text = moderation::credit(&text, self.bridge_account.name(), &officer);
+                        let text =
+                            moderation::credit(&text, self.bridge_account.name(), &officer.label);
                         // The notice names the officer, so the bridge account's head would mislead.
                         let player = player.filter(|player| !self.bridge_account.is(player));
                         (text, player)

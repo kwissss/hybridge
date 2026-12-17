@@ -32,6 +32,7 @@ mod panel;
 mod panel_access;
 mod queries;
 mod relay_counts;
+mod returning_players;
 mod roles;
 mod suggestions;
 mod to_discord;
@@ -90,6 +91,7 @@ fn settings() -> Settings {
         ban_limit: Some(5),
         limit_uses: Vec::new(),
         join_dates: Vec::new(),
+        departures: Vec::new(),
     }
 }
 

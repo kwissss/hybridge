@@ -4,6 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::Value;
 
+use super::Kick;
 use super::bans::BanRequest;
 use super::commands;
 use super::commands::level::SkyBlockLevel;
@@ -118,8 +119,11 @@ impl Waiter {
 pub enum UuidUse {
     // The player was in the game at this time.
     Seen(SystemTime),
-    // The player left the guild.
-    Left,
+    // The player left the guild at this time.
+    Left {
+        at: SystemTime,
+        kick: Option<Kick>,
+    },
     // A member in a full member list, who may have a last seen row under an old name.
     Listed,
     Ban(BanRequest),
@@ -246,6 +250,12 @@ impl Lookups {
             purpose: Purpose::Uuid(purpose),
         };
         self.need_uuid(waiter, now)
+    }
+
+    pub fn cached_uuid(&self, player: &str, now: Instant) -> Option<String> {
+        let (expires, body) = self.cache.get(&Fetch::Uuid(player.to_ascii_lowercase()))?;
+        let (uuid, _) = player_of(body).filter(|_| now < *expires)?;
+        Some(uuid)
     }
 
     fn need_uuid(&mut self, waiter: Waiter, now: Instant) -> Vec<Outcome> {

@@ -108,6 +108,10 @@ _Avoid_: Absence, leave, away status
 The day, in UTC, each full year after a guild member joined the guild. The bridge posts a card in the guild channel and a line in guild chat, such as "Steve joined the guild 1 year ago today." It keeps each member's join date by UUID, from the join line and from the guild data that the Members page reads. A member who joined on 29 February has the anniversary on 28 February in other years.
 _Avoid_: Birthday, milestone, jubilee
 
+**Departure**:
+A leave or a kick of a guild member, as the bridge saw it in the guild notification. The bridge keeps every departure by UUID with the time and the name, and for a kick who kicked and, from Discord, the reason. The join request of a returning player shows them. The bridge knows no departure from before it started to keep them.
+_Avoid_: Exit, leave record, kick log
+
 **Change history**:
 The record of each setting change made on Discord: who changed which setting, from what, to what, and when.
 _Avoid_: Settings log

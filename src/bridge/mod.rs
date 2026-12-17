@@ -11,6 +11,7 @@ mod chat_line;
 mod closed;
 mod commands;
 mod connection;
+mod departures;
 mod durations;
 mod embeds;
 mod events;
@@ -68,6 +69,7 @@ use commands::online::OnlineList;
 use commands::queries::Queries;
 pub use commands::{Argument, Definition, Kind, all as all_commands};
 use connection::Connections;
+pub use departures::{Departure, Kick};
 use embeds::{
     BATCH_WINDOW, Batch, GREEN, RED, YELLOW, alert, chat_embed, login_prompt, notice,
     notification_embed,
@@ -222,6 +224,8 @@ pub struct Settings {
     pub limit_uses: Vec<LimitUse>,
     // The join date of each guild member, as the store held them.
     pub join_dates: Vec<JoinDate>,
+    // As the store held them at start.
+    pub departures: Vec<Departure>,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -259,6 +263,7 @@ pub struct Core {
     limit_uses: LimitUses,
     // By UUID.
     join_dates: HashMap<String, JoinDate>,
+    departures: Vec<Departure>,
 }
 
 impl Core {
@@ -282,6 +287,7 @@ impl Core {
                 .into_iter()
                 .map(|date| (date.uuid.clone(), date))
                 .collect(),
+            departures: std::mem::take(&mut settings.departures),
             settings,
             connections: Connections::default(),
             bridge_account: BridgeAccount::default(),
