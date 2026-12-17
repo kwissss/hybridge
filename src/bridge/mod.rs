@@ -35,6 +35,7 @@ mod panel_view;
 mod roles;
 mod send_queue;
 mod setting;
+mod setting_fields;
 mod setting_input;
 mod suggestions;
 mod to_discord;
