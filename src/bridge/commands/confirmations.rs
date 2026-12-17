@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::approvals::{Approval, ApprovalRequest};
 use super::guild::{self, LOGOUT};
 use crate::bridge::commands::moderation::{ModerationRequest, audit};
 use crate::bridge::commands::{self, Level, result_embed};
@@ -126,6 +127,14 @@ impl Core {
         if let Some(action) = press.button.strip_prefix("offer:") {
             let action = action.to_string();
             return self.offer_pressed(press, &action, now);
+        }
+        if let Some(id) = press.button.strip_prefix("approve:") {
+            let id = id.to_string();
+            return self.approval_pressed(press, true, &id, now);
+        }
+        if let Some(id) = press.button.strip_prefix("deny:") {
+            let id = id.to_string();
+            return self.approval_pressed(press, false, &id, now);
         }
         if let Some(action) = press.button.strip_prefix("member:") {
             let action = action.to_string();
@@ -260,19 +269,23 @@ impl Core {
             return vec![refuse(offline, interaction), audit(&request, offline, RED)];
         }
         // Other actions of the officer may have run since the question.
-        let mut counted = None;
-        if let Some(limit) = request.limit {
-            if let Some((text, alert)) =
+        if let Some(limit) = request.limit
+            && let Some((text, alert)) =
                 self.over_limit(request.officer, limit, &request.command, now)
-            {
-                return vec![
-                    refuse(&text, interaction),
-                    audit(&request, &text, RED),
-                    alert,
-                ];
-            }
-            counted = Some(self.count_use(request.officer, limit, now));
+        {
+            return vec![
+                refuse(&text, interaction),
+                audit(&request, &text, RED),
+                alert,
+            ];
         }
+        if request.approval == Approval::Needed {
+            let update = |embed| Response::Update { embed };
+            return self.ask_approval(ApprovalRequest::Guild(request), interaction, update, now);
+        }
+        let counted = request
+            .limit
+            .map(|limit| self.count_use(request.officer, limit, now));
         let embed = result_embed(
             title,
             &format!("{} **{}**…", check.doing, request.player),

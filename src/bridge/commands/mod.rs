@@ -1,3 +1,4 @@
+pub(super) mod approvals;
 pub(super) mod bans;
 pub(super) mod confirmations;
 pub(super) mod guild;

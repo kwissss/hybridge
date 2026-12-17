@@ -1,5 +1,6 @@
 mod accounts;
 mod anniversaries;
+mod approvals;
 mod auto_accept;
 mod auto_link_notices;
 mod auto_links;
@@ -94,6 +95,9 @@ fn settings() -> Settings {
         limit_uses: Vec::new(),
         join_dates: Vec::new(),
         departures: Vec::new(),
+        kick_approval: false,
+        ban_approval: false,
+        demote_approval: false,
     }
 }
 

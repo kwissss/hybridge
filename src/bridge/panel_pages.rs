@@ -50,6 +50,9 @@ impl Area {
                     Key::KickLimit,
                     Key::MuteLimit,
                     Key::BanLimit,
+                    Key::KickApproval,
+                    Key::BanApproval,
+                    Key::DemoteApproval,
                 ],
             ),
             Area::Roles => (

@@ -106,7 +106,7 @@ enum Then {
     // The waitlist reads the free slots.
     FreeSlots,
     // The guild's name goes into the confirmation of /leave.
-    Leave(ModerationRequest, Interaction),
+    Leave(Box<ModerationRequest>, Interaction),
 }
 
 struct QueryRequest {
@@ -215,7 +215,7 @@ impl Core {
         interaction: Interaction,
     ) {
         let line = "g info".to_string();
-        let then = Some(Then::Leave(leave, interaction));
+        let then = Some(Then::Leave(Box::new(leave), interaction));
         self.push_query(QueryRequest::new(&GUILD_INFO, line, then));
     }
 
@@ -346,7 +346,7 @@ impl Core {
                 return no_guild_name(&leave, interaction);
             };
             leave.player = guild;
-            return self.confirm_leave(leave, interaction, now);
+            return self.confirm_leave(*leave, interaction, now);
         }
         vec![Action::EditResponse {
             token: request.reply_token,

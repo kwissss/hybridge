@@ -39,6 +39,7 @@ mod panel_view;
 mod roles;
 mod send_queue;
 mod setting;
+mod setting_fields;
 mod setting_input;
 mod suggestions;
 mod to_discord;
@@ -227,6 +228,10 @@ pub struct Settings {
     pub join_dates: Vec<JoinDate>,
     // As the store held them at start.
     pub departures: Vec<Departure>,
+    // Whether an officer's kick, ban, or demotion waits for a second officer.
+    pub kick_approval: bool,
+    pub ban_approval: bool,
+    pub demote_approval: bool,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -329,6 +334,7 @@ impl Core {
             });
         }
         actions.extend(self.expired_confirmations(now));
+        actions.extend(self.expired_approvals(now));
         actions.extend(self.expire_bans(now));
         actions.extend(self.expire_inactivity_notices(now));
         actions.extend(self.expire_join_requests(now));

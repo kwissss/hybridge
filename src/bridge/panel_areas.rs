@@ -4,7 +4,7 @@ use super::Core;
 use super::commands::Level;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Select, Style, button};
-use super::setting::Key;
+use super::setting::{Key, SettingValue};
 
 impl Core {
     pub(super) fn area_page(&self, panel: NonZeroU64, area: Area, level: Level) -> Vec<Block> {
@@ -126,6 +126,30 @@ impl Core {
                             Control::Form(key),
                             &format!("Change {}", name.to_lowercase()),
                             Style::Secondary,
+                        )])),
+                    );
+                }
+                blocks.push(Block::Divider { big: false });
+                blocks.push(Block::Text(
+                    "### Second-officer approval\nAn officer's action waits in the officer channel until another officer or an admin approves it. Admins need no approval.".into(),
+                ));
+                let approvals = [
+                    (Key::KickApproval, "Kicks", "with /kick"),
+                    (Key::BanApproval, "Bans", "with /ban and the Bans page"),
+                    (Key::DemoteApproval, "Demotions", "with /demote"),
+                ];
+                for (key, name, note) in approvals {
+                    let on = s.get(key) == SettingValue::Flag(true);
+                    field(
+                        &mut blocks,
+                        key,
+                        name,
+                        note,
+                        Some(Block::Buttons(vec![button(
+                            panel,
+                            Control::Toggle(key),
+                            &format!("{name}: {}", if on { "on" } else { "off" }),
+                            if on { Style::Success } else { Style::Secondary },
                         )])),
                     );
                 }

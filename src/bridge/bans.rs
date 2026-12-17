@@ -1,10 +1,11 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
+use super::commands::approvals::{Approval, ApprovalRequest};
 use super::commands::bans::BAN;
 use super::commands::guild;
 use super::commands::moderation::ModerationRequest;
-use super::commands::{self, failure_embed, result_embed};
+use super::commands::{self, Level, failure_embed, result_embed};
 use super::embeds::{Embed, GREEN, YELLOW, unix};
 use super::limits::DailyLimit;
 use super::lookups::UuidUse;
@@ -34,13 +35,14 @@ pub struct Bans {
 pub struct BanRequest {
     reason: String,
     length: Option<Duration>,
-    officer: NonZeroU64,
+    pub(super) officer: NonZeroU64,
     officer_name: String,
-    interaction: Interaction,
+    pub(super) interaction: Interaction,
     // Admins have no daily limit.
     limited: bool,
     // As the officer wrote it, for the alert of a reached limit.
-    command: String,
+    pub(super) command: String,
+    pub(super) approval: Approval,
 }
 
 impl Bans {
@@ -64,16 +66,29 @@ fn ends(ban: &Ban) -> String {
     }
 }
 
-fn ban_audit(ban: &Ban) -> Action {
+fn ban_audit(ban: &Ban, approval: Approval) -> Action {
+    let mut fields = vec![
+        ("Member".into(), format!("<@{}>", ban.officer)),
+        ("Player".into(), ban.player.clone()),
+        ("Reason".into(), ban.reason.clone()),
+        ("Ends".into(), ends(ban)),
+    ];
+    if let Approval::By(approver) = approval {
+        fields.push(("Approved by".into(), format!("<@{approver}>")));
+    }
     Action::audit(Embed {
-        fields: vec![
-            ("Member".into(), format!("<@{}>", ban.officer)),
-            ("Player".into(), ban.player.clone()),
-            ("Reason".into(), ban.reason.clone()),
-            ("Ends".into(), ends(ban)),
-        ],
+        fields,
         ..result_embed("Ban", "", GREEN)
     })
+}
+
+// Only admins have no daily limit.
+fn asker(limited: bool) -> Level {
+    if limited {
+        Level::Officer
+    } else {
+        Level::Admin
+    }
 }
 
 impl Core {
@@ -128,7 +143,16 @@ impl Core {
             interaction: interaction.clone(),
             limited,
             command,
+            approval: self.approval(&BAN, asker(limited)),
         };
+        if request.approval == Approval::Needed {
+            let privately = |embed| Response::Embed {
+                embed,
+                ephemeral: true,
+            };
+            let request = ApprovalRequest::Ban(request, player.into());
+            return Ok(self.ask_approval(request, interaction, privately, now));
+        }
         let mut actions = vec![Action::Respond {
             interaction,
             response: Response::Deferred { ephemeral: true },
@@ -219,7 +243,7 @@ impl Core {
             }]
         } else {
             let line = self.kick_line(&ban.player, &ban.reason);
-            let kick = ModerationRequest::kick(
+            let mut kick = ModerationRequest::kick(
                 &ban.player,
                 &ban.reason,
                 line,
@@ -228,10 +252,15 @@ impl Core {
                 token,
                 request.limited,
             );
+            // An approved ban brings its kick along.
+            kick.approval = match request.approval {
+                Approval::By(approver) => Approval::By(approver),
+                _ => self.approval(&guild::KICK, asker(request.limited)),
+            };
             let question = format!("{text}\nKick {} now?", ban.player);
             self.confirm_later(kick, &question, request.interaction, now)
         };
-        let audit = ban_audit(&ban);
+        let audit = ban_audit(&ban, request.approval);
         let counted = request
             .limited
             .then(|| self.count_use(ban.officer, DailyLimit::Ban, now));

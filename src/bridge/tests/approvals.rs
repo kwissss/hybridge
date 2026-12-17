@@ -1,0 +1,564 @@
+use super::auto_links::{MOJANG_STEVE, STEVE};
+use super::daily_limits::counted;
+use super::moderation::{KICKED, OFFICER, officer_slash, press, refused};
+use super::panel::{click, input, panel_of, text};
+use super::*;
+
+const DEMOTED: &str = "[VIP] Steve was demoted from Officer to Member";
+
+const SECOND_OFFICER: u64 = 9;
+
+fn with_approval() -> Settings {
+    Settings {
+        kick_approval: true,
+        ban_approval: true,
+        demote_approval: true,
+        ..settings()
+    }
+}
+
+fn press_by(button: &str, user: u64, role: u64, token: &str) -> Event {
+    Event::ButtonPress(ButtonPress {
+        interaction: Interaction {
+            id: NonZeroU64::new(700).unwrap(),
+            token: token.into(),
+        },
+        button: button.into(),
+        user: NonZeroU64::new(user).unwrap(),
+        author: self::user("Bob"),
+        roles: vec![NonZeroU64::new(role).unwrap()],
+    })
+}
+
+fn pressed(token: &str, response: Response) -> Action {
+    Action::Respond {
+        interaction: Interaction {
+            id: NonZeroU64::new(700).unwrap(),
+            token: token.into(),
+        },
+        response,
+    }
+}
+
+fn waits(id: u64, title: &str, command: &str) -> Action {
+    Action::PostButtons {
+        channel: OFFICER_CHANNEL,
+        embed: answer(
+            title,
+            &format!(
+                "<@7> asks for {command}. Another officer or an admin can approve it until <t:1700086402:f>."
+            ),
+            YELLOW,
+        ),
+        buttons: vec![
+            Button {
+                id: format!("approve:{id}"),
+                label: "Approve",
+                danger: true,
+            },
+            Button {
+                id: format!("deny:{id}"),
+                label: "Deny",
+                danger: false,
+            },
+        ],
+    }
+}
+
+fn told_to_wait(title: &str) -> Action {
+    Action::Respond {
+        interaction: Interaction {
+            id: NonZeroU64::new(600).unwrap(),
+            token: "t1".into(),
+        },
+        response: Response::Embed {
+            embed: answer(
+                title,
+                "Another officer must approve this. The request is in <#43>.",
+                YELLOW,
+            ),
+            ephemeral: true,
+        },
+    }
+}
+
+fn audit_by_two(title: &str, command: &str, reply: &str, color: u32) -> Action {
+    Action::Audit {
+        channel: Some(LOG_CHANNEL),
+        embed: Embed {
+            fields: vec![
+                ("Member".into(), "<@7>".into()),
+                ("Command".into(), command.into()),
+                ("Reply".into(), reply.into()),
+                ("Approved by".into(), "<@9>".into()),
+            ],
+            ..answer(title, "", color)
+        },
+    }
+}
+
+#[test]
+fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
+    let (mut core, now) = ready_core_with(with_approval());
+    assert_eq!(
+        core.handle(officer_slash("demote", &["Steve"], "t1"), now),
+        [
+            told_to_wait("Demote"),
+            waits(600, "Demote", "/demote Steve")
+        ]
+    );
+    assert_eq!(
+        core.handle(
+            press_by("approve:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
+            now
+        ),
+        [
+            pressed(
+                "b9",
+                Response::Update {
+                    embed: answer("Demote", "<@9> approved it. Running /demote Steve…", YELLOW),
+                }
+            ),
+            Action::SendInGame("g demote Steve".into()),
+        ]
+    );
+    assert_eq!(
+        without_last_seen(core.handle(line(DEMOTED), now))[..2],
+        [
+            Action::EditResponse {
+                token: "b9".into(),
+                embed: answer("Demote", DEMOTED, GREEN),
+            },
+            audit_by_two("Demote", "/demote Steve", DEMOTED, GREEN),
+        ]
+    );
+}
+
+#[test]
+fn the_officer_who_asked_cannot_answer_their_own_request() {
+    let (mut core, now) = ready_core_with(with_approval());
+    core.handle(officer_slash("demote", &["Steve"], "t1"), now);
+    let own = || Response::Embed {
+        embed: answer(
+            "Approval",
+            "Another officer or an admin must answer your request.",
+            RED,
+        ),
+        ephemeral: true,
+    };
+    for button in ["approve:600", "deny:600"] {
+        assert_eq!(
+            core.handle(press_by(button, OFFICER.get(), OFFICER_ROLE, "b1"), now),
+            [pressed("b1", own())]
+        );
+    }
+    // A member without a staff role sees the officer channel only by mistake.
+    assert_eq!(
+        core.handle(press_by("approve:600", SECOND_OFFICER, 99, "b2"), now),
+        [pressed(
+            "b2",
+            Response::Embed {
+                embed: answer(
+                    "Approval",
+                    "Only officers and admins can answer this request.",
+                    RED
+                ),
+                ephemeral: true,
+            }
+        )]
+    );
+    // An admin may answer it.
+    assert_eq!(
+        sends(core.handle(
+            press_by("approve:600", SECOND_OFFICER, ADMIN_ROLE, "b3"),
+            now
+        )),
+        [Action::SendInGame("g demote Steve".into())]
+    );
+}
+
+fn told(text: &str) -> Action {
+    Action::DirectMessage {
+        member: OFFICER,
+        card: Card {
+            color: RED,
+            head: Some("Steve".into()),
+            sections: vec![text.into()],
+            buttons: Vec::new(),
+        },
+    }
+}
+
+fn audit_of(title: &str, command: &str, reply: &str, color: u32) -> Action {
+    Action::Audit {
+        channel: Some(LOG_CHANNEL),
+        embed: Embed {
+            fields: vec![
+                ("Member".into(), "<@7>".into()),
+                ("Command".into(), command.into()),
+                ("Reply".into(), reply.into()),
+            ],
+            ..answer(title, "", color)
+        },
+    }
+}
+
+#[test]
+fn a_denied_request_tells_the_officer_who_asked() {
+    let (mut core, now) = ready_core_with(with_approval());
+    core.handle(officer_slash("demote", &["Steve"], "t1"), now);
+    assert_eq!(
+        core.handle(
+            press_by("deny:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
+            now
+        ),
+        [
+            pressed(
+                "b9",
+                Response::Update {
+                    embed: answer("Demote", "<@9> denied /demote Steve.", RED),
+                }
+            ),
+            audit_of("Demote", "/demote Steve", "Denied by <@9>.", RED),
+            told("<@9> denied your request for /demote Steve, so it did not run."),
+        ]
+    );
+    assert_eq!(
+        core.handle(
+            press_by("approve:600", SECOND_OFFICER, OFFICER_ROLE, "b8"),
+            now
+        ),
+        [pressed(
+            "b8",
+            Response::Update {
+                embed: answer("Approval", "This request ended.", RED),
+            }
+        )]
+    );
+}
+
+#[test]
+fn a_request_ends_unanswered_after_24_hours() {
+    let (mut core, now) = ready_core_with(with_approval());
+    core.handle(officer_slash("demote", &["Steve"], "t1"), now);
+    assert_eq!(
+        core.handle(Event::Tick, now + Duration::from_secs(86_399)),
+        []
+    );
+    let end = now + Duration::from_secs(86_400);
+    assert_eq!(
+        core.handle(
+            press_by("approve:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
+            end
+        ),
+        [
+            pressed(
+                "b9",
+                Response::Update {
+                    embed: answer("Approval", "This request ended.", RED),
+                }
+            ),
+            audit_of(
+                "Demote",
+                "/demote Steve",
+                "Nobody approved it within 24 hours.",
+                YELLOW
+            ),
+            told(
+                "Nobody approved your request for /demote Steve within 24 hours, so it did not run."
+            ),
+        ]
+    );
+    assert_eq!(core.handle(Event::Tick, end), []);
+}
+
+#[test]
+fn admins_skip_the_approval() {
+    let (mut core, now) = ready_core_with(with_approval());
+    let mut command = officer_slash("demote", &["Steve"], "t1");
+    if let Event::SlashCommand(slash) = &mut command {
+        slash.roles = vec![NonZeroU64::new(ADMIN_ROLE).unwrap()];
+    }
+    assert_eq!(
+        sends(core.handle(command, now)),
+        [Action::SendInGame("g demote Steve".into())]
+    );
+}
+
+fn name_check(check: u64, id: u64, token: &str, value: &str) -> Event {
+    Event::ModalSubmit(ModalSubmit {
+        interaction: Interaction {
+            id: NonZeroU64::new(id).unwrap(),
+            token: token.into(),
+        },
+        modal: format!("check:{check}"),
+        values: vec![value.into()],
+        user: OFFICER,
+        author: user("Alice"),
+        roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
+    })
+}
+
+fn kick_with_name_check(core: &mut Core, player: &str, id: u64, now: Instant) -> Vec<Action> {
+    let mut command = officer_slash("kick", &[player, "spam"], "t1");
+    if let Event::SlashCommand(slash) = &mut command {
+        slash.interaction.id = NonZeroU64::new(id).unwrap();
+    }
+    core.handle(command, now);
+    core.handle(press(&format!("confirm:{id}"), "b1"), now);
+    core.handle(name_check(id, id + 200, "m1", player), now)
+}
+
+#[test]
+fn an_approved_kick_counts_against_the_officer_who_asked() {
+    let (mut core, now) = ready_core_with(Settings {
+        kick_limit: Some(1),
+        ..with_approval()
+    });
+    // The officer confirms the kick first, as without approval.
+    assert_eq!(
+        kick_with_name_check(&mut core, "Steve", 600, now),
+        [
+            Action::Respond {
+                interaction: Interaction {
+                    id: NonZeroU64::new(800).unwrap(),
+                    token: "m1".into(),
+                },
+                response: Response::Update {
+                    embed: answer(
+                        "Kick",
+                        "Another officer must approve this. The request is in <#43>.",
+                        YELLOW
+                    ),
+                },
+            },
+            waits(800, "Kick", "/kick Steve spam"),
+        ]
+    );
+    kick_with_name_check(&mut core, "Alex", 601, now);
+    assert_eq!(
+        core.handle(
+            press_by("approve:800", SECOND_OFFICER, OFFICER_ROLE, "b9"),
+            now
+        ),
+        [
+            pressed(
+                "b9",
+                Response::Update {
+                    embed: answer(
+                        "Kick",
+                        "<@9> approved it. Running /kick Steve spam…",
+                        YELLOW
+                    ),
+                }
+            ),
+            Action::SaveLimitUses(vec![counted(DailyLimit::Kick, 2)]),
+            Action::SendInGame("g kick Steve spam".into()),
+        ]
+    );
+    assert_eq!(
+        without_last_seen(core.handle(line(KICKED), now))[..2],
+        [
+            Action::EditResponse {
+                token: "b9".into(),
+                embed: answer("Kick", KICKED, GREEN),
+            },
+            audit_by_two("Kick", "/kick Steve spam", KICKED, GREEN),
+        ]
+    );
+    // The second request waited while the first used up the limit.
+    let text = "You reached your daily limit of 1 kick. You can kick again <t:1700086402:R>.";
+    assert_eq!(
+        core.handle(
+            press_by("approve:801", SECOND_OFFICER, OFFICER_ROLE, "b8"),
+            now
+        ),
+        [
+            pressed(
+                "b8",
+                Response::Update {
+                    embed: answer("Kick", "<@7> reached their daily limit.", RED),
+                }
+            ),
+            audit_of("Kick", "/kick Alex spam", text, RED),
+            alert(
+                "<@7> reached the daily limit of 1 kick, so /kick Alex spam did not run.",
+                RED
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_request_over_the_limit_is_refused_before_it_posts() {
+    let (mut core, now) = ready_core_with(Settings {
+        ban_limit: Some(0),
+        ..with_approval()
+    });
+    let text = "You reached your daily limit of 0 bans. Ask an admin to raise it.";
+    assert_eq!(
+        core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now),
+        [
+            refused("Ban", text),
+            alert(
+                "<@7> reached the daily limit of 0 bans, so /ban steve griefing did not run.",
+                RED
+            ),
+        ]
+    );
+}
+
+fn kick_buttons(id: u64) -> Vec<Button> {
+    vec![
+        Button {
+            id: format!("confirm:{id}"),
+            label: "Confirm",
+            danger: true,
+        },
+        Button {
+            id: format!("cancel:{id}"),
+            label: "Cancel",
+            danger: false,
+        },
+    ]
+}
+
+#[test]
+fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
+    let (mut core, now) = ready_core_with(with_approval());
+    assert_eq!(
+        core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now),
+        [
+            told_to_wait("Ban"),
+            waits(600, "Ban", "/ban steve griefing")
+        ]
+    );
+    assert_eq!(
+        core.handle(
+            press_by("approve:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
+            now
+        ),
+        [
+            pressed(
+                "b9",
+                Response::Update {
+                    embed: answer(
+                        "Ban",
+                        "<@9> approved it. Running /ban steve griefing…",
+                        YELLOW
+                    ),
+                }
+            ),
+            Action::Fetch(Fetch::Uuid("steve".into())),
+        ]
+    );
+    let found = fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE);
+    let ban = Ban {
+        uuid: STEVE.into(),
+        player: "Steve".into(),
+        reason: "griefing".into(),
+        officer: OFFICER,
+        at: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_002),
+        until: None,
+    };
+    assert_eq!(
+        core.handle(found, now),
+        [
+            Action::EditButtons {
+                token: "b9".into(),
+                embed: answer(
+                    "Kick",
+                    "Banned **Steve**. Reason: griefing\nKick Steve now?",
+                    YELLOW
+                ),
+                buttons: kick_buttons(700),
+            },
+            Action::SaveBans(vec![ban]),
+            Action::Audit {
+                channel: Some(LOG_CHANNEL),
+                embed: Embed {
+                    fields: vec![
+                        ("Member".into(), "<@7>".into()),
+                        ("Player".into(), "Steve".into()),
+                        ("Reason".into(), "griefing".into()),
+                        ("Ends".into(), "No end".into()),
+                        ("Approved by".into(), "<@9>".into()),
+                    ],
+                    ..answer("Ban", "", GREEN)
+                },
+            },
+            Action::SaveLimitUses(vec![counted(DailyLimit::Ban, 2)]),
+        ]
+    );
+    // The approved ban brings its kick along, which needs no second request.
+    core.handle(
+        press_by("confirm:700", SECOND_OFFICER, OFFICER_ROLE, "b8"),
+        now,
+    );
+    let submitted = core.handle(name_check(700, 900, "m9", "Steve"), now);
+    assert_eq!(
+        sends(submitted),
+        [Action::SendInGame("g kick Steve griefing".into())]
+    );
+    assert_eq!(
+        core.handle(line(KICKED), now)[1],
+        audit_by_two("Kick", "/kick Steve griefing", KICKED, GREEN)
+    );
+}
+
+#[test]
+fn the_kick_after_a_ban_without_approval_needs_its_own() {
+    let (mut core, now) = ready_core_with(Settings {
+        ban_approval: false,
+        ..with_approval()
+    });
+    core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now);
+    core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
+    core.handle(press("confirm:600", "b1"), now);
+    let submitted = core.handle(name_check(600, 800, "m1", "Steve"), now);
+    assert_eq!(submitted[1], waits(800, "Kick", "/kick Steve griefing"));
+}
+
+#[test]
+fn admins_turn_approval_on_for_each_action_on_the_access_page() {
+    let (mut core, now) = ready_core();
+    let opened = core.handle(input("open:access", &[], &[ADMIN_ROLE], false, "t1"), now);
+    let shown = text(panel_of(&opened));
+    assert!(shown.contains("Second-officer approval"), "{shown}");
+    let actions = core.handle(click("toggle:approval.kick", &[], "b1"), now);
+    let audits: Vec<&str> = actions
+        .iter()
+        .filter_map(|action| match action {
+            Action::Audit { embed, .. } => Some(embed.description.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        audits,
+        ["<@7> changed the approval of kicks from off to on."]
+    );
+    let submitted = kick_with_name_check(&mut core, "Steve", 600, now);
+    assert_eq!(submitted[1], waits(800, "Kick", "/kick Steve spam"));
+}
+
+#[test]
+fn a_demote_from_the_member_card_waits_for_approval_too() {
+    let (mut core, now) = ready_core_with(with_approval());
+    assert_eq!(
+        core.handle(press("member:demote:Steve", "b1"), now),
+        [
+            pressed(
+                "b1",
+                Response::Embed {
+                    embed: answer(
+                        "Demote",
+                        "Another officer must approve this. The request is in <#43>.",
+                        YELLOW
+                    ),
+                    ephemeral: true,
+                }
+            ),
+            waits(700, "Demote", "/demote Steve"),
+        ]
+    );
+}

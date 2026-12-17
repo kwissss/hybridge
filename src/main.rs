@@ -287,6 +287,13 @@ impl Effects {
                     .fetched
                     .send(Event::JoinRequestPosted { player, message });
             }
+            Action::PostButtons {
+                channel,
+                embed,
+                buttons,
+            } => {
+                self.poster.post(channel, &[embed], &buttons, None).await;
+            }
             Action::PostSignUp { channel, card } => {
                 let message = self.poster.post_card(channel, &card).await;
                 let _ = self.fetched.send(Event::SignUpPosted { channel, message });

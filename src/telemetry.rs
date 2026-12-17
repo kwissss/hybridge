@@ -414,6 +414,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::SaveJoinDate(_) => "save_join_date",
         Action::SaveDeparture(_) => "save_departure",
         Action::SyncRoles { .. } => "sync_roles",
+        Action::PostButtons { .. } => "post_buttons",
         Action::PostJoinRequest { .. } => "post_join_request",
         Action::PostSignUp { .. } => "post_sign_up",
         Action::DirectMessage { .. } => "direct_message",

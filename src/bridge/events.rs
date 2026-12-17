@@ -327,6 +327,11 @@ pub enum Action {
         remove: Vec<NonZeroU64>,
         nickname: Option<String>,
     },
+    PostButtons {
+        channel: NonZeroU64,
+        embed: Embed,
+        buttons: Vec<Button>,
+    },
     // The card of a join request. Event::JoinRequestPosted gives its ID back.
     PostJoinRequest {
         channel: NonZeroU64,
