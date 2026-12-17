@@ -23,17 +23,17 @@ fn the_motd_commands_are_gone() {
     }
 }
 
-fn officer(control: &str, values: &[&str], token: &str) -> Event {
+pub(super) fn officer(control: &str, values: &[&str], token: &str) -> Event {
     let control = format!("cfg:{PANEL}:{control}");
     input(&control, values, &[OFFICER_ROLE], false, token)
 }
 
-fn open_page(core: &mut Core, now: Instant) -> Vec<Action> {
+pub(super) fn open_page(core: &mut Core, now: Instant) -> Vec<Action> {
     core.handle(input("open:motd", &[], &[OFFICER_ROLE], false, "t1"), now)
 }
 
 // In the shape of the captured "| 1. Hello from Discord" under its framed title.
-fn motd_list(lines: &[&str]) -> Vec<String> {
+pub(super) fn motd_list(lines: &[&str]) -> Vec<String> {
     if lines.is_empty() {
         return vec!["You do not have a MOTD!".into()];
     }
@@ -45,14 +45,14 @@ fn motd_list(lines: &[&str]) -> Vec<String> {
     list
 }
 
-fn feed(core: &mut Core, lines: &[String], now: Instant) -> Vec<Action> {
+pub(super) fn feed(core: &mut Core, lines: &[String], now: Instant) -> Vec<Action> {
     lines
         .iter()
         .flat_map(|text| core.handle(line(text), now))
         .collect()
 }
 
-fn page_text(panel: &Panel) -> String {
+pub(super) fn page_text(panel: &Panel) -> String {
     let texts: Vec<&str> = panel
         .blocks
         .iter()
@@ -64,7 +64,7 @@ fn page_text(panel: &Panel) -> String {
     texts.join("\n")
 }
 
-fn edited(actions: &[Action]) -> &Panel {
+pub(super) fn edited(actions: &[Action]) -> &Panel {
     actions
         .iter()
         .find_map(|action| match action {
@@ -74,7 +74,7 @@ fn edited(actions: &[Action]) -> &Panel {
         .unwrap_or_else(|| panic!("no edited panel: {actions:?}"))
 }
 
-fn refusal(actions: &[Action]) -> &str {
+pub(super) fn refusal(actions: &[Action]) -> &str {
     match actions {
         [
             Action::Respond {
@@ -90,7 +90,7 @@ fn refusal(actions: &[Action]) -> &str {
     }
 }
 
-fn after(now: Instant, seconds: u64) -> Instant {
+pub(super) fn after(now: Instant, seconds: u64) -> Instant {
     now + Duration::from_secs(seconds)
 }
 
@@ -103,7 +103,11 @@ fn submit(core: &mut Core, old: &[&str], new: &str, now: Instant) -> Vec<Action>
 }
 
 // Each second the bridge sends the next step of the save, and Hypixel answers it.
-fn answer_steps(core: &mut Core, replies: &[&str], now: Instant) -> (Vec<String>, Vec<Action>) {
+pub(super) fn answer_steps(
+    core: &mut Core,
+    replies: &[&str],
+    now: Instant,
+) -> (Vec<String>, Vec<Action>) {
     let (mut sent, mut actions) = (Vec::new(), Vec::new());
     for (second, reply) in (2..).zip(replies) {
         let at = after(now, second);
@@ -118,7 +122,7 @@ fn answer_steps(core: &mut Core, replies: &[&str], now: Instant) -> (Vec<String>
     (sent, actions)
 }
 
-fn audit_fields(actions: &[Action]) -> (u32, Vec<(String, String)>) {
+pub(super) fn audit_fields(actions: &[Action]) -> (u32, Vec<(String, String)>) {
     let audits: Vec<&Embed> = actions
         .iter()
         .filter_map(|action| match action {
