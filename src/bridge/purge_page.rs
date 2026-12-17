@@ -2,6 +2,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::answer_style::plural;
+use super::connection::NOT_CONNECTED;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, PanelButton, Style, button};
@@ -178,9 +179,7 @@ impl Core {
                 self.purge.review = None;
                 Answer::Redraw(vec![])
             }
-            "kick" if !self.connections.minecraft() => {
-                Answer::Refusal("The bridge is not connected to Hypixel.".into())
-            }
+            "kick" if !self.connections.minecraft() => Answer::Refusal(NOT_CONNECTED.into()),
             "kick" => Answer::Redraw(self.start_purge(panel, input.user, input.name.clone())),
             "stop" => {
                 self.stop_purge("Stopped.");

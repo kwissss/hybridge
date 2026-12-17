@@ -7,6 +7,7 @@ use crate::bridge::awaiting::{NO_ANSWER, Waiter};
 use crate::bridge::chat_line::{self, ChatLine};
 use crate::bridge::commands::moderation::{ModerationRequest, audit};
 use crate::bridge::commands::{self, result_embed};
+use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::{GREEN, RED, YELLOW};
 use crate::bridge::{Action, Core, Interaction, Response, commands::replies};
 
@@ -167,7 +168,7 @@ impl Core {
             }]
         };
         if !self.connections.minecraft() {
-            return refuse("The bridge is not connected to Hypixel.");
+            return refuse(NOT_CONNECTED);
         }
         let Run::Query(base) = definition.run else {
             return vec![];

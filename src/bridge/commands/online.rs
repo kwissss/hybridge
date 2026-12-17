@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use super::{Argument, Definition, Invocation, Kind, Level, Run};
 use crate::bridge::awaiting::{NO_ANSWER, Waiter};
 use crate::bridge::chat_line::{self, ChatLine, ListLine};
+use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::{Embed, GREEN};
 use crate::bridge::{
     Action, Core, ONLINE_QUERY, OnlineRequest, Requester, Response, commands, in_game,
@@ -44,12 +45,7 @@ fn online(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
         ..
     } = invocation;
     if !core.connections.minecraft() {
-        return core.fail_online(
-            requester,
-            "The bridge is not connected to Hypixel.",
-            false,
-            now,
-        );
+        return core.fail_online(requester, NOT_CONNECTED, false, now);
     }
     let mut actions = Vec::new();
     if let Requester::Slash(interaction, _) = &requester {

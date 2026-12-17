@@ -5,6 +5,7 @@ use super::approvals::{Approval, ApprovalRequest};
 use super::guild::{self, LOGOUT};
 use crate::bridge::commands::moderation::{ModerationRequest, audit};
 use crate::bridge::commands::{self, Level, result_embed};
+use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::Embed;
 use crate::bridge::embeds::{GREEN, RED, YELLOW};
 use crate::bridge::{Action, Button, ButtonPress, Core, Interaction, ModalSubmit, Response};
@@ -265,8 +266,10 @@ impl Core {
             return self.log_out(request, interaction);
         }
         if !self.connections.minecraft() {
-            let offline = "The bridge is not connected to Hypixel.";
-            return vec![refuse(offline, interaction), audit(&request, offline, RED)];
+            return vec![
+                refuse(NOT_CONNECTED, interaction),
+                audit(&request, NOT_CONNECTED, RED),
+            ];
         }
         // Other actions of the officer may have run since the question.
         if let Some(limit) = request.limit

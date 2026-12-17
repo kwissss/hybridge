@@ -6,6 +6,7 @@ use super::guild::{DEMOTE, KICK};
 use super::moderation::{ModerationRequest, Waiting, audit};
 use super::{Definition, Level, audit_embed, failure_embed, find, result_embed};
 use crate::bridge::bans::BanRequest;
+use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::{RED, YELLOW, unix};
 use crate::bridge::lookups::UuidUse;
 use crate::bridge::{
@@ -247,7 +248,7 @@ impl Core {
                     self.moderation
                         .approvals
                         .insert(id, (request, expires, post));
-                    return refuse("The bridge is not connected to Hypixel.");
+                    return refuse(NOT_CONNECTED);
                 }
                 // Other actions of the officer may have run since the request.
                 let mut counted = None;

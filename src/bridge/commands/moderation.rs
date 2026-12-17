@@ -7,6 +7,7 @@ use super::guild::{self, GuildInput, LEAVE};
 use crate::bridge::awaiting::{NO_ANSWER, Waiter};
 use crate::bridge::commands::replies;
 use crate::bridge::commands::{self, Definition, Level, audit_embed, result_embed};
+use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::alert;
 use crate::bridge::embeds::{GREEN, RED, YELLOW};
 use crate::bridge::limits::DailyLimit;
@@ -117,7 +118,7 @@ impl Core {
         };
         let guild = guild::of(definition);
         if !self.connections.minecraft() && !guild.offline {
-            return refuse("The bridge is not connected to Hypixel.");
+            return refuse(NOT_CONNECTED);
         }
         let mut input = GuildInput {
             player: arguments.first().cloned().unwrap_or_default(),
@@ -237,7 +238,7 @@ impl Core {
             return vec![];
         }
         if !self.connections.minecraft() {
-            return refuse("The bridge is not connected to Hypixel.");
+            return refuse(NOT_CONNECTED);
         }
         self.queue_moderation(ModerationRequest {
             definition,
