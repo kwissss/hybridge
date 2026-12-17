@@ -272,9 +272,8 @@ impl Core {
             ];
         }
         // Other actions of the officer may have run since the question.
-        if let Some(limit) = request.limit
-            && let Some((text, alert)) =
-                self.over_limit(request.officer, limit, &request.command, now)
+        if let Some((text, alert)) =
+            self.over_limit(request.officer, request.limit, &request.command, now)
         {
             return vec![
                 refuse(&text, interaction),
@@ -286,9 +285,7 @@ impl Core {
             let update = |embed| Response::Update { embed };
             return self.ask_approval(ApprovalRequest::Guild(request), interaction, update, now);
         }
-        let counted = request
-            .limit
-            .map(|limit| self.count_use(request.officer, limit, now));
+        let counted = self.count_use(request.officer, request.limit, now);
         let embed = result_embed(
             title,
             &format!("{} **{}**…", check.doing, request.player),

@@ -136,9 +136,7 @@ impl Core {
             return refuse("The reason is too long.");
         }
         let limit = DailyLimit::of(definition).filter(|_| level < Level::Admin);
-        if let Some(limit) = limit
-            && let Some((text, alert)) = self.over_limit(officer, limit, &command, now)
-        {
+        if let Some((text, alert)) = self.over_limit(officer, limit, &command, now) {
             let mut actions = refuse(&text);
             actions.push(alert);
             return actions;
@@ -178,11 +176,7 @@ impl Core {
             interaction,
             response: Response::Deferred { ephemeral: true },
         }];
-        actions.extend(
-            request
-                .limit
-                .map(|limit| self.count_use(officer, limit, now)),
-        );
+        actions.extend(self.count_use(officer, request.limit, now));
         self.queue_moderation(request);
         actions
     }

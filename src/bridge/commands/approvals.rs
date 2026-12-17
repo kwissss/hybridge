@@ -251,18 +251,15 @@ impl Core {
                     return refuse(NOT_CONNECTED);
                 }
                 // Other actions of the officer may have run since the request.
-                let mut counted = None;
-                if let Some(limit) = request.limit {
-                    if let Some((text, alert)) =
-                        self.over_limit(request.officer, limit, &request.command, now)
-                    {
-                        let shown = format!("<@{}> reached their daily limit.", request.officer);
-                        let mut actions = vec![update(&shown, RED), audit(&request, &text, RED)];
-                        actions.extend([alert].into_iter().chain(saved));
-                        return actions;
-                    }
-                    counted = Some(self.count_use(request.officer, limit, now));
+                if let Some((text, alert)) =
+                    self.over_limit(request.officer, request.limit, &request.command, now)
+                {
+                    let shown = format!("<@{}> reached their daily limit.", request.officer);
+                    let mut actions = vec![update(&shown, RED), audit(&request, &text, RED)];
+                    actions.extend([alert].into_iter().chain(saved));
+                    return actions;
                 }
+                let counted = self.count_use(request.officer, request.limit, now);
                 request.approval = Approval::By(user);
                 request.reply_token = interaction.token.clone();
                 let mut actions = vec![update(&running, YELLOW)];

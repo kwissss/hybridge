@@ -121,9 +121,7 @@ impl Core {
         }
         let command = commands::written(&BAN, arguments);
         let limit = (level < Level::Admin).then_some(DailyLimit::Ban);
-        if let Some(limit) = limit
-            && let Some((text, alert)) = self.over_limit(officer, limit, &command, now)
-        {
+        if let Some((text, alert)) = self.over_limit(officer, limit, &command, now) {
             let response = Response::Embed {
                 embed: failure_embed(BAN.title, &text),
                 ephemeral: true,
@@ -214,9 +212,8 @@ impl Core {
             return edit(&format!("{player} is already banned."));
         }
         // Other bans of the officer may have run during the lookup.
-        if let Some(limit) = request.limit
-            && let Some((text, alert)) =
-                self.over_limit(request.officer, limit, &request.command, now)
+        if let Some((text, alert)) =
+            self.over_limit(request.officer, request.limit, &request.command, now)
         {
             let mut actions = edit(&text);
             actions.push(alert);
@@ -261,9 +258,7 @@ impl Core {
             self.confirm_later(kick, &question, request.interaction, now)
         };
         let audit = ban_audit(&ban, request.approval);
-        let counted = request
-            .limit
-            .map(|limit| self.count_use(ban.officer, limit, now));
+        let counted = self.count_use(ban.officer, request.limit, now);
         self.bans.list.push(ban);
         actions.extend([Action::SaveBans(self.bans.list.clone()), audit]);
         actions.extend(counted);

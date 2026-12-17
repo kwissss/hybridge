@@ -69,13 +69,15 @@ impl Core {
     }
 
     // The officer's answer and the admins' alert when one more action goes over the limit.
+    // None is the limit of an admin or of an action without one.
     pub(super) fn over_limit(
         &self,
         officer: NonZeroU64,
-        limit: DailyLimit,
+        limit: Option<DailyLimit>,
         command: &str,
         now: Instant,
     ) -> Option<(String, Action)> {
+        let limit = limit?;
         let most = self.limit_of(limit)?;
         let wall = self.wall_time(now);
         let mut counted: Vec<SystemTime> = self
@@ -111,9 +113,10 @@ impl Core {
     pub(super) fn count_use(
         &mut self,
         officer: NonZeroU64,
-        limit: DailyLimit,
+        limit: Option<DailyLimit>,
         now: Instant,
-    ) -> Action {
+    ) -> Option<Action> {
+        let limit = limit?;
         let wall = self.wall_time(now);
         let list = &mut self.limit_uses.list;
         list.retain(|used| wall < used.at + WINDOW);
@@ -122,6 +125,6 @@ impl Core {
             limit,
             at: wall,
         });
-        Action::SaveLimitUses(list.clone())
+        Some(Action::SaveLimitUses(list.clone()))
     }
 }
