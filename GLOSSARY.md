@@ -86,7 +86,7 @@ _Avoid_: Tab, screen
 
 **MOTD**:
 The guild's message of the day: up to 9 lines that Hypixel shows to guild members when they log in. Officers edit it on the MOTD page.
-_Avoid_: Welcome message, guild description
+_Avoid_: Welcome message (the line for a player who joins), guild description
 
 **Scheduled MOTD**:
 A MOTD that the bridge writes at a start time that an officer sets on the MOTD page. At the optional end time, the bridge writes the MOTD from before again, unless someone changed the MOTD in the game in between. There is one schedule at a time.
@@ -95,6 +95,10 @@ _Avoid_: Timed MOTD, MOTD event
 **Last seen**:
 The last time that a guild member was in the game, as the bridge saw it: in guild chat or officer chat, in a login or logout, or with an online dot in the member list. Officers see it on the Members page. The bridge keeps it by the member's UUID, so a new name keeps it.
 _Avoid_: Last online, last active, activity
+
+**Guild experience**:
+The experience that a guild member earns for the guild by playing on Hypixel. The Hypixel API keeps each member's guild experience for the last 7 days, and officers see it on the Members page.
+_Avoid_: GEXP, GXP
 
 **Change history**:
 The record of each setting change made on Discord: who changed which setting, from what, to what, and when.
@@ -126,6 +130,10 @@ _Avoid_: Blocked word, bad word
 A post in a bridge channel about the bridge itself, such as that it is online, offline, or reconnecting.
 _Avoid_: Announcement, status message
 
+**Card**:
+A post for players in Discord's layout components: a box with the player's head, sections, and buttons. The sign-up message, the DM about an offer, and the post about a player who joined the guild are cards.
+_Avoid_: Embed (the older layout), panel (the `/config` screen)
+
 **Alert**:
 A message in the log channel that tells staff about the state of the bridge, such as a connect, a kick, or a login prompt.
 _Avoid_: Log message, guild notification
@@ -143,6 +151,10 @@ _Avoid_: Staff command
 **Admin command**:
 A command that only admins can run, such as /reconnect, /logout, /join, and /leave. /join and /leave are also moderation commands.
 _Avoid_: Operator command
+
+**Suggestion**:
+A guild member's name that Discord offers under a player option of a slash command while the member types, such as in /kick or /ban. The names come from the last seen times that the bridge keeps. The option still takes any name.
+_Avoid_: Completion, hint
 
 **Audit entry**:
 A record in Discord of one moderation command: who ran it, what it did, and how Hypixel replied.
@@ -164,12 +176,16 @@ _Avoid_: Quota, rate limit, cooldown
 The bridge accepts a join request without an officer. The player must not be banned and must have a link, and an admin can ask for a minimum SkyBlock level. Admins turn it on on the Joining page.
 _Avoid_: Auto-join, auto-approve
 
+**Welcome message**:
+The line in guild chat that greets a player who joined the guild. Admins turn it on and write its template on the Joining page, with `{player}` for the player's name. A banned player gets none.
+_Avoid_: Greeting, join message
+
 **Waitlist**:
 The queue of linked players who wait for a free slot in a full guild. Players join and leave it with the buttons of the sign-up message, which an admin posts on the Joining page.
 _Avoid_: Queue list, application list
 
 **Sign-up message**:
-The message with the Join and Leave buttons of the waitlist and the number of players who wait. The bridge keeps it up to date.
+The card with the Join and Leave buttons of the waitlist, and a bar with the number of players who wait. The bridge keeps it up to date.
 _Avoid_: Waitlist panel, queue message
 
 **Offer**:

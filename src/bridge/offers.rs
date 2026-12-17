@@ -6,7 +6,7 @@ use super::commands::result_embed;
 use super::embeds::{GREEN, RED, YELLOW, alert, escaped, unix};
 use super::lookups::UuidUse;
 use super::panel_pages::Area;
-use super::{Action, Button, ButtonPress, Core, MessageRef, Response};
+use super::{Action, Button, ButtonPress, Card, Core, MessageRef, Response};
 
 // An offer holds the slot this long, because the player can be offline at the invite.
 const OFFER_TIME: Duration = Duration::from_secs(24 * 3600);
@@ -65,6 +65,12 @@ fn offer_buttons() -> Vec<Button> {
             danger: true,
         },
     ]
+}
+
+// The offer DM once the player pressed a button or the offer ended.
+fn offer_card(player: &str, text: &str, color: u32, buttons: Vec<Button>) -> Card {
+    let section = format!("## 🎟️ Waitlist offer\n{text}");
+    Card::new(color, Some(player), vec![section], buttons)
 }
 
 impl Core {
@@ -187,18 +193,22 @@ impl Core {
         };
         let ends = self.offer_end(&held);
         let guild = self.bridge_account.guild().unwrap_or("the guild");
-        let text = format!(
-            "A slot in **{guild}** is free for you until {ends}.\n\nHybridge invited **{}** to the guild. Accept the invite in the game within 5 minutes after you come online, or run `/guild join {guild}`.\n\nPress **Later** to go back to the end of the waitlist, or **No thanks** to leave it.",
-            held.player
-        );
+        let sections = vec![
+            format!("## 🎟️ A slot is yours\nA slot in **{guild}** is free for you until {ends}."),
+            format!(
+                "Hybridge invited **{}** to the guild. Accept the invite in the game within 5 minutes after you come online, or run `/guild join {guild}`.",
+                held.player
+            ),
+            "Press **Later** to go back to the end of the waitlist, or **No thanks** to leave it."
+                .into(),
+        ];
         let audit = format!("Offered <@{member}> ({}) a slot until {ends}.", held.player);
         let player = held.player.clone();
         self.waitlist.offers.push(held);
         let mut actions = vec![
             Action::DirectMessage {
                 member,
-                embed: result_embed("Waitlist", &text, GREEN),
-                buttons: offer_buttons(),
+                card: Card::new(GREEN, Some(&player), sections, offer_buttons()),
             },
             Action::audit(result_embed("Waitlist", &audit, GREEN)),
         ];
@@ -263,9 +273,12 @@ impl Core {
         };
         let player = self.waitlist.offers[index].player.clone();
         let update = |text: &str| {
-            respond(Response::Update {
-                embed: result_embed("Waitlist", text, GREEN),
-            })
+            respond(Response::UpdateCard(offer_card(
+                &player,
+                text,
+                GREEN,
+                Vec::new(),
+            )))
         };
         let mut actions = match action {
             "invite" => {
@@ -325,15 +338,16 @@ impl Core {
             .iter()
             .position(|offer| now >= offer.until)
         {
-            if let Some(message) = self.waitlist.offers[index].dm {
+            let offer = &self.waitlist.offers[index];
+            if let Some(message) = offer.dm {
                 actions.push(Action::EditMessage {
                     message,
-                    embed: result_embed(
-                        "Waitlist",
+                    card: offer_card(
+                        &offer.player,
                         "The offer ended, because 24 hours passed. Press Join on the sign-up message to wait for a slot again.",
                         RED,
+                        offer_buttons(),
                     ),
-                    buttons: offer_buttons(),
                     enabled: false,
                 });
             }

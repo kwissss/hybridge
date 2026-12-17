@@ -5,6 +5,7 @@ mod awaiting;
 mod bans;
 mod bans_page;
 mod bridge_account;
+mod cards;
 mod chat_line;
 mod closed;
 mod commands;
@@ -12,6 +13,7 @@ mod connection;
 mod durations;
 mod embeds;
 mod events;
+mod guild_api;
 mod in_game;
 mod joining;
 mod last_seen;
@@ -32,6 +34,7 @@ mod panel_view;
 mod roles;
 mod send_queue;
 mod setting;
+mod suggestions;
 mod to_discord;
 mod to_game;
 mod waitlist;
@@ -50,6 +53,7 @@ use awaiting::{Awaiting, Waiter};
 pub use bans::Ban;
 use bans::Bans;
 use bridge_account::BridgeAccount;
+pub use cards::Card;
 pub use chat_line::Chat;
 use chat_line::{ChatLine, Rejection};
 pub use closed::stop_reason;
@@ -63,11 +67,11 @@ use embeds::{
     BATCH_WINDOW, Batch, GREEN, RED, YELLOW, alert, chat_embed, login_prompt, notice,
     notification_embed,
 };
-pub use embeds::{Embed, unix};
+pub use embeds::{Embed, head, unix};
 pub use events::{
-    AccountState, Action, Attachment, Button, ButtonPress, ChatText, DiscordMessage, DiscordUser,
-    Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames, ModalSubmit,
-    PanelResponse, PostedEmbed, Relayed, Reply, Response, Side, SlashCommand,
+    AccountState, Action, Attachment, Autocomplete, Button, ButtonPress, ChatText, DiscordMessage,
+    DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames,
+    ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response, Side, SlashCommand,
 };
 use joining::Joining;
 use last_seen::LastSeen;
@@ -75,7 +79,7 @@ pub use last_seen::Seen;
 use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
 use lookups::Lookups;
-pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit};
+pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit, player_of};
 use members_page::Members;
 use motd::Motd;
 pub use motd_schedule::MotdSchedule;
@@ -193,6 +197,10 @@ pub struct Settings {
     pub waitlist_channel: Option<NonZeroU64>,
     // As the store held it at start.
     pub waitlist: WaitlistState,
+    // Sends the welcome message in guild chat when a player joins the guild.
+    pub welcome: bool,
+    // The welcome message, with {player} for the player's name.
+    pub welcome_template: String,
     // As the store held it at start.
     pub motd_schedule: Option<MotdSchedule>,
     // Each officer's kicks, mutes, and bans in 24 hours, or None for no limit.
@@ -371,6 +379,7 @@ impl Core {
                 self.chat_line(line, &colors, None, now)
             }
             Event::SlashCommand(command) => self.slash_command(command, now),
+            Event::Autocomplete(request) => self.suggest(request),
             Event::Connected(side) => self.set_connection(side, true, now),
             Event::Disconnected(side) => self.set_connection(side, false, now),
             Event::BridgeAccount(name) => {
@@ -468,18 +477,23 @@ impl Core {
         }
     }
 
-    // Lines that wait for their post go out first, so the new post keeps its place.
     fn post_now(&mut self, channel: NonZeroU64, embed: Embed) -> Vec<Action> {
+        let post = Action::PostEmbeds {
+            channel,
+            embeds: vec![embed],
+            relayed: Vec::new(),
+        };
+        self.post_after_batches(channel, post)
+    }
+
+    // Lines that wait for their post go out first, so the new post keeps its place.
+    fn post_after_batches(&mut self, channel: NonZeroU64, post: Action) -> Vec<Action> {
         let mut actions: Vec<Action> = self
             .batches
             .extract_if(.., |batch| batch.channel == channel)
             .map(Batch::post)
             .collect();
-        actions.push(Action::PostEmbeds {
-            channel,
-            embeds: vec![embed],
-            relayed: Vec::new(),
-        });
+        actions.push(post);
         actions
     }
 }

@@ -371,6 +371,31 @@ impl Core {
                         s.waitlist_channel,
                     ),
                 );
+                let on = s.welcome;
+                field(
+                    &mut blocks,
+                    Key::Welcome,
+                    "Welcome message",
+                    "greets each player who joins the guild, in guild chat",
+                    Some(Block::Buttons(vec![button(
+                        panel,
+                        Control::Toggle(Key::Welcome),
+                        if on { "Welcome: on" } else { "Welcome: off" },
+                        if on { Style::Success } else { Style::Secondary },
+                    )])),
+                );
+                field(
+                    &mut blocks,
+                    Key::WelcomeTemplate,
+                    "Welcome template",
+                    &s.get(Key::WelcomeTemplate).describe(Key::WelcomeTemplate),
+                    Some(Block::Buttons(vec![button(
+                        panel,
+                        Control::Form(Key::WelcomeTemplate),
+                        "Change message",
+                        Style::Secondary,
+                    )])),
+                );
                 blocks.extend(self.queue_blocks(panel));
             }
             Area::Overview => {}

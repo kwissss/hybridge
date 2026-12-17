@@ -3,8 +3,8 @@ use std::num::NonZeroU64;
 use std::time::Duration;
 
 use super::{
-    Ban, BotAccess, Change, Chat, Embed, Fetch, Fetched, LimitUse, Link, MessageRef, MotdSchedule,
-    Panel, PanelInput, Refusal, Seen, WaitlistState,
+    Ban, BotAccess, Card, Change, Chat, Embed, Fetch, Fetched, LimitUse, Link, MessageRef,
+    MotdSchedule, Panel, PanelInput, Refusal, Seen, WaitlistState,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -28,6 +28,7 @@ pub enum Event {
     LoginPrompt(String),
     DiscordMessage(Box<DiscordMessage>),
     SlashCommand(SlashCommand),
+    Autocomplete(Autocomplete),
     ButtonPress(ButtonPress),
     ModalSubmit(ModalSubmit),
     PanelInput(PanelInput),
@@ -81,6 +82,15 @@ pub struct SlashCommand {
     pub roles: Vec<NonZeroU64>,
 }
 
+// A member types into an option of a slash command, and Discord asks for suggestions.
+#[derive(Debug, PartialEq)]
+pub struct Autocomplete {
+    pub interaction: Interaction,
+    pub command: String,
+    pub option: String,
+    pub typed: String,
+}
+
 #[derive(Debug, PartialEq)]
 pub struct ButtonPress {
     pub interaction: Interaction,
@@ -117,6 +127,8 @@ pub enum Response {
     Update {
         embed: Embed,
     },
+    // Replaces the card of a pressed button.
+    UpdateCard(Card),
     // A form with one text field, shown to the member who pressed a button.
     Modal {
         id: String,
@@ -124,6 +136,8 @@ pub enum Response {
         label: String,
         description: String,
     },
+    // The names that Discord offers under an option while the member types.
+    Suggestions(Vec<String>),
 }
 
 #[derive(Debug, PartialEq)]
@@ -225,6 +239,10 @@ pub enum Action {
         embeds: Vec<Embed>,
         relayed: Vec<Relayed>,
     },
+    PostCard {
+        channel: NonZeroU64,
+        card: Card,
+    },
     SetReadiness(bool),
     SendInGame(String),
     // An embed that answers one Discord message, as a Discord reply to it.
@@ -299,21 +317,18 @@ pub enum Action {
     // The waitlist's sign-up message. Event::SignUpPosted gives its ID back.
     PostSignUp {
         channel: NonZeroU64,
-        embed: Embed,
-        buttons: Vec<Button>,
+        card: Card,
     },
-    // A DM with buttons. Event::DirectMessageSent gives its ID back.
+    // A DM with a card. Event::DirectMessageSent gives its ID back.
     DirectMessage {
         member: NonZeroU64,
-        embed: Embed,
-        buttons: Vec<Button>,
+        card: Card,
     },
-    // Replaces a message that the bot posted. Buttons that are not enabled show, but nobody can
+    // Replaces a card that the bot posted. Buttons that are not enabled show, but nobody can
     // press them.
     EditMessage {
         message: MessageRef,
-        embed: Embed,
-        buttons: Vec<Button>,
+        card: Card,
         enabled: bool,
     },
     SetAccountState(AccountState),

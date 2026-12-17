@@ -2,6 +2,7 @@ mod api;
 mod bridge;
 mod config;
 mod discord;
+mod heads;
 mod minecraft;
 mod store;
 mod telemetry;
@@ -27,6 +28,7 @@ use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
 use crate::discord::post::Poster;
 use crate::discord::role_sync::RoleJob;
+use crate::heads::Heads;
 use crate::minecraft::ToMinecraft;
 use crate::store::{Store, StoreJob};
 use crate::telemetry::{Instruments, Telemetry};
@@ -84,16 +86,17 @@ async fn main() -> ExitCode {
     let (to_minecraft, to_minecraft_rx) = mpsc::unbounded_channel();
     let (logout, logout_rx) = mpsc::unbounded_channel();
     let token = config.discord.token.value.expose().to_string();
-    let poster = Poster::new(token.clone());
-    let (role_jobs, role_worker) = discord::role_sync::spawn(token.clone());
-    let panel_poster = PanelPoster::new(token.clone());
-    let member_finder = Arc::new(MemberFinder::new(token.clone()));
     let api_key = config
         .hypixel
         .api_key
         .value
         .as_ref()
         .map(|key| key.expose().to_string());
+    let api = Api::new(api_key.clone());
+    let poster = Poster::new(token.clone(), Heads::new(api.clone()));
+    let (role_jobs, role_worker) = discord::role_sync::spawn(token.clone());
+    let panel_poster = PanelPoster::new(token.clone());
+    let member_finder = Arc::new(MemberFinder::new(token.clone()));
     let mut settings = Settings {
         lookups: api_key.is_some(),
         links: store.links(),
@@ -129,7 +132,7 @@ async fn main() -> ExitCode {
     let effects = Effects {
         to_minecraft,
         poster,
-        api: Api::new(api_key),
+        api,
         fetched,
         readiness: readiness.clone(),
         panel_poster,
@@ -222,6 +225,9 @@ impl Effects {
                     }
                 }
             }
+            Action::PostCard { channel, card } => {
+                self.poster.post_card(channel, &card).await;
+            }
             Action::Reply {
                 channel,
                 message,
@@ -274,34 +280,21 @@ impl Effects {
             } => {
                 self.poster.post(channel, &[embed], &buttons, None).await;
             }
-            Action::PostSignUp {
-                channel,
-                embed,
-                buttons,
-            } => {
-                let message = self.poster.post_with_id(channel, &embed, &buttons).await;
+            Action::PostSignUp { channel, card } => {
+                let message = self.poster.post_card(channel, &card).await;
                 let _ = self.fetched.send(Event::SignUpPosted { channel, message });
             }
-            Action::DirectMessage {
-                member,
-                embed,
-                buttons,
-            } => {
-                let message = self.poster.direct_message(member, &embed, &buttons).await;
+            Action::DirectMessage { member, card } => {
+                let message = self.poster.direct_message(member, &card).await;
                 let _ = self
                     .fetched
                     .send(Event::DirectMessageSent { member, message });
             }
             Action::EditMessage {
                 message,
-                embed,
-                buttons,
+                card,
                 enabled,
-            } => {
-                self.poster
-                    .edit_message(message, &embed, &buttons, enabled)
-                    .await
-            }
+            } => self.poster.edit_card(message, &card, enabled).await,
             Action::FollowUp { token, embed } => self.poster.follow_up(&token, embed).await,
             Action::SaveLinks(links) => {
                 let _ = self.store_jobs.send(StoreJob::Links(links));
