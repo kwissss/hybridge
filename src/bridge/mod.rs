@@ -194,6 +194,10 @@ pub struct Settings {
     pub waitlist_channel: Option<NonZeroU64>,
     // As the store held it at start.
     pub waitlist: WaitlistState,
+    // Sends the welcome message in guild chat when a player joins the guild.
+    pub welcome: bool,
+    // The welcome message, with {player} for the player's name.
+    pub welcome_template: String,
     // As the store held it at start.
     pub motd_schedule: Option<MotdSchedule>,
 }
