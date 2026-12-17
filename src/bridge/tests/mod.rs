@@ -1,4 +1,5 @@
 mod accounts;
+mod anniversaries;
 mod approvals;
 mod auto_accept;
 mod auto_link_notices;
@@ -19,6 +20,7 @@ mod kicks;
 mod last_seen;
 mod links;
 mod lookups;
+mod member_card;
 mod members_page;
 mod membership;
 mod moderation;
@@ -32,7 +34,9 @@ mod panel;
 mod panel_access;
 mod queries;
 mod relay_counts;
+mod returning_players;
 mod roles;
+mod skyblock_lookups;
 mod suggestions;
 mod to_discord;
 mod to_game;
@@ -89,6 +93,8 @@ fn settings() -> Settings {
         mute_limit: Some(20),
         ban_limit: Some(5),
         limit_uses: Vec::new(),
+        join_dates: Vec::new(),
+        departures: Vec::new(),
         kick_approval: false,
         ban_approval: false,
         demote_approval: false,

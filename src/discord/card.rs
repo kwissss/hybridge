@@ -34,7 +34,12 @@ pub fn components(card: &Card, head: &Head, enabled: bool) -> Vec<Component> {
     }
     if !card.buttons.is_empty() {
         inner.push(divider());
-        inner.push(row_of(&card.buttons, enabled));
+        // Discord allows 5 buttons in a row.
+        inner.extend(
+            card.buttons
+                .chunks(5)
+                .map(|buttons| row_of(buttons, enabled)),
+        );
     }
     vec![Component::Container(Container {
         accent_color: Some(Some(card.color)),

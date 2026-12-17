@@ -136,6 +136,10 @@ impl Core {
             let id = id.to_string();
             return self.approval_pressed(press, false, &id, now);
         }
+        if let Some(action) = press.button.strip_prefix("member:") {
+            let action = action.to_string();
+            return self.member_button_pressed(press, &action, now);
+        }
         let ButtonPress {
             interaction,
             button,
@@ -202,11 +206,17 @@ impl Core {
         submit: ModalSubmit,
         now: Instant,
     ) -> Vec<Action> {
+        if let Some(action) = submit.modal.strip_prefix("member:") {
+            let action = action.to_string();
+            return self.member_form_submitted(submit, &action, now);
+        }
         let ModalSubmit {
             interaction,
             modal,
-            value,
+            values,
+            ..
         } = submit;
+        let value = values.first().map_or("", String::as_str);
         let Some(id) = modal
             .strip_prefix("check:")
             .and_then(|id| id.parse::<NonZeroU64>().ok())

@@ -45,6 +45,8 @@ impl Default for Settings {
             kick_approval: false,
             ban_approval: false,
             demote_approval: false,
+            join_dates: Vec::new(),
+            departures: Vec::new(),
             limit_uses: Vec::new(),
         };
         for key in KEYS {

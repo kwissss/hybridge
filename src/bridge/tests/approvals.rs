@@ -292,7 +292,10 @@ fn name_check(check: u64, id: u64, token: &str, value: &str) -> Event {
             token: token.into(),
         },
         modal: format!("check:{check}"),
-        value: value.into(),
+        values: vec![value.into()],
+        user: OFFICER,
+        author: user("Alice"),
+        roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
     })
 }
 

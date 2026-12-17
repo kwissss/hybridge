@@ -39,6 +39,8 @@ Commands work as slash commands, and with the prefix in the game and the bridge 
 
 Officer commands run through the bridge account, so Hypixel's rank limits apply. Each one posts an audit entry in the log channel. `/kick`, `/leave`, and `/logout` ask you to type the name first.
 
+Each join request comes to the officers as one card with an Accept button. The card shows the player's link, ban state, place on the waitlist, and SkyBlock level, which needs the Hypixel API key. When the player joins, or when the request expires after 5 minutes, the card says so and loses the button.
+
 A ban keeps a player out of the guild. A banned player's join request comes without an Accept button, and Hybridge kicks a banned player who joins anyway. A ban of a guild member asks whether to kick them now.
 
 Daily limits protect the guild from a rogue or stolen officer account. By default, each officer can kick 10, mute 20, and ban 5 times in 24 hours. After that, Hybridge refuses the command and posts an alert in the log channel. Admins have no limit, and they change or turn off each limit with `/config` on the Access page.
@@ -47,7 +49,7 @@ Second-officer approval is off by default. On the Access page, an admin can turn
 
 Auto-accept is off by default. An admin turns it on with `/config` on the Joining page. It then accepts a join request from a player who is not banned and has a linked Discord account. An admin can also set a minimum SkyBlock level, which needs the Hypixel API key. A request that fails a check goes to the officers with the reason. Each auto-accept posts an audit entry.
 
-The waitlist lets linked players queue for a full guild. An admin picks a channel on the Joining page, and Hybridge posts a sign-up message with Join and Leave buttons there. The message shows how many players wait. Officers see the queue on the Joining page and can remove a player from it. While players wait, a join request from outside the queue goes to the officers with a note, and auto-accept takes no one.
+The waitlist lets linked players queue for a full guild. An admin picks a channel on the Joining page, and Hybridge posts a sign-up message with Join and Leave buttons there. The message shows how many players wait. Officers see the queue on the Joining page and can remove a player from it. While players wait, a join request from outside the queue goes to the officers, and auto-accept takes no one.
 
 Hybridge reads `g info` to find a free slot: after a leave or a kick, a sign-up, the end of an offer, each login, when the waitlist opens, and every hour while players wait. The first player in the queue then gets an offer: `g invite` and a DM with the buttons Send the invite again, Later, and No thanks. The offer holds the slot for 24 hours, because an offline invite lasts only 5 minutes after the player comes online. Hybridge accepts a join request from the offer holder at once, also with auto-accept off. Later moves the player to the end of the queue. If the invite or the DM fails, the log channel gets an alert.
 

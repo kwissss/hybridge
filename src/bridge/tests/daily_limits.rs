@@ -74,7 +74,10 @@ fn submit_for(id: u64, value: &str) -> Event {
     Event::ModalSubmit(ModalSubmit {
         interaction: modal_interaction(),
         modal: format!("check:{id}"),
-        value: value.into(),
+        values: vec![value.into()],
+        user: OFFICER,
+        author: user("Alice"),
+        roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
     })
 }
 
