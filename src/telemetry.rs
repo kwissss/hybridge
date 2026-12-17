@@ -424,6 +424,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::EditPost { .. } => "edit_post",
         Action::SetAccountState(_) => "set_account_state",
         Action::RelayedToGame(_) => "relayed_to_game",
+        Action::LogUnhandled { .. } => "log_unhandled",
         Action::Respond { .. } => "respond",
         Action::EditResponse { .. } => "edit_response",
         Action::EditButtons { .. } => "edit_buttons",

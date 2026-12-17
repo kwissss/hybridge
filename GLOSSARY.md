@@ -154,6 +154,10 @@ _Avoid_: Embed (the older layout), panel (the `/config` screen)
 A message in the log channel that tells staff about the state of the bridge, such as a connect, a kick, or a login prompt.
 _Avoid_: Log message, guild notification
 
+**Unhandled line**:
+A chat line from the game that the bridge does not understand and that no waiting guild command takes, such as a lobby line or a message that Hypixel changed. Blank lines and dashed frame lines do not count. The bridge logs each one once a day with the number of times it came, so operators can send them in as feedback.
+_Avoid_: Unknown message, unparsed line
+
 ## Commands
 
 **Command**:

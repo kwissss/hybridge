@@ -120,7 +120,13 @@ fn a_one_line_answer_or_no_answer_ends_a_query() {
     }
     let (mut core, now) = ready_core();
     core.handle(slash("quest", 7, "t1"), now);
-    assert_eq!(core.handle(line("[WATCHDOG ANNOUNCEMENT]"), now), []);
+    assert_eq!(
+        core.handle(line("[WATCHDOG ANNOUNCEMENT]"), now),
+        [Action::LogUnhandled {
+            line: "[WATCHDOG ANNOUNCEMENT]".into(),
+            count: 1
+        }]
+    );
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(10)),
         [Action::EditResponse {

@@ -180,6 +180,17 @@ Each variable also has a `_FILE` form that reads the value from a file. If a var
 - The database `hybridge.db` holds the Microsoft refresh token, so protect its backups like the bridge account.
 - After a lost connection, Hybridge reconnects with a growing wait, up to 5 minutes. Some disconnects stop the reconnects until you restart Hybridge. These are a ban or a block, a login of the bridge account from somewhere else, and a Minecraft version that Hypixel refuses.
 
+### Unhandled lines
+
+Hybridge logs each chat line from the game that it does not understand, such as a lobby line, a message that Hypixel changed, or a message that no feature reads yet. These lines show what Hybridge should learn next, so please send them in.
+
+- Each entry is at info level with the target `hybridge::unhandled`. The field `line` holds the full text of the line. Nothing is hidden, so a line can contain player names and chat.
+- Each distinct line is logged once a day. The first entry comes when the line first comes. After 24 hours, if the line came again, a new entry has the number of times in `count`. A line that does not come again for 24 hours is forgotten.
+- The entries go to the OpenTelemetry collector with the other logs.
+- To find them, filter the logs on the target, for example with `jq 'select(.target == "hybridge::unhandled") | .fields'`. To turn them off, set `RUST_LOG=info,opentelemetry_sdk=warn,hybridge::unhandled=off`.
+
+To send them in, [open an issue](https://github.com/kwissss/hybridge/issues/new) with the lines. Remove the player names and chat that you do not want to share.
+
 ### OpenTelemetry
 
 Hybridge can also send traces, metrics, and logs to an OpenTelemetry collector over OTLP. The export is off until you set `OTEL_EXPORTER_OTLP_ENDPOINT`, for example to `http://otel-collector:4318`. Hybridge sends OTLP only over HTTP with protobuf, so use the HTTP port of the collector, which is usually 4318. The logs on stdout and `/metrics` stay on.
