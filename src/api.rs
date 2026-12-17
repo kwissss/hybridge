@@ -47,6 +47,7 @@ impl Api {
                 "/v2/skyblock/profiles",
                 format!("/v2/skyblock/profiles?uuid={uuid}"),
             ),
+            Fetch::Guild(uuid) => (HYPIXEL, "/v2/guild", format!("/v2/guild?player={uuid}")),
         };
         let mut request = self.client.get(format!("https://{host}{path}"));
         if host == HYPIXEL {

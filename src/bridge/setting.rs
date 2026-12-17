@@ -317,6 +317,7 @@ impl Default for Settings {
             waitlist: WaitlistState::default(),
             welcome: false,
             welcome_template: DEFAULT_WELCOME.into(),
+            motd_schedule: None,
         };
         for key in KEYS {
             settings.set(key, key.default_value());

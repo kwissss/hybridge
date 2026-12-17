@@ -6,6 +6,7 @@ mod bans;
 mod commands;
 mod connection;
 mod delivery;
+mod durations;
 mod guild_notifications;
 mod guild_settings;
 mod hypixel_filters;
@@ -19,6 +20,7 @@ mod members_page;
 mod membership;
 mod moderation;
 mod motd;
+mod motd_schedule;
 mod mute_sync;
 mod name_changes;
 mod offers;
@@ -76,6 +78,7 @@ fn settings() -> Settings {
         waitlist: WaitlistState::default(),
         welcome: false,
         welcome_template: "Welcome to the guild, {player}!".into(),
+        motd_schedule: None,
     }
 }
 

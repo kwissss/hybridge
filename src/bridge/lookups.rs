@@ -7,6 +7,7 @@ use serde_json::Value;
 use super::bans::BanRequest;
 use super::commands;
 use super::commands::level::SkyBlockLevel;
+use super::guild_api::{ApiGuild, members_of};
 use super::{Interaction, Requester};
 
 // Mojang lets another player take a changed name only after 37 days, so a cached
@@ -15,6 +16,9 @@ const UUID_TTL: Duration = Duration::from_secs(14 * 24 * 3600);
 // Hypixel's API policy asks for caching of hours, and a switch to another profile
 // shows after this long.
 const PROFILES_TTL: Duration = Duration::from_secs(3600);
+// Hypixel's API policy allows guild activity tracking with no more than one request
+// for the same player an hour.
+const GUILD_TTL: Duration = Duration::from_secs(3600);
 // A throttle without a reset time pauses Hypixel fetches for this long.
 const THROTTLE_PAUSE: Duration = Duration::from_secs(60);
 
@@ -28,6 +32,8 @@ pub enum Fetch {
     Player(String),
     // A small request that only shows whether Hypixel accepts the API key.
     KeyCheck,
+    // The bridge account's UUID without dashes, for its guild.
+    Guild(String),
 }
 
 impl Fetch {
@@ -35,7 +41,7 @@ impl Fetch {
     fn hypixel(&self) -> bool {
         matches!(
             self,
-            Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck
+            Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck | Fetch::Guild(_)
         )
     }
 }
@@ -75,6 +81,8 @@ pub enum Purpose {
     Uuid(UuidUse),
     // The SkyBlock level of a join request, which auto-accept checks.
     AutoAccept,
+    // The guild of the bridge account.
+    Guild,
 }
 
 impl Waiter {
@@ -90,6 +98,7 @@ impl Waiter {
                 player,
                 uuid: Err(text),
             },
+            Purpose::Guild => Outcome::Guild(Err(text)),
             purpose => Outcome::Answer(
                 Waiter {
                     requester,
@@ -141,6 +150,7 @@ pub enum Outcome {
     // The Discord name on the player's Hypixel profile, for an auto-link.
     Named(Waiter, Option<String>),
     Alert(String),
+    Guild(Result<ApiGuild, String>),
     // The player's UUID without dashes. Once found, the name is as Mojang writes it.
     Uuid {
         purpose: UuidUse,
@@ -197,6 +207,15 @@ impl Lookups {
             requester: None,
             player,
             purpose: Purpose::AutoAccept,
+        };
+        self.need_uuid(waiter, now)
+    }
+
+    pub fn guild(&mut self, bridge_account: String, now: Instant) -> Vec<Outcome> {
+        let waiter = Waiter {
+            requester: None,
+            player: bridge_account,
+            purpose: Purpose::Guild,
         };
         self.need_uuid(waiter, now)
     }
@@ -302,6 +321,7 @@ impl Lookups {
                         PROFILES_TTL,
                         !matches!(profiles_of(&response.body, uuid), Profiles::NotAList),
                     ),
+                    Fetch::Guild(_) => (GUILD_TTL, members_of(&response.body).is_some()),
                     // A member may have just set their Discord name in the game.
                     Fetch::Player(_) | Fetch::KeyCheck => (Duration::ZERO, false),
                 };
@@ -381,10 +401,10 @@ impl Lookups {
                         uuid: Ok(uuid),
                     }],
                     purpose => {
-                        let next = if matches!(purpose, Purpose::Link(_)) {
-                            Fetch::Player(uuid)
-                        } else {
-                            Fetch::Profiles(uuid)
+                        let next = match purpose {
+                            Purpose::Link(_) => Fetch::Player(uuid),
+                            Purpose::Guild => Fetch::Guild(uuid),
+                            _ => Fetch::Profiles(uuid),
                         };
                         let waiter = Waiter {
                             player,
@@ -398,6 +418,14 @@ impl Lookups {
             },
             // Nobody waits for a key check, so it has no body to use.
             Fetch::KeyCheck => vec![],
+            Fetch::Guild(account) => vec![Outcome::Guild(
+                members_of(body)
+                    .map(|members| ApiGuild {
+                        account: account.clone(),
+                        members,
+                    })
+                    .ok_or_else(|| unavailable(fetch)),
+            )],
             Fetch::Player(_) => {
                 let json: Value = serde_json::from_str(body).unwrap_or_default();
                 if json["success"] != Value::Bool(true) {
@@ -465,7 +493,7 @@ fn fail(waiters: Vec<Waiter>, text: String) -> Vec<Outcome> {
 fn unavailable(fetch: &Fetch) -> String {
     let api = match fetch {
         Fetch::Uuid(_) => "Mojang",
-        Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck => "Hypixel",
+        Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck | Fetch::Guild(_) => "Hypixel",
     };
     format!("The {api} API is not available. Try again later.")
 }
