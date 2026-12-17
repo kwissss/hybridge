@@ -7,9 +7,9 @@ use serde_json::Value;
 use super::Kick;
 use super::bans::BanRequest;
 use super::commands;
-use super::commands::level::SkyBlockLevel;
 use super::guild_api::{ApiGuild, members_of};
 use super::join_cards::JoinCheck;
+use super::lookup_answers::Lookup;
 use super::{Interaction, Requester};
 
 // Mojang lets another player take a changed name only after 37 days, so a cached
@@ -75,8 +75,8 @@ pub struct Waiter {
 }
 
 pub enum Purpose {
-    // The SkyBlock level, for a command.
-    Level,
+    // An answer from the selected profile, for a command.
+    Lookup(Lookup),
     // A link check instead of a lookup.
     Link(LinkCheck),
     // Only the player's UUID.
@@ -151,9 +151,18 @@ pub enum LinkCheck {
     Auto,
 }
 
+// A player's data on their selected profile.
+pub struct MemberProfile {
+    // As Mojang writes the name.
+    pub player: String,
+    pub profile: String,
+    // The member's object in Hypixel's profile, which each lookup reads its fields from.
+    pub member: Value,
+}
+
 pub enum Outcome {
     Fetch(Fetch),
-    Answer(Waiter, Result<SkyBlockLevel, String>),
+    Answer(Waiter, Result<MemberProfile, String>),
     // The Hypixel profile names the member's Discord account.
     Linked(Waiter),
     // The Discord name on the player's Hypixel profile, for an auto-link.
@@ -192,7 +201,7 @@ pub struct Lookups {
 enum Profiles {
     NotAList,
     NoProfile,
-    Found { experience: u64, profile: String },
+    Found { member: Value, profile: String },
 }
 
 impl Lookups {
@@ -200,13 +209,13 @@ impl Lookups {
         &mut self,
         player: String,
         requester: Option<Requester>,
-        link: Option<LinkCheck>,
+        purpose: Purpose,
         now: Instant,
     ) -> Vec<Outcome> {
         let waiter = Waiter {
             requester,
             player,
-            purpose: link.map_or(Purpose::Level, Purpose::Link),
+            purpose,
         };
         self.need_uuid(waiter, now)
     }
@@ -497,13 +506,10 @@ impl Lookups {
                     Profiles::NoProfile => {
                         Err(format!("{} has no SkyBlock profile.", waiter.player))
                     }
-                    Profiles::Found {
-                        experience,
-                        profile,
-                    } => Ok(SkyBlockLevel {
+                    Profiles::Found { member, profile } => Ok(MemberProfile {
                         player: waiter.player.clone(),
-                        experience,
                         profile,
+                        member,
                     }),
                 };
                 vec![Outcome::Answer(waiter, answer)]
@@ -564,14 +570,11 @@ fn profiles_of(body: &str, uuid: &str) -> Profiles {
     let Some(profile) = profile else {
         return Profiles::NoProfile;
     };
-    let experience = profile["members"][uuid]["leveling"]["experience"]
-        .as_f64()
-        .unwrap_or(0.0);
     let name = profile["cute_name"]
         .as_str()
         .unwrap_or("an unnamed profile");
     Profiles::Found {
-        experience: experience as u64,
+        member: profile["members"][uuid].clone(),
         profile: name.to_string(),
     }
 }

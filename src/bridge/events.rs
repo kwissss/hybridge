@@ -110,8 +110,11 @@ pub struct ButtonPress {
 pub struct ModalSubmit {
     pub interaction: Interaction,
     pub modal: String,
-    // What the member typed into the modal's one text field.
-    pub value: String,
+    // What the member typed into the modal's text fields, in order.
+    pub values: Vec<String>,
+    pub user: NonZeroU64,
+    pub author: DiscordUser,
+    pub roles: Vec<NonZeroU64>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -135,6 +138,8 @@ pub enum Response {
     },
     // Replaces the card of a pressed button.
     UpdateCard(Card),
+    // A card that only the member who pressed or picked sees.
+    PrivateCard(Card),
     // A form with one text field, shown to the member who pressed a button.
     Modal {
         id: String,

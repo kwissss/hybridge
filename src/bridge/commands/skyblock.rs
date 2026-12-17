@@ -1,0 +1,340 @@
+use std::time::{Duration, Instant};
+
+use super::{Argument, Definition, Invocation, Kind, Level, PLAYER, Run};
+use crate::bridge::answer_style::thousands;
+use crate::bridge::embeds::{Embed, GREEN, head};
+use crate::bridge::lookup_answers::Lookup;
+use crate::bridge::lookups::MemberProfile;
+use crate::bridge::{Action, Core};
+
+pub const SKILLS: Definition = Definition {
+    name: "skills",
+    title: "Skills",
+    description: "Show a player's skill average, or one skill",
+    level: Level::Everyone,
+    cooldown: Duration::from_secs(10),
+    arguments: &[PLAYER, choice("skill", "One skill, such as farming")],
+    run: Run::Answer(skills),
+};
+
+pub const CATACOMBS: Definition = Definition {
+    name: "catacombs",
+    title: "Catacombs",
+    description: "Show a player's Catacombs level, or one class level",
+    level: Level::Everyone,
+    cooldown: Duration::from_secs(10),
+    arguments: &[PLAYER, choice("class", "One class, such as mage")],
+    run: Run::Answer(catacombs),
+};
+
+pub const SLAYER: Definition = Definition {
+    name: "slayer",
+    title: "Slayers",
+    description: "Show a player's slayer levels, or one slayer",
+    level: Level::Everyone,
+    cooldown: Duration::from_secs(10),
+    arguments: &[PLAYER, choice("slayer", "One slayer, such as zombie")],
+    run: Run::Answer(slayer),
+};
+
+pub(super) const COMMANDS: &[Definition] = &[SKILLS, CATACOMBS, SLAYER];
+
+const fn choice(name: &'static str, description: &'static str) -> Argument {
+    Argument {
+        name,
+        description,
+        max_length: 16,
+        required: false,
+        kind: Kind::Text,
+    }
+}
+
+pub struct Skill {
+    name: &'static str,
+    max_level: usize,
+}
+
+// The skills of the skill average, in the order of Hypixel's skills resource. The
+// cosmetic skills, Runecrafting and Social, do not count.
+const SKILL_LIST: [Skill; 10] = [
+    skill("Farming", 60),
+    skill("Mining", 60),
+    skill("Combat", 60),
+    skill("Foraging", 57),
+    skill("Fishing", 50),
+    skill("Enchanting", 60),
+    skill("Alchemy", 50),
+    skill("Carpentry", 50),
+    skill("Taming", 60),
+    skill("Hunting", 50),
+];
+
+const fn skill(name: &'static str, max_level: usize) -> Skill {
+    Skill { name, max_level }
+}
+
+// The total experience for each level, from Hypixel's /v2/resources/skyblock/skills.
+// Every skill above shares this table up to its highest level.
+const SKILL_XP: [u64; 60] = [
+    50, 175, 375, 675, 1175, 1925, 2925, 4425, 6425, 9925, 14925, 22425, 32425, 47425, 67425,
+    97425, 147425, 222425, 322425, 522425, 822425, 1222425, 1722425, 2322425, 3022425, 3822425,
+    4722425, 5722425, 6822425, 8022425, 9322425, 10722425, 12222425, 13822425, 15522425, 17322425,
+    19222425, 21222425, 23322425, 25522425, 27822425, 30222425, 32722425, 35322425, 38072425,
+    40972425, 44072425, 47472425, 51172425, 55172425, 59472425, 64072425, 68972425, 74172425,
+    79672425, 85472425, 91572425, 97972425, 104672425, 111672425,
+];
+
+// The total experience for each Catacombs and class level. Hypixel's API has no such
+// table, so it comes from the SkyBlock wiki. Levels past 50 are cosmetic, so the
+// experience after 50 shows as overflow.
+const DUNGEON_XP: [u64; 50] = [
+    50, 125, 235, 395, 625, 955, 1425, 2095, 3045, 4385, 6275, 8940, 12700, 17960, 25340, 35640,
+    50040, 70040, 97640, 135640, 188140, 259640, 356640, 488640, 668640, 911640, 1239640, 1684640,
+    2284640, 3084640, 4149640, 5559640, 7459640, 9959640, 13259640, 17559640, 23159640, 30359640,
+    39559640, 51559640, 66559640, 85559640, 109559640, 139559640, 177559640, 225559640, 285559640,
+    360559640, 453559640, 569809640,
+];
+
+const CLASSES: [&str; 5] = ["Healer", "Mage", "Berserk", "Archer", "Tank"];
+
+pub struct Slayer {
+    name: &'static str,
+    levels: &'static [u64],
+}
+
+// The slayer experience for each level, from the SkyBlock wiki. Pridge colors a slayer
+// answer by these names.
+const SLAYERS: [Slayer; 6] = [
+    Slayer {
+        name: "Zombie",
+        levels: &[5, 15, 200, 1000, 5000, 20000, 100000, 400000, 1000000],
+    },
+    Slayer {
+        name: "Spider",
+        levels: &[10, 25, 200, 1000, 5000, 20000, 100000, 400000, 1000000],
+    },
+    Slayer {
+        name: "Wolf",
+        levels: &[10, 30, 250, 1500, 5000, 20000, 100000, 400000, 1000000],
+    },
+    Slayer {
+        name: "Enderman",
+        levels: &[10, 30, 250, 1500, 5000, 20000, 100000, 400000, 1000000],
+    },
+    Slayer {
+        name: "Blaze",
+        levels: &[10, 30, 250, 1500, 5000, 20000, 100000, 400000, 1000000],
+    },
+    Slayer {
+        name: "Vampire",
+        levels: &[20, 75, 240, 840, 2400],
+    },
+];
+
+// The second argument names one entry. An unknown name gets an answer that lists the
+// names, as the bridge never repeats a member's text in the game.
+fn pick<'a, T>(
+    invocation: &Invocation,
+    definition: &Definition,
+    entries: &'a [T],
+    name: fn(&T) -> &'static str,
+) -> Result<Option<&'a T>, String> {
+    let Some(wanted) = invocation.arguments.get(1).filter(|text| !text.is_empty()) else {
+        return Ok(None);
+    };
+    if let Some(entry) = entries
+        .iter()
+        .find(|e| name(e).eq_ignore_ascii_case(wanted))
+    {
+        return Ok(Some(entry));
+    }
+    let names: Vec<String> = entries.iter().map(|e| name(e).to_string()).collect();
+    Err(format!(
+        "That is not a {}. Name one of {}.",
+        definition.arguments[1].name,
+        and_list(&names)
+    ))
+}
+
+fn skills(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+    match pick(&invocation, &SKILLS, &SKILL_LIST, |s| s.name) {
+        Ok(skill) => start(core, invocation, Lookup::Skills(skill), now),
+        Err(text) => core.lookup_failure(&SKILLS, invocation.requester, text, now),
+    }
+}
+
+fn catacombs(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+    match pick(&invocation, &CATACOMBS, &CLASSES, |c| *c) {
+        Ok(class) => start(core, invocation, Lookup::Catacombs(class.copied()), now),
+        Err(text) => core.lookup_failure(&CATACOMBS, invocation.requester, text, now),
+    }
+}
+
+fn slayer(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+    match pick(&invocation, &SLAYER, &SLAYERS, |s| s.name) {
+        Ok(slayer) => start(core, invocation, Lookup::Slayer(slayer), now),
+        Err(text) => core.lookup_failure(&SLAYER, invocation.requester, text, now),
+    }
+}
+
+fn start(core: &mut Core, invocation: Invocation, lookup: Lookup, now: Instant) -> Vec<Action> {
+    let player = invocation.argument();
+    core.start_lookup(lookup, player, invocation.caller, invocation.requester, now)
+}
+
+fn and_list(items: &[String]) -> String {
+    match items.split_last() {
+        Some((last, [])) => last.clone(),
+        Some((last, others)) => format!("{} and {last}", others.join(", ")),
+        None => String::new(),
+    }
+}
+
+fn level_of(experience: u64, totals: &[u64]) -> usize {
+    totals.iter().filter(|&&total| total <= experience).count()
+}
+
+fn stats_embed(profile: &MemberProfile, mut fields: Vec<(String, String)>) -> Embed {
+    fields.push(("Profile".into(), profile.profile.clone()));
+    Embed {
+        author: Some(profile.player.clone()),
+        icon_url: Some(head(&profile.player)),
+        color: GREEN,
+        description: String::new(),
+        fields,
+    }
+}
+
+// Pridge redraws a line in the exact shape of one of its two level rules as a block.
+fn level_answer(name: &str, profile: &MemberProfile, experience: u64, totals: &[u64]) -> Answer {
+    let level = level_of(experience, totals);
+    let (label, rest) = match totals.get(level) {
+        Some(next) => (format!("XP for level {}", level + 1), next - experience),
+        None => ("Overflow XP".into(), experience - totals[totals.len() - 1]),
+    };
+    let line = format!(
+        "{name} level for {} ({}): {level} | Total XP: {} | {label}: {}",
+        profile.player,
+        profile.profile,
+        thousands(experience),
+        thousands(rest)
+    );
+    let fields = vec![
+        (format!("{name} Level"), level.to_string()),
+        ("Total XP".into(), thousands(experience)),
+        (label, thousands(rest)),
+    ];
+    Ok((line, stats_embed(profile, fields)))
+}
+
+// The game line and the embed of a lookup, or the text of a failure.
+pub type Answer = Result<(String, Embed), String>;
+
+fn experience(value: &serde_json::Value) -> u64 {
+    value.as_f64().unwrap_or(0.0) as u64
+}
+
+pub fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Answer {
+    let all = &profile.member["player_data"]["experience"];
+    // Without the Skills API setting, the profile has no skill experience at all.
+    if !all.is_object() {
+        return Err(format!(
+            "{} turned off the Skills API on {}. Turn it on in the SkyBlock Menu under Settings, API Settings, then try again.",
+            profile.player, profile.profile
+        ));
+    }
+    let xp = |skill: &Skill| experience(&all[format!("SKILL_{}", skill.name.to_uppercase())]);
+    if let Some(skill) = skill {
+        return level_answer(skill.name, profile, xp(skill), &SKILL_XP[..skill.max_level]);
+    }
+    let levels: Vec<(&str, usize)> = SKILL_LIST
+        .iter()
+        .map(|skill| {
+            (
+                skill.name,
+                level_of(xp(skill), &SKILL_XP[..skill.max_level]),
+            )
+        })
+        .collect();
+    let average = levels.iter().map(|(_, level)| level).sum::<usize>() as f64 / 10.0;
+    let listed: Vec<String> = levels
+        .iter()
+        .map(|(name, level)| format!("{name} {level}"))
+        .collect();
+    let line = format!(
+        "Skill average for {} ({}) is {average:.1}, with {}.",
+        profile.player,
+        profile.profile,
+        and_list(&listed)
+    );
+    let fields = std::iter::once(("Skill Average".into(), format!("{average:.1}")))
+        .chain(
+            levels
+                .iter()
+                .map(|(name, level)| (name.to_string(), level.to_string())),
+        )
+        .collect();
+    Ok((line, stats_embed(profile, fields)))
+}
+
+pub fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer {
+    let dungeons = &profile.member["dungeons"];
+    match class {
+        Some(class) => {
+            let xp = &dungeons["player_classes"][class.to_lowercase()]["experience"];
+            level_answer(class, profile, experience(xp), &DUNGEON_XP)
+        }
+        None => {
+            let xp = &dungeons["dungeon_types"]["catacombs"]["experience"];
+            level_answer("Catacombs", profile, experience(xp), &DUNGEON_XP)
+        }
+    }
+}
+
+pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer {
+    let bosses = &profile.member["slayer"]["slayer_bosses"];
+    let xp = |slayer: &Slayer| experience(&bosses[slayer.name.to_lowercase()]["xp"]);
+    let Some(slayer) = slayer else {
+        let levels: Vec<(&str, usize)> = SLAYERS
+            .iter()
+            .map(|slayer| (slayer.name, level_of(xp(slayer), slayer.levels)))
+            .collect();
+        let listed: Vec<String> = levels
+            .iter()
+            .map(|(name, level)| format!("{name} {level}"))
+            .collect();
+        let line = format!(
+            "Slayer levels for {} ({}) are {}.",
+            profile.player,
+            profile.profile,
+            and_list(&listed)
+        );
+        let fields = levels
+            .iter()
+            .map(|(name, level)| (name.to_string(), level.to_string()))
+            .collect();
+        return Ok((line, stats_embed(profile, fields)));
+    };
+    let boss = &bosses[slayer.name.to_lowercase()];
+    let kills: Vec<String> = (0..5)
+        .map(|tier| thousands(experience(&boss[format!("boss_kills_tier_{tier}")])))
+        .collect();
+    // Pridge redraws a line in the exact shape of its slayer rule as a block.
+    let line = format!(
+        "{} slayer data for {} ({}): Total XP: {} | Tier kills: ({})",
+        slayer.name,
+        profile.player,
+        profile.profile,
+        thousands(xp(slayer)),
+        kills.join(" | ")
+    );
+    let fields = std::iter::once((format!("{} Slayer XP", slayer.name), thousands(xp(slayer))))
+        .chain(
+            kills
+                .into_iter()
+                .enumerate()
+                .map(|(tier, count)| (format!("Tier {} kills", tier + 1), count)),
+        )
+        .collect();
+    Ok((line, stats_embed(profile, fields)))
+}

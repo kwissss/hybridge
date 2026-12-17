@@ -10,12 +10,13 @@ pub(super) mod online;
 pub(super) mod queries;
 pub(super) mod replies;
 pub(super) mod run;
+pub(super) mod skyblock;
 
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::embeds::{Embed, RED};
-use super::{Action, Caller, Core, Requester};
+use super::{Action, Caller, Core, DiscordUser, Interaction, Requester};
 use guild::Guild;
 
 // How a command runs.
@@ -46,6 +47,24 @@ pub struct Invocation {
 }
 
 impl Invocation {
+    // A command that answers only the member on Discord.
+    pub(in crate::bridge) fn on_discord(
+        arguments: Vec<String>,
+        user: NonZeroU64,
+        author: &DiscordUser,
+        level: Level,
+        interaction: Interaction,
+    ) -> Self {
+        Self {
+            arguments,
+            caller: Caller::Discord(user),
+            requester: Requester::Slash(interaction, None),
+            level,
+            username: author.username.clone(),
+            display_name: author.display_name.clone(),
+        }
+    }
+
     // The first argument, where an optional one that is missing counts as none.
     pub(in crate::bridge) fn argument(&self) -> Option<String> {
         self.arguments
@@ -136,6 +155,7 @@ const OPTIONAL_PLAYER: Argument = Argument {
 pub fn all() -> impl Iterator<Item = &'static Definition> {
     level::COMMANDS
         .iter()
+        .chain(skyblock::COMMANDS)
         .chain(online::COMMANDS)
         .chain(member::COMMANDS)
         .chain(guild::COMMANDS)

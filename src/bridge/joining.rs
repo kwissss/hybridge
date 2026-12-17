@@ -9,6 +9,7 @@ use super::commands::level::SkyBlockLevel;
 use super::commands::{replies, result_embed};
 use super::embeds::{Embed, GREEN, RED, YELLOW, alert};
 use super::join_cards::JoinCheck;
+use super::lookups::MemberProfile;
 use super::lookups::UuidUse;
 use super::{Action, Chat, Core, in_game};
 
@@ -220,11 +221,11 @@ impl Core {
     pub(super) fn join_level_found(
         &mut self,
         player: &str,
-        level: Result<SkyBlockLevel, String>,
+        profile: Result<MemberProfile, String>,
         now: Instant,
     ) -> Vec<Action> {
-        match level {
-            Ok(level) => self.auto_accept(player, Some(level.experience / 100), now),
+        match profile {
+            Ok(profile) => self.auto_accept(player, Some(SkyBlockLevel::of(&profile).level()), now),
             Err(text) => {
                 let why = "Hybridge could not check the SkyBlock level";
                 self.not_taken(player, why, Some(Err(text)), now)

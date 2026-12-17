@@ -334,7 +334,7 @@ impl Core {
         let outcomes = self.lookups.start(
             player,
             Some(Requester::Slash(interaction, None)),
-            Some(check),
+            Purpose::Link(check),
             now,
         );
         actions.extend(self.lookup_outcomes(outcomes, now));

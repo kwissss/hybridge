@@ -49,7 +49,10 @@ pub(super) fn submit(value: &str) -> Event {
             token: "m1".into(),
         },
         modal: "check:600".into(),
-        value: value.into(),
+        values: vec![value.into()],
+        user: OFFICER,
+        author: user("Alice"),
+        roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
     })
 }
 

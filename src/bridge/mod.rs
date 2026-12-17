@@ -25,6 +25,7 @@ mod limits;
 mod links;
 mod lookup_answers;
 mod lookups;
+mod member_card;
 mod members_page;
 mod motd;
 mod motd_schedule;
