@@ -243,8 +243,9 @@ impl Core {
             Block::Divider { big: false },
             Block::Section {
                 text: format!(
-                    "### 🚪 Joining\nAuto-accept {}",
-                    self.shown(Key::AutoAccept)
+                    "### 🚪 Joining\nAuto-accept {} · Welcome {}",
+                    self.shown(Key::AutoAccept),
+                    self.shown(Key::Welcome)
                 ),
                 button: edit(Area::Joining),
             },

@@ -10,7 +10,32 @@ use super::commands::{replies, result_embed};
 use super::embeds::{Embed, GREEN, RED, YELLOW, alert};
 use super::lookups::UuidUse;
 use super::waitlist::waiting;
-use super::{Action, Core};
+use super::{Action, Chat, Core, in_game};
+
+// The placeholder in the welcome template for the name of the player who joined.
+pub const PLAYER: &str = "{player}";
+
+// A Minecraft name has at most 16 characters.
+const LONGEST_NAME: &str = "WWWWWWWWWWWWWWWW";
+
+// The template as an admin wrote it, or why it cannot be one line of guild chat.
+pub(super) fn welcome_template(text: &str, filtered_words: &[String]) -> Result<String, String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Err(format!(
+            "Write the welcome message, with {PLAYER} for the player's name."
+        ));
+    }
+    let (longest, _) = in_game::censor(&text.replace(PLAYER, LONGEST_NAME), filtered_words);
+    let length = in_game::hypixel_safe(&longest).len();
+    let room = in_game::line_room(Chat::Guild);
+    if length > room {
+        return Err(format!(
+            "The welcome message is too long for one line of guild chat. With a 16-character name and after the filtered words, it can have at most {room} characters, and this one has {length}. Some letters and symbols, such as é, count as more than one."
+        ));
+    }
+    Ok(text.into())
+}
 
 // A guild command that the bridge runs without an officer, while it waits for Hypixel's reply.
 enum Step {
@@ -60,8 +85,7 @@ impl Core {
         self.find_uuid(player, UuidUse::JoinRequest, now)
     }
 
-    // Hypixel lets a player in without the bridge, such as through an officer's invite. The
-    // UUID also keeps the join date.
+    // Hypixel lets a player in without the bridge, such as through an officer's invite.
     pub(super) fn guild_joined(
         &mut self,
         kind: Notification,
@@ -72,7 +96,18 @@ impl Core {
             return vec![];
         }
         let at = self.wall_time(now);
+        if self.bans.all().is_empty() && self.waitlist.offers.is_empty() {
+            self.welcome(player);
+            return self.find_uuid(player, UuidUse::JoinDate(at), now);
+        }
         self.find_uuid(player, UuidUse::Joined(at), now)
+    }
+
+    fn welcome(&mut self, player: &str) {
+        if self.settings.welcome && !self.bridge_account.is(player) {
+            let text = self.settings.welcome_template.replace(PLAYER, player);
+            self.answer_in_game(Some(Chat::Guild), text);
+        }
     }
 
     // A failed check leaves the decision to the officers, with the reason.
@@ -113,17 +148,18 @@ impl Core {
             actions.extend(self.joined_on(uuid, joined));
         }
         let ban = match uuid {
-            Ok(uuid) => match self.bans.of(&uuid) {
-                Some(ban) => ban.clone(),
-                None => return actions,
-            },
+            Ok(uuid) => self.bans.of(&uuid).cloned(),
             // Only the offer needed the UUID.
-            Err(_) if self.bans.all().is_empty() => return actions,
+            Err(_) if self.bans.all().is_empty() => None,
             Err(text) => {
                 let text = format!("Hybridge could not check whether {player} is banned. {text}");
                 actions.push(Action::alert(alert(text, YELLOW)));
-                return actions;
+                None
             }
+        };
+        let Some(ban) = ban else {
+            self.welcome(player);
+            return actions;
         };
         let line = self.kick_line(player, &ban.reason);
         self.send_queue.push(line);
