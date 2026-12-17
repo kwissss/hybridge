@@ -20,5 +20,6 @@ The only transport is HTTP with protobuf. The OTLP specification makes it the de
 - The SDK drops NaN, so a gauge without a known value has no series. The bridge account gauges appear once Hypixel shows how the account stands.
 - The `OTEL_*` variables have no `_FILE` form, so a header with a token comes from a Secret as an environment variable.
 - `/metrics` serves the Prometheus text format, not OpenMetrics, and each series has an `otel_scope_name` label.
+- `/metrics` has a `target_info` series with the resource attributes, such as `service_name`, so a scraped series can be joined to the traces and logs of the same service.
 - The instruments come from the global meter provider, which `Telemetry::init` sets. An instrument made before that stays a no-op, so the shared ones start on first use.
 - twilight opens its own span for each Discord request, but without the status. The trace export drops that span and keeps the one from `discord::http::send`.

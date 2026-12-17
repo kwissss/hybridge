@@ -131,7 +131,6 @@ impl Telemetry {
         let registry = Registry::new();
         let prometheus = opentelemetry_prometheus::exporter()
             .with_registry(registry.clone())
-            .without_target_info()
             .build()
             .map_err(|e| e.to_string())?;
         let mut meter = SdkMeterProvider::builder()
