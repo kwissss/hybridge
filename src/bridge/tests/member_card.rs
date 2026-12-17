@@ -1,0 +1,466 @@
+use super::daily_limits::counted;
+use super::members_page::{feed, four_members, list_of, listed, officer_clicks, officer_opens};
+use super::moderation::{KICKED, OFFICER, audit, press, result};
+use super::panel::panel_of;
+use super::*;
+
+// The Members page lists four members. Steve is linked to <@7>, Alex was seen, and Bob is banned.
+fn page_open() -> (Core, Instant) {
+    let (mut core, now) = ready_core_with(Settings {
+        links: vec![super::auto_links::link(7, "Steve")],
+        last_seen: vec![Seen {
+            uuid: "0123456789abcdef0123456789abcdef".into(),
+            name: "Alex".into(),
+            at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
+        }],
+        bans: vec![Ban {
+            uuid: "fedcba9876543210fedcba9876543210".into(),
+            player: "Bob".into(),
+            reason: "griefing".into(),
+            officer: NonZeroU64::new(8).unwrap(),
+            at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
+            until: Some(std::time::UNIX_EPOCH + Duration::from_secs(1_800_000_000)),
+        }],
+        lookups: false,
+        ..settings()
+    });
+    let opened = officer_opens(&mut core, now);
+    sends_over_time(&mut core, opened, now);
+    let later = now + Duration::from_secs(6);
+    feed(&mut core, four_members(), later);
+    (core, later)
+}
+
+fn selects(panel: &Panel) -> Vec<&Select> {
+    panel
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Select(select) => Some(select),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn each_members_page_has_a_select_menu_of_its_members() {
+    let (mut core, later) = page_open();
+    let page = officer_clicks(&mut core, "members:0", later);
+    let options = |names: &[&str]| -> Vec<(String, String)> {
+        names
+            .iter()
+            .map(|name| (name.to_string(), name.to_string()))
+            .collect()
+    };
+    assert_eq!(
+        selects(panel_of(&page)),
+        [&Select::Choice {
+            id: "cfg:900:members:card".into(),
+            options: options(&["KRISTIAAAAAAAAAN", "Steve", "Alex", "Bob"]),
+            selected: String::new(),
+        }]
+    );
+}
+
+#[test]
+fn the_select_menu_of_the_second_page_holds_only_its_members() {
+    let (mut core, now) = ready_core();
+    let opened = officer_opens(&mut core, now);
+    sends_over_time(&mut core, opened, now);
+    let mut list = vec![line("                             -- Member --")];
+    list.extend((1..=27).map(|n| listed(&format!("[VIP] Player_{n:02} ●  "), &[false])));
+    let later = now + Duration::from_secs(6);
+    feed(&mut core, list_of(list), later);
+    let page = officer_clicks(&mut core, "members:1", later);
+    assert_eq!(
+        selects(panel_of(&page)),
+        [&Select::Choice {
+            id: "cfg:900:members:card".into(),
+            options: vec![
+                ("Player_26".into(), "Player_26".into()),
+                ("Player_27".into(), "Player_27".into()),
+            ],
+            selected: String::new(),
+        }]
+    );
+}
+
+fn picks(core: &mut Core, player: &str, now: Instant) -> Vec<Action> {
+    core.handle(
+        super::panel::input(
+            &format!("cfg:{}:members:card", super::panel::PANEL),
+            &[player],
+            &[OFFICER_ROLE],
+            false,
+            "s1",
+        ),
+        now,
+    )
+}
+
+fn card_button(command: &str, player: &str, label: &'static str, danger: bool) -> Button {
+    Button {
+        id: format!("member:{command}:{player}"),
+        label,
+        danger,
+    }
+}
+
+fn card_buttons(player: &str) -> Vec<Button> {
+    vec![
+        card_button("promote", player, "Promote", false),
+        card_button("demote", player, "Demote", false),
+        card_button("setrank", player, "Set rank", false),
+        card_button("mute", player, "Mute", false),
+        card_button("unmute", player, "Unmute", false),
+        card_button("kick", player, "Kick", true),
+        card_button("ban", player, "Ban", true),
+    ]
+}
+
+fn private_card(card: Card) -> Action {
+    Action::Respond {
+        interaction: Interaction {
+            id: NonZeroU64::new(901).unwrap(),
+            token: "s1".into(),
+        },
+        response: Response::PrivateCard(card),
+    }
+}
+
+#[test]
+fn picking_a_member_opens_a_private_card() {
+    let (mut core, later) = page_open();
+    assert_eq!(
+        picks(&mut core, "Steve", later),
+        [private_card(Card {
+            color: 0x5865F2,
+            head: Some("Steve".into()),
+            sections: vec![
+                "## Steve\nRank **Officer**\n🟢 Online now\nLinked to <@7>".into(),
+                "Not banned".into(),
+            ],
+            buttons: card_buttons("Steve"),
+        })]
+    );
+    assert_eq!(
+        picks(&mut core, "Alex", later),
+        [private_card(Card {
+            color: 0x5865F2,
+            head: Some("Alex".into()),
+            sections: vec![
+                "## Alex\nRank **Member**\n⚫ Seen <t:1690000000:R>\nNo linked Discord user".into(),
+                "Not banned".into(),
+            ],
+            buttons: card_buttons("Alex"),
+        })]
+    );
+}
+
+#[test]
+fn the_card_of_a_banned_member_shows_the_ban() {
+    let (mut core, later) = page_open();
+    assert_eq!(
+        picks(&mut core, "Bob", later),
+        [private_card(Card {
+            color: RED,
+            head: Some("Bob".into()),
+            sections: vec![
+                "## Bob\nRank **Member**\n⚫ Not seen yet\nNo linked Discord user".into(),
+                "🚫 **Banned**, ends <t:1800000000:R>\n-# griefing · by <@8>".into(),
+            ],
+            buttons: card_buttons("Bob"),
+        })]
+    );
+}
+
+fn press_interaction() -> Interaction {
+    Interaction {
+        id: NonZeroU64::new(700).unwrap(),
+        token: "b1".into(),
+    }
+}
+
+fn submit_interaction() -> Interaction {
+    Interaction {
+        id: NonZeroU64::new(800).unwrap(),
+        token: "m1".into(),
+    }
+}
+
+// The form of a card button, sent by a member with these roles.
+fn card_submit(modal: &str, values: &[&str], roles: &[u64]) -> Event {
+    Event::ModalSubmit(ModalSubmit {
+        interaction: submit_interaction(),
+        modal: modal.into(),
+        values: values.iter().map(|&value| value.into()).collect(),
+        user: OFFICER,
+        author: user("Alice"),
+        roles: roles
+            .iter()
+            .map(|&role| NonZeroU64::new(role).unwrap())
+            .collect(),
+    })
+}
+
+fn deferred(interaction: Interaction) -> Action {
+    Action::Respond {
+        interaction,
+        response: Response::Deferred { ephemeral: true },
+    }
+}
+
+#[test]
+fn a_button_without_more_arguments_runs_its_command_at_once() {
+    let rows = [
+        (
+            "member:promote:Steve",
+            "g promote Steve",
+            "Promote",
+            "/promote Steve",
+            "[VIP] Steve was promoted from Member to Officer",
+        ),
+        (
+            "member:demote:Steve",
+            "g demote Steve",
+            "Demote",
+            "/demote Steve",
+            "[VIP] Steve was demoted from Officer to Member",
+        ),
+        (
+            "member:unmute:Steve",
+            "g unmute Steve",
+            "Unmute",
+            "/unmute Steve",
+            "[MVP+] KRISTIAAAAAAAAAN has unmuted [VIP] Steve",
+        ),
+    ];
+    for (button, game_line, title, command, reply) in rows {
+        let (mut core, now) = ready_core();
+        assert_eq!(
+            core.handle(press(button, "b1"), now),
+            [
+                deferred(press_interaction()),
+                Action::SendInGame(game_line.into())
+            ],
+            "{button}"
+        );
+        let answered = core.handle(line(reply), now);
+        assert_eq!(
+            answered[..2],
+            [
+                result("b1", title, reply, GREEN),
+                audit(title, command, reply, GREEN)
+            ],
+            "{button}"
+        );
+    }
+}
+
+fn form(id: &str, title: &str, fields: &[(&str, u16, bool)]) -> Action {
+    Action::PanelRespond {
+        interaction: press_interaction(),
+        response: PanelResponse::Form {
+            id: id.into(),
+            title: title.into(),
+            fields: fields
+                .iter()
+                .map(|&(label, max_length, required)| FormField {
+                    label: label.into(),
+                    value: String::new(),
+                    long: false,
+                    max_length,
+                    required,
+                })
+                .collect(),
+        },
+    }
+}
+
+#[test]
+fn a_button_with_more_arguments_asks_for_them_in_a_form() {
+    let (mut core, now) = ready_core();
+    let rows = [
+        (
+            "member:setrank:Steve",
+            form(
+                "member:setrank:Steve",
+                "Set rank: Steve",
+                &[("Rank", 32, true)],
+            ),
+        ),
+        (
+            "member:mute:Steve",
+            form(
+                "member:mute:Steve",
+                "Mute: Steve",
+                &[("Duration, such as 30m or 2 weeks", 32, true)],
+            ),
+        ),
+        (
+            "member:kick:Steve",
+            form("member:kick:Steve", "Kick: Steve", &[("Reason", 100, true)]),
+        ),
+        (
+            "member:ban:Steve",
+            form(
+                "member:ban:Steve",
+                "Ban: Steve",
+                &[
+                    ("Reason", 100, true),
+                    ("Duration, such as 30d. Empty for no end", 32, false),
+                ],
+            ),
+        ),
+    ];
+    for (button, expected) in rows {
+        assert_eq!(
+            core.handle(press(button, "b1"), now),
+            [expected],
+            "{button}"
+        );
+    }
+}
+
+#[test]
+fn a_submitted_form_runs_the_command_with_its_answers() {
+    let officer = [OFFICER_ROLE];
+    let (mut core, now) = ready_core();
+    assert_eq!(
+        core.handle(
+            card_submit("member:setrank:Steve", &["Officer"], &officer),
+            now
+        ),
+        [
+            deferred(submit_interaction()),
+            Action::SendInGame("g setrank Steve Officer".into())
+        ]
+    );
+    let (mut core, now) = ready_core();
+    assert_eq!(
+        core.handle(card_submit("member:mute:Steve", &["1h"], &officer), now),
+        [
+            deferred(submit_interaction()),
+            Action::SaveLimitUses(vec![counted(DailyLimit::Mute, 2)]),
+            Action::SendInGame("g mute Steve 1h".into())
+        ]
+    );
+    let (mut core, now) = ready_core();
+    assert_eq!(
+        core.handle(
+            card_submit("member:ban:Steve", &["griefing", ""], &officer),
+            now
+        ),
+        [
+            deferred(submit_interaction()),
+            Action::Fetch(Fetch::Uuid("steve".into()))
+        ]
+    );
+}
+
+#[test]
+fn a_kick_from_the_card_asks_for_the_confirmation_and_the_name() {
+    let (mut core, now) = ready_core();
+    let asked = core.handle(
+        card_submit("member:kick:Steve", &["spam"], &[OFFICER_ROLE]),
+        now,
+    );
+    assert_eq!(
+        asked,
+        [Action::Respond {
+            interaction: submit_interaction(),
+            response: Response::Buttons {
+                embed: answer("Kick", "Kick Steve? Reason: spam", YELLOW),
+                buttons: vec![
+                    Button {
+                        id: "confirm:800".into(),
+                        label: "Confirm",
+                        danger: true,
+                    },
+                    Button {
+                        id: "cancel:800".into(),
+                        label: "Cancel",
+                        danger: false,
+                    },
+                ],
+            },
+        }]
+    );
+    let checked = core.handle(press("confirm:800", "b1"), now);
+    assert!(
+        matches!(&checked[..], [Action::Respond { response: Response::Modal { id, .. }, .. }] if id == "check:800"),
+        "{checked:?}"
+    );
+    let kicked = core.handle(card_submit("check:800", &["Steve"], &[OFFICER_ROLE]), now);
+    assert!(
+        kicked.contains(&Action::SendInGame("g kick Steve spam".into())),
+        "{kicked:?}"
+    );
+    assert_eq!(
+        core.handle(line(KICKED), now)[..2],
+        [
+            result("m1", "Kick", KICKED, GREEN),
+            audit("Kick", "/kick Steve spam", KICKED, GREEN)
+        ]
+    );
+}
+
+fn refusal(interaction: Interaction, text: &str) -> Action {
+    Action::Respond {
+        interaction,
+        response: Response::Embed {
+            embed: answer("Not allowed", text, RED),
+            ephemeral: true,
+        },
+    }
+}
+
+#[test]
+fn a_member_without_the_right_gets_the_refusal_of_the_command() {
+    let (mut core, now) = ready_core();
+    let press = Event::ButtonPress(ButtonPress {
+        roles: Vec::new(),
+        ..match press("member:kick:Steve", "b1") {
+            Event::ButtonPress(press) => press,
+            _ => unreachable!(),
+        }
+    });
+    let text = "Only officers can use /kick.";
+    assert_eq!(
+        core.handle(press, now),
+        [
+            refusal(press_interaction(), text),
+            audit("Kick", "/kick Steve", text, RED)
+        ]
+    );
+    let text = "Only officers can use /mute.";
+    assert_eq!(
+        core.handle(card_submit("member:mute:Steve", &["1h"], &[]), now),
+        [
+            refusal(submit_interaction(), text),
+            audit("Mute", "/mute Steve 1h", text, RED)
+        ]
+    );
+}
+
+#[test]
+fn a_form_answer_that_the_command_refuses_gets_its_refusal() {
+    let (mut core, now) = ready_core();
+    let text = "Write a duration of at most 30 days, the longest mute on Hypixel.";
+    assert_eq!(
+        core.handle(
+            card_submit("member:mute:Steve", &["45 days"], &[OFFICER_ROLE]),
+            now
+        ),
+        [
+            Action::Respond {
+                interaction: submit_interaction(),
+                response: Response::Embed {
+                    embed: answer("Mute", text, RED),
+                    ephemeral: true,
+                },
+            },
+            audit("Mute", "/mute Steve 45 days", text, RED)
+        ]
+    );
+}

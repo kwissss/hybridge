@@ -1,0 +1,217 @@
+use std::time::Instant;
+
+use super::bans::Ban;
+use super::commands::Invocation;
+use super::commands::run::level_refusal;
+use super::commands::{Definition, bans, guild};
+use super::embeds::{RED, escaped, unix};
+use super::panel_view::BLURPLE;
+use super::{
+    Action, Button, ButtonPress, Card, Core, FormField, Interaction, ModalSubmit, PanelResponse,
+    Response,
+};
+
+// A button of the member card, which runs the command of the same name.
+struct CardAction {
+    definition: &'static Definition,
+    label: &'static str,
+    danger: bool,
+    // A form asks for the arguments after the player, with these labels.
+    fields: &'static [&'static str],
+}
+
+const ACTIONS: [CardAction; 7] = [
+    CardAction {
+        definition: &guild::PROMOTE,
+        label: "Promote",
+        danger: false,
+        fields: &[],
+    },
+    CardAction {
+        definition: &guild::DEMOTE,
+        label: "Demote",
+        danger: false,
+        fields: &[],
+    },
+    CardAction {
+        definition: &guild::SETRANK,
+        label: "Set rank",
+        danger: false,
+        fields: &["Rank"],
+    },
+    CardAction {
+        definition: &guild::MUTE,
+        label: "Mute",
+        danger: false,
+        fields: &["Duration, such as 30m or 2 weeks"],
+    },
+    CardAction {
+        definition: &guild::UNMUTE,
+        label: "Unmute",
+        danger: false,
+        fields: &[],
+    },
+    CardAction {
+        definition: &guild::KICK,
+        label: "Kick",
+        danger: true,
+        fields: &["Reason"],
+    },
+    CardAction {
+        definition: &bans::BAN,
+        label: "Ban",
+        danger: true,
+        fields: &["Reason", "Duration, such as 30d. Empty for no end"],
+    },
+];
+
+fn ban_text(ban: &Ban) -> String {
+    let ends = match ban.until {
+        Some(until) => format!("ends <t:{}:R>", unix(until)),
+        None => "no end".into(),
+    };
+    format!(
+        "🚫 **Banned**, {ends}\n-# {} · by <@{}>",
+        ban.reason, ban.officer
+    )
+}
+
+impl Core {
+    // The card is private, so an action never changes the shared panel for others.
+    pub(super) fn member_picked(&self, player: &str, interaction: Interaction) -> Vec<Action> {
+        let rank = self
+            .roster_members()
+            .find(|(name, _)| name.eq_ignore_ascii_case(player))
+            .and_then(|(_, rank)| rank.as_deref())
+            .unwrap_or("not known yet");
+        let seen = if self.last_seen.online(player) {
+            "🟢 Online now".to_string()
+        } else {
+            match self.last_seen.of_player(player) {
+                Some(at) => format!("⚫ Seen <t:{}:R>", unix(at)),
+                None => "⚫ Not seen yet".into(),
+            }
+        };
+        let link = match self.links.of_player(player) {
+            Some(link) => format!("Linked to <@{}>", link.discord),
+            None => "No linked Discord user".into(),
+        };
+        // A ban follows the UUID, and a member without a last seen row has none known.
+        let ban = self
+            .last_seen
+            .uuid_of(player)
+            .and_then(|uuid| self.bans.of(uuid))
+            .or_else(|| {
+                self.bans
+                    .all()
+                    .iter()
+                    .find(|ban| ban.player.eq_ignore_ascii_case(player))
+            });
+        let buttons = ACTIONS
+            .iter()
+            .map(|action| Button {
+                id: format!("member:{}:{player}", action.definition.name),
+                label: action.label,
+                danger: action.danger,
+            })
+            .collect();
+        let card = Card::new(
+            if ban.is_some() { RED } else { BLURPLE },
+            Some(player),
+            vec![
+                format!("## {}\nRank **{rank}**\n{seen}\n{link}", escaped(player)),
+                ban.map_or_else(|| "Not banned".into(), ban_text),
+            ],
+            buttons,
+        );
+        vec![Action::Respond {
+            interaction,
+            response: Response::PrivateCard(card),
+        }]
+    }
+
+    // The button's ID names the command and the player, such as member:kick:Steve.
+    pub(super) fn member_button_pressed(
+        &mut self,
+        press: ButtonPress,
+        id: &str,
+        now: Instant,
+    ) -> Vec<Action> {
+        let Some((action, player)) = card_action(id) else {
+            return vec![];
+        };
+        let arguments = vec![player.to_string()];
+        let level = self.level_of(&press.roles);
+        if level < action.definition.level {
+            return level_refusal(action.definition, press.user, &arguments, press.interaction);
+        }
+        if action.fields.is_empty() {
+            let invocation = Invocation::on_discord(
+                arguments,
+                press.user,
+                &press.author,
+                level,
+                press.interaction,
+            );
+            return self.run_privately(action.definition, invocation, now);
+        }
+        let fields = action
+            .fields
+            .iter()
+            .zip(&action.definition.arguments[1..])
+            .map(|(label, argument)| FormField {
+                label: (*label).into(),
+                value: String::new(),
+                long: false,
+                max_length: argument.max_length,
+                required: argument.required,
+            })
+            .collect();
+        vec![Action::PanelRespond {
+            interaction: press.interaction,
+            response: PanelResponse::Form {
+                id: format!("member:{id}"),
+                title: format!("{}: {player}", action.label),
+                fields,
+            },
+        }]
+    }
+
+    pub(super) fn member_form_submitted(
+        &mut self,
+        submit: ModalSubmit,
+        id: &str,
+        now: Instant,
+    ) -> Vec<Action> {
+        let Some((action, player)) = card_action(id) else {
+            return vec![];
+        };
+        let mut arguments = vec![player.to_string()];
+        arguments.extend(submit.values);
+        let level = self.level_of(&submit.roles);
+        if level < action.definition.level {
+            return level_refusal(
+                action.definition,
+                submit.user,
+                &arguments,
+                submit.interaction,
+            );
+        }
+        let invocation = Invocation::on_discord(
+            arguments,
+            submit.user,
+            &submit.author,
+            level,
+            submit.interaction,
+        );
+        self.run_privately(action.definition, invocation, now)
+    }
+}
+
+fn card_action(id: &str) -> Option<(&'static CardAction, &str)> {
+    let (name, player) = id.split_once(':')?;
+    let action = ACTIONS
+        .iter()
+        .find(|action| action.definition.name == name)?;
+    Some((action, player))
+}

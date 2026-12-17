@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 
 use super::{Invocation, Run};
 use crate::bridge::{
-    Action, Caller, Core, DiscordMessage, Level, MentionNames, RED, Requester, Response,
-    SlashCommand, commands, in_game,
+    Action, Caller, Core, DiscordMessage, Interaction, Level, MentionNames, RED, Requester,
+    Response, SlashCommand, commands, in_game,
 };
 
 impl Core {
@@ -114,6 +114,36 @@ impl Core {
         }
     }
 
+    // A command that answers only the member on Discord. The member card runs its commands here
+    // too, so they get the same checks.
+    pub(in crate::bridge) fn run_privately(
+        &mut self,
+        definition: &'static commands::Definition,
+        invocation: Invocation,
+        now: Instant,
+    ) -> Vec<Action> {
+        match definition.run {
+            Run::Private(run) => run(self, invocation, now),
+            Run::Guild(_) => {
+                let (Caller::Discord(officer), Requester::Slash(interaction, _)) =
+                    (invocation.caller, invocation.requester)
+                else {
+                    return vec![];
+                };
+                self.start_moderation(
+                    definition,
+                    invocation.arguments,
+                    officer,
+                    invocation.display_name,
+                    invocation.level,
+                    interaction,
+                    now,
+                )
+            }
+            Run::Answer(_) | Run::Query(_) => vec![],
+        }
+    }
+
     pub(in crate::bridge) fn slash_command(
         &mut self,
         command: SlashCommand,
@@ -145,43 +175,11 @@ impl Core {
         };
         let level = self.level_of(&roles);
         if level < definition.level {
-            let text = format!("Only {} can use /{name}.", definition.level.members());
-            let mut actions = refusal("Not allowed", text.clone());
-            if matches!(definition.run, Run::Guild(_)) {
-                actions.push(Action::audit(commands::audit_embed(
-                    definition.title,
-                    user,
-                    &commands::written(definition, &arguments),
-                    &text,
-                    RED,
-                )));
-            }
-            return actions;
+            return level_refusal(definition, user, &arguments, interaction);
         }
-        match definition.run {
-            Run::Private(run) => {
-                let invocation = Invocation {
-                    arguments,
-                    caller: Caller::Discord(user),
-                    requester: Requester::Slash(interaction, None),
-                    level,
-                    username: author.username.clone(),
-                    display_name: author.display_name.clone(),
-                };
-                return run(self, invocation, now);
-            }
-            Run::Guild(_) => {
-                return self.start_moderation(
-                    definition,
-                    arguments,
-                    user,
-                    &author,
-                    level,
-                    interaction,
-                    now,
-                );
-            }
-            Run::Answer(_) | Run::Query(_) => {}
+        if matches!(definition.run, Run::Private(_) | Run::Guild(_)) {
+            let invocation = Invocation::on_discord(arguments, user, &author, level, interaction);
+            return self.run_privately(definition, invocation, now);
         }
         let argument = arguments.first().cloned();
         let caller = Caller::Discord(user);
@@ -226,4 +224,35 @@ impl Core {
             now,
         )
     }
+}
+
+// A guild command refused for the level leaves an audit entry too.
+pub(in crate::bridge) fn level_refusal(
+    definition: &commands::Definition,
+    user: NonZeroU64,
+    arguments: &[String],
+    interaction: Interaction,
+) -> Vec<Action> {
+    let text = format!(
+        "Only {} can use /{}.",
+        definition.level.members(),
+        definition.name
+    );
+    let mut actions = vec![Action::Respond {
+        interaction,
+        response: Response::Embed {
+            embed: commands::failure_embed("Not allowed", &text),
+            ephemeral: true,
+        },
+    }];
+    if matches!(definition.run, Run::Guild(_)) {
+        actions.push(Action::audit(commands::audit_embed(
+            definition.title,
+            user,
+            &commands::written(definition, arguments),
+            &text,
+            RED,
+        )));
+    }
+    actions
 }
