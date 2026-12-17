@@ -226,7 +226,9 @@ fn game_online_lists_names_in_one_line() {
     feed_online_list(&mut core, now);
     assert_eq!(
         sends(core.handle(Event::Tick, now + Duration::from_secs(1))),
-        [Action::SendInGame("gc Online 1/1: KRISTIAAAAAAAAAN".into())]
+        [Action::SendInGame(
+            "gc 1 of 1 online, KRISTIAAAAAAAAAN.".into()
+        )]
     );
 }
 
@@ -236,9 +238,38 @@ fn help_in_the_game_lists_the_game_commands_in_one_line() {
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
         [Action::SendInGame(
-            "gc Commands: !level, !online, !status, !help, !link, !unlink".into()
+            "gc The commands are !level, !online, !status, !help, !link and !unlink.".into()
         )]
     );
+}
+
+// Pridge shows a line with ": " from the bridge account as a Discord message.
+#[test]
+fn game_answers_hold_no_colon_with_a_space() {
+    let commands = [
+        "!online",
+        "!status",
+        "!help",
+        "!link",
+        "!link ABC123",
+        "!unlink",
+    ];
+    for command in commands {
+        let (mut core, now) = ready_core();
+        let mut actions = core.handle(
+            line(&format!("Guild > [VIP] Steve [Member]: {command}")),
+            now,
+        );
+        actions.extend(feed_online_list(&mut core, now));
+        let answers: Vec<Action> = sends_over_time(&mut core, actions, now)
+            .into_iter()
+            .filter(|action| *action != Action::SendInGame(ONLINE_QUERY.into()))
+            .collect();
+        let [Action::SendInGame(answer)] = answers.as_slice() else {
+            panic!("{command}: {answers:?}");
+        };
+        assert!(!answer.contains(": "), "{command}: {answer}");
+    }
 }
 
 #[test]
@@ -286,7 +317,7 @@ fn a_reply_that_hypixel_calls_a_repeat_goes_again_once_with_a_mark() {
     let repeat = "You cannot say the same message twice!";
     core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);
     feed_online_list(&mut core, now);
-    let reply = "gc Online 1/1: KRISTIAAAAAAAAAN";
+    let reply = "gc 1 of 1 online, KRISTIAAAAAAAAAN.";
     assert_eq!(
         sends(core.handle(Event::Tick, at(1))),
         [Action::SendInGame(reply.into())]
@@ -418,7 +449,7 @@ fn slash_online_in_a_bridge_channel_also_answers_in_game() {
         [
             gc("Alice: /online"),
             Action::SendInGame(ONLINE_QUERY.into()),
-            gc("Online 1/1: KRISTIAAAAAAAAAN"),
+            gc("1 of 1 online, KRISTIAAAAAAAAAN."),
         ]
     );
 }

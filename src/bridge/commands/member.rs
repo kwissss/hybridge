@@ -97,7 +97,8 @@ fn help_line(prefix: &str) -> String {
         .filter(|definition| works_in_game(definition))
         .map(|definition| format!("{prefix}{}", definition.name))
         .collect();
-    format!("Commands: {}", names.join(", "))
+    let (last, others) = names.split_last().expect("some commands work in the game");
+    format!("The commands are {} and {last}.", others.join(", "))
 }
 
 fn help_embed() -> Embed {
