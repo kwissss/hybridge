@@ -104,8 +104,15 @@ fn game_level_replies_in_one_line_and_on_discord() {
         .into_iter()
         .filter(|action| !matches!(action, Action::Fetch(_)))
         .partition(|action| matches!(action, Action::SendInGame(_)));
-    let reply = "SkyBlock level for PolarBlunk (Apple) is 539.23 | 77 XP to level 540";
+    let reply =
+        "SkyBlock level for PolarBlunk (Apple): 539 | Total XP: 53,923 | XP for level 540: 77";
     assert_eq!(sent, [gc(reply)]);
+    // Pridge's level rule, from formats_default.json of shrimple-guild/pridge at commit 480d447.
+    let pridge_level = regex::Regex::new(
+        r"^(.+) level for (.+) \((.+)\): (.+) \| Total XP: (.+) \| XP for level (.+): (.+)$",
+    )
+    .unwrap();
+    assert!(pridge_level.is_match(reply));
     assert_eq!(
         posted,
         [
@@ -468,7 +475,9 @@ fn slash_level_in_a_bridge_channel_also_answers_in_game() {
         sends_over_time(&mut core, actions, now),
         [
             gc("Alice: /level PolarBlunk"),
-            gc("SkyBlock level for PolarBlunk (Apple) is 539.23 | 77 XP to level 540"),
+            gc(
+                "SkyBlock level for PolarBlunk (Apple): 539 | Total XP: 53,923 | XP for level 540: 77"
+            ),
         ]
     );
 
@@ -491,11 +500,11 @@ fn slash_level_in_a_bridge_channel_also_answers_in_game() {
 }
 
 #[test]
-fn game_level_shows_the_progress_as_hundredths() {
-    // Hand-made: 5 XP into level 539.
+fn game_level_writes_large_numbers_with_thousands_separators() {
+    // Hand-made: 5 XP into level 12345.
     let body = r#"{"success":true,"profiles":[
         {"cute_name":"Apple","selected":true,"members":{"02dc5178f7ec425484011a57a7442a2f":
-            {"leveling":{"experience":53905},"profile":{}}}}]}"#;
+            {"leveling":{"experience":1234505},"profile":{}}}}]}"#;
     let (mut core, now) = ready_core();
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !level PolarBlunk"), now);
     actions.extend(core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now));
@@ -503,7 +512,7 @@ fn game_level_shows_the_progress_as_hundredths() {
     assert_eq!(
         sends_over_time(&mut core, actions, now),
         [gc(
-            "SkyBlock level for PolarBlunk (Apple) is 539.05 | 95 XP to level 540"
+            "SkyBlock level for PolarBlunk (Apple): 12,345 | Total XP: 1,234,505 | XP for level 12,346: 95"
         )]
     );
 }

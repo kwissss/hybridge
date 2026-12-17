@@ -1809,6 +1809,7 @@ dependencies = [
  "opentelemetry-prometheus",
  "opentelemetry_sdk",
  "prometheus",
+ "regex",
  "reqwest",
  "rusqlite",
  "rustls",

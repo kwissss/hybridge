@@ -28,3 +28,6 @@ twilight-cache-inmemory = { version = "0.18.0", features = ["permission-calculat
 twilight-gateway = { version = "0.18.0", default-features = false, features = ["rustls-webpki-roots"] }
 twilight-http = { version = "0.18.0", default-features = false, features = ["rustls-webpki-roots"] }
 twilight-model = "0.18.0"
+
+[dev-dependencies]
+regex = "1.13.2"

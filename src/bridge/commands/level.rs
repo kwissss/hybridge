@@ -1,6 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::{Definition, Invocation, Level, PLAYER, Run};
+use crate::bridge::answer_style::thousands;
 use crate::bridge::embeds::{Embed, GREEN, head};
 use crate::bridge::{Action, Core};
 
@@ -36,16 +37,16 @@ impl SkyBlockLevel {
     }
 }
 
-// A colon would make mods that parse bridge lines read the line as a Discord message.
+// Pridge redraws a line in the exact shape of its level rule as a block.
 pub fn level_line(level: &SkyBlockLevel) -> String {
-    let progress = level.experience % XP_PER_LEVEL;
     format!(
-        "SkyBlock level for {} ({}) is {}.{progress:02} | {} XP to level {}",
+        "SkyBlock level for {} ({}): {} | Total XP: {} | XP for level {}: {}",
         level.player,
         level.profile,
-        level.level(),
-        XP_PER_LEVEL - progress,
-        level.level() + 1
+        thousands(level.level()),
+        thousands(level.experience),
+        thousands(level.level() + 1),
+        XP_PER_LEVEL - level.experience % XP_PER_LEVEL
     )
 }
 

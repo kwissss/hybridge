@@ -184,7 +184,7 @@ fn a_ban_from_the_page_of_a_player_outside_the_guild_asks_nothing() {
                 fields: vec![
                     form_field("Player", 16, true),
                     form_field("Reason", 100, true),
-                    form_field("Duration, such as 30d. Empty for no end", 8, false),
+                    form_field("Duration, such as 30d. Empty for no end", 32, false),
                 ],
             },
         }]
@@ -272,7 +272,7 @@ fn a_ban_needs_a_known_player_and_a_valid_duration() {
         core.handle(officer_slash("ban", &["Steve", "spam", "30x"], "t1"), now),
         [refused(
             "Ban",
-            "Write the duration as a number and a unit, for example 12h or 30d."
+            "Write the duration as numbers and units, for example 30m, 1h30m, 2 weeks, or 1 month."
         )]
     );
     core.handle(
