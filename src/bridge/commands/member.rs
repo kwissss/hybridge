@@ -1,6 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::{Definition, Invocation, Level, Run, all, result_embed, works_in_game};
+use crate::bridge::answer_style::duration;
 use crate::bridge::embeds::{Embed, GREEN, RED};
 use crate::bridge::{Action, Core, Requester, Response};
 
@@ -127,20 +128,10 @@ fn state(up: bool) -> &'static str {
 
 fn status_line(minecraft: bool, discord: bool, uptime: Duration) -> String {
     format!(
-        "Hypixel {}, Discord {}, up {}",
+        "Hypixel {}, Discord {}, up {}.",
         state(minecraft),
         state(discord),
-        hours_minutes_seconds(uptime)
-    )
-}
-
-fn hours_minutes_seconds(duration: Duration) -> String {
-    let seconds = duration.as_secs();
-    format!(
-        "{}h {}m {}s",
-        seconds / 3600,
-        seconds / 60 % 60,
-        seconds % 60
+        duration(uptime)
     )
 }
 
@@ -149,7 +140,7 @@ fn status_embed(minecraft: bool, discord: bool, uptime: Duration, queued: usize)
         "Hypixel: {}\nDiscord: {}\nUptime: {}",
         state(minecraft),
         state(discord),
-        hours_minutes_seconds(uptime)
+        duration(uptime)
     );
     if queued > 0 {
         description.push_str(&format!("\nSend queue: {queued}"));
