@@ -264,9 +264,6 @@ impl Store {
             "SELECT uuid, player, reason, officer, at, until FROM bans ORDER BY rowid",
             [],
             |row| {
-                let time = |seconds: i64| {
-                    UNIX_EPOCH + Duration::from_secs(u64::try_from(seconds).unwrap_or_default())
-                };
                 let (uuid, player, reason) = (row.get(0)?, row.get(1)?, row.get(2)?);
                 let (at, until) = (time(row.get(4)?), row.get::<_, Option<i64>>(5)?.map(time));
                 Ok(discord_id(row.get(3)?).map(|officer| Ban {
@@ -414,10 +411,10 @@ impl Store {
             "SELECT at, member, setting, old, new FROM history ORDER BY id DESC LIMIT ?1",
             [i64::try_from(limit).unwrap_or(i64::MAX)],
             |row| {
-                let at = u64::try_from(row.get::<_, i64>(0)?).unwrap_or_default();
+                let at = time(row.get(0)?);
                 let (setting, old, new) = (row.get(2)?, row.get(3)?, row.get(4)?);
                 Ok(discord_id(row.get(1)?).map(|member| Change {
-                    at: UNIX_EPOCH + Duration::from_secs(at),
+                    at,
                     member,
                     setting,
                     old,
@@ -433,11 +430,10 @@ impl Store {
             "SELECT uuid, name, at FROM last_seen ORDER BY rowid",
             [],
             |row| {
-                let at = u64::try_from(row.get::<_, i64>(2)?).unwrap_or_default();
                 Ok(Some(Seen {
                     uuid: row.get(0)?,
                     name: row.get(1)?,
-                    at: UNIX_EPOCH + Duration::from_secs(at),
+                    at: time(row.get(2)?),
                 }))
             },
         )
@@ -532,6 +528,10 @@ fn discord_id(id: i64) -> Option<NonZeroU64> {
 
 fn unix(time: SystemTime) -> i64 {
     i64::try_from(bridge::unix(time)).unwrap_or(i64::MAX)
+}
+
+fn time(seconds: i64) -> SystemTime {
+    UNIX_EPOCH + Duration::from_secs(u64::try_from(seconds).unwrap_or_default())
 }
 
 pub enum StoreJob {

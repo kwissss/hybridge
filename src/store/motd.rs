@@ -1,9 +1,7 @@
-use std::time::{Duration, UNIX_EPOCH};
-
 use rusqlite::{OptionalExtension, params};
 use tracing::warn;
 
-use super::{Store, discord_id, sql_id, unix};
+use super::{Store, discord_id, sql_id, time, unix};
 use crate::bridge::MotdSchedule;
 
 // A MOTD line holds no line break, so the lines are kept as one text.
@@ -13,8 +11,6 @@ fn lines(text: &str) -> Vec<String> {
 
 impl Store {
     pub fn motd_schedule(&self) -> Option<MotdSchedule> {
-        let time =
-            |seconds: i64| UNIX_EPOCH + Duration::from_secs(u64::try_from(seconds).unwrap_or(0));
         self.connection()
             .query_row(
                 "SELECT lines, start_at, end_at, officer, previous FROM motd_schedule",

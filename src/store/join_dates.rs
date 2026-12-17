@@ -1,14 +1,10 @@
-use std::time::{Duration, UNIX_EPOCH};
-
 use rusqlite::params;
 
-use super::{Store, unix};
+use super::{Store, time, unix};
 use crate::bridge::JoinDate;
 
 impl Store {
     pub fn join_dates(&self) -> Vec<JoinDate> {
-        let time =
-            |seconds: i64| UNIX_EPOCH + Duration::from_secs(u64::try_from(seconds).unwrap_or(0));
         self.rows(
             "the join dates",
             "SELECT uuid, joined, celebrated FROM join_dates ORDER BY rowid",

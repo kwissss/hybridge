@@ -1,8 +1,6 @@
-use std::time::{Duration, UNIX_EPOCH};
-
 use rusqlite::params;
 
-use super::{Store, discord_id, sql_id, unix};
+use super::{Store, discord_id, sql_id, time, unix};
 use crate::bridge::InactivityNotice;
 
 impl Store {
@@ -12,12 +10,11 @@ impl Store {
             "SELECT member, reason, until FROM inactivity ORDER BY until",
             [],
             |row| {
-                let until = u64::try_from(row.get::<_, i64>(2)?).unwrap_or_default();
-                let reason = row.get(1)?;
+                let (reason, until) = (row.get(1)?, time(row.get(2)?));
                 Ok(discord_id(row.get(0)?).map(|member| InactivityNotice {
                     member,
                     reason,
-                    until: UNIX_EPOCH + Duration::from_secs(until),
+                    until,
                 }))
             },
         )
