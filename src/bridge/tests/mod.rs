@@ -6,6 +6,7 @@ mod bans;
 mod commands;
 mod connection;
 mod delivery;
+mod durations;
 mod guild_notifications;
 mod guild_settings;
 mod hypixel_filters;
