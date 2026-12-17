@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use super::{
     Ban, BotAccess, Card, Change, Chat, Departure, Embed, Fetch, Fetched, InactivityNotice,
-    JoinDate, LimitUse, Link, MessageRef, MotdSchedule, Panel, PanelInput, Refusal, Seen,
-    WaitlistState,
+    JoinDate, LimitUse, Link, MessageRef, MotdSchedule, Panel, PanelInput, PendingApproval,
+    Refusal, Seen, WaitlistState,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -53,6 +53,11 @@ pub enum Event {
     // The card of this player's join request, or None when Discord refused it.
     JoinRequestPosted {
         player: String,
+        message: Option<MessageRef>,
+    },
+    // The post of this approval request, or None when Discord refused it.
+    ApprovalRequestPosted {
+        request: NonZeroU64,
         message: Option<MessageRef>,
     },
     // The DM to this member, or None when Discord refused it.
@@ -307,6 +312,7 @@ pub enum Action {
     // The bans changed, so the store gets all of them.
     SaveBans(Vec<Ban>),
     SaveLimitUses(Vec<LimitUse>),
+    SavePendingApprovals(Vec<PendingApproval>),
     SaveWaitlist(WaitlistState),
     // The inactivity notices changed, so the store gets all of them.
     SaveInactivityNotices(Vec<InactivityNotice>),
@@ -330,7 +336,10 @@ pub enum Action {
         remove: Vec<NonZeroU64>,
         nickname: Option<String>,
     },
-    PostButtons {
+    // An approval request, by the ID of the asking interaction. Event::ApprovalRequestPosted
+    // gives the post's ID back.
+    PostApprovalRequest {
+        request: NonZeroU64,
         channel: NonZeroU64,
         embed: Embed,
         buttons: Vec<Button>,
@@ -357,6 +366,11 @@ pub enum Action {
         message: MessageRef,
         card: Card,
         enabled: bool,
+    },
+    // Replaces the embed of a post of the bot and removes its buttons.
+    EditPost {
+        message: MessageRef,
+        embed: Embed,
     },
     SetAccountState(AccountState),
     // The game showed a message from Discord, which counts for the metric of relayed messages.

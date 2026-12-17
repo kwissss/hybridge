@@ -113,6 +113,7 @@ async fn main() -> ExitCode {
         limit_uses: store.limit_uses(),
         join_dates: store.join_dates(),
         departures: store.departures(),
+        pending_approvals: store.pending_approvals(),
         ..Settings::default()
     };
     for (key, value, source) in &config.settings {
@@ -287,13 +288,19 @@ impl Effects {
                     .fetched
                     .send(Event::JoinRequestPosted { player, message });
             }
-            Action::PostButtons {
+            Action::PostApprovalRequest {
+                request,
                 channel,
                 embed,
                 buttons,
             } => {
-                self.poster.post(channel, &[embed], &buttons, None).await;
+                let message = self.poster.post_buttons(channel, &embed, &buttons).await;
+                let message = message.map(|message| MessageRef { channel, message });
+                let _ = self
+                    .fetched
+                    .send(Event::ApprovalRequestPosted { request, message });
             }
+            Action::EditPost { message, embed } => self.poster.edit_post(message, &embed).await,
             Action::PostSignUp { channel, card } => {
                 let message = self.poster.post_card(channel, &card).await;
                 let _ = self.fetched.send(Event::SignUpPosted { channel, message });
@@ -346,6 +353,9 @@ impl Effects {
             }
             Action::SaveBans(bans) => {
                 let _ = self.store_jobs.send(StoreJob::Bans(bans));
+            }
+            Action::SavePendingApprovals(pending) => {
+                let _ = self.store_jobs.send(StoreJob::PendingApprovals(pending));
             }
             Action::SaveLimitUses(uses) => {
                 let _ = self.store_jobs.send(StoreJob::LimitUses(uses));

@@ -78,6 +78,12 @@ pub async fn create_message(
     }
 }
 
+async fn message_id(posted: Posted<Message>) -> Option<NonZeroU64> {
+    let message = posted.model().await;
+    let message = message.inspect_err(|err| warn!(error = %err, "cannot read a post"));
+    Some(message.ok()?.id.into_nonzero())
+}
+
 fn passes(err: &Error) -> bool {
     match err.kind() {
         ErrorType::RequestError | ErrorType::RequestTimedOut => true,
@@ -178,6 +184,39 @@ impl Poster {
             .is_some()
     }
 
+    // None when Discord refused the post.
+    pub async fn post_buttons(
+        &self,
+        channel: NonZeroU64,
+        embed: &Embed,
+        buttons: &[Button],
+    ) -> Option<NonZeroU64> {
+        let embeds = [discord_embed(embed)];
+        let components = [button_row(buttons)];
+        let posted = create_message(
+            &self.client,
+            channel,
+            &embeds,
+            Some(&components),
+            None,
+            None,
+        )
+        .await?;
+        message_id(posted).await
+    }
+
+    pub async fn edit_post(&self, message: MessageRef, embed: &Embed) {
+        let embeds = [discord_embed(embed)];
+        let request = self
+            .client
+            .update_message(Id::from(message.channel), Id::from(message.message))
+            .embeds(Some(&embeds))
+            .components(Some(&[]));
+        if let Err(err) = send(&self.client, request).await {
+            warn!(error = %err, "cannot edit a message");
+        }
+    }
+
     pub async fn post_card(&self, channel: NonZeroU64, card: &Card) -> Option<NonZeroU64> {
         let head = self.head(card).await;
         let components = card::components(card, &head, true);
@@ -191,9 +230,7 @@ impl Poster {
             None,
         )
         .await?;
-        let message = posted.model().await;
-        let message = message.inspect_err(|err| warn!(error = %err, "cannot read a post"));
-        Some(message.ok()?.id.into_nonzero())
+        message_id(posted).await
     }
 
     // A member who blocks DMs from server members makes this fail.

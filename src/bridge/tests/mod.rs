@@ -32,6 +32,7 @@ mod offers;
 mod online;
 mod panel;
 mod panel_access;
+mod pending_approvals;
 mod purge;
 mod purge_kicks;
 mod queries;
@@ -100,6 +101,7 @@ fn settings() -> Settings {
         kick_approval: false,
         ban_approval: false,
         demote_approval: false,
+        pending_approvals: Vec::new(),
         stay: StayConditions::default(),
     }
 }

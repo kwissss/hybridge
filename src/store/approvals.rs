@@ -1,0 +1,48 @@
+use rusqlite::params;
+
+use super::{Store, discord_id, sql_id};
+use crate::bridge::{MessageRef, PendingApproval};
+
+impl Store {
+    pub fn pending_approvals(&self) -> Vec<PendingApproval> {
+        self.rows(
+            "the approval requests",
+            "SELECT channel, message, officer, command, player FROM approvals ORDER BY rowid",
+            [],
+            |row| {
+                let (command, player) = (row.get(3)?, row.get(4)?);
+                let post = discord_id(row.get(0)?)
+                    .zip(discord_id(row.get(1)?))
+                    .map(|(channel, message)| MessageRef { channel, message });
+                Ok(post
+                    .zip(discord_id(row.get(2)?))
+                    .map(|(post, officer)| PendingApproval {
+                        post,
+                        officer,
+                        command,
+                        player,
+                    }))
+            },
+        )
+    }
+
+    pub fn save_pending_approvals(&self, pending: &[PendingApproval]) {
+        self.write("the approval requests", |transaction| {
+            transaction.execute("DELETE FROM approvals", [])?;
+            for request in pending {
+                transaction.execute(
+                    "INSERT INTO approvals (channel, message, officer, command, player) \
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                    params![
+                        sql_id(request.post.channel),
+                        sql_id(request.post.message),
+                        sql_id(request.officer),
+                        request.command,
+                        request.player
+                    ],
+                )?;
+            }
+            Ok(())
+        });
+    }
+}

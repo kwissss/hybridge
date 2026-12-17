@@ -3,15 +3,18 @@ use std::time::{Duration, Instant};
 
 use super::bans::BAN;
 use super::guild::{DEMOTE, KICK};
-use super::moderation::{ModerationRequest, audit};
-use super::{Definition, Level, audit_embed, failure_embed, result_embed};
+use super::moderation::{ModerationRequest, Waiting, audit};
+use super::{Definition, Level, audit_embed, failure_embed, find, result_embed};
 use crate::bridge::bans::BanRequest;
 use crate::bridge::embeds::{RED, YELLOW, unix};
 use crate::bridge::lookups::UuidUse;
-use crate::bridge::{Action, Button, ButtonPress, Card, Core, Embed, Interaction, Response};
+use crate::bridge::{
+    Action, Button, ButtonPress, Card, Core, Embed, Interaction, MessageRef, Response,
+};
 
 const APPROVAL_TIME: Duration = Duration::from_secs(24 * 3600);
 const ENDED: &str = "Nobody approved it within 24 hours.";
+const RESTARTED: &str = "This request ended, because the bridge restarted.";
 
 // Whether an action waits for a second officer before it runs.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -21,6 +24,16 @@ pub enum Approval {
     Needed,
     // The officer or admin who approved it.
     By(NonZeroU64),
+}
+
+// An approval request as the store keeps it, so that the next start can end it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PendingApproval {
+    pub post: MessageRef,
+    pub officer: NonZeroU64,
+    // As the officer wrote it.
+    pub command: String,
+    pub player: String,
 }
 
 // An officer's action that waits in the officer channel for a second officer.
@@ -125,7 +138,8 @@ impl Core {
             request.officer(),
             request.command()
         );
-        let post = Action::PostButtons {
+        let post = Action::PostApprovalRequest {
+            request: id,
             channel,
             embed: result_embed(title, &text, YELLOW),
             buttons: vec![
@@ -143,7 +157,7 @@ impl Core {
         };
         self.moderation
             .approvals
-            .insert(id, (request, now + APPROVAL_TIME));
+            .insert(id, (request, now + APPROVAL_TIME, None));
         let text = format!("Another officer must approve this. The request is in <#{channel}>.");
         vec![
             Action::Respond {
@@ -186,7 +200,7 @@ impl Core {
             self.moderation
                 .approvals
                 .get(id)
-                .is_some_and(|(_, expires)| now < *expires)
+                .is_some_and(|(_, expires, _)| now < *expires)
         }) else {
             return vec![Action::Respond {
                 interaction,
@@ -198,11 +212,12 @@ impl Core {
         if self.moderation.approvals[&id].0.officer() == user {
             return refuse("Another officer or an admin must answer your request.");
         }
-        let (request, expires) = self
+        let (request, expires, post) = self
             .moderation
             .approvals
             .remove(&id)
             .expect("the request is still pending");
+        let saved = post.map(|_| self.save_approvals());
         let title = request.title();
         let update = |text: &str, color| Action::Respond {
             interaction: interaction.clone(),
@@ -216,18 +231,22 @@ impl Core {
                 "<@{user}> denied your request for {}, so it did not run.",
                 request.command()
             );
-            return vec![
+            let mut actions = vec![
                 update(&text, RED),
                 request.audit(&format!("Denied by <@{user}>."), RED),
                 request.tell_officer(told),
             ];
+            actions.extend(saved);
+            return actions;
         }
         let running = format!("<@{user}> approved it. Running {}…", request.command());
-        match request {
+        let mut actions = match request {
             ApprovalRequest::Guild(mut request) => {
                 if !self.connections.minecraft() {
                     let request = ApprovalRequest::Guild(request);
-                    self.moderation.approvals.insert(id, (request, expires));
+                    self.moderation
+                        .approvals
+                        .insert(id, (request, expires, post));
                     return refuse("The bridge is not connected to Hypixel.");
                 }
                 // Other actions of the officer may have run since the request.
@@ -237,7 +256,9 @@ impl Core {
                         self.over_limit(request.officer, limit, &request.command, now)
                     {
                         let shown = format!("<@{}> reached their daily limit.", request.officer);
-                        return vec![update(&shown, RED), audit(&request, &text, RED), alert];
+                        let mut actions = vec![update(&shown, RED), audit(&request, &text, RED)];
+                        actions.extend([alert].into_iter().chain(saved));
+                        return actions;
                     }
                     counted = Some(self.count_use(request.officer, limit, now));
                 }
@@ -255,7 +276,9 @@ impl Core {
                 actions.extend(self.find_uuid(&player, UuidUse::Ban(request), now));
                 actions
             }
-        }
+        };
+        actions.extend(saved);
+        actions
     }
 
     pub(in crate::bridge) fn expired_approvals(&mut self, now: Instant) -> Vec<Action> {
@@ -263,19 +286,97 @@ impl Core {
             .moderation
             .approvals
             .iter()
-            .filter(|(_, (_, expires))| now >= *expires)
+            .filter(|(_, (_, expires, _))| now >= *expires)
             .map(|(&id, _)| id)
             .collect();
-        expired
+        let ended: Vec<Waiting> = expired
             .into_iter()
             .filter_map(|id| self.moderation.approvals.remove(&id))
-            .flat_map(|(request, _)| {
+            .collect();
+        let posted = ended.iter().any(|(_, _, post)| post.is_some());
+        let mut actions: Vec<Action> = ended
+            .into_iter()
+            .flat_map(|(request, _, _)| {
                 let told = format!(
                     "Nobody approved your request for {} within 24 hours, so it did not run.",
                     request.command()
                 );
                 [request.audit(ENDED, YELLOW), request.tell_officer(told)]
             })
-            .collect()
+            .collect();
+        if posted {
+            actions.push(self.save_approvals());
+        }
+        actions
+    }
+
+    pub(in crate::bridge) fn approval_posted(
+        &mut self,
+        request: NonZeroU64,
+        message: Option<MessageRef>,
+    ) -> Vec<Action> {
+        let waiting = self.moderation.approvals.get_mut(&request);
+        let Some(((_, _, post), message)) = waiting.zip(message) else {
+            return vec![];
+        };
+        *post = Some(message);
+        vec![self.save_approvals()]
+    }
+
+    fn save_approvals(&self) -> Action {
+        let mut pending: Vec<PendingApproval> = self
+            .moderation
+            .approvals
+            .values()
+            .filter_map(|(request, _, post)| {
+                Some(PendingApproval {
+                    post: (*post)?,
+                    officer: request.officer(),
+                    command: request.command().into(),
+                    player: request.player().into(),
+                })
+            })
+            .collect();
+        pending.sort_by_key(|kept| kept.post.message);
+        Action::SavePendingApprovals(pending)
+    }
+
+    // A request does not survive a restart, so the start ends each one from before it.
+    pub(in crate::bridge) fn end_kept_approvals(&mut self) -> Vec<Action> {
+        let kept = std::mem::take(&mut self.moderation.kept_approvals);
+        if kept.is_empty() {
+            return vec![];
+        }
+        let mut actions = Vec::new();
+        for request in kept {
+            let name = request.command.trim_start_matches('/').split(' ').next();
+            let title = name
+                .and_then(find)
+                .map_or("Approval", |command| command.title);
+            let told = format!(
+                "The bridge restarted, so your request for {} ended and did not run. Run the \
+                 command again if it is still needed.",
+                request.command
+            );
+            actions.extend([
+                Action::EditPost {
+                    message: request.post,
+                    embed: result_embed(title, RESTARTED, YELLOW),
+                },
+                Action::audit(audit_embed(
+                    title,
+                    request.officer,
+                    &request.command,
+                    "The bridge restarted, so the request ended.",
+                    YELLOW,
+                )),
+                Action::DirectMessage {
+                    member: request.officer,
+                    card: Card::new(RED, Some(&request.player), vec![told], Vec::new()),
+                },
+            ]);
+        }
+        actions.push(self.save_approvals());
+        actions
     }
 }

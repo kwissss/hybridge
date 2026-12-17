@@ -68,6 +68,7 @@ pub use chat_line::Chat;
 use chat_line::{ChatLine, Rejection};
 pub use closed::stop_reason;
 use commands::Level;
+pub use commands::approvals::PendingApproval;
 use commands::moderation::Moderation;
 use commands::online::OnlineList;
 use commands::queries::Queries;
@@ -232,6 +233,7 @@ pub struct Settings {
     pub kick_approval: bool,
     pub ban_approval: bool,
     pub demote_approval: bool,
+    pub pending_approvals: Vec<PendingApproval>,
     pub stay: StayConditions,
 }
 
@@ -295,6 +297,7 @@ impl Core {
                 .map(|date| (date.uuid.clone(), date))
                 .collect(),
             departures: std::mem::take(&mut settings.departures),
+            moderation: Moderation::new(std::mem::take(&mut settings.pending_approvals)),
             settings,
             connections: Connections::default(),
             bridge_account: BridgeAccount::default(),
@@ -306,7 +309,6 @@ impl Core {
             started: None,
             logout_reply: None,
             lookups: Lookups::default(),
-            moderation: Moderation::default(),
             queries: Queries::default(),
             members: Members::default(),
             purge: purge::Purge::default(),
@@ -324,6 +326,7 @@ impl Core {
         let mut actions = self.apply(event, now);
         if first {
             actions.extend(self.start_waitlist(now));
+            actions.extend(self.end_kept_approvals());
         }
         actions.extend(self.connection_tick(now));
         for waiter in self.awaiting.expired(now) {
@@ -475,6 +478,9 @@ impl Core {
             Event::SignUpPosted { channel, message } => self.sign_up_posted(channel, message, now),
             Event::JoinRequestPosted { player, message } => {
                 self.join_request_posted(&player, message)
+            }
+            Event::ApprovalRequestPosted { request, message } => {
+                self.approval_posted(request, message)
             }
             Event::DirectMessageSent { member, message } => {
                 self.offer_dm_sent(member, message, now)

@@ -38,6 +38,7 @@ impl Default for Settings {
             welcome: false,
             welcome_template: DEFAULT_WELCOME.into(),
             motd_schedule: None,
+            pending_approvals: Vec::new(),
             inactivity_notices: Vec::new(),
             max_inactivity: Duration::ZERO,
             kick_limit: None,

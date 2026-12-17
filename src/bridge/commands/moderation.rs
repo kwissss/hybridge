@@ -2,7 +2,7 @@ use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::approvals::{Approval, ApprovalRequest};
+use super::approvals::{Approval, ApprovalRequest, PendingApproval};
 use super::guild::{self, GuildInput, LEAVE};
 use crate::bridge::awaiting::{NO_ANSWER, Waiter};
 use crate::bridge::commands::replies;
@@ -10,7 +10,9 @@ use crate::bridge::commands::{self, Definition, Level, audit_embed, result_embed
 use crate::bridge::embeds::alert;
 use crate::bridge::embeds::{GREEN, RED, YELLOW};
 use crate::bridge::limits::DailyLimit;
-use crate::bridge::{Action, ButtonPress, Core, Interaction, Kick, ONLINE_LINE, Response, in_game};
+use crate::bridge::{
+    Action, ButtonPress, Core, Interaction, Kick, MessageRef, ONLINE_LINE, Response, in_game,
+};
 
 pub(in crate::bridge) struct ModerationRequest {
     pub(in crate::bridge) definition: &'static Definition,
@@ -71,8 +73,21 @@ pub struct Moderation {
     // Kicks that wait for the officer's confirmation, by the slash command's ID.
     pub(in crate::bridge) confirmations: HashMap<NonZeroU64, (ModerationRequest, Instant)>,
     // Requests that wait for a second officer, by the ID of the asking interaction, with
-    // their end.
-    pub(in crate::bridge) approvals: HashMap<NonZeroU64, (ApprovalRequest, Instant)>,
+    // their end and their post.
+    pub(in crate::bridge) approvals: HashMap<NonZeroU64, Waiting>,
+    // Requests from before a restart, which the start ends.
+    pub(in crate::bridge) kept_approvals: Vec<PendingApproval>,
+}
+
+pub(in crate::bridge) type Waiting = (ApprovalRequest, Instant, Option<MessageRef>);
+
+impl Moderation {
+    pub(in crate::bridge) fn new(kept_approvals: Vec<PendingApproval>) -> Self {
+        Self {
+            kept_approvals,
+            ..Self::default()
+        }
+    }
 }
 
 impl Core {

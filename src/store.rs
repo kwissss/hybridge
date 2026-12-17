@@ -12,9 +12,10 @@ use tracing::warn;
 
 use crate::bridge::{
     self, Ban, Change, Departure, InactivityNotice, JoinDate, LimitUse, Link, MotdSchedule,
-    Refusal, Seen, WaitlistState,
+    PendingApproval, Refusal, Seen, WaitlistState,
 };
 
+mod approvals;
 mod departures;
 mod inactivity;
 mod join_dates;
@@ -109,6 +110,15 @@ const MIGRATIONS: &[&str] = &[
         officer INTEGER,
         kicker TEXT,
         reason TEXT
+    );
+",
+    "
+    CREATE TABLE approvals (
+        channel INTEGER NOT NULL,
+        message INTEGER NOT NULL,
+        officer INTEGER NOT NULL,
+        command TEXT NOT NULL,
+        player TEXT NOT NULL
     );
 ",
 ];
@@ -536,6 +546,7 @@ pub enum StoreJob {
     ForgetSeen(String),
     Bans(Vec<Ban>),
     LimitUses(Vec<LimitUse>),
+    PendingApprovals(Vec<PendingApproval>),
     Waitlist(WaitlistState),
     MotdSchedule(Option<MotdSchedule>),
     InactivityNotices(Vec<InactivityNotice>),
@@ -559,6 +570,7 @@ pub fn spawn(store: Store) -> (mpsc::UnboundedSender<StoreJob>, JoinHandle<()>) 
                 StoreJob::Departure(departure) => store.save_departure(&departure),
                 StoreJob::Bans(bans) => store.save_bans(&bans),
                 StoreJob::LimitUses(uses) => store.save_limit_uses(&uses),
+                StoreJob::PendingApprovals(pending) => store.save_pending_approvals(&pending),
                 StoreJob::Waitlist(waitlist) => store.save_waitlist(&waitlist, SystemTime::now()),
                 StoreJob::MotdSchedule(schedule) => store.save_motd_schedule(schedule.as_ref()),
                 StoreJob::InactivityNotices(notices) => store.save_inactivity_notices(&notices),
