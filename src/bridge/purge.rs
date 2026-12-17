@@ -26,7 +26,7 @@ pub struct StayConditions {
 #[derive(Default)]
 pub(super) struct Purge {
     pub(super) review: Option<Review>,
-    pub(super) run: Option<Run>,
+    pub(super) run: Option<PurgeRun>,
 }
 
 // The list that waits for the admin's confirmation.
@@ -39,7 +39,7 @@ pub(super) struct Review {
 }
 
 // Kicks go out one at a time, so Stop leaves the rest in the guild.
-pub(super) struct Run {
+pub(super) struct PurgeRun {
     panel: NonZeroU64,
     admin: NonZeroU64,
     admin_name: String,
@@ -52,7 +52,7 @@ pub(super) struct Run {
     pub(super) stopped: Option<&'static str>,
 }
 
-impl Run {
+impl PurgeRun {
     pub(super) fn done(&self) -> bool {
         self.current.is_none() && self.left.is_empty()
     }
@@ -164,7 +164,7 @@ impl Core {
             return vec![];
         };
         let left: VecDeque<String> = review.members.into_iter().map(|(name, _)| name).collect();
-        self.purge.run = Some(Run {
+        self.purge.run = Some(PurgeRun {
             panel,
             admin,
             admin_name,

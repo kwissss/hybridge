@@ -6,7 +6,7 @@ use super::connection::NOT_CONNECTED;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, PanelButton, Style, button};
-use super::purge::{Review, Run};
+use super::purge::{PurgeRun, Review};
 use super::setting::{Key, SettingValue};
 use super::{BUTTONS_IN_A_ROW, Core};
 
@@ -269,7 +269,7 @@ fn unseen_note(unseen: usize) -> String {
     )
 }
 
-fn run_blocks(panel: NonZeroU64, run: &Run) -> Vec<Block> {
+fn run_blocks(panel: NonZeroU64, run: &PurgeRun) -> Vec<Block> {
     let done = run.kicked + run.failed.len();
     if let Some(current) = &run.current {
         let text = match run.stopped {
