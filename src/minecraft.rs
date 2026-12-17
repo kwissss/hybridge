@@ -264,9 +264,19 @@ async fn handle(client: Client, event: GameEvent, state: State) {
 }
 
 // Walks the components in the order that azalea's own text conversion uses.
+// A translation's text component already holds the translation's siblings.
 fn flatten_chat(component: &FormattedText, parent_color: Option<u32>, line: &mut ChatText) {
-    let base = component.get_base();
-    let color = base
+    let text = match component.clone() {
+        FormattedText::Text(text) => text,
+        FormattedText::Translatable(c) => c.into_text_component().unwrap_or_default(),
+        FormattedText::Keybind(c) => c.into_text_component(),
+        FormattedText::Score(c) => c.into_text_component(),
+        FormattedText::Selector(c) => c.into_text_component(),
+        FormattedText::Nbt(c) => c.into_text_component(),
+        FormattedText::Object(c) => c.into_text_component(),
+    };
+    let color = text
+        .base
         .style
         .color
         .as_ref()
@@ -274,20 +284,11 @@ fn flatten_chat(component: &FormattedText, parent_color: Option<u32>, line: &mut
         .or(parent_color);
     // Minecraft shows text without a color in white, so a run starts there too.
     let shown = color.unwrap_or(WHITE);
-    match component {
-        FormattedText::Text(text) => {
-            if !text.text.is_empty() {
-                line.colors.push((line.text.len(), shown));
-                line.text.push_str(&text.text);
-            }
-        }
-        FormattedText::Translatable(translatable) => {
-            if let Ok(text) = translatable.read() {
-                flatten_chat(&FormattedText::Text(text), color, line);
-            }
-        }
+    if !text.text.is_empty() {
+        line.colors.push((line.text.len(), shown));
+        line.text.push_str(&text.text);
     }
-    for sibling in &base.siblings {
+    for sibling in &text.base.siblings {
         flatten_chat(sibling, color, line);
     }
 }

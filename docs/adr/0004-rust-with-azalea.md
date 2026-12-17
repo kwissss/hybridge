@@ -21,6 +21,6 @@ azalea supports one Minecraft version per release and is pre-1.0. Each Minecraft
 
 azalea uses unstable Rust features, so the bridge builds with a pinned nightly toolchain. A newer nightly can break the azalea build. Each toolchain update therefore goes together with an azalea update.
 
-The bridge takes azalea from its Git repository at a pinned commit, because the crates.io release lags behind the supported Minecraft version.
+The bridge takes azalea from crates.io, so Renovate updates it like any other crate. If a crates.io release ever lags behind the Minecraft version that the bridge needs, azalea can come from its Git repository at a pinned commit for a while. Renovate cannot update such a pin, because it reads azalea's branch names, such as `26.4.1`, as versions.
 
 azalea depends on `socks5-impl`, which is licensed GPL-3.0-or-later. cargo-deny allows this license for that crate only. The source of the bridge stays MIT.
