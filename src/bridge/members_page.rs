@@ -180,6 +180,7 @@ impl Core {
         if !shown.is_empty() {
             blocks.push(Block::Select(Select::Choice {
                 id: Control::Page(Area::Members, "card".into()).id(panel),
+                placeholder: "Pick a member".into(),
                 options: shown
                     .iter()
                     .map(|(name, _)| (name.clone(), name.clone()))

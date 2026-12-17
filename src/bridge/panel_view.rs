@@ -69,6 +69,7 @@ pub enum Select {
     },
     Choice {
         id: String,
+        placeholder: String,
         // Label and value of each option.
         options: Vec<(String, String)>,
         selected: String,

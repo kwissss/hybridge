@@ -457,6 +457,7 @@ fn menu(select: &Select) -> Component {
         },
         Select::Choice {
             id,
+            placeholder,
             options,
             selected,
         } => SelectMenu {
@@ -473,7 +474,7 @@ fn menu(select: &Select) -> Component {
                     })
                     .collect(),
             ),
-            ..base(id, SelectMenuType::Text, "Pick one")
+            ..base(id, SelectMenuType::Text, placeholder)
         },
     })
 }

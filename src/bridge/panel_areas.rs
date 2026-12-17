@@ -281,6 +281,7 @@ impl Core {
                     "how Discord links appear in the game",
                     Some(Block::Select(Select::Choice {
                         id: Control::Set(Key::LinkEncoder).id(panel),
+                        placeholder: "Pick one".into(),
                         options: vec![
                             ("Pridge links".into(), "pridge".into()),
                             ("[link] and [image]".into(), "none".into()),

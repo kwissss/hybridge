@@ -61,6 +61,7 @@ fn each_members_page_has_a_select_menu_of_its_members() {
         selects(panel_of(&page)),
         [&Select::Choice {
             id: "cfg:900:members:card".into(),
+            placeholder: "Pick a member".into(),
             options: options(&["KRISTIAAAAAAAAAN", "Steve", "Alex", "Bob"]),
             selected: String::new(),
         }]
@@ -81,6 +82,7 @@ fn the_select_menu_of_the_second_page_holds_only_its_members() {
         selects(panel_of(&page)),
         [&Select::Choice {
             id: "cfg:900:members:card".into(),
+            placeholder: "Pick a member".into(),
             options: vec![
                 ("Player_26".into(), "Player_26".into()),
                 ("Player_27".into(), "Player_27".into()),
