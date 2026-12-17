@@ -82,3 +82,92 @@ fn the_select_menu_of_the_second_page_holds_only_its_members() {
         }]
     );
 }
+
+fn picks(core: &mut Core, player: &str, now: Instant) -> Vec<Action> {
+    core.handle(
+        super::panel::input(
+            &format!("cfg:{}:members:card", super::panel::PANEL),
+            &[player],
+            &[OFFICER_ROLE],
+            false,
+            "s1",
+        ),
+        now,
+    )
+}
+
+fn card_button(command: &str, player: &str, label: &'static str, danger: bool) -> Button {
+    Button {
+        id: format!("member:{command}:{player}"),
+        label,
+        danger,
+    }
+}
+
+fn card_buttons(player: &str) -> Vec<Button> {
+    vec![
+        card_button("promote", player, "Promote", false),
+        card_button("demote", player, "Demote", false),
+        card_button("setrank", player, "Set rank", false),
+        card_button("mute", player, "Mute", false),
+        card_button("unmute", player, "Unmute", false),
+        card_button("kick", player, "Kick", true),
+        card_button("ban", player, "Ban", true),
+    ]
+}
+
+fn private_card(card: Card) -> Action {
+    Action::Respond {
+        interaction: Interaction {
+            id: NonZeroU64::new(901).unwrap(),
+            token: "s1".into(),
+        },
+        response: Response::PrivateCard(card),
+    }
+}
+
+#[test]
+fn picking_a_member_opens_a_private_card() {
+    let (mut core, later) = page_open();
+    assert_eq!(
+        picks(&mut core, "Steve", later),
+        [private_card(Card {
+            color: 0x5865F2,
+            head: Some("Steve".into()),
+            sections: vec![
+                "## Steve\nRank **Officer**\n🟢 Online now\nLinked to <@7>".into(),
+                "Not banned".into(),
+            ],
+            buttons: card_buttons("Steve"),
+        })]
+    );
+    assert_eq!(
+        picks(&mut core, "Alex", later),
+        [private_card(Card {
+            color: 0x5865F2,
+            head: Some("Alex".into()),
+            sections: vec![
+                "## Alex\nRank **Member**\n⚫ Seen <t:1690000000:R>\nNo linked Discord user".into(),
+                "Not banned".into(),
+            ],
+            buttons: card_buttons("Alex"),
+        })]
+    );
+}
+
+#[test]
+fn the_card_of_a_banned_member_shows_the_ban() {
+    let (mut core, later) = page_open();
+    assert_eq!(
+        picks(&mut core, "Bob", later),
+        [private_card(Card {
+            color: RED,
+            head: Some("Bob".into()),
+            sections: vec![
+                "## Bob\nRank **Member**\n⚫ Not seen yet\nNo linked Discord user".into(),
+                "🚫 **Banned**, ends <t:1800000000:R>\n-# griefing · by <@8>".into(),
+            ],
+            buttons: card_buttons("Bob"),
+        })]
+    );
+}

@@ -277,6 +277,13 @@ impl Poster {
                 kind: InteractionResponseType::UpdateMessage,
                 data: Some(card::response_data(&card, self.head(&card).await)),
             },
+            Response::PrivateCard(card) => InteractionResponse {
+                kind: InteractionResponseType::ChannelMessageWithSource,
+                data: Some(InteractionResponseData {
+                    flags: Some(MessageFlags::IS_COMPONENTS_V2 | MessageFlags::EPHEMERAL),
+                    ..card::response_data(&card, self.head(&card).await)
+                }),
+            },
             Response::Update { embed } => InteractionResponse {
                 kind: InteractionResponseType::UpdateMessage,
                 data: Some(InteractionResponseData {

@@ -3,9 +3,11 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::answer_style::thousands;
+use super::commands::valid_player_name;
 use super::embeds::{escaped, unix};
 use super::guild_api::ApiGuild;
-use super::panel_pages::{Area, Control};
+use super::panel::PanelInput;
+use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, Select, Style, button};
 use super::{Action, Core};
 
@@ -59,11 +61,24 @@ impl Core {
         self.members.pages.remove(&panel);
     }
 
-    pub(super) fn members_control(&mut self, panel: NonZeroU64, action: &str) -> Vec<Action> {
+    pub(super) fn members_control(
+        &mut self,
+        panel: NonZeroU64,
+        action: &str,
+        input: &PanelInput,
+    ) -> Answer {
+        if action == "card" {
+            return match input.values.first().filter(|name| valid_player_name(name)) {
+                Some(player) => {
+                    Answer::Reply(self.member_picked(player, input.interaction.clone()))
+                }
+                None => Answer::Redraw(vec![]),
+            };
+        }
         if let Ok(page) = action.parse() {
             self.members.pages.insert(panel, page);
         }
-        vec![]
+        Answer::Redraw(vec![])
     }
 
     // The member list came, or Hypixel did not show it.

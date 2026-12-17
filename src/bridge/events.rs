@@ -129,6 +129,8 @@ pub enum Response {
     },
     // Replaces the card of a pressed button.
     UpdateCard(Card),
+    // A card that only the member who pressed or picked sees.
+    PrivateCard(Card),
     // A form with one text field, shown to the member who pressed a button.
     Modal {
         id: String,

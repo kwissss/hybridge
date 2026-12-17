@@ -254,7 +254,7 @@ impl Core {
     ) -> Answer {
         match area {
             Area::Motd => self.motd_control(panel, action, input, now),
-            Area::Members => Answer::Redraw(self.members_control(panel, action)),
+            Area::Members => self.members_control(panel, action, input),
             Area::Bans => self.bans_control(panel, action, input, now),
             Area::Joining => Answer::Redraw(self.joining_control(action, input, now)),
             _ => Answer::Redraw(vec![]),
