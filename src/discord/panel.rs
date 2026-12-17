@@ -336,7 +336,7 @@ fn components(panel: &Panel) -> Vec<Component> {
     })]
 }
 
-fn text(content: &str) -> Component {
+pub(super) fn text(content: &str) -> Component {
     Component::TextDisplay(TextDisplay {
         content: content.into(),
         id: None,

@@ -101,6 +101,7 @@ fn an_officer_opens_the_page_and_it_lists_the_members_by_rank() {
             name: "Alex".into(),
             at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
         }],
+        lookups: false,
         ..settings()
     });
     core.handle(Event::Connected(Side::Discord), now);
@@ -133,7 +134,10 @@ fn an_officer_opens_the_page_and_it_lists_the_members_by_rank() {
 
 #[test]
 fn online_dots_in_the_member_list_set_the_last_seen_time() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(Settings {
+        lookups: false,
+        ..settings()
+    });
     let opened = officer_opens(&mut core, now);
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
@@ -278,6 +282,152 @@ fn a_member_list_drops_the_rows_of_members_who_left() {
     assert!(
         actions.contains(&Action::ForgetSeen(gone.into())),
         "{actions:?}"
+    );
+}
+
+// Written by hand in the shape of the guild endpoint, as Hypixel's own Java client reads it:
+// each member's UUID, join time in milliseconds, and guild experience by day for 7 days.
+const HYPIXEL_GUILD: &str = include_str!("fixtures/hypixel_guild.json");
+const MOJANG_BRIDGE_ACCOUNT: &str =
+    r#"{"id":"4e2d8f3a9b1c4d5e8f7a6b5c4d3e2f1a","name":"KRISTIAAAAAAAAAN"}"#;
+const BRIDGE_ACCOUNT: &str = "4e2d8f3a9b1c4d5e8f7a6b5c4d3e2f1a";
+
+fn fetches(actions: &[Action]) -> Vec<&Fetch> {
+    actions
+        .iter()
+        .filter_map(|action| match action {
+            Action::Fetch(fetch) => Some(fetch),
+            _ => None,
+        })
+        .collect()
+}
+
+// The bridge account, Steve, and Bob, who are both offline. Only Steve has a last seen row.
+fn steve_and_bob_offline() -> Vec<Event> {
+    list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        line("                             -- Member --"),
+        listed("[VIP] Steve ●  Bob ●  ", &[false, false]),
+    ])
+}
+
+// The page is open, the guild answer is on its way, and the member list came.
+fn opened_with_key() -> (Core, Instant) {
+    let (mut core, now) = ready_core_with(Settings {
+        last_seen: vec![Seen {
+            uuid: STEVE.into(),
+            name: "Steve".into(),
+            at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
+        }],
+        ..settings()
+    });
+    let opened = officer_opens(&mut core, now);
+    assert_eq!(
+        fetches(&opened),
+        [&Fetch::KeyCheck, &Fetch::Uuid("kristiaaaaaaaaan".into())],
+        "{opened:?}"
+    );
+    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
+    let answer = core.handle(
+        fetched(
+            Fetch::Uuid("kristiaaaaaaaaan".into()),
+            MOJANG_BRIDGE_ACCOUNT,
+        ),
+        now,
+    );
+    assert_eq!(fetches(&answer), [&Fetch::Guild(BRIDGE_ACCOUNT.into())]);
+    sends_over_time(&mut core, opened, now);
+    let later = now + Duration::from_secs(6);
+    let listed = feed(&mut core, steve_and_bob_offline(), later);
+    // The last seen rows give the UUIDs, so a large guild sends no Mojang request per member.
+    assert_eq!(fetches(&listed), Vec::<&Fetch>::new());
+    (core, later)
+}
+
+#[test]
+fn with_a_key_the_page_shows_guild_experience_and_the_join_date() {
+    let (mut core, later) = opened_with_key();
+    let answer = core.handle(
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), HYPIXEL_GUILD),
+        later,
+    );
+    assert_eq!(
+        edited(&answer),
+        "## 👥 Members\n3 members · 1 online now\n\
+         **Guild Master**\n\
+         🟢 **KRISTIAAAAAAAAAN** · online now · 0 guild experience in 7 days · joined <t:1690000000:D>\n\
+         **Member**\n\
+         ⚫ **Bob** · not seen yet\n\
+         ⚫ **Steve** · seen <t:1690000000:R> · 12,345 guild experience in 7 days · joined <t:1700000000:D>"
+    );
+}
+
+#[test]
+fn a_second_opening_within_an_hour_uses_the_cached_guild() {
+    let (mut core, later) = opened_with_key();
+    core.handle(
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), HYPIXEL_GUILD),
+        later,
+    );
+    let again = later + Duration::from_secs(59 * 60);
+    let opened = officer_opens(&mut core, again);
+    assert_eq!(fetches(&opened), Vec::<&Fetch>::new());
+    sends_over_time(&mut core, opened, again);
+    let listed = feed(&mut core, steve_offline(), again + Duration::from_secs(6));
+    assert_eq!(fetches(&listed), Vec::<&Fetch>::new());
+    let shown = edited(&listed);
+    assert!(
+        shown.contains("⚫ **Steve** · seen <t:1690000000:R> · 12,345 guild experience in 7 days"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn after_an_hour_only_an_opening_reads_the_guild_again() {
+    let (mut core, later) = opened_with_key();
+    core.handle(
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), HYPIXEL_GUILD),
+        later,
+    );
+    let ticks: Vec<Action> = (1..=120)
+        .flat_map(|minute| core.handle(Event::Tick, later + Duration::from_secs(minute * 60)))
+        .collect();
+    assert_eq!(fetches(&ticks), Vec::<&Fetch>::new());
+    let opened = officer_opens(&mut core, later + Duration::from_secs(121 * 60));
+    assert_eq!(fetches(&opened), [&Fetch::Guild(BRIDGE_ACCOUNT.into())]);
+}
+
+#[test]
+fn without_a_key_the_page_asks_no_api() {
+    let (mut core, now) = ready_core_with(Settings {
+        lookups: false,
+        ..settings()
+    });
+    let opened = officer_opens(&mut core, now);
+    assert_eq!(fetches(&opened), Vec::<&Fetch>::new());
+    sends_over_time(&mut core, opened, now);
+    let listed = feed(&mut core, steve_offline(), now + Duration::from_secs(6));
+    assert_eq!(fetches(&listed), Vec::<&Fetch>::new());
+    assert!(edited(&listed).ends_with("⚫ **Steve** · not seen yet"));
+}
+
+#[test]
+fn a_failed_guild_answer_shows_the_game_data_with_a_note() {
+    let (mut core, later) = opened_with_key();
+    let answer = core.handle(
+        fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT.into()), 502, "", None),
+        later,
+    );
+    assert_eq!(
+        edited(&answer),
+        "## 👥 Members\n3 members · 1 online now\n\
+         **Guild Master**\n\
+         🟢 **KRISTIAAAAAAAAAN** · online now\n\
+         **Member**\n\
+         ⚫ **Bob** · not seen yet\n\
+         ⚫ **Steve** · seen <t:1690000000:R>\n\
+         -# The Hypixel API did not answer, so guild experience and join dates are missing."
     );
 }
 

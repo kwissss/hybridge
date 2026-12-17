@@ -6,6 +6,7 @@ use tracing::warn;
 use twilight_http::error::{Error, ErrorType};
 use twilight_http::request::channel::reaction::RequestReactionType;
 use twilight_http::{Client, Response as Posted};
+use twilight_model::application::command::{CommandOptionChoice, CommandOptionChoiceValue};
 use twilight_model::channel::message::component::{
     ActionRow, Button as DiscordButton, ButtonStyle, Component, Label, TextInput, TextInputStyle,
 };
@@ -13,6 +14,7 @@ use twilight_model::channel::message::embed::{EmbedAuthor, EmbedField};
 use twilight_model::channel::message::{
     AllowedMentions, Embed as DiscordEmbed, Message, MessageFlags,
 };
+use twilight_model::http::attachment::Attachment;
 use twilight_model::http::interaction::{
     InteractionResponse, InteractionResponseData, InteractionResponseType,
 };
@@ -20,8 +22,10 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::ApplicationMarker;
 use twilight_model::util::Timestamp;
 
+use super::card;
 use super::http::send;
-use crate::bridge::{Button, Embed, Interaction, MessageRef, Response};
+use crate::bridge::{Button, Card, Embed, Interaction, MessageRef, Response};
+use crate::heads::{Head, Heads};
 
 // Discord's server errors and network errors often pass within seconds, so a post gets three
 // more tries before it is lost.
@@ -31,12 +35,13 @@ const WAITS: [Duration; 3] = [
     Duration::from_secs(4),
 ];
 
-// None when Discord refused the post.
+// None when Discord refused the post. A card has no embeds, and its head can come as a file.
 pub async fn create_message(
     client: &Client,
     channel: NonZeroU64,
     embeds: &[DiscordEmbed],
     components: Option<&[Component]>,
+    card: Option<&[Attachment]>,
     reply: Option<NonZeroU64>,
 ) -> Option<Posted<Message>> {
     // The default allows no pings, so "@everyone" from the game pings nobody.
@@ -45,8 +50,14 @@ pub async fn create_message(
     loop {
         let mut request = client
             .create_message(Id::from(channel))
-            .embeds(embeds)
             .allowed_mentions(Some(&no_pings));
+        request = match card {
+            // twilight checks the components against the flags set before them.
+            Some(attachments) => request
+                .flags(MessageFlags::IS_COMPONENTS_V2)
+                .attachments(attachments),
+            None => request.embeds(embeds),
+        };
         if let Some(components) = components {
             request = request.components(components);
         }
@@ -95,7 +106,7 @@ fn button_row(buttons: &[Button]) -> Component {
     row_of(buttons, true)
 }
 
-fn row_of(buttons: &[Button], enabled: bool) -> Component {
+pub(super) fn row_of(buttons: &[Button], enabled: bool) -> Component {
     Component::ActionRow(ActionRow {
         components: buttons
             .iter()
@@ -133,13 +144,22 @@ fn discord_button(button: &Button, enabled: bool) -> Component {
 pub struct Poster {
     client: Client,
     application_id: OnceCell<Id<ApplicationMarker>>,
+    heads: Heads,
 }
 
 impl Poster {
-    pub fn new(token: String) -> Self {
+    pub fn new(token: String, heads: Heads) -> Self {
         Self {
             client: Client::new(token),
             application_id: OnceCell::new(),
+            heads,
+        }
+    }
+
+    async fn head(&self, card: &Card) -> Head {
+        match &card.head {
+            Some(player) => self.heads.of(player).await,
+            None => Head::Missing,
         }
     }
 
@@ -153,31 +173,31 @@ impl Poster {
         let embeds: Vec<DiscordEmbed> = embeds.iter().map(discord_embed).collect();
         let components = (!buttons.is_empty()).then(|| [button_row(buttons)]);
         let components = components.as_ref().map(|row| row.as_slice());
-        create_message(&self.client, channel, &embeds, components, reply)
+        create_message(&self.client, channel, &embeds, components, None, reply)
             .await
             .is_some()
     }
 
-    pub async fn post_with_id(
-        &self,
-        channel: NonZeroU64,
-        embed: &Embed,
-        buttons: &[Button],
-    ) -> Option<NonZeroU64> {
-        let (embeds, row) = ([discord_embed(embed)], [button_row(buttons)]);
-        let posted = create_message(&self.client, channel, &embeds, Some(&row), None).await?;
+    pub async fn post_card(&self, channel: NonZeroU64, card: &Card) -> Option<NonZeroU64> {
+        let head = self.head(card).await;
+        let components = card::components(card, &head, true);
+        let attachments = card::attachments(head);
+        let posted = create_message(
+            &self.client,
+            channel,
+            &[],
+            Some(&components),
+            Some(&attachments),
+            None,
+        )
+        .await?;
         let message = posted.model().await;
         let message = message.inspect_err(|err| warn!(error = %err, "cannot read a post"));
         Some(message.ok()?.id.into_nonzero())
     }
 
     // A member who blocks DMs from server members makes this fail.
-    pub async fn direct_message(
-        &self,
-        member: NonZeroU64,
-        embed: &Embed,
-        buttons: &[Button],
-    ) -> Option<MessageRef> {
+    pub async fn direct_message(&self, member: NonZeroU64, card: &Card) -> Option<MessageRef> {
         let channel = async {
             let channel = send(
                 &self.client,
@@ -191,27 +211,24 @@ impl Poster {
             .inspect_err(|err| warn!(error = %err, "cannot open a DM"))
             .ok()?
             .into_nonzero();
-        let message = self.post_with_id(channel, embed, buttons).await?;
+        let message = self.post_card(channel, card).await?;
         Some(MessageRef { channel, message })
     }
 
-    pub async fn edit_message(
-        &self,
-        message: MessageRef,
-        embed: &Embed,
-        buttons: &[Button],
-        enabled: bool,
-    ) {
-        let embeds = [discord_embed(embed)];
-        let row = [row_of(buttons, enabled)];
-        let result = send(
-            &self.client,
-            self.client
-                .update_message(Id::from(message.channel), Id::from(message.message))
-                .embeds(Some(&embeds))
-                .components(Some(if buttons.is_empty() { &[] } else { &row })),
-        )
-        .await;
+    pub async fn edit_card(&self, message: MessageRef, card: &Card, enabled: bool) {
+        let head = self.head(card).await;
+        let components = card::components(card, &head, enabled);
+        let attachments = card::attachments(head);
+        // The new head replaces the old file, and without one the old file stays unseen.
+        let mut request = self
+            .client
+            .update_message(Id::from(message.channel), Id::from(message.message))
+            .flags(MessageFlags::IS_COMPONENTS_V2)
+            .components(Some(&components));
+        if !attachments.is_empty() {
+            request = request.attachments(&attachments).keep_attachment_ids(&[]);
+        }
+        let result = send(&self.client, request).await;
         if let Err(err) = result {
             warn!(error = %err, "cannot edit a message");
         }
@@ -256,6 +273,10 @@ impl Poster {
                     ..InteractionResponseData::default()
                 }),
             },
+            Response::UpdateCard(card) => InteractionResponse {
+                kind: InteractionResponseType::UpdateMessage,
+                data: Some(card::response_data(&card, self.head(&card).await)),
+            },
             Response::Update { embed } => InteractionResponse {
                 kind: InteractionResponseType::UpdateMessage,
                 data: Some(InteractionResponseData {
@@ -268,6 +289,22 @@ impl Poster {
                 data: Some(InteractionResponseData {
                     flags: ephemeral.then_some(MessageFlags::EPHEMERAL),
                     ..embed_data(&embed)
+                }),
+            },
+            Response::Suggestions(names) => InteractionResponse {
+                kind: InteractionResponseType::ApplicationCommandAutocompleteResult,
+                data: Some(InteractionResponseData {
+                    choices: Some(
+                        names
+                            .into_iter()
+                            .map(|name| CommandOptionChoice {
+                                name: name.clone(),
+                                name_localizations: None,
+                                value: CommandOptionChoiceValue::String(name),
+                            })
+                            .collect(),
+                    ),
+                    ..InteractionResponseData::default()
                 }),
             },
         };

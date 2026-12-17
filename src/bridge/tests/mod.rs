@@ -21,6 +21,7 @@ mod members_page;
 mod membership;
 mod moderation;
 mod motd;
+mod motd_schedule;
 mod mute_sync;
 mod name_changes;
 mod offers;
@@ -30,9 +31,11 @@ mod panel_access;
 mod queries;
 mod relay_counts;
 mod roles;
+mod suggestions;
 mod to_discord;
 mod to_game;
 mod waitlist;
+mod welcome;
 
 use super::*;
 
@@ -75,6 +78,9 @@ fn settings() -> Settings {
         min_level: 0,
         waitlist_channel: None,
         waitlist: WaitlistState::default(),
+        welcome: false,
+        welcome_template: "Welcome to the guild, {player}!".into(),
+        motd_schedule: None,
         inactivity_notices: Vec::new(),
         max_inactivity: Duration::from_secs(30 * 86_400),
     }
@@ -180,6 +186,23 @@ fn notification(text: &str, player: &str, color: u32) -> Embed {
         description: String::new(),
         fields: Vec::new(),
     }
+}
+
+fn join_card(section: &str, player: &str) -> Action {
+    Action::PostCard {
+        channel: GUILD_CHANNEL,
+        card: Card {
+            color: GREEN,
+            head: Some(player.into()),
+            sections: vec![section.into()],
+            buttons: Vec::new(),
+        },
+    }
+}
+
+// The card for the line "[VIP] Steve joined the guild!".
+fn steve_joined() -> Action {
+    join_card("### 👋 [VIP] Steve joined the guild!", "Steve")
 }
 
 // Captured from the bridge account's /g online in the test guild.

@@ -100,6 +100,8 @@ pub enum Kind {
     Flag,
     // A Discord member, which comes as their ID. Only slash commands take one.
     Member,
+    // A player's name as text, for which Discord suggests guild members.
+    GuildMember,
 }
 
 // Minecraft names have at most 16 characters.
@@ -117,7 +119,12 @@ const PLAYER_OR_EVERYONE: Argument = Argument {
     description: "The Minecraft name of the player, or everyone for the whole guild chat",
     max_length: 16,
     required: true,
-    kind: Kind::Text,
+    kind: Kind::GuildMember,
+};
+
+const GUILD_MEMBER: Argument = Argument {
+    kind: Kind::GuildMember,
+    ..PLAYER
 };
 
 const OPTIONAL_PLAYER: Argument = Argument {

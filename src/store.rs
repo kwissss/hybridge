@@ -10,9 +10,12 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::warn;
 
-use crate::bridge::{self, Ban, Change, InactivityNotice, Link, Refusal, Seen, WaitlistState};
+use crate::bridge::{
+    self, Ban, Change, InactivityNotice, Link, MotdSchedule, Refusal, Seen, WaitlistState,
+};
 
 mod inactivity;
+mod motd;
 mod waitlist;
 
 pub const DATABASE: &str = "/config/hybridge.db";
@@ -69,6 +72,16 @@ const MIGRATIONS: &[&str] = &[
         until INTEGER NOT NULL,
         dm_channel INTEGER,
         dm_message INTEGER
+    );
+",
+    "
+    CREATE TABLE motd_schedule (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        lines TEXT NOT NULL,
+        start_at INTEGER NOT NULL,
+        end_at INTEGER,
+        officer INTEGER NOT NULL,
+        previous TEXT
     );
 ",
     "
@@ -501,6 +514,7 @@ pub enum StoreJob {
     ForgetSeen(String),
     Bans(Vec<Ban>),
     Waitlist(WaitlistState),
+    MotdSchedule(Option<MotdSchedule>),
     InactivityNotices(Vec<InactivityNotice>),
 }
 
@@ -520,6 +534,7 @@ pub fn spawn(store: Store) -> (mpsc::UnboundedSender<StoreJob>, JoinHandle<()>) 
                 StoreJob::ForgetSeen(uuid) => store.forget_seen(&uuid),
                 StoreJob::Bans(bans) => store.save_bans(&bans),
                 StoreJob::Waitlist(waitlist) => store.save_waitlist(&waitlist, SystemTime::now()),
+                StoreJob::MotdSchedule(schedule) => store.save_motd_schedule(schedule.as_ref()),
                 StoreJob::InactivityNotices(notices) => store.save_inactivity_notices(&notices),
             })
             .await;

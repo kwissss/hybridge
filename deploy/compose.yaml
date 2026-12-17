@@ -12,6 +12,9 @@ services:
       - discord-token
     volumes:
       - config:/config
+    # SQLite writes temporary files for large sorts, and the root filesystem is read-only.
+    tmpfs:
+      - /tmp
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:9090:9090"

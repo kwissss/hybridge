@@ -2,7 +2,8 @@ use std::time::Duration;
 
 use super::replies::mentions_player;
 use super::{
-    Argument, Definition, Kind, Level, PLAYER, PLAYER_OR_EVERYONE, Run, valid_player_name,
+    Argument, Definition, GUILD_MEMBER, Kind, Level, PLAYER, PLAYER_OR_EVERYONE, Run,
+    valid_player_name,
 };
 use crate::bridge::{durations, in_game};
 
@@ -148,7 +149,7 @@ pub const KICK: Definition = officer(
     "Kick",
     "Kick a member from the guild",
     &[
-        PLAYER,
+        GUILD_MEMBER,
         Argument {
             name: "reason",
             description: "Why the member is kicked",
@@ -174,7 +175,7 @@ pub const PROMOTE: Definition = officer(
     "promote",
     "Promote",
     "Promote a guild member by one rank",
-    &[PLAYER],
+    &[GUILD_MEMBER],
     plain(promote_line, promoted),
 );
 
@@ -182,7 +183,7 @@ pub const DEMOTE: Definition = officer(
     "demote",
     "Demote",
     "Demote a guild member by one rank",
-    &[PLAYER],
+    &[GUILD_MEMBER],
     plain(demote_line, demoted),
 );
 
@@ -191,7 +192,7 @@ pub const SETRANK: Definition = officer(
     "Set Rank",
     "Give a guild member a guild rank",
     &[
-        PLAYER,
+        GUILD_MEMBER,
         Argument {
             name: "rank",
             description: "The name of the guild rank",

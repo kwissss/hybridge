@@ -10,6 +10,7 @@ use crate::config::Source;
 use crate::config::{RankRoles, Value};
 
 pub const DEFAULT_PREFIX: &str = "!";
+const DEFAULT_WELCOME: &str = "Welcome to the guild, {player}!";
 
 // The settings that /config changes, by the names that the variables and the store use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -32,10 +33,12 @@ pub enum Key {
     AutoAccept,
     MinLevel,
     WaitlistChannel,
+    Welcome,
+    WelcomeTemplate,
     MaxInactivity,
 }
 
-pub const KEYS: [Key; 19] = [
+pub const KEYS: [Key; 21] = [
     Key::GuildChannel,
     Key::OfficerChannel,
     Key::LogChannel,
@@ -54,6 +57,8 @@ pub const KEYS: [Key; 19] = [
     Key::AutoAccept,
     Key::MinLevel,
     Key::WaitlistChannel,
+    Key::Welcome,
+    Key::WelcomeTemplate,
     Key::MaxInactivity,
 ];
 
@@ -78,6 +83,8 @@ impl Key {
             Key::AutoAccept => "joining.auto_accept",
             Key::MinLevel => "joining.min_level",
             Key::WaitlistChannel => "joining.waitlist_channel",
+            Key::Welcome => "joining.welcome",
+            Key::WelcomeTemplate => "joining.welcome_template",
             Key::MaxInactivity => "inactivity.max_duration",
         }
     }
@@ -106,6 +113,8 @@ impl Key {
             Key::AutoAccept => "auto-accept",
             Key::MinLevel => "minimum SkyBlock level",
             Key::WaitlistChannel => "waitlist channel",
+            Key::Welcome => "welcome message",
+            Key::WelcomeTemplate => "welcome template",
             Key::MaxInactivity => "longest inactivity notice",
         }
     }
@@ -120,12 +129,13 @@ impl Key {
             Key::OfficerRoles | Key::AdminRoles => SettingValue::Roles(Vec::new()),
             Key::VerifiedRole | Key::GuildMemberRole => SettingValue::Role(None),
             Key::RankRoles => SettingValue::Ranks(Vec::new()),
-            Key::SyncNicknames | Key::AutoAccept => SettingValue::Flag(false),
+            Key::SyncNicknames | Key::AutoAccept | Key::Welcome => SettingValue::Flag(false),
             Key::Notifications | Key::AutoLink => SettingValue::Flag(true),
             Key::Prefix => SettingValue::Prefix(DEFAULT_PREFIX.into()),
             Key::LinkEncoder => SettingValue::Links(LinkEncoder::Pridge),
             Key::FilteredWords => SettingValue::Words(Vec::new()),
             Key::MinLevel => SettingValue::Level(0),
+            Key::WelcomeTemplate => SettingValue::Template(DEFAULT_WELCOME.into()),
             Key::MaxInactivity => SettingValue::Duration(Duration::from_secs(30 * 86_400)),
         }
     }
@@ -148,6 +158,7 @@ impl Key {
             SettingValue::Links(_) => LinkEncoder::EXPECTED,
             SettingValue::Words(_) => Vec::<String>::EXPECTED,
             SettingValue::Level(_) => "a SkyBlock level, such as 100, or 0 for none",
+            SettingValue::Template(_) => String::EXPECTED,
             SettingValue::Duration(_) => "a duration, such as 30d or 2 weeks",
         }
     }
@@ -163,6 +174,7 @@ impl Key {
             SettingValue::Links(_) => SettingValue::Links(LinkEncoder::parse(text)?),
             SettingValue::Words(_) => SettingValue::Words(Vec::parse(text)?),
             SettingValue::Level(_) => SettingValue::Level(text.parse().ok()?),
+            SettingValue::Template(_) => SettingValue::Template(String::parse(text)?),
             SettingValue::Duration(_) => SettingValue::Duration(durations::parse(text)?),
         })
     }
@@ -192,6 +204,8 @@ pub enum SettingValue {
     Links(LinkEncoder),
     Words(Vec<String>),
     Level(u16),
+    // A line for the game, with a placeholder such as {player}.
+    Template(String),
     Duration(Duration),
 }
 
@@ -225,7 +239,7 @@ impl SettingValue {
                     .collect(),
             ),
             SettingValue::Flag(on) => on.to_string(),
-            SettingValue::Prefix(prefix) => prefix.clone(),
+            SettingValue::Prefix(text) | SettingValue::Template(text) => text.clone(),
             SettingValue::Links(LinkEncoder::Pridge) => "pridge".into(),
             SettingValue::Links(LinkEncoder::Placeholder) => "none".into(),
             SettingValue::Words(words) => words.join(","),
@@ -258,7 +272,7 @@ impl SettingValue {
                     .collect(),
             ),
             SettingValue::Flag(on) => if *on { "on" } else { "off" }.into(),
-            SettingValue::Prefix(prefix) => format!("`{prefix}`"),
+            SettingValue::Prefix(text) | SettingValue::Template(text) => format!("`{text}`"),
             SettingValue::Links(LinkEncoder::Pridge) => "Pridge".into(),
             SettingValue::Links(LinkEncoder::Placeholder) => "[link] and [image]".into(),
             SettingValue::Words(words) => format!("{} words", words.len()),
@@ -313,6 +327,9 @@ impl Default for Settings {
             min_level: 0,
             waitlist_channel: None,
             waitlist: WaitlistState::default(),
+            welcome: false,
+            welcome_template: DEFAULT_WELCOME.into(),
+            motd_schedule: None,
             inactivity_notices: Vec::new(),
             max_inactivity: Duration::ZERO,
         };
@@ -345,6 +362,8 @@ impl Settings {
             Key::AutoAccept => SettingValue::Flag(s.auto_accept),
             Key::MinLevel => SettingValue::Level(s.min_level),
             Key::WaitlistChannel => SettingValue::Channel(s.waitlist_channel),
+            Key::Welcome => SettingValue::Flag(s.welcome),
+            Key::WelcomeTemplate => SettingValue::Template(s.welcome_template.clone()),
             Key::MaxInactivity => SettingValue::Duration(s.max_inactivity),
         }
     }
@@ -370,6 +389,8 @@ impl Settings {
             (Key::AutoAccept, SettingValue::Flag(on)) => s.auto_accept = on,
             (Key::MinLevel, SettingValue::Level(level)) => s.min_level = level,
             (Key::WaitlistChannel, SettingValue::Channel(id)) => s.waitlist_channel = id,
+            (Key::Welcome, SettingValue::Flag(on)) => s.welcome = on,
+            (Key::WelcomeTemplate, SettingValue::Template(text)) => s.welcome_template = text,
             (Key::MaxInactivity, SettingValue::Duration(length)) => s.max_inactivity = length,
             (key, value) => unreachable!("{value:?} is not a value of {key:?}"),
         }
