@@ -312,7 +312,7 @@ fn mute_line(input: &mut GuildInput) -> Result<String, &'static str> {
     let player = player(input)?;
     let duration = durations::parse(&input.second).ok_or(durations::UNREADABLE)?;
     if duration > LONGEST_MUTE {
-        return Err("Hypixel mutes for at most 30 days.");
+        return Err("Write a duration of at most 30 days, the longest mute on Hypixel.");
     }
     Ok(format!("g mute {player} {}", durations::hypixel(duration)))
 }
