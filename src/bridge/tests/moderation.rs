@@ -252,16 +252,7 @@ fn moderation_commands_check_their_input() {
             vec!["Steve", "30"],
             Some((
                 "Mute",
-                "Write the duration as a number and a unit, for example 30m, 12h, or 7d.",
-            )),
-        ),
-        (
-            "duration with a space",
-            "mute",
-            vec!["Steve", "1 h"],
-            Some((
-                "Mute",
-                "Write the duration as a number and a unit, for example 30m, 12h, or 7d.",
+                "Write the duration as numbers and units, for example 30m, 1h30m, 2 weeks, or 1 month.",
             )),
         ),
     ];
