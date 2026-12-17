@@ -186,6 +186,10 @@ pub struct Settings {
     pub waitlist_channel: Option<NonZeroU64>,
     // As the store held it at start.
     pub waitlist: WaitlistState,
+    // Sends the welcome message in guild chat when a player joins the guild.
+    pub welcome: bool,
+    // The welcome message, with {player} for the player's name.
+    pub welcome_template: String,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.

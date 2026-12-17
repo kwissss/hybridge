@@ -4,10 +4,13 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::commands::{Level, failure_embed};
 use super::embeds::{Embed, YELLOW};
+use super::joining::{self, PLAYER};
 use super::lookups::KeyState;
 use super::panel_pages::{Answer, Area, Control};
 use super::setting::{self, Key, SettingValue};
-use super::{Action, Core, FormField, Interaction, LinkEncoder, PanelResponse, Response};
+use super::{
+    Action, Chat, Core, FormField, Interaction, LinkEncoder, PanelResponse, Response, in_game,
+};
 use crate::config::Source;
 
 // A panel without use for this long closes, before Discord's 15-minute interaction token
@@ -202,7 +205,7 @@ impl Core {
             Control::Set(key) | Control::Toggle(key) | Control::Text(key) => {
                 let new = match self.new_value(&control, *key, &input.values) {
                     Ok(new) => new,
-                    Err(problem) => return private(input.interaction, problem),
+                    Err(problem) => return private(input.interaction, &problem),
                 };
                 actions.extend(self.change(id, *key, new, input.user, now));
             }
@@ -262,7 +265,7 @@ impl Core {
         control: &Control,
         key: Key,
         values: &[String],
-    ) -> Result<SettingValue, &'static str> {
+    ) -> Result<SettingValue, String> {
         let first = values.first().map(String::as_str).unwrap_or_default();
         let ids: Vec<NonZeroU64> = values.iter().filter_map(|id| id.parse().ok()).collect();
         Ok(match (control, self.settings.get(key)) {
@@ -280,7 +283,7 @@ impl Core {
             (Control::Text(_), SettingValue::Prefix(_)) => {
                 let prefix = first.trim();
                 if prefix.is_empty() || prefix.len() > 5 || prefix.contains(char::is_whitespace) {
-                    return Err("Write the prefix as 1 to 5 characters without spaces.");
+                    return Err("Write the prefix as 1 to 5 characters without spaces.".into());
                 }
                 SettingValue::Prefix(prefix.into())
             }
@@ -293,7 +296,10 @@ impl Core {
                     .parse()
                     .map_err(|_| "Write the level as a whole number, such as 100.")?,
             ),
-            _ => return Err("This control does not change that setting."),
+            (Control::Text(_), SettingValue::Template(_)) => SettingValue::Template(
+                joining::welcome_template(first, &self.settings.filtered_words)?,
+            ),
+            _ => return Err("This control does not change that setting.".into()),
         })
     }
 
@@ -326,6 +332,16 @@ impl Core {
                     value: level.to_string(),
                     long: false,
                     max_length: 3,
+                    required: true,
+                },
+            ),
+            SettingValue::Template(template) => (
+                "Welcome message",
+                FormField {
+                    label: format!("{PLAYER} becomes the player's name"),
+                    value: template,
+                    long: true,
+                    max_length: in_game::line_room(Chat::Guild) as u16,
                     required: true,
                 },
             ),

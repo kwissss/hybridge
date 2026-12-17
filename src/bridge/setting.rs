@@ -8,6 +8,7 @@ use crate::config::Source;
 use crate::config::{RankRoles, Value};
 
 pub const DEFAULT_PREFIX: &str = "!";
+const DEFAULT_WELCOME: &str = "Welcome to the guild, {player}!";
 
 // The settings that /config changes, by the names that the variables and the store use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -30,9 +31,11 @@ pub enum Key {
     AutoAccept,
     MinLevel,
     WaitlistChannel,
+    Welcome,
+    WelcomeTemplate,
 }
 
-pub const KEYS: [Key; 18] = [
+pub const KEYS: [Key; 20] = [
     Key::GuildChannel,
     Key::OfficerChannel,
     Key::LogChannel,
@@ -51,6 +54,8 @@ pub const KEYS: [Key; 18] = [
     Key::AutoAccept,
     Key::MinLevel,
     Key::WaitlistChannel,
+    Key::Welcome,
+    Key::WelcomeTemplate,
 ];
 
 impl Key {
@@ -74,6 +79,8 @@ impl Key {
             Key::AutoAccept => "joining.auto_accept",
             Key::MinLevel => "joining.min_level",
             Key::WaitlistChannel => "joining.waitlist_channel",
+            Key::Welcome => "joining.welcome",
+            Key::WelcomeTemplate => "joining.welcome_template",
         }
     }
 
@@ -101,6 +108,8 @@ impl Key {
             Key::AutoAccept => "auto-accept",
             Key::MinLevel => "minimum SkyBlock level",
             Key::WaitlistChannel => "waitlist channel",
+            Key::Welcome => "welcome message",
+            Key::WelcomeTemplate => "welcome template",
         }
     }
 
@@ -114,12 +123,13 @@ impl Key {
             Key::OfficerRoles | Key::AdminRoles => SettingValue::Roles(Vec::new()),
             Key::VerifiedRole | Key::GuildMemberRole => SettingValue::Role(None),
             Key::RankRoles => SettingValue::Ranks(Vec::new()),
-            Key::SyncNicknames | Key::AutoAccept => SettingValue::Flag(false),
+            Key::SyncNicknames | Key::AutoAccept | Key::Welcome => SettingValue::Flag(false),
             Key::Notifications | Key::AutoLink => SettingValue::Flag(true),
             Key::Prefix => SettingValue::Prefix(DEFAULT_PREFIX.into()),
             Key::LinkEncoder => SettingValue::Links(LinkEncoder::Pridge),
             Key::FilteredWords => SettingValue::Words(Vec::new()),
             Key::MinLevel => SettingValue::Level(0),
+            Key::WelcomeTemplate => SettingValue::Template(DEFAULT_WELCOME.into()),
         }
     }
 
@@ -141,6 +151,7 @@ impl Key {
             SettingValue::Links(_) => LinkEncoder::EXPECTED,
             SettingValue::Words(_) => Vec::<String>::EXPECTED,
             SettingValue::Level(_) => "a SkyBlock level, such as 100, or 0 for none",
+            SettingValue::Template(_) => String::EXPECTED,
         }
     }
 
@@ -155,6 +166,7 @@ impl Key {
             SettingValue::Links(_) => SettingValue::Links(LinkEncoder::parse(text)?),
             SettingValue::Words(_) => SettingValue::Words(Vec::parse(text)?),
             SettingValue::Level(_) => SettingValue::Level(text.parse().ok()?),
+            SettingValue::Template(_) => SettingValue::Template(String::parse(text)?),
         })
     }
 
@@ -183,6 +195,8 @@ pub enum SettingValue {
     Links(LinkEncoder),
     Words(Vec<String>),
     Level(u16),
+    // A line for the game, with a placeholder such as {player}.
+    Template(String),
 }
 
 impl SettingValue {
@@ -215,7 +229,7 @@ impl SettingValue {
                     .collect(),
             ),
             SettingValue::Flag(on) => on.to_string(),
-            SettingValue::Prefix(prefix) => prefix.clone(),
+            SettingValue::Prefix(text) | SettingValue::Template(text) => text.clone(),
             SettingValue::Links(LinkEncoder::Pridge) => "pridge".into(),
             SettingValue::Links(LinkEncoder::Placeholder) => "none".into(),
             SettingValue::Words(words) => words.join(","),
@@ -247,7 +261,7 @@ impl SettingValue {
                     .collect(),
             ),
             SettingValue::Flag(on) => if *on { "on" } else { "off" }.into(),
-            SettingValue::Prefix(prefix) => format!("`{prefix}`"),
+            SettingValue::Prefix(text) | SettingValue::Template(text) => format!("`{text}`"),
             SettingValue::Links(LinkEncoder::Pridge) => "Pridge".into(),
             SettingValue::Links(LinkEncoder::Placeholder) => "[link] and [image]".into(),
             SettingValue::Words(words) => format!("{} words", words.len()),
@@ -301,6 +315,8 @@ impl Default for Settings {
             min_level: 0,
             waitlist_channel: None,
             waitlist: WaitlistState::default(),
+            welcome: false,
+            welcome_template: DEFAULT_WELCOME.into(),
         };
         for key in KEYS {
             settings.set(key, key.default_value());
@@ -331,6 +347,8 @@ impl Settings {
             Key::AutoAccept => SettingValue::Flag(s.auto_accept),
             Key::MinLevel => SettingValue::Level(s.min_level),
             Key::WaitlistChannel => SettingValue::Channel(s.waitlist_channel),
+            Key::Welcome => SettingValue::Flag(s.welcome),
+            Key::WelcomeTemplate => SettingValue::Template(s.welcome_template.clone()),
         }
     }
 
@@ -355,6 +373,8 @@ impl Settings {
             (Key::AutoAccept, SettingValue::Flag(on)) => s.auto_accept = on,
             (Key::MinLevel, SettingValue::Level(level)) => s.min_level = level,
             (Key::WaitlistChannel, SettingValue::Channel(id)) => s.waitlist_channel = id,
+            (Key::Welcome, SettingValue::Flag(on)) => s.welcome = on,
+            (Key::WelcomeTemplate, SettingValue::Template(text)) => s.welcome_template = text,
             (key, value) => unreachable!("{value:?} is not a value of {key:?}"),
         }
     }

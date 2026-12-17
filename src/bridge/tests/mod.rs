@@ -31,6 +31,7 @@ mod roles;
 mod to_discord;
 mod to_game;
 mod waitlist;
+mod welcome;
 
 use super::*;
 
@@ -73,6 +74,8 @@ fn settings() -> Settings {
         min_level: 0,
         waitlist_channel: None,
         waitlist: WaitlistState::default(),
+        welcome: false,
+        welcome_template: "Welcome to the guild, {player}!".into(),
     }
 }
 

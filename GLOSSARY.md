@@ -156,6 +156,10 @@ _Avoid_: Blacklist, blocklist, using "ban" for a ban from the Discord server
 The bridge accepts a join request without an officer. The player must not be banned and must have a link, and an admin can ask for a minimum SkyBlock level. Admins turn it on on the Joining page.
 _Avoid_: Auto-join, auto-approve
 
+**Welcome message**:
+The line in guild chat that greets a player who joined the guild. Admins turn it on and write its template on the Joining page, with `{player}` for the player's name. A banned player gets none.
+_Avoid_: Greeting, join message
+
 **Waitlist**:
 The queue of linked players who wait for a free slot in a full guild. Players join and leave it with the buttons of the sign-up message, which an admin posts on the Joining page.
 _Avoid_: Queue list, application list
