@@ -368,6 +368,16 @@ fn with_a_key_the_list_waits_for_the_guild_from_the_api() {
     );
 }
 
+// Another opening of the Members page reads the guild again, and the last answer still counts.
+#[test]
+fn a_new_read_of_the_guild_keeps_the_last_answer() {
+    let (mut core, later) = listed_with_key(stay(None, Some(20_000)));
+    let hour_later = later + Duration::from_secs(3_601);
+    let opened = admin_opens(&mut core, hour_later);
+    assert!(opened.contains(&Action::Fetch(Fetch::Guild(BRIDGE_ACCOUNT.into()))));
+    assert!(review(&mut core, hour_later).contains("**1 member fails the stay conditions.**"));
+}
+
 #[test]
 fn the_confirmation_shows_a_long_list_over_pages() {
     let names: Vec<String> = (1..=30).map(|n| format!("Player_{n:02}")).collect();
