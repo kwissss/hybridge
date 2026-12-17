@@ -87,7 +87,13 @@ impl Core {
             .strip_prefix(self.settings.command_prefix.as_str())?
             .split(' ');
         let definition = commands::find(words.next()?).filter(|d| commands::works_in_game(d))?;
-        let argument = words.find(|word| !word.is_empty()).map(String::from);
+        // The reason of an inactivity notice has spaces, so it takes the rest of the line.
+        let argument = if definition.name == commands::inactivity::INACTIVITY.name {
+            Some(words.collect::<Vec<_>>().join(" ").trim().to_string())
+                .filter(|rest| !rest.is_empty())
+        } else {
+            words.find(|word| !word.is_empty()).map(String::from)
+        };
         Some((definition, argument))
     }
 

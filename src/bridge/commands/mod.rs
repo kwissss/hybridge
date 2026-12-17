@@ -1,6 +1,7 @@
 pub(super) mod bans;
 pub(super) mod confirmations;
 pub(super) mod guild;
+pub(super) mod inactivity;
 pub(super) mod level;
 pub(super) mod link;
 pub(super) mod member;
@@ -140,6 +141,7 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .chain(guild::COMMANDS)
         .chain(queries::COMMANDS)
         .chain(link::COMMANDS)
+        .chain(inactivity::COMMANDS)
         .chain(bans::COMMANDS)
 }
 

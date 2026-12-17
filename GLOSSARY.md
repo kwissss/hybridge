@@ -100,6 +100,10 @@ _Avoid_: Last online, last active, activity
 The experience that a guild member earns for the guild by playing on Hypixel. The Hypixel API keeps each member's guild experience for the last 7 days, and officers see it on the Members page.
 _Avoid_: GEXP, GXP
 
+**Inactivity notice**:
+A linked member's note to the officers that they are away from the game until an end, with an optional reason. The member sets it with /inactivity and ends it early with /back, and officers can remove it. The officer channel shows each one, and the Members page marks the member as away. Admins set the longest notice.
+_Avoid_: Absence, leave, away status
+
 **Change history**:
 The record of each setting change made on Discord: who changed which setting, from what, to what, and when.
 _Avoid_: Settings log

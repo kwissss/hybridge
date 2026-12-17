@@ -109,6 +109,7 @@ async fn main() -> ExitCode {
         bans: store.bans(),
         waitlist: store.waitlist(SystemTime::now()),
         motd_schedule: store.motd_schedule(),
+        inactivity_notices: store.inactivity_notices(),
         ..Settings::default()
     };
     for (key, value, source) in &config.settings {
@@ -334,6 +335,9 @@ impl Effects {
             }
             Action::SaveWaitlist(waitlist) => {
                 let _ = self.store_jobs.send(StoreJob::Waitlist(waitlist));
+            }
+            Action::SaveInactivityNotices(notices) => {
+                let _ = self.store_jobs.send(StoreJob::InactivityNotices(notices));
             }
             Action::SaveMotdSchedule(schedule) => {
                 let _ = self.store_jobs.send(StoreJob::MotdSchedule(schedule));

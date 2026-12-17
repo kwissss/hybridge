@@ -10,8 +10,11 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::warn;
 
-use crate::bridge::{self, Ban, Change, Link, MotdSchedule, Refusal, Seen, WaitlistState};
+use crate::bridge::{
+    self, Ban, Change, InactivityNotice, Link, MotdSchedule, Refusal, Seen, WaitlistState,
+};
 
+mod inactivity;
 mod motd;
 mod waitlist;
 
@@ -79,6 +82,13 @@ const MIGRATIONS: &[&str] = &[
         end_at INTEGER,
         officer INTEGER NOT NULL,
         previous TEXT
+    );
+",
+    "
+    CREATE TABLE inactivity (
+        member INTEGER PRIMARY KEY,
+        reason TEXT NOT NULL,
+        until INTEGER NOT NULL
     );
 ",
 ];
@@ -505,6 +515,7 @@ pub enum StoreJob {
     Bans(Vec<Ban>),
     Waitlist(WaitlistState),
     MotdSchedule(Option<MotdSchedule>),
+    InactivityNotices(Vec<InactivityNotice>),
 }
 
 // SQLite blocks, so the writes leave the core's task, one at a time and in order.
@@ -524,6 +535,7 @@ pub fn spawn(store: Store) -> (mpsc::UnboundedSender<StoreJob>, JoinHandle<()>) 
                 StoreJob::Bans(bans) => store.save_bans(&bans),
                 StoreJob::Waitlist(waitlist) => store.save_waitlist(&waitlist, SystemTime::now()),
                 StoreJob::MotdSchedule(schedule) => store.save_motd_schedule(schedule.as_ref()),
+                StoreJob::InactivityNotices(notices) => store.save_inactivity_notices(&notices),
             })
             .await;
         }

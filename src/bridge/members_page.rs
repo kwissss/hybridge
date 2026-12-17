@@ -156,6 +156,9 @@ impl Core {
         };
         if let Some(link) = self.links.of_player(name) {
             row.push_str(&format!(" · <@{}>", link.discord));
+            if let Some(notice) = self.inactivity_notice(link.discord) {
+                row.push_str(&format!(" · away until <t:{}:f>", unix(notice.until)));
+            }
         }
         // A member without a last seen row has no known UUID, and a lookup for each such
         // member of a large guild would burst Mojang requests.

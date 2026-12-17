@@ -10,6 +10,7 @@ mod durations;
 mod guild_notifications;
 mod guild_settings;
 mod hypixel_filters;
+mod inactivity;
 mod join_requests;
 mod joining_page;
 mod kicks;
@@ -80,6 +81,8 @@ fn settings() -> Settings {
         welcome: false,
         welcome_template: "Welcome to the guild, {player}!".into(),
         motd_schedule: None,
+        inactivity_notices: Vec::new(),
+        max_inactivity: Duration::from_secs(30 * 86_400),
     }
 }
 
