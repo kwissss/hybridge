@@ -318,6 +318,41 @@ fn values_and_sources() {
             |c| shown(c, Key::KickApproval),
             ("true", env_source("HYBRIDGE__APPROVAL__KICK")),
         ),
+        (
+            "last seen condition off by default",
+            &[TOKEN, CHANNEL],
+            &[],
+            |c| shown(c, Key::PurgeLastSeen),
+            ("off", Source::Default),
+        ),
+        (
+            "guild experience condition from variable",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__PURGE__MIN_EXPERIENCE", "75000")],
+            &[],
+            |c| shown(c, Key::PurgeExperience),
+            ("75000", env_source("HYBRIDGE__PURGE__MIN_EXPERIENCE")),
+        ),
+        (
+            "new member days from variable",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__PURGE__NEW_MEMBER_DAYS", "14")],
+            &[],
+            |c| shown(c, Key::PurgeNewMembers),
+            ("14", env_source("HYBRIDGE__PURGE__NEW_MEMBER_DAYS")),
+        ),
+        (
+            "protected ranks from variable",
+            &[
+                TOKEN,
+                CHANNEL,
+                ("HYBRIDGE__PURGE__PROTECTED_RANKS", "Guild Master,Veteran"),
+            ],
+            &[],
+            |c| shown(c, Key::ProtectedRanks),
+            (
+                "Guild Master, Veteran",
+                env_source("HYBRIDGE__PURGE__PROTECTED_RANKS"),
+            ),
+        ),
     ];
     for (name, env, files, pick, (value, source)) in cases {
         let config = run(env, files).unwrap_or_else(|e| panic!("{name}: {e:?}"));
@@ -363,7 +398,7 @@ fn rows_show_values_and_sources_without_secrets() {
     assert_eq!(row("inactivity.max_duration"), Some(("30d", "default")));
     assert_eq!(row("limits.kicks"), Some(("10", "default")));
     assert_eq!(row("approval.kick"), Some(("false", "default")));
-    assert_eq!(rows.len(), 37);
+    assert_eq!(rows.len(), 41);
     assert!(!format!("{rows:?}").contains("t0ken"));
 }
 

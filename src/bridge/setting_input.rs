@@ -57,6 +57,16 @@ impl Core {
                         .map_err(|_| "Write the limit as a whole number, such as 10, or off.")?,
                 )),
             },
+            (Control::Text(_), SettingValue::Condition(_)) => match first.trim() {
+                off if off.eq_ignore_ascii_case("off") => SettingValue::Condition(None),
+                number => SettingValue::Condition(Some(
+                    number
+                        .parse()
+                        .ok()
+                        .filter(|number| *number > 0)
+                        .ok_or("Write a whole number above 0, such as 30, or off.")?,
+                )),
+            },
             _ => return Err("This control does not change that setting.".into()),
         })
     }
@@ -124,6 +134,27 @@ impl Core {
                     value: most.map_or("off".into(), |most| most.to_string()),
                     long: false,
                     max_length: 5,
+                    required: true,
+                };
+                (title, field)
+            }
+            SettingValue::Condition(number) => {
+                let (title, label) = match key {
+                    Key::PurgeLastSeen => ("Last seen condition", "Most days since last seen"),
+                    Key::PurgeExperience => (
+                        "Guild experience condition",
+                        "Least guild experience in 7 days",
+                    ),
+                    _ => (
+                        "New member protection",
+                        "Days that a new member is protected",
+                    ),
+                };
+                let field = FormField {
+                    label: format!("{label}, or off"),
+                    value: number.map_or("off".into(), |number| number.to_string()),
+                    long: false,
+                    max_length: 10,
                     required: true,
                 };
                 (title, field)

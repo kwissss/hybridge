@@ -1,5 +1,6 @@
 use std::time::{Duration, UNIX_EPOCH};
 
+use super::purge::StayConditions;
 use super::roles::RoleSync;
 use super::setting::{DEFAULT_PREFIX, DEFAULT_WELCOME, KEYS, Key, SettingValue};
 use super::{LinkEncoder, Settings, WaitlistState};
@@ -48,6 +49,7 @@ impl Default for Settings {
             join_dates: Vec::new(),
             departures: Vec::new(),
             limit_uses: Vec::new(),
+            stay: StayConditions::default(),
         };
         for key in KEYS {
             settings.set(key, key.default_value());
@@ -87,6 +89,10 @@ impl Settings {
             Key::KickApproval => SettingValue::Flag(s.kick_approval),
             Key::BanApproval => SettingValue::Flag(s.ban_approval),
             Key::DemoteApproval => SettingValue::Flag(s.demote_approval),
+            Key::PurgeLastSeen => SettingValue::Condition(s.stay.last_seen_days),
+            Key::PurgeExperience => SettingValue::Condition(s.stay.min_experience),
+            Key::PurgeNewMembers => SettingValue::Condition(s.stay.new_member_days),
+            Key::ProtectedRanks => SettingValue::Words(s.stay.protected_ranks.clone()),
         }
     }
 
@@ -120,6 +126,12 @@ impl Settings {
             (Key::KickApproval, SettingValue::Flag(on)) => s.kick_approval = on,
             (Key::BanApproval, SettingValue::Flag(on)) => s.ban_approval = on,
             (Key::DemoteApproval, SettingValue::Flag(on)) => s.demote_approval = on,
+            (Key::PurgeLastSeen, SettingValue::Condition(days)) => s.stay.last_seen_days = days,
+            (Key::PurgeExperience, SettingValue::Condition(amount)) => {
+                s.stay.min_experience = amount
+            }
+            (Key::PurgeNewMembers, SettingValue::Condition(days)) => s.stay.new_member_days = days,
+            (Key::ProtectedRanks, SettingValue::Words(ranks)) => s.stay.protected_ranks = ranks,
             (key, value) => unreachable!("{value:?} is not a value of {key:?}"),
         }
     }

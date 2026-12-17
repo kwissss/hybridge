@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 
 use std::time::Duration;
 
-use super::answer_style::duration;
+use super::answer_style::{duration, thousands};
 use super::durations;
 use super::{Core, LinkEncoder};
 use crate::config::Source;
@@ -41,9 +41,13 @@ pub enum Key {
     KickApproval,
     BanApproval,
     DemoteApproval,
+    PurgeLastSeen,
+    PurgeExperience,
+    PurgeNewMembers,
+    ProtectedRanks,
 }
 
-pub const KEYS: [Key; 27] = [
+pub const KEYS: [Key; 31] = [
     Key::GuildChannel,
     Key::OfficerChannel,
     Key::LogChannel,
@@ -71,6 +75,10 @@ pub const KEYS: [Key; 27] = [
     Key::KickApproval,
     Key::BanApproval,
     Key::DemoteApproval,
+    Key::PurgeLastSeen,
+    Key::PurgeExperience,
+    Key::PurgeNewMembers,
+    Key::ProtectedRanks,
 ];
 
 impl Key {
@@ -103,6 +111,10 @@ impl Key {
             Key::KickApproval => "approval.kick",
             Key::BanApproval => "approval.ban",
             Key::DemoteApproval => "approval.demote",
+            Key::PurgeLastSeen => "purge.last_seen_days",
+            Key::PurgeExperience => "purge.min_experience",
+            Key::PurgeNewMembers => "purge.new_member_days",
+            Key::ProtectedRanks => "purge.protected_ranks",
         }
     }
 
@@ -139,6 +151,10 @@ impl Key {
             Key::KickApproval => "approval of kicks",
             Key::BanApproval => "approval of bans",
             Key::DemoteApproval => "approval of demotions",
+            Key::PurgeLastSeen => "last seen condition",
+            Key::PurgeExperience => "guild experience condition",
+            Key::PurgeNewMembers => "new member protection",
+            Key::ProtectedRanks => "protected ranks",
         }
     }
 
@@ -161,13 +177,16 @@ impl Key {
             Key::Notifications | Key::AutoLink => SettingValue::Flag(true),
             Key::Prefix => SettingValue::Prefix(DEFAULT_PREFIX.into()),
             Key::LinkEncoder => SettingValue::Links(LinkEncoder::Pridge),
-            Key::FilteredWords => SettingValue::Words(Vec::new()),
+            Key::FilteredWords | Key::ProtectedRanks => SettingValue::Words(Vec::new()),
             Key::MinLevel => SettingValue::Level(0),
             Key::WelcomeTemplate => SettingValue::Template(DEFAULT_WELCOME.into()),
             Key::MaxInactivity => SettingValue::Duration(Duration::from_secs(30 * 86_400)),
             Key::KickLimit => SettingValue::Limit(Some(10)),
             Key::MuteLimit => SettingValue::Limit(Some(20)),
             Key::BanLimit => SettingValue::Limit(Some(5)),
+            Key::PurgeLastSeen | Key::PurgeExperience | Key::PurgeNewMembers => {
+                SettingValue::Condition(None)
+            }
         }
     }
 
@@ -192,6 +211,7 @@ impl Key {
             SettingValue::Template(_) => String::EXPECTED,
             SettingValue::Duration(_) => "a duration, such as 30d or 2 weeks",
             SettingValue::Limit(_) => "a number a day, such as 10, or off",
+            SettingValue::Condition(_) => "a whole number above 0, such as 30, or off",
         }
     }
 
@@ -211,6 +231,10 @@ impl Key {
             SettingValue::Limit(_) => SettingValue::Limit(match text {
                 "off" => None,
                 number => Some(number.parse().ok()?),
+            }),
+            SettingValue::Condition(_) => SettingValue::Condition(match text {
+                "off" => None,
+                number => Some(number.parse().ok().filter(|number| *number > 0)?),
             }),
         })
     }
@@ -245,6 +269,8 @@ pub enum SettingValue {
     Duration(Duration),
     // None is off.
     Limit(Option<u16>),
+    // A stay condition's number of days or guild experience. None is off.
+    Condition(Option<u32>),
 }
 
 impl SettingValue {
@@ -284,7 +310,8 @@ impl SettingValue {
             SettingValue::Level(level) => level.to_string(),
             SettingValue::Duration(length) => durations::hypixel(*length),
             SettingValue::Limit(Some(most)) => most.to_string(),
-            SettingValue::Limit(None) => "off".into(),
+            SettingValue::Limit(None) | SettingValue::Condition(None) => "off".into(),
+            SettingValue::Condition(Some(number)) => number.to_string(),
         }
     }
 
@@ -315,12 +342,18 @@ impl SettingValue {
             SettingValue::Prefix(text) | SettingValue::Template(text) => format!("`{text}`"),
             SettingValue::Links(LinkEncoder::Pridge) => "Pridge".into(),
             SettingValue::Links(LinkEncoder::Placeholder) => "[link] and [image]".into(),
+            SettingValue::Words(ranks) if key == Key::ProtectedRanks => list(ranks.clone()),
             SettingValue::Words(words) => format!("{} words", words.len()),
             SettingValue::Level(0) => "none".into(),
             SettingValue::Level(level) => level.to_string(),
             SettingValue::Duration(length) => duration(*length),
             SettingValue::Limit(Some(most)) => format!("{most} a day"),
-            SettingValue::Limit(None) => "off".into(),
+            SettingValue::Limit(None) | SettingValue::Condition(None) => "off".into(),
+            SettingValue::Condition(Some(amount)) if key == Key::PurgeExperience => {
+                thousands(u64::from(*amount))
+            }
+            SettingValue::Condition(Some(1)) => "1 day".into(),
+            SettingValue::Condition(Some(days)) => format!("{days} days"),
         }
     }
 }

@@ -27,6 +27,8 @@ pub(in crate::bridge) struct ModerationRequest {
     // admin and for a command without a limit.
     pub(in crate::bridge) limit: Option<DailyLimit>,
     pub(in crate::bridge) approval: Approval,
+    // A kick of the purge, whose reply goes to the purge's page.
+    pub(in crate::bridge) purge: bool,
 }
 
 impl ModerationRequest {
@@ -51,6 +53,7 @@ impl ModerationRequest {
             line,
             limit: limited.then_some(DailyLimit::Kick),
             approval: Approval::NotNeeded,
+            purge: false,
         }
     }
 }
@@ -135,6 +138,7 @@ impl Core {
             line,
             limit,
             approval: self.approval(definition, level),
+            purge: false,
         };
         if definition.name == LEAVE.name && request.player.is_empty() {
             self.look_up_guild_then_leave(request, interaction.clone());
@@ -231,6 +235,7 @@ impl Core {
             second: String::new(),
             limit: None,
             approval: Approval::NotNeeded,
+            purge: false,
         });
         // The card is in Discord's layout components, which take no embed, so the officer
         // gets the reply on their own.
@@ -282,18 +287,38 @@ impl Core {
             }),
         });
         let reply = (guild.explain)(&request.player, reply);
-        (
-            finish(request, reply, if success { GREEN } else { RED }),
-            officer,
-        )
+        let color = if success { GREEN } else { RED };
+        (self.finish(request, reply, success, color), officer)
     }
 
     // The oldest command got no answer in time.
     pub(in crate::bridge) fn moderation_expired(&mut self) -> Vec<Action> {
         match self.moderation.requests.pop_front() {
-            Some(request) => finish(request, NO_ANSWER.into(), YELLOW),
+            Some(request) => self.finish(request, NO_ANSWER.into(), false, YELLOW),
             None => vec![],
         }
+    }
+
+    fn finish(
+        &mut self,
+        request: ModerationRequest,
+        reply: String,
+        success: bool,
+        color: u32,
+    ) -> Vec<Action> {
+        let audit = audit(&request, &reply, color);
+        if request.purge {
+            let mut actions = vec![audit];
+            actions.extend(self.purge_kicked(&request.player, success));
+            return actions;
+        }
+        vec![
+            Action::EditResponse {
+                token: request.reply_token,
+                embed: result_embed(request.definition.title, &reply, color),
+            },
+            audit,
+        ]
     }
 
     // The game line of a guild command that the bridge runs on its own, for a valid player.
@@ -312,17 +337,6 @@ impl Core {
         };
         (guild::of(definition).line)(&mut input).unwrap_or_default()
     }
-}
-
-fn finish(request: ModerationRequest, reply: String, color: u32) -> Vec<Action> {
-    let audit = audit(&request, &reply, color);
-    vec![
-        Action::EditResponse {
-            token: request.reply_token,
-            embed: result_embed(request.definition.title, &reply, color),
-        },
-        audit,
-    ]
 }
 
 pub(in crate::bridge) fn audit(request: &ModerationRequest, reply: &str, color: u32) -> Action {

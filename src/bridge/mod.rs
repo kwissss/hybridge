@@ -36,6 +36,8 @@ mod panel;
 mod panel_areas;
 mod panel_pages;
 mod panel_view;
+mod purge;
+mod purge_page;
 mod roles;
 mod send_queue;
 mod setting;
@@ -99,6 +101,7 @@ pub use offers::Offer;
 use panel::Panels;
 pub use panel::{BotAccess, Change, PanelInput};
 pub use panel_view::{Block, Panel, PanelButton, Select, Style};
+pub use purge::StayConditions;
 pub use roles::RoleSync;
 use roles::Roster;
 use send_queue::SendQueue;
@@ -232,6 +235,7 @@ pub struct Settings {
     pub kick_approval: bool,
     pub ban_approval: bool,
     pub demote_approval: bool,
+    pub stay: StayConditions,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -261,6 +265,7 @@ pub struct Core {
     motd: Motd,
     last_seen: LastSeen,
     members: Members,
+    purge: purge::Purge,
     bans: Bans,
     joining: Joining,
     join_cards: JoinCards,
@@ -308,6 +313,7 @@ impl Core {
             moderation: Moderation::default(),
             queries: Queries::default(),
             members: Members::default(),
+            purge: purge::Purge::default(),
             joining: Joining::default(),
             join_cards: JoinCards::default(),
         }

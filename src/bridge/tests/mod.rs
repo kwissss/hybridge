@@ -32,6 +32,8 @@ mod offers;
 mod online;
 mod panel;
 mod panel_access;
+mod purge;
+mod purge_kicks;
 mod queries;
 mod relay_counts;
 mod returning_players;
@@ -98,6 +100,7 @@ fn settings() -> Settings {
         kick_approval: false,
         ban_approval: false,
         demote_approval: false,
+        stay: StayConditions::default(),
     }
 }
 

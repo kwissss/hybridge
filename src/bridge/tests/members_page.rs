@@ -78,7 +78,7 @@ pub(super) fn four_members() -> Vec<Event> {
     ])
 }
 
-fn edited(actions: &[Action]) -> String {
+pub(super) fn edited(actions: &[Action]) -> String {
     let panels: Vec<&Panel> = actions
         .iter()
         .filter_map(|action| match action {
@@ -288,11 +288,11 @@ fn a_member_list_drops_the_rows_of_members_who_left() {
 // Written by hand in the shape of the guild endpoint, as Hypixel's own Java client reads it:
 // each member's UUID, join time in milliseconds, and guild experience by day for 7 days.
 pub(super) const HYPIXEL_GUILD: &str = include_str!("fixtures/hypixel_guild.json");
-const MOJANG_BRIDGE_ACCOUNT: &str =
+pub(super) const MOJANG_BRIDGE_ACCOUNT: &str =
     r#"{"id":"4e2d8f3a9b1c4d5e8f7a6b5c4d3e2f1a","name":"KRISTIAAAAAAAAAN"}"#;
 pub(super) const BRIDGE_ACCOUNT: &str = "4e2d8f3a9b1c4d5e8f7a6b5c4d3e2f1a";
 
-fn fetches(actions: &[Action]) -> Vec<&Fetch> {
+pub(super) fn fetches(actions: &[Action]) -> Vec<&Fetch> {
     actions
         .iter()
         .filter_map(|action| match action {

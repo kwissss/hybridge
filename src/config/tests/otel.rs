@@ -111,7 +111,7 @@ fn rows_show_the_otel_variables_that_are_set_without_headers() {
         Some(("2500", "OTEL_EXPORTER_OTLP_TRACES_TIMEOUT"))
     );
     assert_eq!(row("otel.bsp_schedule_delay"), None);
-    assert_eq!(rows.len(), 39);
+    assert_eq!(rows.len(), 43);
     assert!(!format!("{rows:?}").contains("s3cret"));
 }
 
