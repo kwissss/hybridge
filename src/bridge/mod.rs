@@ -15,6 +15,7 @@ mod embeds;
 mod events;
 mod guild_api;
 mod in_game;
+mod inactivity;
 mod joining;
 mod last_seen;
 mod links;
@@ -73,6 +74,7 @@ pub use events::{
     DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames,
     ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response, Side, SlashCommand,
 };
+pub use inactivity::InactivityNotice;
 use joining::Joining;
 use last_seen::LastSeen;
 pub use last_seen::Seen;
@@ -201,6 +203,10 @@ pub struct Settings {
     pub welcome_template: String,
     // As the store held it at start.
     pub motd_schedule: Option<MotdSchedule>,
+    // As the store held them at start.
+    pub inactivity_notices: Vec<InactivityNotice>,
+    // The longest inactivity notice that a member can set.
+    pub max_inactivity: Duration,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -233,6 +239,7 @@ pub struct Core {
     bans: Bans,
     joining: Joining,
     waitlist: Waitlist,
+    inactivity_notices: Vec<InactivityNotice>,
 }
 
 impl Core {
@@ -249,6 +256,7 @@ impl Core {
             last_seen: LastSeen::new(std::mem::take(&mut settings.last_seen)),
             bans: Bans::new(std::mem::take(&mut settings.bans)),
             waitlist: Waitlist::new(std::mem::take(&mut settings.waitlist)),
+            inactivity_notices: std::mem::take(&mut settings.inactivity_notices),
             motd: Motd::new(settings.motd_schedule.take()),
             settings,
             connections: Connections::default(),
@@ -290,6 +298,7 @@ impl Core {
         }
         actions.extend(self.expired_confirmations(now));
         actions.extend(self.expire_bans(now));
+        actions.extend(self.expire_inactivity_notices(now));
         actions.extend(self.motd_schedule_tick(now));
 
         actions.extend(self.waitlist_tick(now));

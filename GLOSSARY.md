@@ -104,6 +104,10 @@ _Avoid_: GEXP, GXP
 The private card that an officer opens for one guild member from the Members page. It shows the member's rank, last seen, link, and ban, and its buttons run the commands for that member, such as /promote, /mute, /kick, and /ban, with the same checks.
 _Avoid_: Member panel, profile (a profile is a SkyBlock save)
 
+**Inactivity notice**:
+A linked member's note to the officers that they are away from the game until an end, with an optional reason. The member sets it with /inactivity and ends it early with /back, and officers can remove it. The officer channel shows each one, and the Members page marks the member as away. Admins set the longest notice.
+_Avoid_: Absence, leave, away status
+
 **Change history**:
 The record of each setting change made on Discord: who changed which setting, from what, to what, and when.
 _Avoid_: Settings log

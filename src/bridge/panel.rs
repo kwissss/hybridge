@@ -9,7 +9,8 @@ use super::lookups::KeyState;
 use super::panel_pages::{Answer, Area, Control};
 use super::setting::{self, Key, SettingValue};
 use super::{
-    Action, Chat, Core, FormField, Interaction, LinkEncoder, PanelResponse, Response, in_game,
+    Action, Chat, Core, FormField, Interaction, LinkEncoder, PanelResponse, Response, durations,
+    in_game,
 };
 use crate::config::Source;
 
@@ -301,6 +302,9 @@ impl Core {
             (Control::Text(_), SettingValue::Template(_)) => SettingValue::Template(
                 joining::welcome_template(first, &self.settings.filtered_words)?,
             ),
+            (Control::Text(_), SettingValue::Duration(_)) => {
+                SettingValue::Duration(durations::parse(first).ok_or(durations::UNREADABLE)?)
+            }
             _ => return Err("This control does not change that setting.".into()),
         })
     }
@@ -344,6 +348,16 @@ impl Core {
                     value: template,
                     long: true,
                     max_length: in_game::line_room(Chat::Guild) as u16,
+                    required: true,
+                },
+            ),
+            SettingValue::Duration(length) => (
+                "Longest inactivity notice",
+                FormField {
+                    label: "Duration, such as 30d or 2 weeks".into(),
+                    value: durations::hypixel(length),
+                    long: false,
+                    max_length: 32,
                     required: true,
                 },
             ),

@@ -293,7 +293,27 @@ impl Core {
                 )));
             }
             Area::Motd => blocks.extend(self.motd_page(panel)),
-            Area::Members => blocks.extend(self.members_page(panel)),
+            Area::Members => {
+                blocks.extend(self.members_page(panel));
+                if level == Level::Admin {
+                    blocks.push(Block::Divider { big: false });
+                    field(
+                        &mut blocks,
+                        Key::MaxInactivity,
+                        &format!(
+                            "Longest inactivity notice · {}",
+                            s.get(Key::MaxInactivity).describe(Key::MaxInactivity)
+                        ),
+                        "members cannot set a longer one with /inactivity",
+                        Some(Block::Buttons(vec![button(
+                            panel,
+                            Control::Form(Key::MaxInactivity),
+                            "Change duration",
+                            Style::Secondary,
+                        )])),
+                    );
+                }
+            }
             Area::Bans => blocks.extend(self.bans_page(panel)),
             Area::Joining => {
                 blocks.push(Block::Text(
