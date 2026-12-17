@@ -16,7 +16,11 @@ impl Core {
             .is_some_and(|argument| argument.kind == Kind::GuildMember);
         let names = if guild_member {
             self.want_roster();
-            matching(self.member_names().into_iter(), &request.typed)
+            let names = self
+                .member_names()
+                .into_iter()
+                .filter(|name| !self.bridge_account.is(name));
+            matching(names, &request.typed)
         } else {
             Vec::new()
         };

@@ -117,8 +117,15 @@ fn every_member_in_the_member_list_is_suggested_also_the_offline_ones() {
     );
     feed(&mut core, four_members(), now + Duration::from_secs(6));
     let actions = core.handle(typing("kick", "player", ""), now + Duration::from_secs(7));
-    assert_eq!(
-        suggestions(actions),
-        names(&["Alex", "Bob", "KRISTIAAAAAAAAAN", "Steve"])
-    );
+    assert_eq!(suggestions(actions), names(&["Alex", "Bob", "Steve"]));
+}
+
+#[test]
+fn the_bridge_account_is_not_suggested() {
+    let (mut core, now) = ready_core();
+    let asked = core.handle(typing("kick", "player", ""), now);
+    sends_over_time(&mut core, asked, now);
+    feed(&mut core, four_members(), now + Duration::from_secs(6));
+    let actions = core.handle(typing("kick", "player", ""), now + Duration::from_secs(7));
+    assert_eq!(suggestions(actions), names(&["Alex", "Bob", "Steve"]));
 }
