@@ -10,7 +10,7 @@ use crate::bridge::embeds::alert;
 use crate::bridge::embeds::{GREEN, RED, YELLOW};
 use crate::bridge::limits::DailyLimit;
 use crate::bridge::{
-    Action, Button, ButtonPress, Core, DiscordUser, Interaction, ONLINE_LINE, Response, in_game,
+    Action, ButtonPress, Core, DiscordUser, Interaction, ONLINE_LINE, Response, in_game,
 };
 
 pub(in crate::bridge) struct ModerationRequest {
@@ -161,35 +161,6 @@ impl Core {
         ))]
     }
 
-    // Officers see join requests where they talk, or else where alerts go. The note says what
-    // the bridge found out about the player.
-    pub(in crate::bridge) fn join_request(
-        &self,
-        player: &str,
-        note: &str,
-        accept: bool,
-    ) -> Vec<Action> {
-        let channel = self.settings.officer_channel.or(self.settings.log_channel);
-        let Some(channel) = channel.filter(|_| commands::valid_player_name(player)) else {
-            return vec![];
-        };
-        let mut embed = commands::join_request_embed(player);
-        embed.description = note.into();
-        let buttons = accept
-            .then(|| Button {
-                id: format!("join-accept:{player}"),
-                label: "Accept",
-                danger: false,
-            })
-            .into_iter()
-            .collect();
-        vec![Action::PostButtons {
-            channel,
-            embed,
-            buttons,
-        }]
-    }
-
     // The button is on a message that the officers share, so anyone there can press it.
     pub(in crate::bridge) fn accept_pressed(
         &mut self,
@@ -226,11 +197,6 @@ impl Core {
         if !self.connections.minecraft() {
             return refuse("The bridge is not connected to Hypixel.");
         }
-        let embed = result_embed(
-            definition.title,
-            &format!("{} accepts {player}…", author.display_name),
-            YELLOW,
-        );
         self.queue_moderation(ModerationRequest {
             definition,
             reply_token: interaction.token.clone(),
@@ -241,9 +207,11 @@ impl Core {
             player,
             limit: None,
         });
+        // The card is in Discord's layout components, which take no embed, so the officer
+        // gets the reply on their own.
         vec![Action::Respond {
             interaction,
-            response: Response::Update { embed },
+            response: Response::Deferred { ephemeral: true },
         }]
     }
 

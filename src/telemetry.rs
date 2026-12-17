@@ -382,6 +382,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::DirectMessageFailed(_) => "direct_message_failed",
         Event::MemberFound { .. } => "member_found",
         Event::SignUpPosted { .. } => "sign_up_posted",
+        Event::JoinRequestPosted { .. } => "join_request_posted",
         Event::DirectMessageSent { .. } => "direct_message_sent",
     }
 }
@@ -412,7 +413,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::ForgetSeen(_) => "forget_seen",
         Action::SaveJoinDate(_) => "save_join_date",
         Action::SyncRoles { .. } => "sync_roles",
-        Action::PostButtons { .. } => "post_buttons",
+        Action::PostJoinRequest { .. } => "post_join_request",
         Action::PostSignUp { .. } => "post_sign_up",
         Action::DirectMessage { .. } => "direct_message",
         Action::EditMessage { .. } => "edit_message",

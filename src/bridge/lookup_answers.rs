@@ -3,7 +3,7 @@ use std::time::Instant;
 use super::commands;
 use super::commands::level::{level_embed, level_line};
 use super::embeds::{RED, alert};
-use super::lookups::{Outcome, Purpose, UuidUse};
+use super::lookups::{Outcome, Purpose, UuidUse, Waiter};
 use super::{Action, Caller, Core, Requester, Response};
 
 impl Core {
@@ -120,10 +120,21 @@ impl Core {
                         None => actions.extend(self.auto_link_failed(now)),
                     }
                 }
+                Outcome::Answer(
+                    Waiter {
+                        player,
+                        purpose: Purpose::JoinCard(check),
+                        ..
+                    },
+                    answer,
+                ) => {
+                    let level = answer.map(|level| level.experience / 100);
+                    actions.extend(self.join_request(&player, check, Some(level), now));
+                }
                 Outcome::Answer(waiter, answer)
                     if matches!(waiter.purpose, Purpose::AutoAccept) =>
                 {
-                    actions.extend(self.join_level_found(&waiter.player, answer));
+                    actions.extend(self.join_level_found(&waiter.player, answer, now));
                 }
                 Outcome::Answer(waiter, answer) => {
                     let Some(requester) = waiter.requester else {

@@ -8,8 +8,8 @@ use super::commands::guild::{self, ACCEPT, INVITE};
 use super::commands::level::SkyBlockLevel;
 use super::commands::{replies, result_embed};
 use super::embeds::{Embed, GREEN, RED, YELLOW, alert};
+use super::join_cards::JoinCheck;
 use super::lookups::UuidUse;
-use super::waitlist::waiting;
 use super::{Action, Chat, Core, in_game};
 
 // The placeholder in the welcome template for the name of the player who joined.
@@ -96,11 +96,14 @@ impl Core {
             return vec![];
         }
         let at = self.wall_time(now);
+        let mut actions = self.join_request_joined(player);
         if self.bans.all().is_empty() && self.waitlist.offers.is_empty() {
             self.welcome(player);
-            return self.find_uuid(player, UuidUse::JoinDate(at), now);
+            actions.extend(self.find_uuid(player, UuidUse::JoinDate(at), now));
+            return actions;
         }
-        self.find_uuid(player, UuidUse::Joined(at), now)
+        actions.extend(self.find_uuid(player, UuidUse::Joined(at), now));
+        actions
     }
 
     fn welcome(&mut self, player: &str) {
@@ -122,16 +125,19 @@ impl Core {
             // Only the offer needed the UUID, so the offer holder is found by name.
             Err(_) if self.bans.all().is_empty() => return self.join_unbanned(player, None, now),
             Err(text) => {
-                let note = format!("Hybridge could not check the bans. {text}");
-                return self.join_request(player, &note, true);
+                let check = JoinCheck {
+                    ban: Err(text),
+                    note: String::new(),
+                };
+                return self.join_request(player, check, None, now);
             }
         };
         if let Some(ban) = self.bans.of(&uuid) {
-            let note = format!(
-                "This player is banned, so the request has no Accept button. Reason: {}",
-                ban.reason
-            );
-            return self.join_request(player, &note, false);
+            let check = JoinCheck {
+                ban: Ok(Some(ban.reason.clone())),
+                note: String::new(),
+            };
+            return self.join_request(player, check, None, now);
         }
         self.join_unbanned(player, Some(&uuid), now)
     }
@@ -189,31 +195,19 @@ impl Core {
         let queue = self.waitlist.queue.len();
         // Each open offer holds a slot, also when nobody else waits.
         let offers = !self.waitlist.offers.is_empty();
-        if self.waitlist_open() && (queue > 0 || offers) {
-            // Nobody skips the line by accident, so the officers see where the player stands.
-            let note = match self.queue_place(player) {
-                Some(place) => format!("{player} is number {place} on the waitlist."),
-                None if queue > 0 => {
-                    format!("{player} is not on the waitlist, and {}", waiting(queue))
-                }
-                None => {
-                    format!(
-                        "{player} is not on the waitlist, and waitlist offers hold the free slots."
-                    )
-                }
-            };
-            return self.join_request(player, &note, true);
-        }
-        if !self.settings.auto_accept {
-            return self.join_request(player, "", true);
+        // Nobody skips the line by accident, so the officers see where the player stands.
+        if (self.waitlist_open() && (queue > 0 || offers)) || !self.settings.auto_accept {
+            return self.join_request(player, JoinCheck::unbanned(""), None, now);
         }
         if self.settings.min_level == 0 || self.links.of_player(player).is_none() {
-            return self.auto_accept(player, None);
+            return self.auto_accept(player, None, now);
         }
         if !self.settings.lookups {
             return self.not_taken(
                 player,
                 "lookups are not configured, so Hybridge cannot check the SkyBlock level",
+                None,
+                now,
             );
         }
         let outcomes = self.lookups.level_for_auto_accept(player.into(), now);
@@ -224,26 +218,28 @@ impl Core {
         &mut self,
         player: &str,
         level: Result<SkyBlockLevel, String>,
+        now: Instant,
     ) -> Vec<Action> {
         match level {
-            Ok(level) => self.auto_accept(player, Some(level.experience / 100)),
+            Ok(level) => self.auto_accept(player, Some(level.experience / 100), now),
             Err(text) => {
-                let note = format!("Auto-accept could not check the SkyBlock level. {text}");
-                self.join_request(player, &note, true)
+                let why = "Hybridge could not check the SkyBlock level";
+                self.not_taken(player, why, Some(Err(text)), now)
             }
         }
     }
 
     // The level is None when no minimum applies.
-    fn auto_accept(&mut self, player: &str, level: Option<u64>) -> Vec<Action> {
+    fn auto_accept(&mut self, player: &str, level: Option<u64>, now: Instant) -> Vec<Action> {
         let Some(member) = self.links.of_player(player).map(|link| link.discord) else {
-            return self.not_taken(player, "they have no linked Discord account");
+            let why = "they have no linked Discord account";
+            return self.not_taken(player, why, level.map(Ok), now);
         };
         let min = self.settings.min_level;
         let reason = match level {
             Some(level) if level < u64::from(min) => {
                 let why = format!("their SkyBlock level is {level}, below the minimum of {min}");
-                return self.not_taken(player, &why);
+                return self.not_taken(player, &why, Some(Ok(level)), now);
             }
             Some(level) => format!(
                 "Linked to <@{member}>, not banned, and SkyBlock level {level} of at least {min}."
@@ -270,9 +266,15 @@ impl Core {
         self.joining.steps.push_back(step);
     }
 
-    fn not_taken(&self, player: &str, why: &str) -> Vec<Action> {
+    fn not_taken(
+        &mut self,
+        player: &str,
+        why: &str,
+        level: Option<Result<u64, String>>,
+        now: Instant,
+    ) -> Vec<Action> {
         let note = format!("Auto-accept did not take this player, because {why}.");
-        self.join_request(player, &note, true)
+        self.join_request(player, JoinCheck::unbanned(note), level, now)
     }
 
     // Hypixel answers guild commands in order, so a reply belongs to the oldest step.

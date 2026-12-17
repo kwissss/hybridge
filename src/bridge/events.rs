@@ -49,6 +49,11 @@ pub enum Event {
         channel: NonZeroU64,
         message: Option<NonZeroU64>,
     },
+    // The card of this player's join request, or None when Discord refused it.
+    JoinRequestPosted {
+        player: String,
+        message: Option<MessageRef>,
+    },
     // The DM to this member, or None when Discord refused it.
     DirectMessageSent {
         member: NonZeroU64,
@@ -314,10 +319,11 @@ pub enum Action {
         remove: Vec<NonZeroU64>,
         nickname: Option<String>,
     },
-    PostButtons {
+    // The card of a join request. Event::JoinRequestPosted gives its ID back.
+    PostJoinRequest {
         channel: NonZeroU64,
-        embed: Embed,
-        buttons: Vec<Button>,
+        player: String,
+        card: Card,
     },
     // The waitlist's sign-up message. Event::SignUpPosted gives its ID back.
     PostSignUp {

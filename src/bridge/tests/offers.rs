@@ -1,6 +1,5 @@
-use super::auto_accept::card;
 use super::auto_links::{MOJANG_STEVE, STEVE, id, press};
-use super::join_requests::{JOINED, REQUEST};
+use super::join_requests::{JOINED, NOT_BANNED, REQUEST, request_post};
 use super::queries::INFO;
 use super::waitlist::{ONE, TWO, edited, open_waitlist, private, refused, sign_up_ref, state};
 use super::*;
@@ -498,6 +497,7 @@ fn the_offer_follows_its_holder_to_a_new_name() {
 fn alex_holds_an_offer() -> Settings {
     Settings {
         auto_accept: true,
+        lookups: false,
         waitlist: WaitlistState {
             offers: vec![Offer {
                 member: id(9),
@@ -535,9 +535,14 @@ fn an_open_offer_keeps_its_slot_from_a_player_outside_the_waitlist() {
     );
     assert_eq!(
         core.handle(mojang_steve(), now),
-        [card(
+        [request_post(
             "Steve",
-            "Steve is not on the waitlist, and waitlist offers hold the free slots.",
+            &[
+                "🔗 Linked to <@8>.",
+                NOT_BANNED,
+                "⏳ Not on the waitlist, and waitlist offers hold the free slots.",
+            ],
+            "",
             true
         )]
     );

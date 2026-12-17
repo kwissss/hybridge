@@ -14,7 +14,7 @@ pub(super) mod run;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::embeds::{Embed, RED, YELLOW, head};
+use super::embeds::{Embed, RED};
 use super::{Action, Caller, Core, Requester};
 use guild::Guild;
 
@@ -181,16 +181,6 @@ pub fn result_embed(title: &str, text: &str, color: u32) -> Embed {
         icon_url: None,
         color,
         description: text.into(),
-        fields: Vec::new(),
-    }
-}
-
-pub fn join_request_embed(player: &str) -> Embed {
-    Embed {
-        author: Some(format!("{player} wants to join the guild")),
-        icon_url: Some(head(player)),
-        color: YELLOW,
-        description: String::new(),
         fields: Vec::new(),
     }
 }

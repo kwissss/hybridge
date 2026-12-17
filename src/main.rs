@@ -22,7 +22,7 @@ use tokio::sync::mpsc;
 use tracing::{Instrument, Span, error, info, info_span, warn};
 
 use crate::api::Api;
-use crate::bridge::{Action, Core, Event, Key, Relayed, SettingValue, Settings, Side};
+use crate::bridge::{Action, Core, Event, Key, MessageRef, Relayed, SettingValue, Settings, Side};
 use crate::config::{Config, HEALTH_PORT};
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
@@ -275,12 +275,16 @@ impl Effects {
                     self.poster.post(channel, &[embed], &[], None).await;
                 }
             }
-            Action::PostButtons {
+            Action::PostJoinRequest {
                 channel,
-                embed,
-                buttons,
+                player,
+                card,
             } => {
-                self.poster.post(channel, &[embed], &buttons, None).await;
+                let message = self.poster.post_card(channel, &card).await;
+                let message = message.map(|message| MessageRef { channel, message });
+                let _ = self
+                    .fetched
+                    .send(Event::JoinRequestPosted { player, message });
             }
             Action::PostSignUp { channel, card } => {
                 let message = self.poster.post_card(channel, &card).await;

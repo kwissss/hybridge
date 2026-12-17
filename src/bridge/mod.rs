@@ -17,6 +17,7 @@ mod events;
 mod guild_api;
 mod in_game;
 mod inactivity;
+mod join_cards;
 mod joining;
 mod last_seen;
 mod limits;
@@ -78,6 +79,7 @@ pub use events::{
     ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response, Side, SlashCommand,
 };
 pub use inactivity::InactivityNotice;
+use join_cards::JoinCards;
 use joining::Joining;
 use last_seen::LastSeen;
 pub use last_seen::Seen;
@@ -251,6 +253,7 @@ pub struct Core {
     members: Members,
     bans: Bans,
     joining: Joining,
+    join_cards: JoinCards,
     waitlist: Waitlist,
     inactivity_notices: Vec<InactivityNotice>,
     limit_uses: LimitUses,
@@ -294,6 +297,7 @@ impl Core {
             queries: Queries::default(),
             members: Members::default(),
             joining: Joining::default(),
+            join_cards: JoinCards::default(),
         }
     }
 
@@ -320,6 +324,7 @@ impl Core {
         actions.extend(self.expired_confirmations(now));
         actions.extend(self.expire_bans(now));
         actions.extend(self.expire_inactivity_notices(now));
+        actions.extend(self.expire_join_requests(now));
         actions.extend(self.motd_schedule_tick(now));
         actions.extend(self.anniversaries_tick(now));
 
@@ -453,6 +458,9 @@ impl Core {
             Event::MemberFound { username, search } => self.member_found(&username, search, now),
             Event::DirectMessageFailed(link) => self.link_notice_failed(link),
             Event::SignUpPosted { channel, message } => self.sign_up_posted(channel, message, now),
+            Event::JoinRequestPosted { player, message } => {
+                self.join_request_posted(&player, message)
+            }
             Event::DirectMessageSent { member, message } => {
                 self.offer_dm_sent(member, message, now)
             }
