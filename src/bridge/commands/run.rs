@@ -82,19 +82,30 @@ impl Core {
     pub(in crate::bridge) fn prefix_command(
         &self,
         text: &str,
-    ) -> Option<(&'static commands::Definition, Option<String>)> {
+    ) -> Option<(&'static commands::Definition, Vec<String>)> {
         let mut words = text
             .strip_prefix(self.settings.command_prefix.as_str())?
             .split(' ');
         let definition = commands::find(words.next()?).filter(|d| commands::works_in_game(d))?;
         // The reason of an inactivity notice has spaces, so it takes the rest of the line.
-        let argument = if definition.name == commands::inactivity::INACTIVITY.name {
-            Some(words.collect::<Vec<_>>().join(" ").trim().to_string())
-                .filter(|rest| !rest.is_empty())
-        } else {
-            words.find(|word| !word.is_empty()).map(String::from)
-        };
-        Some((definition, argument))
+        if definition.name == commands::inactivity::INACTIVITY.name {
+            let rest = words.collect::<Vec<_>>().join(" ").trim().to_string();
+            return Some((
+                definition,
+                Some(rest)
+                    .filter(|rest| !rest.is_empty())
+                    .into_iter()
+                    .collect(),
+            ));
+        }
+        // Only text arguments can be written in chat, and the first other kind ends them.
+        let arguments = words
+            .filter(|word| !word.is_empty())
+            .zip(definition.arguments)
+            .take_while(|(_, argument)| argument.kind == commands::Kind::Text)
+            .map(|(word, _)| word.to_string())
+            .collect();
+        Some((definition, arguments))
     }
 
     // Discord's Administrator permission counts for nothing; only the configured roles do.
@@ -181,7 +192,6 @@ impl Core {
             let invocation = Invocation::on_discord(arguments, user, &author, level, interaction);
             return self.run_privately(definition, invocation, now);
         }
-        let argument = arguments.first().cloned();
         let caller = Caller::Discord(user);
         let chat = self
             .chat_of(channel)
@@ -189,10 +199,18 @@ impl Core {
         if let Some(chat) = chat
             && !self.cooling_down(&caller, definition, now)
         {
-            let content = match &argument {
-                Some(argument) => format!("/{name} {argument}"),
-                None => format!("/{name}"),
-            };
+            let content = std::iter::once(format!("/{name}"))
+                .chain(
+                    arguments
+                        .iter()
+                        .zip(definition.arguments)
+                        .filter(|(text, argument)| {
+                            argument.kind == commands::Kind::Text && !text.is_empty()
+                        })
+                        .map(|(text, _)| text.clone()),
+                )
+                .collect::<Vec<_>>()
+                .join(" ");
             let message = DiscordMessage {
                 id: interaction.id,
                 channel,
