@@ -18,6 +18,7 @@ mod lookup_answers;
 mod lookups;
 mod members_page;
 mod motd;
+mod motd_schedule;
 mod mute_sync;
 mod offers;
 mod panel;
@@ -71,6 +72,7 @@ use lookups::Lookups;
 pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit};
 use members_page::Members;
 use motd::Motd;
+pub use motd_schedule::MotdSchedule;
 use mute_sync::Mutes;
 pub use offers::Offer;
 use panel::Panels;
@@ -185,6 +187,8 @@ pub struct Settings {
     pub waitlist_channel: Option<NonZeroU64>,
     // As the store held it at start.
     pub waitlist: WaitlistState,
+    // As the store held it at start.
+    pub motd_schedule: Option<MotdSchedule>,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -233,6 +237,7 @@ impl Core {
             last_seen: LastSeen::new(std::mem::take(&mut settings.last_seen)),
             bans: Bans::new(std::mem::take(&mut settings.bans)),
             waitlist: Waitlist::new(std::mem::take(&mut settings.waitlist)),
+            motd: Motd::new(settings.motd_schedule.take()),
             settings,
             connections: Connections::default(),
             bridge_account: BridgeAccount::default(),
@@ -246,7 +251,6 @@ impl Core {
             lookups: Lookups::default(),
             moderation: Moderation::default(),
             queries: Queries::default(),
-            motd: Motd::default(),
             members: Members::default(),
             joining: Joining::default(),
         }
@@ -274,6 +278,8 @@ impl Core {
         }
         actions.extend(self.expired_confirmations(now));
         actions.extend(self.expire_bans(now));
+        actions.extend(self.motd_schedule_tick(now));
+
         actions.extend(self.waitlist_tick(now));
         actions.extend(self.close_idle_panels(now));
         if self.roster_due(now) {
