@@ -10,8 +10,11 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::warn;
 
-use crate::bridge::{self, Ban, Change, Link, MotdSchedule, Refusal, Seen, WaitlistState};
+use crate::bridge::{
+    self, Ban, Change, JoinDate, Link, MotdSchedule, Refusal, Seen, WaitlistState,
+};
 
+mod join_dates;
 mod motd;
 mod waitlist;
 
@@ -80,6 +83,9 @@ const MIGRATIONS: &[&str] = &[
         officer INTEGER NOT NULL,
         previous TEXT
     );
+",
+    "
+    CREATE TABLE join_dates (uuid TEXT PRIMARY KEY, joined INTEGER NOT NULL, celebrated INTEGER);
 ",
 ];
 
@@ -501,6 +507,7 @@ pub enum StoreJob {
     Mutes(Vec<(String, Duration)>),
     Setting(Change),
     Seen(Seen),
+    JoinDate(JoinDate),
     ForgetSeen(String),
     Bans(Vec<Ban>),
     Waitlist(WaitlistState),
@@ -521,6 +528,7 @@ pub fn spawn(store: Store) -> (mpsc::UnboundedSender<StoreJob>, JoinHandle<()>) 
                 StoreJob::Setting(change) => store.change_setting(&change),
                 StoreJob::Seen(seen) => store.save_seen(&seen),
                 StoreJob::ForgetSeen(uuid) => store.forget_seen(&uuid),
+                StoreJob::JoinDate(date) => store.save_join_date(&date),
                 StoreJob::Bans(bans) => store.save_bans(&bans),
                 StoreJob::Waitlist(waitlist) => store.save_waitlist(&waitlist, SystemTime::now()),
                 StoreJob::MotdSchedule(schedule) => store.save_motd_schedule(schedule.as_ref()),

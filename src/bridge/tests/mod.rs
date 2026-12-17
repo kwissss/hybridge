@@ -1,4 +1,5 @@
 mod accounts;
+mod anniversaries;
 mod auto_accept;
 mod auto_link_notices;
 mod auto_links;
@@ -77,6 +78,7 @@ fn settings() -> Settings {
         waitlist_channel: None,
         waitlist: WaitlistState::default(),
         motd_schedule: None,
+        join_dates: Vec::new(),
     }
 }
 

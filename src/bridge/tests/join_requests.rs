@@ -86,6 +86,7 @@ fn an_officer_accepts_a_join_request_with_the_button() {
         [
             result("b1", "Accept", JOINED, GREEN),
             audit("Accept", "/accept Steve", JOINED, GREEN),
+            Action::Fetch(Fetch::Uuid("steve".into())),
             steve_joined(),
         ]
     );

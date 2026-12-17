@@ -1,4 +1,5 @@
 mod accounts;
+mod anniversaries;
 mod answer_style;
 mod auto_link;
 mod awaiting;
@@ -46,6 +47,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 pub use accounts::Link;
 use accounts::Links;
+pub use anniversaries::JoinDate;
 use auto_link::AutoLinks;
 pub use auto_link::Refusal;
 use awaiting::{Awaiting, Waiter};
@@ -196,6 +198,8 @@ pub struct Settings {
     pub waitlist: WaitlistState,
     // As the store held it at start.
     pub motd_schedule: Option<MotdSchedule>,
+    // The join date of each guild member, as the store held them.
+    pub join_dates: Vec<JoinDate>,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -228,6 +232,8 @@ pub struct Core {
     bans: Bans,
     joining: Joining,
     waitlist: Waitlist,
+    // By UUID.
+    join_dates: HashMap<String, JoinDate>,
 }
 
 impl Core {
@@ -245,6 +251,10 @@ impl Core {
             bans: Bans::new(std::mem::take(&mut settings.bans)),
             waitlist: Waitlist::new(std::mem::take(&mut settings.waitlist)),
             motd: Motd::new(settings.motd_schedule.take()),
+            join_dates: std::mem::take(&mut settings.join_dates)
+                .into_iter()
+                .map(|date| (date.uuid.clone(), date))
+                .collect(),
             settings,
             connections: Connections::default(),
             bridge_account: BridgeAccount::default(),
@@ -286,6 +296,7 @@ impl Core {
         actions.extend(self.expired_confirmations(now));
         actions.extend(self.expire_bans(now));
         actions.extend(self.motd_schedule_tick(now));
+        actions.extend(self.anniversaries_tick(now));
 
         actions.extend(self.waitlist_tick(now));
         actions.extend(self.close_idle_panels(now));

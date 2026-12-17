@@ -302,6 +302,7 @@ impl Default for Settings {
             waitlist_channel: None,
             waitlist: WaitlistState::default(),
             motd_schedule: None,
+            join_dates: Vec::new(),
         };
         for key in KEYS {
             settings.set(key, key.default_value());

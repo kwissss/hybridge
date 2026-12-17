@@ -100,6 +100,10 @@ _Avoid_: Last online, last active, activity
 The experience that a guild member earns for the guild by playing on Hypixel. The Hypixel API keeps each member's guild experience for the last 7 days, and officers see it on the Members page.
 _Avoid_: GEXP, GXP
 
+**Anniversary**:
+The day, in UTC, each full year after a guild member joined the guild. The bridge posts a card in the guild channel and a line in guild chat, such as "Steve joined the guild 1 year ago today." It keeps each member's join date by UUID, from the join line and from the guild data that the Members page reads. A member who joined on 29 February has the anniversary on 28 February in other years.
+_Avoid_: Birthday, milestone, jubilee
+
 **Change history**:
 The record of each setting change made on Discord: who changed which setting, from what, to what, and when.
 _Avoid_: Settings log

@@ -408,6 +408,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::SaveMutes(_) => "save_mutes",
         Action::SaveSeen(_) => "save_seen",
         Action::ForgetSeen(_) => "forget_seen",
+        Action::SaveJoinDate(_) => "save_join_date",
         Action::SyncRoles { .. } => "sync_roles",
         Action::PostButtons { .. } => "post_buttons",
         Action::PostSignUp { .. } => "post_sign_up",

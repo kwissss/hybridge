@@ -1,5 +1,5 @@
 use std::collections::VecDeque;
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 use super::awaiting::{NO_ANSWER, Waiter};
 use super::chat_line::Notification;
@@ -60,19 +60,19 @@ impl Core {
         self.find_uuid(player, UuidUse::JoinRequest, now)
     }
 
-    // Hypixel lets a player in without the bridge, such as through an officer's invite.
+    // Hypixel lets a player in without the bridge, such as through an officer's invite. The
+    // UUID also keeps the join date.
     pub(super) fn guild_joined(
         &mut self,
         kind: Notification,
         player: &str,
         now: Instant,
     ) -> Vec<Action> {
-        if kind != Notification::JoinedGuild
-            || (self.bans.all().is_empty() && self.waitlist.offers.is_empty())
-        {
+        if kind != Notification::JoinedGuild {
             return vec![];
         }
-        self.find_uuid(player, UuidUse::Joined, now)
+        let at = self.wall_time(now);
+        self.find_uuid(player, UuidUse::Joined(at), now)
     }
 
     // A failed check leaves the decision to the officers, with the reason.
@@ -105,9 +105,13 @@ impl Core {
         &mut self,
         player: &str,
         uuid: Result<String, String>,
+        joined: SystemTime,
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = self.offer_joined(player, uuid.as_deref().ok(), now);
+        if let Ok(uuid) = &uuid {
+            actions.extend(self.joined_on(uuid, joined));
+        }
         let ban = match uuid {
             Ok(uuid) => match self.bans.of(&uuid) {
                 Some(ban) => ban.clone(),
