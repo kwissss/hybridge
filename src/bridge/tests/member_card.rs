@@ -464,3 +464,33 @@ fn a_form_answer_that_the_command_refuses_gets_its_refusal() {
         ]
     );
 }
+
+#[test]
+fn a_kick_from_the_card_over_the_daily_limit_is_refused() {
+    let (mut core, now) = ready_core_with(Settings {
+        kick_limit: Some(1),
+        limit_uses: vec![counted(DailyLimit::Kick, 0)],
+        ..settings()
+    });
+    let text = "You reached your daily limit of 1 kick. You can kick again <t:1700086400:R>.";
+    assert_eq!(
+        core.handle(
+            card_submit("member:kick:Steve", &["spam"], &[OFFICER_ROLE]),
+            now
+        ),
+        [
+            Action::Respond {
+                interaction: submit_interaction(),
+                response: Response::Embed {
+                    embed: answer("Kick", text, RED),
+                    ephemeral: true,
+                },
+            },
+            audit("Kick", "/kick Steve spam", text, RED),
+            alert(
+                "<@7> reached the daily limit of 1 kick, so /kick Steve spam did not run.",
+                RED
+            ),
+        ]
+    );
+}
