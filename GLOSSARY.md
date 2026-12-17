@@ -195,3 +195,11 @@ _Avoid_: Save, island
 **SkyBlock level**:
 A player's level on one profile. Each level takes 100 SkyBlock experience.
 _Avoid_: SB level, Skyblock XP
+
+**Member profile**:
+A player's own part of one profile, such as their skills, Catacombs, and slayers. A co-op profile has one member profile for each member.
+_Avoid_: Player profile, stats
+
+**Skill average**:
+The mean level of the ten skills that SkyBlock counts: Farming, Mining, Combat, Foraging, Fishing, Enchanting, Alchemy, Carpentry, Taming, and Hunting. Runecrafting and Social do not count.
+_Avoid_: SA, average skill level

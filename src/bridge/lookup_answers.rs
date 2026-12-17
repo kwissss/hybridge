@@ -1,14 +1,53 @@
 use std::time::Instant;
 
-use super::commands;
-use super::commands::level::{level_embed, level_line};
+use super::commands::level::{LEVEL, SkyBlockLevel, level_embed, level_line};
+use super::commands::skyblock::{
+    Answer, CATACOMBS, SKILLS, SLAYER, Skill, Slayer, catacombs_answer, skills_answer,
+    slayer_answer,
+};
+use super::commands::{self, Definition};
 use super::embeds::{RED, alert};
-use super::lookups::{Outcome, Purpose, UuidUse};
+use super::lookups::{MemberProfile, Outcome, Purpose, UuidUse};
 use super::{Action, Caller, Core, Requester, Response};
 
+// What a lookup answers from the selected profile.
+pub enum Lookup {
+    Level,
+    // One skill, or the skill average.
+    Skills(Option<&'static Skill>),
+    // One class, or Catacombs.
+    Catacombs(Option<&'static str>),
+    // One slayer, or the levels of all.
+    Slayer(Option<&'static Slayer>),
+}
+
+impl Lookup {
+    fn definition(&self) -> &'static Definition {
+        match self {
+            Lookup::Level => &LEVEL,
+            Lookup::Skills(_) => &SKILLS,
+            Lookup::Catacombs(_) => &CATACOMBS,
+            Lookup::Slayer(_) => &SLAYER,
+        }
+    }
+
+    fn answer(&self, profile: &MemberProfile) -> Answer {
+        match self {
+            Lookup::Level => {
+                let level = SkyBlockLevel::of(profile);
+                Ok((level_line(&level), level_embed(&level)))
+            }
+            Lookup::Skills(skill) => skills_answer(profile, *skill),
+            Lookup::Catacombs(class) => catacombs_answer(profile, *class),
+            Lookup::Slayer(slayer) => slayer_answer(profile, *slayer),
+        }
+    }
+}
+
 impl Core {
-    pub(super) fn start_level(
+    pub(super) fn start_lookup(
         &mut self,
+        lookup: Lookup,
         argument: Option<String>,
         caller: Caller,
         requester: Requester,
@@ -19,15 +58,16 @@ impl Core {
             (Some(player), _) | (None, Caller::Game(player)) => player,
             (None, Caller::Discord(_)) => {
                 let text = format!(
-                    "Name a player, for example {}level PolarBlunk.",
-                    self.settings.command_prefix
+                    "Name a player, for example {}{} PolarBlunk.",
+                    self.settings.command_prefix,
+                    lookup.definition().name
                 );
-                return self.level_failure(requester, text, now);
+                return self.lookup_failure(lookup.definition(), requester, text, now);
             }
         };
         if !self.settings.lookups {
             let text = "Lookups are not configured on this bridge.";
-            return self.level_failure(requester, text.into(), now);
+            return self.lookup_failure(lookup.definition(), requester, text.into(), now);
         }
         let mut actions = Vec::new();
         if let Requester::Slash(interaction, _) = &requester {
@@ -36,16 +76,24 @@ impl Core {
                 response: Response::Deferred { ephemeral: false },
             });
         }
-        let outcomes = self.lookups.start(player, Some(requester), None, now);
+        let outcomes = self
+            .lookups
+            .start(player, Some(requester), Purpose::Lookup(lookup), now);
         actions.extend(self.lookup_outcomes(outcomes, now));
         actions
     }
 
-    fn level_failure(&mut self, requester: Requester, text: String, now: Instant) -> Vec<Action> {
+    pub(super) fn lookup_failure(
+        &mut self,
+        definition: &Definition,
+        requester: Requester,
+        text: String,
+        now: Instant,
+    ) -> Vec<Action> {
         match requester {
             Requester::Game(chat) => self.reply_in_game(chat, text, now),
             Requester::Slash(interaction, chat) => {
-                let embed = commands::failure_embed(commands::level::LEVEL.title, &text);
+                let embed = commands::failure_embed(definition.title, &text);
                 self.answer_in_game(chat, text);
                 vec![Action::Respond {
                     interaction,
@@ -123,13 +171,18 @@ impl Core {
                 {
                     actions.extend(self.join_level_found(&waiter.player, answer));
                 }
-                Outcome::Answer(waiter, answer) => {
-                    let Some(requester) = waiter.requester else {
+                Outcome::Answer(waiter, profile) => {
+                    let (Some(requester), Purpose::Lookup(lookup)) =
+                        (waiter.requester, waiter.purpose)
+                    else {
                         continue;
                     };
-                    let text = match &answer {
-                        Ok(level) => level_line(level),
-                        Err(text) => text.clone(),
+                    let (text, embed) = match profile.and_then(|profile| lookup.answer(&profile)) {
+                        Ok(answer) => answer,
+                        Err(text) => {
+                            let embed = commands::failure_embed(lookup.definition().title, &text);
+                            (text, embed)
+                        }
                     };
                     actions.extend(match requester {
                         Requester::Game(chat) => self.reply_in_game(chat, text, now),
@@ -137,12 +190,7 @@ impl Core {
                             self.answer_in_game(chat, text);
                             vec![Action::EditResponse {
                                 token: interaction.token,
-                                embed: match &answer {
-                                    Ok(level) => level_embed(level),
-                                    Err(text) => {
-                                        commands::failure_embed(commands::level::LEVEL.title, text)
-                                    }
-                                },
+                                embed,
                             }]
                         }
                     })

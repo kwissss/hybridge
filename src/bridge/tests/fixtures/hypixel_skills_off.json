@@ -1,0 +1,19 @@
+{
+  "success": true,
+  "profiles": [
+    {
+      "profile_id": "d9f42fc2-9822-4883-b37b-f39d4df55c92",
+      "cute_name": "Apple",
+      "selected": true,
+      "members": {
+        "02dc5178f7ec425484011a57a7442a2f": {
+          "leveling": {
+            "experience": 53923
+          },
+          "player_data": {},
+          "profile": {}
+        }
+      }
+    }
+  ]
+}

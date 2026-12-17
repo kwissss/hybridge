@@ -8,6 +8,7 @@ use super::commands::guild::{self, ACCEPT, INVITE};
 use super::commands::level::SkyBlockLevel;
 use super::commands::{replies, result_embed};
 use super::embeds::{Embed, GREEN, RED, YELLOW, alert};
+use super::lookups::MemberProfile;
 use super::lookups::UuidUse;
 use super::waitlist::waiting;
 use super::{Action, Core};
@@ -183,10 +184,10 @@ impl Core {
     pub(super) fn join_level_found(
         &mut self,
         player: &str,
-        level: Result<SkyBlockLevel, String>,
+        profile: Result<MemberProfile, String>,
     ) -> Vec<Action> {
-        match level {
-            Ok(level) => self.auto_accept(player, Some(level.experience / 100)),
+        match profile {
+            Ok(profile) => self.auto_accept(player, Some(SkyBlockLevel::of(&profile).level())),
             Err(text) => {
                 let note = format!("Auto-accept could not check the SkyBlock level. {text}");
                 self.join_request(player, &note, true)

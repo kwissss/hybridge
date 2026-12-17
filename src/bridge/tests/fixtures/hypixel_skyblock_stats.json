@@ -1,0 +1,84 @@
+{
+  "success": true,
+  "profiles": [
+    {
+      "profile_id": "d9f42fc2-9822-4883-b37b-f39d4df55c92",
+      "cute_name": "Apple",
+      "selected": true,
+      "members": {
+        "02dc5178f7ec425484011a57a7442a2f": {
+          "leveling": {
+            "experience": 53923
+          },
+          "player_data": {
+            "experience": {
+              "SKILL_FARMING": 120000000.5,
+              "SKILL_MINING": 60000000,
+              "SKILL_COMBAT": 25000000,
+              "SKILL_FISHING": 7000000,
+              "SKILL_ENCHANTING": 111672425,
+              "SKILL_ALCHEMY": 55172425,
+              "SKILL_CARPENTRY": 1000,
+              "SKILL_TAMING": 3500000,
+              "SKILL_HUNTING": 49.9,
+              "SKILL_RUNECRAFTING": 94450,
+              "SKILL_SOCIAL": 272800
+            }
+          },
+          "dungeons": {
+            "dungeon_types": {
+              "catacombs": {
+                "experience": 600000000
+              }
+            },
+            "player_classes": {
+              "healer": {
+                "experience": 1000000
+              },
+              "mage": {
+                "experience": 50000000
+              },
+              "berserk": {
+                "experience": 3045
+              },
+              "tank": {
+                "experience": 116.5
+              }
+            },
+            "selected_dungeon_class": "mage"
+          },
+          "slayer": {
+            "slayer_bosses": {
+              "zombie": {
+                "xp": 1500000,
+                "boss_kills_tier_0": 10,
+                "boss_kills_tier_1": 20,
+                "boss_kills_tier_2": 30,
+                "boss_kills_tier_3": 400,
+                "boss_kills_tier_4": 1500
+              },
+              "spider": {
+                "xp": 450000,
+                "boss_kills_tier_3": 112
+              },
+              "wolf": {
+                "xp": 4999,
+                "boss_kills_tier_2": 20
+              },
+              "blaze": {
+                "xp": 30,
+                "boss_kills_tier_0": 3
+              },
+              "vampire": {
+                "xp": 2400,
+                "boss_kills_tier_0": 5,
+                "boss_kills_tier_4": 1
+              }
+            }
+          },
+          "profile": {}
+        }
+      }
+    }
+  ]
+}

@@ -9,6 +9,7 @@ pub(super) mod online;
 pub(super) mod queries;
 pub(super) mod replies;
 pub(super) mod run;
+pub(super) mod skyblock;
 
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
@@ -128,6 +129,7 @@ const OPTIONAL_PLAYER: Argument = Argument {
 pub fn all() -> impl Iterator<Item = &'static Definition> {
     level::COMMANDS
         .iter()
+        .chain(skyblock::COMMANDS)
         .chain(online::COMMANDS)
         .chain(member::COMMANDS)
         .chain(guild::COMMANDS)

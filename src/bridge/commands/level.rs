@@ -3,6 +3,8 @@ use std::time::{Duration, Instant};
 use super::{Definition, Invocation, Level, PLAYER, Run};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::embeds::{Embed, GREEN, head};
+use crate::bridge::lookup_answers::Lookup;
+use crate::bridge::lookups::MemberProfile;
 use crate::bridge::{Action, Core};
 
 pub const LEVEL: Definition = Definition {
@@ -19,7 +21,13 @@ pub(super) const COMMANDS: &[Definition] = &[LEVEL];
 
 fn level(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let player = invocation.arguments.first().cloned();
-    core.start_level(player, invocation.caller, invocation.requester, now)
+    core.start_lookup(
+        Lookup::Level,
+        player,
+        invocation.caller,
+        invocation.requester,
+        now,
+    )
 }
 
 // SkyBlock levels each need 100 experience.
@@ -32,7 +40,18 @@ pub struct SkyBlockLevel {
 }
 
 impl SkyBlockLevel {
-    fn level(&self) -> u64 {
+    pub fn of(profile: &MemberProfile) -> Self {
+        let experience = profile.member["leveling"]["experience"]
+            .as_f64()
+            .unwrap_or(0.0);
+        SkyBlockLevel {
+            player: profile.player.clone(),
+            experience: experience as u64,
+            profile: profile.profile.clone(),
+        }
+    }
+
+    pub fn level(&self) -> u64 {
         self.experience / XP_PER_LEVEL
     }
 }
