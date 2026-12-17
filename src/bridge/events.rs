@@ -3,8 +3,8 @@ use std::num::NonZeroU64;
 use std::time::Duration;
 
 use super::{
-    Ban, BotAccess, Card, Change, Chat, Embed, Fetch, Fetched, InactivityNotice, LimitUse, Link,
-    MessageRef, MotdSchedule, Panel, PanelInput, Refusal, Seen, WaitlistState,
+    Ban, BotAccess, Card, Change, Chat, Embed, Fetch, Fetched, InactivityNotice, JoinDate,
+    LimitUse, Link, MessageRef, MotdSchedule, Panel, PanelInput, Refusal, Seen, WaitlistState,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -302,6 +302,9 @@ pub enum Action {
     // A member's last seen time changed, or the member left the guild and their row goes.
     SaveSeen(Seen),
     ForgetSeen(String),
+    // A member joined the guild, the guild data showed a new join date, or the anniversary
+    // was posted.
+    SaveJoinDate(JoinDate),
     // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname.
     // The guild channel finds the Discord server.
     SyncRoles {

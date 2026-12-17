@@ -64,6 +64,10 @@ impl LastSeen {
             .map(|row| row.at)
     }
 
+    pub fn name_of(&self, uuid: &str) -> Option<&str> {
+        self.rows.get(uuid).map(|row| row.name.as_str())
+    }
+
     pub fn uuid_of(&self, player: &str) -> Option<&str> {
         self.rows
             .values()

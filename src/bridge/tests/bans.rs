@@ -369,6 +369,11 @@ fn a_banned_player_who_joins_anyway_is_kicked_with_an_alert() {
     assert_eq!(
         core.handle(steve(), now),
         [
+            Action::SaveJoinDate(JoinDate {
+                uuid: "8667ba71b85a4004af54457a9734eed7".into(),
+                joined: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_002),
+                celebrated: None,
+            }),
             alert(
                 "Steve joined the guild but is banned, so Hybridge kicks them. Reason: griefing",
                 RED

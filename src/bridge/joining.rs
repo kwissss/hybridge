@@ -1,5 +1,5 @@
 use std::collections::VecDeque;
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 use super::awaiting::{NO_ANSWER, Waiter};
 use super::chat_line::Notification;
@@ -95,11 +95,12 @@ impl Core {
         if kind != Notification::JoinedGuild {
             return vec![];
         }
+        let at = self.wall_time(now);
         if self.bans.all().is_empty() && self.waitlist.offers.is_empty() {
             self.welcome(player);
-            return vec![];
+            return self.find_uuid(player, UuidUse::JoinDate(at), now);
         }
-        self.find_uuid(player, UuidUse::Joined, now)
+        self.find_uuid(player, UuidUse::Joined(at), now)
     }
 
     fn welcome(&mut self, player: &str) {
@@ -139,9 +140,13 @@ impl Core {
         &mut self,
         player: &str,
         uuid: Result<String, String>,
+        joined: SystemTime,
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = self.offer_joined(player, uuid.as_deref().ok(), now);
+        if let Ok(uuid) = &uuid {
+            actions.extend(self.joined_on(uuid, joined));
+        }
         let ban = match uuid {
             Ok(uuid) => self.bans.of(&uuid).cloned(),
             // Only the offer needed the UUID.

@@ -69,6 +69,7 @@ fn auto_accept_takes_a_linked_player_and_writes_an_audit_entry() {
         core.handle(line(JOINED), now),
         [
             accept_audit("Steve", "Linked to <@8>, and not banned.", JOINED, GREEN),
+            Action::Fetch(Fetch::Uuid("steve".into())),
             steve_joined(),
         ]
     );

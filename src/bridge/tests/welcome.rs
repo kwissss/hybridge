@@ -17,7 +17,7 @@ fn welcome_on() -> Settings {
 fn a_player_who_joins_gets_the_welcome_message_in_guild_chat() {
     let (mut core, now) = connected_core_with(welcome_on());
     assert_eq!(
-        core.handle(line(JOINED), now),
+        sends(core.handle(line(JOINED), now)),
         [Action::SendInGame("gc Welcome to the guild, Steve!".into())]
     );
 }
@@ -28,7 +28,7 @@ fn the_welcome_message_is_off_by_default() {
         notifications: false,
         ..settings()
     });
-    assert_eq!(core.handle(line(JOINED), now), []);
+    assert_eq!(sends(core.handle(line(JOINED), now)), []);
 }
 
 fn banned(uuid: &str, player: &str) -> Ban {
@@ -51,7 +51,7 @@ fn only_a_player_who_is_not_banned_gets_the_welcome_message() {
     });
     core.handle(line(JOINED), now);
     assert_eq!(
-        core.handle(steve(), now),
+        sends(core.handle(steve(), now)),
         [Action::SendInGame("gc Welcome to the guild, Steve!".into())]
     );
     let (mut core, now) = connected_core_with(Settings {
@@ -77,7 +77,7 @@ fn only_a_player_who_is_not_banned_gets_the_welcome_message() {
 fn the_bridge_account_does_not_welcome_itself() {
     let (mut core, now) = ready_core_with(welcome_on());
     assert_eq!(
-        core.handle(line("[MVP+] KRISTIAAAAAAAAAN joined the guild!"), now),
+        sends(core.handle(line("[MVP+] KRISTIAAAAAAAAAN joined the guild!"), now)),
         []
     );
 }
@@ -136,7 +136,7 @@ fn an_admin_turns_the_welcome_message_on_and_writes_it_in_config() {
         ]
     );
     assert_eq!(
-        core.handle(line(JOINED), now),
+        sends(core.handle(line(JOINED), now)),
         [Action::SendInGame("gc Hi Steve, have fun".into())]
     );
 }

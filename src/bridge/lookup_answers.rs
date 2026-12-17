@@ -70,8 +70,9 @@ impl Core {
             (UuidUse::Seen(at), Ok(uuid)) => self.seen_found(player, uuid, at),
             (UuidUse::Left, Ok(uuid)) => self.left_found(uuid),
             (UuidUse::Listed, uuid) => self.listed_found(player, uuid),
-            // Mojang cannot always name a player, and last seen times do without that player.
-            (UuidUse::Seen(_) | UuidUse::Left, Err(_)) => vec![],
+            // Mojang cannot always name a player, and last seen times and join dates do without them.
+            (UuidUse::Seen(_) | UuidUse::Left | UuidUse::JoinDate(_), Err(_)) => vec![],
+            (UuidUse::JoinDate(at), Ok(uuid)) => self.joined_on(&uuid, at),
             (UuidUse::Ban(request), uuid) => self.ban_found(request, &player, uuid, now),
             (
                 UuidUse::Unban {
@@ -81,7 +82,7 @@ impl Core {
                 uuid,
             ) => self.unban_found(officer, interaction.token, &player, uuid),
             (UuidUse::JoinRequest, uuid) => self.join_request_checked(&player, uuid, now),
-            (UuidUse::Joined, uuid) => self.join_checked(&player, uuid, now),
+            (UuidUse::Joined(at), uuid) => self.join_checked(&player, uuid, at, now),
             (UuidUse::Offer(member), Ok(uuid)) => self.offer_uuid_found(member, uuid, now),
             // The offer holder is then found by name.
             (UuidUse::Offer(_), Err(_)) => vec![],

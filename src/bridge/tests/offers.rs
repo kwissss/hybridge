@@ -258,6 +258,12 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
             },
             ended("they joined the guild"),
             saved_offers(&[9], vec![]),
+            // The offer found Steve's UUID, 4 seconds after the wall clock started.
+            Action::SaveJoinDate(JoinDate {
+                uuid: STEVE.into(),
+                joined: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_004),
+                celebrated: None,
+            }),
             steve_joined(),
         ]
     );

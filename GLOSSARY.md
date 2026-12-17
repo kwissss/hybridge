@@ -104,6 +104,10 @@ _Avoid_: GEXP, GXP
 A linked member's note to the officers that they are away from the game until an end, with an optional reason. The member sets it with /inactivity and ends it early with /back, and officers can remove it. The officer channel shows each one, and the Members page marks the member as away. Admins set the longest notice.
 _Avoid_: Absence, leave, away status
 
+**Anniversary**:
+The day, in UTC, each full year after a guild member joined the guild. The bridge posts a card in the guild channel and a line in guild chat, such as "Steve joined the guild 1 year ago today." It keeps each member's join date by UUID, from the join line and from the guild data that the Members page reads. A member who joined on 29 February has the anniversary on 28 February in other years.
+_Avoid_: Birthday, milestone, jubilee
+
 **Change history**:
 The record of each setting change made on Discord: who changed which setting, from what, to what, and when.
 _Avoid_: Settings log

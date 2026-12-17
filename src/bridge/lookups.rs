@@ -127,7 +127,9 @@ pub enum UuidUse {
     // A join request, which a banned player makes without an Accept button.
     JoinRequest,
     // The player joined the guild, which a banned player must leave, and which ends an offer.
-    Joined,
+    Joined(SystemTime),
+    // The player joined the guild at this time, and the join needs no other check.
+    JoinDate(SystemTime),
     // The player of a new offer, so the offer follows a new name.
     Offer(NonZeroU64),
 }

@@ -362,6 +362,7 @@ impl Default for Settings {
             mute_limit: None,
             ban_limit: None,
             limit_uses: Vec::new(),
+            join_dates: Vec::new(),
         };
         for key in KEYS {
             settings.set(key, key.default_value());

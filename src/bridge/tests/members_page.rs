@@ -287,10 +287,10 @@ fn a_member_list_drops_the_rows_of_members_who_left() {
 
 // Written by hand in the shape of the guild endpoint, as Hypixel's own Java client reads it:
 // each member's UUID, join time in milliseconds, and guild experience by day for 7 days.
-const HYPIXEL_GUILD: &str = include_str!("fixtures/hypixel_guild.json");
+pub(super) const HYPIXEL_GUILD: &str = include_str!("fixtures/hypixel_guild.json");
 const MOJANG_BRIDGE_ACCOUNT: &str =
     r#"{"id":"4e2d8f3a9b1c4d5e8f7a6b5c4d3e2f1a","name":"KRISTIAAAAAAAAAN"}"#;
-const BRIDGE_ACCOUNT: &str = "4e2d8f3a9b1c4d5e8f7a6b5c4d3e2f1a";
+pub(super) const BRIDGE_ACCOUNT: &str = "4e2d8f3a9b1c4d5e8f7a6b5c4d3e2f1a";
 
 fn fetches(actions: &[Action]) -> Vec<&Fetch> {
     actions
@@ -313,7 +313,7 @@ fn steve_and_bob_offline() -> Vec<Event> {
 }
 
 // The page is open, the guild answer is on its way, and the member list came.
-fn opened_with_key() -> (Core, Instant) {
+pub(super) fn opened_with_key() -> (Core, Instant) {
     let (mut core, now) = ready_core_with(Settings {
         last_seen: vec![Seen {
             uuid: STEVE.into(),

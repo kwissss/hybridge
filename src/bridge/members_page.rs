@@ -48,11 +48,17 @@ impl Core {
     }
 
     pub(super) fn members_guild_read(&mut self, guild: Result<ApiGuild, String>) -> Vec<Action> {
-        self.members.guild = Guild::Read(guild);
-        if self.members.reading {
-            return vec![];
+        let mut actions = Vec::new();
+        if let Ok(guild) = &guild {
+            for (uuid, member) in &guild.members {
+                actions.extend(self.joined_on(uuid, member.joined));
+            }
         }
-        self.redraw_panels(|area| area == Area::Members)
+        self.members.guild = Guild::Read(guild);
+        if !self.members.reading {
+            actions.extend(self.redraw_panels(|area| area == Area::Members));
+        }
+        actions
     }
 
     pub(super) fn members_closed(&mut self, panel: NonZeroU64) {

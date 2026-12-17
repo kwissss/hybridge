@@ -111,6 +111,7 @@ async fn main() -> ExitCode {
         motd_schedule: store.motd_schedule(),
         inactivity_notices: store.inactivity_notices(),
         limit_uses: store.limit_uses(),
+        join_dates: store.join_dates(),
         ..Settings::default()
     };
     for (key, value, source) in &config.settings {
@@ -351,6 +352,9 @@ impl Effects {
             }
             Action::SaveSeen(seen) => {
                 let _ = self.store_jobs.send(StoreJob::Seen(seen));
+            }
+            Action::SaveJoinDate(date) => {
+                let _ = self.store_jobs.send(StoreJob::JoinDate(date));
             }
             Action::ForgetSeen(uuid) => {
                 let _ = self.store_jobs.send(StoreJob::ForgetSeen(uuid));

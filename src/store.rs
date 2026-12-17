@@ -11,10 +11,12 @@ use tokio::task::JoinHandle;
 use tracing::warn;
 
 use crate::bridge::{
-    self, Ban, Change, InactivityNotice, LimitUse, Link, MotdSchedule, Refusal, Seen, WaitlistState,
+    self, Ban, Change, InactivityNotice, JoinDate, LimitUse, Link, MotdSchedule, Refusal, Seen,
+    WaitlistState,
 };
 
 mod inactivity;
+mod join_dates;
 mod limits;
 mod motd;
 mod waitlist;
@@ -94,6 +96,9 @@ const MIGRATIONS: &[&str] = &[
 ",
     "
     CREATE TABLE limit_uses (officer INTEGER NOT NULL, action TEXT NOT NULL, at INTEGER NOT NULL);
+",
+    "
+    CREATE TABLE join_dates (uuid TEXT PRIMARY KEY, joined INTEGER NOT NULL, celebrated INTEGER);
 ",
 ];
 
@@ -515,6 +520,7 @@ pub enum StoreJob {
     Mutes(Vec<(String, Duration)>),
     Setting(Change),
     Seen(Seen),
+    JoinDate(JoinDate),
     ForgetSeen(String),
     Bans(Vec<Ban>),
     LimitUses(Vec<LimitUse>),
@@ -537,6 +543,7 @@ pub fn spawn(store: Store) -> (mpsc::UnboundedSender<StoreJob>, JoinHandle<()>) 
                 StoreJob::Setting(change) => store.change_setting(&change),
                 StoreJob::Seen(seen) => store.save_seen(&seen),
                 StoreJob::ForgetSeen(uuid) => store.forget_seen(&uuid),
+                StoreJob::JoinDate(date) => store.save_join_date(&date),
                 StoreJob::Bans(bans) => store.save_bans(&bans),
                 StoreJob::LimitUses(uses) => store.save_limit_uses(&uses),
                 StoreJob::Waitlist(waitlist) => store.save_waitlist(&waitlist, SystemTime::now()),
