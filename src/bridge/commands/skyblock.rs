@@ -206,7 +206,7 @@ fn level_list(levels: &[(&str, usize)]) -> (String, Vec<(String, String)>) {
     (and_list(&listed), fields)
 }
 
-fn stats_embed(profile: &MemberProfile, mut fields: Vec<(String, String)>) -> Embed {
+fn profile_embed(profile: &MemberProfile, mut fields: Vec<(String, String)>) -> Embed {
     fields.push(("Profile".into(), profile.profile.clone()));
     Embed {
         author: Some(profile.player.clone()),
@@ -236,7 +236,7 @@ fn level_answer(name: &str, profile: &MemberProfile, experience: u64, totals: &[
         ("Total XP".into(), thousands(experience)),
         (label, thousands(rest)),
     ];
-    Ok((line, stats_embed(profile, fields)))
+    Ok((line, profile_embed(profile, fields)))
 }
 
 // The game line and the embed of a lookup, or the text of a failure.
@@ -275,7 +275,7 @@ pub fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Answer {
         profile.player, profile.profile,
     );
     fields.insert(0, ("Skill Average".into(), format!("{average:.1}")));
-    Ok((line, stats_embed(profile, fields)))
+    Ok((line, profile_embed(profile, fields)))
 }
 
 pub fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer {
@@ -299,7 +299,7 @@ pub fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer 
         profile.player, profile.profile,
     );
     fields.insert(0, ("Catacombs Level".into(), catacombs.to_string()));
-    Ok((line, stats_embed(profile, fields)))
+    Ok((line, profile_embed(profile, fields)))
 }
 
 pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer {
@@ -315,7 +315,7 @@ pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer
             "Slayer levels for {} ({}) are {listed}.",
             profile.player, profile.profile,
         );
-        return Ok((line, stats_embed(profile, fields)));
+        return Ok((line, profile_embed(profile, fields)));
     };
     let boss = &bosses[slayer.name.to_lowercase()];
     let kills: Vec<String> = (0..5)
@@ -338,5 +338,5 @@ pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer
                 .map(|(tier, count)| (format!("Tier {} kills", tier + 1), count)),
         )
         .collect();
-    Ok((line, stats_embed(profile, fields)))
+    Ok((line, profile_embed(profile, fields)))
 }
