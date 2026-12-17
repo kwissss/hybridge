@@ -8,6 +8,7 @@ helm-docs = "1.15.1"
 hk = "2.17.0"
 kind = "0.33.0"
 kubectl = "1.37.4"
+shellcheck = "0.12.0"
 yq = "4.55.1"
 zizmor = "1.33.1"
 
@@ -29,6 +30,9 @@ run = "actionlint"
 [tasks.zizmor]
 run = "zizmor ."
 
+[tasks.shellcheck]
+run = "shellcheck scripts/*.sh"
+
 [tasks.chart]
 description = "Lint and test the Helm chart, and check its generated README"
 run = "scripts/chart-check.sh"
@@ -43,7 +47,7 @@ run = ["docker build -t hybridge:test .", "scripts/image-test.sh"]
 
 [tasks.ci]
 description = "Run the checks of CI before a push, except the kind install, which runs only in CI"
-depends = ["fmt", "clippy", "test", "deny", "actionlint", "zizmor", "file-size", "chart", "image-test"]
+depends = ["fmt", "clippy", "test", "deny", "actionlint", "zizmor", "shellcheck", "file-size", "chart", "image-test"]
 
 [tasks.kind-test]
 description = "Build the image and install the chart as a Deployment and as a StatefulSet in a kind cluster"

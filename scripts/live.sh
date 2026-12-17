@@ -47,7 +47,7 @@ start)
 			echo "the bridge exited, see: scripts/live.sh log" >&2
 			exit 1
 		fi
-		if curl --silent localhost:8080/health | grep --quiet '"ready":true'; then
+		if grep --quiet '"ready":true' <<<"$(curl --silent localhost:8080/health)"; then
 			curl --silent localhost:8080/health
 			echo
 			exit 0

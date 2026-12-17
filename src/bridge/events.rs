@@ -3,8 +3,8 @@ use std::num::NonZeroU64;
 use std::time::Duration;
 
 use super::{
-    Ban, BotAccess, Change, Embed, Fetch, Fetched, Link, MessageRef, Panel, PanelInput, Refusal,
-    Seen, WaitlistState,
+    Ban, BotAccess, Change, Chat, Embed, Fetch, Fetched, Link, MessageRef, Panel, PanelInput,
+    Refusal, Seen, WaitlistState,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -223,6 +223,7 @@ pub enum Action {
     PostEmbeds {
         channel: NonZeroU64,
         embeds: Vec<Embed>,
+        relayed: Vec<Relayed>,
     },
     SetReadiness(bool),
     SendInGame(String),
@@ -314,6 +315,8 @@ pub enum Action {
         enabled: bool,
     },
     SetAccountState(AccountState),
+    // The game showed a message from Discord, which counts for the metric of relayed messages.
+    RelayedToGame(Chat),
     Respond {
         interaction: Interaction,
         response: Response,
@@ -347,6 +350,15 @@ pub enum Action {
     // Log the bridge account out and start a new Microsoft login.
     Logout,
     Fetch(Fetch),
+}
+
+// The messages from one chat in a post. They count for the metric of relayed messages once
+// Discord takes the post. The guild and officer channel can be one channel, so a post can hold
+// both chats.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Relayed {
+    pub chat: Chat,
+    pub messages: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

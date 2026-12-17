@@ -16,8 +16,10 @@ impl Core {
     ) -> Vec<Action> {
         match chat_line::parse(&line) {
             Some(ChatLine::Message { name, .. }) if self.bridge_account.is(&name) => {
-                self.send_queue.delivered();
-                self.bridge_account.spoke(now)
+                let relayed = self.send_queue.delivered().map(Action::RelayedToGame);
+                let mut actions: Vec<Action> = relayed.into_iter().collect();
+                actions.extend(self.bridge_account.spoke(now));
+                actions
             }
             // Hypixel answers a send at once, so a rejection belongs to the last send.
             Some(ChatLine::Rejected(rejection)) => {
@@ -131,6 +133,6 @@ impl Core {
                 .map(|&(_, color)| color);
             (rank.as_str(), color)
         });
-        self.add_to_batch(channel, chat_embed(rank, name, message), now)
+        self.add_to_batch(channel, chat_embed(rank, name, message), Some(chat), now)
     }
 }

@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use super::Action;
+use super::{Action, Chat, Relayed};
 
 // Lines from about this long go into one Discord post, to stay under Discord's rate limit.
 pub const BATCH_WINDOW: Duration = Duration::from_secs(1);
@@ -114,6 +114,7 @@ pub struct Batch {
     pub channel: NonZeroU64,
     pub opened: Instant,
     embeds: Vec<Embed>,
+    relayed: Vec<Relayed>,
 }
 
 impl Batch {
@@ -122,11 +123,24 @@ impl Batch {
             channel,
             opened,
             embeds: Vec::new(),
+            relayed: Vec::new(),
         }
     }
 
+    // A relayed line from the game names its chat, and a bridge answer names none.
+    pub fn add(&mut self, embed: Embed, chat: Option<Chat>) -> Result<(), Embed> {
+        self.join(embed)?;
+        if let Some(chat) = chat {
+            match self.relayed.iter_mut().find(|relayed| relayed.chat == chat) {
+                Some(relayed) => relayed.messages += 1,
+                None => self.relayed.push(Relayed { chat, messages: 1 }),
+            }
+        }
+        Ok(())
+    }
+
     // A post holds one player, so a reply to it names that player.
-    pub fn add(&mut self, embed: Embed) -> Result<(), Embed> {
+    fn join(&mut self, embed: Embed) -> Result<(), Embed> {
         if let Some(first) = self.embeds.first()
             && (first.author != embed.author || first.color != embed.color)
         {
@@ -153,6 +167,7 @@ impl Batch {
         Action::PostEmbeds {
             channel: self.channel,
             embeds: self.embeds,
+            relayed: self.relayed,
         }
     }
 

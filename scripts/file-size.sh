@@ -59,27 +59,14 @@ size_of() {
 	tr -d '\r' | wc -c
 }
 
-declare -A renamed_from
-while IFS= read -r -d '' _ && IFS= read -r -d '' from && IFS= read -r -d '' to; do
-	renamed_from[$to]=$from
-done < <(git diff --name-status -M -z --diff-filter=R "$base" --)
-
 oversized=0
 while IFS= read -r -d '' file; do
 	if [[ ! -f $file ]] || ! covers "$file"; then
 		continue
 	fi
 	size=$(size_of <"$file")
-	if ((size <= max)); then
-		continue
-	fi
-	old=${renamed_from[$file]:-$file}
-	limit="The limit in $config is $max bytes, about $((max / bytes_per_token)) tokens."
-	if [[ $(git cat-file -t "$base:$old" 2>/dev/null) != blob ]]; then
-		problems+=("$file: a new file of $size bytes. $limit")
-		oversized=1
-	elif before=$(git show "$base:$old" | size_of) && ((before <= max)); then
-		problems+=("$file: grew from $before to $size bytes. $limit")
+	if ((size > max)); then
+		problems+=("$file: $size bytes. The limit in $config is $max bytes, about $((max / bytes_per_token)) tokens.")
 		oversized=1
 	fi
 done < <(git ls-files -z --cached --others --exclude-standard)

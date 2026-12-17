@@ -1,0 +1,263 @@
+use super::*;
+
+#[test]
+fn error_messages() {
+    let cases = [
+        (
+            ConfigError::Missing {
+                var: "HYBRIDGE__DISCORD__TOKEN".into(),
+            },
+            "HYBRIDGE__DISCORD__TOKEN is required",
+        ),
+        (
+            ConfigError::Invalid {
+                source: env_source("HYBRIDGE__METRICS__PORT"),
+                expected: "a port number from 1 to 65535",
+            },
+            "HYBRIDGE__METRICS__PORT must be a port number from 1 to 65535",
+        ),
+        (
+            ConfigError::Conflict {
+                var: "HYBRIDGE__DISCORD__TOKEN".into(),
+                file_var: "HYBRIDGE__DISCORD__TOKEN_FILE".into(),
+            },
+            "set HYBRIDGE__DISCORD__TOKEN or HYBRIDGE__DISCORD__TOKEN_FILE, not both",
+        ),
+        (
+            ConfigError::Unreadable {
+                var: "HYBRIDGE__DISCORD__TOKEN_FILE".into(),
+                path: "/run/secrets/nope".into(),
+                reason: "entity not found".into(),
+            },
+            "HYBRIDGE__DISCORD__TOKEN_FILE: cannot read /run/secrets/nope: entity not found",
+        ),
+        (
+            ConfigError::Unknown {
+                source: env_source("HYBRIDGE__METRICS__PROT"),
+            },
+            "HYBRIDGE__METRICS__PROT is not a known setting",
+        ),
+        (
+            ConfigError::HealthPortTaken {
+                source: env_source("HYBRIDGE__METRICS__PORT"),
+            },
+            "HYBRIDGE__METRICS__PORT must not be 8080, which the health endpoints use",
+        ),
+        (
+            ConfigError::NotUtf8 {
+                var: "HYBRIDGE__METRICS__ENABLED".into(),
+            },
+            "HYBRIDGE__METRICS__ENABLED is not valid UTF-8",
+        ),
+    ];
+    for (error, expected) in cases {
+        assert_eq!(error.to_string(), expected);
+    }
+}
+
+#[test]
+fn errors() {
+    type Case<'a> = (
+        &'a str,
+        &'a [(&'a str, &'a str)],
+        &'a [(&'a str, &'a str)],
+        &'a [ConfigError],
+    );
+    let cases: &[Case] = &[
+        (
+            "missing token",
+            &[CHANNEL],
+            &[],
+            &[ConfigError::Missing {
+                var: "HYBRIDGE__DISCORD__TOKEN".into(),
+            }],
+        ),
+        (
+            "empty token",
+            &[CHANNEL, ("HYBRIDGE__DISCORD__TOKEN", "")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__DISCORD__TOKEN"),
+                expected: "a string that is not empty",
+            }],
+        ),
+        (
+            "all errors at once",
+            &[
+                CHANNEL,
+                ("HYBRIDGE__METRICS__ENABLED", "yes"),
+                ("HYBRIDGE__METRICS__PORT", "70000"),
+            ],
+            &[],
+            &[
+                ConfigError::Missing {
+                    var: "HYBRIDGE__DISCORD__TOKEN".into(),
+                },
+                ConfigError::Invalid {
+                    source: env_source("HYBRIDGE__METRICS__ENABLED"),
+                    expected: "true or false",
+                },
+                ConfigError::Invalid {
+                    source: env_source("HYBRIDGE__METRICS__PORT"),
+                    expected: "a port number from 1 to 65535",
+                },
+            ],
+        ),
+        (
+            "an OTLP protocol other than HTTP with protobuf",
+            &[
+                TOKEN,
+                CHANNEL,
+                ENDPOINT,
+                ("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc"),
+                ("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http/json"),
+            ],
+            &[],
+            &[
+                ConfigError::Invalid {
+                    source: env_source("OTEL_EXPORTER_OTLP_PROTOCOL"),
+                    expected: "http/protobuf",
+                },
+                ConfigError::Invalid {
+                    source: env_source("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL"),
+                    expected: "http/protobuf",
+                },
+            ],
+        ),
+        (
+            "an exporter other than OTLP",
+            &[
+                TOKEN,
+                CHANNEL,
+                ENDPOINT,
+                ("OTEL_METRICS_EXPORTER", "console"),
+            ],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("OTEL_METRICS_EXPORTER"),
+                expected: "otlp or none",
+            }],
+        ),
+        (
+            "variable and secret file both set",
+            &[
+                TOKEN,
+                CHANNEL,
+                ("HYBRIDGE__DISCORD__TOKEN_FILE", "/run/secrets/token"),
+            ],
+            &[("/run/secrets/token", "s3cret")],
+            &[ConfigError::Conflict {
+                var: "HYBRIDGE__DISCORD__TOKEN".into(),
+                file_var: "HYBRIDGE__DISCORD__TOKEN_FILE".into(),
+            }],
+        ),
+        (
+            "unreadable secret file",
+            &[
+                CHANNEL,
+                ("HYBRIDGE__DISCORD__TOKEN_FILE", "/run/secrets/nope"),
+            ],
+            &[],
+            &[ConfigError::Unreadable {
+                var: "HYBRIDGE__DISCORD__TOKEN_FILE".into(),
+                path: "/run/secrets/nope".into(),
+                reason: "entity not found".into(),
+            }],
+        ),
+        (
+            "port zero",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__METRICS__PORT", "0")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__METRICS__PORT"),
+                expected: "a port number from 1 to 65535",
+            }],
+        ),
+        (
+            "metrics port taken by the health endpoints",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__METRICS__PORT", "8080")],
+            &[],
+            &[ConfigError::HealthPortTaken {
+                source: env_source("HYBRIDGE__METRICS__PORT"),
+            }],
+        ),
+        (
+            "unknown variable",
+            &[
+                TOKEN,
+                CHANNEL,
+                ("HYBRIDGE__METRICS__PROT", "9100"),
+                ("HYBRIDGE_SERVICE_HOST", "10.0.0.1"),
+            ],
+            &[],
+            &[ConfigError::Unknown {
+                source: env_source("HYBRIDGE__METRICS__PROT"),
+            }],
+        ),
+        (
+            "guild channel that is not an ID",
+            &[TOKEN, ("HYBRIDGE__DISCORD__GUILD_CHANNEL", "general")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__DISCORD__GUILD_CHANNEL"),
+                expected: "a Discord channel ID",
+            }],
+        ),
+        (
+            "officer channel that is not an ID",
+            &[
+                TOKEN,
+                CHANNEL,
+                ("HYBRIDGE__DISCORD__OFFICER_CHANNEL", "officers"),
+            ],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__DISCORD__OFFICER_CHANNEL"),
+                expected: "a Discord channel ID",
+            }],
+        ),
+        (
+            "unknown link encoder",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__RELAY__LINK_ENCODER", "stuf")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__RELAY__LINK_ENCODER"),
+                expected: "pridge or none",
+            }],
+        ),
+        (
+            "role that is not an ID",
+            &[
+                TOKEN,
+                CHANNEL,
+                ("HYBRIDGE__DISCORD__ADMIN_ROLES", "11,admins"),
+            ],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__DISCORD__ADMIN_ROLES"),
+                expected: "a list of Discord role IDs",
+            }],
+        ),
+        (
+            "empty command prefix",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__COMMANDS__PREFIX", "")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__COMMANDS__PREFIX"),
+                expected: "a string that is not empty",
+            }],
+        ),
+        (
+            "guild channel zero",
+            &[TOKEN, ("HYBRIDGE__DISCORD__GUILD_CHANNEL", "0")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__DISCORD__GUILD_CHANNEL"),
+                expected: "a Discord channel ID",
+            }],
+        ),
+    ];
+    for (name, env, files, expected) in cases {
+        assert_eq!(run(env, files).unwrap_err(), *expected, "{name}");
+    }
+}

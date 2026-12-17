@@ -1,5 +1,6 @@
 use std::num::NonZeroU64;
 
+use super::http::send;
 use tokio::sync::{Mutex, mpsc};
 use tokio::task::JoinHandle;
 use tracing::warn;
@@ -39,29 +40,35 @@ impl RoleSyncer {
         };
         let user = Id::from(member);
         for &role in add {
-            let result = self
-                .client
-                .add_guild_member_role(server, user, Id::from(role))
-                .await;
+            let result = send(
+                &self.client,
+                self.client
+                    .add_guild_member_role(server, user, Id::from(role)),
+            )
+            .await;
             if let Err(err) = result {
                 warn!(error = %err, %role, "cannot give a synced role");
             }
         }
         for &role in remove {
-            let result = self
-                .client
-                .remove_guild_member_role(server, user, Id::from(role))
-                .await;
+            let result = send(
+                &self.client,
+                self.client
+                    .remove_guild_member_role(server, user, Id::from(role)),
+            )
+            .await;
             if let Err(err) = result {
                 warn!(error = %err, %role, "cannot take a synced role");
             }
         }
         if let Some(nickname) = nickname {
-            let result = self
-                .client
-                .update_guild_member(server, user)
-                .nick(Some(nickname))
-                .await;
+            let result = send(
+                &self.client,
+                self.client
+                    .update_guild_member(server, user)
+                    .nick(Some(nickname)),
+            )
+            .await;
             if let Err(err) = result {
                 warn!(error = %err, "cannot set a synced nickname");
             }
@@ -89,7 +96,10 @@ impl ServerCache {
         {
             return Ok(server);
         }
-        let found = client.channel(Id::from(channel)).await?.model().await?;
+        let found = send(client, client.channel(Id::from(channel)))
+            .await?
+            .model()
+            .await?;
         let server = found.guild_id.ok_or("the guild channel is in no server")?;
         *cached = Some((channel, server));
         Ok(server)

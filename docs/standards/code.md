@@ -7,6 +7,8 @@
 - An adapter result that the core acts on keeps a failed call apart from an empty answer, as `MemberSearch::Failed` does. The core can then keep its state, such as a pending notice, for another try.
 - Each module in `src/bridge/` has one responsibility, for example `chat_line.rs` parses lines and `embeds.rs` builds embeds. A new responsibility gets a new module.
 - A change that contradicts an ADR in `docs/adr/` names the ADR and says why.
+- A metric about a decision of the core comes from an action, as `Action::RelayedToGame` and `Action::SetAccountState` do. The effects record it.
+- A request to Discord goes through `discord::http::send`, and a request to Hypixel or Mojang goes through `Api`, which records it with `telemetry::HttpRequest`. So each request gets a span and a metric. The login requests to Microsoft and Minecraft are outside this rule, because azalea sends them with the client that Hybridge gives it.
 
 ## Commands
 
@@ -37,6 +39,6 @@ An agent reads a whole file into its context, so a large file leaves less room f
 - `extensions` lists the files that count as code: Rust and shell scripts. Test files count.
 - `skip` lists generated files. An entry is a path, or a folder that ends in `/`.
 
-The check fails a file that crosses the limit, and a new file that starts over it. A file that is over the limit on the base branch can still grow, and a rename of such a file passes. The message of the check gives the rules for the move.
+The check fails every file over the limit, also a file that was already over it on the base branch. The message of the check gives the rules for the move.
 
 Only the maintainer makes `.file-size.json` looser: a higher `max_bytes`, a new `skip` entry, or one extension less. The check fails on such a change, also when the maintainer makes it, and the maintainer merges it past the failed check.

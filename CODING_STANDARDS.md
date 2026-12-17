@@ -16,6 +16,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | All tests pass | `mise run test`, CI |
 | Dependencies pass the license and advisory rules | `mise run deny`, CI |
 | Workflows pass actionlint and zizmor | `mise run actionlint`, `mise run zizmor`, the `hk` pre-commit hook, CI |
+| Shell scripts pass shellcheck | `mise run shellcheck`, the `hk` pre-commit hook, CI |
 | The image starts as another user with a read-only root filesystem | `mise run image-test`, CI |
 | A code file stays under the limit in `.file-size.json` | `mise run file-size`, the `hk` pre-commit hook, CI |
 | The core does no I/O and reads no clock | judgment |

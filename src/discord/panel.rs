@@ -23,6 +23,7 @@ use twilight_model::http::interaction::{
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, UserMarker};
 
+use super::http::send;
 use crate::bridge::{
     Block, BotAccess, Event, FormField, Interaction, Panel, PanelButton, PanelInput, PanelResponse,
     Select, Style,
@@ -201,9 +202,7 @@ impl PanelPoster {
         let fetched = self
             .application_id
             .get_or_try_init(|| async {
-                let application = self
-                    .client
-                    .current_user_application()
+                let application = send(&self.client, self.client.current_user_application())
                     .await?
                     .model()
                     .await?;
@@ -236,11 +235,15 @@ impl PanelPoster {
             kind,
             data: Some(data),
         };
-        let result = self
-            .client
-            .interaction(application_id)
-            .create_response(Id::from(interaction.id), &interaction.token, &response)
-            .await;
+        let result = send(
+            &self.client,
+            self.client.interaction(application_id).create_response(
+                Id::from(interaction.id),
+                &interaction.token,
+                &response,
+            ),
+        )
+        .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot answer in a settings panel");
         }
@@ -256,18 +259,22 @@ impl PanelPoster {
         let mut components = components(panel);
         components.extend(below.map(text));
         let sent = async {
-            let channel = self
-                .client
-                .create_private_channel(Id::from(member))
-                .await?
-                .model()
-                .await?;
-            self.client
-                .create_message(channel.id)
-                .flags(MessageFlags::IS_COMPONENTS_V2 | MessageFlags::SUPPRESS_NOTIFICATIONS)
-                .components(&components)
-                .allowed_mentions(Some(&AllowedMentions::default()))
-                .await?;
+            let channel = send(
+                &self.client,
+                self.client.create_private_channel(Id::from(member)),
+            )
+            .await?
+            .model()
+            .await?;
+            send(
+                &self.client,
+                self.client
+                    .create_message(channel.id)
+                    .flags(MessageFlags::IS_COMPONENTS_V2 | MessageFlags::SUPPRESS_NOTIFICATIONS)
+                    .components(&components)
+                    .allowed_mentions(Some(&AllowedMentions::default())),
+            )
+            .await?;
             Ok::<_, Box<dyn std::error::Error + Send + Sync>>(())
         }
         .await;
@@ -276,15 +283,17 @@ impl PanelPoster {
     }
 
     pub async fn reply(&self, channel: NonZeroU64, message: NonZeroU64, panel: &Panel) -> bool {
-        let result = self
-            .client
-            .create_message(Id::from(channel))
-            // twilight checks the components against the flags set before them.
-            .flags(MessageFlags::IS_COMPONENTS_V2)
-            .components(&components(panel))
-            .allowed_mentions(Some(&AllowedMentions::default()))
-            .reply(Id::from(message))
-            .await;
+        let result = send(
+            &self.client,
+            self.client
+                .create_message(Id::from(channel))
+                // twilight checks the components against the flags set before them.
+                .flags(MessageFlags::IS_COMPONENTS_V2)
+                .components(&components(panel))
+                .allowed_mentions(Some(&AllowedMentions::default()))
+                .reply(Id::from(message)),
+        )
+        .await;
         result
             .inspect_err(|err| warn!(error = %err, "cannot reply with a panel"))
             .is_ok()
@@ -295,12 +304,14 @@ impl PanelPoster {
             return;
         };
         let components = components(panel);
-        let result = self
-            .client
-            .interaction(application_id)
-            .update_response(token)
-            .components(Some(&components))
-            .await;
+        let result = send(
+            &self.client,
+            self.client
+                .interaction(application_id)
+                .update_response(token)
+                .components(Some(&components)),
+        )
+        .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot close a settings panel");
         }

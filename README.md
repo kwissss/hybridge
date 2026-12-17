@@ -132,9 +132,39 @@ Each variable also has a `_FILE` form that reads the value from a file. If a var
 
 - Logs are JSON lines on stdout.
 - Port 8080 serves `/health`, `/healthz/liveness`, and `/healthz/readiness`. Hybridge is ready while both connections are up.
-- Port 9090 serves Prometheus metrics at `/metrics`.
+- Port 9090 serves Prometheus metrics at `/metrics`. The metrics are listed under [OpenTelemetry](#opentelemetry).
 - The database `hybridge.db` holds the Microsoft refresh token, so protect its backups like the bridge account.
 - After a lost connection, Hybridge reconnects with a growing wait, up to 5 minutes. Some disconnects stop the reconnects until you restart Hybridge. These are a ban or a block, a login of the bridge account from somewhere else, and a Minecraft version that Hypixel refuses.
+
+### OpenTelemetry
+
+Hybridge can also send traces, metrics, and logs to an OpenTelemetry collector over OTLP. The export is off until you set `OTEL_EXPORTER_OTLP_ENDPOINT`, for example to `http://otel-collector:4318`. Hybridge sends OTLP only over HTTP with protobuf, so use the HTTP port of the collector, which is usually 4318. The logs on stdout and `/metrics` stay on.
+
+| Variable | Default |
+| --- | --- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | none, so a signal is exported only if its own endpoint is set |
+| `OTEL_SERVICE_NAME` | `hybridge` |
+| `OTEL_TRACES_EXPORTER`, `OTEL_METRICS_EXPORTER`, `OTEL_LOGS_EXPORTER` | `otlp`, or `none` to keep that signal off |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf`, the only value that Hybridge accepts |
+
+Each signal can also have its own endpoint, such as `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, with the full URL that ends in `/v1/traces`, `/v1/metrics`, or `/v1/logs`. A signal with its own endpoint is exported even if `OTEL_EXPORTER_OTLP_ENDPOINT` is unset. If one of the variables above or an endpoint or protocol of a signal is wrong, Hybridge does not start and names the variable.
+
+The OpenTelemetry SDK reads the other standard variables itself, such as `OTEL_EXPORTER_OTLP_HEADERS` for a token, `OTEL_EXPORTER_OTLP_COMPRESSION` with `gzip` or `zstd`, `OTEL_RESOURCE_ATTRIBUTES`, and `OTEL_TRACES_SAMPLER`. If the SDK cannot read one of these values, it logs a warning and uses its default. The start log shows the variables in the table, and each other `OTEL_*` variable that is set, with the headers hidden. These variables have no `_FILE` form. If a log collector already reads stdout, set `OTEL_LOGS_EXPORTER=none`, so that each log line arrives once.
+
+Each event that Hybridge handles, such as a chat line or a slash command, starts a trace. Its actions, such as a Discord post, and the requests to Discord, Hypixel, and Mojang are spans in that trace. A log line written during a trace carries its trace ID. A tick, which comes ten times a second, gets a trace only when it does something.
+
+| Metric | Type | Meaning |
+| --- | --- | --- |
+| `hybridge_build_info` | gauge | 1, with the version as a label |
+| `hybridge_connected` | gauge | 1 while Hybridge is connected, for each `side`: `minecraft` or `discord` |
+| `hybridge_messages_relayed_total` | counter | the messages that reached the other side, for each `to` side and `chat`: `guild` or `officer`. A message to the game counts when the game shows it, and a message to Discord counts when Discord takes the post. |
+| `hybridge_bridge_account_muted` | gauge | 1 while Hypixel reports the bridge account as muted |
+| `hybridge_bridge_account_in_guild` | gauge | 0 while Hypixel reports the bridge account outside a guild |
+| `hybridge_event_duration_seconds` | histogram | the time to handle an event and apply its actions, for each `event` |
+| `http_client_request_duration_seconds` | histogram | the requests to Discord, Hypixel, and Mojang, for each host, method, path, and status or `error_type` |
+| `hybridge_hypixel_rate_limit_remaining` | gauge | the requests left for the Hypixel API key until its limit resets |
+
+The two bridge account metrics have no value until Hypixel shows how the account stands, and the rate limit metric has none until the first request to Hypixel. In a path, IDs, tokens, and emoji are replaced, for example `/channels/{id}/messages`, so each metric has few series. Over OTLP, the metric names use dots, such as `hybridge.connected`.
 
 ## Releases
 

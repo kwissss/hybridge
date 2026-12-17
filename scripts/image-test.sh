@@ -14,7 +14,7 @@ binary=$(mktemp)
 copy=$(docker create "$image")
 docker cp -q "$copy:/hybridge" "$binary"
 docker rm "$copy" >/dev/null
-if ! file "$binary" | grep -Eq 'statically linked|static-pie linked'; then
+if ! grep -Eq 'statically linked|static-pie linked' <<<"$(file "$binary")"; then
   file "$binary" >&2
   echo "the binary is not static" >&2
   exit 1
@@ -44,14 +44,19 @@ fi
 
 metrics=$(curl -fsS -w '\n%{content_type}' localhost:19090/metrics)
 case "$(tail -n 1 <<<"$metrics")" in
-  application/openmetrics-text*) ;;
+  "text/plain; version=0.0.4"*) ;;
   *)
-    echo "metrics content type is '$(tail -n 1 <<<"$metrics")', want application/openmetrics-text" >&2
+    echo "metrics content type is '$(tail -n 1 <<<"$metrics")', want text/plain; version=0.0.4" >&2
     exit 1
     ;;
 esac
-if ! grep -Eq '^hybridge_build_info\{version="[^"]+"\} 1$' <<<"$metrics"; then
+if ! grep -Eq '^hybridge_build_info\{(.*,)?version="[^"]+"(,.*)?\} 1$' <<<"$metrics"; then
   echo "metrics have no hybridge_build_info sample:" >&2
+  echo "$metrics" >&2
+  exit 1
+fi
+if ! grep -Eq '^target_info\{(.*,)?service_name="hybridge"(,.*)?\} 1$' <<<"$metrics"; then
+  echo "metrics have no target_info sample with service_name=\"hybridge\":" >&2
   echo "$metrics" >&2
   exit 1
 fi

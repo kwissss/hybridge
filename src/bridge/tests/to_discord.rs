@@ -7,7 +7,7 @@ fn chat_lines() {
         (
             "captured: own guild chat line",
             "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: hybridge test 1795900973: guild chat at 10:30",
-            vec![embeds_to(
+            vec![chat_post(
                 GUILD_CHANNEL,
                 vec![embed(
                     Some("VIP+"),
@@ -15,6 +15,8 @@ fn chat_lines() {
                     GRAY,
                     &["hybridge test 1795900973: guild chat at 10:30"],
                 )],
+                Chat::Guild,
+                1,
             )],
         ),
         (
@@ -36,36 +38,52 @@ fn chat_lines() {
         (
             "rank and guild rank",
             "Guild > [MVP+] Steve [Officer]: hello there",
-            vec![embeds_to(
+            vec![chat_post(
                 GUILD_CHANNEL,
                 vec![steve("MVP+", &["hello there"])],
+                Chat::Guild,
+                1,
             )],
         ),
         (
             "no Hypixel rank",
             "Guild > Alex_99 [Member]: hi",
-            vec![embeds_to(
+            vec![chat_post(
                 GUILD_CHANNEL,
                 vec![embed(None, "Alex_99", GRAY, &["hi"])],
+                Chat::Guild,
+                1,
             )],
         ),
         (
             "no guild rank",
             "Guild > [VIP] Steve: hi",
-            vec![embeds_to(GUILD_CHANNEL, vec![steve("VIP", &["hi"])])],
+            vec![chat_post(
+                GUILD_CHANNEL,
+                vec![steve("VIP", &["hi"])],
+                Chat::Guild,
+                1,
+            )],
         ),
         (
             "colon in the message",
             "Guild > [MVP++] Steve [GM]: time: 10:30",
-            vec![embeds_to(
+            vec![chat_post(
                 GUILD_CHANNEL,
                 vec![steve("MVP++", &["time: 10:30"])],
+                Chat::Guild,
+                1,
             )],
         ),
         (
             "officer chat",
             "Officer > [VIP] Steve [Officer]: hi",
-            vec![embeds_to(OFFICER_CHANNEL, vec![steve("VIP", &["hi"])])],
+            vec![chat_post(
+                OFFICER_CHANNEL,
+                vec![steve("VIP", &["hi"])],
+                Chat::Officer,
+                1,
+            )],
         ),
         ("party chat", "Party > [VIP] Steve: hi", vec![]),
         ("private message", "From [VIP] Steve: hi", vec![]),
@@ -105,6 +123,7 @@ fn embed_color_is_the_rank_color() {
                 ],
             ),
             GUILD_CHANNEL,
+            Chat::Guild,
             "kris: color test 0102",
         ),
         (
@@ -121,16 +140,19 @@ fn embed_color_is_the_rank_color() {
                 ],
             ),
             OFFICER_CHANNEL,
+            Chat::Officer,
             "kris: officer color 0102",
         ),
     ];
-    for (name, event, channel, text) in cases {
+    for (name, event, channel, chat, text) in cases {
         let mut core = Core::new(settings());
         assert_eq!(
             relay(&mut core, event),
-            [embeds_to(
+            [chat_post(
                 channel,
-                vec![embed(Some("VIP+"), "KRISTIAAAAAAAAAN", 0x55FF55, &[text])]
+                vec![embed(Some("VIP+"), "KRISTIAAAAAAAAAN", 0x55FF55, &[text])],
+                chat,
+                1
             )],
             "{name}"
         );
@@ -143,9 +165,11 @@ fn each_post_holds_one_player() {
     let start = Instant::now();
     let at = |ms| start + Duration::from_millis(ms);
     let steve = |lines: &[&str]| {
-        embeds_to(
+        chat_post(
             GUILD_CHANNEL,
             vec![embed(Some("VIP"), "Steve", GRAY, lines)],
+            Chat::Guild,
+            lines.len() as u32,
         )
     };
     let steps = [
@@ -161,17 +185,21 @@ fn each_post_holds_one_player() {
         (
             Event::Tick,
             1600,
-            vec![embeds_to(
+            vec![chat_post(
                 GUILD_CHANNEL,
                 vec![embed(None, "Alex", GRAY, &["three"])],
+                Chat::Guild,
+                1,
             )],
         ),
         (
             Event::Tick,
             1700,
-            vec![embeds_to(
+            vec![chat_post(
                 OFFICER_CHANNEL,
                 vec![embed(None, "Alex", GRAY, &["secret"])],
+                Chat::Officer,
+                1,
             )],
         ),
         (line("Guild > [VIP] Steve: four"), 1800, vec![]),
@@ -191,9 +219,11 @@ fn chat_with_a_list_dot_is_still_chat() {
     let mut core = Core::new(settings());
     assert_eq!(
         relay(&mut core, line("Guild > [VIP] Steve [Member]: hi ● there")),
-        [embeds_to(
+        [chat_post(
             GUILD_CHANNEL,
-            vec![embed(Some("VIP"), "Steve", GRAY, &["hi ● there"])]
+            vec![embed(Some("VIP"), "Steve", GRAY, &["hi ● there"])],
+            Chat::Guild,
+            1
         )]
     );
 }
@@ -214,20 +244,24 @@ fn long_runs_respect_discord_text_limits() {
     let lines = |count| vec![text.as_str(); count];
     assert_eq!(
         core.handle(line(&chat), now),
-        [embeds_to(
+        [chat_post(
             GUILD_CHANNEL,
             vec![
                 embed(None, "Steve", GRAY, &lines(16)),
                 embed(None, "Steve", GRAY, &lines(7)),
             ],
+            Chat::Guild,
+            23
         )]
     );
     core.handle(line(&chat), now);
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(1)),
-        [embeds_to(
+        [chat_post(
             GUILD_CHANNEL,
-            vec![embed(None, "Steve", GRAY, &lines(2))]
+            vec![embed(None, "Steve", GRAY, &lines(2))],
+            Chat::Guild,
+            2
         )]
     );
 }
@@ -270,9 +304,11 @@ fn bridge_account_lines_stay_in_the_game() {
     }
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(1)),
-        [embeds_to(
+        [chat_post(
             GUILD_CHANNEL,
-            vec![embed(Some("MVP+"), "Steve", GRAY, &["hello"])]
+            vec![embed(Some("MVP+"), "Steve", GRAY, &["hello"])],
+            Chat::Guild,
+            1
         )]
     );
 }
