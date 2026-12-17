@@ -95,7 +95,7 @@ impl Core {
                 fields: vec![
                     field("Player", 16, true),
                     field("Reason", 100, true),
-                    field("Duration, such as 30d. Empty for no end", 8, false),
+                    field("Duration, such as 30d. Empty for no end", 32, false),
                 ],
             }),
             "save" => {

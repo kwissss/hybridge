@@ -87,6 +87,17 @@ impl Core {
             .strip_prefix(self.settings.command_prefix.as_str())?
             .split(' ');
         let definition = commands::find(words.next()?).filter(|d| commands::works_in_game(d))?;
+        // The reason of an inactivity notice has spaces, so it takes the rest of the line.
+        if definition.name == commands::inactivity::INACTIVITY.name {
+            let rest = words.collect::<Vec<_>>().join(" ").trim().to_string();
+            return Some((
+                definition,
+                Some(rest)
+                    .filter(|rest| !rest.is_empty())
+                    .into_iter()
+                    .collect(),
+            ));
+        }
         // Only text arguments can be written in chat, and the first other kind ends them.
         let arguments = words
             .filter(|word| !word.is_empty())

@@ -2,9 +2,10 @@ use std::time::Duration;
 
 use super::replies::mentions_player;
 use super::{
-    Argument, Definition, Kind, Level, PLAYER, PLAYER_OR_EVERYONE, Run, valid_player_name,
+    Argument, Definition, GUILD_MEMBER, Kind, Level, PLAYER, PLAYER_OR_EVERYONE, Run,
+    valid_player_name,
 };
-use crate::bridge::in_game;
+use crate::bridge::{durations, in_game};
 
 // What a guild command reads to build its game line.
 pub struct GuildInput<'a> {
@@ -114,8 +115,8 @@ pub const MUTE: Definition = officer(
         PLAYER_OR_EVERYONE,
         Argument {
             name: "duration",
-            description: "How long, for example 30m, 12h, or 7d",
-            max_length: 8,
+            description: "How long, for example 30m, 1h30m, or 2 weeks",
+            max_length: 32,
             required: true,
             kind: Kind::Text,
         },
@@ -148,7 +149,7 @@ pub const KICK: Definition = officer(
     "Kick",
     "Kick a member from the guild",
     &[
-        PLAYER,
+        GUILD_MEMBER,
         Argument {
             name: "reason",
             description: "Why the member is kicked",
@@ -174,7 +175,7 @@ pub const PROMOTE: Definition = officer(
     "promote",
     "Promote",
     "Promote a guild member by one rank",
-    &[PLAYER],
+    &[GUILD_MEMBER],
     plain(promote_line, promoted),
 );
 
@@ -182,7 +183,7 @@ pub const DEMOTE: Definition = officer(
     "demote",
     "Demote",
     "Demote a guild member by one rank",
-    &[PLAYER],
+    &[GUILD_MEMBER],
     plain(demote_line, demoted),
 );
 
@@ -191,7 +192,7 @@ pub const SETRANK: Definition = officer(
     "Set Rank",
     "Give a guild member a guild rank",
     &[
-        PLAYER,
+        GUILD_MEMBER,
         Argument {
             name: "rank",
             description: "The name of the guild rank",
@@ -291,14 +292,6 @@ fn valid_name(name: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b' ' || byte == b'_')
 }
 
-// Hypixel takes a number and a unit, such as 30m, 12h, or 7d.
-fn valid_duration(duration: &str) -> bool {
-    let Some(number) = duration.strip_suffix(['s', 'm', 'h', 'd']) else {
-        return false;
-    };
-    (1..=4).contains(&number.len()) && number.bytes().all(|byte| byte.is_ascii_digit())
-}
-
 // Text that shows in the game passes the filtered words.
 fn censored(text: &str, input: &GuildInput) -> String {
     in_game::censor(text, input.filtered_words).0
@@ -313,12 +306,16 @@ fn logout_line(input: &mut GuildInput) -> Result<String, &'static str> {
     Ok(String::new())
 }
 
+// Hypixel refuses a longer mute with "You cannot mute someone for more than one month".
+const LONGEST_MUTE: Duration = Duration::from_secs(30 * 86_400);
+
 fn mute_line(input: &mut GuildInput) -> Result<String, &'static str> {
     let player = player(input)?;
-    if !valid_duration(&input.second) {
-        return Err("Write the duration as a number and a unit, for example 30m, 12h, or 7d.");
+    let duration = durations::parse(&input.second).ok_or(durations::UNREADABLE)?;
+    if duration > LONGEST_MUTE {
+        return Err("Write a duration of at most 30 days, the longest mute on Hypixel.");
     }
-    Ok(format!("g mute {player} {}", input.second))
+    Ok(format!("g mute {player} {}", durations::hypixel(duration)))
 }
 
 fn unmute_line(input: &mut GuildInput) -> Result<String, &'static str> {

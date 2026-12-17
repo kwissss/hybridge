@@ -148,6 +148,7 @@ impl Core {
                     uuid,
                 } => actions.extend(self.uuid_found(purpose, player, uuid, now)),
                 Outcome::Alert(text) => actions.push(Action::alert(alert(text, RED))),
+                Outcome::Guild(members) => actions.extend(self.members_guild_read(members)),
                 Outcome::Linked(waiter) => actions.extend(self.linked_by_profile(waiter)),
                 Outcome::Named(waiter, named) => {
                     actions.extend(self.auto_link_named(waiter.player, named, now));

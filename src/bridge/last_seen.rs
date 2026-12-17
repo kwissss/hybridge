@@ -52,12 +52,23 @@ impl LastSeen {
         self.online.contains(&player.to_ascii_lowercase())
     }
 
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.rows.values().map(|row| row.name.as_str())
+    }
+
     // A row takes a member's new name at a sighting and after a full member list.
     pub fn of_player(&self, player: &str) -> Option<SystemTime> {
         self.rows
             .values()
             .find(|row| row.name.eq_ignore_ascii_case(player))
             .map(|row| row.at)
+    }
+
+    pub fn uuid_of(&self, player: &str) -> Option<&str> {
+        self.rows
+            .values()
+            .find(|row| row.name.eq_ignore_ascii_case(player))
+            .map(|row| row.uuid.as_str())
     }
 }
 

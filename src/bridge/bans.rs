@@ -7,7 +7,7 @@ use super::commands::{self, failure_embed, result_embed};
 use super::embeds::{Embed, GREEN, YELLOW, unix};
 use super::lookups::UuidUse;
 use super::panel_pages::Area;
-use super::{Action, Core, Interaction, Response, in_game, mute_sync};
+use super::{Action, Core, Interaction, Response, durations, in_game};
 
 // A player whom the guild keeps out. It follows the UUID, so a new name does not escape it.
 #[derive(Debug, Clone, PartialEq)]
@@ -91,10 +91,7 @@ impl Core {
         }
         let length = match duration {
             "" => None,
-            text => Some(
-                mute_sync::length(text)
-                    .ok_or("Write the duration as a number and a unit, for example 12h or 30d.")?,
-            ),
+            text => Some(durations::parse(text).ok_or(durations::UNREADABLE)?),
         };
         // A banned member gets kicked with the reason, so it must fit into the kick.
         if self.kick_line(player, reason).len() > in_game::LINE_LIMIT {

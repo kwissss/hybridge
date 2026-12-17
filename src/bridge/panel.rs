@@ -4,10 +4,14 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::commands::{Level, failure_embed};
 use super::embeds::{Embed, YELLOW};
+use super::joining::{self, PLAYER};
 use super::lookups::KeyState;
 use super::panel_pages::{Answer, Area, Control};
 use super::setting::{self, Key, SettingValue};
-use super::{Action, Core, FormField, Interaction, LinkEncoder, PanelResponse, Response};
+use super::{
+    Action, Chat, Core, FormField, Interaction, LinkEncoder, PanelResponse, Response, durations,
+    in_game,
+};
 use crate::config::Source;
 
 // A panel without use for this long closes, before Discord's 15-minute interaction token
@@ -120,7 +124,7 @@ impl Core {
             if level < area.level() {
                 return private(input.interaction, refusal(area.level()));
             }
-            self.area_opened(id, area);
+            let opened = self.area_opened(id, area, now);
             // A key that failed to answer before gets another check when someone looks.
             let mut checks = Vec::new();
             if self.settings.lookups && self.lookups.key == KeyState::Unknown {
@@ -143,6 +147,7 @@ impl Core {
                 response: PanelResponse::Open(panel),
             }];
             actions.extend(checks);
+            actions.extend(opened);
             return actions;
         }
         let Some((id, control)) = Control::parse(&input.control) else {
@@ -162,7 +167,7 @@ impl Core {
         match &control {
             Control::Area(area) => {
                 open.area = *area;
-                self.area_opened(id, *area);
+                actions.extend(self.area_opened(id, *area, now));
             }
             Control::Page(area, action) => {
                 match self.page_control(id, *area, action, &input, now) {
@@ -202,7 +207,7 @@ impl Core {
             Control::Set(key) | Control::Toggle(key) | Control::Text(key) => {
                 let new = match self.new_value(&control, *key, &input.values) {
                     Ok(new) => new,
-                    Err(problem) => return private(input.interaction, problem),
+                    Err(problem) => return private(input.interaction, &problem),
                 };
                 actions.extend(self.change(id, *key, new, input.user, now));
             }
@@ -230,13 +235,14 @@ impl Core {
     }
 
     // A page that shows the game's state reads it each time it opens.
-    fn area_opened(&mut self, panel: NonZeroU64, area: Area) {
+    fn area_opened(&mut self, panel: NonZeroU64, area: Area, now: Instant) -> Vec<Action> {
         match area {
             Area::Roles => self.want_roster(),
             Area::Motd => self.motd_opened(panel),
-            Area::Members => self.members_opened(panel),
+            Area::Members => return self.members_opened(panel, now),
             _ => {}
         }
+        vec![]
     }
 
     fn page_control(
@@ -248,7 +254,7 @@ impl Core {
         now: Instant,
     ) -> Answer {
         match area {
-            Area::Motd => self.motd_control(panel, action, input),
+            Area::Motd => self.motd_control(panel, action, input, now),
             Area::Members => Answer::Redraw(self.members_control(panel, action)),
             Area::Bans => self.bans_control(panel, action, input, now),
             Area::Joining => Answer::Redraw(self.joining_control(action, input, now)),
@@ -262,7 +268,7 @@ impl Core {
         control: &Control,
         key: Key,
         values: &[String],
-    ) -> Result<SettingValue, &'static str> {
+    ) -> Result<SettingValue, String> {
         let first = values.first().map(String::as_str).unwrap_or_default();
         let ids: Vec<NonZeroU64> = values.iter().filter_map(|id| id.parse().ok()).collect();
         Ok(match (control, self.settings.get(key)) {
@@ -280,7 +286,7 @@ impl Core {
             (Control::Text(_), SettingValue::Prefix(_)) => {
                 let prefix = first.trim();
                 if prefix.is_empty() || prefix.len() > 5 || prefix.contains(char::is_whitespace) {
-                    return Err("Write the prefix as 1 to 5 characters without spaces.");
+                    return Err("Write the prefix as 1 to 5 characters without spaces.".into());
                 }
                 SettingValue::Prefix(prefix.into())
             }
@@ -293,7 +299,13 @@ impl Core {
                     .parse()
                     .map_err(|_| "Write the level as a whole number, such as 100.")?,
             ),
-            _ => return Err("This control does not change that setting."),
+            (Control::Text(_), SettingValue::Template(_)) => SettingValue::Template(
+                joining::welcome_template(first, &self.settings.filtered_words)?,
+            ),
+            (Control::Text(_), SettingValue::Duration(_)) => {
+                SettingValue::Duration(durations::parse(first).ok_or(durations::UNREADABLE)?)
+            }
+            _ => return Err("This control does not change that setting.".into()),
         })
     }
 
@@ -326,6 +338,26 @@ impl Core {
                     value: level.to_string(),
                     long: false,
                     max_length: 3,
+                    required: true,
+                },
+            ),
+            SettingValue::Template(template) => (
+                "Welcome message",
+                FormField {
+                    label: format!("{PLAYER} becomes the player's name"),
+                    value: template,
+                    long: true,
+                    max_length: in_game::line_room(Chat::Guild) as u16,
+                    required: true,
+                },
+            ),
+            SettingValue::Duration(length) => (
+                "Longest inactivity notice",
+                FormField {
+                    label: "Duration, such as 30d or 2 weeks".into(),
+                    value: durations::hypixel(length),
+                    long: false,
+                    max_length: 32,
                     required: true,
                 },
             ),

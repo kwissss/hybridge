@@ -2,7 +2,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use super::*;
-use crate::bridge::{MessageRef, Offer};
+use crate::bridge::{MessageRef, MotdSchedule, Offer};
 
 // Each test gets its own folder, so the tests can run at the same time.
 struct Folder(PathBuf);
@@ -128,6 +128,25 @@ fn bans_survive_a_restart() {
 }
 
 #[test]
+fn inactivity_notices_survive_a_restart() {
+    let folder = Folder::new("inactivity");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.inactivity_notices(), []);
+    let notice = |id: u64, reason: &str, until: u64| InactivityNotice {
+        member: member(id),
+        reason: reason.into(),
+        until: UNIX_EPOCH + Duration::from_secs(until),
+    };
+    let steve = notice(1_234_567_890_123_456_789, "vacation", 1_702_592_000);
+    let alex = notice(8, "", 1_702_600_000);
+    store.save_inactivity_notices(std::slice::from_ref(&steve));
+    store.save_inactivity_notices(&[steve.clone(), alex.clone()]);
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.inactivity_notices(), [steve, alex]);
+}
+
+#[test]
 fn the_microsoft_token_is_replaced_and_kept() {
     let folder = Folder::new("token");
     let store = Store::open(&folder.database()).unwrap();
@@ -199,14 +218,14 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let folder = Folder::new("newer");
     drop(Store::open(&folder.database()).unwrap());
     let connection = Connection::open(folder.database()).unwrap();
-    connection.pragma_update(None, "user_version", 6).unwrap();
+    connection.pragma_update(None, "user_version", 8).unwrap();
     drop(connection);
     let Err(err) = Store::open(&folder.database()) else {
         panic!("a newer database opened");
     };
     assert_eq!(
         err.to_string(),
-        "/config/hybridge.db has schema version 6, but this Hybridge knows only up to 5. A \
+        "/config/hybridge.db has schema version 8, but this Hybridge knows only up to 7. A \
          newer Hybridge wrote it, so start that version again."
     );
 }
@@ -285,4 +304,39 @@ fn the_waitlist_survives_a_restart() {
     );
     store.save_waitlist(&WaitlistState::default(), now);
     assert_eq!(store.waitlist(now), WaitlistState::default());
+}
+
+#[test]
+fn the_motd_schedule_survives_a_restart() {
+    let folder = Folder::new("motd-schedule");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.motd_schedule(), None);
+    let at = |seconds: u64| UNIX_EPOCH + Duration::from_secs(seconds);
+    let scheduled = MotdSchedule {
+        lines: vec!["Event at 8!".into(), "Bring: a sword".into()],
+        start: at(1_700_000_000),
+        end: Some(at(1_700_003_600)),
+        officer: member(1_234_567_890_123_456_789),
+        previous: None,
+    };
+    store.save_motd_schedule(Some(&scheduled));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.motd_schedule().as_ref(), Some(&scheduled));
+    // A started schedule without an end, whose MOTD before was empty.
+    let started = MotdSchedule {
+        end: None,
+        previous: Some(Vec::new()),
+        ..scheduled.clone()
+    };
+    store.save_motd_schedule(Some(&started));
+    assert_eq!(store.motd_schedule(), Some(started));
+    let restored = MotdSchedule {
+        previous: Some(vec!["Welcome!".into()]),
+        ..scheduled
+    };
+    store.save_motd_schedule(Some(&restored));
+    assert_eq!(store.motd_schedule(), Some(restored));
+    store.save_motd_schedule(None);
+    assert_eq!(store.motd_schedule(), None);
 }

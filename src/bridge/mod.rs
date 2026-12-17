@@ -5,13 +5,17 @@ mod awaiting;
 mod bans;
 mod bans_page;
 mod bridge_account;
+mod cards;
 mod chat_line;
 mod closed;
 mod commands;
 mod connection;
+mod durations;
 mod embeds;
 mod events;
+mod guild_api;
 mod in_game;
+mod inactivity;
 mod joining;
 mod last_seen;
 mod links;
@@ -19,6 +23,7 @@ mod lookup_answers;
 mod lookups;
 mod members_page;
 mod motd;
+mod motd_schedule;
 mod mute_sync;
 mod name_changes;
 mod offers;
@@ -29,6 +34,7 @@ mod panel_view;
 mod roles;
 mod send_queue;
 mod setting;
+mod suggestions;
 mod to_discord;
 mod to_game;
 mod waitlist;
@@ -47,6 +53,7 @@ use awaiting::{Awaiting, Waiter};
 pub use bans::Ban;
 use bans::Bans;
 use bridge_account::BridgeAccount;
+pub use cards::Card;
 pub use chat_line::Chat;
 use chat_line::{ChatLine, Rejection};
 pub use closed::stop_reason;
@@ -60,19 +67,21 @@ use embeds::{
     BATCH_WINDOW, Batch, GREEN, RED, YELLOW, alert, chat_embed, login_prompt, notice,
     notification_embed,
 };
-pub use embeds::{Embed, unix};
+pub use embeds::{Embed, head, unix};
 pub use events::{
-    AccountState, Action, Attachment, Button, ButtonPress, ChatText, DiscordMessage, DiscordUser,
-    Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames, ModalSubmit,
-    PanelResponse, PostedEmbed, Relayed, Reply, Response, Side, SlashCommand,
+    AccountState, Action, Attachment, Autocomplete, Button, ButtonPress, ChatText, DiscordMessage,
+    DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames,
+    ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response, Side, SlashCommand,
 };
+pub use inactivity::InactivityNotice;
 use joining::Joining;
 use last_seen::LastSeen;
 pub use last_seen::Seen;
 use lookups::Lookups;
-pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit};
+pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit, player_of};
 use members_page::Members;
 use motd::Motd;
+pub use motd_schedule::MotdSchedule;
 use mute_sync::Mutes;
 pub use offers::Offer;
 use panel::Panels;
@@ -187,6 +196,16 @@ pub struct Settings {
     pub waitlist_channel: Option<NonZeroU64>,
     // As the store held it at start.
     pub waitlist: WaitlistState,
+    // Sends the welcome message in guild chat when a player joins the guild.
+    pub welcome: bool,
+    // The welcome message, with {player} for the player's name.
+    pub welcome_template: String,
+    // As the store held it at start.
+    pub motd_schedule: Option<MotdSchedule>,
+    // As the store held them at start.
+    pub inactivity_notices: Vec<InactivityNotice>,
+    // The longest inactivity notice that a member can set.
+    pub max_inactivity: Duration,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -219,6 +238,7 @@ pub struct Core {
     bans: Bans,
     joining: Joining,
     waitlist: Waitlist,
+    inactivity_notices: Vec<InactivityNotice>,
 }
 
 impl Core {
@@ -235,6 +255,8 @@ impl Core {
             last_seen: LastSeen::new(std::mem::take(&mut settings.last_seen)),
             bans: Bans::new(std::mem::take(&mut settings.bans)),
             waitlist: Waitlist::new(std::mem::take(&mut settings.waitlist)),
+            inactivity_notices: std::mem::take(&mut settings.inactivity_notices),
+            motd: Motd::new(settings.motd_schedule.take()),
             settings,
             connections: Connections::default(),
             bridge_account: BridgeAccount::default(),
@@ -248,7 +270,6 @@ impl Core {
             lookups: Lookups::default(),
             moderation: Moderation::default(),
             queries: Queries::default(),
-            motd: Motd::default(),
             members: Members::default(),
             joining: Joining::default(),
         }
@@ -276,6 +297,9 @@ impl Core {
         }
         actions.extend(self.expired_confirmations(now));
         actions.extend(self.expire_bans(now));
+        actions.extend(self.expire_inactivity_notices(now));
+        actions.extend(self.motd_schedule_tick(now));
+
         actions.extend(self.waitlist_tick(now));
         actions.extend(self.close_idle_panels(now));
         if self.roster_due(now) {
@@ -353,6 +377,7 @@ impl Core {
                 self.chat_line(line, &colors, None, now)
             }
             Event::SlashCommand(command) => self.slash_command(command, now),
+            Event::Autocomplete(request) => self.suggest(request),
             Event::Connected(side) => self.set_connection(side, true, now),
             Event::Disconnected(side) => self.set_connection(side, false, now),
             Event::BridgeAccount(name) => {
@@ -450,18 +475,23 @@ impl Core {
         }
     }
 
-    // Lines that wait for their post go out first, so the new post keeps its place.
     fn post_now(&mut self, channel: NonZeroU64, embed: Embed) -> Vec<Action> {
+        let post = Action::PostEmbeds {
+            channel,
+            embeds: vec![embed],
+            relayed: Vec::new(),
+        };
+        self.post_after_batches(channel, post)
+    }
+
+    // Lines that wait for their post go out first, so the new post keeps its place.
+    fn post_after_batches(&mut self, channel: NonZeroU64, post: Action) -> Vec<Action> {
         let mut actions: Vec<Action> = self
             .batches
             .extract_if(.., |batch| batch.channel == channel)
             .map(Batch::post)
             .collect();
-        actions.push(Action::PostEmbeds {
-            channel,
-            embeds: vec![embed],
-            relayed: Vec::new(),
-        });
+        actions.push(post);
         actions
     }
 }

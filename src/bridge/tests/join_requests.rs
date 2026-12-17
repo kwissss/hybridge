@@ -86,7 +86,7 @@ fn an_officer_accepts_a_join_request_with_the_button() {
         [
             result("b1", "Accept", JOINED, GREEN),
             audit("Accept", "/accept Steve", JOINED, GREEN),
-            embeds_to(GUILD_CHANNEL, vec![notification(JOINED, "Steve", GREEN)]),
+            steve_joined(),
         ]
     );
 }

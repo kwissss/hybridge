@@ -1,6 +1,7 @@
 pub(super) mod bans;
 pub(super) mod confirmations;
 pub(super) mod guild;
+pub(super) mod inactivity;
 pub(super) mod level;
 pub(super) mod link;
 pub(super) mod member;
@@ -100,6 +101,8 @@ pub enum Kind {
     Flag,
     // A Discord member, which comes as their ID. Only slash commands take one.
     Member,
+    // A player's name as text, for which Discord suggests guild members.
+    GuildMember,
 }
 
 // Minecraft names have at most 16 characters.
@@ -117,7 +120,12 @@ const PLAYER_OR_EVERYONE: Argument = Argument {
     description: "The Minecraft name of the player, or everyone for the whole guild chat",
     max_length: 16,
     required: true,
-    kind: Kind::Text,
+    kind: Kind::GuildMember,
+};
+
+const GUILD_MEMBER: Argument = Argument {
+    kind: Kind::GuildMember,
+    ..PLAYER
 };
 
 const OPTIONAL_PLAYER: Argument = Argument {
@@ -135,6 +143,7 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .chain(guild::COMMANDS)
         .chain(queries::COMMANDS)
         .chain(link::COMMANDS)
+        .chain(inactivity::COMMANDS)
         .chain(bans::COMMANDS)
 }
 

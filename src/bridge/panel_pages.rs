@@ -65,7 +65,7 @@ impl Area {
             Area::Notifications => ("notifications", Level::Admin, &[Key::Notifications]),
             Area::Hypixel => ("hypixel", Level::Admin, &[]),
             Area::Motd => ("motd", Level::Officer, &[]),
-            Area::Members => ("members", Level::Officer, &[]),
+            Area::Members => ("members", Level::Officer, &[Key::MaxInactivity]),
             Area::Bans => ("bans", Level::Officer, &[]),
             Area::Joining => (
                 "joining",

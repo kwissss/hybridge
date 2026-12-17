@@ -1,9 +1,11 @@
 use std::time::Instant;
 
+use super::chat_line::Notification;
 use super::commands::Level;
+use super::embeds::escaped;
 use super::{
-    Action, Caller, Chat, ChatLine, Core, GREEN, ONLINE_LINE, RED, Rejection, Requester, YELLOW,
-    alert, chat_embed, chat_line, commands::moderation, notification_embed,
+    Action, Caller, Card, Chat, ChatLine, Core, GREEN, ONLINE_LINE, RED, Rejection, Requester,
+    YELLOW, alert, chat_embed, chat_line, commands::moderation, notification_embed,
 };
 
 impl Core {
@@ -77,6 +79,13 @@ impl Core {
                     }
                     None => (text, player),
                 };
+                if kind == Notification::JoinedGuild {
+                    let section = format!("### 👋 {}", escaped(&text));
+                    let card = Card::new(GREEN, player.as_deref(), vec![section], Vec::new());
+                    let post = Action::PostCard { channel, card };
+                    actions.extend(self.post_after_batches(channel, post));
+                    return actions;
+                }
                 actions.extend(self.post_now(
                     channel,
                     notification_embed(&text, player.as_deref(), if good { GREEN } else { RED }),

@@ -238,7 +238,7 @@ fn help_in_the_game_lists_the_game_commands_in_one_line() {
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
         [Action::SendInGame(
-            "gc The commands are !level, !skills, !catacombs, !slayer, !online, !status, !help, !link and !unlink.".into()
+            "gc The commands are !level, !skills, !catacombs, !slayer, !online, !status, !help, !link, !unlink, !inactivity and !back.".into()
         )]
     );
 }
@@ -253,6 +253,8 @@ fn game_answers_hold_no_colon_with_a_space() {
         "!link",
         "!link ABC123",
         "!unlink",
+        "!inactivity 2 weeks off to the sea",
+        "!back",
     ];
     for command in commands {
         let (mut core, now) = ready_core();
