@@ -51,6 +51,8 @@ async fn main() -> ExitCode {
         return ExitCode::from(2);
     }
 
+    // The store reads at the start run once, before the bridge has work for the runtime, so
+    // they need no spawn_blocking.
     let store = match Store::open(Path::new(store::DATABASE)) {
         Ok(store) => store,
         Err(err) => {
