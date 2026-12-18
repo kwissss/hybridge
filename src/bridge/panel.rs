@@ -246,7 +246,7 @@ impl Core {
         member: NonZeroU64,
         now: Instant,
     ) -> Vec<Action> {
-        if self.locked(key).is_some() {
+        if self.settings.locked(key).is_some() {
             return vec![];
         }
         let old = self.settings.get(key);
@@ -274,7 +274,7 @@ impl Core {
         } else {
             Source::Default
         };
-        self.set_source(key, source);
+        self.settings.set_source(key, source);
         let mut actions = vec![Action::SaveSetting(change)];
         actions.push(settings_audit(audit));
         if key == Key::WaitlistChannel {

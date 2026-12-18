@@ -62,7 +62,6 @@ mod send_queue;
 mod setting;
 mod setting_controls;
 mod setting_fields;
-mod setting_sources;
 mod setting_value;
 mod settings_pages;
 mod suggestions;

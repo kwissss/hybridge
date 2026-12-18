@@ -62,7 +62,7 @@ impl Core {
     fn protected_ranks(&self, panel: NonZeroU64) -> Vec<Block> {
         let key = Key::ProtectedRanks;
         let mut blocks = self.setting_field(panel, key);
-        if self.locked(key).is_some() {
+        if self.settings.locked(key).is_some() {
             return blocks;
         }
         let protected = self.settings.protected_ranks();

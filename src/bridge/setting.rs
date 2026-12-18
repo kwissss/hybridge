@@ -39,7 +39,7 @@ macro_rules! settings {
         pub struct Settings {
             $($member: $type,)*
             // Where each panel setting came from. A variable locks its setting in the panel.
-            pub(super) sources: Vec<(Key, Source)>,
+            sources: Vec<(Key, Source)>,
             // Lookups need the admin's Hypixel API key.
             lookups: bool,
             // The wall clock at the start, for the times in the change history.
@@ -377,6 +377,20 @@ impl Settings {
 
     pub fn wall_start(&self) -> SystemTime {
         self.wall_start
+    }
+
+    pub fn set_source(&mut self, key: Key, source: Source) {
+        self.sources.retain(|(other, _)| *other != key);
+        self.sources.push((key, source));
+    }
+
+    // The variable that sets this setting, which the panel then cannot change.
+    pub fn locked(&self, key: Key) -> Option<&str> {
+        let source = self.sources.iter().find(|(other, _)| *other == key);
+        match source.map(|(_, source)| source) {
+            Some(Source::Env { var } | Source::SecretFile { var, .. }) => Some(var),
+            Some(Source::Default | Source::Discord) | None => None,
+        }
     }
 }
 
