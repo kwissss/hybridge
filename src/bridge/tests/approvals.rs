@@ -60,7 +60,7 @@ pub(super) fn waits(id: u64, title: &str, command: &str) -> Action {
             ..answer(
                 title,
                 &format!(
-                    "<@7> asks for {command}. Another officer or an admin can approve it until <t:1700086402:f>."
+                    "<@7> asks for {command}. Another officer can approve it until <t:1700086402:f>."
                 ),
                 YELLOW,
             )
@@ -215,7 +215,7 @@ fn a_denied_request_tells_the_officer_who_asked() {
                 Response::UpdateCard(answer("Demote", "<@9> denied /demote Steve.", RED))
             ),
             audit_of("Demote", "/demote Steve", "Denied by <@9>.", RED),
-            told("<@9> denied your request for /demote Steve, so it did not run."),
+            told("<@9> denied your request for /demote Steve."),
         ]
     );
     assert_eq!(
@@ -243,7 +243,7 @@ fn the_denial_dm_shows_the_head_of_a_player_whom_the_directory_knew() {
     assert_eq!(
         denied.last(),
         Some(&told(&format!(
-            "{}<@9> denied your request for /demote Steve, so it did not run.",
+            "{}<@9> denied your request for /demote Steve.",
             head(STEVE, 77)
         )))
     );
@@ -275,10 +275,7 @@ fn a_request_ends_unanswered_after_24_hours() {
                 "Nobody approved it within 24 hours.",
                 YELLOW
             ),
-            told(
-                "Nobody approved your request for /demote Steve within 24 hours, so it did \
-                     not run."
-            ),
+            told("Nobody approved your request for /demote Steve within 24 hours."),
         ]
     );
     assert_eq!(core.handle(Event::Tick, end), []);

@@ -69,7 +69,7 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
     };
     assert_eq!(
         card_text(embed),
-        "Leave **TEST Guild Pls Ignore**? Nothing is relayed until the bridge account joins a guild again."
+        "Leave **TEST Guild Pls Ignore**? The relay stops until the bridge account joins a guild again."
     );
     assert_eq!(
         core.handle(press("confirm:600", "b1"), now),
@@ -154,7 +154,7 @@ fn leave_looks_up_an_unknown_guild_name_first() {
 fn leave_without_an_answer_says_so_and_audits_it() {
     let (mut core, now) = ready_core();
     core.handle(admin_slash("leave", &[]), now);
-    let text = "Hypixel did not show the guild's name. Run /leave again.";
+    let text = "Hypixel didn't send the guild's name. Run /leave again.";
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(10)),
         [

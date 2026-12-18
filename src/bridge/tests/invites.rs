@@ -50,14 +50,14 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
             "research: offline",
             "Steve",
             INVITED_OFFLINE,
-            "Invited Steve, who is offline and has 5m to accept after they come online.",
+            "Invited Steve. They're offline, and have 5m to accept once they're on.",
             GREEN,
         ),
         (
             "research: in another guild",
             "Steve",
             "[VIP] Steve is already in another guild!",
-            "Steve is in another guild and must leave it before they can join.",
+            "Steve is in another guild. They must leave it first.",
             RED,
         ),
         (
@@ -78,7 +78,7 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
             "research: invites turned off",
             "Steve",
             "You cannot invite this player to your guild!",
-            "Steve does not take guild invites. Ask them to allow guild invites in their Hypixel social settings.",
+            "Steve blocks guild invites. Ask them to allow them in their Hypixel social settings.",
             RED,
         ),
         (
@@ -99,14 +99,14 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
             "research: no permission",
             "Steve",
             "You do not have permission to invite players!",
-            "The bridge account's guild rank cannot invite players. Give the rank that permission in the game.",
+            "The bridge account's guild rank can't invite. Give it that permission in the game.",
             RED,
         ),
         (
             "research: no permission for guild commands",
             "Steve",
             "Your guild rank does not have permission to use this!",
-            "The bridge account's guild rank cannot invite players. Give the rank that permission in the game.",
+            "The bridge account's guild rank can't invite. Give it that permission in the game.",
             RED,
         ),
         (

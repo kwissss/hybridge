@@ -1,7 +1,7 @@
 use super::auto_links::{HYPIXEL_PLAYER, core_with_auto_link, found, link, press};
 use super::*;
 
-const NOTICE: &str = "### Link\nYou were linked to **PolarBlunk** automatically, because that player's Hypixel profile names your Discord account. If that is not you, press Unlink.";
+const NOTICE: &str = "### Link\nYou're now linked to **PolarBlunk**, because their Hypixel profile names your Discord account. Not you? Press Unlink.";
 
 #[test]
 fn the_member_hears_about_the_auto_link_once_when_they_next_speak() {

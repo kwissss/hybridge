@@ -259,7 +259,7 @@ fn only_officers_remove_the_notice_of_another_player() {
         player_names: super::auto_links::directory_knows(&["Steve", "Alex"]),
         ..Kept::default()
     });
-    let text = "Only officers can end the inactivity notice of another player.";
+    let text = "Only officers can end another player's notice.";
     let alex = Event::SlashCommand(SlashCommand {
         user: NonZeroU64::new(10).unwrap(),
         ..match member_slash("back", &["Steve"]) {

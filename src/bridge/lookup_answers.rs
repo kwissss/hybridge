@@ -66,7 +66,7 @@ impl Core {
             }
         };
         if !self.settings.lookups() {
-            let text = "Lookups are not configured on this bridge.";
+            let text = "Lookups need a Hypixel API key. Ask an admin to set one.";
             return self.lookup_failure(lookup.definition(), requester, text.into(), now);
         }
         let mut actions = Vec::new();

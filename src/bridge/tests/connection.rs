@@ -445,8 +445,7 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
                 ],
                 ..answer(
                     "Log out",
-                    "Log out **Bridgy**? Nothing is relayed until someone logs in again with \
-                     the link that follows.",
+                    "Log out **Bridgy**? The relay stops until someone logs in with the new link.",
                     YELLOW
                 )
             }),

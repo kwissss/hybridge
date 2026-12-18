@@ -548,7 +548,7 @@ fn a_member_without_the_right_gets_the_refusal_of_the_command() {
 #[test]
 fn a_form_answer_that_the_command_refuses_gets_its_refusal() {
     let (mut core, now) = ready_core();
-    let text = "Write a duration of at most 30 days, the longest mute on Hypixel.";
+    let text = "Hypixel mutes for 30 days at most. Write a shorter duration.";
     assert_eq!(
         core.handle(
             card_submit("member:mute:Steve", &["45 days"], &[OFFICER_ROLE]),

@@ -145,7 +145,7 @@ fn game_level_without_a_name_looks_up_the_caller() {
 fn lookups_without_an_api_key_reply_not_configured() {
     let (mut core, now) = connected_core_with((settings().with_lookups(false), knows_steve()));
     core.handle(Event::Connected(Side::Discord), now);
-    let text = "Lookups are not configured on this bridge.";
+    let text = "Lookups need a Hypixel API key. Ask an admin to set one.";
     assert_eq!(
         core.handle(level_slash("PolarBlunk", "t1"), now),
         [reply("t1", failed(text), false)]
