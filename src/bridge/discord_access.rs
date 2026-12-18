@@ -27,7 +27,7 @@ impl Core {
     // The channel, unless the bot cannot view and post in it. Before the adapter tells, every
     // channel counts.
     pub(super) fn usable(&self, channel: Option<NonZeroU64>) -> Option<NonZeroU64> {
-        channel.filter(|&channel| can_post(self.panels.access.as_ref(), channel))
+        channel.filter(|&channel| allowed(self.panels.access.as_ref(), POST, channel))
     }
 
     // Where officers see what needs them, when the bot can post there.
@@ -42,7 +42,7 @@ impl Core {
     }
 
     pub(super) fn may_use_webhooks(&self, channel: NonZeroU64) -> bool {
-        webhooks(self.panels.access.as_ref(), channel)
+        allowed(self.panels.access.as_ref(), WEBHOOKS, channel)
     }
 
     // Each feature that lacks a permission on Discord, such as a channel setting whose channel
@@ -129,7 +129,7 @@ impl Core {
         let old = self.panels.access.replace(access);
         let gained = |channel: Option<NonZeroU64>| {
             channel.is_some_and(|channel| {
-                !can_post(old.as_ref(), channel) && self.usable(Some(channel)).is_some()
+                !allowed(old.as_ref(), POST, channel) && self.usable(Some(channel)).is_some()
             })
         };
         let granted = |permission: fn(&BotAccess) -> bool| {
@@ -143,7 +143,9 @@ impl Core {
         ]
         .into_iter()
         .flatten()
-        .filter(|&channel| !webhooks(old.as_ref(), channel) && self.may_use_webhooks(channel))
+        .filter(|&channel| {
+            !allowed(old.as_ref(), WEBHOOKS, channel) && self.may_use_webhooks(channel)
+        })
         .collect();
         let log = gained(self.settings.log_channel());
         let waitlist = self.settings.waitlist_channel();
@@ -175,10 +177,11 @@ impl Core {
     }
 }
 
-fn can_post(access: Option<&BotAccess>, channel: NonZeroU64) -> bool {
-    access.is_none_or(|access| access.channels.get(&channel) != Some(&false))
-}
+type ChannelGrants = fn(&BotAccess) -> &HashMap<NonZeroU64, bool>;
 
-fn webhooks(access: Option<&BotAccess>, channel: NonZeroU64) -> bool {
-    access.is_none_or(|access| access.webhooks.get(&channel) != Some(&false))
+const POST: ChannelGrants = |access| &access.channels;
+const WEBHOOKS: ChannelGrants = |access| &access.webhooks;
+
+fn allowed(access: Option<&BotAccess>, grants: ChannelGrants, channel: NonZeroU64) -> bool {
+    access.is_none_or(|access| grants(access).get(&channel) != Some(&false))
 }
