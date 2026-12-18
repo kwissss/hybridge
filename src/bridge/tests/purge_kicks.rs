@@ -164,6 +164,8 @@ fn a_purge_needs_the_connection_to_hypixel() {
 #[test]
 fn the_kicks_stop_when_their_panel_closes() {
     let list = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
         line("                             -- Member --"),
         listed("[MVP+] Alex ●  Bob ●  Carl ●  ", &[false, false, false]),
     ]);

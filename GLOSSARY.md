@@ -281,7 +281,7 @@ A guild invite that an officer sends with /invite, or with `!invite` in a bridge
 _Avoid_: Invitation (Hypixel's invitation of the bridge account to a guild), offer (a waitlist offer holds a slot and includes an invite)
 
 **Purge**:
-The kicks of all guild members who fail a stay condition. An admin starts it on the Purge page, which is under the Members topic, checks the list, and confirms. The kicks then run one at a time until the list ends or the admin presses Stop. Each kick has an audit entry, and no kick counts against a daily limit, because only admins purge.
+The kicks of all guild members who fail a stay condition. An admin starts it on the Purge page, which is under the Members topic, checks the list, and confirms. The kicks then run one at a time until the list ends or the admin presses Stop. Each kick has an audit entry, and no kick counts against a daily limit, because only admins purge. Hypixel lets the bridge account kick only members below its own rank, so the Guild Master and members at or above the bridge account's rank are never on the list. While the bridge account's rank is not known, only the Guild Master is left out.
 _Avoid_: Cleanup, mass kick, prune
 
 **Stay condition**:
