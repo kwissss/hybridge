@@ -2,12 +2,12 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::commands::{failure_embed, guild, result_embed};
+use super::commands::{failure_embed, guild};
 use super::directory::{Missing, Player, Unknown, Waiting};
-use super::embeds::{Embed, RED, unix};
+use super::embeds::{RED, unix};
 use super::officer_actions::{Invitee, OfficerAction, Reply, Work};
 use super::runner::{Outcome, Owner};
-use super::{Action, Core, Part};
+use super::{Action, Card, Core, Part};
 
 // Hypixel keeps an offline invite until the player comes online, which the bridge cannot see,
 // so it keeps the officer as long as a waitlist offer holds a slot.
@@ -227,13 +227,12 @@ pub(super) fn invite_rank_audit(
         reply =
             format!("{reply} {player} keeps the guild's default rank. Give {rank} with /setrank.");
     }
-    Action::audit(Embed {
-        fields: vec![
+    Action::audit(
+        Card::titled(guild::SETRANK.title, "", color).with_facts(vec![
             ("Player".into(), player),
             ("Invited by".into(), format!("<@{officer}>")),
             ("Rank".into(), rank.into()),
             ("Reply".into(), reply),
-        ],
-        ..result_embed(guild::SETRANK.title, "", color)
-    })
+        ]),
+    )
 }

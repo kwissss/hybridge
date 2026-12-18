@@ -3,9 +3,9 @@ use std::time::{Instant, SystemTime};
 
 use super::answer_style::duration;
 use super::commands::Level;
-use super::embeds::{Embed, GREEN, YELLOW, notification_embed, unix};
+use super::embeds::{GREEN, YELLOW, notification, unix};
 use super::panel_pages::Area;
-use super::{Action, Core, Link, Part, durations};
+use super::{Action, Card, Core, Link, Part, durations};
 
 const LINK_FIRST: &str = "Link your Minecraft account first, with /link on Discord.";
 
@@ -64,10 +64,7 @@ impl Core {
         }
         let player = self.link_name(&link);
         let text = format!("{player} is away");
-        let post = Embed {
-            fields,
-            ..notification_embed(&text, Some(player), YELLOW)
-        };
+        let post = notification(&text, Some(player), YELLOW).with_facts(fields);
         Ok(NoticeChange {
             line: format!("Inactivity notice set for {}.", duration(length)),
             text: format!(
@@ -107,7 +104,7 @@ impl Core {
                 let name = self.link_name(&target).to_string();
                 let text = format!("Removed the inactivity notice of {name}.");
                 let post = format!("{officer} removed the inactivity notice of {name}");
-                (target, text, notification_embed(&post, Some(&name), YELLOW))
+                (target, text, notification(&post, Some(&name), YELLOW))
             }
             None => {
                 let link = link.ok_or(LINK_FIRST)?;
@@ -119,7 +116,7 @@ impl Core {
                     );
                 }
                 let name = self.link_name(&link);
-                let post = notification_embed(&format!("{name} is back"), Some(name), GREEN);
+                let post = notification(&format!("{name} is back"), Some(name), GREEN);
                 (link, "Your inactivity notice ended.".into(), post)
             }
         };
@@ -132,7 +129,7 @@ impl Core {
         })
     }
 
-    fn inactivity_changed(&mut self, post: Embed) -> Vec<Action> {
+    fn inactivity_changed(&mut self, post: Card) -> Vec<Action> {
         let mut actions = vec![Action::Save(Part::InactivityNotices(
             self.inactivity_notices.clone(),
         ))];

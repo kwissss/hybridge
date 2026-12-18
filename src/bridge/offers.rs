@@ -189,7 +189,7 @@ impl Core {
         let (_, dm) = self
             .posts
             .post(Owner::Offer(member), Post::Dm { member, card });
-        vec![dm, Action::audit(result_embed("Waitlist", &audit, GREEN))]
+        vec![dm, Action::audit(Card::titled("Waitlist", &audit, GREEN))]
     }
 
     // The offer holds the slot either way, so the officers can reach the player another way.
@@ -351,7 +351,7 @@ impl Core {
             offer.member,
             self.shown_name(&offer.uuid)
         );
-        Action::audit(result_embed("Waitlist", &text, YELLOW))
+        Action::audit(Card::titled("Waitlist", &text, YELLOW))
     }
 
     pub(super) fn offer_lines(&self) -> Vec<String> {

@@ -99,8 +99,7 @@ pub use departures::{Departure, Kick};
 use directory::{Directory, Waiting};
 pub use directory::{PlayerName, player_of};
 use embeds::{
-    BATCH_WINDOW, Batch, GREEN, RED, YELLOW, alert, chat_embed, login_prompt, notice,
-    notification_embed,
+    BATCH_WINDOW, Batch, GREEN, RED, YELLOW, alert, chat_embed, login_prompt, notice, notification,
 };
 pub use embeds::{Embed, head, unix};
 pub use events::{

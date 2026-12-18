@@ -177,14 +177,12 @@ fn a_profile_that_names_a_member_links_them() {
                 remove: Vec::new(),
                 nickname: None,
             },
-            Action::Audit {
-                channel: Some(LOG_CHANNEL),
-                embed: answer(
-                    "Auto-link",
-                    "<@9> is linked to PolarBlunk, because PolarBlunk's Hypixel profile names their Discord account.",
-                    GREEN,
-                ),
-            },
+            audited(titled(
+                "Auto-link",
+                "<@9> is linked to PolarBlunk, because PolarBlunk's Hypixel profile names their Discord account.",
+                GREEN,
+                &[]
+            )),
             Action::Save(Part::LinkNotices(vec![link(9, "PolarBlunk")])),
             Action::Fetch(Fetch::Player(STEVE.into())),
         ]

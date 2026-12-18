@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 
 pub use super::directory::valid_player_name;
 use super::embeds::{Embed, RED};
-use super::{Action, Caller, Core, DiscordUser, Interaction, Requester};
+use super::{Action, Caller, Card, Core, DiscordUser, Interaction, Requester};
 use guild::Guild;
 
 // How a command runs.
@@ -216,19 +216,20 @@ pub fn result_embed(title: &str, text: &str, color: u32) -> Embed {
     }
 }
 
-pub fn audit_embed(
+pub fn audit_entry(
     title: &str,
     member: NonZeroU64,
     command: &str,
     reply: &str,
     color: u32,
-) -> Embed {
-    Embed {
-        fields: vec![
-            ("Member".into(), format!("<@{member}>")),
-            ("Command".into(), command.into()),
-            ("Reply".into(), reply.into()),
-        ],
-        ..result_embed(title, "", color)
-    }
+) -> Card {
+    Card::titled(title, "", color).with_facts(audit_facts(member, command, reply))
+}
+
+pub fn audit_facts(member: NonZeroU64, command: &str, reply: &str) -> Vec<(String, String)> {
+    vec![
+        ("Member".into(), format!("<@{member}>")),
+        ("Command".into(), command.into()),
+        ("Reply".into(), reply.into()),
+    ]
 }

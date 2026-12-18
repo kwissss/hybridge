@@ -2,13 +2,12 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::calendar::{days_in_month, midnight};
-use super::commands::result_embed;
 use super::embeds::{YELLOW, unix};
 use super::motd::{Purpose, numbered};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, Style, button};
-use super::{Action, Core, FormField, PanelResponse, Part};
+use super::{Action, Card, Core, FormField, PanelResponse, Part};
 
 // A MOTD that the bridge writes at the start and takes back at the end.
 #[derive(Debug, Clone, PartialEq)]
@@ -283,7 +282,7 @@ impl Core {
             .officer_channel()
             .or(self.settings.log_channel());
         if let Some(channel) = channel {
-            actions.extend(self.post_now(channel, result_embed("MOTD", text, YELLOW)));
+            actions.extend(self.post_now(channel, Card::titled("MOTD", text, YELLOW)));
         }
         actions.extend(self.redraw_panels(|area| area == Area::Motd));
         actions

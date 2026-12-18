@@ -344,7 +344,7 @@ impl Core {
                 embed: result_embed(title, &text, GREEN),
             },
             self.save_links(),
-            Action::audit(commands::audit_embed(
+            Action::audit(commands::audit_entry(
                 title,
                 admin,
                 &format!("/forcelink <@{member}> {player}"),

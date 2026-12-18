@@ -2,12 +2,12 @@ use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::commands::{self, Level, result_embed};
+use super::commands::{self, Level};
 use super::embeds::{GREEN, escaped};
 use super::lookups::{KeyState, LinkCheck, Purpose};
 use super::{
-    Action, Block, ButtonPress, Core, Link, MemberSearch, MessageRef, Panel, PanelButton, Part,
-    Response, Style,
+    Action, Block, ButtonPress, Card, Core, Link, MemberSearch, MessageRef, Panel, PanelButton,
+    Part, Response, Style,
 };
 
 // Members set their Discord name on the profile at any time, so a profile without a match
@@ -231,7 +231,7 @@ impl Core {
             self.links.set(link.clone());
             actions.push(self.save_links());
             actions.extend(self.sync_link(&link));
-            actions.push(Action::audit(result_embed(
+            actions.push(Action::audit(Card::titled(
                 "Auto-link",
                 &format!(
                     "<@{member}> is linked to {player}, because {player}'s Hypixel profile names their Discord account."

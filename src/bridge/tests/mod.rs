@@ -14,6 +14,7 @@ mod connection;
 mod daily_limits;
 mod delivery;
 mod durations;
+mod expected_cards;
 mod guild_notifications;
 mod guild_settings;
 mod hypixel_filters;
@@ -65,6 +66,10 @@ mod writes;
 
 use super::*;
 use crate::config::Source;
+use expected_cards::{
+    alert, audited, card_text, card_to, facts_of, facts_section, notice, notification, titled,
+    with_uuid,
+};
 
 const GUILD_CHANNEL: NonZeroU64 = NonZeroU64::new(42).unwrap();
 
@@ -132,33 +137,6 @@ const RED: u32 = 0xED4245;
 
 const YELLOW: u32 = 0xFEE75C;
 
-fn notice(text: &str, color: u32) -> Action {
-    Action::PostEmbeds {
-        channel: GUILD_CHANNEL,
-        embeds: vec![Embed {
-            author: Some(text.into()),
-            icon_url: None,
-            color,
-            description: String::new(),
-            fields: Vec::new(),
-        }],
-        relayed: Vec::new(),
-    }
-}
-
-fn alert(text: &str, color: u32) -> Action {
-    Action::Alert {
-        channel: Some(LOG_CHANNEL),
-        embed: Embed {
-            author: None,
-            icon_url: None,
-            color,
-            description: text.into(),
-            fields: Vec::new(),
-        },
-    }
-}
-
 fn line(text: &str) -> Event {
     Event::ChatLine(ChatText {
         text: text.into(),
@@ -220,16 +198,6 @@ fn without_saves(actions: Vec<Action>) -> Vec<Action> {
         .into_iter()
         .filter(|action| !matches!(action, Action::Save(_)))
         .collect()
-}
-
-fn notification(text: &str, player: &str, color: u32) -> Embed {
-    Embed {
-        author: Some(text.into()),
-        icon_url: Some(format!("https://mc-heads.net/avatar/{player}")),
-        color,
-        description: String::new(),
-        fields: Vec::new(),
-    }
 }
 
 fn join_card(section: &str, player: &str) -> Action {

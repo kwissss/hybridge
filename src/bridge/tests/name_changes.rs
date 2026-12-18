@@ -43,11 +43,13 @@ fn name_changed_settings(linked: bool) -> (Settings, Kept) {
 }
 
 fn name_change_notice() -> Action {
-    Action::PostEmbeds {
-        channel: OFFICER_CHANNEL,
-        embeds: vec![notification("OldSteve is now Steve", "Steve", YELLOW)],
-        relayed: Vec::new(),
-    }
+    card_to(
+        OFFICER_CHANNEL,
+        with_uuid(
+            notification("OldSteve is now Steve", "Steve", YELLOW),
+            STEVE,
+        ),
+    )
 }
 
 fn new_nickname() -> Action {
@@ -88,7 +90,7 @@ fn officer_posts(actions: &[Action]) -> Vec<&Action> {
     actions
         .iter()
         .filter(|action| {
-            matches!(action, Action::PostEmbeds { channel, .. } if *channel == OFFICER_CHANNEL)
+            matches!(action, Action::PostCard { channel, .. } if *channel == OFFICER_CHANNEL)
         })
         .collect()
 }
@@ -159,7 +161,7 @@ fn without_an_officer_channel_the_nickname_still_changes() {
     assert!(
         !actions
             .iter()
-            .any(|action| matches!(action, Action::PostEmbeds { .. })),
+            .any(|action| matches!(action, Action::PostCard { .. })),
         "{actions:?}"
     );
     assert!(actions.contains(&new_nickname()), "{actions:?}");

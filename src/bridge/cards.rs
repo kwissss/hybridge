@@ -33,4 +33,33 @@ impl Card {
             buttons,
         }
     }
+
+    // The bridge's notes, answers, and audit entries: the title in bold over the text.
+    pub fn titled(title: &str, text: &str, color: u32) -> Self {
+        let section = if text.is_empty() {
+            format!("**{title}**")
+        } else {
+            format!("**{title}**\n{text}")
+        };
+        Self::new(color, None, vec![section], Vec::new())
+    }
+
+    // Facts such as the member and the reply of an audit entry, one a line, in a section of
+    // their own.
+    pub fn with_facts(mut self, facts: Vec<(String, String)>) -> Self {
+        let lines: Vec<String> = facts
+            .into_iter()
+            .map(|(name, value)| {
+                if value.contains('\n') {
+                    format!("**{name}**\n{value}")
+                } else {
+                    format!("**{name}** · {value}")
+                }
+            })
+            .collect();
+        if !lines.is_empty() {
+            self.sections.push(lines.join("\n"));
+        }
+        self
+    }
 }

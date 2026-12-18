@@ -19,11 +19,11 @@ pub(super) fn private_text(actions: &[Action]) -> &str {
     }
 }
 
-pub(super) fn audit_texts(actions: &[Action]) -> Vec<&str> {
+pub(super) fn audit_texts(actions: &[Action]) -> Vec<String> {
     actions
         .iter()
         .filter_map(|action| match action {
-            Action::Audit { embed, .. } => Some(embed.description.as_str()),
+            Action::Audit { card, .. } => Some(card_text(card)),
             _ => None,
         })
         .collect()

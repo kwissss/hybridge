@@ -6,10 +6,10 @@ use super::commands::bans::BAN;
 use super::commands::guild;
 use super::commands::{self, failure_embed, result_embed};
 use super::directory::{Player, Unknown, Waiting};
-use super::embeds::{Embed, GREEN, YELLOW, unix};
+use super::embeds::{GREEN, YELLOW, unix};
 use super::officer_actions::{Officer, OfficerAction, Reply, Work};
 use super::panel_pages::Area;
-use super::{Action, Core, Interaction, Part, Response, durations, in_game};
+use super::{Action, Card, Core, Interaction, Part, Response, durations, in_game};
 
 // A player whom the guild keeps out. It follows the UUID, so a new name does not escape it.
 #[derive(Debug, Clone, PartialEq)]
@@ -72,10 +72,7 @@ fn ban_audit(ban: &Ban, player: &str, approval: Approval) -> Action {
     if let Approval::By(approver) = approval {
         fields.push(("Approved by".into(), format!("<@{approver}>")));
     }
-    Action::audit(Embed {
-        fields,
-        ..result_embed("Ban", "", GREEN)
-    })
+    Action::audit(Card::titled("Ban", "", GREEN).with_facts(fields))
 }
 
 impl Core {
@@ -284,13 +281,10 @@ impl Core {
         let player = self.shown_name(&ban.uuid).to_string();
         vec![
             Action::Save(Part::Bans(self.bans.list.clone())),
-            Action::audit(Embed {
-                fields: vec![
-                    ("Member".into(), format!("<@{officer}>")),
-                    ("Player".into(), player),
-                ],
-                ..result_embed("Unban", "", GREEN)
-            }),
+            Action::audit(Card::titled("Unban", "", GREEN).with_facts(vec![
+                ("Member".into(), format!("<@{officer}>")),
+                ("Player".into(), player),
+            ])),
         ]
     }
 
@@ -307,7 +301,7 @@ impl Core {
         let mut actions = vec![Action::Save(Part::Bans(self.bans.list.clone()))];
         actions.extend(ended.iter().map(|ban| {
             let text = format!("The ban of {} ended.", self.shown_name(&ban.uuid));
-            Action::audit(result_embed("Ban", &text, YELLOW))
+            Action::audit(Card::titled("Ban", &text, YELLOW))
         }));
         actions.extend(self.redraw_panels(|area| area == Area::Bans));
         actions

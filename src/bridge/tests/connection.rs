@@ -305,15 +305,12 @@ fn the_login_prompt_goes_only_to_the_log_channel() {
         ),
         [Action::Alert {
             channel: Some(LOG_CHANNEL),
-            embed: Embed {
-                author: Some("Microsoft login".into()),
-                icon_url: None,
-                color: YELLOW,
-                description:
-                    "Log in the bridge account here: https://www.microsoft.com/link?otc=ABCD1234"
-                        .into(),
-                fields: Vec::new(),
-            },
+            card: titled(
+                "Microsoft login",
+                "Log in the bridge account here: https://www.microsoft.com/link?otc=ABCD1234",
+                YELLOW,
+                &[]
+            ),
         }]
     );
 }

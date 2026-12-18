@@ -297,7 +297,7 @@ pub(in crate::bridge) fn level_refusal(
     let answer = reply.answer(commands::failure_embed("Not allowed", &text));
     let mut actions: Vec<Action> = answer.into_iter().collect();
     if matches!(definition.run, Run::Guild(_)) {
-        actions.push(Action::audit(commands::audit_embed(
+        actions.push(Action::audit(commands::audit_entry(
             definition.title,
             user,
             command,

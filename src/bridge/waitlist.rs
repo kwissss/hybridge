@@ -236,7 +236,7 @@ impl Core {
         self.waitlist.queue.remove(index);
         let mut actions = self.queue_changed(now);
         let text = format!("<@{officer}> removed <@{member}> from the waitlist.");
-        actions.push(Action::audit(result_embed("Waitlist", &text, YELLOW)));
+        actions.push(Action::audit(Card::titled("Waitlist", &text, YELLOW)));
         actions
     }
 

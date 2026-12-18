@@ -44,7 +44,7 @@ fn cards(actions: &[Action]) -> Vec<&Card> {
     actions
         .iter()
         .filter_map(|action| match action {
-            Action::PostCard { card, .. } => Some(card),
+            Action::PostCard { card, .. } if card.head.is_some() => Some(card),
             _ => None,
         })
         .collect()
@@ -169,7 +169,7 @@ fn a_member_who_joined_on_29_february_celebrates_on_28_february_in_other_years()
             .map(|years| anniversary_card(&format!("Steve joined the guild {years} ago today.")));
         let posted: Vec<Action> = actions
             .into_iter()
-            .filter(|action| matches!(action, Action::PostCard { .. }))
+            .filter(|action| matches!(action, Action::PostCard { card, .. } if card.head.is_some()))
             .collect();
         assert_eq!(posted, Vec::from_iter(expected), "{label}");
     }

@@ -6,7 +6,7 @@ use super::embeds::escaped;
 use super::{
     Action, Caller, Card, Chat, ChatLine, Core, GREEN, LoginNotices, ONLINE_LINE, RED, Rejection,
     Requester, YELLOW, alert, chat_embed, chat_line, commands::moderation,
-    commands::moderation::Credit, notification_embed,
+    commands::moderation::Credit, notification,
 };
 
 impl Core {
@@ -83,12 +83,11 @@ impl Core {
                 if let Some(player) = player.as_deref()
                     && matches!(kind, Notification::LoggedIn | Notification::LoggedOut)
                 {
-                    let embed =
-                        notification_embed(&text, Some(player), if good { GREEN } else { RED });
+                    let card = notification(&text, Some(player), if good { GREEN } else { RED });
                     actions.extend(match self.settings.login_notices() {
                         LoginNotices::Off => vec![],
-                        LoginNotices::On => self.post_now(channel, embed),
-                        LoginNotices::Latest => self.login_notice(channel, embed, player, now),
+                        LoginNotices::On => self.post_now(channel, card),
+                        LoginNotices::Latest => self.login_notice(channel, card, player, now),
                     });
                     return actions;
                 }
@@ -115,7 +114,7 @@ impl Core {
                 }
                 actions.extend(self.post_now(
                     channel,
-                    notification_embed(&text, player.as_deref(), if good { GREEN } else { RED }),
+                    notification(&text, player.as_deref(), if good { GREEN } else { RED }),
                 ));
                 actions
             }

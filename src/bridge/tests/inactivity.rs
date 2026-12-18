@@ -1,4 +1,4 @@
-use super::auto_links::link;
+use super::auto_links::{STEVE, link};
 use super::moderation::{officer_slash, refused, slash_interaction};
 use super::*;
 
@@ -43,32 +43,25 @@ fn answered(title: &str, text: &str) -> Action {
 }
 
 fn away_post(fields: &[(&str, &str)]) -> Action {
-    Action::PostEmbeds {
-        channel: OFFICER_CHANNEL,
-        embeds: vec![Embed {
-            fields: fields
-                .iter()
-                .map(|&(name, value)| (name.into(), value.into()))
-                .collect(),
-            ..notification("Steve is away", "Steve", YELLOW)
-        }],
-        relayed: Vec::new(),
-    }
+    let mut card = notification("Steve is away", "Steve", YELLOW);
+    card.head_uuid = Some(STEVE.into());
+    card.sections.push(facts_section(fields));
+    card_to(OFFICER_CHANNEL, card)
 }
 
 fn officer_post(text: &str, color: u32) -> Action {
-    Action::PostEmbeds {
-        channel: OFFICER_CHANNEL,
-        embeds: vec![notification(text, "Steve", color)],
-        relayed: Vec::new(),
-    }
+    let card = Card {
+        head_uuid: Some(STEVE.into()),
+        ..notification(text, "Steve", color)
+    };
+    card_to(OFFICER_CHANNEL, card)
 }
 
 fn officer_posts(actions: &[Action]) -> Vec<&Action> {
     actions
         .iter()
         .filter(|action| {
-            matches!(action, Action::PostEmbeds { channel, .. } if *channel == OFFICER_CHANNEL)
+            matches!(action, Action::PostCard { channel, .. } if *channel == OFFICER_CHANNEL)
         })
         .collect()
 }

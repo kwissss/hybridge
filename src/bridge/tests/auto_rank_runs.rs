@@ -48,7 +48,7 @@ fn promotion_audit(actions: &[Action]) -> Vec<Vec<(String, String)>> {
     actions
         .iter()
         .filter_map(|action| match action {
-            Action::Audit { embed, .. } => Some(embed.fields.clone()),
+            Action::Audit { card, .. } => Some(facts_of(card)),
             _ => None,
         })
         .collect()

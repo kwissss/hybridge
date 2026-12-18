@@ -236,11 +236,11 @@ fn a_limit_that_is_off_refuses_nothing() {
     );
 }
 
-fn audit_texts(actions: &[Action]) -> Vec<&str> {
+fn audit_texts(actions: &[Action]) -> Vec<String> {
     actions
         .iter()
         .filter_map(|action| match action {
-            Action::Audit { embed, .. } => Some(embed.description.as_str()),
+            Action::Audit { card, .. } => Some(card_text(card)),
             _ => None,
         })
         .collect()

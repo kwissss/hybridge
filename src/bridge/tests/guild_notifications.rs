@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn guild_notifications_becomes_compact_embeds() {
+fn guild_notifications_become_compact_cards() {
     let cases = [
         (
             "Guild > Steve joined.",
@@ -87,11 +87,7 @@ fn guild_notifications_becomes_compact_embeds() {
             .into_iter()
             .filter(|action| !matches!(action, Action::Fetch(_)))
             .collect();
-        assert_eq!(
-            actions,
-            [embeds_to(GUILD_CHANNEL, vec![expected])],
-            "{text}"
-        );
+        assert_eq!(actions, [card_to(GUILD_CHANNEL, expected)], "{text}");
     }
 }
 
@@ -102,9 +98,9 @@ fn guild_notifications_go_to_their_own_channel() {
     let mut core = core_from(settings().with_notification_channel(Some(notification_channel)));
     assert_eq!(
         without_last_seen(core.handle(line(promoted), Instant::now())),
-        [embeds_to(
+        [card_to(
             notification_channel,
-            vec![notification(promoted, "Steve", GREEN)]
+            notification(promoted, "Steve", GREEN)
         )]
     );
 }
@@ -123,19 +119,13 @@ fn guild_notifications_comes_after_waiting_lines() {
                 Chat::Guild,
                 1
             ),
-            embeds_to(
-                GUILD_CHANNEL,
-                vec![notification("Steve left.", "Steve", RED)]
-            ),
+            card_to(GUILD_CHANNEL, notification("Steve left.", "Steve", RED)),
         ]
     );
 }
 
-fn guild_news(text: &str) -> Embed {
-    Embed {
-        icon_url: None,
-        ..notification(text, "", GREEN)
-    }
+fn guild_news(text: &str) -> Card {
+    notification(text, "", GREEN)
 }
 
 #[test]

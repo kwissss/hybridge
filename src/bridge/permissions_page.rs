@@ -2,11 +2,11 @@ use std::num::NonZeroU64;
 
 use super::commands::{self, Definition, Level};
 use super::components::BUTTONS_IN_A_ROW;
-use super::embeds::{Embed, YELLOW};
+use super::embeds::YELLOW;
 use super::panel_pages::{Answer, Area, Blocks, Click, Control, Page};
 use super::panel_view::{Block, PanelButton, Select, Style, page_button};
 use super::permissions::RolePermissions;
-use super::{Action, Core};
+use super::{Action, Card, Core};
 
 // Admins reach the page from the Access page.
 pub(super) static PAGE: Page = Page {
@@ -47,13 +47,7 @@ fn role_line(row: &RolePermissions, ceiling: Option<&str>) -> String {
 }
 
 fn audit(text: String) -> Action {
-    Action::audit(Embed {
-        author: Some("Permissions".into()),
-        icon_url: None,
-        color: YELLOW,
-        description: text,
-        fields: Vec::new(),
-    })
+    Action::audit(Card::titled("Permissions", &text, YELLOW))
 }
 
 impl Core {

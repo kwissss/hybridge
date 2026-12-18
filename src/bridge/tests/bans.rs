@@ -23,18 +23,17 @@ pub(super) fn ban(reason: &str, until: Option<SystemTime>) -> Ban {
 }
 
 fn ban_audit(reason: &str, ends: &str) -> Action {
-    Action::Audit {
-        channel: Some(LOG_CHANNEL),
-        embed: Embed {
-            fields: vec![
-                ("Member".into(), "<@7>".into()),
-                ("Player".into(), "Steve".into()),
-                ("Reason".into(), reason.into()),
-                ("Ends".into(), ends.into()),
-            ],
-            ..answer("Ban", "", GREEN)
-        },
-    }
+    audited(titled(
+        "Ban",
+        "",
+        GREEN,
+        &[
+            ("Member", "<@7>"),
+            ("Player", "Steve"),
+            ("Reason", reason),
+            ("Ends", ends),
+        ],
+    ))
 }
 
 fn confirm_buttons(id: u64) -> Vec<Button> {
@@ -215,16 +214,12 @@ fn a_ban_from_the_page_of_a_player_outside_the_guild_asks_nothing() {
 }
 
 fn unban_audit() -> Action {
-    Action::Audit {
-        channel: Some(LOG_CHANNEL),
-        embed: Embed {
-            fields: vec![
-                ("Member".into(), "<@7>".into()),
-                ("Player".into(), "Steve".into()),
-            ],
-            ..answer("Unban", "", GREEN)
-        },
-    }
+    audited(titled(
+        "Unban",
+        "",
+        GREEN,
+        &[("Member", "<@7>"), ("Player", "Steve")],
+    ))
 }
 
 #[test]
@@ -365,17 +360,16 @@ fn a_banned_player_who_joins_anyway_is_kicked_with_an_alert() {
 
 // The audit entry of the kick of Steve, banned for griefing, after he joined.
 pub(super) fn banned_kick_audit(reply: &str, color: u32) -> Action {
-    Action::Audit {
-        channel: Some(LOG_CHANNEL),
-        embed: Embed {
-            fields: vec![
-                ("Player".into(), "Steve".into()),
-                ("Reason".into(), "Banned: griefing".into()),
-                ("Reply".into(), reply.into()),
-            ],
-            ..answer("Kick", "", color)
-        },
-    }
+    audited(titled(
+        "Kick",
+        "",
+        color,
+        &[
+            ("Player", "Steve"),
+            ("Reason", "Banned: griefing"),
+            ("Reply", reply),
+        ],
+    ))
 }
 
 #[test]
@@ -407,10 +401,7 @@ fn a_timed_ban_ends_with_one_audit_entry() {
     core.handle(steve(), now);
     let ended = vec![
         Action::Save(Part::Bans(vec![])),
-        Action::Audit {
-            channel: Some(LOG_CHANNEL),
-            embed: answer("Ban", "The ban of Steve ended.", YELLOW),
-        },
+        audited(titled("Ban", "The ban of Steve ended.", YELLOW, &[])),
     ];
     let mut actions = Vec::new();
     for second in [3599, 3600, 3601] {

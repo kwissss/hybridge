@@ -98,17 +98,12 @@ pub(super) fn result(token: &str, title: &str, reply: &str, color: u32) -> Actio
 }
 
 pub(super) fn audit(title: &str, command: &str, reply: &str, color: u32) -> Action {
-    Action::Audit {
-        channel: Some(LOG_CHANNEL),
-        embed: Embed {
-            fields: vec![
-                ("Member".into(), "<@7>".into()),
-                ("Command".into(), command.into()),
-                ("Reply".into(), reply.into()),
-            ],
-            ..answer(title, "", color)
-        },
-    }
+    audited(titled(
+        title,
+        "",
+        color,
+        &[("Member", "<@7>"), ("Command", command), ("Reply", reply)],
+    ))
 }
 
 #[test]
@@ -130,13 +125,9 @@ fn mute_runs_in_game_and_answers_with_hypixels_reply() {
             audit("Mute", "/mute Steve 1h", MUTED, GREEN),
             // The mute goes by UUID, so it waits for the player directory.
             Action::Fetch(Fetch::UuidOfName("steve".into())),
-            embeds_to(
+            card_to(
                 GUILD_CHANNEL,
-                vec![notification(
-                    "Alice (Discord) has muted [VIP] Steve for 1h",
-                    "Steve",
-                    RED
-                )]
+                notification("Alice (Discord) has muted [VIP] Steve for 1h", "Steve", RED)
             ),
         ]
     );
@@ -181,13 +172,16 @@ fn promotions_name_the_officer_at_the_end() {
     let actions = core.handle(line(PROMOTED), now);
     assert_eq!(
         actions.last(),
-        Some(&embeds_to(
+        Some(&card_to(
             GUILD_CHANNEL,
-            vec![notification(
-                "[VIP] Steve was promoted from Member to Officer by Alice (Discord)",
-                "Steve",
-                GREEN
-            )]
+            with_uuid(
+                notification(
+                    "[VIP] Steve was promoted from Member to Officer by Alice (Discord)",
+                    "Steve",
+                    GREEN
+                ),
+                auto_links::STEVE
+            )
         ))
     );
 }
@@ -413,13 +407,16 @@ fn setrank_runs_and_names_the_officer() {
         [
             result("t1", "Set Rank", PROMOTED, GREEN),
             audit("Set Rank", "/setrank Steve Officer", PROMOTED, GREEN),
-            embeds_to(
+            card_to(
                 GUILD_CHANNEL,
-                vec![notification(
-                    "[VIP] Steve was promoted from Member to Officer by Alice (Discord)",
-                    "Steve",
-                    GREEN
-                )]
+                with_uuid(
+                    notification(
+                        "[VIP] Steve was promoted from Member to Officer by Alice (Discord)",
+                        "Steve",
+                        GREEN
+                    ),
+                    auto_links::STEVE
+                )
             ),
         ]
     );
@@ -467,13 +464,7 @@ fn everyone_mutes_and_unmutes_the_whole_guild_chat() {
         );
         assert_eq!(
             actions.last(),
-            Some(&embeds_to(
-                GUILD_CHANNEL,
-                vec![Embed {
-                    icon_url: None,
-                    ..notification(notice, "", color)
-                }]
-            )),
+            Some(&card_to(GUILD_CHANNEL, notification(notice, "", color))),
             "{command}"
         );
     }

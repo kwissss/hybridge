@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::{
-    Action, Core, Embed, GREEN, OFFLINE, ONLINE, ONLINE_LINE, RED, Side, YELLOW, alert, notice,
+    Action, Card, Core, GREEN, OFFLINE, ONLINE, ONLINE_LINE, RED, Side, YELLOW, alert, notice,
 };
 
 const RECONNECTING: &str = "The bridge is reconnecting.";
@@ -14,7 +14,7 @@ const DISCORD_ALERT_DELAY: Duration = Duration::from_secs(30);
 // What admins and members learn about a change in the connections.
 #[derive(Default)]
 pub(super) struct Transition {
-    alert: Option<Embed>,
+    alert: Option<Card>,
     readiness: Option<bool>,
     notice: Option<(&'static str, u32)>,
 }

@@ -461,17 +461,16 @@ fn an_admin_force_links_and_replaces_both_old_links() {
                 embed: answer("Force link", text, GREEN),
             },
             Action::Save(Part::Links(vec![link(7, "Steve")])),
-            Action::Audit {
-                channel: Some(LOG_CHANNEL),
-                embed: Embed {
-                    fields: vec![
-                        ("Member".into(), "<@3>".into()),
-                        ("Command".into(), "/forcelink <@7> Steve".into()),
-                        ("Reply".into(), text.into()),
-                    ],
-                    ..answer("Force link", "", GREEN)
-                },
-            },
+            audited(titled(
+                "Force link",
+                "",
+                GREEN,
+                &[
+                    ("Member", "<@3>"),
+                    ("Command", "/forcelink <@7> Steve"),
+                    ("Reply", text)
+                ]
+            )),
         ]
     );
 }

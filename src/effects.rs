@@ -150,11 +150,11 @@ impl Effects {
                 )
                 .await;
             }
-            Action::Alert { channel, embed } => {
-                warn!(alert = embed.description, title = embed.author, "alert");
+            Action::Alert { channel, card } => {
+                warn!(alert = card.sections.join("\n"), "alert");
                 if let Some(channel) = channel {
                     self.post(|poster| async move {
-                        poster.post(channel, &[embed], &[], None).await;
+                        poster.post_card(channel, &card).await;
                     })
                     .await;
                 }
@@ -261,16 +261,11 @@ impl Effects {
                 };
                 let _ = self.role_jobs.send(job).await;
             }
-            Action::Audit { channel, embed } => {
-                info!(
-                    text = embed.description,
-                    fields = ?embed.fields,
-                    title = embed.author,
-                    "audit entry"
-                );
+            Action::Audit { channel, card } => {
+                info!(text = card.sections.join("\n"), "audit entry");
                 if let Some(channel) = channel {
                     self.post(|poster| async move {
-                        poster.post(channel, &[embed], &[], None).await;
+                        poster.post_card(channel, &card).await;
                     })
                     .await;
                 }

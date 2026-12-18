@@ -342,10 +342,12 @@ fn officers_see_the_queue_and_remove_a_player() {
         [
             saved(&[9], Some(sign_up_ref())),
             edited(ONE, "1 player is waiting."),
-            Action::Audit {
-                channel: Some(LOG_CHANNEL),
-                embed: answer("Waitlist", "<@7> removed <@8> from the waitlist.", YELLOW),
-            },
+            audited(titled(
+                "Waitlist",
+                "<@7> removed <@8> from the waitlist.",
+                YELLOW,
+                &[]
+            )),
         ]
     );
 }

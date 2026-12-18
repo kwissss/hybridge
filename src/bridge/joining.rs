@@ -4,13 +4,12 @@ use std::time::{Instant, SystemTime};
 use super::chat_line::Notification;
 use super::commands::guild::{ACCEPT, INVITE, KICK};
 use super::commands::level::skyblock_level;
-use super::commands::result_embed;
 use super::directory::{Player, Unknown, Waiting};
-use super::embeds::{Embed, RED, YELLOW, alert};
+use super::embeds::{RED, YELLOW, alert};
 use super::join_cards::JoinCheck;
 use super::lookups::{MemberProfile, Purpose};
 use super::runner::{Outcome, Owner};
-use super::{Action, Chat, Core, in_game};
+use super::{Action, Card, Chat, Core, in_game};
 
 // The placeholder in the welcome template for the name of the player who joined.
 pub const PLAYER: &str = "{player}";
@@ -58,14 +57,11 @@ pub(super) fn own_audit(
     outcome: Outcome,
 ) -> Action {
     let (reply, color) = outcome.reply();
-    Action::audit(Embed {
-        fields: vec![
-            ("Player".into(), player),
-            ("Reason".into(), reason),
-            ("Reply".into(), reply),
-        ],
-        ..result_embed(title, "", color)
-    })
+    Action::audit(Card::titled(title, "", color).with_facts(vec![
+        ("Player".into(), player),
+        ("Reason".into(), reason),
+        ("Reply".into(), reply),
+    ]))
 }
 
 impl Core {

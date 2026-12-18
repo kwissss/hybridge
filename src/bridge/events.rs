@@ -269,11 +269,11 @@ pub enum Action {
     // Posted in the log channel, and logged. Without a log channel, only logged.
     Alert {
         channel: Option<NonZeroU64>,
-        embed: Embed,
+        card: Card,
     },
     Audit {
         channel: Option<NonZeroU64>,
-        embed: Embed,
+        card: Card,
     },
     // A part of the kept state changed, so the store gets all of it.
     Save(Part),
@@ -387,18 +387,18 @@ pub enum AccountState {
 
 impl Action {
     // Core::handle addresses it to the log channel.
-    pub(super) fn alert(embed: Embed) -> Action {
+    pub(super) fn alert(card: Card) -> Action {
         Action::Alert {
             channel: None,
-            embed,
+            card,
         }
     }
 
     // Core::handle addresses it to the log channel.
-    pub(super) fn audit(embed: Embed) -> Action {
+    pub(super) fn audit(card: Card) -> Action {
         Action::Audit {
             channel: None,
-            embed,
+            card,
         }
     }
 }

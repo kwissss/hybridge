@@ -4,12 +4,14 @@ use std::time::{Duration, Instant};
 use super::commands::approvals::Approval;
 use super::commands::moderation::Credit;
 use super::commands::run::level_refusal;
-use super::commands::{self, Definition, Level, audit_embed, failure_embed, guild, result_embed};
+use super::commands::{
+    self, Definition, Level, audit_entry, audit_facts, failure_embed, guild, result_embed,
+};
 use super::embeds::{Embed, RED, YELLOW};
 use super::limits::DailyLimit;
 use super::rank_limits::RankAsked;
 use super::runner::{Outcome, Owner, Reader};
-use super::{Action, Core, Interaction, Kick, MessageRef, Response};
+use super::{Action, Card, Core, Interaction, Kick, MessageRef, Response};
 
 // An officer's guild command or ban, from any entry. It passes its gates in a fixed order: the
 // level, the daily limit, the rank limit, the name check, the approval request, the UUID lookup of a ban or an
@@ -192,19 +194,17 @@ impl OfficerAction {
 
     pub(super) fn audit(&self, reply: &str, color: u32) -> Action {
         let title = self.definition.title;
-        let mut embed = audit_embed(title, self.officer.id, &self.command, reply, color);
+        let mut facts = audit_facts(self.officer.id, &self.command, reply);
         if let Work::Invite {
             rank: Some(rank), ..
         } = &self.work
         {
-            embed.fields.push(("Rank".into(), rank.clone()));
+            facts.push(("Rank".into(), rank.clone()));
         }
         if let Approval::By(approver) = self.approval {
-            embed
-                .fields
-                .push(("Approved by".into(), format!("<@{approver}>")));
+            facts.push(("Approved by".into(), format!("<@{approver}>")));
         }
-        Action::audit(embed)
+        Action::audit(Card::titled(title, "", color).with_facts(facts))
     }
 
     // What the second officer sees once their approval starts the action.
@@ -340,6 +340,6 @@ fn over_limit(action: &OfficerAction, reply: Reply, text: &str) -> Vec<Action> {
         _ => reply.answer(failure_embed(title, text)),
     };
     // The action did not run, so the audit entry names no second officer.
-    let audit = audit_embed(title, action.officer.id, &action.command, text, RED);
+    let audit = audit_entry(title, action.officer.id, &action.command, text, RED);
     answer.into_iter().chain([Action::audit(audit)]).collect()
 }

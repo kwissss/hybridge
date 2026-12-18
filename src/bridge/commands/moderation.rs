@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use super::approvals::PendingApproval;
 use super::guild::{self, GuildInput, LEAVE};
-use crate::bridge::commands::{self, Definition, Level, audit_embed};
+use crate::bridge::commands::{self, Definition, Level, audit_entry};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::alert;
 use crate::bridge::embeds::{RED, YELLOW};
@@ -54,7 +54,7 @@ impl Core {
         let command = commands::written(definition, &arguments);
         let refuse = |reply: Reply, text: &str| {
             let answer = reply.answer(commands::failure_embed(definition.title, text));
-            let audit = audit_embed(definition.title, officer_id, &command, text, RED);
+            let audit = audit_entry(definition.title, officer_id, &command, text, RED);
             answer.into_iter().chain([Action::audit(audit)]).collect()
         };
         let guild = guild::of(definition);
@@ -155,7 +155,7 @@ impl Core {
                         ephemeral: true,
                     },
                 },
-                Action::audit(audit_embed(definition.title, user, &command, text, RED)),
+                Action::audit(audit_entry(definition.title, user, &command, text, RED)),
             ]
         };
         let level = self.level_for(&roles, definition);

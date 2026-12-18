@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use super::{Action, Chat, Core, Relayed};
+use super::{Action, Card, Chat, Core, Relayed};
 
 // Lines from about this long go into one Discord post, to stay under Discord's rate limit.
 pub const BATCH_WINDOW: Duration = Duration::from_secs(1);
@@ -43,48 +43,33 @@ impl Embed {
     }
 }
 
-pub fn notice(text: &str, color: u32) -> Embed {
-    Embed {
-        author: Some(text.into()),
-        icon_url: None,
-        color,
-        description: String::new(),
-        fields: Vec::new(),
-    }
+pub fn notice(text: &str, color: u32) -> Card {
+    Card::titled(text, "", color)
 }
 
-pub fn notification_embed(text: &str, player: Option<&str>, color: u32) -> Embed {
-    Embed {
-        author: Some(text.into()),
-        icon_url: player.map(head),
+pub fn notification(text: &str, player: Option<&str>, color: u32) -> Card {
+    Card::new(
         color,
-        description: String::new(),
-        fields: Vec::new(),
-    }
+        player,
+        vec![format!("**{}**", escaped(text))],
+        Vec::new(),
+    )
 }
 
 pub fn head(player: &str) -> String {
     format!("https://mc-heads.net/avatar/{player}")
 }
 
-pub fn login_prompt(link: &str) -> Embed {
-    Embed {
-        author: Some("Microsoft login".into()),
-        icon_url: None,
-        color: YELLOW,
-        description: format!("Log in the bridge account here: {link}"),
-        fields: Vec::new(),
-    }
+pub fn login_prompt(link: &str) -> Card {
+    Card::titled(
+        "Microsoft login",
+        &format!("Log in the bridge account here: {link}"),
+        YELLOW,
+    )
 }
 
-pub fn alert(text: String, color: u32) -> Embed {
-    Embed {
-        author: None,
-        icon_url: None,
-        color,
-        description: text,
-        fields: Vec::new(),
-    }
+pub fn alert(text: String, color: u32) -> Card {
+    Card::new(color, None, vec![text], Vec::new())
 }
 
 pub fn chat_embed(rank: Option<(&str, Option<u32>)>, name: &str, message: String) -> Embed {
@@ -206,13 +191,8 @@ impl Core {
         vec![std::mem::replace(&mut self.batches[index], fresh).post()]
     }
 
-    pub(super) fn post_now(&mut self, channel: NonZeroU64, embed: Embed) -> Vec<Action> {
-        let post = Action::PostEmbeds {
-            channel,
-            embeds: vec![embed],
-            relayed: Vec::new(),
-        };
-        self.post_after_batches(channel, post)
+    pub(super) fn post_now(&mut self, channel: NonZeroU64, card: Card) -> Vec<Action> {
+        self.post_after_batches(channel, Action::PostCard { channel, card })
     }
 
     // Lines that wait for their post go out first, so the new post keeps its place.

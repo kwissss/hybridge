@@ -81,18 +81,17 @@ fn told_to_wait(title: &str) -> Action {
 }
 
 fn audit_by_two(title: &str, command: &str, reply: &str, color: u32) -> Action {
-    Action::Audit {
-        channel: Some(LOG_CHANNEL),
-        embed: Embed {
-            fields: vec![
-                ("Member".into(), "<@7>".into()),
-                ("Command".into(), command.into()),
-                ("Reply".into(), reply.into()),
-                ("Approved by".into(), "<@9>".into()),
-            ],
-            ..answer(title, "", color)
-        },
-    }
+    audited(titled(
+        title,
+        "",
+        color,
+        &[
+            ("Member", "<@7>"),
+            ("Command", command),
+            ("Reply", reply),
+            ("Approved by", "<@9>"),
+        ],
+    ))
 }
 
 #[test]
@@ -193,17 +192,12 @@ pub(super) fn told(text: &str) -> Action {
 }
 
 pub(super) fn audit_of(title: &str, command: &str, reply: &str, color: u32) -> Action {
-    Action::Audit {
-        channel: Some(LOG_CHANNEL),
-        embed: Embed {
-            fields: vec![
-                ("Member".into(), "<@7>".into()),
-                ("Command".into(), command.into()),
-                ("Reply".into(), reply.into()),
-            ],
-            ..answer(title, "", color)
-        },
-    }
+    audited(titled(
+        title,
+        "",
+        color,
+        &[("Member", "<@7>"), ("Command", command), ("Reply", reply)],
+    ))
 }
 
 #[test]
@@ -482,19 +476,18 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
                 buttons: kick_buttons(700),
             },
             Action::Save(Part::Bans(vec![ban])),
-            Action::Audit {
-                channel: Some(LOG_CHANNEL),
-                embed: Embed {
-                    fields: vec![
-                        ("Member".into(), "<@7>".into()),
-                        ("Player".into(), "Steve".into()),
-                        ("Reason".into(), "griefing".into()),
-                        ("Ends".into(), "No end".into()),
-                        ("Approved by".into(), "<@9>".into()),
-                    ],
-                    ..answer("Ban", "", GREEN)
-                },
-            },
+            audited(titled(
+                "Ban",
+                "",
+                GREEN,
+                &[
+                    ("Member", "<@7>"),
+                    ("Player", "Steve"),
+                    ("Reason", "griefing"),
+                    ("Ends", "No end"),
+                    ("Approved by", "<@9>")
+                ]
+            )),
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Ban, 2)])),
         ]
     );
@@ -537,10 +530,10 @@ fn admins_turn_approval_on_for_each_action_on_the_access_page() {
     let shown = text(panel_of(&opened));
     assert!(shown.contains("### Approval requests"), "{shown}");
     let actions = core.handle(click("toggle:approval.kick", &[], "b1"), now);
-    let audits: Vec<&str> = actions
+    let audits: Vec<String> = actions
         .iter()
         .filter_map(|action| match action {
-            Action::Audit { embed, .. } => Some(embed.description.as_str()),
+            Action::Audit { card, .. } => Some(card_text(card)),
             _ => None,
         })
         .collect();

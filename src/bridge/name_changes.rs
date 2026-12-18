@@ -1,4 +1,4 @@
-use super::embeds::{YELLOW, notification_embed};
+use super::embeds::{YELLOW, notification};
 use super::{Action, Core};
 
 impl Core {
@@ -11,7 +11,7 @@ impl Core {
         let mut actions = self.sync_link(&link);
         if let Some(channel) = self.settings.officer_channel() {
             let text = format!("{old} is now {new}");
-            actions.extend(self.post_now(channel, notification_embed(&text, Some(new), YELLOW)));
+            actions.extend(self.post_now(channel, notification(&text, Some(new), YELLOW)));
         }
         actions
     }

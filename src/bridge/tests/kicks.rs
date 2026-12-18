@@ -77,13 +77,13 @@ fn a_kick_runs_only_after_the_officer_confirms() {
         [
             result("m1", "Kick", KICKED, GREEN),
             audit("Kick", "/kick Steve spam", KICKED, GREEN),
-            embeds_to(
+            card_to(
                 GUILD_CHANNEL,
-                vec![notification(
+                notification(
                     "[VIP] Steve was kicked from the guild by Alice (Discord)!",
                     "Steve",
                     RED
-                )]
+                )
             ),
         ]
     );

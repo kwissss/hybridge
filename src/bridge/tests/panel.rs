@@ -74,7 +74,7 @@ pub(super) fn audits(actions: &[Action]) -> Vec<String> {
     actions
         .iter()
         .filter_map(|action| match action {
-            Action::Audit { embed, .. } => Some(embed.description.clone()),
+            Action::Audit { card, .. } => Some(card_text(card)),
             _ => None,
         })
         .collect()

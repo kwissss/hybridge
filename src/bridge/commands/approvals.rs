@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use super::bans::BAN;
 use super::guild::{DEMOTE, KICK};
 use super::moderation::Waiting;
-use super::{Definition, Level, audit_embed, failure_embed, find, result_embed};
+use super::{Definition, Level, audit_entry, failure_embed, find, result_embed};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::{RED, YELLOW, unix};
 use crate::bridge::officer_actions::{OfficerAction, Reply, Work};
@@ -303,7 +303,7 @@ impl Core {
                     message: request.post,
                     embed: result_embed(title, RESTARTED, YELLOW),
                 },
-                Action::audit(audit_embed(
+                Action::audit(audit_entry(
                     title,
                     request.officer,
                     &request.command,
