@@ -206,7 +206,7 @@ fn without_a_key_the_list_holds_the_members_not_seen_for_longer_than_the_conditi
     let panel = panel_of(&actions);
     assert_eq!(
         text(panel),
-        "## 🧹 Purge\nKicks members who fail a stay condition, once you check the list. \
+        "## Purge\nKicks members who fail a stay condition, once you check the list. \
          Protected ranks and members with an inactivity notice are never on it.\n\
          **1 member fails the stay conditions.** Check the list first.\n\
          **Alex** · Member · seen <t:1690000000:R>"

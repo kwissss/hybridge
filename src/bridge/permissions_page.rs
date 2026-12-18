@@ -13,9 +13,9 @@ use super::{Action, Card, Core};
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
         text: |core, _| match core.permissions.all().len() {
-            0 => "### 🔐 Command permissions\nNo role has extra moderation commands".into(),
+            0 => "### Command permissions\nNo role has extra moderation commands".into(),
             count => format!(
-                "### 🔐 Command permissions\nExtra moderation commands for {}",
+                "### Command permissions\nExtra moderation commands for {}",
                 plural(count as u64, "role")
             ),
         },
@@ -65,7 +65,7 @@ impl Core {
     fn permissions_page(&self, panel: NonZeroU64) -> Vec<Block> {
         let mut blocks = vec![
             Block::Text(
-                "## 🔑 Permissions\nGive a role single moderation commands, or limit the highest rank it can give.".into(),
+                "## Permissions\nGive a role single moderation commands, or limit the highest rank it can give.".into(),
             ),
             Block::Divider { big: false },
         ];

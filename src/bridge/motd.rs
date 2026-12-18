@@ -191,7 +191,7 @@ impl Core {
 
     pub(super) fn motd_page(&self, panel: NonZeroU64) -> Vec<Block> {
         let mut blocks = vec![
-            Block::Text("## 📝 MOTD\nThe guild's message of the day.".into()),
+            Block::Text("## MOTD\nThe guild's message of the day.".into()),
             Block::Divider { big: false },
         ];
         match &self.motd.lines {

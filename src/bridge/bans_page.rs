@@ -65,7 +65,7 @@ impl Core {
     fn bans_page(&self, panel: NonZeroU64) -> Vec<Block> {
         let mut blocks = vec![
             Block::Text(
-                "## 🚫 Bans\nBanned players can't join the guild, even with a new name.".into(),
+                "## Bans\nBanned players can't join the guild, even with a new name.".into(),
             ),
             Block::Divider { big: false },
         ];

@@ -72,7 +72,7 @@ pub(super) static STAFF: Page = Page {
     ..Page::new(
         "staff",
         Level::Admin,
-        Blocks::Topic("## 👮 Staff\nWho can moderate, and how much."),
+        Blocks::Topic("## Staff\nWho can moderate, and how much."),
     )
 };
 

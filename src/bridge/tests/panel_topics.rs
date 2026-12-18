@@ -147,3 +147,52 @@ fn the_bridge_page_shows_the_account_the_connection_and_the_guild_on_their_own_l
         "{text}"
     );
 }
+
+// Emojis mark the overview, the topics and the sections on a topic page. Every page has a
+// divider under its title.
+#[test]
+fn only_topics_and_their_sections_have_emojis_and_every_title_has_a_divider_under_it() {
+    let (mut core, now) = ranked_core_with(settings());
+    open(&mut core, now);
+    let topics = ["members_topic", "chat_topic", "bridge_topic"];
+    let mut queue: Vec<String> = topics.iter().map(|topic| topic.to_string()).collect();
+    let mut seen = Vec::new();
+    while let Some(page) = queue.pop() {
+        if seen.contains(&page) || page == "overview" {
+            continue;
+        }
+        let shown = core.handle(click(&format!("area:{page}"), &[], "b1"), now);
+        let panel = panel_of(&shown);
+        let Some(Block::Text(title)) = panel.blocks.first() else {
+            panic!("{page} has no title: {:?}", panel.blocks);
+        };
+        assert!(
+            matches!(panel.blocks.get(1), Some(Block::Divider { .. })),
+            "{page}: {:?}",
+            panel.blocks.get(1)
+        );
+        let first = title.strip_prefix("## ").unwrap().chars().next().unwrap();
+        assert_eq!(
+            first.is_alphanumeric(),
+            !topics.contains(&page.as_str()),
+            "{title}"
+        );
+        for block in &panel.blocks {
+            if let Block::Section { text, .. } = block {
+                let first = text
+                    .strip_prefix("### ")
+                    .unwrap_or(text)
+                    .chars()
+                    .next()
+                    .unwrap();
+                assert_eq!(
+                    first.is_alphanumeric(),
+                    !topics.contains(&page.as_str()),
+                    "{page}: {text}"
+                );
+            }
+        }
+        queue.extend(linked_pages(panel));
+        seen.push(page);
+    }
+}

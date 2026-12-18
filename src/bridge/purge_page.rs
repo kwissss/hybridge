@@ -31,7 +31,7 @@ pub(super) static PAGE: Page = Page {
 impl Core {
     fn purge_page(&self, panel: NonZeroU64) -> Vec<Block> {
         let mut blocks = vec![Block::Text(
-            "## 🧹 Purge\nKicks members who fail a stay condition, once you check the list. Protected ranks and members with an inactivity notice are never on it.".into(),
+            "## Purge\nKicks members who fail a stay condition, once you check the list. Protected ranks and members with an inactivity notice are never on it.".into(),
         )];
         if let Some(run) = &self.purge.run {
             blocks.extend(self.run_blocks(panel, run));

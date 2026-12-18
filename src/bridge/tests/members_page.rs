@@ -124,7 +124,7 @@ fn an_officer_opens_the_page_and_it_lists_the_members_by_rank() {
     let shown = edited(&feed(&mut core, four_members(), later));
     assert_eq!(
         shown,
-        "## 👥 Members\n4 members · 2 online now\n\
+        "## Member list\n4 members · 2 online now\n\
          **Guild Master**\n\
          🟢 **KRISTIAAAAAAAAAN** · online now\n\
          **Officer**\n\
@@ -297,7 +297,7 @@ fn with_a_key_the_page_shows_guild_experience_and_the_join_date() {
     let answer = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), later);
     assert_eq!(
         edited(&answer),
-        "## 👥 Members\n3 members · 1 online now\n\
+        "## Member list\n3 members · 1 online now\n\
          **Guild Master**\n\
          🟢 **KRISTIAAAAAAAAAN** · online now · 0 guild experience in 7 days · joined <t:1690000000:D>\n\
          **Member**\n\
@@ -356,7 +356,7 @@ fn a_failed_guild_answer_shows_the_game_data_with_a_note() {
     );
     assert_eq!(
         edited(&answer),
-        "## 👥 Members\n3 members · 1 online now\n\
+        "## Member list\n3 members · 1 online now\n\
          **Guild Master**\n\
          🟢 **KRISTIAAAAAAAAAN** · online now\n\
          **Member**\n\
