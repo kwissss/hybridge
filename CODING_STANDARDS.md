@@ -20,6 +20,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | Shell scripts pass shellcheck | `mise run shellcheck`, the `hk` pre-commit hook, CI |
 | The image starts as another user with a read-only root filesystem | `mise run image-test`, CI |
 | A code file stays under the limit in `.file-size.json` | `mise run file-size`, the `hk` pre-commit hook, CI |
+| A backticked code name or `/g` command in `GLOSSARY.md` and `docs/standards/` exists in `src/` | `mise run docs-names`, the `hk` pre-commit hook, CI |
 | The core does no I/O and reads no clock | judgment |
 | An adapter result keeps a failed call apart from an empty answer | judgment |
 | Code uses the terms of `GLOSSARY.md` | judgment |
