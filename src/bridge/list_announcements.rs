@@ -20,7 +20,7 @@ impl Core {
                 actions.extend(self.show_ranks());
                 actions.extend(self.seen_in_list(online, now));
                 actions.extend(self.last_seen_listed());
-                actions.extend(self.members_listed());
+                actions.extend(self.guild_data_listed());
                 let mut players: Vec<(String, PlayerUuid)> = self
                     .listed_members()
                     .into_iter()
@@ -36,7 +36,7 @@ impl Core {
                 actions
             }
             ListAnnouncement::Failed => {
-                let mut actions = self.members_listed();
+                let mut actions = self.guild_data_listed();
                 actions.extend(self.ranks_not_listed());
                 actions
             }

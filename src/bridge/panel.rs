@@ -4,6 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::cards::YELLOW;
 use super::commands::{Level, failure_card};
+use super::guild_data::GuildDataAnnouncement;
 use super::lookups::KeyState;
 use super::panel_pages::{AREAS, Answer, Area, Click, Control};
 use super::rank_picker::same_rank;
@@ -321,6 +322,15 @@ impl Core {
     // An open Role sync page shows the ranks once the member list arrives.
     pub(super) fn show_ranks(&self) -> Vec<Action> {
         self.redraw_panels(|area| area == Area::Roles)
+    }
+
+    // The pages that show the guild data draw each read.
+    pub(super) fn guild_data_announced(&self, announcement: GuildDataAnnouncement) -> Vec<Action> {
+        match announcement {
+            GuildDataAnnouncement::Read => self.redraw_panels(|area| {
+                matches!(area, Area::Members | Area::Purge | Area::AutoRanks)
+            }),
+        }
     }
 
     pub(super) fn panel_shows(&self, area: Area) -> bool {

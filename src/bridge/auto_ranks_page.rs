@@ -13,7 +13,7 @@ use super::{Action, Core, FormField, PanelResponse};
 
 // Admins reach the page from the Members page.
 pub(super) static PAGE: Page = Page {
-    opened: |core, panel, now| core.auto_ranks_opened(panel, now),
+    opened: |core, _, now| core.auto_ranks_opened(now),
     control: |core, click| {
         core.auto_ranks_control(click.panel, click.action, click.input, click.now)
     },
@@ -72,12 +72,12 @@ fn rules_text(rules: &[RankRule]) -> String {
 }
 
 impl Core {
-    fn auto_ranks_opened(&mut self, panel: NonZeroU64, now: Instant) -> Vec<Action> {
+    fn auto_ranks_opened(&mut self, now: Instant) -> Vec<Action> {
         let ranks = &mut self.auto_ranks;
         ranks.draft = ranks.rules.clone();
         ranks.preview = None;
         ranks.retry_levels();
-        self.members_opened(panel, now)
+        self.read_guild_data(now)
     }
 
     fn auto_ranks_page(&self, panel: NonZeroU64) -> Vec<Block> {
