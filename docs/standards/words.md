@@ -34,8 +34,8 @@ These rules cover every text that someone reads on Discord or in the game: panel
 A problem is a plain sentence with no emoji. Where a fix exists, the sentence says what to do. The overview shows "Relaying guild chat", or "Not relaying: " and the reason, under its title, then lists each problem under a "**Needs attention**" line. A page with a disabled feature shows its sentence over the bottom row, and a page with a feature that Hypixel refused has a "Check again" button under the lines. The "Bridge status" card in the log channel lists the same sentences. The panel's accent is yellow while its page shows a problem, or while the overview does not relay. These are the texts:
 
 ```text
-Guild chat is off until the bot can view and post in #channel.
-Officer chat is off until the bot can view and post in #channel.
+The guild channel is off until the bot can view and post in #channel.
+The officer channel is off until the bot can view and post in #channel.
 Guild notifications are off until the bot can view and post in #channel.
 The log channel is off until the bot can view and post in #channel.
 Waitlist is off until the bot can view and post in #channel.
@@ -47,6 +47,6 @@ Give the bridge account Invite members in `/g permissions` to turn on the waitli
 Give the bridge account Change ranks in `/g permissions` to turn on automatic ranks.
 Give the bridge account Kick Members in `/g permissions` to kick banned players.
 Move the bot's role above @role.
-Not relaying: the bot can't view and post in the guild chat channel
+Not relaying: the bot can't view and post in the guild channel
 Steve joined the guild but is banned. Hybridge can't kick them until the bridge account has Kick Members in /g permissions.
 ```

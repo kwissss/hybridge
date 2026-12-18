@@ -21,10 +21,12 @@ pub(super) enum ListWanted {
 
 // What the member list tells the features that read it.
 pub(super) enum ListAnnouncement {
-    // A full list came, with the names that had an online dot and the guild's name.
+    // A full list came, with the names that had an online dot, the guild's name, and whether
+    // the bridge account's rank differs from the last list.
     Listed {
         online: Vec<String>,
         guild: Option<String>,
+        account_rank_changed: bool,
     },
     // Hypixel did not show the list, so the old one stays.
     Failed,
@@ -161,6 +163,12 @@ impl Core {
                 _ => {}
             }
         }
+        let account = self.bridge_account.uuid();
+        let rank_of = |members: &HashMap<PlayerUuid, Option<String>>| {
+            account.and_then(|uuid| members.get(&uuid).cloned().flatten())
+        };
+        let account_rank_changed =
+            self.member_list.known && rank_of(&self.member_list.members) != rank_of(&members);
         let list = &mut self.member_list;
         list.members = members;
         list.ranks = GuildRanks::new(ranks);
@@ -175,7 +183,12 @@ impl Core {
             self.member_list.finding.push(&name, ());
             actions.extend(self.find_uuid(&name, now));
         }
-        actions.extend(self.list_announced(ListAnnouncement::Listed { online, guild }, now));
+        let listed = ListAnnouncement::Listed {
+            online,
+            guild,
+            account_rank_changed,
+        };
+        actions.extend(self.list_announced(listed, now));
         actions
     }
 

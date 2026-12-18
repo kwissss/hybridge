@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use super::replies::mentions_player;
+use super::replies::{lacks_permission, mentions_player};
 use super::{
     Argument, Definition, GUILD_MEMBER, Kind, Level, PLAYER, PLAYER_OR_EVERYONE, Run,
     valid_player_name,
@@ -567,10 +567,7 @@ fn invite_explained(player: &str, reply: String) -> String {
         Missing::NoPlayer.text(player)
     } else if has("Your guild is full!") {
         "The guild is full. Make room before the next invite.".into()
-    } else if has("You do not have permission to invite players!")
-        || has("You do not have permission to use this command!")
-        || has("Your guild rank does not have permission to use this!")
-    {
+    } else if lacks_permission(&reply) {
         "The bridge account's guild rank can't invite. Give it that permission in the game.".into()
     } else {
         reply

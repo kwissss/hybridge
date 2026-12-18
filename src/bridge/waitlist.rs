@@ -104,7 +104,7 @@ fn closed(message: MessageRef) -> Action {
 
 impl Core {
     pub(super) fn waitlist_open(&self) -> bool {
-        self.usable(self.settings.waitlist_channel()).is_some()
+        self.postable(self.settings.waitlist_channel()).is_some()
     }
 
     pub(super) fn waitlist_sign_up(&self) -> Option<NonZeroU64> {
@@ -138,7 +138,7 @@ impl Core {
         if !actions.is_empty() {
             actions.push(self.save_waitlist(now));
         }
-        if let Some(channel) = self.usable(self.settings.waitlist_channel()) {
+        if let Some(channel) = self.postable(self.settings.waitlist_channel()) {
             let card = sign_up_card(self.waitlist.queue.len());
             let (_, post) = self
                 .posts

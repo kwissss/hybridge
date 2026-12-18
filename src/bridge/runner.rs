@@ -274,7 +274,7 @@ impl Core {
             _ => None,
         };
         let forbidden = matches!(outcome, Outcome::Forbidden(_));
-        let mut actions = self.settled(owner, outcome, now);
+        let mut actions = self.answer_owner(owner, outcome, now);
         // A feature that runs on its own stops after the refusal. A one-off command only answers.
         if let (Some(needs), true) = (needs, forbidden) {
             actions.extend(self.forbidden_in_game(needs, now));
@@ -282,7 +282,7 @@ impl Core {
         actions
     }
 
-    fn settled(&mut self, owner: Owner, outcome: Outcome, now: Instant) -> Vec<Action> {
+    fn answer_owner(&mut self, owner: Owner, outcome: Outcome, now: Instant) -> Vec<Action> {
         match owner {
             Owner::Officer(request) => {
                 let saved = self.keep_invite(&request, &outcome, now);

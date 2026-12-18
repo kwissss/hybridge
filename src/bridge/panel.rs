@@ -64,7 +64,7 @@ pub struct Panels {
     open: HashMap<NonZeroU64, OpenPanel>,
     pub(super) access: Option<BotAccess>,
     // The latest access came from another server, as a panel input there sends it.
-    pub(super) elsewhere: bool,
+    pub(super) from_other_server: bool,
     // Newest first.
     pub(super) history: Vec<Change>,
 }
@@ -366,7 +366,7 @@ impl Core {
     // open the panel. A deleted guild channel is in no server, so the bridge's own server can
     // still pick a new one. Before the setup, any server can.
     fn other_server(&self) -> bool {
-        self.panels.elsewhere
+        self.panels.from_other_server
     }
 }
 

@@ -85,6 +85,8 @@ pub(super) struct Preview {
     pub(super) page: usize,
     // When the admin pressed Save, which counts the days in the guild.
     pub(super) at: Instant,
+    // The rank that became the start on Save, if Save removed its conditions.
+    pub(super) new_start: Option<String>,
 }
 
 #[derive(Default)]
@@ -121,7 +123,7 @@ impl AutoRanks {
     }
 }
 
-fn has_conditions(rule: &RankRule) -> bool {
+pub(super) fn has_conditions(rule: &RankRule) -> bool {
     rule.experience.is_some() || rule.days.is_some() || rule.level.is_some()
 }
 
@@ -319,7 +321,6 @@ impl Core {
         actions
     }
 
-    // After a refusal, the run comes again at once.
     pub(super) fn run_ranks_again(&mut self) {
         if !self.auto_ranks.running {
             self.auto_ranks.last_run = None;

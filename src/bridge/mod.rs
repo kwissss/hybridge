@@ -428,7 +428,7 @@ impl Core {
         for action in actions {
             match action {
                 Action::Alert { channel, .. } | Action::Audit { channel, .. } => {
-                    *channel = self.usable(self.settings.log_channel());
+                    *channel = self.postable(self.settings.log_channel());
                 }
                 Action::SyncRoles { channel, .. }
                 | Action::ReadMemberRoles { channel, .. }
@@ -524,7 +524,7 @@ impl Core {
     }
 
     fn bridge_channel(&self, chat: Chat) -> Option<NonZeroU64> {
-        self.usable(match chat {
+        self.postable(match chat {
             Chat::Guild => self.settings.guild_channel(),
             Chat::Officer => self.settings.officer_channel(),
         })

@@ -246,6 +246,35 @@ fn a_rank_above_the_start_without_a_condition_shows_and_keeps_save_refused() {
 }
 
 #[test]
+fn a_rank_without_a_condition_saved_before_the_member_list_keeps_confirm_refused() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", Some(1), None, None),
+        rule("Officer", Some(1), None, None),
+    ];
+    let (mut core, now) = ready_core_with((settings(), members(rules)));
+    let opened = core.handle(
+        input("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
+    core.handle(
+        click("auto_ranks:conditions:Elite", &["off", "off", "off"], "b1"),
+        now,
+    );
+    assert!(preview(&mut core, now).contains("### Preview"));
+    sends_over_time(&mut core, opened, now);
+    let later = now + Duration::from_secs(6);
+    feed(&mut core, ranked_list(), later);
+    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), later);
+    let refused = core.handle(click("auto_ranks:confirm", &[], "b2"), later);
+    assert_eq!(
+        private_text(&refused),
+        "Elite needs a condition. Pick Elite in the menu to set one."
+    );
+}
+
+#[test]
 fn a_rank_that_becomes_the_start_drops_its_conditions_on_save() {
     let rules = vec![
         rule("Member", None, None, None),
@@ -254,7 +283,18 @@ fn a_rank_that_becomes_the_start_drops_its_conditions_on_save() {
     ];
     let (mut core, now, _) = opened((settings(), members(rules)));
     core.handle(click("auto_ranks:choose:Member", &[], "b1"), now);
-    core.handle(click("auto_ranks:save", &[], "b2"), now);
+    let saved = preview(&mut core, now);
+    assert!(
+        saved.starts_with(
+            "## Automatic ranks\nOnce a day, members move up the ladder to the highest rank \
+             whose conditions they meet.\n"
+        ),
+        "{saved}"
+    );
+    assert!(
+        saved.contains("### Preview\n-# Elite is now the start, so its conditions were removed.\n"),
+        "{saved}"
+    );
     let confirmed = core.handle(click("auto_ranks:confirm", &[], "b3"), now);
     let rules = vec![
         rule("Elite", None, None, None),

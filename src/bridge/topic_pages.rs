@@ -113,7 +113,7 @@ impl Core {
                 };
                 let guild = self
                     .bridge_account
-                    .guild()
+                    .current_guild()
                     .map(|guild| format!("\nGuild **{}**", escaped(guild)))
                     .unwrap_or_default();
                 format!("Bridge account {}\n{connected}{guild}", self.account_name())

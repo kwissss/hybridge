@@ -131,17 +131,17 @@ const APPROVALS: &str = "### Approval requests\nNeeds a second officer's OK.";
 
 settings! {
     GuildChannel guild_channel with_guild_channel: Channel(Option<NonZeroU64>) = None,
-        "discord.guild_channel", "guild chat channel", Channels, None,
-        field("Guild chat", "", "Guild chat channel");
+        "discord.guild_channel", "guild channel", Channels, None,
+        field("Guild channel", "", "Guild channel");
     OfficerChannel officer_channel with_officer_channel: Channel(Option<NonZeroU64>) = None,
-        "discord.officer_channel", "officer chat channel", Channels, None,
-        field("Officer chat", "", "Officer chat channel");
+        "discord.officer_channel", "officer channel", Channels, None,
+        field("Officer channel", "", "Officer channel");
     LogChannel log_channel with_log_channel: Channel(Option<NonZeroU64>) = None,
         "discord.log_channel", "log channel", BridgeTopic, None,
         field("Log", "alerts and audit entries.", "Log channel");
     NotificationChannel notification_channel with_notification_channel: ChannelOrGuild(Option<NonZeroU64>) = None,
         "guild_notifications.channel", "guild notifications channel", Channels, None,
-        field("Guild notifications", "", "Same as guild chat");
+        field("Guild notifications", "", "Same as guild channel");
     OfficerRoles officer_roles with_officer_roles: Roles(Vec<NonZeroU64>) -> &[NonZeroU64] = Vec::new(),
         "discord.officer_roles", "officer roles", Access, None,
         field("Officer roles", "can moderate and see officer chat.", "Officer roles");

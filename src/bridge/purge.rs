@@ -86,7 +86,7 @@ impl Core {
         let mut unseen = 0;
         // Hypixel lets the bridge account kick only members below its own rank, or below Guild
         // Master while its rank is not known.
-        let kickable = self.account_place().map_or(1, |own| own + 1);
+        let kickable = self.below_account();
         for member in self.listed_members() {
             // A member who joined after the member list has no known rank, so no protected
             // rank can be ruled out.

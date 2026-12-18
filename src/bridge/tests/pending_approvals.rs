@@ -2,7 +2,7 @@ use super::approvals::{
     SECOND_OFFICER, audit_of, kick_with_name_check, press_by, told, with_approval,
 };
 use super::head_emojis::{head, listed};
-use super::moderation::{OFFICER, officer_slash};
+use super::moderation::{OFFICER, officer_slash, refused};
 use super::*;
 
 fn post() -> MessageRef {
@@ -132,5 +132,27 @@ fn the_restart_dm_shows_the_head_of_a_kept_uuid_and_none_without_one() {
                  Run the command again if it is still needed."
             ),
         ]
+    );
+}
+
+#[test]
+fn a_request_that_the_bot_cannot_post_says_where_the_bot_needs_access() {
+    let (mut core, now) = ready_core_with((with_approval().with_log_channel(None), ranked_kept()));
+    core.handle(
+        Event::BotAccess(BotAccess {
+            channels: [(OFFICER_CHANNEL, false)].into(),
+            ..BotAccess::default()
+        }),
+        now,
+    );
+    read_ranks(&mut core, now);
+    let asked = core.handle(officer_slash("demote", &["Steve"], "t1"), now);
+    assert_eq!(
+        asked.first(),
+        Some(&refused(
+            "Demote",
+            "Another officer must approve this, but the bot can't post in <#43>. Ask an admin \
+             to let the bot view and post there."
+        ))
     );
 }

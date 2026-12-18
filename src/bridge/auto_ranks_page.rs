@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::auto_ranks::{Judgement, Preview, RankRule};
+use super::auto_ranks::{Judgement, Preview, RankRule, has_conditions};
 use super::cards::escaped;
 use super::commands::Level;
 use super::components::{Paging, turned};
@@ -94,7 +94,7 @@ impl Core {
     fn auto_ranks_page(&self, panel: NonZeroU64) -> Vec<Block> {
         let mut blocks = vec![
             Block::Text(
-                "## Automatic ranks\nOnce a day, members move up the ladder to the highest rank whose conditions they meet. Nobody moves down.".into(),
+                "## Automatic ranks\nOnce a day, members move up the ladder to the highest rank whose conditions they meet.".into(),
             ),
             Block::Divider { big: false },
         ];
@@ -103,7 +103,7 @@ impl Core {
         match &self.auto_ranks.preview {
             Some(preview) => {
                 let judgement = self.judge(&self.auto_ranks.draft, preview.at);
-                blocks.extend(preview_blocks(panel, &judgement, preview.page));
+                blocks.extend(preview_blocks(panel, &judgement, preview));
             }
             None => blocks.extend(self.draft_blocks(panel)),
         }
@@ -213,24 +213,30 @@ impl Core {
                 })
             }
             "save" => {
-                if let Some(rank) = self.needs_condition(&self.auto_ranks.draft) {
-                    return Answer::Refusal(format!(
-                        "{rank} needs a condition. Pick {rank} in the menu to set one."
-                    ));
+                if let Some(refusal) = self.ladder_refusal() {
+                    return refusal;
                 }
                 let start = self
                     .ladder(&self.auto_ranks.draft)
                     .first()
                     .map(|rule| rule.rank.clone());
+                let mut new_start = None;
                 if let Some(rule) = self
                     .auto_ranks
                     .draft
                     .iter_mut()
                     .find(|rule| Some(&rule.rank) == start.as_ref())
                 {
+                    if has_conditions(rule) {
+                        new_start = Some(rule.rank.clone());
+                    }
                     (rule.experience, rule.days, rule.level) = (None, None, None);
                 }
-                self.auto_ranks.preview = Some(Preview { page: 0, at: now });
+                self.auto_ranks.preview = Some(Preview {
+                    page: 0,
+                    at: now,
+                    new_start,
+                });
                 self.auto_ranks.retry_levels();
                 Answer::Redraw(vec![])
             }
@@ -239,6 +245,8 @@ impl Core {
                 Answer::Redraw(vec![])
             }
             "confirm" if self.auto_ranks.preview.is_none() => Answer::Redraw(vec![]),
+            // Before the member list, Save could not place the ranks on the ladder.
+            "confirm" if let Some(refusal) = self.ladder_refusal() => refusal,
             "confirm" if !self.judge(&self.auto_ranks.draft, now).complete() => Answer::Refusal(
                 "The preview isn't done yet. Confirm once it shows every member.".into(),
             ),
@@ -253,6 +261,13 @@ impl Core {
             }
             _ => Answer::Redraw(vec![]),
         }
+    }
+
+    fn ladder_refusal(&self) -> Option<Answer> {
+        let rank = self.needs_condition(&self.auto_ranks.draft)?;
+        Some(Answer::Refusal(format!(
+            "{rank} needs a condition. Pick {rank} in the menu to set one."
+        )))
     }
 
     fn set_conditions(&mut self, rank: &str, values: &[String]) -> Answer {
@@ -275,16 +290,21 @@ impl Core {
     }
 }
 
-fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, page: usize) -> Vec<Block> {
+fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, preview: &Preview) -> Vec<Block> {
     let promotions = &judgement.promotions;
     let count = promotions.len();
     let mut lines = vec!["### Preview".to_string()];
+    if let Some(rank) = &preview.new_start {
+        lines.push(format!(
+            "-# {rank} is now the start, so its conditions were removed."
+        ));
+    }
     lines.push(match count {
         0 => "**Nobody would move up now.**".into(),
         1 => "**1 member would move up now.** Check the list, then confirm.".into(),
         _ => format!("**{count} members would move up now.** Check the list, then confirm."),
     });
-    let paging = Paging::new(count, page);
+    let paging = Paging::new(count, preview.page);
     lines.extend(paging.shown(promotions).iter().map(|promotion| {
         format!(
             "**{}** · {} → {}",

@@ -21,18 +21,22 @@ impl Settings {
 }
 
 // The join roles that the bridge gave, by UUID, so that it never gives one twice, and the
-// Discord members whom Discord refused to rename, until a restart.
+// Discord members whom Discord refused to rename, until a restart. Without Manage Roles, the
+// roles of unlinked members and the roles that the bridge no longer manages wait, until a
+// restart, to leave once the bot gets it.
 #[derive(Default)]
 pub struct RoleSync {
     given: Vec<(PlayerUuid, NonZeroU64)>,
     refused: Vec<NonZeroU64>,
+    unlinked: Vec<(NonZeroU64, Vec<NonZeroU64>)>,
+    dropped: Vec<NonZeroU64>,
 }
 
 impl RoleSync {
     pub fn new(given: Vec<(PlayerUuid, NonZeroU64)>) -> Self {
         Self {
             given,
-            refused: Vec::new(),
+            ..Self::default()
         }
     }
 }
@@ -69,7 +73,7 @@ impl Core {
     // The roles that a linked member should have, against the roles that the bridge manages.
     // A join role goes to a member in the guild only once, and leaves with them.
     fn link_sync(&mut self, link: &Link, dropped: &[NonZeroU64]) -> Vec<Action> {
-        let roles = self.may(|access| access.manage_roles);
+        let roles = self.bot_has(|access| access.manage_roles);
         let dropped = if roles { dropped } else { &[] };
         if !self.settings.role_sync_on() {
             return (!dropped.is_empty())
@@ -110,7 +114,7 @@ impl Core {
         }
         remove.extend(dropped.iter().filter(|role| !add.contains(role)));
         let renamed = self.settings.sync_nicknames()
-            && self.may(|access| access.manage_nicknames)
+            && self.bot_has(|access| access.manage_nicknames)
             && !self.role_sync.refused.contains(&link.discord);
         // An exempt role can come with this sync, so the roles are read after it.
         let read_roles = renamed && !self.settings.nickname_exempt_roles().is_empty();
@@ -138,7 +142,7 @@ impl Core {
         };
         let exempt = self.settings.nickname_exempt_roles();
         if !self.settings.sync_nicknames()
-            || !self.may(|access| access.manage_nicknames)
+            || !self.bot_has(|access| access.manage_nicknames)
             || self.role_sync.refused.contains(&member)
             || roles.iter().any(|role| exempt.contains(role))
         {
@@ -198,14 +202,33 @@ impl Core {
 
     // After a role sync setting changes, roles that the bridge no longer manages leave too.
     pub(super) fn resync_all(&mut self, dropped: &[NonZeroU64]) -> Vec<Action> {
+        if !self.bot_has(|access| access.manage_roles) {
+            self.role_sync.dropped.extend(dropped);
+        }
         let links: Vec<Link> = self.links.all().to_vec();
         self.sync_links(&links, dropped)
+    }
+
+    pub(super) fn manage_roles_granted(&mut self) -> Vec<Action> {
+        let mut actions: Vec<Action> = std::mem::take(&mut self.role_sync.unlinked)
+            .into_iter()
+            .map(|(member, remove)| Action::SyncRoles {
+                channel: None,
+                member,
+                add: Vec::new(),
+                remove,
+                nickname: None,
+            })
+            .collect();
+        let dropped = std::mem::take(&mut self.role_sync.dropped);
+        actions.extend(self.resync_all(&dropped));
+        actions
     }
 
     // After /unlink, the member keeps no role that only a link gives. The UUID's join roles
     // go too, so a replaced link is unsynced before the new link syncs, which then gets them.
     pub(super) fn unsync(&mut self, link: &Link) -> Vec<Action> {
-        if !self.settings.role_sync_on() || !self.may(|access| access.manage_roles) {
+        if !self.settings.role_sync_on() {
             return Vec::new();
         }
         let forgot = self.forget_join_roles(link.uuid);
@@ -213,13 +236,18 @@ impl Core {
         if forgot {
             remove.extend(self.settings.join_roles());
         }
-        let mut actions = vec![Action::SyncRoles {
-            channel: None,
-            member: link.discord,
-            add: Vec::new(),
-            remove,
-            nickname: None,
-        }];
+        let mut actions = Vec::new();
+        if self.bot_has(|access| access.manage_roles) {
+            actions.push(Action::SyncRoles {
+                channel: None,
+                member: link.discord,
+                add: Vec::new(),
+                remove,
+                nickname: None,
+            });
+        } else {
+            self.role_sync.unlinked.push((link.discord, remove));
+        }
         if forgot {
             actions.push(self.save_given_join_roles());
         }

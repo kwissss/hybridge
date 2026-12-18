@@ -107,14 +107,20 @@ impl Core {
                 response: Response::PrivateCard(card),
             },
         };
-        let Some(channel) = self
-            .settings
-            .officer_channel()
-            .filter(|&channel| self.usable(Some(channel)).is_some())
-            .or(self.usable(self.settings.log_channel()))
-        else {
-            let text = "Another officer must approve this, but there is no officer channel. Ask an admin to set one.";
-            return vec![answer(failure_card(title, text)), request.audit(text, RED)];
+        let Some(channel) = self.officer_or_log_channel() else {
+            let text = match self.settings.officer_channel() {
+                Some(channel) => format!(
+                    "Another officer must approve this, but the bot can't post in <#{channel}>. \
+                     Ask an admin to let the bot view and post there."
+                ),
+                None => "Another officer must approve this, but there is no officer channel. \
+                         Ask an admin to set one."
+                    .into(),
+            };
+            return vec![
+                answer(failure_card(title, &text)),
+                request.audit(&text, RED),
+            ];
         };
         let id = interaction.id;
         let until = unix(self.wall_time(now) + APPROVAL_TIME);

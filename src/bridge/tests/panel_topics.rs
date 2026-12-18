@@ -148,6 +148,27 @@ fn the_bridge_page_shows_the_account_the_connection_and_the_guild_on_their_own_l
     );
 }
 
+#[test]
+fn the_bridge_page_shows_no_guild_once_the_account_is_outside_it() {
+    let (mut core, now) = ranked_core_with(settings());
+    let sent = core.handle(discord("Alice", "hi"), now);
+    sends_over_time(&mut core, sent, now);
+    let later = now + Duration::from_secs(6);
+    core.handle(line("You must be in a guild to use this command!"), later);
+    open(&mut core, later);
+    let page = core.handle(click("area:bridge_topic", &[], "b1"), later);
+    let text = super::panel::text(panel_of(&page));
+    assert!(
+        text.starts_with(
+            "## 🌉\u{2002}Bridge\n\
+            Bridge account **KRISTIAAAAAAAAAN**\n\
+            Connected to Hypixel\n\
+            ### 🔑 Hypixel\n"
+        ),
+        "{text}"
+    );
+}
+
 // Emojis mark the overview, the topics and the sections on a topic page. Every page has a
 // divider under its title.
 #[test]

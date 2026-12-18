@@ -165,6 +165,12 @@ impl Core {
         self.guild_ranks().place(rank)
     }
 
+    // The highest place below the bridge account's rank, or below Guild Master while its rank
+    // is not known.
+    pub(super) fn below_account(&self) -> usize {
+        self.account_place().map_or(1, |own| own + 1)
+    }
+
     // The ranks that the bridge account can give, highest first.
     pub(super) fn ranks_to_give(&self) -> Vec<String> {
         let ranks = self.guild_ranks().names();
