@@ -179,7 +179,9 @@ impl Poster {
             Some(CardHead::Thumbnail(player)) => {
                 self.heads.of(player, card.head_uuid.as_deref()).await
             }
-            Some(CardHead::Emoji(_)) | None => Head::Missing,
+            Some(CardHead::Emoji(_) | CardHead::Uuid(_) | CardHead::Notification(_)) | None => {
+                Head::Missing
+            }
         }
     }
 

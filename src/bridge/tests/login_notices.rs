@@ -120,3 +120,18 @@ fn off_posts_no_login_notices_and_other_guild_notifications_still_post() {
         [card_to(GUILD_CHANNEL, notification(promoted, GREEN))]
     );
 }
+
+#[test]
+fn latest_keeps_every_notice_of_a_player_whom_mojang_cannot_name() {
+    let mut core = core_from(settings());
+    let now = Instant::now();
+    let login = core.handle(line("Guild > Steve joined."), now);
+    core.handle(posted(&login, Some(FIRST)), now);
+    core.handle(no_player("steve"), now);
+    let logout = core.handle(line("Guild > Steve left."), now + MINUTE);
+    core.handle(posted(&logout, Some(SECOND)), now + MINUTE);
+    assert_eq!(
+        without_saves(core.handle(no_player("steve"), now + MINUTE)),
+        []
+    );
+}

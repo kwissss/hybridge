@@ -115,6 +115,24 @@ impl Core {
         }
     }
 
+    // The lookup of a guild notification gives its held card the head and the sections that
+    // needed the UUID. A card that went out after the 5 seconds goes without them.
+    pub(super) fn notification_card_found(
+        &mut self,
+        notification: u64,
+        head: Option<CardHead>,
+        sections: Vec<String>,
+    ) {
+        let waits = Some(CardHead::Notification(notification));
+        let mut held = self.head_emojis.held.iter_mut();
+        let card =
+            held.find_map(|held| card_of(&mut held.action).filter(|card| card.head == waits));
+        if let Some(card) = card {
+            card.head = head;
+            card.sections.extend(sections);
+        }
+    }
+
     // A post, DM, or relayed card goes out once its player's head emoji is in its text, or
     // without the head when there is none. A reply to an interaction has a deadline, so it
     // only takes a head that exists.
@@ -188,7 +206,7 @@ impl Core {
             Ready::Head(uuid, id) => put_head(card, &uuid, id),
             Ready::Waiting if !late => return false,
             Ready::Without | Ready::Waiting => {
-                if matches!(card.head, Some(CardHead::Emoji(_))) {
+                if !matches!(card.head, Some(CardHead::Thumbnail(_))) {
                     card.head = None;
                 }
             }
@@ -197,16 +215,18 @@ impl Core {
     }
 
     fn head_for(&mut self, card: &Card, found: bool, now: Instant, out: &mut Vec<Action>) -> Ready {
-        let Some(CardHead::Emoji(player)) = &card.head else {
-            return Ready::Without;
-        };
         if self.head_emojis.listed.is_none() {
             return Ready::Without;
         }
-        let uuid = match self.uuid_of(player) {
-            Some(uuid) => uuid.to_string(),
-            None if found => return Ready::Without,
-            None => return Ready::Waiting,
+        let uuid = match &card.head {
+            Some(CardHead::Emoji(player)) => match self.uuid_of(player) {
+                Some(uuid) => uuid.to_string(),
+                None if found => return Ready::Without,
+                None => return Ready::Waiting,
+            },
+            Some(CardHead::Uuid(uuid)) => uuid.clone(),
+            Some(CardHead::Notification(_)) => return Ready::Waiting,
+            Some(CardHead::Thumbnail(_)) | None => return Ready::Without,
         };
         let Some(listed) = &mut self.head_emojis.listed else {
             return Ready::Without;

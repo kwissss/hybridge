@@ -289,3 +289,10 @@ fn a_new_name_after_the_leave_keeps_the_history() {
         )]
     );
 }
+
+#[test]
+fn a_leave_of_a_player_whom_mojang_cannot_name_writes_no_departure() {
+    let (mut core, now) = ready_core();
+    core.handle(line(LEFT), now);
+    assert_eq!(departures(core.handle(no_player("steve"), now)), []);
+}

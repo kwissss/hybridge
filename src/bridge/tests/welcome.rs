@@ -163,3 +163,26 @@ fn config_refuses_a_welcome_message_that_does_not_fit_in_one_line() {
         "Write the welcome message, with {player} for the player's name."
     );
 }
+
+// Without the UUID, Hybridge cannot tell whether the player is banned, so the officers decide.
+#[test]
+fn a_join_whose_ban_check_failed_gets_the_welcome_and_an_alert() {
+    let (mut core, now) = connected_core_with((
+        welcome_on(),
+        Kept {
+            bans: vec![banned(STEVE)],
+            ..Kept::default()
+        },
+    ));
+    assert_eq!(sends(core.handle(line(JOINED), now)), []);
+    let actions = core.handle(no_player("steve"), now);
+    let alert = super::expected_cards::alert(
+        "Hybridge could not check whether Steve is banned. No player is named Steve.",
+        YELLOW,
+    );
+    assert!(actions.contains(&alert), "{actions:?}");
+    assert_eq!(
+        sends(actions),
+        [Action::SendInGame("gc Welcome to the guild, Steve!".into())]
+    );
+}

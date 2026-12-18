@@ -4,6 +4,7 @@ use std::time::{Instant, SystemTime};
 use super::answer_style::plural;
 use super::cards::{escaped, unix};
 use super::chat_line::Notification;
+use super::directory::Player;
 use super::{Action, Core, Part};
 
 // A leave or a kick of a guild member. The UUID keeps it across name changes.
@@ -28,15 +29,19 @@ const SHOWN: usize = 5;
 
 impl Core {
     // The kick of an officer on Discord comes from the command, because the line names the
-    // bridge account.
+    // bridge account. A player whom the player directory found no UUID for leaves no departure.
     pub(super) fn leave_notification(
         &mut self,
         kind: Notification,
         text: &str,
-        player: &str,
+        player: Option<&Player>,
         kick: Option<Kick>,
+        at: SystemTime,
         now: Instant,
     ) -> Vec<Action> {
+        let Some(player) = player else {
+            return vec![];
+        };
         let (kick, kicker) = match (kind, kick) {
             (Notification::LeftGuild, _) => (None, None),
             (Notification::Kicked, Some(kick)) => (Some(kick), None),
@@ -51,13 +56,13 @@ impl Core {
             }
             _ => return vec![],
         };
-        let at = self.wall_time(now);
-        self.departing.push(player, (at, kick, kicker));
-        self.find_uuid(player, now)
+        let mut actions = self.left_found(player.uuid.clone());
+        actions.extend(self.departed(player.uuid.clone(), at, kick, kicker, now));
+        actions
     }
 
     // The departure is saved before the kicker's UUID is found, so a restart keeps it.
-    pub(super) fn departed(
+    fn departed(
         &mut self,
         uuid: String,
         at: SystemTime,

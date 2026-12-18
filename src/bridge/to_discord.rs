@@ -1,12 +1,9 @@
 use std::time::Instant;
 
-use super::cards::escaped;
-use super::chat_line::Notification;
 use super::commands::{Level, works_in_game};
 use super::{
-    Action, Caller, Card, Chat, ChatLine, Core, GREEN, LoginNotices, NO_RANK_COLOR, ONLINE_LINE,
-    RED, Rejection, RelayLine, Requester, YELLOW, alert, chat_line, commands::moderation,
-    commands::moderation::Credit, notification,
+    Action, Caller, Chat, ChatLine, Core, NO_RANK_COLOR, ONLINE_LINE, Rejection, RelayLine,
+    Requester, YELLOW, alert, chat_line, commands::moderation::Credit,
 };
 
 impl Core {
@@ -54,70 +51,7 @@ impl Core {
                 text,
                 player,
                 good,
-            }) => {
-                // The member list follows guild notifications.
-                let mut actions = Vec::new();
-                let taken = (player.as_deref())
-                    .filter(|_| kind == Notification::JoinedGuild)
-                    .and_then(|player| self.take_invite_and_give_rank(player, now));
-                let invite = taken.map(|(invite, saved)| {
-                    actions.push(saved);
-                    invite
-                });
-                if let Some(player) = player.as_deref() {
-                    actions.extend(self.member_list_notification(kind, &text, player, now));
-                    actions.extend(self.mute_notification(kind, &text, player, now));
-                    actions.extend(self.seen_notification(kind, player, now));
-                    let kick = officer.as_ref().and_then(|officer| officer.kick.clone());
-                    actions.extend(self.leave_notification(kind, &text, player, kick, now));
-                    actions.extend(self.guild_joined(kind, player, now));
-                    self.slot_freed(kind, now);
-                }
-                let Some(channel) = self
-                    .settings
-                    .notification_channel()
-                    .or(self.settings.guild_channel())
-                else {
-                    return actions;
-                };
-                if let Some(player) = player.as_deref()
-                    && matches!(kind, Notification::LoggedIn | Notification::LoggedOut)
-                {
-                    let card = notification(&text, Some(player), if good { GREEN } else { RED });
-                    actions.extend(match self.settings.login_notices() {
-                        LoginNotices::Off => vec![],
-                        LoginNotices::On => self.post_now(channel, card),
-                        LoginNotices::Latest => self.login_notice(channel, card, player, now),
-                    });
-                    return actions;
-                }
-                let (text, player) = match officer {
-                    Some(officer) => {
-                        let text =
-                            moderation::credit(&text, self.bridge_account.name(), &officer.label);
-                        // The notice names the officer, so the bridge account's head would mislead.
-                        let player = player.filter(|player| !self.bridge_account_named(player));
-                        (text, player)
-                    }
-                    None => (text, player),
-                };
-                if kind == Notification::JoinedGuild {
-                    let mut sections = vec![format!("### 👋 {}", escaped(&text))];
-                    sections.extend(invite.map(|invite| match invite.rank {
-                        Some(rank) => format!("Invited by <@{}> as {rank}", invite.officer),
-                        None => format!("Invited by <@{}>", invite.officer),
-                    }));
-                    let card = Card::new(GREEN, player.as_deref(), sections, Vec::new());
-                    let post = Action::PostCard { channel, card };
-                    actions.extend(self.post_after_batches(channel, post));
-                    return actions;
-                }
-                actions.extend(self.post_now(
-                    channel,
-                    notification(&text, player.as_deref(), if good { GREEN } else { RED }),
-                ));
-                actions
-            }
+            }) => self.guild_notification(kind, text, player, good, officer, now),
             Some(ChatLine::List(list_line)) => {
                 self.collect_online(list_line);
                 vec![]

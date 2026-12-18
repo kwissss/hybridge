@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Instant, SystemTime};
 
 use super::chat_line::Notification;
-use super::directory::Waiting;
+use super::directory::{Player, Waiting};
 use super::{Action, Core, Part};
 
 // When a guild member was last in the game. The UUID keeps it across name changes.
@@ -89,15 +89,23 @@ impl Core {
         self.seen(player, true, now)
     }
 
+    // At the time of the line. A player whom the player directory found no UUID for gets no
+    // time.
     pub(super) fn seen_notification(
         &mut self,
         kind: Notification,
-        player: &str,
-        now: Instant,
+        player: Option<&Player>,
+        at: SystemTime,
     ) -> Vec<Action> {
-        match kind {
-            Notification::LoggedIn => self.seen(player, true, now),
-            Notification::LoggedOut => self.seen(player, false, now),
+        let online = match kind {
+            Notification::LoggedIn => true,
+            Notification::LoggedOut => false,
+            _ => return vec![],
+        };
+        match player {
+            Some(player) if !self.bridge_account.is(&player.uuid) => {
+                self.seen_found(player.uuid.clone(), at, online)
+            }
             _ => vec![],
         }
     }

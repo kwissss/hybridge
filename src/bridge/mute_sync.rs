@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::cards::RED;
 use super::chat_line::Notification;
-use super::directory::{Player, Waiting};
+use super::directory::Player;
 use super::{Action, Card, Core, Part};
 
 #[derive(Default)]
@@ -13,8 +13,6 @@ pub struct Mutes {
     pub(super) until: HashMap<String, Instant>,
     // As the store held them at start, with the time left, until the first event gives a time.
     pending: Vec<(String, Duration)>,
-    // A game mute until this time, or None for an unmute.
-    pub(super) finding: Waiting<Option<Instant>>,
 }
 
 impl Mutes {
@@ -22,7 +20,6 @@ impl Mutes {
         Self {
             until: HashMap::new(),
             pending,
-            finding: Waiting::default(),
         }
     }
 }
@@ -61,40 +58,31 @@ impl Core {
         }
     }
 
-    // A player mute in guild chat holds for their linked Discord account too. A player whom
-    // the directory does not know waits for it.
+    // A player mute in guild chat holds for their linked Discord account too, from the time of
+    // the line. A player whom the player directory found no UUID for changes nothing.
     pub(super) fn mute_notification(
         &mut self,
         kind: Notification,
         text: &str,
-        player: &str,
+        player: Option<&Player>,
+        at: Instant,
         now: Instant,
     ) -> Vec<Action> {
+        let Some(Player { uuid, .. }) = player else {
+            return vec![];
+        };
         let until = match kind {
             Notification::Muted => {
                 let Some(length) = text.rsplit_once(" for ").and_then(|(_, rest)| length(rest))
                 else {
                     return vec![];
                 };
-                Some(now + length)
+                Some(at + length)
             }
             Notification::Unmuted => None,
             _ => return vec![],
         };
-        self.mutes.finding.push(player, until);
-        self.find_uuid(player, now)
-    }
-
-    // None for an unmute.
-    pub(super) fn mute_found(
-        &mut self,
-        player: Option<Player>,
-        until: Option<Instant>,
-        now: Instant,
-    ) -> Vec<Action> {
-        let Some(Player { uuid, .. }) = player else {
-            return vec![];
-        };
+        let uuid = uuid.clone();
         match until {
             Some(until) => {
                 self.mutes.until.insert(uuid, until);

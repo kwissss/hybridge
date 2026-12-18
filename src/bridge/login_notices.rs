@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::directory::{Player, Unknown, Waiting};
+use super::directory::{Player, Unknown};
 use super::posts::Owner;
 use super::{Action, Card, Core, MessageRef, Post, PostTag};
 
@@ -22,8 +22,6 @@ pub(super) struct LoginNoticeState {
     // By UUID, the player's newest notice.
     newest: HashMap<String, PostTag>,
     notices: HashMap<PostTag, Notice>,
-    // A notice waits for the player's UUID with the time of its line.
-    pub(super) finding: Waiting<(PostTag, Instant)>,
 }
 
 struct Notice {
@@ -35,13 +33,13 @@ struct Notice {
 }
 
 impl Core {
+    // The tag goes to login_notice_found once the lookup of the player answers.
     pub(super) fn login_notice(
         &mut self,
         channel: NonZeroU64,
         card: Card,
-        player: &str,
         now: Instant,
-    ) -> Vec<Action> {
+    ) -> (PostTag, Vec<Action>) {
         let state = &mut self.login_notices;
         state
             .notices
@@ -56,10 +54,7 @@ impl Core {
             replaced: false,
         };
         self.login_notices.notices.insert(tag, notice);
-        self.login_notices.finding.push(player, (tag, now));
-        let mut actions = self.post_after_batches(channel, post);
-        actions.extend(self.find_uuid(player, now));
-        actions
+        (tag, self.post_after_batches(channel, post))
     }
 
     // A player whom Mojang cannot name keeps every notice.
