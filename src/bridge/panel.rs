@@ -187,12 +187,12 @@ impl Core {
                 }
             }
             Control::Reset(area) => {
-                for &key in area.keys() {
+                for key in area.keys() {
                     actions.extend(self.change(id, key, key.default_value(), input.user, now));
                 }
             }
             Control::Rank(rank) => {
-                let mut ranks = self.settings.roles.ranks.clone();
+                let mut ranks = self.settings.rank_roles.clone();
                 ranks.retain(|(name, _)| name != rank);
                 if let Some(role) = input.values.first().and_then(|id| id.parse().ok()) {
                     ranks.push((rank.clone(), role));
@@ -275,7 +275,7 @@ impl Core {
         if old == new {
             return vec![];
         }
-        let managed_before: Vec<NonZeroU64> = self.settings.roles.managed().collect();
+        let managed_before: Vec<NonZeroU64> = self.settings.managed_roles().collect();
         let (summary, audit) = change_texts(key, member, &old, &new);
         let (old_text, new_text) = (key.stored(&old), key.stored(&new));
         self.settings.set(key, new);
@@ -312,7 +312,7 @@ impl Core {
         if key.role_sync() {
             let dropped: Vec<NonZeroU64> = managed_before
                 .into_iter()
-                .filter(|role| !self.settings.roles.managed().any(|now| now == *role))
+                .filter(|role| !self.settings.managed_roles().any(|now| now == *role))
                 .collect();
             actions.extend(self.resync_all(&dropped));
         }
@@ -387,18 +387,16 @@ fn change_texts(
     old: &SettingValue,
     new: &SettingValue,
 ) -> (String, String) {
-    if let (Key::FilteredWords, SettingValue::Words(before), SettingValue::Words(after)) =
-        (key, old, new)
-    {
+    if let (SettingValue::Words(before), SettingValue::Words(after)) = (old, new) {
         let added = after.iter().filter(|word| !before.contains(word)).count();
         let removed = before.iter().filter(|word| !after.contains(word)).count();
-        let counts = format!("{added} added, {removed} removed");
-        return (
-            format!("<@{member}> changed the filtered words: {counts}"),
-            format!("<@{member}> changed the filtered words: {counts}."),
+        let changed = format!(
+            "<@{member}> changed the {}: {added} added, {removed} removed",
+            key.label()
         );
+        return (changed.clone(), format!("{changed}."));
     }
-    let (old, new) = (old.describe(key), new.describe(key));
+    let (old, new) = (old.describe(), new.describe());
     (
         format!("<@{member}> changed the {}: {old} → {new}", key.label()),
         format!(

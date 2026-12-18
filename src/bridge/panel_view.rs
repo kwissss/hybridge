@@ -7,7 +7,7 @@ use super::embeds::unix;
 use super::lookups::KeyState;
 use super::panel::Change;
 use super::panel_pages::{Area, Control};
-use super::setting::{Key, describe};
+use super::setting::{Key, SettingValue, describe};
 
 // Discord allows 40 components in a message, and a section with its button takes 3.
 pub(super) const SHOWN: usize = 8;
@@ -145,7 +145,7 @@ impl Core {
 
     // A value for the overview, with a lock when the environment sets it.
     fn shown(&self, key: Key) -> String {
-        let value = self.settings.get(key).describe(key);
+        let value = self.settings.get(key).describe();
         if self.locked(key).is_some() {
             format!("{value} 🔒")
         } else {
@@ -165,7 +165,6 @@ impl Core {
         let Some(access) = &self.panels.access else {
             return lines.join("\n");
         };
-        let roles = &self.settings.roles;
         let channels = [
             self.settings.guild_channel,
             self.settings.officer_channel,
@@ -177,7 +176,7 @@ impl Core {
                 lines.push(format!("⚠️ The bot cannot view or post in <#{channel}>"));
             }
         }
-        let synced: Vec<NonZeroU64> = roles.managed().collect();
+        let synced: Vec<NonZeroU64> = self.settings.managed_roles().collect();
         if !synced.is_empty() && !access.manage_roles {
             lines.push("⚠️ Role sync needs the **Manage Roles** permission".into());
         }
@@ -190,7 +189,7 @@ impl Core {
                 lines.push(format!("⚠️ Move the bot's role above <@&{role}>"));
             }
         }
-        if roles.nicknames && !access.manage_nicknames {
+        if self.settings.sync_nicknames && !access.manage_nicknames {
             lines.push("⚠️ Nickname sync needs the **Manage Nicknames** permission".into());
         }
         lines.join("\n")
@@ -255,14 +254,13 @@ impl Core {
         let edit = |area: Area| button(panel, Control::Area(area), "Edit", Style::Secondary);
         let ranks = self.roster_ranks();
         let rank_count = if ranks.is_empty() {
-            format!("{} set", self.settings.roles.ranks.len())
+            format!("{} set", self.settings.rank_roles.len())
         } else {
             let set = ranks
                 .iter()
                 .filter(|rank| {
                     self.settings
-                        .roles
-                        .ranks
+                        .rank_roles
                         .iter()
                         .any(|(name, _)| name == *rank)
                 })
@@ -354,7 +352,10 @@ impl Core {
 fn history_line(change: &Change) -> String {
     let when = unix(change.at);
     let what = match Key::from_name(&change.setting) {
-        Some(Key::FilteredWords) => "changed the filtered words".into(),
+        // The words stay out of the history.
+        Some(key) if matches!(key.default_value(), SettingValue::Words(_)) => {
+            format!("changed the {}", key.label())
+        }
         Some(key) => format!(
             "set the {} to {}",
             key.label(),

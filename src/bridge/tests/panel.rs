@@ -70,7 +70,7 @@ pub(super) fn open(core: &mut Core, now: Instant) -> Panel {
     panel_of(&core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t1"), now)).clone()
 }
 
-fn audits(actions: &[Action]) -> Vec<String> {
+pub(super) fn audits(actions: &[Action]) -> Vec<String> {
     actions
         .iter()
         .filter_map(|action| match action {
@@ -313,10 +313,7 @@ fn a_new_verified_role_syncs_every_linked_member_and_drops_the_old_role() {
     let old = NonZeroU64::new(31).unwrap();
     let (mut core, now) = connected_core_with((
         Settings {
-            roles: RoleSync {
-                verified: Some(old),
-                ..RoleSync::default()
-            },
+            verified_role: Some(old),
             ..settings()
         },
         Kept {
@@ -362,11 +359,8 @@ fn the_overview_shows_the_last_five_changes() {
 #[test]
 fn the_overview_warns_about_missing_bot_permissions() {
     let (mut core, now) = connected_core_with(Settings {
-        roles: RoleSync {
-            verified: Some(NonZeroU64::new(31).unwrap()),
-            nicknames: true,
-            ..RoleSync::default()
-        },
+        verified_role: Some(NonZeroU64::new(31).unwrap()),
+        sync_nicknames: true,
         ..settings()
     });
     core.handle(

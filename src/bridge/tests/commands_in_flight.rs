@@ -17,9 +17,8 @@ fn three_in_flight() -> (Core, Instant) {
     let (mut core, now) = listed_without_key(
         (
             Settings {
-                stay: stay(Some(30), None),
                 auto_accept: true,
-                ..settings()
+                ..stay(Some(30), None)
             },
             Kept {
                 last_seen: vec![seen("a1", "Alex", LONG_AGO)],

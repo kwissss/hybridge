@@ -13,10 +13,7 @@ const BOB_KICKED: &str = "Bob was kicked from the guild by [VIP+] KRISTIAAAAAAAA
 fn reviewed() -> (Core, Instant) {
     let (mut core, later) = listed_without_key(
         (
-            Settings {
-                stay: stay(Some(30), None),
-                ..settings()
-            },
+            stay(Some(30), None),
             Kept {
                 last_seen: vec![seen("a1", "Alex", LONG_AGO), seen("b2", "Bob", LONG_AGO)],
                 ..Kept::default()
@@ -174,10 +171,7 @@ fn the_kicks_stop_when_their_panel_closes() {
     ]);
     let (mut core, now) = listed_without_key(
         (
-            Settings {
-                stay: stay(Some(30), None),
-                ..settings()
-            },
+            stay(Some(30), None),
             Kept {
                 last_seen: vec![
                     seen("a1", "Alex", LONG_AGO),

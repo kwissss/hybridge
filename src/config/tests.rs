@@ -7,6 +7,7 @@ use std::os::unix::ffi::OsStringExt;
 
 mod errors;
 mod otel;
+mod settings;
 
 fn run(env: &[(&str, &str)], files: &[(&str, &str)]) -> Result<Config, Vec<ConfigError>> {
     let files: HashMap<String, String> = files
