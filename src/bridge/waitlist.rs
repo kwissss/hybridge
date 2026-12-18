@@ -5,10 +5,17 @@ use super::commands::result_embed;
 use super::embeds::{GREEN, RED, YELLOW, alert};
 use super::offers::{Held, Offer};
 use super::panel_pages::Area;
-use super::{Action, Button, ButtonPress, Card, Core, MessageRef, Part, Response};
+use super::posts::Owner;
+use super::{Action, Button, ButtonPress, Card, Core, MessageRef, Part, Post, Response};
 
 // Each player in line fills one cell, so a longer queue shows a full bar.
 const BAR_CELLS: usize = 10;
+const SIGN_UP: &str = "waitlist:";
+
+// What a button of the sign-up message does: join or leave.
+pub(super) fn sign_up_button(id: &str) -> Option<&str> {
+    id.strip_prefix(SIGN_UP)
+}
 
 // The waitlist as the store keeps it.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -73,12 +80,12 @@ fn sign_up_card(count: usize) -> Card {
 fn sign_up_buttons() -> Vec<Button> {
     vec![
         Button {
-            id: "waitlist:join".into(),
+            id: format!("{SIGN_UP}join"),
             label: "Join",
             danger: false,
         },
         Button {
-            id: "waitlist:leave".into(),
+            id: format!("{SIGN_UP}leave"),
             label: "Leave",
             danger: false,
         },
@@ -127,10 +134,11 @@ impl Core {
             actions.push(self.save_waitlist(now));
         }
         if let Some(channel) = self.settings.waitlist_channel {
-            actions.push(Action::PostSignUp {
-                channel,
-                card: sign_up_card(self.waitlist.queue.len()),
-            });
+            let card = sign_up_card(self.waitlist.queue.len());
+            let (_, post) = self
+                .posts
+                .post(Owner::SignUp(channel), Post::Card { channel, card });
+            actions.push(post);
         }
         actions
     }
@@ -138,17 +146,17 @@ impl Core {
     pub(super) fn sign_up_posted(
         &mut self,
         channel: NonZeroU64,
-        message: Option<NonZeroU64>,
+        message: Option<MessageRef>,
         now: Instant,
     ) -> Vec<Action> {
         let current = self.settings.waitlist_channel == Some(channel);
         match message {
             Some(message) if current => {
-                self.waitlist.sign_up = Some(MessageRef { channel, message });
+                self.waitlist.sign_up = Some(message);
                 vec![self.save_waitlist(now)]
             }
             // The channel changed while Discord posted it.
-            Some(message) => vec![closed(MessageRef { channel, message })],
+            Some(message) => vec![closed(message)],
             None if current => {
                 let text = format!(
                     "Hybridge could not post the waitlist sign-up message in <#{channel}>. Check that the bot can view and post in that channel."

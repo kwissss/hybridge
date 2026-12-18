@@ -4,11 +4,12 @@ use std::time::{Duration, Instant};
 
 use super::chat_line::{self, ChatLine, ListLine, MotdReply};
 use super::commands::guild;
-use super::commands::moderation::{Credit, ModerationRequest};
+use super::commands::moderation::Credit;
 use super::commands::online::is_output;
 use super::commands::queries::{Output, QueryRequest};
 use super::commands::{Definition, replies};
 use super::embeds::{GREEN, RED, YELLOW};
+use super::officer_actions::OfficerAction;
 use super::{Action, Core, motd};
 
 // Hypixel answers a guild command at once, so a longer wait means no answer.
@@ -100,8 +101,8 @@ impl Outcome {
 // Who gets the outcome of a guild command in flight.
 pub(super) enum Owner {
     // An officer's command, whose outcome edits the officer's response.
-    Officer(ModerationRequest),
-    Purge(ModerationRequest),
+    Officer(OfficerAction),
+    Purge(OfficerAction),
     // A guild command that the bridge runs on its own and only audits, such as an auto-accept.
     Audit {
         title: &'static str,
@@ -254,7 +255,7 @@ impl Core {
     fn settle(&mut self, owner: Owner, outcome: Outcome, now: Instant) -> Vec<Action> {
         match owner {
             Owner::Officer(request) => request.answered(outcome),
-            Owner::Purge(kick) => self.purge_answered(kick, outcome),
+            Owner::Purge(kick) => self.purge_answered(kick, outcome, now),
             Owner::Audit {
                 title,
                 player,

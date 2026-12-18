@@ -4,7 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 use serde_json::Value;
 
 use super::fetch_queue::{Fetch, Fetched, unavailable};
-use super::{Action, Core, Part, Response};
+use super::{Action, Core, Part, Post, Response};
 
 // Mojang lets another player take a changed name only after 37 days, so a stored answer
 // never points at the wrong player.
@@ -231,8 +231,10 @@ impl Core {
         for action in actions {
             let card = match action {
                 Action::PostCard { card, .. }
-                | Action::PostJoinRequest { card, .. }
-                | Action::PostSignUp { card, .. }
+                | Action::Post {
+                    post: Post::Card { card, .. } | Post::Dm { card, .. },
+                    ..
+                }
                 | Action::DirectMessage { card, .. }
                 | Action::EditMessage { card, .. }
                 | Action::Respond {

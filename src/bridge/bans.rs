@@ -1,14 +1,13 @@
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Instant, SystemTime};
 
-use super::commands::approvals::{Approval, ApprovalRequest};
+use super::commands::approvals::Approval;
 use super::commands::bans::BAN;
 use super::commands::guild;
-use super::commands::moderation::ModerationRequest;
 use super::commands::{self, Level, failure_embed, result_embed};
 use super::directory::Waiting;
 use super::embeds::{Embed, GREEN, YELLOW, unix};
-use super::limits::DailyLimit;
+use super::officer_actions::{OfficerAction, Reply, Work};
 use super::panel_pages::Area;
 use super::{Action, Core, Interaction, Part, Response, durations, in_game};
 
@@ -33,25 +32,12 @@ pub struct Bans {
 }
 
 pub(super) enum BanFinding {
-    Ban(BanRequest),
+    // The ban, and the interaction whose deferred response it edits.
+    Ban(Box<OfficerAction>, Interaction),
     Unban {
         officer: NonZeroU64,
         interaction: Interaction,
     },
-}
-
-// A ban from /ban or the Bans page, while Mojang looks up the UUID. Its reply was deferred.
-pub struct BanRequest {
-    reason: String,
-    length: Option<Duration>,
-    pub(super) officer: NonZeroU64,
-    officer_name: String,
-    pub(super) interaction: Interaction,
-    // None for an admin.
-    limit: Option<DailyLimit>,
-    // As the officer wrote it, for the alert of a reached limit.
-    pub(super) command: String,
-    pub(super) approval: Approval,
 }
 
 impl Bans {
@@ -94,15 +80,6 @@ fn ban_audit(ban: &Ban, approval: Approval) -> Action {
     })
 }
 
-// Only admins have no daily limit.
-fn asker(limit: Option<DailyLimit>) -> Level {
-    if limit.is_some() {
-        Level::Officer
-    } else {
-        Level::Admin
-    }
-}
-
 impl Core {
     // The arguments are the player, the reason, and an optional duration, as /ban and the
     // form of the Bans page give them.
@@ -131,46 +108,49 @@ impl Core {
         if self.kick_line(player, reason).len() > in_game::LINE_LIMIT {
             return Err("The reason is too long.".into());
         }
-        let command = commands::written(&BAN, arguments);
-        let limit = (level < Level::Admin).then_some(DailyLimit::Ban);
-        if let Some((text, alert)) = self.over_limit(officer, limit, &command, now) {
-            let response = Response::Embed {
-                embed: failure_embed(BAN.title, &text),
-                ephemeral: true,
-            };
-            return Ok(vec![
-                Action::Respond {
-                    interaction,
-                    response,
-                },
-                alert,
-            ]);
-        }
-        let request = BanRequest {
-            reason: reason.into(),
-            length,
-            officer,
-            officer_name,
-            interaction: interaction.clone(),
-            limit,
-            command,
-            approval: self.approval(&BAN, level),
+        let action = OfficerAction {
+            player: player.into(),
+            second: reason.into(),
+            ..self.asked(
+                &BAN,
+                arguments,
+                officer,
+                officer_name,
+                level,
+                Work::Ban { length, uuid: None },
+            )
         };
-        if request.approval == Approval::Needed {
-            let privately = |embed| Response::Embed {
-                embed,
-                ephemeral: true,
-            };
-            let request = ApprovalRequest::Ban(request, player.into());
-            return Ok(self.ask_approval(request, interaction, privately, now));
-        }
-        let mut actions = vec![Action::Respond {
-            interaction,
-            response: Response::Deferred { ephemeral: true },
-        }];
-        self.bans.finding.push(player, BanFinding::Ban(request));
-        actions.extend(self.find_uuid(player, now));
-        Ok(actions)
+        Ok(self.pass_gates(action, Reply::New(interaction), now))
+    }
+
+    // The gate of a ban that waits for the player directory.
+    pub(super) fn find_ban_uuid(
+        &mut self,
+        action: OfficerAction,
+        reply: Reply,
+        now: Instant,
+    ) -> Vec<Action> {
+        let answer = match &reply {
+            Reply::New(interaction) => Some(Action::Respond {
+                interaction: interaction.clone(),
+                response: Response::Deferred { ephemeral: true },
+            }),
+            Reply::Approved(interaction) => Some(Action::Respond {
+                interaction: interaction.clone(),
+                response: Response::Update {
+                    embed: result_embed(BAN.title, &action.running(), YELLOW),
+                },
+            }),
+            _ => None,
+        };
+        let Some(interaction) = reply.interaction().cloned() else {
+            return vec![];
+        };
+        let player = action.player.clone();
+        let finding = BanFinding::Ban(Box::new(action), interaction);
+        self.bans.finding.push(&player, finding);
+        let found = self.find_uuid(&player, now);
+        answer.into_iter().chain(found).collect()
     }
 
     pub(super) fn start_unban(
@@ -196,15 +176,15 @@ impl Core {
     // The player is the name as the player directory knows it.
     pub(super) fn ban_found(
         &mut self,
-        request: BanRequest,
+        mut action: OfficerAction,
+        interaction: Interaction,
         player: &str,
         uuid: Result<String, String>,
         now: Instant,
     ) -> Vec<Action> {
-        let token = request.interaction.token.clone();
         let edit = |text: &str| {
             vec![Action::EditResponse {
-                token: token.clone(),
+                token: interaction.token.clone(),
                 embed: failure_embed("Ban", text),
             }]
         };
@@ -215,22 +195,37 @@ impl Core {
         if self.bans.of(&uuid).is_some() {
             return edit(&format!("{player} is already banned."));
         }
-        // Other bans of the officer may have run during the lookup.
-        if let Some((text, alert)) =
-            self.over_limit(request.officer, request.limit, &request.command, now)
-        {
-            let mut actions = edit(&text);
-            actions.push(alert);
-            return actions;
+        action.player = player.into();
+        if let Work::Ban { uuid: found, .. } = &mut action.work {
+            *found = Some(uuid);
         }
+        self.pass_gates(action, Reply::Deferred(interaction), now)
+    }
+
+    pub(super) fn run_ban(
+        &mut self,
+        action: OfficerAction,
+        reply: Reply,
+        now: Instant,
+    ) -> Vec<Action> {
+        let Work::Ban {
+            length,
+            uuid: Some(uuid),
+        } = action.work
+        else {
+            unreachable!("the UUID lookup comes before the run")
+        };
+        let Some(interaction) = reply.interaction().cloned() else {
+            return vec![];
+        };
         let at = self.wall_time(now);
         let ban = Ban {
             uuid,
-            player: player.into(),
-            reason: request.reason,
-            officer: request.officer,
+            player: action.player,
+            reason: action.second,
+            officer: action.officer,
             at,
-            until: request.length.map(|length| at + length),
+            until: length.map(|length| at + length),
         };
         let until = ban
             .until
@@ -240,32 +235,30 @@ impl Core {
         // Without a member list, the player may still be in the guild.
         let mut actions = if self.roster_lists(&ban.uuid) == Some(false) {
             vec![Action::EditResponse {
-                token,
+                token: interaction.token,
                 embed: result_embed("Ban", &text, GREEN),
             }]
         } else {
             let line = self.kick_line(&ban.player, &ban.reason);
-            let mut kick = ModerationRequest::kick(
+            let mut kick = OfficerAction::kick(
                 &ban.player,
                 &ban.reason,
                 line,
-                request.officer,
-                request.officer_name,
-                token,
+                action.officer,
+                action.officer_name,
+                action.level,
             );
             // An approved ban brings its kick along.
-            kick.approval = match request.approval {
+            kick.approval = match action.approval {
                 Approval::By(approver) => Approval::By(approver),
-                _ => self.approval(&guild::KICK, asker(request.limit)),
+                _ => self.approval(&guild::KICK, action.level),
             };
-            let question = format!("{text}\nKick {} now?", ban.player);
-            self.confirm_later(kick, &question, request.interaction, now)
+            kick.question = Some(format!("{text}\nKick {} now?", ban.player));
+            self.pass_gates(kick, Reply::Deferred(interaction), now)
         };
-        let audit = ban_audit(&ban, request.approval);
-        let counted = self.count_use(ban.officer, request.limit, now);
+        let audit = ban_audit(&ban, action.approval);
         self.bans.list.push(ban);
         actions.extend([Action::Save(Part::Bans(self.bans.list.clone())), audit]);
-        actions.extend(counted);
         actions.extend(self.redraw_panels(|area| area == Area::Bans));
         actions
     }
