@@ -174,7 +174,8 @@ impl Core {
             );
             actions.extend(self.post_news(alert(section, update.status.color())));
             let body = update.body.split_whitespace().collect::<Vec<_>>().join(" ");
-            let line = format!("Hypixel status: {}: {body}", update.name);
+            // Pridge shows a line with ": " as a Discord message.
+            let line = format!("Hypixel status | {} - {body}", update.name).replace(": ", " - ");
             self.answer_in_game(Some(Chat::Guild), line);
         }
         actions
