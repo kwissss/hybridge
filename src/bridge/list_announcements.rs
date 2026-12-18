@@ -21,12 +21,16 @@ impl Core {
                 actions.extend(self.seen_in_list(online, now));
                 actions.extend(self.last_seen_listed());
                 actions.extend(self.members_listed());
-                let mut players: Vec<(Option<String>, String)> = self
+                let mut players: Vec<(String, String)> = self
                     .listed_members()
                     .into_iter()
-                    .map(|member| (member.uuid.map(String::from), member.name.to_string()))
+                    .filter_map(|member| {
+                        let name = member.name.to_ascii_lowercase();
+                        Some((name, member.uuid?.to_string()))
+                    })
                     .collect();
-                players.sort_by_key(|(_, name)| name.to_ascii_lowercase());
+                players.sort();
+                let players = players.into_iter().map(|(_, uuid)| uuid).collect();
                 actions.extend(self.auto_link_queue(players, now));
                 actions.extend(self.ranks_listed(now));
                 actions
@@ -36,9 +40,11 @@ impl Core {
                 actions.extend(self.ranks_not_listed());
                 actions
             }
-            ListAnnouncement::Joined(player) => {
-                let uuid = self.uuid_of(&player).map(String::from);
-                self.auto_link_queue(vec![(uuid, player)], now)
+            ListAnnouncement::Joined(uuid) => self.auto_link_queue(vec![uuid], now),
+            ListAnnouncement::Named(uuid) => {
+                let mut actions = self.sync_link_of(&uuid);
+                actions.extend(self.auto_link_queue(vec![uuid], now));
+                actions
             }
             ListAnnouncement::Changed(uuid) => self.sync_link_of(&uuid),
             ListAnnouncement::Settled => {

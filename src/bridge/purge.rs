@@ -21,14 +21,14 @@ pub(super) struct Purge {
 
 // The list that waits for the admin's confirmation.
 pub(super) struct Review {
-    // Each member's name and row.
+    // Each member's UUID and row.
     pub(super) members: Vec<(String, String)>,
     // Members whom no condition can judge, such as without a last seen time or guild data.
     pub(super) unseen: usize,
     pub(super) page: usize,
 }
 
-// Kicks go out one at a time, so Stop leaves the rest in the guild.
+// Kicks go out one at a time, so Stop leaves the rest in the guild. Members by UUID.
 pub(super) struct PurgeRun {
     panel: NonZeroU64,
     admin: Officer,
@@ -141,9 +141,9 @@ impl Core {
                     thousands(member.experience)
                 ));
             }
-            members.push((member.name.to_string(), row));
+            members.push((uuid.to_string(), row));
         }
-        members.sort_by_key(|(name, _)| name.to_ascii_lowercase());
+        members.sort_by_key(|(uuid, _)| self.shown_name(uuid).to_ascii_lowercase());
         Ok(Review {
             members,
             unseen,
@@ -165,7 +165,7 @@ impl Core {
         let Some(review) = self.purge.review.take() else {
             return vec![];
         };
-        let left: VecDeque<String> = review.members.into_iter().map(|(name, _)| name).collect();
+        let left: VecDeque<String> = review.members.into_iter().map(|(uuid, _)| uuid).collect();
         self.purge.run = Some(PurgeRun {
             panel,
             admin,
@@ -188,11 +188,12 @@ impl Core {
             run.left.clear();
             run.stopped = Some("Stopped, because the bridge lost its connection to Hypixel.");
         }
-        let Some(player) = run.left.pop_front() else {
+        let Some(uuid) = run.left.pop_front() else {
             return vec![];
         };
-        run.current = Some(player.clone());
+        run.current = Some(uuid.clone());
         let admin = run.admin.clone();
+        let player = self.shown_name(&uuid).to_string();
         let line = self.kick_line(&player, REASON);
         let kick = OfficerAction::kick(&player, REASON, line, admin);
         self.pass_gates(kick, Reply::Purge, now)
@@ -208,11 +209,11 @@ impl Core {
         let (reply, color) = outcome.reply();
         let mut actions = vec![kick.audit(&reply, color)];
         if let Some(run) = self.purge.run.as_mut() {
-            run.current = None;
+            let current = run.current.take();
             if success {
                 run.kicked += 1;
             } else {
-                run.failed.push(kick.player);
+                run.failed.extend(current);
             }
         }
         actions.extend(self.purge_next(now));

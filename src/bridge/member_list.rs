@@ -28,9 +28,11 @@ pub(super) enum ListAnnouncement {
     },
     // Hypixel did not show the list, so the old one stays.
     Failed,
-    // A player joined the guild between full lists, by the name of the guild notification.
+    // The player with this UUID joined the guild between full lists.
     Joined(String),
-    // The member with this UUID joined, left, or got a rank, or a pending name got its UUID.
+    // A pending name got this UUID.
+    Named(String),
+    // The member with this UUID joined, left, or got a rank.
     Changed(String),
     // Every pending name that the member list asked the player directory for has an answer,
     // a UUID or none.
@@ -201,16 +203,16 @@ impl Core {
             }
             _ => return vec![],
         };
-        let mut actions = Vec::new();
-        if kind == Notification::JoinedGuild {
-            actions.extend(self.list_announced(ListAnnouncement::Joined(asked.into()), now));
-        }
         let Some(player) = player else {
             let key = asked.to_ascii_lowercase();
             self.member_list.pending.insert(key, (asked.into(), rank));
-            return actions;
+            return vec![];
         };
+        let mut actions = Vec::new();
         let uuid = player.uuid.clone();
+        if kind == Notification::JoinedGuild {
+            actions.extend(self.list_announced(ListAnnouncement::Joined(uuid.clone()), now));
+        }
         self.member_list.members.insert(uuid.clone(), rank);
         actions.extend(self.list_announced(ListAnnouncement::Changed(uuid), now));
         actions
@@ -250,7 +252,7 @@ impl Core {
         };
         let uuid = player.uuid.clone();
         self.member_list.members.insert(uuid.clone(), rank);
-        self.list_announced(ListAnnouncement::Changed(uuid), now)
+        self.list_announced(ListAnnouncement::Named(uuid), now)
     }
 
     // Until the first full list, no member counts as listed or not.

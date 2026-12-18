@@ -73,14 +73,14 @@ pub(super) fn directory_knows(players: &[&str]) -> Vec<PlayerName> {
         .collect()
 }
 
-// The directory knows Steve, so only PolarBlunk's check asks Mojang.
+// The directory knows both members, so the checks start at the Hypixel profile.
 pub(super) fn auto_settings() -> (Settings, Kept) {
     (
         settings()
             .with_auto_link(true)
             .with_verified_role(Some(id(VERIFIED))),
         Kept {
-            player_names: directory_knows(&["Steve"]),
+            player_names: directory_knows(&["PolarBlunk", "Steve"]),
             ..Kept::default()
         },
     )
@@ -129,7 +129,7 @@ pub(super) fn core_with_members(start: impl Start) -> (Core, Instant) {
     );
     assert_eq!(
         members(&mut core, now),
-        [Action::Fetch(Fetch::UuidOfName("polarblunk".into()))]
+        [Action::Fetch(Fetch::Player(POLARBLUNK.into()))]
     );
     (core, now)
 }
@@ -138,10 +138,6 @@ pub(super) fn core_with_members(start: impl Start) -> (Core, Instant) {
 pub(super) fn core_with_auto_link() -> (Core, Instant) {
     let (mut core, now) = core_with_members(auto_settings());
     core.handle(
-        fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
-        now,
-    );
-    core.handle(
         fetched(Fetch::Player(POLARBLUNK.into()), HYPIXEL_PLAYER),
         now,
     );
@@ -149,9 +145,25 @@ pub(super) fn core_with_auto_link() -> (Core, Instant) {
     (core, now)
 }
 
+// The directory knows Steve but not PolarBlunk, whose name comes first in the list. PolarBlunk's
+// check waits for Mojang's answer.
 #[test]
-fn a_profile_that_names_a_member_links_them() {
-    let (mut core, now) = core_with_members(auto_settings());
+fn a_known_member_is_checked_without_waiting_for_the_lookup_of_a_listed_name() {
+    let (settings, _) = auto_settings();
+    let kept = Kept {
+        player_names: directory_knows(&["Steve"]),
+        ..Kept::default()
+    };
+    let (mut core, now) = connected_core_with((settings, kept));
+    core.handle(Event::Tick, now);
+    assert_eq!(
+        members(&mut core, now),
+        [
+            Action::Fetch(Fetch::UuidOfName("polarblunk".into())),
+            Action::Fetch(Fetch::Player(STEVE.into())),
+        ]
+    );
+    core.handle(fetched(Fetch::Player(STEVE.into()), &named(None)), now);
     assert_eq!(
         without_saves(core.handle(
             fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
@@ -159,6 +171,11 @@ fn a_profile_that_names_a_member_links_them() {
         )),
         [Action::Fetch(Fetch::Player(POLARBLUNK.into()))]
     );
+}
+
+#[test]
+fn a_profile_that_names_a_member_links_them() {
+    let (mut core, now) = core_with_members(auto_settings());
     assert_eq!(
         core.handle(
             fetched(Fetch::Player(POLARBLUNK.into()), HYPIXEL_PLAYER),
@@ -219,10 +236,6 @@ fn no_match_or_an_existing_link_moves_on_to_the_next_player() {
                 },
             )
         });
-        core.handle(
-            fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
-            now,
-        );
         let actions = core.handle(
             fetched(Fetch::Player(POLARBLUNK.into()), &named(discord)),
             now,
@@ -241,10 +254,6 @@ fn no_match_or_an_existing_link_moves_on_to_the_next_player() {
 #[test]
 fn a_checked_player_waits_a_day_for_the_next_check() {
     let (mut core, now) = core_with_members(auto_settings());
-    core.handle(
-        fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
-        now,
-    );
     core.handle(fetched(Fetch::Player(POLARBLUNK.into()), &named(None)), now);
     assert_eq!(
         core.handle(fetched(Fetch::Player(STEVE.into()), &named(None)), now),
@@ -254,7 +263,6 @@ fn a_checked_player_waits_a_day_for_the_next_check() {
     let later = now + Duration::from_secs(6 * 3600);
     core.handle(Event::Tick, later);
     assert_eq!(members(&mut core, later), []);
-    // The Mojang answer stays cached for days, so the check starts at the Hypixel profile.
     let next_day = now + Duration::from_secs(24 * 3600);
     core.handle(Event::Tick, next_day);
     assert_eq!(
@@ -266,10 +274,6 @@ fn a_checked_player_waits_a_day_for_the_next_check() {
 #[test]
 fn a_refused_api_key_stops_the_checks() {
     let (mut core, now) = core_with_members(auto_settings());
-    core.handle(
-        fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
-        now,
-    );
     let refused = Event::Fetched(Fetched {
         fetch: Fetch::Player(POLARBLUNK.into()),
         result: Ok(ApiResponse {
@@ -321,10 +325,7 @@ fn auto_link_needs_its_setting_and_the_api_key() {
     for (name, settings, checks) in cases {
         let (mut core, now) = connected_core_with(settings);
         core.handle(Event::Tick, now);
-        let mut actions = members(&mut core, now);
-        // The member list asks Mojang for each member's UUID either way.
-        let mojang = fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK);
-        actions.extend(core.handle(mojang, now));
+        let actions = members(&mut core, now);
         let checked = actions.contains(&Action::Fetch(Fetch::Player(POLARBLUNK.into())));
         assert_eq!(checked, checks, "{name}: {actions:?}");
     }
@@ -355,8 +356,7 @@ fn saves_links(actions: &[Action]) -> bool {
         .any(|action| matches!(action, Action::Save(Part::Links(_))))
 }
 
-// The member list of a later day, whose check of PolarBlunk starts at the Hypixel profile,
-// because the Mojang answer stays cached for days.
+// The member list of a later day, whose check of PolarBlunk starts at the Hypixel profile.
 fn check_on_day(core: &mut Core, start: Instant, day: u64, discord: Option<&str>) -> Vec<Action> {
     let at = start + Duration::from_secs(day * 25 * 3600);
     core.handle(Event::Tick, at);
@@ -384,10 +384,6 @@ fn an_unlinked_auto_link_comes_back_only_after_the_profile_changes() {
             },
         )
     });
-    core.handle(
-        fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
-        now,
-    );
     core.handle(
         fetched(Fetch::Player(POLARBLUNK.into()), HYPIXEL_PLAYER),
         now,
@@ -462,10 +458,6 @@ fn turning_auto_link_off_stops_the_checks_in_the_queue() {
         }),
         now,
     );
-    core.handle(
-        fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
-        now,
-    );
     let actions = core.handle(
         fetched(Fetch::Player(POLARBLUNK.into()), HYPIXEL_PLAYER),
         now,
@@ -482,10 +474,6 @@ fn turning_auto_link_off_stops_the_checks_in_the_queue() {
 #[test]
 fn the_next_member_list_tries_a_refused_key_again() {
     let (mut core, now) = core_with_members(auto_settings());
-    core.handle(
-        fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
-        now,
-    );
     let refused = Event::Fetched(Fetched {
         fetch: Fetch::Player(POLARBLUNK.into()),
         result: Ok(ApiResponse {
@@ -526,10 +514,6 @@ fn a_failed_search_keeps_the_refusal() {
             },
         )
     });
-    core.handle(
-        fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
-        now,
-    );
     core.handle(
         fetched(Fetch::Player(POLARBLUNK.into()), HYPIXEL_PLAYER),
         now,

@@ -87,7 +87,7 @@ pub enum Outcome {
     // The Hypixel profile of the UUID names the member's Discord account.
     Linked(Ask, String),
     // The Discord name on the Hypixel profile of the UUID, for an auto-link.
-    Named(Ask, String, Option<String>),
+    Named(String, Option<String>),
     Alert(String),
     Guild(Result<ApiGuild, String>),
 }
@@ -246,7 +246,7 @@ impl Lookups {
                 let username = match &ask.purpose {
                     Purpose::Link(LinkCheck::Auto) => {
                         let named = named.map(String::from);
-                        return vec![Outcome::Named(ask, uuid.clone(), named)];
+                        return vec![Outcome::Named(uuid.clone(), named)];
                     }
                     Purpose::Link(LinkCheck::Member { username, .. }) => Some(username.as_str()),
                     _ => None,

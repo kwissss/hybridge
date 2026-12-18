@@ -4,7 +4,8 @@ use std::time::{Duration, Instant};
 
 use super::cards::{GREEN, escaped};
 use super::commands::{self, Level};
-use super::lookups::{KeyState, LinkCheck, Purpose};
+use super::directory::Player;
+use super::lookups::{Ask, KeyState, LinkCheck, Purpose};
 use super::{
     Action, Block, ButtonPress, Card, Core, Link, MemberSearch, MessageRef, Panel, PanelButton,
     Part, Response, Style,
@@ -16,11 +17,12 @@ const RECHECK: Duration = Duration::from_secs(24 * 3600);
 
 #[derive(Default)]
 pub struct AutoLinks {
-    // One player at a time, so a full member list never floods the APIs or holds up lookups.
+    // By UUID, one player at a time, so a full member list never floods the APIs or holds up
+    // lookups.
     queue: VecDeque<String>,
-    // The player under check by name, and once their profile is read, their UUID and the
-    // Discord username that the profile names.
-    current: Option<(String, Option<(String, String)>)>,
+    // The UUID of the player under check, and once their profile is read, the Discord
+    // username that the profile names.
+    current: Option<(String, Option<String>)>,
     // By UUID.
     checked: HashMap<String, Instant>,
     // Auto-links that their members have not heard about yet.
@@ -91,44 +93,24 @@ impl Core {
             && self.settings.guild_channel().is_some()
     }
 
-    // Each player by UUID once the player directory knows it, and by name, which the check
-    // looks up.
-    pub(super) fn auto_link_queue(
-        &mut self,
-        players: Vec<(Option<String>, String)>,
-        now: Instant,
-    ) -> Vec<Action> {
+    // Players by UUID, in the order given.
+    pub(super) fn auto_link_queue(&mut self, players: Vec<String>, now: Instant) -> Vec<Action> {
         if !self.auto_link_on() {
             return vec![];
         }
-        // The bridge account's profile can name an admin, who is not that player.
-        let unlinked: Vec<(String, bool)> = players
-            .into_iter()
-            .filter(|(uuid, _)| {
-                uuid.as_deref().is_none_or(|uuid| {
-                    self.link_of_uuid(uuid).is_none() && !self.bridge_account.is(uuid)
-                })
-            })
-            .map(|(uuid, player)| {
-                let recent = uuid
-                    .and_then(|uuid| self.auto_links.checked.get(&uuid))
-                    .is_some_and(|at| now.duration_since(*at) < RECHECK);
-                (player, recent)
-            })
-            .collect();
-        let auto = &mut self.auto_links;
-        for (player, recent) in unlinked {
-            let key = player.to_ascii_lowercase();
-            let waiting = auto
-                .queue
-                .iter()
-                .any(|queued| queued.eq_ignore_ascii_case(&key))
+        for uuid in players {
+            let auto = &self.auto_links;
+            let recent =
+                (auto.checked.get(&uuid)).is_some_and(|at| now.duration_since(*at) < RECHECK);
+            let waiting = auto.queue.contains(&uuid)
                 || auto
                     .current
                     .as_ref()
-                    .is_some_and(|(current, _)| current.eq_ignore_ascii_case(&key));
-            if !recent && !waiting {
-                auto.queue.push_back(player);
+                    .is_some_and(|(current, _)| *current == uuid);
+            // The bridge account's profile can name an admin, who is not that player.
+            let skipped = self.link_of_uuid(&uuid).is_some() || self.bridge_account.is(&uuid);
+            if !recent && !waiting && !skipped {
+                self.auto_links.queue.push_back(uuid);
             }
         }
         if self.auto_links.current.is_some() {
@@ -142,11 +124,18 @@ impl Core {
         if !self.auto_link_on() {
             self.auto_links.queue.clear();
         }
-        let Some(player) = self.auto_links.queue.pop_front() else {
+        let Some(uuid) = self.auto_links.queue.pop_front() else {
             return vec![];
         };
-        self.auto_links.current = Some((player.clone(), None));
-        self.look_up(player, None, Purpose::Link(LinkCheck::Auto), now)
+        self.auto_links.current = Some((uuid.clone(), None));
+        let name = self.shown_name(&uuid).to_string();
+        let ask = Ask {
+            requester: None,
+            player: name.clone(),
+            purpose: Purpose::Link(LinkCheck::Auto),
+        };
+        let outcomes = self.lookups.uuid_found(ask, Ok(Player { uuid, name }), now);
+        self.lookup_outcomes(outcomes, now)
     }
 
     // With a refused key, each check would fail at Hypixel, so the rest waits for the next
@@ -160,7 +149,6 @@ impl Core {
 
     pub(super) fn auto_link_named(
         &mut self,
-        player: String,
         uuid: String,
         named: Option<String>,
         now: Instant,
@@ -183,7 +171,7 @@ impl Core {
             actions.extend(self.auto_link_next(now));
             return actions;
         };
-        self.auto_links.current = Some((player, Some((uuid, username.clone()))));
+        self.auto_links.current = Some((uuid, Some(username.clone())));
         actions.push(Action::FindMember {
             channel: None,
             username,
@@ -198,13 +186,13 @@ impl Core {
         search: MemberSearch,
         now: Instant,
     ) -> Vec<Action> {
-        let Some((player, Some((uuid, searched)))) = &self.auto_links.current else {
+        let Some((uuid, Some(searched))) = &self.auto_links.current else {
             return vec![];
         };
         if searched != username {
             return vec![];
         }
-        let (player, uuid, searched) = (player.clone(), uuid.clone(), searched.clone());
+        let (uuid, searched) = (uuid.clone(), searched.clone());
         // The next member list checks the player again, with the refusal as it was.
         let member = match search {
             MemberSearch::Failed => {
@@ -239,6 +227,7 @@ impl Core {
             self.links.set(link.clone());
             actions.push(self.save_links());
             actions.extend(self.sync_link(&link));
+            let player = self.shown_name(&link.uuid);
             actions.push(Action::audit(Card::titled(
                 "Auto-link",
                 &format!(
