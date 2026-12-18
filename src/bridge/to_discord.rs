@@ -73,16 +73,16 @@ impl Core {
                     actions.extend(self.guild_joined(kind, player, now));
                     self.slot_freed(kind, now);
                 }
-                let channel = self
+                let Some(channel) = self
                     .settings
                     .notification_channel()
-                    .or(self.settings.guild_channel());
+                    .or(self.settings.guild_channel())
+                else {
+                    return actions;
+                };
                 if let Some(player) = player.as_deref()
                     && matches!(kind, Notification::LoggedIn | Notification::LoggedOut)
                 {
-                    let Some(channel) = channel else {
-                        return actions;
-                    };
                     let embed =
                         notification_embed(&text, Some(player), if good { GREEN } else { RED });
                     actions.extend(match self.settings.login_notices() {
@@ -92,9 +92,6 @@ impl Core {
                     });
                     return actions;
                 }
-                let Some(channel) = channel.filter(|_| self.settings.notifications()) else {
-                    return actions;
-                };
                 let (text, player) = match officer {
                     Some(officer) => {
                         let text =

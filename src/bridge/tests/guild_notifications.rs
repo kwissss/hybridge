@@ -96,7 +96,7 @@ fn guild_notifications_becomes_compact_embeds() {
 }
 
 #[test]
-fn guild_notifications_follows_the_settings() {
+fn guild_notifications_go_to_their_own_channel() {
     let promoted = "[VIP] Steve was promoted from Member to Officer";
     let notification_channel = NonZeroU64::new(77).unwrap();
     let mut core = core_from(settings().with_notification_channel(Some(notification_channel)));
@@ -106,11 +106,6 @@ fn guild_notifications_follows_the_settings() {
             notification_channel,
             vec![notification(promoted, "Steve", GREEN)]
         )]
-    );
-    let mut core = core_from(settings().with_notifications(false));
-    assert_eq!(
-        without_last_seen(core.handle(line(promoted), Instant::now())),
-        []
     );
 }
 

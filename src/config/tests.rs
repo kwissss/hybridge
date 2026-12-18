@@ -210,13 +210,6 @@ fn values_and_sources() {
             ),
         ),
         (
-            "guild notifications on by default",
-            &[TOKEN, CHANNEL],
-            &[],
-            |c| shown(c, Key::Notifications),
-            ("true", Source::Default),
-        ),
-        (
             "guild notifications channel from variable",
             &[
                 TOKEN,
@@ -403,7 +396,7 @@ fn rows_show_values_and_sources_without_secrets() {
         row("guild_notifications.logins"),
         Some(("latest", "default"))
     );
-    assert_eq!(rows.len(), 44);
+    assert_eq!(rows.len(), 43);
     assert!(!format!("{rows:?}").contains("t0ken"));
 }
 
@@ -447,7 +440,7 @@ fn rows_show_values_as_they_are_written() {
     assert_eq!(value("relay.filtered_words"), "bad, worse");
     assert_eq!(value("discord.admin_roles"), "7, 8");
     assert_eq!(value("relay.link_encoder"), "none");
-    assert_eq!(value("guild_notifications.enabled"), "true");
+    assert_eq!(value("discord.auto_link"), "true");
 }
 
 #[test]
