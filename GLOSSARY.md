@@ -171,7 +171,7 @@ A message of the bot in Discord's layout components: a box in a color, with a pl
 _Avoid_: Embed (only the `embed` chat style uses one), panel (the `/config` screen)
 
 **Chat style**:
-How the bridge shows lines from the game in a bridge channel. `embed` puts the player's head and name over the lines in the rank color. `card` puts the name in bold over the lines in a card. `player_card` and `player` post through a webhook of the bot with the player's name and head, as a card or as plain text. No style shows the Hypixel rank. A reply to a post in any style names its player in the game: the `embed` style reads the player from the embed, and the other styles find the player's UUID by the post's message ID.
+How the bridge shows lines from the game in a bridge channel. `embed` puts the player's head and name over the lines in the rank color. `card` puts the name in bold over the lines in a card. `player_card` and `player` post through a webhook of the bot with the player's name and head, as a card or as plain text. No style shows the Hypixel rank. A reply to a post in any style names its player in the game: the `embed` and `card` styles read the player's name from the post, and the player styles find the player's UUID by the post's message ID.
 _Avoid_: Chat format, message style
 
 **Post tag**:

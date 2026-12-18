@@ -104,9 +104,10 @@ pub use departures::{Departure, Kick};
 use directory::{Directory, Waiting};
 pub use directory::{PlayerName, player_of};
 pub use events::{
-    AccountState, Action, Attachment, Autocomplete, Button, ButtonPress, ChatText, DiscordMessage,
-    DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames,
-    ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response, Side, SlashCommand,
+    AccountState, Action, Attachment, Autocomplete, BridgePost, Button, ButtonPress, ChatText,
+    DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberSearch,
+    MentionNames, ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response, Side,
+    SlashCommand,
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};

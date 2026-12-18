@@ -202,9 +202,16 @@ pub struct DiscordUser {
 #[derive(Debug, PartialEq)]
 pub struct Reply {
     pub author: DiscordUser,
-    // The embeds of the post, when the bridge itself posted it.
-    pub bridge_post: Option<Vec<PostedEmbed>>,
+    pub bridge_post: Option<BridgePost>,
     pub message: NonZeroU64,
+}
+
+// A post of the bridge itself.
+#[derive(Debug, PartialEq)]
+pub enum BridgePost {
+    Embeds(Vec<PostedEmbed>),
+    // The text of the card's first section.
+    Card(String),
 }
 
 #[derive(Debug, PartialEq)]
