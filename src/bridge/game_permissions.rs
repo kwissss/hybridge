@@ -107,13 +107,19 @@ impl Core {
         announcement: &ListAnnouncement,
         now: Instant,
     ) -> Vec<Action> {
-        match announcement {
-            ListAnnouncement::Changed(uuid) if self.bridge_account.uuid() == Some(*uuid) => {
-                let all: Vec<GamePermission> = self.game_refusals.0.keys().copied().collect();
-                self.try_again_in_game(&all, now)
-            }
-            _ => vec![],
+        let changed = match announcement {
+            ListAnnouncement::Changed(uuid) => self.bridge_account.uuid() == Some(*uuid),
+            ListAnnouncement::Listed {
+                account_rank_changed,
+                ..
+            } => *account_rank_changed,
+            _ => false,
+        };
+        if !changed {
+            return vec![];
         }
+        let all: Vec<GamePermission> = self.game_refusals.0.keys().copied().collect();
+        self.try_again_in_game(&all, now)
     }
 
     // The features of the page try again at once.

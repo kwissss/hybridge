@@ -18,7 +18,7 @@ impl Core {
 
     fn announced(&mut self, announcement: ListAnnouncement, now: Instant) -> Vec<Action> {
         match announcement {
-            ListAnnouncement::Listed { online, guild } => {
+            ListAnnouncement::Listed { online, guild, .. } => {
                 if let Some(guild) = guild {
                     self.bridge_account.found_guild(guild);
                 }

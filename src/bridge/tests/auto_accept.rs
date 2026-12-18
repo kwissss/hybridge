@@ -1,7 +1,9 @@
 use super::auto_links::{MOJANG_POLARBLUNK, MOJANG_STEVE, link};
+use super::invite_ranks::ranked_guild;
 use super::join_requests::{
     HYPIXEL_POLARBLUNK, JOINED, NOT_BANNED, NOT_LINKED, REQUEST, polarblunk_request, request_post,
 };
+use super::members_page::{feed, list_of, listed};
 use super::moderation::OFFICER;
 use super::*;
 
@@ -377,4 +379,40 @@ fn auto_accept_tries_again_a_day_after_the_refusal_and_after_a_rank_change() {
     let promoted = "[VIP+] KRISTIAAAAAAAAAN was promoted from Officer to Admin";
     core.handle(line(promoted), day);
     assert!(!joining_page(&mut core, day).contains(DISABLED));
+}
+
+// Role sync reads the member list after the login and every 6 hours.
+fn read_list_at(core: &mut Core, started: Event, list: Vec<Event>, at: Instant) {
+    let started = core.handle(started, at);
+    let sent = sends_over_time(core, started, at);
+    assert!(
+        sent.contains(&Action::SendInGame("g members".into())),
+        "{sent:?}"
+    );
+    feed(core, list, at + Duration::from_secs(6));
+}
+
+#[test]
+fn auto_accept_tries_again_when_a_member_list_read_shows_a_new_rank() {
+    let (settings, kept) = auto_accept(0);
+    let synced = settings.with_verified_role(NonZeroU64::new(31));
+    let (mut core, now) = connected_core_with((synced, kept));
+    let login = account_login("KRISTIAAAAAAAAAN");
+    read_list_at(&mut core, login, ranked_guild(), now);
+    let refused = now + Duration::from_secs(60);
+    steve_requests(&mut core, refused);
+    core.handle(line(NO_INVITES), refused);
+    let same = now + Duration::from_secs(6 * 3600);
+    read_list_at(&mut core, Event::Tick, ranked_guild(), same);
+    assert!(joining_page(&mut core, same).contains(DISABLED));
+    let promoted = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[MVP++] Notch ●  ", &[false]),
+        line(""),
+        line("                             -- Admin --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+    ]);
+    let later = same + Duration::from_secs(6 * 3600);
+    read_list_at(&mut core, Event::Tick, promoted, later);
+    assert!(!joining_page(&mut core, later).contains(DISABLED));
 }
