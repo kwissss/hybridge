@@ -203,7 +203,7 @@ impl Core {
         if (self.waitlist_open() && (queue > 0 || offers)) || !self.settings.auto_accept {
             return self.join_request(player, JoinCheck::unbanned(""), None, now);
         }
-        if self.settings.min_level == 0 || self.links.of_player(player).is_none() {
+        if self.settings.min_level == 0 || self.link_of_player(player).is_none() {
             return self.auto_accept(player, None, now);
         }
         if !self.settings.lookups {
@@ -234,7 +234,7 @@ impl Core {
 
     // The level is None when no minimum applies.
     fn auto_accept(&mut self, player: &str, level: Option<u64>, now: Instant) -> Vec<Action> {
-        let Some(member) = self.links.of_player(player).map(|link| link.discord) else {
+        let Some(member) = self.link_of_player(player).map(|link| link.discord) else {
             let why = "they have no linked Discord account";
             return self.not_taken(player, why, level.map(Ok), now);
         };

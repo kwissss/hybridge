@@ -11,10 +11,7 @@ fn role(id: u64) -> NonZeroU64 {
 
 fn synced_settings() -> Settings {
     Settings {
-        links: vec![Link {
-            discord: role(7),
-            minecraft: "Steve".into(),
-        }],
+        links: vec![super::auto_links::link(7, "Steve")],
         roles: RoleSync {
             verified: Some(role(VERIFIED)),
             guild_member: Some(role(MEMBER)),
@@ -127,10 +124,11 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
     };
     let start = embed.description.find("!link ").unwrap() + 6;
     let code = &embed.description[start..start + 6];
-    let actions = core.handle(
+    core.handle(
         line(&format!("Guild > [VIP] Alex [Member]: !link {code}")),
         now,
     );
+    let actions = core.handle(super::auto_links::mojang("Alex"), now);
     assert!(
         actions.contains(&Action::SyncRoles {
             channel: Some(GUILD_CHANNEL),
@@ -226,10 +224,11 @@ fn a_replaced_link_takes_the_roles_of_the_old_member() {
     };
     let start = embed.description.find("!link ").unwrap() + 6;
     let code = embed.description[start..start + 6].to_string();
-    let actions = core.handle(
+    core.handle(
         line(&format!("Guild > [VIP] Steve [Officer]: !link {code}")),
         now,
     );
+    let actions = core.handle(super::auto_links::mojang("Steve"), now);
     assert!(
         actions.contains(&Action::SyncRoles {
             channel: Some(GUILD_CHANNEL),

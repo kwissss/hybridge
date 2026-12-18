@@ -101,7 +101,7 @@ impl Core {
 
     // The place of a player in the queue, counted from 1, through their link.
     pub(super) fn queue_place(&self, player: &str) -> Option<usize> {
-        let member = self.links.of_player(player)?.discord;
+        let member = self.link_of_player(player)?.discord;
         Some(self.waitlist.queue_index(member)? + 1)
     }
 
@@ -189,7 +189,7 @@ impl Core {
                     let text = "You need a linked Minecraft account to join the waitlist. Run /link first.";
                     return vec![reply(text, RED)];
                 };
-                if self.roster_lists(&link.minecraft) == Some(true) {
+                if self.roster_lists(self.link_name(link)) == Some(true) {
                     return vec![reply("You are already in the guild.", RED)];
                 }
                 self.waitlist.queue.push(member);

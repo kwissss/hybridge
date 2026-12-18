@@ -45,6 +45,7 @@ mod send_queue;
 mod setting;
 mod setting_fields;
 mod setting_input;
+mod stored_names;
 mod suggestions;
 mod to_discord;
 mod to_game;
@@ -339,6 +340,7 @@ impl Core {
         let mut actions = self.directory_tick(now);
         actions.extend(self.apply(event, now));
         if first {
+            actions.extend(self.convert_stored_names(now));
             actions.extend(self.start_waitlist(now));
             actions.extend(self.end_kept_approvals());
         }

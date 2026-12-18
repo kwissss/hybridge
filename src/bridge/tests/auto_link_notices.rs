@@ -128,6 +128,7 @@ fn a_refused_notice_about_a_replaced_link_is_not_kept() {
     core.handle(discord("Alice", "hi"), now);
     // An admin linked the member to Steve while Discord refused the notice.
     core.handle(forcelink_steve(), now);
+    core.handle(super::auto_links::mojang("Steve"), now);
     assert_eq!(
         core.handle(Event::DirectMessageFailed(link(9, "PolarBlunk")), now),
         []

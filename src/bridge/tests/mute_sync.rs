@@ -1,12 +1,10 @@
+use super::auto_links::{STEVE, link};
 use super::*;
 
 // The Discord author of `message`, linked to Steve.
 fn linked_settings() -> Settings {
     Settings {
-        links: vec![Link {
-            discord: NonZeroU64::new(9).unwrap(),
-            minecraft: "Steve".into(),
-        }],
+        links: vec![link(9, "Steve")],
         ..settings()
     }
 }
@@ -74,10 +72,7 @@ fn only_a_linked_player_mute_blocks() {
         (
             "guild chat mute",
             Settings {
-                links: vec![Link {
-                    discord: NonZeroU64::new(9).unwrap(),
-                    minecraft: "Boss".into(),
-                }],
+                links: vec![link(9, "Boss")],
                 ..settings()
             },
             "[MVP++] Boss has muted the guild chat for 1h",
@@ -115,4 +110,20 @@ fn mutes_from_the_store_hold_after_a_restart() {
         core.handle(discord("Alice", "back"), later),
         [gc("Alice: back")]
     );
+}
+
+#[test]
+fn a_mute_is_stored_by_uuid() {
+    let (mut core, now) = connected_core_with(Settings {
+        player_names: vec![PlayerName {
+            uuid: STEVE.into(),
+            name: "Steve".into(),
+            at: wall(0),
+        }],
+        ..linked_settings()
+    });
+    let actions = core.handle(line("[MVP++] Boss has muted [VIP] Steve for 1h"), now);
+    let saved = Action::SaveMutes(vec![(STEVE.into(), Duration::from_secs(3600))]);
+    assert_eq!(actions[0], saved, "{actions:?}");
+    assert!(blocked(&core.handle(discord("Alice", "hi"), now)));
 }

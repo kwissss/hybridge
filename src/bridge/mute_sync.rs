@@ -8,8 +8,9 @@ use super::{Action, Core};
 
 #[derive(Default)]
 pub struct Mutes {
-    // By lowercase name: the name as Hypixel writes it, and the end of the mute.
-    until: HashMap<String, (String, Instant)>,
+    // By UUID. A mute from before mutes held the UUID, or of a player whom the directory did
+    // not know, goes by lowercase name.
+    pub(super) until: HashMap<String, Instant>,
     // As the store held them at start, with the time left, until the first event gives a time.
     pending: Vec<(String, Duration)>,
 }
@@ -55,7 +56,7 @@ impl Core {
         for (player, left) in std::mem::take(&mut self.mutes.pending) {
             self.mutes
                 .until
-                .insert(player.to_ascii_lowercase(), (player, now + left));
+                .insert(player.to_ascii_lowercase(), now + left);
         }
     }
 
@@ -67,19 +68,21 @@ impl Core {
         player: &str,
         now: Instant,
     ) -> Vec<Action> {
-        let key = player.to_ascii_lowercase();
+        // A player whom the directory does not know goes by name until the next start.
+        let key = self
+            .uuid_of(player)
+            .map_or_else(|| player.to_ascii_lowercase(), String::from);
         match kind {
             Notification::Muted => {
                 let Some(length) = text.rsplit_once(" for ").and_then(|(_, rest)| length(rest))
                 else {
                     return vec![];
                 };
-                self.mutes
-                    .until
-                    .insert(key, (player.to_string(), now + length));
+                self.mutes.until.insert(key, now + length);
             }
             Notification::Unmuted => {
-                if self.mutes.until.remove(&key).is_none() {
+                let by_name = self.mutes.until.remove(&player.to_ascii_lowercase());
+                if self.mutes.until.remove(&key).or(by_name).is_none() {
                     return vec![];
                 }
             }
@@ -91,8 +94,13 @@ impl Core {
     // The time left on the mute of a Discord member's linked account.
     pub(super) fn muted_for(&self, member: NonZeroU64, now: Instant) -> Option<(String, Duration)> {
         let link = self.links.of_discord(member)?;
-        let (name, until) = self.mutes.until.get(&link.minecraft.to_ascii_lowercase())?;
-        (now < *until).then(|| (name.clone(), *until - now))
+        let name = self.link_name(link);
+        let until = link
+            .uuid
+            .as_ref()
+            .and_then(|uuid| self.mutes.until.get(uuid))
+            .or_else(|| self.mutes.until.get(&name.to_ascii_lowercase()))?;
+        (now < *until).then(|| (name.to_string(), *until - now))
     }
 
     pub(super) fn muted_notice(name: &str, display: &str, left_for: Duration) -> Embed {
@@ -108,13 +116,13 @@ impl Core {
         }
     }
 
-    fn save_mutes(&mut self, now: Instant) -> Action {
-        self.mutes.until.retain(|_, (_, until)| now < *until);
+    pub(super) fn save_mutes(&mut self, now: Instant) -> Action {
+        self.mutes.until.retain(|_, until| now < *until);
         let mut mutes: Vec<(String, Duration)> = self
             .mutes
             .until
-            .values()
-            .map(|(name, until)| (name.clone(), *until - now))
+            .iter()
+            .map(|(key, until)| (key.clone(), *until - now))
             .collect();
         mutes.sort();
         Action::SaveMutes(mutes)

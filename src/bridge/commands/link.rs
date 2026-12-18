@@ -74,7 +74,7 @@ fn unlink(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
     }
 }
 
-fn force_link(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
+fn force_link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let (Requester::Slash(interaction, _), Caller::Discord(admin)) =
         (invocation.requester, invocation.caller)
     else {
@@ -86,5 +86,5 @@ fn force_link(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action
         return vec![];
     };
     let player = arguments.next().unwrap_or_default();
-    core.force_link(admin, member, player, interaction)
+    core.force_link(admin, member, player, interaction, now)
 }

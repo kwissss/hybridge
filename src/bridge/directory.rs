@@ -3,6 +3,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::bans::BanRequest;
+use super::chat_line::Chat;
 use super::commands::valid_player_name;
 use super::lookups::{Waiter, player_of, unavailable};
 use super::panel_pages::Area;
@@ -50,6 +51,20 @@ pub enum UuidUse {
     Offer(NonZeroU64),
     // A Hypixel fetch, which goes by UUID.
     Hypixel(Waiter),
+    // The sender of a link code, whose /link reply waits for the link.
+    LinkCode {
+        member: NonZeroU64,
+        token: String,
+        chat: Chat,
+    },
+    // A /forcelink, whose reply was deferred.
+    ForceLink {
+        admin: NonZeroU64,
+        member: NonZeroU64,
+        token: String,
+    },
+    // A link, link notice, or mute from before they held the UUID.
+    Stored,
 }
 
 #[derive(Default)]
@@ -75,7 +90,7 @@ impl Directory {
     }
 }
 
-fn valid_uuid(uuid: &str) -> bool {
+pub(super) fn valid_uuid(uuid: &str) -> bool {
     uuid.len() == 32 && uuid.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
@@ -252,6 +267,23 @@ impl Core {
             (UuidUse::Offer(member), Ok(uuid)) => self.offer_uuid_found(member, uuid, now),
             // The offer holder is then found by name.
             (UuidUse::Offer(_), Err(_)) => vec![],
+            (
+                UuidUse::LinkCode {
+                    member,
+                    token,
+                    chat,
+                },
+                uuid,
+            ) => self.link_code_found(member, token, chat, &player, uuid, now),
+            (
+                UuidUse::ForceLink {
+                    admin,
+                    member,
+                    token,
+                },
+                uuid,
+            ) => self.force_link_found(admin, member, token, &player, uuid),
+            (UuidUse::Stored, uuid) => self.stored_found(&player, uuid, now),
             (UuidUse::Hypixel(waiter), uuid) => {
                 let outcomes = self.lookups.uuid_found(waiter, player, uuid, now);
                 self.lookup_outcomes(outcomes, now)

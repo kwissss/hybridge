@@ -104,8 +104,7 @@ impl Core {
                 .iter()
                 .any(|protected| protected.eq_ignore_ascii_case(rank));
             let away = self
-                .links
-                .of_player(name)
+                .link_of_player(name)
                 .is_some_and(|link| self.inactivity_notice(link.discord).is_some());
             if protected || away || self.bridge_account.is(name) {
                 continue;

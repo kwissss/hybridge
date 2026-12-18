@@ -140,7 +140,7 @@ impl Core {
         match kind {
             Notification::JoinedGuild => {
                 self.roster.members.insert(key, (player.to_string(), None));
-                if self.links.of_player(player).is_none() {
+                if self.link_of_player(player).is_none() {
                     return self.auto_link_queue(vec![player.to_string()], now);
                 }
             }
@@ -160,7 +160,7 @@ impl Core {
             }
             _ => return vec![],
         }
-        let link = self.links.of_player(player).cloned();
+        let link = self.link_of_player(player).cloned();
         link.and_then(|link| self.sync_link(&link))
             .into_iter()
             .collect()
@@ -172,10 +172,8 @@ impl Core {
         if !sync.enabled() {
             return None;
         }
-        let entry = self
-            .roster
-            .members
-            .get(&link.minecraft.to_ascii_lowercase());
+        let name = self.link_name(link);
+        let entry = self.roster.members.get(&name.to_ascii_lowercase());
         let mut add: Vec<NonZeroU64> = sync.verified.into_iter().collect();
         if self.roster.known {
             if entry.is_some() {
@@ -196,7 +194,7 @@ impl Core {
         };
         let nickname = sync
             .nicknames
-            .then(|| entry.map_or_else(|| link.minecraft.clone(), |(name, _)| name.clone()));
+            .then(|| entry.map_or_else(|| name.to_string(), |(name, _)| name.clone()));
         Some(Action::SyncRoles {
             channel: None,
             member: link.discord,

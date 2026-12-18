@@ -27,9 +27,28 @@ pub(super) fn id(id: u64) -> NonZeroU64 {
     NonZeroU64::new(id).unwrap()
 }
 
+// Mojang's UUID for Steve and PolarBlunk, and a made-up one for any other player.
+pub(super) fn uuid_for(player: &str) -> String {
+    match player {
+        "Steve" => STEVE.into(),
+        "PolarBlunk" => POLARBLUNK.into(),
+        _ => {
+            let hex: String = player.bytes().map(|byte| format!("{byte:02x}")).collect();
+            format!("{hex:0>32}")
+        }
+    }
+}
+
+// Mojang's answer for the player, with the UUID of uuid_for.
+pub(super) fn mojang(player: &str) -> Event {
+    let body = format!(r#"{{"id":"{}","name":"{player}"}}"#, uuid_for(player));
+    fetched(Fetch::Uuid(player.to_ascii_lowercase()), &body)
+}
+
 pub(super) fn link(discord: u64, minecraft: &str) -> Link {
     Link {
         discord: id(discord),
+        uuid: Some(uuid_for(minecraft)),
         minecraft: minecraft.into(),
     }
 }

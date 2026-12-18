@@ -30,9 +30,12 @@ impl Drop for Folder {
     }
 }
 
+const STEVE: &str = "5fe2d4a1b8a54e4f9d7c6b5a4f3e2d1c";
+
 fn link(discord: u64, minecraft: &str) -> Link {
     Link {
         discord: NonZeroU64::new(discord).unwrap(),
+        uuid: Some(format!("{discord:032x}")),
         minecraft: minecraft.into(),
     }
 }
@@ -52,6 +55,48 @@ fn links_survive_a_restart() {
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(store.links(), [link(1_234_567_890_123_456_789, "Steve")]);
+}
+
+#[test]
+fn a_link_keeps_its_uuid_and_name_across_a_restart() {
+    let folder = Folder::new("link-uuid");
+    let store = Store::open(&folder.database()).unwrap();
+    let steve = Link {
+        discord: member(7),
+        uuid: Some(STEVE.into()),
+        minecraft: "Steve".into(),
+    };
+    store.save_links(std::slice::from_ref(&steve));
+    store.save_link_notices(std::slice::from_ref(&steve));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.links(), std::slice::from_ref(&steve));
+    assert_eq!(store.link_notices(), [steve]);
+}
+
+#[test]
+fn links_from_before_uuids_keep_their_name_without_a_uuid() {
+    let folder = Folder::new("link-names");
+    let connection = Connection::open(folder.database()).unwrap();
+    connection
+        .execute_batch(&MIGRATIONS[..12].concat())
+        .unwrap();
+    connection.pragma_update(None, "user_version", 12).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO links (discord, minecraft) VALUES (7, 'Steve');
+             INSERT INTO link_notices (discord, minecraft) VALUES (7, 'Steve');",
+        )
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    let steve = Link {
+        discord: member(7),
+        uuid: None,
+        minecraft: "Steve".into(),
+    };
+    assert_eq!(store.links(), std::slice::from_ref(&steve));
+    assert_eq!(store.link_notices(), [steve]);
 }
 
 #[test]
@@ -266,14 +311,14 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let folder = Folder::new("newer");
     drop(Store::open(&folder.database()).unwrap());
     let connection = Connection::open(folder.database()).unwrap();
-    connection.pragma_update(None, "user_version", 13).unwrap();
+    connection.pragma_update(None, "user_version", 14).unwrap();
     drop(connection);
     let Err(err) = Store::open(&folder.database()) else {
         panic!("a newer database opened");
     };
     assert_eq!(
         err.to_string(),
-        "/config/hybridge.db has schema version 13, but this Hybridge knows only up to 12. A \
+        "/config/hybridge.db has schema version 14, but this Hybridge knows only up to 13. A \
          newer Hybridge wrote it, so start that version again."
     );
 }

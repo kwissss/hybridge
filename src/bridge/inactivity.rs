@@ -62,7 +62,7 @@ impl Core {
         if !reason.is_empty() {
             fields.push(("Reason".into(), reason.into()));
         }
-        let player = &link.minecraft;
+        let player = self.link_name(&link);
         let text = format!("{player} is away");
         let post = Embed {
             fields,
@@ -88,7 +88,7 @@ impl Core {
     ) -> Result<NoticeChange, String> {
         let own = |link: &Option<Link>, player: &str| {
             link.as_ref()
-                .is_some_and(|link| link.minecraft.eq_ignore_ascii_case(player))
+                .is_some_and(|link| self.link_name(link).eq_ignore_ascii_case(player))
         };
         let (target, text, post) = match player.filter(|player| !own(&link, player)) {
             Some(player) => {
@@ -97,14 +97,14 @@ impl Core {
                         "Only officers can end the inactivity notice of another player.".into(),
                     );
                 }
-                let target = self.links.of_player(&player).cloned();
+                let target = self.link_of_player(&player).cloned();
                 let target = target
                     .filter(|target| self.inactivity_notice(target.discord).is_some())
                     .ok_or(format!(
                         "{player} has no inactivity notice. Check the name, or see who is away \
                          on the Members page."
                     ))?;
-                let name = target.minecraft.clone();
+                let name = self.link_name(&target).to_string();
                 let text = format!("Removed the inactivity notice of {name}.");
                 let post = format!("{officer} removed the inactivity notice of {name}");
                 (target, text, notification_embed(&post, Some(&name), YELLOW))
@@ -118,8 +118,8 @@ impl Core {
                             .into(),
                     );
                 }
-                let post = format!("{} is back", link.minecraft);
-                let post = notification_embed(&post, Some(&link.minecraft), GREEN);
+                let name = self.link_name(&link);
+                let post = notification_embed(&format!("{name} is back"), Some(name), GREEN);
                 (link, "Your inactivity notice ended.".into(), post)
             }
         };
