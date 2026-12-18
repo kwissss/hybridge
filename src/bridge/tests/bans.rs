@@ -365,6 +365,7 @@ fn a_banned_player_who_joins_anyway_is_kicked_with_an_alert() {
     assert_eq!(
         without_saves(core.handle(steve(), now)),
         [
+            steve_joined(),
             alert(
                 "Steve joined the guild but is banned, so Hybridge kicks them. Reason: griefing",
                 RED

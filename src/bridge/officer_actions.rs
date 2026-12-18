@@ -20,7 +20,8 @@ use super::{Action, Card, Core, Interaction, Kick, MessageRef, Response};
 pub(super) struct OfficerAction {
     pub(super) definition: &'static Definition,
     pub(super) officer: Officer,
-    // As the officer wrote it, for the audit entry.
+    // As the officer wrote it, for the audit entry, with the player as the player directory
+    // spells them once found.
     pub(super) command: String,
     // As the officer wrote it, until the player directory gives its spelling.
     pub(super) player: String,
@@ -62,7 +63,7 @@ pub(super) enum Lookup {
 }
 
 // The member who asks for an action, as the entry hands them to the first gate.
-pub(super) struct Asker {
+pub(crate) struct Asker {
     pub(super) id: NonZeroU64,
     pub(super) name: String,
     pub(super) roles: Vec<NonZeroU64>,
@@ -205,6 +206,15 @@ impl OfficerAction {
         }
     }
 
+    // The command starts with the player as the first argument.
+    fn spell_player(&mut self, name: String) {
+        let typed = format!("/{} {}", self.definition.name, self.player);
+        if let Some(rest) = self.command.strip_prefix(&typed) {
+            self.command = format!("/{} {name}{rest}", self.definition.name);
+        }
+        self.player = name;
+    }
+
     pub(super) fn reader(&self) -> Reader {
         Reader::reply(self.definition, &self.player)
     }
@@ -262,7 +272,7 @@ impl Core {
         asker: Asker,
         arguments: &[String],
         reply: Reply,
-        own: Option<&str>,
+        refusal: Option<&str>,
     ) -> Result<(Officer, Reply), Vec<Action>> {
         let level = match asker.via {
             Via::Command => self.level_for(&asker.roles, definition),
@@ -270,7 +280,7 @@ impl Core {
             Via::Panel { manager: false } => self.level_of(&asker.roles),
         };
         if level < definition.level {
-            let (title, text) = match own {
+            let (title, text) = match refusal {
                 Some(text) => (definition.title, text.to_string()),
                 None => ("Not allowed", level_text(definition)),
             };
@@ -400,7 +410,7 @@ impl Core {
                     let second = action.rank.as_ref().map_or("", |asked| &asked.named);
                     *line = self.guild_line(action.definition, &name, second);
                 }
-                action.player = name;
+                action.spell_player(name);
                 action.lookup = Lookup::Found(uuid);
             }
             Err(Unknown {

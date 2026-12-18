@@ -221,7 +221,7 @@ fn off_in_any_case_turns_a_limit_or_a_condition_off() {
 }
 
 #[test]
-fn each_option_of_a_pick_one_setting_reads_from_its_word() {
+fn each_choice_of_a_pick_one_setting_reads_from_its_word() {
     let rows = [
         ("relay.chat_style", "embed"),
         ("relay.chat_style", "card"),

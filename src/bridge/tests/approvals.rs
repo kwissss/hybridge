@@ -446,7 +446,7 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
                 "Another officer must approve this. The request is in <#43>.",
                 YELLOW
             ),
-            waits(600, "Ban", "/ban steve griefing")
+            waits(600, "Ban", "/ban Steve griefing")
         ]
     );
     let ban = Ban {
@@ -466,7 +466,7 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
                 "b9",
                 Response::UpdateCard(answer(
                     "Ban",
-                    "<@9> approved it. Running /ban steve griefing…",
+                    "<@9> approved it. Running /ban Steve griefing…",
                     YELLOW
                 ))
             ),

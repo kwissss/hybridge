@@ -31,7 +31,7 @@ impl Core {
             "## 🧹 Purge\nKicks the members who fail a stay condition, after you check the list. Members of protected ranks and members who are away with an inactivity notice are never on it.".into(),
         )];
         if let Some(run) = &self.purge.run {
-            blocks.extend(run_blocks(panel, run));
+            blocks.extend(self.run_blocks(panel, run));
             return blocks;
         }
         if let Some(review) = &self.purge.review {
@@ -179,47 +179,52 @@ fn unseen_note(unseen: usize) -> String {
     )
 }
 
-fn run_blocks(panel: NonZeroU64, run: &PurgeRun) -> Vec<Block> {
-    let done = run.kicked + run.failed.len();
-    if let Some(current) = &run.current {
-        let text = match run.stopped {
-            Some(_) => format!("Stopping after the kick of **{current}**…"),
-            None => format!("Kicking **{current}**… {done} of {} done.", run.total),
-        };
-        let mut blocks = vec![Block::Text(text)];
-        if run.stopped.is_none() {
-            blocks.push(Block::Buttons(vec![page_button(
+impl Core {
+    fn run_blocks(&self, panel: NonZeroU64, run: &PurgeRun) -> Vec<Block> {
+        let done = run.kicked + run.failed.len();
+        if let Some(current) = &run.current {
+            let current = self.shown_name(current);
+            let text = match run.stopped {
+                Some(_) => format!("Stopping after the kick of **{current}**…"),
+                None => format!("Kicking **{current}**… {done} of {} done.", run.total),
+            };
+            let mut blocks = vec![Block::Text(text)];
+            if run.stopped.is_none() {
+                blocks.push(Block::Buttons(vec![page_button(
+                    panel,
+                    Area::Purge,
+                    "stop",
+                    "Stop",
+                    Style::Danger,
+                )]));
+            }
+            return blocks;
+        }
+        let mut text = format!(
+            "Kicked {} of {}.",
+            run.kicked,
+            plural(run.total as u64, "member")
+        );
+        if let Some(why) = run.stopped {
+            text = format!("{why} {text}");
+        }
+        if !run.failed.is_empty() {
+            let failed: Vec<&str> = run
+                .failed
+                .iter()
+                .map(|uuid| self.shown_name(uuid))
+                .collect();
+            text.push_str(&format!("\n-# Hypixel did not kick {}.", failed.join(", ")));
+        }
+        vec![
+            Block::Text(text),
+            Block::Buttons(vec![page_button(
                 panel,
                 Area::Purge,
-                "stop",
-                "Stop",
-                Style::Danger,
-            )]));
-        }
-        return blocks;
+                "done",
+                "Done",
+                Style::Secondary,
+            )]),
+        ]
     }
-    let mut text = format!(
-        "Kicked {} of {}.",
-        run.kicked,
-        plural(run.total as u64, "member")
-    );
-    if let Some(why) = run.stopped {
-        text = format!("{why} {text}");
-    }
-    if !run.failed.is_empty() {
-        text.push_str(&format!(
-            "\n-# Hypixel did not kick {}.",
-            run.failed.join(", ")
-        ));
-    }
-    vec![
-        Block::Text(text),
-        Block::Buttons(vec![page_button(
-            panel,
-            Area::Purge,
-            "done",
-            "Done",
-            Style::Secondary,
-        )]),
-    ]
 }

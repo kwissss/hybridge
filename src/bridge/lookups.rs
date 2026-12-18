@@ -87,7 +87,7 @@ pub enum Outcome {
     // The Hypixel profile of the UUID names the member's Discord account.
     Linked(Ask, String),
     // The Discord name on the Hypixel profile of the UUID, for an auto-link.
-    Named(Ask, String, Option<String>),
+    Named(String, Option<String>),
     Alert(String),
     Guild(Result<ApiGuild, String>),
 }
@@ -229,12 +229,9 @@ impl Lookups {
             | Fetch::SkyBlockVersion => vec![],
             // Nobody waits for a key check, so it has no body to use.
             Fetch::KeyCheck => vec![],
-            Fetch::Guild(account) => vec![Outcome::Guild(
+            Fetch::Guild(_) => vec![Outcome::Guild(
                 members_of(body)
-                    .map(|members| ApiGuild {
-                        account: account.clone(),
-                        members,
-                    })
+                    .map(|members| ApiGuild { members })
                     .ok_or_else(|| unavailable(fetch)),
             )],
             Fetch::Player(uuid) => {
@@ -246,7 +243,7 @@ impl Lookups {
                 let username = match &ask.purpose {
                     Purpose::Link(LinkCheck::Auto) => {
                         let named = named.map(String::from);
-                        return vec![Outcome::Named(ask, uuid.clone(), named)];
+                        return vec![Outcome::Named(uuid.clone(), named)];
                     }
                     Purpose::Link(LinkCheck::Member { username, .. }) => Some(username.as_str()),
                     _ => None,

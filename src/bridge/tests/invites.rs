@@ -170,7 +170,7 @@ fn inviting_a_member_or_a_banned_player_sends_nothing_and_says_why() {
             without_saves(invite(&mut core, "steve", now)),
             [
                 refused("Invite", reply),
-                audit("Invite", "/invite steve", reply, RED),
+                audit("Invite", "/invite Steve", reply, RED),
             ],
             "{label}"
         );
@@ -347,7 +347,7 @@ fn an_invite_with_the_prefix_refuses_in_the_channel_after_the_checks() {
         without_saves(core.handle(prefix_invite("steve", &[OFFICER_ROLE]), now)),
         [
             in_channel(answer("Invite", reply, RED)),
-            audit("Invite", "/invite steve", reply, RED),
+            audit("Invite", "/invite Steve", reply, RED),
         ]
     );
     let (mut core, now) = ready_core();

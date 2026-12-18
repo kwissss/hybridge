@@ -63,10 +63,11 @@ fn guild_notifications_become_compact_cards() {
     ];
     for (text, expected) in cases {
         let mut core = core_from(settings().with_login_notices(LoginNotices::On));
-        let actions: Vec<Action> = without_saves(core.handle(line(text), Instant::now()))
-            .into_iter()
-            .filter(|action| !matches!(action, Action::Fetch(_)))
-            .collect();
+        let actions: Vec<Action> =
+            without_saves(after_the_wait(&mut core, line(text), Instant::now()))
+                .into_iter()
+                .filter(|action| !matches!(action, Action::Fetch(_)))
+                .collect();
         assert_eq!(actions, [card_to(GUILD_CHANNEL, expected)], "{text}");
     }
 }
@@ -77,7 +78,7 @@ fn guild_notifications_go_to_their_own_channel() {
     let notification_channel = NonZeroU64::new(77).unwrap();
     let mut core = core_from(settings().with_notification_channel(Some(notification_channel)));
     assert_eq!(
-        without_last_seen(core.handle(line(promoted), Instant::now())),
+        without_last_seen(after_the_wait(&mut core, line(promoted), Instant::now())),
         [card_to(notification_channel, notification(promoted, GREEN))]
     );
 }
@@ -88,7 +89,7 @@ fn guild_notifications_comes_after_waiting_lines() {
     let now = Instant::now();
     core.handle(line("Guild > [VIP] Steve: bye all"), now);
     assert_eq!(
-        core.handle(line("Guild > Steve left."), now),
+        after_the_wait(&mut core, line("Guild > Steve left."), now),
         [
             chat_post(
                 GUILD_CHANNEL,
@@ -120,7 +121,7 @@ fn a_player_who_joins_the_guild_gets_a_card() {
     for (text, section) in cases {
         let mut core = core_from(settings());
         assert_eq!(
-            without_last_seen(core.handle(line(text), Instant::now())),
+            without_last_seen(after_the_wait(&mut core, line(text), Instant::now())),
             [join_card(section)],
             "{text}"
         );

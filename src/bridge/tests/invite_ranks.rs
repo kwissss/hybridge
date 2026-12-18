@@ -449,10 +449,20 @@ fn mojang_stevie() -> Event {
     fetched(Fetch::UuidOfName("stevie".into()), &body)
 }
 
+// The "Invited by" line comes from the lookup, so it needs no list of head emojis: the rows are
+// a listed app without emojis, no list yet, and a failed list.
 #[test]
 fn a_player_who_renamed_after_the_invite_gets_its_rank_and_the_officer_on_the_card() {
+    for emojis in [Some(Some(Vec::new())), None, Some(None)] {
+        renamed_player_joins(emojis.map(Event::HeadEmojis));
+    }
+}
+
+fn renamed_player_joins(emojis: Option<Event>) {
     let (mut core, now) = listed_core(linked_officer());
-    core.handle(Event::HeadEmojis(Some(Vec::new())), now);
+    if let Some(emojis) = emojis {
+        core.handle(emojis, now);
+    }
     core.handle(officer_slash("invite", &["Steve", "veteran"], "t1"), now);
     sends_over_time(&mut core, vec![], now);
     core.handle(line(INVITED), now + Duration::from_secs(6));

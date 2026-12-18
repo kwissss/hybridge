@@ -207,3 +207,33 @@ fn the_kicks_stop_when_their_panel_closes() {
         "{opened:?}"
     );
 }
+
+// The list holds members by UUID, so a kick names the member as the player directory knows
+// them when it runs. Alex took the name Alexander after the review.
+#[test]
+fn a_kick_names_a_member_who_renamed_after_the_review_by_the_new_name() {
+    let alex = super::auto_links::uuid_for("Alex");
+    let (mut core, later) = listed_without_key(
+        (
+            stay(Some(30), None),
+            seen_members(&[(&alex, "Alex", LONG_AGO)]),
+        ),
+        four_members(),
+    );
+    core.handle(click("purge:review", &[], "b1"), later);
+    core.handle(line("Guild > [MVP+] Alexander [Member]: hi"), later);
+    let body = format!(r#"{{"id":"{alex}","name":"Alexander"}}"#);
+    core.handle(fetched(Fetch::UuidOfName("alexander".into()), &body), later);
+    let actions = core.handle(click("purge:kick", &[], "b2"), later);
+    assert!(
+        text(panel_of(&actions)).ends_with("Kicking **Alexander**… 0 of 1 done."),
+        "{}",
+        text(panel_of(&actions))
+    );
+    assert_eq!(
+        sends_over_time(&mut core, actions, later),
+        [Action::SendInGame(
+            "g kick Alexander Did not meet the stay conditions".into()
+        )]
+    );
+}

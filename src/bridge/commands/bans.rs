@@ -4,7 +4,7 @@ use super::{
     Argument, Definition, GUILD_MEMBER, Invocation, Kind, Level, PLAYER, Run, failure_card,
 };
 use crate::bridge::officer_actions::Asker;
-use crate::bridge::{Action, Caller, Core, Requester, Response};
+use crate::bridge::{Action, Caller, Core, Interaction, Requester, Response};
 
 pub const BAN: Definition = Definition {
     name: "ban",
@@ -30,7 +30,7 @@ pub const BAN: Definition = Definition {
             kind: Kind::Text,
         },
     ],
-    run: Run::Private(ban),
+    run: Run::Officer(ban),
 };
 
 pub const UNBAN: Definition = Definition {
@@ -46,14 +46,14 @@ pub const UNBAN: Definition = Definition {
 
 pub(super) const COMMANDS: &[Definition] = &[BAN, UNBAN];
 
-fn ban(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let (Caller::Discord(officer), Requester::Slash(interaction, _)) =
-        (invocation.caller, invocation.requester)
-    else {
-        return vec![];
-    };
-    let asker = Asker::command(officer, invocation.display_name, invocation.roles);
-    let started = core.start_ban(&invocation.arguments, asker, interaction.clone(), now);
+fn ban(
+    core: &mut Core,
+    arguments: Vec<String>,
+    asker: Asker,
+    interaction: Interaction,
+    now: Instant,
+) -> Vec<Action> {
+    let started = core.start_ban(&arguments, asker, interaction.clone(), now);
     started.unwrap_or_else(|text| {
         vec![Action::Respond {
             interaction,

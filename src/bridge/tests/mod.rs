@@ -551,6 +551,13 @@ fn slash_in(channel: NonZeroU64, name: &str, argument: Option<&str>) -> Event {
     })
 }
 
+// A guild notification card waits up to 5 seconds for the lookup of its player.
+fn after_the_wait(core: &mut Core, event: Event, now: Instant) -> Vec<Action> {
+    let mut actions = core.handle(event, now);
+    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(5)));
+    actions
+}
+
 // The send queue lets one line out each second.
 fn sends_over_time(core: &mut Core, actions: Vec<Action>, now: Instant) -> Vec<Action> {
     let mut sent = sends(actions);

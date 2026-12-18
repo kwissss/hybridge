@@ -308,7 +308,7 @@ fn an_officer_accepts_a_join_request_with_the_button() {
         ]
     );
     assert_eq!(
-        core.handle(line(JOINED), now),
+        after_the_wait(&mut core, line(JOINED), now),
         [
             result("b1", "Accept", JOINED, GREEN),
             audit("Accept", "/accept Steve", JOINED, GREEN),

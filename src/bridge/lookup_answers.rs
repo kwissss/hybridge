@@ -127,8 +127,8 @@ impl Core {
                 Outcome::Linked(ask, uuid) => {
                     actions.extend(self.linked_by_profile(ask, uuid));
                 }
-                Outcome::Named(ask, uuid, named) => {
-                    actions.extend(self.auto_link_named(ask.player, uuid, named, now));
+                Outcome::Named(uuid, named) => {
+                    actions.extend(self.auto_link_named(uuid, named, now));
                 }
                 Outcome::Answer(ask, Err(text)) if matches!(ask.purpose, Purpose::Link(_)) => {
                     match ask.requester {

@@ -2,7 +2,6 @@ use std::time::Instant;
 
 use super::bans::Ban;
 use super::cards::{RED, escaped, unix};
-use super::commands::Invocation;
 use super::commands::{Definition, bans, guild};
 use super::last_seen::Presence;
 use super::officer_actions::{Asker, Reply};
@@ -88,8 +87,9 @@ fn ban_text(ban: &Ban) -> String {
 impl Core {
     // The card is private, so an action never changes the shared panel for others.
     pub(super) fn member_picked(&self, player: &str, interaction: Interaction) -> Vec<Action> {
-        let rank = self.listed_rank_of(player).unwrap_or("not known yet");
         let uuid = self.uuid_of(player);
+        let rank = uuid.and_then(|uuid| self.listed_rank(uuid));
+        let rank = rank.unwrap_or("not known yet");
         let seen = match uuid.map(|uuid| self.presence(uuid)) {
             Some(Presence::Online) => "🟢 Online now".to_string(),
             Some(Presence::Seen(at)) => format!("⚫ Seen <t:{}:R>", unix(at)),
@@ -149,14 +149,14 @@ impl Core {
         };
         let arguments = vec![player.to_string()];
         if action.fields.is_empty() {
-            let invocation = Invocation::on_discord(
+            let asker = Asker::command(press.user, press.author.display_name, press.roles);
+            return self.start_officer_action(
+                action.definition,
                 arguments,
-                press.user,
-                &press.author,
-                &press.roles,
+                asker,
                 press.interaction,
+                now,
             );
-            return self.run_privately(action.definition, invocation, now);
         }
         // A form that the first gate would refuse wastes the member's time.
         let name = press.author.display_name.clone();
@@ -198,14 +198,8 @@ impl Core {
         };
         let mut arguments = vec![player.to_string()];
         arguments.extend(submit.values);
-        let invocation = Invocation::on_discord(
-            arguments,
-            submit.user,
-            &submit.author,
-            &submit.roles,
-            submit.interaction,
-        );
-        self.run_privately(action.definition, invocation, now)
+        let asker = Asker::command(submit.user, submit.author.display_name, submit.roles);
+        self.start_officer_action(action.definition, arguments, asker, submit.interaction, now)
     }
 }
 
