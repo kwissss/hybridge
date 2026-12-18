@@ -92,3 +92,86 @@ fn a_ban_a_link_and_a_pending_approval_survive_a_restart() {
         )
     );
 }
+
+// Discord keeps the buttons of posts from before a restart, so their IDs stay as they were.
+#[test]
+fn a_button_from_before_a_restart_reaches_its_feature() {
+    use super::auto_links::press;
+    use super::waitlist::{open_waitlist, state};
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = open_waitlist();
+        (
+            settings,
+            Kept {
+                waitlist: state(&[8], kept.waitlist.sign_up),
+                ..kept
+            },
+        )
+    });
+    let private = |title: &str, text: &str, color| Response::Embed {
+        embed: answer(title, text, color),
+        ephemeral: true,
+    };
+    let cases = [
+        (
+            "waitlist:leave",
+            private("Waitlist", "You left the waitlist.", GREEN),
+        ),
+        (
+            "offer:later",
+            private("Waitlist", "You have no offer now.", RED),
+        ),
+        (
+            "unlink:9",
+            private(
+                "Unlink",
+                "This button is for <@9>. Run /unlink to remove your own link.",
+                RED,
+            ),
+        ),
+        (
+            "join-accept:Steve",
+            private("Accept", "Only officers can accept join requests.", RED),
+        ),
+        (
+            "approve:123",
+            private(
+                "Approval",
+                "Only officers and admins can answer this request.",
+                RED,
+            ),
+        ),
+        (
+            "deny:123",
+            private(
+                "Approval",
+                "Only officers and admins can answer this request.",
+                RED,
+            ),
+        ),
+        (
+            "member:kick:Steve",
+            private("Not allowed", "Only officers can use /kick.", RED),
+        ),
+        (
+            "confirm:600",
+            Response::Update {
+                embed: answer(
+                    "Expired",
+                    "This confirmation expired. Run the command again.",
+                    RED,
+                ),
+            },
+        ),
+    ];
+    for (id, response) in cases {
+        assert_eq!(
+            core.handle(press(id, 8), now).first(),
+            Some(&Action::Respond {
+                interaction: interaction("b1"),
+                response,
+            }),
+            "{id}"
+        );
+    }
+}

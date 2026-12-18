@@ -391,3 +391,31 @@ fn accepting_without_a_request_says_who_has_none() {
         ]
     );
 }
+
+#[test]
+fn a_card_that_discord_refused_is_not_changed_later() {
+    let (mut core, now) = connected_core_with(without_key());
+    core.handle(line(REQUEST), now);
+    let refused = Event::JoinRequestPosted {
+        player: "Steve".into(),
+        message: None,
+    };
+    assert_eq!(core.handle(refused, now), []);
+    assert_eq!(edits(core.handle(line(JOINED), now)), []);
+    assert_eq!(
+        edits(core.handle(Event::Tick, now + Duration::from_secs(300))),
+        []
+    );
+}
+
+#[test]
+fn a_card_that_ended_before_discord_refused_it_has_nothing_to_change() {
+    let (mut core, now) = connected_core_with(without_key());
+    core.handle(line(REQUEST), now);
+    core.handle(line(JOINED), now);
+    let refused = Event::JoinRequestPosted {
+        player: "Steve".into(),
+        message: None,
+    };
+    assert_eq!(core.handle(refused, now), []);
+}
