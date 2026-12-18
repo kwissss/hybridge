@@ -215,6 +215,11 @@ impl Core {
     }
 
     fn head_for(&mut self, card: &Card, found: bool, now: Instant, out: &mut Vec<Action>) -> Ready {
+        // A notification card waits for its lookup, which also gives sections such as
+        // "Invited by", with or without the list of emojis.
+        if let Some(CardHead::Notification(_)) = card.head {
+            return Ready::Waiting;
+        }
         if self.head_emojis.listed.is_none() {
             return Ready::Without;
         }
@@ -225,8 +230,9 @@ impl Core {
                 None => return Ready::Waiting,
             },
             Some(CardHead::Uuid(uuid)) => uuid.clone(),
-            Some(CardHead::Notification(_)) => return Ready::Waiting,
-            Some(CardHead::Thumbnail(_)) | None => return Ready::Without,
+            Some(CardHead::Thumbnail(_) | CardHead::Notification(_)) | None => {
+                return Ready::Without;
+            }
         };
         let Some(listed) = &mut self.head_emojis.listed else {
             return Ready::Without;

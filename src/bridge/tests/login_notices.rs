@@ -77,20 +77,18 @@ fn latest_deletes_a_previous_notice_once_discord_names_its_message() {
 fn latest_waits_for_the_uuid_of_an_unknown_player() {
     let mut core = core_from(settings());
     let now = Instant::now();
-    let login = without_last_seen(core.handle(line("Guild > Steve joined."), now));
+    let login = without_last_seen(after_the_wait(
+        &mut core,
+        line("Guild > Steve joined."),
+        now,
+    ));
     core.handle(posted(&login, Some(FIRST)), now);
     let logout = without_last_seen(core.handle(line("Guild > Steve left."), now + MINUTE));
-    assert_eq!(
-        untagged(logout),
-        [untagged_post(Post::Card {
-            channel: GUILD_CHANNEL,
-            card: notification("Steve left.", RED),
-        })]
-    );
+    assert_eq!(logout, []);
     let answer = fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE);
     assert_eq!(
-        without_saves(core.handle(answer, now + MINUTE)),
-        [deleted(FIRST)]
+        untagged(without_saves(core.handle(answer, now + MINUTE))),
+        [login_post("Steve left.", RED), deleted(FIRST)]
     );
 }
 
@@ -126,12 +124,12 @@ fn latest_keeps_every_notice_of_a_player_whom_mojang_cannot_name() {
     let mut core = core_from(settings());
     let now = Instant::now();
     let login = core.handle(line("Guild > Steve joined."), now);
+    assert_eq!(login, [Action::Fetch(Fetch::UuidOfName("steve".into()))]);
+    let login = core.handle(no_player("steve"), now);
     core.handle(posted(&login, Some(FIRST)), now);
-    core.handle(no_player("steve"), now);
-    let logout = core.handle(line("Guild > Steve left."), now + MINUTE);
-    core.handle(posted(&logout, Some(SECOND)), now + MINUTE);
+    core.handle(line("Guild > Steve left."), now + MINUTE);
     assert_eq!(
-        without_saves(core.handle(no_player("steve"), now + MINUTE)),
-        []
+        untagged(without_saves(core.handle(no_player("steve"), now + MINUTE))),
+        [login_post("Steve left.", RED)]
     );
 }

@@ -68,7 +68,7 @@ fn a_kick_runs_only_after_the_officer_confirms() {
         ]
     );
     assert_eq!(
-        without_last_seen(core.handle(line(KICKED), now)),
+        without_last_seen(after_the_wait(&mut core, line(KICKED), now)),
         [
             result("m1", "Kick", KICKED, GREEN),
             audit("Kick", "/kick Steve spam", KICKED, GREEN),

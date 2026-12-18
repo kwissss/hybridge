@@ -116,7 +116,7 @@ fn mute_runs_in_game_and_answers_with_hypixels_reply() {
         ]
     );
     assert_eq!(
-        core.handle(line(MUTED), now),
+        after_the_wait(&mut core, line(MUTED), now),
         [
             result("t1", "Mute", MUTED, GREEN),
             audit("Mute", "/mute Steve 1h", MUTED, GREEN),
