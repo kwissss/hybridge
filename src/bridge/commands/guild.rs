@@ -5,7 +5,8 @@ use super::{
     Argument, Definition, GUILD_MEMBER, Kind, Level, PLAYER, PLAYER_OR_EVERYONE, Run,
     valid_player_name,
 };
-use crate::bridge::{durations, in_game};
+use crate::bridge::directory::Missing;
+use crate::bridge::{answer_style, durations, in_game};
 
 // What a guild command reads to build its game line.
 pub struct GuildInput<'a> {
@@ -139,6 +140,7 @@ pub const INVITE: Definition = officer(
     "Invite a player to the guild",
     &[PLAYER],
     Guild {
+        explain: invite_explained,
         credit: false,
         ..plain(invite_line, invited)
     },
@@ -446,6 +448,52 @@ fn accept_explained(player: &str, reply: String) -> String {
         return format!("{player} has no request to join the guild.");
     }
     reply
+}
+
+// Hypixel's invite lasts this long, for an offline player once they come online.
+pub(in crate::bridge) const INVITE_LASTS: Duration = Duration::from_secs(5 * 60);
+
+pub(in crate::bridge) fn offline_invite(player: &str) -> String {
+    let lasts = answer_style::duration(INVITE_LASTS);
+    format!("Invited {player}, who is offline and has {lasts} to accept after they come online.")
+}
+
+pub(in crate::bridge) fn already_member(player: &str) -> String {
+    format!("{player} is already in the guild.")
+}
+
+fn invite_explained(player: &str, reply: String) -> String {
+    let lasts = answer_style::duration(INVITE_LASTS);
+    let has = |marker: &str| reply.contains(marker);
+    if has("You invited ") {
+        format!("Invited {player}, who has {lasts} to accept.")
+    } else if has("You sent an offline invite to ") {
+        offline_invite(player)
+    } else if has(" is already in another guild!") {
+        format!("{player} is in another guild and must leave it before they can join.")
+    } else if has(" is already in your guild!") {
+        already_member(player)
+    } else if has("You've already invited ") {
+        format!("{player} already has an invite. Wait for them to accept it.")
+    } else if has("You cannot invite this player to your guild!") {
+        format!(
+            "{player} does not take guild invites. Ask them to allow guild invites in their \
+             Hypixel social settings."
+        )
+    } else if has("Can't find a player by the name of") {
+        Missing::NoPlayer.text(player)
+    } else if has("Your guild is full!") {
+        "The guild is full. Make room before the next invite.".into()
+    } else if has("You do not have permission to invite players!")
+        || has("You do not have permission to use this command!")
+        || has("Your guild rank does not have permission to use this!")
+    {
+        "The bridge account's guild rank cannot invite players. Give the rank that permission in \
+         the game."
+            .into()
+    } else {
+        reply
+    }
 }
 
 fn logout_question(account: &str, _: &str) -> String {

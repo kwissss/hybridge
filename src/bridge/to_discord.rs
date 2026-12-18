@@ -57,6 +57,9 @@ impl Core {
             }) => {
                 // The member list follows guild notifications, also without notification notices.
                 let mut actions = Vec::new();
+                let inviter = (player.as_deref())
+                    .filter(|_| kind == Notification::JoinedGuild)
+                    .and_then(|player| self.inviter_of(player, now));
                 if let Some(player) = player.as_deref() {
                     actions.extend(self.roster_notification(kind, &text, player, now));
                     actions.extend(self.mute_notification(kind, &text, player, now));
@@ -84,8 +87,9 @@ impl Core {
                     None => (text, player),
                 };
                 if kind == Notification::JoinedGuild {
-                    let section = format!("### 👋 {}", escaped(&text));
-                    let card = Card::new(GREEN, player.as_deref(), vec![section], Vec::new());
+                    let mut sections = vec![format!("### 👋 {}", escaped(&text))];
+                    sections.extend(inviter.map(|officer| format!("Invited by <@{officer}>")));
+                    let card = Card::new(GREEN, player.as_deref(), sections, Vec::new());
                     let post = Action::PostCard { channel, card };
                     actions.extend(self.post_after_batches(channel, post));
                     return actions;

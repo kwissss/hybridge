@@ -11,9 +11,9 @@ use super::runner::{Outcome, Owner, Reader};
 use super::{Action, Core, Interaction, Kick, Response};
 
 // An officer's guild command or ban, from any entry. It passes its gates in a fixed order: the
-// level, the daily limit, the name check, the approval request, the UUID lookup of a ban, the
-// count, and the run. A gate that it passed leaves its mark in the data, so a wait comes back
-// to `pass_gates` and goes on at the next gate.
+// level, the daily limit, the name check, the approval request, the UUID lookup of a ban or an
+// invite, the count, and the run. A gate that it passed leaves its mark in the data, so a wait
+// comes back to `pass_gates` and goes on at the next gate.
 pub(super) struct OfficerAction {
     pub(super) definition: &'static Definition,
     pub(super) officer: Officer,
@@ -37,12 +37,26 @@ pub(super) struct OfficerAction {
 pub(super) enum Work {
     // A guild command's game line.
     InGame(String),
+    // A guild invite's game line, which runs once the player directory gives the UUID and the
+    // player is neither a guild member nor banned.
+    Invite {
+        line: String,
+        invitee: Invitee,
+    },
     // A ban for its length, or without an end, which runs once the player directory gives the
     // UUID.
     Ban {
         length: Option<Duration>,
         uuid: Option<String>,
     },
+}
+
+pub(super) enum Invitee {
+    NotLookedUp,
+    Found(String),
+    // The player directory could not reach Mojang. The invite goes out without the member and
+    // ban checks, because an outage must not stop officers from inviting.
+    Unavailable,
 }
 
 // The officer or admin who asks for an action, at their level when they ask.
@@ -205,9 +219,16 @@ impl Core {
         if let Work::Ban { uuid: None, .. } = action.work {
             return self.find_ban_uuid(action, reply, now);
         }
+        if let Work::Invite {
+            invitee: Invitee::NotLookedUp,
+            ..
+        } = action.work
+        {
+            return self.find_invite_uuid(action, reply, now);
+        }
         let counted = self.count_use(action.officer.id, action.limit, now);
         let mut actions = match action.work {
-            Work::InGame(_) => self.run_guild_command(action, reply),
+            Work::InGame(_) | Work::Invite { .. } => self.run_guild_command(action, reply),
             Work::Ban { .. } => self.run_ban(action, reply, now),
         };
         actions.extend(counted);
@@ -242,7 +263,7 @@ impl Core {
             .interaction()
             .map(|interaction| interaction.token.clone())
             .unwrap_or_default();
-        let Work::InGame(line) = &action.work else {
+        let (Work::InGame(line) | Work::Invite { line, .. }) = &action.work else {
             unreachable!("only a guild command runs in the game")
         };
         let (line, reader) = (line.clone(), action.reader());
