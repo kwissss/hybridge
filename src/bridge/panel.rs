@@ -19,7 +19,7 @@ const HISTORY: usize = 5;
 const NOT_ALLOWED: &str = "Only admins can change settings.";
 const OFFICERS_ONLY: &str = "Only officers can use this page.";
 const OTHER_SERVER: &str =
-    "This bridge belongs to another Discord server, so its settings cannot change here.";
+    "This bridge belongs to another Discord server. Change its settings there.";
 
 // A /config command, or a click or form in a settings panel.
 #[derive(Debug, PartialEq)]

@@ -103,15 +103,9 @@ impl Connections {
                 };
                 alert(text, GREEN)
             } else if planned && logout {
-                alert(
-                    "Logging out of Hypixel, as requested with /logout.".into(),
-                    YELLOW,
-                )
+                alert("Logging out of Hypixel after /logout.".into(), YELLOW)
             } else if planned {
-                alert(
-                    "Reconnecting to Hypixel, as requested with /reconnect.".into(),
-                    YELLOW,
-                )
+                alert("Reconnecting to Hypixel after /reconnect.".into(), YELLOW)
             } else {
                 alert(format!("Disconnected from {name}."), RED)
             });

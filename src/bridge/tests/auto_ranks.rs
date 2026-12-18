@@ -82,6 +82,20 @@ fn opened_with(start: (Settings, Kept), list: Vec<Event>) -> (Core, Instant, Vec
     (core, later, listed)
 }
 
+// The ranks that the menu offers to set conditions for.
+fn condition_menu(panel: &Panel) -> Vec<&str> {
+    panel
+        .blocks
+        .iter()
+        .flat_map(|block| match block {
+            Block::Select(Select::Choice { id, options, .. }) if id.ends_with(":edit") => {
+                options.iter().map(|(label, _)| label.as_str()).collect()
+            }
+            _ => Vec::new(),
+        })
+        .collect()
+}
+
 fn preview(core: &mut Core, now: Instant) -> String {
     text(panel_of(
         &core.handle(click("auto_ranks:save", &[], "b9"), now),
@@ -153,13 +167,14 @@ fn admins_choose_ranks_and_set_conditions_which_count_only_after_the_preview_and
     let shown = text(panel_of(&changed));
     assert!(
         shown.ends_with(
-            "### Rules\nPress a rank to choose it, then pick a chosen rank to set the conditions to reach it.\n\
+            "### Ladder\nPress a rank to add it. Each rank above the start needs a condition.\n\
+             **Member** · Start\n\
              **Elite** · 50,000 guild experience in 7 days\n\
-             **Member** · no conditions, so its members only move up\n\
-             -# The changes take effect after Save and Confirm."
+             -# Save and confirm to apply the changes."
         ),
         "{shown}"
     );
+    assert_eq!(condition_menu(panel_of(&changed)), ["Elite"]);
     assert!(
         !changed
             .iter()
@@ -170,7 +185,7 @@ fn admins_choose_ranks_and_set_conditions_which_count_only_after_the_preview_and
     assert!(
         text(panel).ends_with(
             "### Preview\n\
-             **1 member would be promoted now.** Check the list, then confirm the rules.\n\
+             **1 member would move up now.** Check the list, then confirm.\n\
              **Alex** · Member → Elite"
         ),
         "{}",
@@ -201,12 +216,62 @@ fn admins_choose_ranks_and_set_conditions_which_count_only_after_the_preview_and
 }
 
 #[test]
-fn only_members_of_chosen_ranks_move_and_only_up() {
-    // Carl's Elite asks for more than his 90,000 guild experience, and Steve has more as an
-    // officer, a rank that nobody chose.
-    let rules = vec![rule("Elite", Some(95_000), None, None)];
+fn a_rank_above_the_start_without_a_condition_shows_and_keeps_save_refused() {
+    let rules = vec![
+        rule("Officer", Some(1), None, None),
+        rule("Member", None, None, None),
+        rule("Elite", None, None, None),
+    ];
     let (mut core, now, _) = opened((settings(), members(rules)));
-    assert!(preview(&mut core, now).ends_with("**No member would be promoted now.**"));
+    let page = core.handle(click("area:auto_ranks", &[], "b1"), now);
+    let shown = text(panel_of(&page));
+    assert!(
+        shown.ends_with(
+            "**Member** · Start\n\
+             **Elite** · needs a condition\n\
+             **Officer** · 1 guild experience in 7 days"
+        ),
+        "{shown}"
+    );
+    let refused = core.handle(click("auto_ranks:save", &[], "b2"), now);
+    assert_eq!(
+        private_text(&refused),
+        "Elite needs a condition. Pick Elite in the menu to set one."
+    );
+    core.handle(
+        click("auto_ranks:conditions:Elite", &["off", "1", "off"], "b3"),
+        now,
+    );
+    assert!(preview(&mut core, now).contains("### Preview"));
+}
+
+#[test]
+fn a_rank_that_becomes_the_start_drops_its_conditions_on_save() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", Some(50_000), None, None),
+        rule("Officer", None, Some(300), None),
+    ];
+    let (mut core, now, _) = opened((settings(), members(rules)));
+    core.handle(click("auto_ranks:choose:Member", &[], "b1"), now);
+    core.handle(click("auto_ranks:save", &[], "b2"), now);
+    let confirmed = core.handle(click("auto_ranks:confirm", &[], "b3"), now);
+    let rules = vec![
+        rule("Elite", None, None, None),
+        rule("Officer", None, Some(300), None),
+    ];
+    assert!(
+        confirmed.contains(&Action::Save(Part::RankRules(rules))),
+        "{confirmed:?}"
+    );
+}
+
+#[test]
+fn only_members_of_chosen_ranks_move_and_only_up() {
+    // Elite alone is the start, and Steve is an Officer, a rank off the ladder.
+    let rules = vec![rule("Elite", None, None, None)];
+    let (mut core, now, _) = opened((settings(), members(rules)));
+    assert!(preview(&mut core, now).ends_with("**Nobody would move up now.**"));
     core.handle(click("auto_ranks:cancel", &[], "b1"), now);
     core.handle(click("auto_ranks:choose:Member", &[], "b2"), now);
     core.handle(
@@ -214,7 +279,7 @@ fn only_members_of_chosen_ranks_move_and_only_up() {
         now,
     );
     assert!(preview(&mut core, now).ends_with(
-        "**2 members would be promoted now.** Check the list, then confirm the rules.\n\
+        "**2 members would move up now.** Check the list, then confirm.\n\
          **Alex** · Member → Elite\n\
          **Bob** · Member → Elite"
     ));
@@ -223,12 +288,7 @@ fn only_members_of_chosen_ranks_move_and_only_up() {
         click("auto_ranks:conditions:Elite", &["5000", "232", "off"], "b5"),
         now,
     );
-    // Carl meets the conditions of Member, a lower rank.
-    core.handle(
-        click("auto_ranks:conditions:Member", &["off", "1", "off"], "b6"),
-        now,
-    );
-    assert!(preview(&mut core, now).ends_with("**No member would be promoted now.**"));
+    assert!(preview(&mut core, now).ends_with("**Nobody would move up now.**"));
 }
 
 #[test]
@@ -244,20 +304,20 @@ fn the_preview_fills_in_as_levels_arrive_and_confirm_waits_for_every_level() {
     let shown = preview(&mut core, now);
     assert!(
         shown.ends_with(
-            "**No member would be promoted now.**\n\
-             -# SkyBlock levels known for 0 of 2. The list fills in as they arrive."
+            "**Nobody would move up now.**\n\
+             -# SkyBlock levels known for 0 of 2. The list fills in as they come."
         ),
         "{shown}"
     );
     let refused = core.handle(click("auto_ranks:confirm", &[], "b1"), now);
     assert_eq!(
         private_text(&refused),
-        "The preview is not complete yet. Confirm once it shows every member."
+        "The preview isn't done yet. Confirm once it shows every member."
     );
     let alex = core.handle(fetched(Fetch::Profiles(ALEX), &profile(ALEX, 23_456)), now);
     assert!(edited(&alex).ends_with(
         "**Alex** · Member → Elite\n\
-         -# SkyBlock levels known for 1 of 2. The list fills in as they arrive."
+         -# SkyBlock levels known for 1 of 2. The list fills in as they come."
     ));
     // Bob has no SkyBlock profile, so his level is 0.
     let bob = core.handle(
@@ -313,7 +373,7 @@ fn a_member_whom_the_directory_does_not_know_keeps_the_preview_from_complete() {
     assert!(
         shown.ends_with(
             "**Bob** · Member → Elite\n\
-             -# 1 member has no join date yet, so the days in the guild cannot move them."
+             -# 1 member has no join date yet, so days in the guild can't count for them."
         ),
         "{shown}"
     );

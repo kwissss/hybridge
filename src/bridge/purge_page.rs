@@ -15,7 +15,7 @@ use super::setting::{Key, SettingValue};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
-        text: |_, _| "### 🧹 Purge\nKicks the members who fail a stay condition".into(),
+        text: |_, _| "### 🧹 Purge\nKicks members who fail a stay condition".into(),
         button: "Open",
     }),
     opened: |core, _, now| core.read_guild_data(now),
@@ -31,7 +31,7 @@ pub(super) static PAGE: Page = Page {
 impl Core {
     fn purge_page(&self, panel: NonZeroU64) -> Vec<Block> {
         let mut blocks = vec![Block::Text(
-            "## 🧹 Purge\nKicks the members who fail a stay condition, after you check the list. Members of protected ranks and members who are away with an inactivity notice are never on it.".into(),
+            "## Purge\nKicks members who fail a stay condition, once you check the list. Protected ranks and members with an inactivity notice are never on it.".into(),
         )];
         if let Some(run) = &self.purge.run {
             blocks.extend(self.run_blocks(panel, run));
@@ -42,13 +42,19 @@ impl Core {
             return blocks;
         }
         blocks.push(Block::Divider { big: false });
-        blocks.extend(self.setting_field(panel, Key::PurgeLastSeen));
         if self.settings.lookups() {
-            blocks.extend(self.setting_field(panel, Key::PurgeExperience));
-            blocks.extend(self.setting_field(panel, Key::PurgeNewMembers));
+            blocks.extend(self.some_setting_fields(
+                panel,
+                &[
+                    Key::PurgeLastSeen,
+                    Key::PurgeExperience,
+                    Key::PurgeNewMembers,
+                ],
+            ));
         } else {
+            blocks.extend(self.setting_field(panel, Key::PurgeLastSeen));
             blocks.push(Block::Text(
-                "-# Guild experience and new members need a Hypixel API key.".into(),
+                "-# The other stay conditions need a Hypixel API key.".into(),
             ));
         }
         blocks.extend(self.protected_ranks(panel));
@@ -96,7 +102,7 @@ impl Core {
         }
         match action {
             "review" if self.purge.run.is_some() => {
-                Answer::Refusal("A purge is running. Stop it, or wait until it ends.".into())
+                Answer::Refusal("A purge is running. Stop it or wait for it to end.".into())
             }
             "review" => match self.purge_list(now) {
                 Ok(review) => {
@@ -144,9 +150,9 @@ fn review_blocks(panel: NonZeroU64, review: &Review) -> Vec<Block> {
     }
     let paging = Paging::new(count, review.page);
     let mut lines = vec![if count == 1 {
-        "**1 member fails the stay conditions.** Check the list before the kicks.".to_string()
+        "**1 member fails the stay conditions.** Check the list first.".to_string()
     } else {
-        format!("**{count} members fail the stay conditions.** Check the list before the kicks.")
+        format!("**{count} members fail the stay conditions.** Check the list first.")
     }];
     lines.extend(
         paging
@@ -177,7 +183,7 @@ fn review_blocks(panel: NonZeroU64, review: &Review) -> Vec<Block> {
 fn unseen_note(unseen: usize) -> String {
     let verb = if unseen == 1 { "is" } else { "are" };
     format!(
-        "\n-# {} {verb} not on the list, because no stay condition can judge them yet.",
+        "\n-# {} {verb} not on the list yet, because the stay conditions have no data on them.",
         plural(unseen as u64, "member")
     )
 }

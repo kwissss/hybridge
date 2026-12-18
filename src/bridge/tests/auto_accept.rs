@@ -59,7 +59,7 @@ fn auto_accept_takes_a_linked_player_and_writes_an_audit_entry() {
 #[test]
 fn a_request_that_fails_a_check_goes_to_the_officers() {
     let no_link =
-        "Auto-accept did not take this player, because they have no linked Discord account.";
+        "Auto-accept didn't take this player, because they have no linked Discord account.";
     let cases = [
         (
             "auto-accept off",
@@ -117,7 +117,7 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
                 request_post(
                     "PolarBlunk",
                     &["🔗 Linked to <@9>.", NOT_BANNED, "📈 SkyBlock level 539."],
-                    "Auto-accept did not take this player, because their SkyBlock level is 539, below the minimum of 540.",
+                    "Auto-accept didn't take this player, because their SkyBlock level is 539, below the minimum of 540.",
                     true,
                 ),
                 POLARBLUNK,
@@ -177,7 +177,7 @@ fn a_level_that_cannot_be_checked_leaves_the_request_to_the_officers() {
             request_post(
                 "Steve",
                 &["🔗 Linked to <@8>.", NOT_BANNED],
-                "Auto-accept did not take this player, because lookups are not configured, so Hybridge cannot check the SkyBlock level.",
+                "Auto-accept didn't take this player, because there's no Hypixel API key to check the SkyBlock level.",
                 true
             ),
             STEVE
@@ -197,7 +197,7 @@ fn a_level_that_cannot_be_checked_leaves_the_request_to_the_officers() {
             &[
                 NOT_LINKED,
                 NOT_BANNED,
-                "📈 Hybridge could not check the SkyBlock level. The Mojang API is not available. Try again later.",
+                "📈 Couldn't check the SkyBlock level. The Mojang API is not available. Try again later.",
             ],
             "",
             true
@@ -229,10 +229,7 @@ fn auto_accept_never_takes_a_banned_player() {
         [known(
             request_post(
                 "Steve",
-                &[
-                    "🔗 Linked to <@8>.",
-                    "⛔ Banned, so the request has no Accept button. Reason: griefing",
-                ],
+                &["🔗 Linked to <@8>.", "⛔ Banned: griefing",],
                 "",
                 false
             ),

@@ -285,7 +285,7 @@ A guild invite that an officer sends with /invite, or with `!invite` in a bridge
 _Avoid_: Invitation (Hypixel's invitation of the bridge account to a guild), offer (a waitlist offer holds a slot and includes an invite)
 
 **Purge**:
-The kicks of all guild members who fail a stay condition. An admin starts it on the Purge page, which is under the Members topic, checks the list, and confirms. The kicks then run one at a time until the list ends or the admin presses Stop. Each kick has an audit entry, and no kick counts against a daily limit, because only admins purge.
+The kicks of all guild members who fail a stay condition. An admin starts it on the Purge page, which is under the Members topic, checks the list, and confirms. The kicks then run one at a time until the list ends or the admin presses Stop. Each kick has an audit entry, and no kick counts against a daily limit, because only admins purge. Hypixel lets the bridge account kick only members below its own rank, so the Guild Master and members at or above the bridge account's rank are never on the list. While the bridge account's rank is not known, only the Guild Master is left out.
 _Avoid_: Cleanup, mass kick, prune
 
 **Stay condition**:
@@ -297,11 +297,11 @@ A guild rank whose members are never on the purge list. Admins pick the protecte
 _Avoid_: Exempt rank, immune rank
 
 **Automatic ranks**:
-The bridge's own promotions of guild members by the rank rules, once a day while an admin has turned them on. A member moves only up, and only from a chosen rank, so officers demote by hand. Each promotion has an audit entry and counts against no daily limit. The run uses guild data that the bridge read in the last hour, or else reads the guild data and the member list. It waits for the UUID of each member of a chosen rank, and while a rank rule asks for a SkyBlock level, it refreshes the levels that are a day old. If a UUID or a level is missing, it skips the day with an alert.
+The bridge's own promotions of guild members by the rank rules, once a day while an admin has turned them on. The ranks of the rules form a ladder in the guild's order, and the lowest is the starting rank. A member moves only up the ladder, to the highest rank whose conditions they meet, one or more steps at once, so officers demote by hand. Members of a rank off the ladder are never touched. Each promotion has an audit entry and counts against no daily limit. The run uses guild data that the bridge read in the last hour, or else reads the guild data and the member list. It waits for the UUID of each member of a chosen rank, and while a rank rule asks for a SkyBlock level, it refreshes the levels that are a day old. If a UUID or a level is missing, or a rank above the starting rank has no condition, it skips the day with an alert.
 _Avoid_: Auto-promote, rank sync
 
 **Rank rule**:
-A guild rank that an admin chose for automatic ranks, with the conditions to reach it: at least an amount of guild experience in 7 days, a number of days in the guild, or a SkyBlock level. A rule without conditions only lets its members move up. A change to the rules counts only after the preview, which lists every member that the rules would promote with the current and new rank, and an admin's Confirm. Confirm works only once the preview knows the UUID of every member of a chosen rank and every level it needs. The preview also counts the members without a join date, whom a days rule cannot move.
+A guild rank on the ladder of automatic ranks, with the conditions to reach it: at least an amount of guild experience in 7 days, a number of days in the guild, or a SkyBlock level. The starting rank, the lowest on the ladder, has no conditions, and every rank above it needs at least one, so Save is refused until it has one. A change to the rules counts only after the preview, which lists every member that the rules would promote with the current and new rank, and an admin's Confirm. Confirm works only once the preview knows the UUID of every member of a chosen rank and every level it needs. The preview also counts the members without a join date, whom a days rule cannot move.
 _Avoid_: Rank requirement, promotion condition
 
 **Auto-accept**:

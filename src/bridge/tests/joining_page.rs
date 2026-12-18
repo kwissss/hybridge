@@ -1,6 +1,6 @@
 use super::auto_links::link;
 use super::join_requests::REQUEST;
-use super::panel::{PANEL, click, input, panel_of, text};
+use super::panel::{PANEL, click, input, labels, panel_of, text};
 use super::*;
 
 pub(super) fn private_text(actions: &[Action]) -> String {
@@ -33,11 +33,9 @@ fn an_admin_turns_auto_accept_on_from_the_joining_page() {
         ..Kept::default()
     });
     let opened = core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
-    let shown = text(panel_of(&opened));
-    assert!(shown.contains("**Auto-accept**"), "{shown}");
-    assert!(
-        shown.contains("**Minimum SkyBlock level · none**"),
-        "{shown}"
+    assert_eq!(
+        labels(panel_of(&opened))[..3],
+        ["Auto-accept: off", "Minimum level: none", "Welcome: off"]
     );
     let actions = core.handle(click("toggle:joining.auto_accept", &[], "b1"), now);
     assert_eq!(
@@ -95,8 +93,8 @@ fn officers_open_the_joining_page_but_cannot_change_its_settings() {
         now,
     );
     let shown = text(panel_of(&opened));
-    assert!(shown.contains("## 🚪 Joining"), "{shown}");
-    assert!(!shown.contains("Auto-accept"), "{shown}");
+    assert!(shown.contains("## Joining"), "{shown}");
+    assert_eq!(labels(panel_of(&opened)), ["Back"]);
     let control = format!("cfg:{PANEL}:toggle:joining.auto_accept");
     let refused = core.handle(input(&control, &[], &[OFFICER_ROLE], false, "b1"), now);
     assert_eq!(private_text(&refused), "Only admins can change settings.");

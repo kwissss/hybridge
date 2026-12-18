@@ -121,7 +121,7 @@ impl Core {
         // A code from a linked member switches their link to another account.
         let text = match self.links.of_discord(member) {
             Some(link) => format!(
-                "You are linked to {}. Type `{prefix}link {code}` in guild chat within 10 minutes to link another account instead.",
+                "You're linked to {}. To link another account instead, type `{prefix}link {code}` in guild chat within 10 minutes.",
                 self.link_name(link)
             ),
             None => format!(
@@ -228,7 +228,7 @@ impl Core {
             };
         }
         let text = format!(
-            "To link, run /link here on Discord. It gives a code that you type as `{}link <code>` in guild chat in the game.{}",
+            "To link, run /link here, then type `{}link <code>` in guild chat.{}",
             self.settings.command_prefix(),
             self.outside_guild_way()
         );
@@ -246,7 +246,7 @@ impl Core {
     // A player outside the guild cannot use guild chat, but the Hypixel profile needs the key.
     fn outside_guild_way(&self) -> &'static str {
         if self.settings.lookups() {
-            " Not in the guild? Run /link with your Minecraft name instead. It checks the Discord name on your Hypixel profile."
+            " Not in the guild? Run /link with your Minecraft name. It checks your Hypixel profile for your Discord name."
         } else {
             ""
         }
@@ -398,7 +398,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         if !self.settings.lookups() {
-            let text = "Linking through the Hypixel profile needs the Hypixel API key. Run /link without a player to get a code instead.";
+            let text = "Linking by Hypixel profile needs a Hypixel API key. Run /link without a name to get a code instead.";
             return vec![Action::Respond {
                 interaction,
                 response: Response::PrivateCard(commands::failure_card(

@@ -64,19 +64,19 @@ impl Core {
             return Err("Set a stay condition first.");
         }
         if !self.member_list_known() {
-            return Err("The member list is not read yet. Wait a moment, then try again.");
+            return Err("Still reading the member list. Try again in a moment.");
         }
         let guild = match (min_experience.or(new_member_days), self.guild_data.guild()) {
             (None, _) => None,
             (Some(_), Some(Ok(guild))) => Some(guild),
             (Some(_), Some(Err(_))) => {
                 return Err(
-                    "The Hypixel API did not answer, so the purge cannot check guild experience or join dates. Open the page again.",
+                    "The Hypixel API didn't answer, so guild experience and join dates are missing. Open the page again.",
                 );
             }
             (Some(_), None) => {
                 return Err(
-                    "The guild data from the Hypixel API is not read yet. Wait a moment, then try again.",
+                    "Still reading the guild data from the Hypixel API. Try again in a moment.",
                 );
             }
         };
@@ -84,10 +84,20 @@ impl Core {
         let since = |at| wall.duration_since(at).unwrap_or_default();
         let mut members = Vec::new();
         let mut unseen = 0;
+        // Hypixel lets the bridge account kick only members below its own rank, or below Guild
+        // Master while its rank is not known.
+        let kickable = self.account_place().map_or(1, |own| own + 1);
         for member in self.listed_members() {
             // A member who joined after the member list has no known rank, so no protected
             // rank can be ruled out.
             let Some(rank) = member.rank else { continue };
+            if self
+                .guild_ranks()
+                .place(rank)
+                .is_some_and(|place| place < kickable)
+            {
+                continue;
+            }
             let protected = stay
                 .protected_ranks()
                 .iter()
@@ -186,7 +196,7 @@ impl Core {
         };
         if !connected && !run.left.is_empty() {
             run.left.clear();
-            run.stopped = Some("Stopped, because the bridge lost its connection to Hypixel.");
+            run.stopped = Some("Stopped, because the bridge disconnected from Hypixel.");
         }
         let Some(uuid) = run.left.pop_front() else {
             return vec![];
@@ -236,7 +246,7 @@ impl Core {
             .as_ref()
             .is_some_and(|run| run.panel == panel)
         {
-            self.stop_purge("Stopped, because its panel closed.");
+            self.stop_purge("Stopped, because the panel closed.");
         }
     }
 }

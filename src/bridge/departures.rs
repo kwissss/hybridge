@@ -125,11 +125,11 @@ impl Core {
                 match &departure.kick {
                     None => format!("🚪 Left the guild {when}."),
                     Some(Kick::Game { by: Some(by) }) => format!(
-                        "👢 Kicked {when} by **{}** in the game, which shows no reason.",
+                        "👢 Kicked {when} by **{}** in the game.",
                         escaped(self.shown_name(by))
                     ),
                     Some(Kick::Game { by: None }) => {
-                        format!("👢 Kicked {when} in the game, which shows no reason.")
+                        format!("👢 Kicked {when} in the game.")
                     }
                     Some(Kick::Discord { officer, reason }) => {
                         format!("👢 Kicked {when} by <@{officer}>. Reason: {reason}")

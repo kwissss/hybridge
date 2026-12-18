@@ -65,7 +65,7 @@ impl Core {
     fn bans_page(&self, panel: NonZeroU64) -> Vec<Block> {
         let mut blocks = vec![
             Block::Text(
-                "## 🚫 Bans\nBanned players cannot join the guild. A ban follows the player's UUID, so a new name does not escape it.".into(),
+                "## Bans\nBanned players can't join the guild, even with a new name.".into(),
             ),
             Block::Divider { big: false },
         ];
@@ -88,7 +88,7 @@ impl Core {
             |rest| {
                 let names: Vec<&str> = rest.iter().map(|ban| self.shown_name(&ban.uuid)).collect();
                 format!(
-                    "-# Also banned: {}. Lift these bans with /unban.",
+                    "-# Also banned: {}. Use /unban to lift these.",
                     names.join(", ")
                 )
             },
@@ -131,7 +131,7 @@ impl Core {
                 fields: vec![
                     field("Player", 16, true),
                     field("Reason", 100, true),
-                    field("Duration, such as 30d. Empty for no end", 32, false),
+                    field("Duration, such as 30d. Empty for forever", 32, false),
                 ],
             }),
             "save" => {

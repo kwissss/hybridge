@@ -2,7 +2,7 @@ use super::auto_links::MOJANG_STEVE;
 use super::moderation::{
     OFFICER, audit, deferred_privately, modal_interaction, officer_slash, press, refused, submit,
 };
-use super::panel::{PANEL, click, input, panel_of, text};
+use super::panel::{PANEL, click, input, labels, panel_of, rows};
 use super::*;
 
 pub(super) fn counted(limit: DailyLimit, seconds: u64) -> LimitUse {
@@ -247,10 +247,13 @@ fn audit_texts(actions: &[Action]) -> Vec<String> {
 fn admins_change_and_turn_off_a_limit_on_the_limits_page() {
     let (mut core, now) = ready_core();
     let opened = core.handle(input("open:limits", &[], &[ADMIN_ROLE], false, "t1"), now);
-    let shown = text(panel_of(&opened));
-    assert!(shown.contains("**Kicks · 10 a day**"), "{shown}");
-    assert!(shown.contains("**Mutes · 20 a day**"), "{shown}");
-    assert!(shown.contains("**Bans · 5 a day**"), "{shown}");
+    assert_eq!(
+        rows(panel_of(&opened))[..2],
+        [
+            ["Kicks: 10 a day", "Mutes: 20 a day", "Bans: 5 a day"],
+            ["Kicks: off", "Bans: off", "Demotions: off"],
+        ]
+    );
     assert_eq!(
         core.handle(click("form:limits.kicks", &[], "b1"), now),
         [Action::PanelRespond {
@@ -296,5 +299,5 @@ fn admins_change_and_turn_off_a_limit_on_the_limits_page() {
         audit_texts(&actions),
         ["<@7> changed the kick limit from 3 a day to off."]
     );
-    assert!(text(panel_of(&actions)).contains("**Kicks · off**"));
+    assert_eq!(labels(panel_of(&actions))[0], "Kicks: off");
 }

@@ -87,7 +87,7 @@ impl Core {
             if self.connections.minecraft() {
                 "-# Reading the guild's ranks from its member list…"
             } else {
-                "-# The guild's ranks show once the bridge is connected to Hypixel."
+                "-# The guild's ranks show once the bridge connects to Hypixel."
             }
         });
         RankPicker { ranks, note }

@@ -119,7 +119,7 @@ impl Core {
         let id = interaction.id;
         let until = unix(self.wall_time(now) + APPROVAL_TIME);
         let text = format!(
-            "<@{}> asks for {}. Another officer or an admin can approve it until <t:{until}:f>.",
+            "<@{}> asks for {}. Another officer can approve it until <t:{until}:f>.",
             request.officer.id, request.command
         );
         let post = Post::Card {
@@ -203,10 +203,7 @@ impl Core {
         };
         if !approved {
             let text = format!("<@{user}> denied {}.", request.command);
-            let told = format!(
-                "<@{user}> denied your request for {}, so it did not run.",
-                request.command
-            );
+            let told = format!("<@{user}> denied your request for {}.", request.command);
             let mut actions = vec![
                 update(&text, RED),
                 request.audit(&format!("Denied by <@{user}>."), RED),
@@ -244,7 +241,7 @@ impl Core {
             .into_iter()
             .flat_map(|(request, _, _)| {
                 let told = format!(
-                    "Nobody approved your request for {} within 24 hours, so it did not run.",
+                    "Nobody approved your request for {} within 24 hours.",
                     request.command
                 );
                 [request.audit(ENDED, YELLOW), request.tell_officer(told)]

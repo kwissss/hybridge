@@ -113,7 +113,7 @@ fn ban_takes_plain_durations_without_a_limit() {
 // "You cannot mute someone for more than one month".
 #[test]
 fn mute_names_hypixels_longest_mute() {
-    let refusal = "Write a duration of at most 30 days, the longest mute on Hypixel.";
+    let refusal = "Hypixel mutes for 30 days at most. Write a shorter duration.";
     for duration in ["31d", "43201m", "5 weeks", "1 month 1 second", "2 months"] {
         let (mut core, now) = ready_core();
         let command = format!("/mute Steve {duration}");

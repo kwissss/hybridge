@@ -101,7 +101,7 @@ impl Core {
 
     pub(super) fn muted_notice(name: &str, display: &str, left_for: Duration) -> Card {
         let text = format!(
-            "{display}, {name} is muted in guild chat for {} more, so this message did not reach the game.",
+            "{display}, {name} is muted in guild chat for {} more, so this message didn't reach the game.",
             left(left_for)
         );
         Card::new(RED, None, vec![text], Vec::new())

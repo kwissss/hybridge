@@ -89,19 +89,35 @@ fn the_daily_run_promotes_with_setrank_and_audits_each_promotion() {
 }
 
 #[test]
-fn automatic_ranks_that_are_off_or_without_conditions_never_run() {
+fn automatic_ranks_that_are_off_or_only_a_start_never_run() {
     let rules = vec![
         rule("Member", None, None, None),
         rule("Elite", Some(1), None, None),
     ];
     let (_, _, started) = logged_in((settings(), members(rules)));
     assert_eq!(fetches(&started), Vec::<&Fetch>::new());
+    let (_, _, started) = logged_in(on(vec![rule("Member", None, None, None)]));
+    assert_eq!(fetches(&started), Vec::<&Fetch>::new());
+}
+
+#[test]
+fn the_run_skips_the_day_while_a_rank_above_the_start_has_no_condition() {
     let rules = vec![
+        rule("Officer", None, None, None),
         rule("Member", None, None, None),
         rule("Elite", None, None, None),
     ];
-    let (_, _, started) = logged_in(on(rules));
-    assert_eq!(fetches(&started), Vec::<&Fetch>::new());
+    let (mut core, now, started) = logged_in(on(rules));
+    assert!(started.contains(&Action::Save(Part::LastRankRun(Some(wall(2))))));
+    let (later, listed) = read(&mut core, started, now);
+    assert!(
+        listed.contains(&alert(
+            "Automatic ranks skipped today's run. Elite needs a condition. Set one on the Automatic ranks page.",
+            YELLOW
+        )),
+        "{listed:?}"
+    );
+    assert_eq!(sends_over_time(&mut core, listed, later), []);
 }
 
 #[test]
@@ -125,7 +141,7 @@ fn the_run_refreshes_levels_and_skips_the_day_when_hypixel_does_not_answer_for_o
     );
     assert!(
         failed.contains(&alert(
-            "Automatic ranks skipped today's run. Hypixel did not answer for every SkyBlock level.",
+            "Automatic ranks skipped today's run. Hypixel didn't send every SkyBlock level.",
             YELLOW
         )),
         "{failed:?}"
@@ -170,7 +186,7 @@ fn the_run_waits_for_the_uuid_of_each_member_and_skips_the_day_without_one() {
     let found = fetched(dave.clone(), MOJANG_DAVE);
     let no_player = fetched_with_limit(dave, 404, "", None);
     let skipped = alert(
-        "Automatic ranks skipped today's run. Mojang did not give the UUID of every member.",
+        "Automatic ranks skipped today's run. Mojang didn't give the UUID of every member.",
         YELLOW,
     );
     for (answer, promoted) in [(found, true), (no_player, false)] {

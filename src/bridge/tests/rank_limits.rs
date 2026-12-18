@@ -48,9 +48,9 @@ const ADMIN: &[u64] = &[ADMIN_ROLE];
 #[test]
 fn every_command_that_gives_a_rank_keeps_to_the_officers_rank_limit() {
     let at_most = "You can give at most Veteran.";
-    let above = "You can change only members at Veteran or below, and Notch is Guild Master.";
-    let account = "The bridge account can give only ranks below its own rank, Staff.";
-    let no_rank = "You can give no guild rank, because you have no guild rank and no role with a rank ceiling.";
+    let above = "You can only change members at Veteran or below. Notch is Guild Master.";
+    let account = "The bridge account can only give ranks below its own, Staff.";
+    let no_rank = "You can't give ranks without a guild rank or a role with a rank ceiling.";
     let cases: [Case; 13] = [
         (
             "setrank",

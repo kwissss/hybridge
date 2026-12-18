@@ -57,7 +57,7 @@ impl Core {
                 )?),
                 value => value,
             },
-            _ => return Err("This control does not change that setting.".into()),
+            _ => return Err("That control can't change this setting.".into()),
         })
     }
 

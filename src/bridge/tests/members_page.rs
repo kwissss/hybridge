@@ -1,6 +1,6 @@
 use super::auto_links::{MOJANG_STEVE, link};
 use super::joining_page::{audit_texts, private_text};
-use super::panel::{PANEL, click, input, panel_of, text};
+use super::panel::{PANEL, click, input, labels, panel_of, text};
 use super::*;
 
 const LIST_START: [&str; 3] = [
@@ -124,7 +124,7 @@ fn an_officer_opens_the_page_and_it_lists_the_members_by_rank() {
     let shown = edited(&feed(&mut core, four_members(), later));
     assert_eq!(
         shown,
-        "## 👥 Members\n4 members · 2 online now\n\
+        "## Member list\n4 members · 2 online now\n\
          **Guild Master**\n\
          🟢 **KRISTIAAAAAAAAAN** · online now\n\
          **Officer**\n\
@@ -297,7 +297,7 @@ fn with_a_key_the_page_shows_guild_experience_and_the_join_date() {
     let answer = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), later);
     assert_eq!(
         edited(&answer),
-        "## 👥 Members\n3 members · 1 online now\n\
+        "## Member list\n3 members · 1 online now\n\
          **Guild Master**\n\
          🟢 **KRISTIAAAAAAAAAN** · online now · 0 guild experience in 7 days · joined <t:1690000000:D>\n\
          **Member**\n\
@@ -356,13 +356,13 @@ fn a_failed_guild_answer_shows_the_game_data_with_a_note() {
     );
     assert_eq!(
         edited(&answer),
-        "## 👥 Members\n3 members · 1 online now\n\
+        "## Member list\n3 members · 1 online now\n\
          **Guild Master**\n\
          🟢 **KRISTIAAAAAAAAAN** · online now\n\
          **Member**\n\
          ⚫ **Bob** · not seen yet\n\
          ⚫ **Steve** · seen <t:1690000000:R>\n\
-         -# The Hypixel API did not answer, so guild experience and join dates are missing."
+         -# The Hypixel API didn't answer, so guild experience and join dates are missing."
     );
 }
 
@@ -398,12 +398,11 @@ fn a_member_with_an_inactivity_notice_shows_as_away_until_its_end() {
 fn admins_change_the_longest_inactivity_notice_on_the_members_page() {
     let (mut core, now) = ready_core();
     let opened = officer_opens(&mut core, now);
-    assert!(!text(panel_of(&opened)).contains("inactivity"));
+    assert_eq!(labels(panel_of(&opened)), ["Back"]);
     let opened = core.handle(input("open:members", &[], &[ADMIN_ROLE], false, "t2"), now);
-    let shown = text(panel_of(&opened));
-    assert!(
-        shown.contains("**Longest inactivity notice · 30d**"),
-        "{shown}"
+    assert_eq!(
+        labels(panel_of(&opened)),
+        ["Longest inactivity notice: 30d", "Back"]
     );
     let form = core.handle(click("form:inactivity.max_duration", &[], "b1"), now);
     assert_eq!(

@@ -35,7 +35,7 @@ fn help_on_discord_lists_every_command_by_level_privately() {
              `/online [rank] [count]` · List the guild members who are online\n\
              `/list` · List every guild member by rank\n\
              `/boop <player>` (`!bp`) · Make the bridge account boop a player\n\
-             `/status` · Show whether the bridge is connected to Hypixel and Discord\n\
+             `/status` · Show if the bridge is connected to Hypixel and Discord\n\
              `/help` · List the commands\n"
         ),
         "{text}"
@@ -50,8 +50,7 @@ fn help_on_discord_lists_every_command_by_level_privately() {
         "{text}"
     );
     assert!(
-        text[admins..]
-            .contains("`/logout` · Log the bridge account out and start a new Microsoft login"),
+        text[admins..].contains("`/logout` · Log the bridge account out and get a new login link"),
         "{text}"
     ); // Discord allows 4000 characters of text in a card.
     assert!(card.sections.concat().chars().count() <= 4000, "{text}");

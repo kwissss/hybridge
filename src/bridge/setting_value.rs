@@ -362,6 +362,22 @@ impl SettingValue {
         if text.is_empty() { "none".into() } else { text }
     }
 
+    // The value on its setting's button, for a value that is plain and short enough for one.
+    pub(super) fn on_button(&self) -> Option<String> {
+        match self {
+            SettingValue::Prefix(text) => Some(text.clone()),
+            SettingValue::Words(words) if words.is_empty() => Some("none".into()),
+            SettingValue::Words(words) => Some(words.len().to_string()),
+            SettingValue::Flag(_)
+            | SettingValue::Level(_)
+            | SettingValue::Duration(_)
+            | SettingValue::Limit(_)
+            | SettingValue::Condition(_)
+            | SettingValue::Experience(_) => Some(self.describe()),
+            _ => None,
+        }
+    }
+
     // The value as the panel, the audit entry, and the change history show it.
     pub fn describe(&self) -> String {
         let list = |parts: Vec<String>| {

@@ -9,8 +9,10 @@ fn names() -> Vec<String> {
     (1..=30).map(|n| format!("Player_{n:02}")).collect()
 }
 
-fn rows() -> Vec<Event> {
-    let mut rows = vec![line("                             -- Member --")];
+// The Member section comes after the given rows.
+fn rows(above: Vec<Event>) -> Vec<Event> {
+    let mut rows = above;
+    rows.push(line("                             -- Member --"));
     rows.extend(
         names()
             .iter()
@@ -55,7 +57,7 @@ fn members_list() -> (Core, Instant, Panel) {
     let opened = officer_opens(&mut core, now);
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
-    let first = panel_in(&feed(&mut core, rows(), later));
+    let first = panel_in(&feed(&mut core, rows(vec![]), later));
     (core, later, first)
 }
 
@@ -67,7 +69,11 @@ fn purge_list() -> (Core, Instant, Panel) {
         .map(|(uuid, name)| (uuid, name.as_str(), LONG_AGO))
         .collect();
     let kept = seen_members(&seen);
-    let (mut core, later) = listed_without_key((stay(Some(30), None), kept), rows());
+    let master = vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+    ];
+    let (mut core, later) = listed_without_key((stay(Some(30), None), kept), rows(master));
     let first = panel_in(&core.handle(click("purge:review", &[], "b1"), later));
     (core, later, first)
 }
@@ -128,7 +134,7 @@ fn a_list_of_sections_names_the_rest_below_the_eighth() {
         panel_of(&core.handle(input("open:bans", &[], &[OFFICER_ROLE], false, "t1"), now)).clone();
     assert_eq!(sections(&page), 8);
     assert!(
-        text(&page).contains("-# Also banned: Player9. Lift these bans with /unban."),
+        text(&page).contains("-# Also banned: Player9. Use /unban to lift these."),
         "{}",
         text(&page)
     );

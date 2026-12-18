@@ -90,9 +90,7 @@ impl Core {
         let (target, text, post) = match player.filter(|player| !own(&link, player)) {
             Some(player) => {
                 if level < Level::Officer {
-                    return Err(
-                        "Only officers can end the inactivity notice of another player.".into(),
-                    );
+                    return Err("Only officers can end another player's notice.".into());
                 }
                 let target = self.link_of_player(&player).cloned();
                 let target = target

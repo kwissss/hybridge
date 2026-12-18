@@ -363,7 +363,7 @@ impl Core {
 }
 
 fn no_guild_name(leave: &OfficerAction, interaction: Interaction) -> Vec<Action> {
-    let text = "Hypixel did not show the guild's name. Run /leave again.";
+    let text = "Hypixel didn't send the guild's name. Run /leave again.";
     vec![
         Action::EditResponse {
             token: interaction.token,

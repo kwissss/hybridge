@@ -230,7 +230,7 @@ fn a_level_that_cannot_be_found_says_why_on_the_card() {
             &[
                 NOT_LINKED,
                 NOT_BANNED,
-                "📈 Hybridge could not check the SkyBlock level. The Mojang API is not available. Try again later."
+                "📈 Couldn't check the SkyBlock level. The Mojang API is not available. Try again later."
             ],
             "",
             true

@@ -2,7 +2,7 @@ use super::joining_page::{audit_texts, private_text};
 use super::members_page::{
     BRIDGE_ACCOUNT, HYPIXEL_GUILD, edited, feed, four_members, list_of, listed,
 };
-use super::panel::{click, input, linked_pages, panel_of, text};
+use super::panel::{click, input, labels, linked_pages, panel_of, text};
 use super::player_directory::{MOJANG_BOB, guild_with};
 use super::*;
 
@@ -45,10 +45,14 @@ fn officers_can_neither_open_the_purge_nor_press_its_buttons() {
 #[test]
 fn with_a_key_admins_set_each_condition_in_a_form() {
     let (mut core, now) = ready_core();
-    let shown = text(panel_of(&admin_opens(&mut core, now)));
-    assert!(shown.contains("**Last seen · off**"), "{shown}");
-    assert!(shown.contains("**Guild experience · off**"), "{shown}");
-    assert!(shown.contains("**New members · off**"), "{shown}");
+    assert_eq!(
+        labels(panel_of(&admin_opens(&mut core, now)))[..3],
+        [
+            "Last seen within: off",
+            "Guild experience in 7 days: off",
+            "New members safe for: off",
+        ]
+    );
     let form = core.handle(click("form:purge.min_experience", &[], "b1"), now);
     assert_eq!(
         form,
@@ -104,20 +108,27 @@ fn with_a_key_admins_set_each_condition_in_a_form() {
             [format!("<@7> changed the {change}.")]
         );
     }
-    let shown = text(panel_of(&core.handle(click("area:purge", &[], "b4"), now)));
-    assert!(shown.contains("**Last seen · 30 days**"), "{shown}");
-    assert!(shown.contains("**Guild experience · 50,000**"), "{shown}");
+    let page = core.handle(click("area:purge", &[], "b4"), now);
+    assert_eq!(
+        labels(panel_of(&page))[..2],
+        [
+            "Last seen within: 30 days",
+            "Guild experience in 7 days: 50,000",
+        ]
+    );
 }
 
 #[test]
 fn without_a_key_only_the_last_seen_condition_is_offered() {
     let (mut core, now) = ready_core_with(settings().with_lookups(false));
-    let shown = text(panel_of(&admin_opens(&mut core, now)));
-    assert!(shown.contains("**Last seen · off**"), "{shown}");
-    assert!(!shown.contains("**Guild experience"), "{shown}");
-    assert!(!shown.contains("**New members"), "{shown}");
+    let opened = admin_opens(&mut core, now);
+    let shown = text(panel_of(&opened));
+    assert_eq!(
+        labels(panel_of(&opened))[..2],
+        ["Last seen within: off", "Find members to purge"]
+    );
     assert!(
-        shown.contains("-# Guild experience and new members need a Hypixel API key."),
+        shown.contains("-# The other stay conditions need a Hypixel API key."),
         "{shown}"
     );
 }
@@ -129,14 +140,13 @@ fn admins_protect_a_rank_with_its_button() {
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
     let page = edited(&feed(&mut core, four_members(), later));
-    assert!(page.contains("**Protected ranks · none**"), "{page}");
+    assert!(page.contains("**Protected ranks**"), "{page}");
     let actions = core.handle(click("purge:protect:Officer", &[], "b1"), later);
     assert_eq!(
         audit_texts(&actions),
         ["<@7> changed the protected ranks from none to Officer."]
     );
     let panel = panel_of(&actions);
-    assert!(text(panel).contains("**Protected ranks · Officer**"));
     let ranks: Vec<_> = buttons(panel)
         .into_iter()
         .filter(|(_, id, _)| id.contains(":protect:"))
@@ -196,9 +206,9 @@ fn without_a_key_the_list_holds_the_members_not_seen_for_longer_than_the_conditi
     let panel = panel_of(&actions);
     assert_eq!(
         text(panel),
-        "## 🧹 Purge\nKicks the members who fail a stay condition, after you check the list. \
-         Members of protected ranks and members who are away with an inactivity notice are never on it.\n\
-         **1 member fails the stay conditions.** Check the list before the kicks.\n\
+        "## Purge\nKicks members who fail a stay condition, once you check the list. \
+         Protected ranks and members with an inactivity notice are never on it.\n\
+         **1 member fails the stay conditions.** Check the list first.\n\
          **Alex** · Member · seen <t:1690000000:R>"
     );
     assert_eq!(
@@ -265,9 +275,9 @@ fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list()
     ));
     assert!(
         shown.ends_with(
-            "**1 member fails the stay conditions.** Check the list before the kicks.\n\
+            "**1 member fails the stay conditions.** Check the list first.\n\
              **Bob** · Member · seen <t:1690000000:R>\n\
-             -# 1 member is not on the list, because no stay condition can judge them yet."
+             -# 1 member is not on the list yet, because the stay conditions have no data on them."
         ),
         "{shown}"
     );
@@ -311,14 +321,14 @@ fn review(core: &mut Core, now: Instant) -> String {
 fn with_a_key_the_list_holds_the_members_under_the_guild_experience() {
     let (mut core, later) = listed_with_key(stay(None, Some(20_000)));
     assert!(review(&mut core, later).ends_with(
-        "**1 member fails the stay conditions.** Check the list before the kicks.\n\
+        "**1 member fails the stay conditions.** Check the list first.\n\
              **Steve** · Member · seen <t:1690000000:R> · 12,345 guild experience in 7 days\n\
-             -# 1 member is not on the list, because no stay condition can judge them yet."
+             -# 1 member is not on the list yet, because the stay conditions have no data on them."
     ));
     let (mut core, later) = listed_with_key(stay(None, Some(12_345)));
     assert!(review(&mut core, later).ends_with(
         "No member fails the stay conditions.\n\
-             -# 1 member is not on the list, because no stay condition can judge them yet."
+             -# 1 member is not on the list yet, because the stay conditions have no data on them."
     ));
 }
 
@@ -330,7 +340,7 @@ fn guild_experience_judges_a_member_whom_the_bridge_never_saw() {
     let shown = review(&mut core, later);
     assert!(
         shown.ends_with(
-            "**2 members fail the stay conditions.** Check the list before the kicks.\n\
+            "**2 members fail the stay conditions.** Check the list first.\n\
              **Bob** · Member · 500 guild experience in 7 days\n\
              **Steve** · Member · seen <t:1690000000:R> · 12,345 guild experience in 7 days"
         ),
@@ -360,7 +370,7 @@ fn with_a_key_the_list_waits_for_the_guild_from_the_api() {
     let refused = core.handle(click("purge:review", &[], "b1"), later);
     assert_eq!(
         private_text(&refused),
-        "The guild data from the Hypixel API is not read yet. Wait a moment, then try again."
+        "Still reading the guild data from the Hypixel API. Try again in a moment."
     );
 }
 
@@ -372,4 +382,62 @@ fn a_new_read_of_the_guild_keeps_the_last_answer() {
     let opened = admin_opens(&mut core, hour_later);
     assert!(opened.contains(&Action::Fetch(Fetch::Guild(BRIDGE_ACCOUNT))));
     assert!(review(&mut core, hour_later).contains("**1 member fails the stay conditions.**"));
+}
+
+// The bridge account is Staff. Hypixel lets it kick only members below its own rank.
+#[test]
+fn members_at_or_above_the_bridge_accounts_rank_are_never_on_the_list() {
+    let list = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[MVP++] Carl ●  ", &[false]),
+        line("                             -- Staff --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  [VIP] Steve ●  ", &[true, false]),
+        line("                             -- Member --"),
+        listed("[MVP+] Alex ●  ", &[false]),
+    ]);
+    let (mut core, later) = listed_without_key(
+        (
+            stay(Some(30), None),
+            seen_members(&[
+                (CARL, "Carl", LONG_AGO),
+                (STEVE, "Steve", LONG_AGO),
+                (ALEX, "Alex", LONG_AGO),
+            ]),
+        ),
+        list,
+    );
+    let shown = review(&mut core, later);
+    assert!(
+        shown.ends_with(
+            "**1 member fails the stay conditions.** Check the list first.\n\
+             **Alex** · Member · seen <t:1690000000:R>"
+        ),
+        "{shown}"
+    );
+}
+
+// The member list does not hold the bridge account.
+#[test]
+fn while_the_bridge_accounts_rank_is_unknown_the_guild_master_is_never_on_the_list() {
+    let list = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[MVP++] Carl ●  ", &[false]),
+        line("                             -- Member --"),
+        listed("[MVP+] Alex ●  ", &[false]),
+    ]);
+    let (mut core, later) = listed_without_key(
+        (
+            stay(Some(30), None),
+            seen_members(&[(CARL, "Carl", LONG_AGO), (ALEX, "Alex", LONG_AGO)]),
+        ),
+        list,
+    );
+    let shown = review(&mut core, later);
+    assert!(
+        shown.ends_with(
+            "**1 member fails the stay conditions.** Check the list first.\n\
+             **Alex** · Member · seen <t:1690000000:R>"
+        ),
+        "{shown}"
+    );
 }

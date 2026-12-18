@@ -39,7 +39,7 @@ pub(super) static CHAT: Page = Page {
     ..Page::new(
         "chat_topic",
         Level::Officer,
-        Blocks::Topic("## 🗨️ Chat\nWhat crosses between the game and Discord, and where."),
+        Blocks::Topic("## 🗨️ Chat\nWhat goes between the game and Discord, and where."),
     )
 };
 
@@ -72,7 +72,7 @@ pub(super) static STAFF: Page = Page {
     ..Page::new(
         "staff",
         Level::Admin,
-        Blocks::Topic("## 👮 Staff\nWho uses officer and admin commands, and how much."),
+        Blocks::Topic("## Staff\nWho can moderate, and how much."),
     )
 };
 
@@ -104,22 +104,19 @@ impl Core {
 
     fn bridge_page(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
         let account = match self.bridge_account.name() {
-            None => "The bridge account is not logged in.".to_string(),
+            None => "The bridge account isn't logged in.".to_string(),
             Some(_) => {
                 let connected = if self.connections.minecraft() {
-                    "connected to Hypixel"
+                    "Connected to Hypixel"
                 } else {
-                    "not connected to Hypixel"
+                    "Not connected to Hypixel"
                 };
                 let guild = self
                     .bridge_account
                     .guild()
-                    .map(|guild| format!(" · guild **{}**", escaped(guild)))
+                    .map(|guild| format!("\nGuild **{}**", escaped(guild)))
                     .unwrap_or_default();
-                format!(
-                    "Bridge account {} · {connected}{guild}",
-                    self.account_name()
-                )
+                format!("Bridge account {}\n{connected}{guild}", self.account_name())
             }
         };
         let mut blocks = vec![

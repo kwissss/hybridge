@@ -164,6 +164,8 @@ fn a_purge_needs_the_connection_to_hypixel() {
 #[test]
 fn the_kicks_stop_when_their_panel_closes() {
     let list = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
         line("                             -- Member --"),
         listed("[MVP+] Alex ●  Bob ●  Carl ●  ", &[false, false, false]),
     ]);
@@ -201,7 +203,7 @@ fn the_kicks_stop_when_their_panel_closes() {
     let opened = admin_opens(&mut core, later);
     assert!(
         text(panel_of(&opened)).ends_with(
-            "Stopped, because its panel closed. Kicked 1 of 3 members.\n\
+            "Stopped, because the panel closed. Kicked 1 of 3 members.\n\
              -# Hypixel did not kick Alex."
         ),
         "{opened:?}"

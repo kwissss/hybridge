@@ -274,7 +274,7 @@ impl Core {
         if self.links.of_discord(member) == Some(&link) {
             let player = escaped(self.link_name(&link));
             let text = format!(
-                "### Link\nYou were linked to **{player}** automatically, because that player's Hypixel profile names your Discord account. If that is not you, press Unlink."
+                "### Link\nYou're now linked to **{player}**, because their Hypixel profile names your Discord account. Not you? Press Unlink."
             );
             let unlink = PanelButton {
                 id: format!("{NOTICE_UNLINK}{member}"),

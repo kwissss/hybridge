@@ -95,9 +95,8 @@ fn a_kicker_who_renames_later_shows_under_the_new_name() {
     );
     core.handle(mojang_boss("BigBoss"), now);
     let mut card = request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true);
-    card.sections.push(
-        "👢 Kicked on <t:1700000002:f> by **BigBoss** in the game, which shows no reason.".into(),
-    );
+    card.sections
+        .push("👢 Kicked on <t:1700000002:f> by **BigBoss** in the game.".into());
     assert_eq!(
         untagged(without_saves(core.handle(line(REQUEST), now))),
         [known(
@@ -122,7 +121,7 @@ fn a_kicker_whom_mojang_does_not_know_leaves_a_kick_without_a_kicker() {
     assert_eq!(departures(core.handle(no_player, now)), []);
     let mut card = request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true);
     card.sections
-        .push("👢 Kicked on <t:1700000002:f> in the game, which shows no reason.".into());
+        .push("👢 Kicked on <t:1700000002:f> in the game.".into());
     assert_eq!(
         untagged(without_saves(core.handle(line(REQUEST), now))),
         [known(
@@ -185,7 +184,7 @@ fn a_join_request_shows_the_leaves_and_kicks_of_the_player() {
     );
     let history = [
         "🚪 Left the guild on <t:1600000000:f>.",
-        "👢 Kicked on <t:1650000000:f> by **Boss** in the game, which shows no reason.",
+        "👢 Kicked on <t:1650000000:f> by **Boss** in the game.",
         "👢 Kicked on <t:1690000000:f> by <@7>. Reason: spam",
     ];
     let mut card = request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true);

@@ -32,10 +32,13 @@ pub(super) fn open_page(core: &mut Core, now: Instant) -> Vec<Action> {
     core.handle(input("open:motd", &[], &[OFFICER_ROLE], false, "t1"), now)
 }
 
+// Captured from Hypixel's /g motd list on a guild without a MOTD.
+const NO_MOTD: &str = "You do not have a MOTD! Use /guild motd add to add one!";
+
 // In the shape of the captured "| 1. Hello from Discord" under its framed title.
 pub(super) fn motd_list(lines: &[&str]) -> Vec<String> {
     if lines.is_empty() {
-        return vec!["You do not have a MOTD!".into()];
+        return vec![NO_MOTD.into()];
     }
     let mut list = vec!["----------  Guild: Message Of The Day (Preview)  ----------".to_string()];
     for (index, text) in lines.iter().enumerate() {
@@ -172,11 +175,27 @@ fn the_page_reads_the_motd_and_shows_its_lines() {
 }
 
 #[test]
-fn a_guild_without_a_motd_shows_no_motd() {
-    let (mut core, now) = ready_core();
-    open_page(&mut core, now);
-    let shown = core.handle(line("You do not have a MOTD!"), now);
-    assert!(page_text(edited(&shown)).contains("No MOTD"), "{shown:?}");
+fn a_guild_without_a_motd_shows_none_and_offers_to_set_one() {
+    for reply in [NO_MOTD, "You do not have a MOTD!"] {
+        let (mut core, now) = ready_core();
+        open_page(&mut core, now);
+        let shown = core.handle(line(reply), now);
+        let panel = edited(&shown);
+        let text = page_text(panel);
+        assert!(
+            text.contains("The guild has no MOTD yet."),
+            "{reply}: {text}"
+        );
+        assert!(!text.contains("Hypixel did not list"), "{reply}: {text}");
+        assert!(
+            panel.blocks.contains(&Block::Buttons(vec![PanelButton {
+                id: format!("cfg:{PANEL}:motd:edit"),
+                label: "Set MOTD".into(),
+                style: Style::Secondary,
+            }])),
+            "{reply}: {panel:?}"
+        );
+    }
 }
 
 #[test]
@@ -217,25 +236,25 @@ fn the_form_refuses_more_than_9_lines_and_lines_too_long_after_the_filter() {
     let cases = [
         (
             ten,
-            Some("The MOTD can have at most 9 lines, and this one has 10."),
+            Some("The MOTD can have at most 9 lines. This one has 10."),
         ),
         (
             format!("Hi\n{}", "a".repeat(243)),
             Some(
-                "These lines are too long after the filter: 2. A line can have at most 242 characters. Some letters and symbols, such as é, count as more than one.",
+                "These lines are too long after the filter: 2. A line fits 242 characters, and letters such as é count as more than one.",
             ),
         ),
         (
             filtered,
             Some(
-                "These lines are too long after the filter: 1. A line can have at most 242 characters. Some letters and symbols, such as é, count as more than one.",
+                "These lines are too long after the filter: 1. A line fits 242 characters, and letters such as é count as more than one.",
             ),
         ),
         // "é" takes 2 bytes, so 122 of them are 244 bytes.
         (
             "é".repeat(122),
             Some(
-                "These lines are too long after the filter: 1. A line can have at most 242 characters. Some letters and symbols, such as é, count as more than one.",
+                "These lines are too long after the filter: 1. A line fits 242 characters, and letters such as é count as more than one.",
             ),
         ),
         ("a".repeat(242), None),
@@ -271,9 +290,7 @@ fn a_save_stops_when_the_motd_changed_in_the_game() {
         "{shown}"
     );
     assert!(
-        shown.contains(
-            "Someone changed the MOTD in the game after the form opened, so nothing was saved."
-        ),
+        shown.contains("Someone changed the MOTD in the game meanwhile, so nothing was saved."),
         "{shown}"
     );
     assert_eq!(sends_over_time(&mut core, read, after(now, 1)), []);
@@ -371,7 +388,7 @@ fn a_step_without_an_answer_stops_the_save() {
     let shown = page_text(edited(&actions));
     assert!(
         shown.contains(
-            "⚠️ These lines did not save. Hypixel said: Hypixel did not answer.\n- Line 2: Be nice"
+            "⚠️ These lines didn't save. Hypixel said: Hypixel did not answer.\n- Line 2: Be nice"
         ),
         "{shown}"
     );
@@ -398,7 +415,7 @@ fn a_refusal_partway_lists_the_lines_that_did_not_save() {
     let shown = page_text(edited(&actions));
     assert!(
         shown.contains(&format!(
-            "⚠️ These lines did not save. Hypixel said: {refused}\n- Line 3: Event at 8"
+            "⚠️ These lines didn't save. Hypixel said: {refused}\n- Line 3: Event at 8"
         )),
         "{shown}"
     );

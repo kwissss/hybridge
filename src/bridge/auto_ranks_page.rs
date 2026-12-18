@@ -56,11 +56,13 @@ fn condition(text: &str) -> Result<Option<u32>, String> {
     }
 }
 
-fn rule_line(rule: &RankRule) -> String {
+fn rule_line(rule: &RankRule, start: bool) -> String {
     let conditions = rule.conditions();
     let rank = escaped(&rule.rank);
-    if conditions.is_empty() {
-        format!("**{rank}** · no conditions, so its members only move up")
+    if start {
+        format!("**{rank}** · Start")
+    } else if conditions.is_empty() {
+        format!("**{rank}** · needs a condition")
     } else {
         format!("**{rank}** · {}", conditions.join(" · "))
     }
@@ -92,7 +94,7 @@ impl Core {
     fn auto_ranks_page(&self, panel: NonZeroU64) -> Vec<Block> {
         let mut blocks = vec![
             Block::Text(
-                "## 📈 Automatic ranks\nOnce a day, the bridge promotes each member of a chosen rank to the highest chosen rank whose conditions they meet. Ranks only go up, so officers demote by hand.".into(),
+                "## Automatic ranks\nOnce a day, members move up the ladder to the highest rank whose conditions they meet. Nobody moves down.".into(),
             ),
             Block::Divider { big: false },
         ];
@@ -111,33 +113,39 @@ impl Core {
     fn draft_blocks(&self, panel: NonZeroU64) -> Vec<Block> {
         let draft = &self.auto_ranks.draft;
         let picker = self.rank_picker(draft.iter().map(|rule| rule.rank.as_str()));
-        let chosen = |rank: &str| draft.iter().find(|rule| same_rank(&rule.rank, rank));
+        let mut shown = self.ladder(draft);
+        let start = shown.first().map(|rule| rule.rank.clone());
+        let ranks = self.guild_ranks();
+        shown.extend(
+            draft
+                .iter()
+                .filter(|rule| ranks.place(&rule.rank).is_none()),
+        );
         let mut lines = vec![
-            "### Rules\nPress a rank to choose it, then pick a chosen rank to set the conditions to reach it.".to_string(),
+            "### Ladder\nPress a rank to add it. Each rank above the start needs a condition."
+                .to_string(),
         ];
         lines.extend(
-            picker
-                .ranks
+            shown
                 .iter()
-                .filter_map(|rank| chosen(&rank.name))
-                .map(rule_line),
+                .map(|rule| rule_line(rule, start.as_ref() == Some(&rule.rank))),
         );
         lines.extend(picker.note.map(String::from));
         if *draft != self.auto_ranks.rules {
-            lines.push("-# The changes take effect after Save and Confirm.".into());
+            lines.push("-# Save and confirm to apply the changes.".into());
         }
         let mut blocks = vec![Block::Text(lines.join("\n"))];
         blocks.extend(picker.buttons(panel, Area::AutoRanks, "choose"));
-        if !draft.is_empty() {
+        let options: Vec<(String, String)> = shown
+            .iter()
+            .filter(|rule| start.as_ref() != Some(&rule.rank))
+            .map(|rule| (rule.rank.clone(), rule.rank.clone()))
+            .collect();
+        if !options.is_empty() {
             blocks.push(Block::Select(Select::Choice {
                 id: Control::Page(Area::AutoRanks, "edit".into()).id(panel),
                 placeholder: "Set the conditions of a rank".into(),
-                options: picker
-                    .ranks
-                    .iter()
-                    .filter(|rank| rank.chosen)
-                    .map(|rank| (rank.name.clone(), rank.name.clone()))
-                    .collect(),
+                options,
                 selected: String::new(),
             }));
         }
@@ -205,6 +213,23 @@ impl Core {
                 })
             }
             "save" => {
+                if let Some(rank) = self.needs_condition(&self.auto_ranks.draft) {
+                    return Answer::Refusal(format!(
+                        "{rank} needs a condition. Pick {rank} in the menu to set one."
+                    ));
+                }
+                let start = self
+                    .ladder(&self.auto_ranks.draft)
+                    .first()
+                    .map(|rule| rule.rank.clone());
+                if let Some(rule) = self
+                    .auto_ranks
+                    .draft
+                    .iter_mut()
+                    .find(|rule| Some(&rule.rank) == start.as_ref())
+                {
+                    (rule.experience, rule.days, rule.level) = (None, None, None);
+                }
                 self.auto_ranks.preview = Some(Preview { page: 0, at: now });
                 self.auto_ranks.retry_levels();
                 Answer::Redraw(vec![])
@@ -215,7 +240,7 @@ impl Core {
             }
             "confirm" if self.auto_ranks.preview.is_none() => Answer::Redraw(vec![]),
             "confirm" if !self.judge(&self.auto_ranks.draft, now).complete() => Answer::Refusal(
-                "The preview is not complete yet. Confirm once it shows every member.".into(),
+                "The preview isn't done yet. Confirm once it shows every member.".into(),
             ),
             "confirm" => {
                 let audit = format!(
@@ -255,11 +280,9 @@ fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, page: usize) -> Vec<
     let count = promotions.len();
     let mut lines = vec!["### Preview".to_string()];
     lines.push(match count {
-        0 => "**No member would be promoted now.**".into(),
-        1 => "**1 member would be promoted now.** Check the list, then confirm the rules.".into(),
-        _ => format!(
-            "**{count} members would be promoted now.** Check the list, then confirm the rules."
-        ),
+        0 => "**Nobody would move up now.**".into(),
+        1 => "**1 member would move up now.** Check the list, then confirm.".into(),
+        _ => format!("**{count} members would move up now.** Check the list, then confirm."),
     });
     let paging = Paging::new(count, page);
     lines.extend(paging.shown(promotions).iter().map(|promotion| {
@@ -284,16 +307,16 @@ fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, page: usize) -> Vec<
     match judgement.no_join_date {
         0 => {}
         1 => lines.push(
-            "-# 1 member has no join date yet, so the days in the guild cannot move them.".into(),
+            "-# 1 member has no join date yet, so days in the guild can't count for them.".into(),
         ),
         count => lines.push(format!(
-            "-# {count} members have no join date yet, so the days in the guild cannot move \
+            "-# {count} members have no join date yet, so days in the guild can't count for \
              them."
         )),
     }
     if judgement.known < judgement.wanted.len() {
         lines.push(format!(
-            "-# SkyBlock levels known for {} of {}. The list fills in as they arrive.",
+            "-# SkyBlock levels known for {} of {}. The list fills in as they come.",
             judgement.known,
             judgement.wanted.len()
         ));
