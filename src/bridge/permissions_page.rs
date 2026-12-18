@@ -1,0 +1,197 @@
+use std::num::NonZeroU64;
+
+use super::commands::{self, Definition, Level};
+use super::components::BUTTONS_IN_A_ROW;
+use super::embeds::{Embed, YELLOW};
+use super::panel_pages::{Answer, Area, Blocks, Click, Control, Page};
+use super::panel_view::{Block, PanelButton, Select, Style, button};
+use super::permissions::RolePermissions;
+use super::{Action, Core};
+
+// Admins reach the page from the Access page.
+pub(super) static PAGE: Page = Page {
+    // The rank ceilings need the guild's ranks.
+    opened: |core, _, _| {
+        core.want_roster();
+        Vec::new()
+    },
+    control: |core, click| core.permissions_control(click),
+    closed: |core, panel| {
+        core.permissions.picked.remove(&panel);
+    },
+    ..Page::new(
+        "permissions",
+        Level::Admin,
+        Blocks::Own(|core, panel, _| core.permissions_page(panel)),
+    )
+};
+
+const NO_CEILING: &str = "none";
+
+fn moderation_commands() -> impl Iterator<Item = &'static Definition> {
+    commands::all().filter(|definition| definition.level == Level::Officer)
+}
+
+fn page_button(panel: NonZeroU64, action: &str, label: &str, style: Style) -> PanelButton {
+    button(
+        panel,
+        Control::Page(Area::Permissions, action.into()),
+        label,
+        style,
+    )
+}
+
+fn role_line(row: &RolePermissions, ceiling: Option<&str>) -> String {
+    let commands = if row.commands.is_empty() {
+        "no commands".to_string()
+    } else {
+        let names: Vec<String> = row.commands.iter().map(|name| format!("/{name}")).collect();
+        names.join(", ")
+    };
+    let ranks = match ceiling {
+        Some(rank) => format!("gives ranks up to {rank}"),
+        None => "no rank ceiling".into(),
+    };
+    format!("<@&{}> · {commands} · {ranks}", row.role)
+}
+
+fn audit(text: String) -> Action {
+    Action::audit(Embed {
+        author: Some("Permissions".into()),
+        icon_url: None,
+        color: YELLOW,
+        description: text,
+        fields: Vec::new(),
+    })
+}
+
+impl Core {
+    fn permissions_page(&self, panel: NonZeroU64) -> Vec<Block> {
+        let mut blocks = vec![
+            Block::Text(
+                "## 🔑 Permissions\nOfficer roles use every moderation command. Here another role gets single moderation commands, and any role gets the highest guild rank that its members may give.".into(),
+            ),
+            Block::Divider { big: false },
+        ];
+        let rows = self.permissions.all();
+        blocks.push(Block::Text(if rows.is_empty() {
+            "No role has permissions yet.".into()
+        } else {
+            let lines: Vec<String> = rows
+                .iter()
+                .map(|row| role_line(row, self.rank_ceiling(&[row.role])))
+                .collect();
+            lines.join("\n")
+        }));
+        let picked = self.permissions.picked.get(&panel).copied();
+        blocks.push(Block::Select(Select::Roles {
+            id: Control::Page(Area::Permissions, "role".into()).id(panel),
+            placeholder: "Pick a role to change".into(),
+            selected: picked.into_iter().collect(),
+            max: 1,
+        }));
+        let Some(role) = picked else {
+            return blocks;
+        };
+        let row = self.permissions.of(role);
+        let has = |name: &str| row.is_some_and(|row| row.commands.iter().any(|c| c == name));
+        blocks.push(Block::Text(format!("**Commands for <@&{role}>**")));
+        let toggles: Vec<PanelButton> = moderation_commands()
+            .map(|definition| {
+                let style = if has(definition.name) {
+                    Style::Success
+                } else {
+                    Style::Secondary
+                };
+                let action = format!("command:{}", definition.name);
+                page_button(panel, &action, &format!("/{}", definition.name), style)
+            })
+            .collect();
+        for row in toggles.chunks(BUTTONS_IN_A_ROW) {
+            blocks.push(Block::Buttons(row.to_vec()));
+        }
+        let ceiling = row.and_then(|row| row.rank_ceiling.clone());
+        let mut text = format!("**Highest rank that <@&{role}> may give**");
+        if !self.roster_known() {
+            text.push_str("\n-# Reading the guild's ranks from its member list…");
+        }
+        blocks.push(Block::Text(text));
+        let mut ranks = self.roster_ranks();
+        if let Some(rank) = &ceiling
+            && !ranks.contains(rank)
+        {
+            ranks.push(rank.clone());
+        }
+        let mut options = vec![("No rank ceiling".to_string(), NO_CEILING.to_string())];
+        options.extend(
+            ranks
+                .into_iter()
+                .map(|rank| (rank.clone(), format!("rank:{rank}"))),
+        );
+        blocks.push(Block::Select(Select::Choice {
+            id: Control::Page(Area::Permissions, "rank".into()).id(panel),
+            placeholder: "Highest rank".into(),
+            options,
+            selected: ceiling.map_or(NO_CEILING.into(), |rank| format!("rank:{rank}")),
+        }));
+        blocks
+    }
+
+    fn permissions_control(&mut self, click: &Click) -> Answer {
+        let picked = click.input.values.first();
+        if click.action == "role" {
+            match picked.and_then(|value| value.parse().ok()) {
+                Some(role) => self.permissions.picked.insert(click.panel, role),
+                None => self.permissions.picked.remove(&click.panel),
+            };
+            return Answer::Redraw(Vec::new());
+        }
+        let Some(&role) = self.permissions.picked.get(&click.panel) else {
+            return Answer::Redraw(Vec::new());
+        };
+        let admin = click.input.user;
+        if let Some(name) = click.action.strip_prefix("command:") {
+            let Some(definition) = moderation_commands().find(|d| d.name == name) else {
+                return Answer::Redraw(Vec::new());
+            };
+            let mut given = false;
+            let part = self.permissions.change(role, |row| {
+                given = !row.commands.iter().any(|c| c == definition.name);
+                if given {
+                    row.commands.push(definition.name.into());
+                } else {
+                    row.commands.retain(|c| c != definition.name);
+                }
+            });
+            let text = if given {
+                format!("<@{admin}> let <@&{role}> use /{name}.")
+            } else {
+                format!("<@{admin}> took /{name} from <@&{role}>.")
+            };
+            return Answer::Redraw(vec![Action::Save(part), audit(text)]);
+        }
+        if click.action == "rank" {
+            let ceiling = picked
+                .and_then(|value| value.strip_prefix("rank:"))
+                .map(String::from);
+            let old = self
+                .permissions
+                .of(role)
+                .and_then(|row| row.rank_ceiling.clone());
+            if ceiling == old {
+                return Answer::Redraw(Vec::new());
+            }
+            let text = match &ceiling {
+                Some(rank) => {
+                    format!("<@{admin}> set the highest rank that <@&{role}> may give to {rank}.")
+                }
+                None => format!("<@{admin}> removed the rank ceiling of <@&{role}>."),
+            };
+            let part = self
+                .permissions
+                .change(role, |row| row.rank_ceiling = ceiling);
+            return Answer::Redraw(vec![Action::Save(part), audit(text)]);
+        }
+        Answer::Redraw(Vec::new())
+    }
+}

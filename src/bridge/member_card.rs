@@ -153,7 +153,7 @@ impl Core {
             return vec![];
         };
         let arguments = vec![player.to_string()];
-        let level = self.level_of(&press.roles);
+        let level = self.level_for(&press.roles, action.definition);
         if level < action.definition.level {
             let command = commands::written(action.definition, &arguments);
             let reply = Reply::New(press.interaction);
@@ -203,7 +203,7 @@ impl Core {
         let mut arguments = vec![player.to_string()];
         arguments.extend(submit.values);
         // The gates of the command check the level.
-        let level = self.level_of(&submit.roles);
+        let level = self.level_for(&submit.roles, action.definition);
         let invocation = Invocation::on_discord(
             arguments,
             submit.user,

@@ -38,6 +38,7 @@ mod panel;
 mod panel_access;
 mod panel_lists;
 mod pending_approvals;
+mod permissions;
 mod player_directory;
 mod purge;
 mod purge_kicks;

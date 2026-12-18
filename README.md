@@ -53,6 +53,8 @@ Daily limits protect the guild from a rogue or stolen officer account: each offi
 
 Approval requests make an officer's kick, ban, or demotion wait until another officer or an admin approves it in the officer channel. An admin turns them on for each action on the Access page.
 
+Command permissions let trusted members use single officer commands without an officer role. On the Permissions page, which the Access page leads to, an admin gives a Discord role commands such as `/invite`, and its members then use them as officers do, also with the prefix. Each role can also have the highest guild rank that its members may give. Each change posts an audit entry.
+
 A purge kicks the guild members who fail the stay conditions, such as the most days since a member was last seen. An admin sets the conditions and starts the purge on the Purge page of `/config`.
 
 Auto-accept accepts a join request from a linked player who is not banned, and it can also check a minimum SkyBlock level. On the Joining page of `/config`, an admin turns it on.

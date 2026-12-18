@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use super::{
     Ban, Change, Departure, InactivityNotice, JoinDate, LimitUse, Link, MotdSchedule,
-    PendingApproval, PlayerName, Refusal, Seen, WaitlistState,
+    PendingApproval, PlayerName, Refusal, RolePermissions, Seen, WaitlistState,
 };
 
 // One line gives a table both its field and its part, so the store cannot load a table that
@@ -53,4 +53,5 @@ kept_state! {
     PendingApprovals pending_approvals: Vec<PendingApproval>,
     // Mojang's answers for the player directory.
     PlayerNames player_names: Vec<PlayerName>,
+    RolePermissions role_permissions: Vec<RolePermissions>,
 }

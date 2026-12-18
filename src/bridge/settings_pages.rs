@@ -1,7 +1,7 @@
 use super::Core;
 use super::commands::Level;
-use super::panel_pages::{Blocks, Page, Summary};
-use super::panel_view::Block;
+use super::panel_pages::{Area, Blocks, Control, Page, Summary};
+use super::panel_view::{Block, Style, button};
 use super::setting::Key;
 
 const EDIT: &str = "Edit";
@@ -42,7 +42,22 @@ pub(super) static ACCESS: Page = Page {
     ..Page::new(
         "access",
         Level::Admin,
-        Blocks::Settings("## 🛡️ Access\nMembers with these roles use officer or admin commands."),
+        Blocks::Own(|core, panel, _| {
+            let mut blocks = vec![
+                Block::Text(
+                    "## 🛡️ Access\nMembers with these roles use officer or admin commands.".into(),
+                ),
+                Block::Divider { big: false },
+            ];
+            blocks.extend(core.setting_fields(panel, Area::Access));
+            blocks.push(Block::Buttons(vec![button(
+                panel,
+                Control::Area(Area::Permissions),
+                "Command permissions",
+                Style::Secondary,
+            )]));
+            blocks
+        }),
     )
 };
 
