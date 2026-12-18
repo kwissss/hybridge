@@ -57,7 +57,12 @@ impl Core {
                 )?),
                 value => value,
             },
-            _ => return Err("That control can't change this setting.".into()),
+            _ => {
+                return Err(
+                    "That control can't change this setting. Run /config again for a new panel."
+                        .into(),
+                );
+            }
         })
     }
 

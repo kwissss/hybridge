@@ -234,3 +234,17 @@ fn every_page_stays_within_its_field_budget() {
         .collect();
     assert_eq!(over, Vec::<String>::new());
 }
+
+#[test]
+fn a_control_that_does_not_fit_its_setting_says_to_open_the_panel_again() {
+    let (mut core, now) = ready_core();
+    super::panel::open(&mut core, now);
+    let clicked = core.handle(
+        super::panel::click("toggle:discord.guild_channel", &[], "b1"),
+        now,
+    );
+    assert_eq!(
+        super::joining_page::private_text(&clicked),
+        "That control can't change this setting. Run /config again for a new panel."
+    );
+}
