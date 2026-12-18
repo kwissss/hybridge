@@ -30,8 +30,8 @@ use super::http::send;
 pub use super::webhook::Sent;
 use super::webhook::{Body, Webhooks};
 use crate::bridge::{
-    AsPlayer, Button, Card, CardHead, ChatEmbed, HeadEmoji, Interaction, MessageRef, RelayedLines,
-    Response,
+    AsPlayer, Button, Card, CardHead, ChatEmbed, HeadEmoji, Interaction, MessageRef, PlayerUuid,
+    RelayedLines, Response,
 };
 use crate::heads::{Head, Heads};
 
@@ -176,9 +176,7 @@ impl Poster {
 
     async fn head(&self, card: &Card) -> Head {
         match &card.head {
-            Some(CardHead::Thumbnail(player)) => {
-                self.heads.of(player, card.head_uuid.as_deref()).await
-            }
+            Some(CardHead::Thumbnail(player)) => self.heads.of(player, card.head_uuid).await,
             Some(CardHead::Emoji(_) | CardHead::Uuid(_) | CardHead::Notification(_)) | None => {
                 Head::Missing
             }
@@ -416,7 +414,7 @@ impl Poster {
     // image of at most 256 KiB.
     pub async fn upload_head_emoji(
         &self,
-        uuid: &str,
+        uuid: PlayerUuid,
         replaces: Option<NonZeroU64>,
     ) -> Option<NonZeroU64> {
         let application = self.application_id().await?;
@@ -431,7 +429,7 @@ impl Poster {
         let image = self.heads.emoji_image(uuid).await?;
         let image = format!("data:image/png;base64,{}", STANDARD.encode(image));
         let uploaded = async {
-            let request = self.client.add_application_emoji(application, uuid, &image);
+            let request = (self.client).add_application_emoji(application, uuid.as_str(), &image);
             Ok::<_, Failure>(send(&self.client, request).await?.model().await?)
         };
         let uploaded = uploaded.await;

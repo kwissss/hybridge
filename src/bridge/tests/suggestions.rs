@@ -3,13 +3,10 @@ use super::members_page::{feed, four_members};
 use super::*;
 
 fn stored(names: &[&str]) -> Kept {
-    let uuids: Vec<String> = (0..names.len())
-        .map(|index| format!("uuid{index}"))
-        .collect();
-    let rows: Vec<(&str, &str, u64)> = uuids
-        .iter()
+    let rows: Vec<(PlayerUuid, &str, u64)> = (0..names.len())
+        .map(|index| player_uuid(&format!("{index:032x}")))
         .zip(names)
-        .map(|(uuid, name)| (uuid.as_str(), *name, 1_600_000_000))
+        .map(|(uuid, name)| (uuid, *name, 1_600_000_000))
         .collect();
     seen_members(&rows)
 }

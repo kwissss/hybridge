@@ -3,12 +3,12 @@ use std::time::{Instant, SystemTime};
 
 use super::chat_line::Notification;
 use super::directory::{Player, Waiting};
-use super::{Action, Core, Part};
+use super::{Action, Core, Part, PlayerUuid};
 
 // When a guild member was last in the game. The UUID keeps it across name changes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Seen {
-    pub uuid: String,
+    pub uuid: PlayerUuid,
     pub at: SystemTime,
 }
 
@@ -22,9 +22,9 @@ pub(super) enum Presence {
 #[derive(Default)]
 pub(super) struct LastSeen {
     // By UUID.
-    rows: HashMap<String, Seen>,
+    rows: HashMap<PlayerUuid, Seen>,
     // By UUID, as the member list and the guild notifications since then show.
-    online: HashSet<String>,
+    online: HashSet<PlayerUuid>,
     // A full member list lacks a row's UUID, and the check waits for the pending names, any of
     // which may be the row's member under a new name.
     check: bool,
@@ -35,43 +35,40 @@ pub(super) struct LastSeen {
 impl LastSeen {
     pub fn new(rows: Vec<Seen>) -> Self {
         Self {
-            rows: rows
-                .into_iter()
-                .map(|row| (row.uuid.clone(), row))
-                .collect(),
+            rows: rows.into_iter().map(|row| (row.uuid, row)).collect(),
             online: HashSet::new(),
             check: false,
             finding: Waiting::default(),
         }
     }
 
-    pub fn uuids(&self) -> impl Iterator<Item = &str> {
-        self.rows.keys().map(String::as_str)
+    pub fn uuids(&self) -> impl Iterator<Item = PlayerUuid> {
+        self.rows.keys().copied()
     }
 
-    pub fn has(&self, uuid: &str) -> bool {
-        self.rows.contains_key(uuid)
+    pub fn has(&self, uuid: PlayerUuid) -> bool {
+        self.rows.contains_key(&uuid)
     }
 
     fn saved(&self) -> Action {
         let mut rows: Vec<Seen> = self.rows.values().cloned().collect();
-        rows.sort_by(|a, b| a.uuid.cmp(&b.uuid));
+        rows.sort_by_key(|row| row.uuid);
         Action::Save(Part::LastSeen(rows))
     }
 }
 
 impl Core {
     // The bridge account is in the game whenever the bridge runs.
-    pub(super) fn presence(&self, uuid: &str) -> Presence {
+    pub(super) fn presence(&self, uuid: PlayerUuid) -> Presence {
         if self.bridge_account.is(uuid) && self.connections.minecraft() {
             return Presence::Online;
         }
-        if self.last_seen.online.contains(uuid) {
+        if self.last_seen.online.contains(&uuid) {
             return Presence::Online;
         }
         self.last_seen
             .rows
-            .get(uuid)
+            .get(&uuid)
             .map_or(Presence::NotSeen, |row| Presence::Seen(row.at))
     }
 
@@ -103,8 +100,8 @@ impl Core {
             _ => return vec![],
         };
         match player {
-            Some(player) if !self.bridge_account.is(&player.uuid) => {
-                self.seen_found(player.uuid.clone(), at, online)
+            Some(player) if !self.bridge_account.is(player.uuid) => {
+                self.seen_found(player.uuid, at, online)
             }
             _ => vec![],
         }
@@ -120,9 +117,14 @@ impl Core {
     }
 
     // A slow answer never moves a member's time back.
-    pub(super) fn seen_found(&mut self, uuid: String, at: SystemTime, online: bool) -> Vec<Action> {
+    pub(super) fn seen_found(
+        &mut self,
+        uuid: PlayerUuid,
+        at: SystemTime,
+        online: bool,
+    ) -> Vec<Action> {
         if online {
-            self.last_seen.online.insert(uuid.clone());
+            self.last_seen.online.insert(uuid);
         } else {
             self.last_seen.online.remove(&uuid);
         }
@@ -134,7 +136,7 @@ impl Core {
         {
             return vec![];
         }
-        self.last_seen.rows.insert(uuid.clone(), Seen { uuid, at });
+        self.last_seen.rows.insert(uuid, Seen { uuid, at });
         vec![self.last_seen.saved()]
     }
 
@@ -156,14 +158,14 @@ impl Core {
             return vec![];
         }
         let before = self.last_seen.rows.len();
-        self.last_seen.rows.retain(|uuid, _| list.has(uuid));
+        self.last_seen.rows.retain(|uuid, _| list.has(*uuid));
         if self.last_seen.rows.len() == before {
             return vec![];
         }
         vec![self.last_seen.saved()]
     }
 
-    pub(super) fn left_found(&mut self, uuid: String) -> Vec<Action> {
+    pub(super) fn left_found(&mut self, uuid: PlayerUuid) -> Vec<Action> {
         self.last_seen.online.remove(&uuid);
         match self.last_seen.rows.remove(&uuid) {
             Some(_) => vec![self.last_seen.saved()],

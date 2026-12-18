@@ -165,9 +165,9 @@ fn with_a_key_the_card_shows_the_skyblock_level_from_one_lookup() {
             fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
             now
         )),
-        [Action::Fetch(Fetch::Profiles(POLARBLUNK.into()))]
+        [Action::Fetch(Fetch::Profiles(POLARBLUNK))]
     );
-    let profiles = fetched(Fetch::Profiles(POLARBLUNK.into()), HYPIXEL_POLARBLUNK);
+    let profiles = fetched(Fetch::Profiles(POLARBLUNK), HYPIXEL_POLARBLUNK);
     assert_eq!(
         untagged(core.handle(profiles, now)),
         [known(
@@ -224,7 +224,7 @@ fn ended_at(message: MessageRef, header: &str, color: u32) -> Action {
         message,
         card: Card {
             color,
-            head_uuid: Some(STEVE.into()),
+            head_uuid: Some(STEVE),
             sections: vec![header.into(), format!("{NOT_LINKED}\n{NOT_BANNED}")],
             buttons: vec![],
             ..request_card("Steve", &[], "", false)

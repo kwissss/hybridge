@@ -95,7 +95,7 @@ impl Core {
                     unreachable!("a rank change passes the player's UUID gate first")
                 };
                 let place = self
-                    .listed_rank(uuid)
+                    .listed_rank(*uuid)
                     .and_then(|rank| ranks.place(rank))
                     .ok_or_else(|| {
                         refuse(format!(
@@ -148,7 +148,7 @@ impl Core {
         let own = self
             .links
             .of_discord(officer.id)
-            .and_then(|link| self.listed_rank(&link.uuid))
+            .and_then(|link| self.listed_rank(link.uuid))
             .and_then(|rank| ranks.place(rank))
             .map(|own| own + 1)
             .filter(|&below| below < ranks.names().len());

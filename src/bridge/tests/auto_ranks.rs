@@ -6,8 +6,8 @@ use super::player_directory::{BOB, guild_with};
 use super::purge::{LONG_AGO, buttons};
 use super::*;
 
-pub(super) const ALEX: &str = "a1e0a1e0a1e0a1e0a1e0a1e0a1e0a1e0";
-const CARL: &str = "ca410000ca410000ca410000ca410000";
+pub(super) const ALEX: PlayerUuid = player_uuid("a1e0a1e0a1e0a1e0a1e0a1e0a1e0a1e0");
+const CARL: PlayerUuid = player_uuid("ca410000ca410000ca410000ca410000");
 
 // Steve is an officer, Carl is Elite, and Alex and Bob are members.
 pub(super) fn ranked_list() -> Vec<Event> {
@@ -47,7 +47,7 @@ pub(super) fn guild() -> String {
 }
 
 // Written by hand in the shape of Hypixel's profiles endpoint, with one selected profile.
-pub(super) fn profile(uuid: &str, experience: u64) -> String {
+pub(super) fn profile(uuid: PlayerUuid, experience: u64) -> String {
     format!(
         r#"{{"success":true,"profiles":[{{"cute_name":"Apple","selected":true,"members":{{"{uuid}":{{"leveling":{{"experience":{experience}}}}}}}}}]}}"#
     )
@@ -82,10 +82,7 @@ fn opened_with(start: (Settings, Kept), list: Vec<Event>) -> (Core, Instant, Vec
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
     let listed = feed(&mut core, list, later);
-    core.handle(
-        fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), &guild()),
-        later,
-    );
+    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), later);
     (core, later, listed)
 }
 
@@ -249,10 +246,7 @@ fn the_preview_fills_in_as_levels_arrive_and_confirm_waits_for_every_level() {
     let (mut core, now, listed) = opened((settings(), members(rules)));
     let mut asked = fetches(&listed);
     asked.sort_by_key(|fetch| format!("{fetch:?}"));
-    assert_eq!(
-        asked,
-        [&Fetch::Profiles(ALEX.into()), &Fetch::Profiles(BOB.into())]
-    );
+    assert_eq!(asked, [&Fetch::Profiles(ALEX), &Fetch::Profiles(BOB)]);
     let shown = preview(&mut core, now);
     assert!(
         shown.ends_with(
@@ -266,20 +260,14 @@ fn the_preview_fills_in_as_levels_arrive_and_confirm_waits_for_every_level() {
         private_text(&refused),
         "The preview is not complete yet. Confirm once it shows every member."
     );
-    let alex = core.handle(
-        fetched(Fetch::Profiles(ALEX.into()), &profile(ALEX, 23_456)),
-        now,
-    );
+    let alex = core.handle(fetched(Fetch::Profiles(ALEX), &profile(ALEX, 23_456)), now);
     assert!(edited(&alex).ends_with(
         "**Alex** · Member → Elite\n\
          -# SkyBlock levels known for 1 of 2. The list fills in as they arrive."
     ));
     // Bob has no SkyBlock profile, so his level is 0.
     let bob = core.handle(
-        fetched(
-            Fetch::Profiles(BOB.into()),
-            r#"{"success":true,"profiles":null}"#,
-        ),
+        fetched(Fetch::Profiles(BOB), r#"{"success":true,"profiles":null}"#),
         now,
     );
     assert!(edited(&bob).ends_with("**Alex** · Member → Elite"));

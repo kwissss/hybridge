@@ -70,7 +70,7 @@ fn offer_card(text: &str, color: u32, buttons: Vec<Button>) -> Card {
 fn offer(left: Duration, dm: Option<MessageRef>) -> Offer {
     Offer {
         member: id(8),
-        uuid: STEVE.into(),
+        uuid: STEVE,
         left,
         dm,
     }
@@ -258,7 +258,7 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
             saved_offers(&[9], vec![]),
             // The offer found Steve's UUID, 4 seconds after the wall clock started.
             Action::Save(Part::JoinDates(vec![JoinDate {
-                uuid: STEVE.into(),
+                uuid: STEVE,
                 joined: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_004),
                 celebrated: None,
             }])),

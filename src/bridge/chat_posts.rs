@@ -6,7 +6,7 @@ use super::cards::{RED, alert, escaped, head};
 use super::directory::{Player, Unknown, Waiting, valid_player_name};
 use super::head_emojis::{HEAD_GAP, HEAD_ROOM};
 use super::posts::Owner;
-use super::{Action, Card, Chat, Core, MessageRef, Post, Relayed};
+use super::{Action, Card, Chat, Core, MessageRef, PlayerUuid, Post, Relayed};
 
 // Lines from about this long go into one Discord post, to stay under Discord's rate limit.
 pub const BATCH_WINDOW: Duration = Duration::from_secs(1);
@@ -233,7 +233,7 @@ impl Batch {
 #[derive(Default)]
 pub(super) struct ChatPosts {
     // By the message ID of a post in a player style, the UUID of its player.
-    players: VecDeque<(NonZeroU64, String)>,
+    players: VecDeque<(NonZeroU64, PlayerUuid)>,
     // A post waits for the UUID of its player.
     pub(super) finding: Waiting<NonZeroU64>,
     // When Discord last refused the webhook of each channel.
@@ -241,11 +241,11 @@ pub(super) struct ChatPosts {
 }
 
 impl ChatPosts {
-    pub fn player_of(&self, message: NonZeroU64) -> Option<&str> {
+    pub fn player_of(&self, message: NonZeroU64) -> Option<&PlayerUuid> {
         self.players
             .iter()
             .find(|(post, _)| *post == message)
-            .map(|(_, uuid)| uuid.as_str())
+            .map(|(_, uuid)| uuid)
     }
 
     fn refused(&self, channel: NonZeroU64, now: Instant) -> bool {

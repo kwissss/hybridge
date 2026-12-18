@@ -61,11 +61,10 @@ fn members_list() -> (Core, Instant, Panel) {
 
 fn purge_list() -> (Core, Instant, Panel) {
     let names = names();
-    let uuids: Vec<String> = names.iter().map(|name| name.to_lowercase()).collect();
-    let seen: Vec<(&str, &str, u64)> = uuids
-        .iter()
+    let seen: Vec<(PlayerUuid, &str, u64)> = (1..=names.len())
+        .map(|n| player_uuid(&format!("{n:032x}")))
         .zip(&names)
-        .map(|(uuid, name)| (uuid.as_str(), name.as_str(), LONG_AGO))
+        .map(|(uuid, name)| (uuid, name.as_str(), LONG_AGO))
         .collect();
     let kept = seen_members(&seen);
     let (mut core, later) = listed_without_key((stay(Some(30), None), kept), rows());
@@ -106,7 +105,7 @@ fn sections(panel: &Panel) -> usize {
 fn a_list_of_sections_names_the_rest_below_the_eighth() {
     let bans = (1..=9)
         .map(|n| Ban {
-            uuid: format!("{n:032x}"),
+            uuid: player_uuid(&format!("{n:032x}")),
             reason: "griefing".into(),
             officer: NonZeroU64::new(7).unwrap(),
             at: wall(0),
@@ -115,7 +114,7 @@ fn a_list_of_sections_names_the_rest_below_the_eighth() {
         .collect();
     let player_names = (1..=9)
         .map(|n| PlayerName {
-            uuid: format!("{n:032x}"),
+            uuid: player_uuid(&format!("{n:032x}")),
             name: format!("Player{n}"),
             at: wall(0),
         })

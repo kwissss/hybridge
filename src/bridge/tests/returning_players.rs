@@ -21,7 +21,7 @@ fn mojang_steve() -> Event {
 
 fn steve_left(at: u64, kick: Option<Kick>) -> Departure {
     Departure {
-        uuid: STEVE.into(),
+        uuid: STEVE,
         at: std::time::UNIX_EPOCH + Duration::from_secs(at),
         kick,
     }
@@ -40,11 +40,11 @@ fn a_leave_writes_a_departure_by_uuid() {
 
 const KICKED_BY_BOSS: &str = "[VIP] Steve was kicked from the guild by [MVP++] Boss!";
 
-fn boss() -> String {
+fn boss() -> PlayerUuid {
     uuid_for("Boss")
 }
 
-fn kicked_by(by: Option<String>) -> Option<Kick> {
+fn kicked_by(by: Option<PlayerUuid>) -> Option<Kick> {
     Some(Kick::Game { by })
 }
 
@@ -241,7 +241,7 @@ fn a_long_history_shows_the_latest_five_departures() {
 #[test]
 fn a_player_without_departures_gets_no_history() {
     let alex = Departure {
-        uuid: "ec561538f3fd461daff5086b22154bce".into(),
+        uuid: player_uuid("ec561538f3fd461daff5086b22154bce"),
         ..steve_left(1_600_000_000, None)
     };
     let (mut core, now) = connected_core_with((

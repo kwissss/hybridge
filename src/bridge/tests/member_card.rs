@@ -17,27 +17,27 @@ fn page_open_with(inactivity_notices: Vec<InactivityNotice>) -> (Core, Instant) 
             links: vec![super::auto_links::link(7, "Steve")],
             player_names: vec![
                 PlayerName {
-                    uuid: super::auto_links::STEVE.into(),
+                    uuid: super::auto_links::STEVE,
                     name: "Steve".into(),
                     at: wall(0),
                 },
                 PlayerName {
-                    uuid: "fedcba9876543210fedcba9876543210".into(),
+                    uuid: player_uuid("fedcba9876543210fedcba9876543210"),
                     name: "Bob".into(),
                     at: wall(0),
                 },
                 PlayerName {
-                    uuid: "0123456789abcdef0123456789abcdef".into(),
+                    uuid: player_uuid("0123456789abcdef0123456789abcdef"),
                     name: "Alex".into(),
                     at: wall(0),
                 },
             ],
             last_seen: vec![Seen {
-                uuid: "0123456789abcdef0123456789abcdef".into(),
+                uuid: player_uuid("0123456789abcdef0123456789abcdef"),
                 at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
             }],
             bans: vec![Ban {
-                uuid: "fedcba9876543210fedcba9876543210".into(),
+                uuid: player_uuid("fedcba9876543210fedcba9876543210"),
                 reason: "griefing".into(),
                 officer: NonZeroU64::new(8).unwrap(),
                 at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
@@ -160,7 +160,7 @@ fn picking_a_member_opens_a_private_card() {
         [private_card(Card {
             color: 0x5865F2,
             head: Some(CardHead::Thumbnail("Steve".into())),
-            head_uuid: Some(super::auto_links::STEVE.into()),
+            head_uuid: Some(super::auto_links::STEVE),
             sections: vec![
                 "## Steve\nRank **Officer**\n🟢 Online now\nLinked to <@7>".into(),
                 "Not banned".into(),
@@ -173,7 +173,7 @@ fn picking_a_member_opens_a_private_card() {
         [private_card(Card {
             color: 0x5865F2,
             head: Some(CardHead::Thumbnail("Alex".into())),
-            head_uuid: Some("0123456789abcdef0123456789abcdef".into()),
+            head_uuid: Some(player_uuid("0123456789abcdef0123456789abcdef")),
             sections: vec![
                 "## Alex\nRank **Member**\n⚫ Seen <t:1690000000:R>\nNo linked Discord user".into(),
                 "Not banned".into(),
@@ -244,7 +244,7 @@ fn the_card_of_a_banned_member_shows_the_ban() {
         [private_card(Card {
             color: RED,
             head: Some(CardHead::Thumbnail("Bob".into())),
-            head_uuid: Some("fedcba9876543210fedcba9876543210".into()),
+            head_uuid: Some(player_uuid("fedcba9876543210fedcba9876543210")),
             sections: vec![
                 "## Bob\nRank **Member**\n⚫ Not seen yet\nNo linked Discord user".into(),
                 "🚫 **Banned**, ends <t:1800000000:R>\n-# griefing · by <@8>".into(),

@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::directory::{Waiting, valid_uuid};
-use super::{Action, Card, CardHead, ChatPost, Core, Post, RelayedLines, Response};
+use super::directory::Waiting;
+use super::{Action, Card, CardHead, ChatPost, Core, PlayerUuid, Post, RelayedLines, Response};
 
 // Between a head emoji and the bold name after it.
 pub const HEAD_GAP: &str = "\u{2002}";
@@ -37,12 +37,12 @@ pub(super) struct HeadEmojis {
 #[derive(Default)]
 struct Listed {
     // By UUID.
-    heads: HashMap<String, Emoji>,
+    heads: HashMap<PlayerUuid, Emoji>,
     // Emojis that are no heads count against the limit and stay.
     others: usize,
-    uploading: HashSet<String>,
+    uploading: HashSet<PlayerUuid>,
     // An upload that failed is not tried again until the next start.
-    failed: HashSet<String>,
+    failed: HashSet<PlayerUuid>,
 }
 
 struct Emoji {
@@ -68,7 +68,7 @@ enum Place {
 }
 
 enum Ready {
-    Head(String, NonZeroU64),
+    Head(PlayerUuid, NonZeroU64),
     Without,
     Waiting,
 }
@@ -80,12 +80,12 @@ impl Core {
         };
         let mut listed = Listed::default();
         for emoji in emojis {
-            if valid_uuid(&emoji.name) {
+            if let Some(uuid) = PlayerUuid::parse(&emoji.name) {
                 let head = Emoji {
                     id: emoji.id,
                     used: None,
                 };
-                listed.heads.insert(emoji.name, head);
+                listed.heads.insert(uuid, head);
             } else {
                 listed.others += 1;
             }
@@ -93,7 +93,7 @@ impl Core {
         self.head_emojis.listed = Some(listed);
     }
 
-    pub(super) fn head_emoji_uploaded(&mut self, uuid: String, emoji: Option<NonZeroU64>) {
+    pub(super) fn head_emoji_uploaded(&mut self, uuid: PlayerUuid, emoji: Option<NonZeroU64>) {
         let Some(listed) = &mut self.head_emojis.listed else {
             return;
         };
@@ -203,7 +203,7 @@ impl Core {
             return true;
         };
         match self.head_for(card, found, now, out) {
-            Ready::Head(uuid, id) => put_head(card, &uuid, id),
+            Ready::Head(uuid, id) => put_head(card, uuid, id),
             Ready::Waiting if !late => return false,
             Ready::Without | Ready::Waiting => {
                 if !matches!(card.head, Some(CardHead::Thumbnail(_))) {
@@ -225,11 +225,11 @@ impl Core {
         }
         let uuid = match &card.head {
             Some(CardHead::Emoji(player)) => match self.uuid_of(player) {
-                Some(uuid) => uuid.to_string(),
+                Some(uuid) => uuid,
                 None if found => return Ready::Without,
                 None => return Ready::Waiting,
             },
-            Some(CardHead::Uuid(uuid)) => uuid.clone(),
+            Some(CardHead::Uuid(uuid)) => *uuid,
             Some(CardHead::Thumbnail(_) | CardHead::Notification(_)) | None => {
                 return Ready::Without;
             }
@@ -247,7 +247,7 @@ impl Core {
         if !listed.uploading.contains(&uuid) {
             match listed.room() {
                 Some(replaces) => {
-                    listed.uploading.insert(uuid.clone());
+                    listed.uploading.insert(uuid);
                     out.push(Action::UploadHeadEmoji { uuid, replaces });
                 }
                 None => {
@@ -268,13 +268,13 @@ impl Listed {
             return Some(None);
         }
         let oldest = self.heads.iter().min_by_key(|(_, emoji)| emoji.used);
-        let oldest = oldest.map(|(uuid, _)| uuid.clone())?;
+        let oldest = oldest.map(|(uuid, _)| *uuid)?;
         self.heads.remove(&oldest).map(|emoji| Some(emoji.id))
     }
 }
 
 // A heading keeps its marks at the start of the line, so the head goes after them.
-fn put_head(card: &mut Card, uuid: &str, id: NonZeroU64) {
+fn put_head(card: &mut Card, uuid: PlayerUuid, id: NonZeroU64) {
     card.head = None;
     let Some(first) = card.sections.first_mut() else {
         return;

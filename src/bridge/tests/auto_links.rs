@@ -4,10 +4,10 @@ use super::*;
 // Discord account.
 pub(super) const MOJANG_POLARBLUNK: &str = include_str!("fixtures/mojang_polarblunk.json");
 pub(super) const HYPIXEL_PLAYER: &str = include_str!("fixtures/hypixel_player_polarblunk.json");
-pub(super) const POLARBLUNK: &str = "02dc5178f7ec425484011a57a7442a2f";
+pub(super) const POLARBLUNK: PlayerUuid = player_uuid("02dc5178f7ec425484011a57a7442a2f");
 
 pub(super) const MOJANG_STEVE: &str = r#"{"id":"8667ba71b85a4004af54457a9734eed7","name":"Steve"}"#;
-pub(super) const STEVE: &str = "8667ba71b85a4004af54457a9734eed7";
+pub(super) const STEVE: PlayerUuid = player_uuid("8667ba71b85a4004af54457a9734eed7");
 
 const VERIFIED: u64 = 31;
 
@@ -28,13 +28,15 @@ pub(super) fn id(id: u64) -> NonZeroU64 {
 }
 
 // Mojang's UUID for Steve and PolarBlunk, and a made-up one for any other player.
-pub(super) fn uuid_for(player: &str) -> String {
+pub(super) fn uuid_for(player: &str) -> PlayerUuid {
     match player {
-        "Steve" => STEVE.into(),
-        "PolarBlunk" => POLARBLUNK.into(),
+        "Steve" => STEVE,
+        "PolarBlunk" => POLARBLUNK,
         _ => {
+            // A name longer than 16 characters keeps its last 16, which fit a UUID.
             let hex: String = player.bytes().map(|byte| format!("{byte:02x}")).collect();
-            format!("{hex:0>32}")
+            let hex = &hex[hex.len().saturating_sub(32)..];
+            player_uuid(&format!("{hex:0>32}"))
         }
     }
 }
@@ -42,7 +44,7 @@ pub(super) fn uuid_for(player: &str) -> String {
 // The player directory stores Mojang's answer for Steve, 2 seconds after the wall clock started.
 pub(super) fn steve_stored() -> Action {
     Action::Save(Part::PlayerNames(vec![PlayerName {
-        uuid: STEVE.into(),
+        uuid: STEVE,
         name: "Steve".into(),
         at: wall(2),
     }]))
@@ -129,7 +131,7 @@ pub(super) fn core_with_members(start: impl Start) -> (Core, Instant) {
     );
     assert_eq!(
         members(&mut core, now),
-        [Action::Fetch(Fetch::Player(POLARBLUNK.into()))]
+        [Action::Fetch(Fetch::Player(POLARBLUNK))]
     );
     (core, now)
 }
@@ -137,10 +139,7 @@ pub(super) fn core_with_members(start: impl Start) -> (Core, Instant) {
 // PolarBlunk's profile names kwis., which the Discord search finds.
 pub(super) fn core_with_auto_link() -> (Core, Instant) {
     let (mut core, now) = core_with_members(auto_settings());
-    core.handle(
-        fetched(Fetch::Player(POLARBLUNK.into()), HYPIXEL_PLAYER),
-        now,
-    );
+    core.handle(fetched(Fetch::Player(POLARBLUNK), HYPIXEL_PLAYER), now);
     core.handle(found("kwis.", Some(9)), now);
     (core, now)
 }
@@ -160,16 +159,16 @@ fn a_known_member_is_checked_without_waiting_for_the_lookup_of_a_listed_name() {
         members(&mut core, now),
         [
             Action::Fetch(Fetch::UuidOfName("polarblunk".into())),
-            Action::Fetch(Fetch::Player(STEVE.into())),
+            Action::Fetch(Fetch::Player(STEVE)),
         ]
     );
-    core.handle(fetched(Fetch::Player(STEVE.into()), &named(None)), now);
+    core.handle(fetched(Fetch::Player(STEVE), &named(None)), now);
     assert_eq!(
         without_saves(core.handle(
             fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
             now
         )),
-        [Action::Fetch(Fetch::Player(POLARBLUNK.into()))]
+        [Action::Fetch(Fetch::Player(POLARBLUNK))]
     );
 }
 
@@ -177,10 +176,7 @@ fn a_known_member_is_checked_without_waiting_for_the_lookup_of_a_listed_name() {
 fn a_profile_that_names_a_member_links_them() {
     let (mut core, now) = core_with_members(auto_settings());
     assert_eq!(
-        core.handle(
-            fetched(Fetch::Player(POLARBLUNK.into()), HYPIXEL_PLAYER),
-            now
-        ),
+        core.handle(fetched(Fetch::Player(POLARBLUNK), HYPIXEL_PLAYER), now),
         [find("kwis.")]
     );
     assert_eq!(
@@ -201,14 +197,14 @@ fn a_profile_that_names_a_member_links_them() {
                 &[]
             )),
             Action::Save(Part::LinkNotices(vec![link(9, "PolarBlunk")])),
-            Action::Fetch(Fetch::Player(STEVE.into())),
+            Action::Fetch(Fetch::Player(STEVE)),
         ]
     );
 }
 
 #[test]
 fn no_match_or_an_existing_link_moves_on_to_the_next_player() {
-    let next = [Action::Fetch(Fetch::Player(STEVE.into()))];
+    let next = [Action::Fetch(Fetch::Player(STEVE))];
     // Each case: the Discord name on the profile, and the member that the search finds.
     let cases = [
         ("no Discord name", None, None),
@@ -236,10 +232,7 @@ fn no_match_or_an_existing_link_moves_on_to_the_next_player() {
                 },
             )
         });
-        let actions = core.handle(
-            fetched(Fetch::Player(POLARBLUNK.into()), &named(discord)),
-            now,
-        );
+        let actions = core.handle(fetched(Fetch::Player(POLARBLUNK), &named(discord)), now);
         let actions = match member {
             None => actions,
             Some(member) => {
@@ -254,9 +247,9 @@ fn no_match_or_an_existing_link_moves_on_to_the_next_player() {
 #[test]
 fn a_checked_player_waits_a_day_for_the_next_check() {
     let (mut core, now) = core_with_members(auto_settings());
-    core.handle(fetched(Fetch::Player(POLARBLUNK.into()), &named(None)), now);
+    core.handle(fetched(Fetch::Player(POLARBLUNK), &named(None)), now);
     assert_eq!(
-        core.handle(fetched(Fetch::Player(STEVE.into()), &named(None)), now),
+        core.handle(fetched(Fetch::Player(STEVE), &named(None)), now),
         []
     );
     // The member list comes every six hours.
@@ -267,7 +260,7 @@ fn a_checked_player_waits_a_day_for_the_next_check() {
     core.handle(Event::Tick, next_day);
     assert_eq!(
         members(&mut core, next_day),
-        [Action::Fetch(Fetch::Player(POLARBLUNK.into()))]
+        [Action::Fetch(Fetch::Player(POLARBLUNK))]
     );
 }
 
@@ -275,7 +268,7 @@ fn a_checked_player_waits_a_day_for_the_next_check() {
 fn a_refused_api_key_stops_the_checks() {
     let (mut core, now) = core_with_members(auto_settings());
     let refused = Event::Fetched(Fetched {
-        fetch: Fetch::Player(POLARBLUNK.into()),
+        fetch: Fetch::Player(POLARBLUNK),
         result: Ok(ApiResponse {
             status: 403,
             body: r#"{"success":false,"cause":"Invalid API key"}"#.into(),
@@ -296,7 +289,7 @@ fn a_new_guild_member_gets_checked() {
     let (mut core, now) = connected_core_with(auto_settings());
     let actions = core.handle(line("[VIP] Steve joined the guild!"), now);
     assert!(
-        actions.contains(&Action::Fetch(Fetch::Player(STEVE.into()))),
+        actions.contains(&Action::Fetch(Fetch::Player(STEVE))),
         "{actions:?}"
     );
 }
@@ -326,7 +319,7 @@ fn auto_link_needs_its_setting_and_the_api_key() {
         let (mut core, now) = connected_core_with(settings);
         core.handle(Event::Tick, now);
         let actions = members(&mut core, now);
-        let checked = actions.contains(&Action::Fetch(Fetch::Player(POLARBLUNK.into())));
+        let checked = actions.contains(&Action::Fetch(Fetch::Player(POLARBLUNK)));
         assert_eq!(checked, checks, "{name}: {actions:?}");
     }
 }
@@ -362,13 +355,10 @@ fn check_on_day(core: &mut Core, start: Instant, day: u64, discord: Option<&str>
     core.handle(Event::Tick, at);
     assert_eq!(
         members(core, at),
-        [Action::Fetch(Fetch::Player(POLARBLUNK.into()))],
+        [Action::Fetch(Fetch::Player(POLARBLUNK))],
         "day {day}"
     );
-    core.handle(
-        fetched(Fetch::Player(POLARBLUNK.into()), &named(discord)),
-        at,
-    )
+    core.handle(fetched(Fetch::Player(POLARBLUNK), &named(discord)), at)
 }
 
 #[test]
@@ -384,10 +374,7 @@ fn an_unlinked_auto_link_comes_back_only_after_the_profile_changes() {
             },
         )
     });
-    core.handle(
-        fetched(Fetch::Player(POLARBLUNK.into()), HYPIXEL_PLAYER),
-        now,
-    );
+    core.handle(fetched(Fetch::Player(POLARBLUNK), HYPIXEL_PLAYER), now);
     core.handle(found("kwis.", Some(9)), now);
     let unlinked = core.handle(press("unlink:9", 9), now);
     assert!(saves_links(&unlinked), "{unlinked:?}");
@@ -400,7 +387,7 @@ fn an_unlinked_auto_link_comes_back_only_after_the_profile_changes() {
     assert!(!saves_links(&actions), "{actions:?}");
     assert!(
         actions.contains(&Action::Save(Part::LinkRefusals(vec![Refusal {
-            uuid: POLARBLUNK.into(),
+            uuid: POLARBLUNK,
             member: id(9),
             named: Some("kwis.".into()),
         }]))),
@@ -458,10 +445,7 @@ fn turning_auto_link_off_stops_the_checks_in_the_queue() {
         }),
         now,
     );
-    let actions = core.handle(
-        fetched(Fetch::Player(POLARBLUNK.into()), HYPIXEL_PLAYER),
-        now,
-    );
+    let actions = core.handle(fetched(Fetch::Player(POLARBLUNK), HYPIXEL_PLAYER), now);
     assert!(!actions.contains(&find("kwis.")), "{actions:?}");
     assert!(
         !actions
@@ -475,7 +459,7 @@ fn turning_auto_link_off_stops_the_checks_in_the_queue() {
 fn the_next_member_list_tries_a_refused_key_again() {
     let (mut core, now) = core_with_members(auto_settings());
     let refused = Event::Fetched(Fetched {
-        fetch: Fetch::Player(POLARBLUNK.into()),
+        fetch: Fetch::Player(POLARBLUNK),
         result: Ok(ApiResponse {
             status: 403,
             body: r#"{"success":false,"cause":"Invalid API key"}"#.into(),
@@ -487,7 +471,7 @@ fn the_next_member_list_tries_a_refused_key_again() {
     core.handle(Event::Tick, later);
     assert_eq!(
         members(&mut core, later),
-        [Action::Fetch(Fetch::Player(POLARBLUNK.into()))]
+        [Action::Fetch(Fetch::Player(POLARBLUNK))]
     );
 }
 
@@ -498,7 +482,7 @@ fn the_bridge_account_is_never_auto_linked() {
     core.handle(Event::Tick, now);
     assert_eq!(
         members(&mut core, now),
-        [Action::Fetch(Fetch::Player(STEVE.into()))]
+        [Action::Fetch(Fetch::Player(STEVE))]
     );
 }
 
@@ -514,10 +498,7 @@ fn a_failed_search_keeps_the_refusal() {
             },
         )
     });
-    core.handle(
-        fetched(Fetch::Player(POLARBLUNK.into()), HYPIXEL_PLAYER),
-        now,
-    );
+    core.handle(fetched(Fetch::Player(POLARBLUNK), HYPIXEL_PLAYER), now);
     core.handle(found("kwis.", Some(9)), now);
     core.handle(press("unlink:9", 9), now);
     assert_eq!(

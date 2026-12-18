@@ -3,7 +3,7 @@ use std::time::{Duration, SystemTime};
 use rusqlite::{OptionalExtension, params};
 use tracing::warn;
 
-use super::{Store, discord_id, sql_id, unix};
+use super::{Store, discord_id, player_uuid, sql_id, unix};
 use crate::bridge::{MessageRef, Offer, WaitlistState};
 
 fn message(channel: Option<i64>, message: Option<i64>) -> Option<MessageRef> {
@@ -41,14 +41,16 @@ impl Store {
             |row| {
                 let until: i64 = row.get(2)?;
                 let left = Duration::from_secs(u64::try_from(until - now).unwrap_or_default());
-                let uuid = row.get(1)?;
+                let uuid = player_uuid(row.get(1)?);
                 let dm = message(row.get(3)?, row.get(4)?);
-                Ok(discord_id(row.get(0)?).map(|member| Offer {
-                    member,
-                    uuid,
-                    left,
-                    dm,
-                }))
+                Ok(discord_id(row.get(0)?)
+                    .zip(uuid)
+                    .map(|(member, uuid)| Offer {
+                        member,
+                        uuid,
+                        left,
+                        dm,
+                    }))
             },
         );
         WaitlistState {

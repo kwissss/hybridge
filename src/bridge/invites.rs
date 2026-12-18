@@ -6,7 +6,7 @@ use super::commands::guild;
 use super::directory::Player;
 use super::officer_actions::{Lookup, OfficerAction, Work};
 use super::runner::{Outcome, Owner};
-use super::{Action, Card, Core, Part};
+use super::{Action, Card, Core, Part, PlayerUuid};
 
 // Hypixel keeps an offline invite until the player comes online, which the bridge cannot see,
 // so it keeps the officer as long as a waitlist offer holds a slot.
@@ -16,7 +16,7 @@ const OFFLINE_INVITE_KEPT: Duration = Duration::from_secs(24 * 3600);
 #[derive(Default)]
 pub struct Invites {
     // By the player's UUID.
-    sent: HashMap<String, SentInvite>,
+    sent: HashMap<PlayerUuid, SentInvite>,
     // As the store held them at start, with the time left, until the first event gives a time.
     pending: Vec<Invite>,
 }
@@ -34,7 +34,7 @@ impl Invites {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Invite {
     // The invited player.
-    pub uuid: String,
+    pub uuid: PlayerUuid,
     pub officer: NonZeroU64,
     pub rank: Option<String>,
     // The time left of Hypixel's invite.
@@ -67,13 +67,13 @@ impl Core {
         let mut invites: Vec<Invite> = (self.invites.sent.iter())
             .filter(|(_, sent)| sent.until > now)
             .map(|(uuid, sent)| Invite {
-                uuid: uuid.clone(),
+                uuid: *uuid,
                 officer: sent.officer,
                 rank: sent.rank.clone(),
                 left: sent.until - now,
             })
             .collect();
-        invites.sort_by(|a, b| a.uuid.cmp(&b.uuid));
+        invites.sort_by_key(|invite| invite.uuid);
         Action::Save(Part::Invites(invites))
     }
 
@@ -99,7 +99,7 @@ impl Core {
             until: now + kept,
             rank: rank.clone(),
         };
-        sent.insert(uuid.clone(), invite);
+        sent.insert(*uuid, invite);
         Some(self.save_invites(now))
     }
 

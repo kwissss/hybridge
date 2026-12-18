@@ -5,7 +5,7 @@ use reqwest::Client;
 use tracing::{Instrument, warn};
 
 use crate::api::Api;
-use crate::bridge::{Fetch, head, player_of};
+use crate::bridge::{Fetch, PlayerUuid, head, player_of};
 use crate::telemetry::{HttpRequest, Outcome};
 
 const HOST: &str = "mc-heads.net";
@@ -49,7 +49,7 @@ impl Heads {
     }
 
     // The core checked the name and the UUID, so both are safe in a URL path.
-    pub async fn of(&self, player: &str, uuid: Option<&str>) -> Head {
+    pub async fn of(&self, player: &str, uuid: Option<PlayerUuid>) -> Head {
         let Some(dir) = &self.dir else {
             return Head::Url(head(player));
         };
@@ -59,9 +59,9 @@ impl Heads {
     }
 
     // The cache goes by UUID, so a player who takes a free name does not get the old head.
-    async fn cached(&self, dir: &Path, player: &str, uuid: Option<&str>) -> Head {
+    async fn cached(&self, dir: &Path, player: &str, uuid: Option<PlayerUuid>) -> Head {
         let uuid = match uuid {
-            Some(uuid) => Some(uuid.to_string()),
+            Some(uuid) => Some(uuid),
             None => {
                 let fetched = self
                     .api
@@ -82,7 +82,7 @@ impl Heads {
         if fresh && let Ok(bytes) = tokio::fs::read(&file).await {
             return Head::File(bytes);
         }
-        let Some(bytes) = self.download("/avatar/{uuid}", head(&uuid)).await else {
+        let Some(bytes) = self.download("/avatar/{uuid}", head(uuid.as_str())).await else {
             return Head::Missing;
         };
         if let Err(err) = tokio::fs::write(&file, &bytes).await {
@@ -92,8 +92,8 @@ impl Heads {
     }
 
     // A head emoji is 128 by 128 pixels.
-    pub async fn emoji_image(&self, uuid: &str) -> Option<Vec<u8>> {
-        self.download("/avatar/{uuid}/128", format!("{}/128", head(uuid)))
+    pub async fn emoji_image(&self, uuid: PlayerUuid) -> Option<Vec<u8>> {
+        self.download("/avatar/{uuid}/128", format!("{}/128", head(uuid.as_str())))
             .await
     }
 

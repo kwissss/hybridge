@@ -11,7 +11,7 @@ use super::limits::DailyLimit;
 use super::panel::PanelInput;
 use super::rank_limits::{RankAsked, refused};
 use super::runner::{Outcome, Owner, Reader};
-use super::{Action, Card, Core, Interaction, Kick, MessageRef, Response};
+use super::{Action, Card, Core, Interaction, Kick, MessageRef, PlayerUuid, Response};
 
 // An officer's guild command or ban, from any entry. It passes its gates in a fixed order: the
 // level, the daily limit, the player's UUID for an invite, a ban, or a rank change, the rank
@@ -56,7 +56,7 @@ pub(super) enum Lookup {
     // A kick or a mute runs by name, and Hypixel answers for an unknown name.
     NotNeeded,
     NotLookedUp,
-    Found(String),
+    Found(PlayerUuid),
     // The player directory could not reach Mojang. Only an invite gets this far, and it goes
     // out without its checks, because an outage must not stop officers from inviting.
     Unavailable,
@@ -365,7 +365,7 @@ impl Core {
         let player = match &action.lookup {
             Lookup::NotNeeded | Lookup::Unavailable => return Ok((action, reply)),
             Lookup::Found(uuid) => Player {
-                uuid: uuid.clone(),
+                uuid: *uuid,
                 name: action.player.clone(),
             },
             Lookup::NotLookedUp => {

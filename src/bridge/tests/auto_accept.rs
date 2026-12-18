@@ -47,7 +47,7 @@ fn auto_accept_takes_a_linked_player_and_writes_an_audit_entry() {
         [
             accept_audit("Steve", "Linked to <@8>, and not banned.", JOINED, GREEN),
             Action::Save(Part::JoinDates(vec![JoinDate {
-                uuid: STEVE.into(),
+                uuid: STEVE,
                 joined: wall(2),
                 celebrated: None,
             }])),
@@ -136,10 +136,10 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
                 fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
                 now
             )),
-            [Action::Fetch(Fetch::Profiles(POLARBLUNK.into()))],
+            [Action::Fetch(Fetch::Profiles(POLARBLUNK))],
             "{label}"
         );
-        let profiles = fetched(Fetch::Profiles(POLARBLUNK.into()), HYPIXEL_POLARBLUNK);
+        let profiles = fetched(Fetch::Profiles(POLARBLUNK), HYPIXEL_POLARBLUNK);
         assert_eq!(untagged(core.handle(profiles, now)), expected, "{label}");
     }
     let (mut core, now) = connected_core_with(auto_accept(500));
@@ -150,7 +150,7 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
         now,
     );
     core.handle(
-        fetched(Fetch::Profiles(POLARBLUNK.into()), HYPIXEL_POLARBLUNK),
+        fetched(Fetch::Profiles(POLARBLUNK), HYPIXEL_POLARBLUNK),
         now,
     );
     let joined = "[MVP+] PolarBlunk joined the guild!";
@@ -260,9 +260,9 @@ fn auto_accept_never_takes_a_banned_player() {
     );
 }
 
-fn ban_of(uuid: &str) -> Ban {
+fn ban_of(uuid: PlayerUuid) -> Ban {
     Ban {
-        uuid: uuid.into(),
+        uuid,
         reason: "griefing".into(),
         officer: OFFICER,
         at: std::time::UNIX_EPOCH,

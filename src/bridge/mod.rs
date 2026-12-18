@@ -55,6 +55,7 @@ mod panel_pages;
 mod panel_view;
 mod permissions;
 mod permissions_page;
+mod player_uuid;
 mod posts;
 mod purge;
 mod purge_page;
@@ -144,6 +145,7 @@ pub use panel::{BotAccess, Change, PanelInput};
 pub use panel_view::{Block, Panel, PanelButton, Select, Style};
 use permissions::Permissions;
 pub use permissions::RolePermissions;
+pub use player_uuid::PlayerUuid;
 use posts::Posts;
 pub use posts::{Post, PostTag};
 use rank_limits::RankWaits;
@@ -256,11 +258,11 @@ pub struct Core {
     limit_uses: LimitUses,
     permissions: Permissions,
     rank_waits: RankWaits,
-    join_dates: HashMap<String, JoinDate>,
+    join_dates: HashMap<PlayerUuid, JoinDate>,
     departures: Vec<Departure>,
     notifications: GuildNotifications,
     // A saved departure, by UUID and time, waits for the UUID of the kicker in the game.
-    kicking: Waiting<(String, SystemTime)>,
+    kicking: Waiting<(PlayerUuid, SystemTime)>,
     unhandled: Unhandled,
     news: HypixelNews,
     head_emojis: HeadEmojis,
@@ -311,7 +313,7 @@ impl Core {
             rank_waits: RankWaits::default(),
             join_dates: join_dates
                 .into_iter()
-                .map(|date| (date.uuid.clone(), date))
+                .map(|date| (date.uuid, date))
                 .collect(),
             departures,
             notifications: GuildNotifications::default(),

@@ -2,7 +2,7 @@ use std::time::Instant;
 
 use super::member_list::ListAnnouncement;
 use super::panel_pages::Area;
-use super::{Action, Core};
+use super::{Action, Core, PlayerUuid};
 
 impl Core {
     // Each feature that reads the member list hears of a change here.
@@ -21,12 +21,12 @@ impl Core {
                 actions.extend(self.seen_in_list(online, now));
                 actions.extend(self.last_seen_listed());
                 actions.extend(self.members_listed());
-                let mut players: Vec<(String, String)> = self
+                let mut players: Vec<(String, PlayerUuid)> = self
                     .listed_members()
                     .into_iter()
                     .filter_map(|member| {
                         let name = member.name.to_ascii_lowercase();
-                        Some((name, member.uuid?.to_string()))
+                        Some((name, member.uuid?))
                     })
                     .collect();
                 players.sort();
@@ -42,11 +42,11 @@ impl Core {
             }
             ListAnnouncement::Joined(uuid) => self.auto_link_queue(vec![uuid], now),
             ListAnnouncement::Named(uuid) => {
-                let mut actions = self.sync_link_of(&uuid);
+                let mut actions = self.sync_link_of(uuid);
                 actions.extend(self.auto_link_queue(vec![uuid], now));
                 actions
             }
-            ListAnnouncement::Changed(uuid) => self.sync_link_of(&uuid),
+            ListAnnouncement::Changed(uuid) => self.sync_link_of(uuid),
             ListAnnouncement::Settled => {
                 let mut actions = self.settle_last_seen();
                 let areas = match actions.is_empty() {

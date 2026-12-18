@@ -395,7 +395,7 @@ fn an_invite_and_its_rank_are_kept_until_the_player_takes_it() {
     core.handle(officer_slash("invite", &["Steve", "veteran"], "t1"), now);
     sends_over_time(&mut core, vec![], now);
     let invite = |left: u64| Invite {
-        uuid: super::auto_links::STEVE.into(),
+        uuid: super::auto_links::STEVE,
         officer: OFFICER,
         rank: Some("Veteran".into()),
         left: Duration::from_secs(left),
@@ -416,7 +416,7 @@ fn an_invite_and_its_rank_are_kept_until_the_player_takes_it() {
 fn an_invite_from_before_a_restart_gives_its_rank_and_names_the_officer() {
     let kept = Kept {
         invites: vec![Invite {
-            uuid: super::auto_links::STEVE.into(),
+            uuid: super::auto_links::STEVE,
             officer: OFFICER,
             rank: Some("Veteran".into()),
             left: Duration::from_secs(120),

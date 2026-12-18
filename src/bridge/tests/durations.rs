@@ -99,7 +99,7 @@ fn ban_takes_plain_durations_without_a_limit() {
         // ready_core starts 2 seconds after the wall clock of settings().
         let at = std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_002);
         let saved = Action::Save(Part::Bans(vec![Ban {
-            uuid: STEVE.into(),
+            uuid: STEVE,
             reason: "spam".into(),
             officer: OFFICER,
             at,

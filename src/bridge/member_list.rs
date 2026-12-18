@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use super::chat_line::{self, ChatLine, ListLine, Notification};
 use super::directory::{Announcement, Player, Waiting};
 use super::guild_ranks::GuildRanks;
-use super::{Action, Core};
+use super::{Action, Core, PlayerUuid};
 
 // A full look at the member list catches changes that guild notifications missed.
 const REFRESH: Duration = Duration::from_secs(6 * 3600);
@@ -29,11 +29,11 @@ pub(super) enum ListAnnouncement {
     // Hypixel did not show the list, so the old one stays.
     Failed,
     // The player with this UUID joined the guild between full lists.
-    Joined(String),
+    Joined(PlayerUuid),
     // A pending name got this UUID.
-    Named(String),
+    Named(PlayerUuid),
     // The member with this UUID joined, left, or got a rank.
-    Changed(String),
+    Changed(PlayerUuid),
     // Every pending name that the member list asked the player directory for has an answer,
     // a UUID or none.
     Settled,
@@ -42,7 +42,7 @@ pub(super) enum ListAnnouncement {
 // A listed member as the features read them.
 pub(super) struct Member<'a> {
     // None while the listed name is pending.
-    pub uuid: Option<&'a str>,
+    pub uuid: Option<PlayerUuid>,
     // The player directory's name for the UUID, or the listed name while pending.
     pub name: &'a str,
     pub rank: Option<&'a str>,
@@ -51,7 +51,7 @@ pub(super) struct Member<'a> {
 #[derive(Default)]
 pub(super) struct MemberList {
     // By UUID, with the guild rank if known.
-    members: HashMap<String, Option<String>>,
+    members: HashMap<PlayerUuid, Option<String>>,
     // By lowercase name, the listed names that the player directory cannot turn into a UUID
     // yet, with the name as listed and the guild rank if known.
     pending: HashMap<String, (String, Option<String>)>,
@@ -67,8 +67,8 @@ pub(super) struct MemberList {
 }
 
 impl MemberList {
-    pub(super) fn has(&self, uuid: &str) -> bool {
-        self.members.contains_key(uuid)
+    pub(super) fn has(&self, uuid: PlayerUuid) -> bool {
+        self.members.contains_key(&uuid)
     }
 
     // Names whose UUID the player directory did not give, or has not given yet.
@@ -149,7 +149,7 @@ impl Core {
                         let name = named.rsplit(' ').next().unwrap_or(&named).to_string();
                         match self.uuid_of(&name) {
                             Some(uuid) => {
-                                members.insert(uuid.to_string(), rank.clone());
+                                members.insert(uuid, rank.clone());
                             }
                             None => {
                                 pending.insert(name.to_ascii_lowercase(), (name, rank.clone()));
@@ -209,11 +209,11 @@ impl Core {
             return vec![];
         };
         let mut actions = Vec::new();
-        let uuid = player.uuid.clone();
+        let uuid = player.uuid;
         if kind == Notification::JoinedGuild {
-            actions.extend(self.list_announced(ListAnnouncement::Joined(uuid.clone()), now));
+            actions.extend(self.list_announced(ListAnnouncement::Joined(uuid), now));
         }
-        self.member_list.members.insert(uuid.clone(), rank);
+        self.member_list.members.insert(uuid, rank);
         actions.extend(self.list_announced(ListAnnouncement::Changed(uuid), now));
         actions
     }
@@ -224,7 +224,7 @@ impl Core {
             return vec![];
         };
         self.member_list.members.remove(&player.uuid);
-        self.list_announced(ListAnnouncement::Changed(player.uuid.clone()), now)
+        self.list_announced(ListAnnouncement::Changed(player.uuid), now)
     }
 
     // A pending name moves to its UUID, whichever feature asked the player directory.
@@ -250,8 +250,8 @@ impl Core {
         let Some((_, rank)) = self.member_list.pending.remove(&key) else {
             return vec![];
         };
-        let uuid = player.uuid.clone();
-        self.member_list.members.insert(uuid.clone(), rank);
+        let uuid = player.uuid;
+        self.member_list.members.insert(uuid, rank);
         self.list_announced(ListAnnouncement::Named(uuid), now)
     }
 
@@ -270,19 +270,19 @@ impl Core {
     }
 
     // None until the first full member list.
-    pub(super) fn listed(&self, uuid: &str) -> Option<bool> {
+    pub(super) fn listed(&self, uuid: PlayerUuid) -> Option<bool> {
         self.member_list.known.then(|| self.member_list.has(uuid))
     }
 
     // The guild rank of a listed member, if known.
-    pub(super) fn listed_rank(&self, uuid: &str) -> Option<&str> {
-        self.member_list.members.get(uuid)?.as_deref()
+    pub(super) fn listed_rank(&self, uuid: PlayerUuid) -> Option<&str> {
+        self.member_list.members.get(&uuid)?.as_deref()
     }
 
     pub(super) fn listed_members(&self) -> Vec<Member<'_>> {
         let list = &self.member_list;
         let members = list.members.iter().map(|(uuid, rank)| Member {
-            uuid: Some(uuid),
+            uuid: Some(*uuid),
             name: self.shown_name(uuid),
             rank: rank.as_deref(),
         });

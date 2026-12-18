@@ -1,7 +1,7 @@
 use std::collections::{HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
-use super::{Action, Core};
+use super::{Action, Core, PlayerUuid};
 
 // Mojang publishes no rate limit, and its responses show none. Community documentation gives
 // 200 requests in 2 minutes, so the bridge sends at most 5 in 5 seconds: 120 in 2 minutes.
@@ -14,16 +14,16 @@ const THROTTLE_PAUSE: Duration = Duration::from_secs(60);
 pub enum Fetch {
     // A player name in lowercase, for the Mojang API.
     UuidOfName(String),
-    // A player UUID without dashes, for the player's name from the Mojang API.
-    NameOfUuid(String),
-    // A player UUID without dashes, for the Hypixel API.
-    Profiles(String),
-    // A player UUID without dashes, for the Discord name on the player's Hypixel profile.
-    Player(String),
+    // A player UUID, for the player's name from the Mojang API.
+    NameOfUuid(PlayerUuid),
+    // A player UUID, for the Hypixel API.
+    Profiles(PlayerUuid),
+    // A player UUID, for the Discord name on the player's Hypixel profile.
+    Player(PlayerUuid),
     // A small request that only shows whether Hypixel accepts the API key.
     KeyCheck,
-    // The bridge account's UUID without dashes, for its guild.
-    Guild(String),
+    // The bridge account's UUID, for its guild.
+    Guild(PlayerUuid),
     // The incidents on Hypixel's status page.
     HypixelStatus,
     // The SkyBlock skills resource, for the SkyBlock version in it.

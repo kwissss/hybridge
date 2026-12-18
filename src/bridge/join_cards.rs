@@ -5,7 +5,7 @@ use super::commands;
 use super::lookups::Purpose;
 use super::posts::Owner;
 use super::waitlist::waiting;
-use super::{Action, Button, Card, Core, MessageRef, Post, PostTag};
+use super::{Action, Button, Card, Core, MessageRef, PlayerUuid, Post, PostTag};
 
 // Hypixel tells the player that the guild has 5 minutes to accept, and tells the guild nothing
 // when the request expires.
@@ -44,7 +44,7 @@ enum End {
 struct Posted {
     player: String,
     // As the player directory knew it at the request.
-    uuid: Option<String>,
+    uuid: Option<PlayerUuid>,
     // The sections after the header.
     facts: Vec<String>,
     until: Instant,
@@ -121,7 +121,7 @@ impl Core {
             })
             .into_iter()
             .collect();
-        let uuid = self.uuid_of(player).map(String::from);
+        let uuid = self.uuid_of(player);
         let card = Card::in_depth(YELLOW, player, sections, buttons);
         let (tag, post) = self
             .posts
@@ -189,8 +189,8 @@ impl Core {
         }
     }
 
-    pub(super) fn join_request_joined(&mut self, uuid: &str) -> Vec<Action> {
-        self.end_join_requests(End::Joined, |card| card.uuid.as_deref() == Some(uuid))
+    pub(super) fn join_request_joined(&mut self, uuid: PlayerUuid) -> Vec<Action> {
+        self.end_join_requests(End::Joined, |card| card.uuid == Some(uuid))
     }
 
     pub(super) fn expire_join_requests(&mut self, now: Instant) -> Vec<Action> {

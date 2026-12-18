@@ -8,7 +8,7 @@ const HYPIXEL_POLARBLUNK: &str = include_str!("fixtures/hypixel_polarblunk.json"
 const HYPIXEL_NO_PROFILES: &str = include_str!("fixtures/hypixel_no_profiles.json");
 const HYPIXEL_INVALID_KEY: &str = include_str!("fixtures/hypixel_invalid_key.json");
 
-const POLARBLUNK: &str = "02dc5178f7ec425484011a57a7442a2f";
+const POLARBLUNK: PlayerUuid = player_uuid("02dc5178f7ec425484011a57a7442a2f");
 
 // Each token gets its own user, so the cooldown refuses no lookup.
 fn level_slash(player: &str, token: &str) -> Event {
@@ -28,8 +28,8 @@ fn uuid(name: &str) -> Fetch {
     Fetch::UuidOfName(name.into())
 }
 
-fn profiles(uuid: &str) -> Fetch {
-    Fetch::Profiles(uuid.into())
+fn profiles(uuid: PlayerUuid) -> Fetch {
+    Fetch::Profiles(uuid)
 }
 
 fn answered(fetch: Fetch, status: u16, body: &str) -> Event {
@@ -73,7 +73,7 @@ fn polarblunk_level() -> Card {
     Card {
         color: GREEN,
         head: Some(CardHead::Thumbnail("PolarBlunk".into())),
-        head_uuid: Some(POLARBLUNK.into()),
+        head_uuid: Some(POLARBLUNK),
         sections: vec!["**PolarBlunk**".into(), facts],
         buttons: Vec::new(),
     }
@@ -329,7 +329,7 @@ fn hypixel_fetches_wait_while_the_rate_limit_is_used_up() {
         fetches(core.handle(line("Guild > [VIP] Steve [Member]: !level"), at(1))),
         [Action::Fetch(uuid("steve"))]
     );
-    let steve = "0123456789abcdef0123456789abcdef";
+    let steve = player_uuid("0123456789abcdef0123456789abcdef");
     let mojang_steve = format!(r#"{{"id":"{steve}","name":"Steve"}}"#);
     assert_eq!(
         without_last_seen(core.handle(answered(uuid("steve"), 200, &mojang_steve), at(1))),
@@ -381,7 +381,7 @@ fn a_throttled_fetch_is_sent_again_after_the_reset() {
 fn a_throttle_without_a_reset_time_pauses_for_a_minute() {
     let (mut core, now) = ready_core();
     let at = |s| now + Duration::from_secs(s);
-    let steve = "0123456789abcdef0123456789abcdef";
+    let steve = player_uuid("0123456789abcdef0123456789abcdef");
     let mojang_steve = format!(r#"{{"id":"{steve}","name":"Steve"}}"#);
     core.handle(level_slash("polarblunk", "t1"), now);
     core.handle(level_slash("steve", "t2"), now);
@@ -410,7 +410,7 @@ fn a_throttle_without_a_reset_time_pauses_for_a_minute() {
 #[test]
 fn fetches_in_flight_count_against_the_rate_limit() {
     let (mut core, now) = ready_core();
-    let steve = "0123456789abcdef0123456789abcdef";
+    let steve = player_uuid("0123456789abcdef0123456789abcdef");
     let mojang_steve = format!(r#"{{"id":"{steve}","name":"Steve"}}"#);
     core.handle(level_slash("polarblunk", "t1"), now);
     core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
@@ -448,7 +448,9 @@ fn fetches_in_flight_count_against_the_rate_limit() {
             fetched_with_limit(profiles(steve), 200, HYPIXEL_NO_PROFILES, Some(two_left)),
             now,
         )),
-        [Action::Fetch(profiles("fedcba9876543210fedcba9876543210"))]
+        [Action::Fetch(profiles(player_uuid(
+            "fedcba9876543210fedcba9876543210"
+        )))]
     );
 }
 

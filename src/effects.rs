@@ -192,7 +192,7 @@ impl Effects {
                 let (poster, priority) = (self.poster.clone(), self.priority.clone());
                 tokio::spawn(
                     async move {
-                        let emoji = poster.upload_head_emoji(&uuid, replaces).await;
+                        let emoji = poster.upload_head_emoji(uuid, replaces).await;
                         let _ = priority.send(Event::HeadEmojiUploaded { uuid, emoji });
                     }
                     .in_current_span(),

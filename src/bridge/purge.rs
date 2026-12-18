@@ -9,7 +9,7 @@ use super::last_seen::Presence;
 use super::officer_actions::{Asker, Officer, OfficerAction, Reply};
 use super::panel_pages::Area;
 use super::runner::Outcome;
-use super::{Action, Core};
+use super::{Action, Core, PlayerUuid};
 
 const REASON: &str = "Did not meet the stay conditions";
 
@@ -22,7 +22,7 @@ pub(super) struct Purge {
 // The list that waits for the admin's confirmation.
 pub(super) struct Review {
     // Each member's UUID and row.
-    pub(super) members: Vec<(String, String)>,
+    pub(super) members: Vec<(PlayerUuid, String)>,
     // Members whom no condition can judge, such as without a last seen time or guild data.
     pub(super) unseen: usize,
     pub(super) page: usize,
@@ -32,12 +32,12 @@ pub(super) struct Review {
 pub(super) struct PurgeRun {
     panel: NonZeroU64,
     admin: Officer,
-    left: VecDeque<String>,
+    left: VecDeque<PlayerUuid>,
     // The member whose kick waits for Hypixel's reply.
-    pub(super) current: Option<String>,
+    pub(super) current: Option<PlayerUuid>,
     pub(super) total: usize,
     pub(super) kicked: usize,
-    pub(super) failed: Vec<String>,
+    pub(super) failed: Vec<PlayerUuid>,
     pub(super) stopped: Option<&'static str>,
 }
 
@@ -141,7 +141,7 @@ impl Core {
                     thousands(member.experience)
                 ));
             }
-            members.push((uuid.to_string(), row));
+            members.push((uuid, row));
         }
         members.sort_by_key(|(uuid, _)| self.shown_name(uuid).to_ascii_lowercase());
         Ok(Review {
@@ -165,7 +165,7 @@ impl Core {
         let Some(review) = self.purge.review.take() else {
             return vec![];
         };
-        let left: VecDeque<String> = review.members.into_iter().map(|(uuid, _)| uuid).collect();
+        let left: VecDeque<PlayerUuid> = review.members.into_iter().map(|(uuid, _)| uuid).collect();
         self.purge.run = Some(PurgeRun {
             panel,
             admin,
@@ -191,7 +191,7 @@ impl Core {
         let Some(uuid) = run.left.pop_front() else {
             return vec![];
         };
-        run.current = Some(uuid.clone());
+        run.current = Some(uuid);
         let admin = run.admin.clone();
         let player = self.shown_name(&uuid).to_string();
         let line = self.kick_line(&player, REASON);

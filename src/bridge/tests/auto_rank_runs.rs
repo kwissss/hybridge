@@ -32,7 +32,7 @@ fn read_list(
     now: Instant,
     list: Vec<Event>,
 ) -> (Instant, Vec<Action>) {
-    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), &guild()), now);
+    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), now);
     let sent = sends_over_time(core, started, now);
     assert!(
         sent.contains(&Action::SendInGame("g members".into())),
@@ -64,7 +64,7 @@ fn the_daily_run_promotes_with_setrank_and_audits_each_promotion() {
     ];
     let (mut core, now, started) = logged_in(on(rules));
     assert!(started.contains(&Action::Save(Part::LastRankRun(Some(wall(2))))));
-    assert_eq!(fetches(&started), [&Fetch::Guild(BRIDGE_ACCOUNT.into())]);
+    assert_eq!(fetches(&started), [&Fetch::Guild(BRIDGE_ACCOUNT)]);
     let (later, listed) = read(&mut core, started, now);
     assert_eq!(
         sends_over_time(&mut core, listed, later),
@@ -117,16 +117,13 @@ fn the_run_refreshes_levels_and_skips_the_day_when_hypixel_does_not_answer_for_o
     let (later, listed) = read(&mut core, started, now);
     let mut asked = fetches(&listed);
     asked.sort_by_key(|fetch| format!("{fetch:?}"));
-    assert_eq!(
-        asked,
-        [&Fetch::Profiles(ALEX.into()), &Fetch::Profiles(BOB.into())]
-    );
+    assert_eq!(asked, [&Fetch::Profiles(ALEX), &Fetch::Profiles(BOB)]);
     core.handle(
-        fetched(Fetch::Profiles(ALEX.into()), &profile(ALEX, 23_456)),
+        fetched(Fetch::Profiles(ALEX), &profile(ALEX, 23_456)),
         later,
     );
     let failed = core.handle(
-        fetched_with_limit(Fetch::Profiles(BOB.into()), 500, "", None),
+        fetched_with_limit(Fetch::Profiles(BOB), 500, "", None),
         later,
     );
     assert!(
@@ -141,7 +138,7 @@ fn the_run_refreshes_levels_and_skips_the_day_when_hypixel_does_not_answer_for_o
 
 #[test]
 fn a_new_member_gets_a_level_only_while_a_level_rule_runs() {
-    let dave = "da7eda7eda7eda7eda7eda7eda7eda7e";
+    let dave = player_uuid("da7eda7eda7eda7eda7eda7eda7eda7e");
     let mojang_dave = r#"{"id":"da7eda7eda7eda7eda7eda7eda7eda7e","name":"Dave"}"#;
     let joins = |settings: Settings, rules: Vec<RankRule>| {
         let (mut core, now) = ready_core_with((
@@ -153,7 +150,7 @@ fn a_new_member_gets_a_level_only_while_a_level_rule_runs() {
         ));
         core.handle(line("Dave joined the guild!"), now);
         let found = core.handle(fetched(Fetch::UuidOfName("dave".into()), mojang_dave), now);
-        found.contains(&Action::Fetch(Fetch::Profiles(dave.into())))
+        found.contains(&Action::Fetch(Fetch::Profiles(dave)))
     };
     let level = vec![
         rule("Member", None, None, None),

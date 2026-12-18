@@ -24,9 +24,9 @@ fn the_welcome_message_is_off_by_default() {
     assert_eq!(sends(core.handle(line(JOINED), now)), []);
 }
 
-fn banned(uuid: &str) -> Ban {
+fn banned(uuid: PlayerUuid) -> Ban {
     Ban {
-        uuid: uuid.into(),
+        uuid,
         reason: "griefing".into(),
         officer: NonZeroU64::new(5).unwrap(),
         at: std::time::UNIX_EPOCH,
@@ -40,7 +40,7 @@ fn only_a_player_who_is_not_banned_gets_the_welcome_message() {
     let (mut core, now) = connected_core_with((
         welcome_on(),
         Kept {
-            bans: vec![banned("02dc5178f7ec425484011a57a7442a2f")],
+            bans: vec![banned(player_uuid("02dc5178f7ec425484011a57a7442a2f"))],
             ..Kept::default()
         },
     ));

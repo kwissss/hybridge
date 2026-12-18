@@ -24,7 +24,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | The core does no I/O and reads no clock | judgment |
 | An adapter result keeps a failed call apart from an empty answer | judgment |
 | Code uses the terms of `GLOSSARY.md` | judgment |
-| A player is identified by UUID; a name is only shown or parsed | judgment |
+| A player is identified by UUID; a name is only shown or parsed. `PlayerUuid` refuses a name where a UUID belongs, but not state that keys or matches a player by name | judgment |
 | A stored row holds a player's UUID and no name; the shown name comes from the player directory | judgment |
 | A time shown on Discord uses a Discord timestamp (`<t:…>`) | judgment |
 | A post, answer, alert, or audit entry on Discord is a card, never an embed. The `embed` chat style is the one exception, and its embed lives only in `src/bridge/chat_posts.rs` | judgment |

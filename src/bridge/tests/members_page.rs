@@ -95,7 +95,11 @@ pub(super) fn edited(actions: &[Action]) -> String {
 #[test]
 fn an_officer_opens_the_page_and_it_lists_the_members_by_rank() {
     let (mut core, now) = connected_core_with((settings().with_lookups(false), {
-        let alex = seen_members(&[("0123456789abcdef0123456789abcdef", "Alex", 1_690_000_000)]);
+        let alex = seen_members(&[(
+            player_uuid("0123456789abcdef0123456789abcdef"),
+            "Alex",
+            1_690_000_000,
+        )]);
         Kept {
             links: vec![link(7, "Steve")],
             player_names: [
@@ -162,7 +166,7 @@ fn online_dots_in_the_member_list_set_the_last_seen_time() {
     assert_eq!(
         saved,
         [Action::Save(Part::LastSeen(vec![Seen {
-            uuid: STEVE.into(),
+            uuid: STEVE,
             at: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_008),
         }]))]
     );
@@ -191,7 +195,7 @@ fn a_logout_after_the_list_shows_the_time_in_place_of_online_now() {
     );
 }
 
-fn core_with_rows(rows: &[(&str, &str, u64)]) -> (Core, Instant) {
+fn core_with_rows(rows: &[(PlayerUuid, &str, u64)]) -> (Core, Instant) {
     let (mut core, now) = connected_core_with(seen_members(rows));
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(account_login("KRISTIAAAAAAAAAN"), now);
@@ -231,7 +235,7 @@ fn a_member_who_changed_their_name_keeps_their_time() {
 
 #[test]
 fn a_member_list_drops_the_rows_of_members_who_left() {
-    let gone = "0123456789abcdef0123456789abcdef";
+    let gone = player_uuid("0123456789abcdef0123456789abcdef");
     let (mut core, later) = core_with_rows(&[(gone, "Gone", 1_690_000_000)]);
     let actions = feed(&mut core, steve_offline(), later);
     assert!(
@@ -251,7 +255,7 @@ fn a_member_list_drops_the_rows_of_members_who_left() {
 // Written by hand in the shape of the guild endpoint, as Hypixel's own Java client reads it:
 // each member's UUID, join time in milliseconds, and guild experience by day for 7 days.
 pub(super) const HYPIXEL_GUILD: &str = include_str!("fixtures/hypixel_guild.json");
-pub(super) const BRIDGE_ACCOUNT: &str = "4e2d8f3a9b1c4d5e8f7a6b5c4d3e2f1a";
+pub(super) const BRIDGE_ACCOUNT: PlayerUuid = player_uuid("4e2d8f3a9b1c4d5e8f7a6b5c4d3e2f1a");
 
 pub(super) fn fetches(actions: &[Action]) -> Vec<&Fetch> {
     actions
@@ -279,7 +283,7 @@ pub(super) fn opened_with_key() -> (Core, Instant) {
     let opened = officer_opens(&mut core, now);
     assert_eq!(
         fetches(&opened),
-        [&Fetch::KeyCheck, &Fetch::Guild(BRIDGE_ACCOUNT.into())],
+        [&Fetch::KeyCheck, &Fetch::Guild(BRIDGE_ACCOUNT)],
         "{opened:?}"
     );
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
@@ -294,10 +298,7 @@ pub(super) fn opened_with_key() -> (Core, Instant) {
 #[test]
 fn with_a_key_the_page_shows_guild_experience_and_the_join_date() {
     let (mut core, later) = opened_with_key();
-    let answer = core.handle(
-        fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), HYPIXEL_GUILD),
-        later,
-    );
+    let answer = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), later);
     assert_eq!(
         edited(&answer),
         "## 👥 Members\n3 members · 1 online now\n\
@@ -312,10 +313,7 @@ fn with_a_key_the_page_shows_guild_experience_and_the_join_date() {
 #[test]
 fn a_second_opening_within_an_hour_uses_the_cached_guild() {
     let (mut core, later) = opened_with_key();
-    core.handle(
-        fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), HYPIXEL_GUILD),
-        later,
-    );
+    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), later);
     let again = later + Duration::from_secs(59 * 60);
     let opened = officer_opens(&mut core, again);
     assert_eq!(fetches(&opened), Vec::<&Fetch>::new());
@@ -332,16 +330,13 @@ fn a_second_opening_within_an_hour_uses_the_cached_guild() {
 #[test]
 fn after_an_hour_only_an_opening_reads_the_guild_again() {
     let (mut core, later) = opened_with_key();
-    core.handle(
-        fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), HYPIXEL_GUILD),
-        later,
-    );
+    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), later);
     let ticks: Vec<Action> = (1..=120)
         .flat_map(|minute| core.handle(Event::Tick, later + Duration::from_secs(minute * 60)))
         .collect();
     assert_eq!(fetches(&ticks), Vec::<&Fetch>::new());
     let opened = officer_opens(&mut core, later + Duration::from_secs(121 * 60));
-    assert_eq!(fetches(&opened), [&Fetch::Guild(BRIDGE_ACCOUNT.into())]);
+    assert_eq!(fetches(&opened), [&Fetch::Guild(BRIDGE_ACCOUNT)]);
 }
 
 #[test]
@@ -360,7 +355,7 @@ fn without_a_key_the_page_asks_no_api() {
 fn a_failed_guild_answer_shows_the_game_data_with_a_note() {
     let (mut core, later) = opened_with_key();
     let answer = core.handle(
-        fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT.into()), 502, "", None),
+        fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), 502, "", None),
         later,
     );
     assert_eq!(

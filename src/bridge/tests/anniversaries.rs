@@ -11,7 +11,7 @@ const DAY: u64 = 86_400;
 
 fn joined(joined: u64, celebrated: Option<u64>) -> JoinDate {
     JoinDate {
-        uuid: STEVE.into(),
+        uuid: STEVE,
         joined: unix_time(joined),
         celebrated: celebrated.map(unix_time),
     }
@@ -198,10 +198,7 @@ fn a_join_line_stores_the_join_date_by_uuid() {
 #[test]
 fn the_guild_data_stores_each_join_date_by_uuid() {
     let (mut core, later) = opened_with_key();
-    let answer = core.handle(
-        fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), HYPIXEL_GUILD),
-        later,
-    );
+    let answer = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), later);
     assert!(
         answer.iter().any(|action| matches!(
             action,
@@ -220,7 +217,7 @@ fn a_member_whom_the_bridge_never_saw_gets_a_post_once_the_guild_data_shows_them
         settings().with_wall_start(unix_time(BOB_ANNIVERSARY)),
         Kept {
             player_names: vec![PlayerName {
-                uuid: BOB.into(),
+                uuid: BOB,
                 name: "Bob".into(),
                 at: unix_time(BOB_ANNIVERSARY),
             }],
@@ -231,7 +228,7 @@ fn a_member_whom_the_bridge_never_saw_gets_a_post_once_the_guild_data_shows_them
     assert_eq!(cards(&opened), Vec::<&Card>::new());
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
     let guild = guild_with(&[(BRIDGE_ACCOUNT, 0), (BOB, 500)]);
-    let actions = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), &guild), now);
+    let actions = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild), now);
     assert_eq!(
         cards(&actions),
         [&Card {
@@ -242,4 +239,19 @@ fn a_member_whom_the_bridge_never_saw_gets_a_post_once_the_guild_data_shows_them
             buttons: Vec::new(),
         }]
     );
+}
+
+#[test]
+fn the_guild_data_stores_no_join_date_for_text_that_is_not_a_uuid() {
+    let (mut core, later) = opened_with_key();
+    let guild = format!(
+        r#"{{"success":true,"guild":{{"members":[{{"uuid":"{BRIDGE_ACCOUNT}","joined":1680000000000}},{{"uuid":"Steve","joined":1680000000000}}]}}}}"#
+    );
+    let answer = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild), later);
+    let saved = answer.iter().rev().find_map(|action| match action {
+        Action::Save(Part::JoinDates(dates)) => Some(dates),
+        _ => None,
+    });
+    let uuids: Vec<PlayerUuid> = saved.into_iter().flatten().map(|date| date.uuid).collect();
+    assert_eq!(uuids, [BRIDGE_ACCOUNT]);
 }

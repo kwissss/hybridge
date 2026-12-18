@@ -5,12 +5,12 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, ToSql, params};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::warn;
 
-use crate::bridge::{self, Change, Event, Kept, Part, Seen};
+use crate::bridge::{self, Change, Event, Kept, Part, PlayerUuid, Seen};
 use crate::telemetry;
 
 mod approvals;
@@ -287,10 +287,8 @@ impl Store {
             "SELECT uuid, at FROM last_seen ORDER BY rowid",
             [],
             |row| {
-                Ok(Some(Seen {
-                    uuid: row.get(0)?,
-                    at: time(row.get(1)?),
-                }))
+                let at = time(row.get(1)?);
+                Ok(player_uuid(row.get(0)?).map(|uuid| Seen { uuid, at }))
             },
         )
     }
@@ -453,6 +451,17 @@ fn sql_id(id: NonZeroU64) -> i64 {
 
 fn discord_id(id: i64) -> Option<NonZeroU64> {
     NonZeroU64::new(u64::try_from(id).ok()?)
+}
+
+// A row whose UUID is not in the form that the store writes is left out.
+fn player_uuid(text: String) -> Option<PlayerUuid> {
+    PlayerUuid::parse(&text)
+}
+
+impl ToSql for PlayerUuid {
+    fn to_sql(&self, assign: rusqlite::types::Assign) -> rusqlite::Result<()> {
+        self.as_str().to_sql(assign)
+    }
 }
 
 fn unix(time: SystemTime) -> i64 {

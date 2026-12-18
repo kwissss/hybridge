@@ -85,7 +85,7 @@ impl Core {
     ) -> Result<NoticeChange, String> {
         let own = |link: &Option<Link>, player: &str| {
             link.as_ref()
-                .is_some_and(|link| self.uuid_of(player) == Some(link.uuid.as_str()))
+                .is_some_and(|link| self.uuid_of(player) == Some(link.uuid))
         };
         let (target, text, post) = match player.filter(|player| !own(&link, player)) {
             Some(player) => {

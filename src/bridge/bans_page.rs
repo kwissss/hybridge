@@ -10,7 +10,7 @@ use super::officer_actions::Asker;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
-use super::{Action, Core, FormField, PanelResponse};
+use super::{Action, Core, FormField, PanelResponse, PlayerUuid};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
@@ -55,9 +55,9 @@ fn field(label: &str, max_length: u16, required: bool) -> FormField {
 impl Core {
     // A ban whose player the directory cannot name shows the UUID until the answer redraws it.
     fn name_banned(&mut self, now: Instant) -> Vec<Action> {
-        let uuids: Vec<String> = self.bans.all().iter().map(|ban| ban.uuid.clone()).collect();
+        let uuids: Vec<PlayerUuid> = self.bans.all().iter().map(|ban| ban.uuid).collect();
         uuids
-            .iter()
+            .into_iter()
             .flat_map(|uuid| self.find_name(uuid, now))
             .collect()
     }
@@ -109,9 +109,15 @@ impl Core {
         now: Instant,
     ) -> Answer {
         if let Some(uuid) = action.strip_prefix("remove:") {
+            let uuid = PlayerUuid::parse(uuid);
             // A ban that ended or was lifted elsewhere is already gone from the redrawn page.
             return Answer::Redraw(
-                match self.bans.all().iter().position(|ban| ban.uuid == uuid) {
+                match self
+                    .bans
+                    .all()
+                    .iter()
+                    .position(|ban| Some(ban.uuid) == uuid)
+                {
                     Some(index) => self.lift_ban(index, input.user),
                     None => vec![],
                 },

@@ -1,13 +1,14 @@
-use super::tests::{Folder, kept, member, save};
+use super::tests::{Folder, kept, member, save, uuid};
 use super::*;
 use crate::bridge::{Invite, Link, Refusal};
 
-const STEVE: &str = "5fe2d4a1b8a54e4f9d7c6b5a4f3e2d1c";
+const STEVE: PlayerUuid = uuid("5fe2d4a1b8a54e4f9d7c6b5a4f3e2d1c");
+const ALEX: PlayerUuid = uuid("a1e0a1e0a1e0a1e0a1e0a1e0a1e0a1e0");
 
 fn link(discord: u64) -> Link {
     Link {
         discord: NonZeroU64::new(discord).unwrap(),
-        uuid: format!("{discord:032x}"),
+        uuid: uuid(&format!("{discord:032x}")),
     }
 }
 
@@ -33,7 +34,7 @@ fn a_link_keeps_its_uuid_across_a_restart() {
     let store = Store::open(&folder.database()).unwrap();
     let steve = Link {
         discord: member(7),
-        uuid: STEVE.into(),
+        uuid: STEVE,
     };
     save(&store, Part::Links(vec![steve.clone()]));
     save(&store, Part::LinkNotices(vec![steve.clone()]));
@@ -60,8 +61,8 @@ fn link_refusals_survive_a_restart() {
     let folder = Folder::new("link-refusals");
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).link_refusals, []);
-    let refusal = |uuid: &str, member: u64, named: Option<&str>| Refusal {
-        uuid: uuid.into(),
+    let refusal = |uuid: PlayerUuid, member: u64, named: Option<&str>| Refusal {
+        uuid,
         member: self::member(member),
         named: named.map(String::from),
     };
@@ -69,18 +70,18 @@ fn link_refusals_survive_a_restart() {
         &store,
         Part::LinkRefusals(vec![
             refusal(STEVE, 7, None),
-            refusal("a1ex", 8, Some("alex.")),
+            refusal(ALEX, 8, Some("alex.")),
         ]),
     );
     save(
         &store,
-        Part::LinkRefusals(vec![refusal("a1ex", 8, Some("alex."))]),
+        Part::LinkRefusals(vec![refusal(ALEX, 8, Some("alex."))]),
     );
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(
         kept(&store).link_refusals,
-        [refusal("a1ex", 8, Some("alex."))]
+        [refusal(ALEX, 8, Some("alex."))]
     );
 }
 
@@ -92,8 +93,8 @@ fn mutes_keep_their_end_across_a_restart() {
     store
         .save(
             &Part::Mutes(vec![
-                (STEVE.into(), Duration::from_secs(3600)),
-                ("a1ex".into(), Duration::from_secs(60)),
+                (STEVE, Duration::from_secs(3600)),
+                (ALEX, Duration::from_secs(60)),
             ]),
             start,
         )
@@ -103,7 +104,7 @@ fn mutes_keep_their_end_across_a_restart() {
     let later = start + Duration::from_secs(600);
     assert_eq!(
         store.kept(later).mutes,
-        [(STEVE.to_string(), Duration::from_secs(3000))]
+        [(STEVE, Duration::from_secs(3000))]
     );
 }
 
@@ -113,16 +114,16 @@ fn given_join_roles_survive_a_restart_by_uuid() {
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).given_join_roles, []);
     let given = vec![
-        (STEVE.to_string(), member(41)),
-        (STEVE.to_string(), member(1_402_345_678_901_234_567)),
-        ("a1ex".to_string(), member(41)),
+        (STEVE, member(41)),
+        (STEVE, member(1_402_345_678_901_234_567)),
+        (ALEX, member(41)),
     ];
     save(&store, Part::GivenJoinRoles(given.clone()));
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).given_join_roles, given);
-    save(&store, Part::GivenJoinRoles(vec![given[2].clone()]));
-    assert_eq!(kept(&store).given_join_roles, [given[2].clone()]);
+    save(&store, Part::GivenJoinRoles(vec![given[2]]));
+    assert_eq!(kept(&store).given_join_roles, [given[2]]);
 }
 
 #[test]
@@ -131,8 +132,8 @@ fn invites_keep_their_officer_rank_and_end_across_a_restart() {
     let start = UNIX_EPOCH + Duration::from_secs(1_000_000);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(store.kept(start).invites, []);
-    let invite = |uuid: &str, rank: Option<&str>, left: u64| Invite {
-        uuid: uuid.into(),
+    let invite = |uuid: PlayerUuid, rank: Option<&str>, left: u64| Invite {
+        uuid,
         officer: member(1_234_567_890_123_456_789),
         rank: rank.map(String::from),
         left: Duration::from_secs(left),
@@ -141,7 +142,7 @@ fn invites_keep_their_officer_rank_and_end_across_a_restart() {
         .save(
             &Part::Invites(vec![
                 invite(STEVE, Some("Senior Member"), 86_400),
-                invite("a1ex", None, 300),
+                invite(ALEX, None, 300),
             ]),
             start,
         )
