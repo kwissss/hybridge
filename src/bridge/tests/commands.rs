@@ -257,7 +257,11 @@ fn game_answers_hold_no_colon_with_a_space() {
         "!back",
     ];
     for command in commands {
-        let (mut core, now) = ready_core();
+        // The player directory knows Steve, so !unlink answers at once.
+        let (mut core, now) = ready_core_with(Settings {
+            player_names: super::auto_links::directory_knows(&["Steve"]),
+            ..settings()
+        });
         let mut actions = core.handle(
             line(&format!("Guild > [VIP] Steve [Member]: {command}")),
             now,

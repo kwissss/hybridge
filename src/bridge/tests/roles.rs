@@ -12,6 +12,7 @@ fn role(id: u64) -> NonZeroU64 {
 fn synced_settings() -> Settings {
     Settings {
         links: vec![super::auto_links::link(7, "Steve")],
+        player_names: super::auto_links::directory_knows(&["Steve"]),
         roles: RoleSync {
             verified: Some(role(VERIFIED)),
             guild_member: Some(role(MEMBER)),
@@ -87,6 +88,40 @@ fn rank_changes_and_leaves_update_the_roles() {
     );
     let actions = core.handle(line("[VIP] Steve left the guild!"), now);
     assert_eq!(actions[0], sync(&[VERIFIED], &[MEMBER, OFFICER, PLAIN]));
+}
+
+// The roles follow the link's UUID, so a promotion of a player whom the directory does not
+// know waits for Mojang.
+#[test]
+fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
+    let (mut core, now) = connected_core_with(Settings {
+        links: vec![
+            super::auto_links::link(7, "Steve"),
+            super::auto_links::link(8, "Alex"),
+        ],
+        ..synced_settings()
+    });
+    core.handle(Event::Tick, now);
+    for text in MEMBERS {
+        core.handle(line(text), now);
+    }
+    let promoted = "[VIP] Alex was promoted from Member to Officer";
+    let actions = core.handle(line(promoted), now);
+    assert!(
+        actions.contains(&Action::Fetch(Fetch::Uuid("alex".into()))),
+        "{actions:?}"
+    );
+    let actions = core.handle(super::auto_links::mojang("Alex"), now);
+    assert!(
+        actions.contains(&Action::SyncRoles {
+            channel: Some(GUILD_CHANNEL),
+            member: role(8),
+            add: [VERIFIED, MEMBER, OFFICER].map(role).to_vec(),
+            remove: vec![role(PLAIN)],
+            nickname: Some("Alex".into()),
+        }),
+        "{actions:?}"
+    );
 }
 
 #[test]
@@ -224,11 +259,11 @@ fn a_replaced_link_takes_the_roles_of_the_old_member() {
     };
     let start = embed.description.find("!link ").unwrap() + 6;
     let code = embed.description[start..start + 6].to_string();
-    core.handle(
+    // The player directory knows Steve, so the code links at once.
+    let actions = core.handle(
         line(&format!("Guild > [VIP] Steve [Officer]: !link {code}")),
         now,
     );
-    let actions = core.handle(super::auto_links::mojang("Steve"), now);
     assert!(
         actions.contains(&Action::SyncRoles {
             channel: Some(GUILD_CHANNEL),

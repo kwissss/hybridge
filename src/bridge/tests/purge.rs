@@ -263,7 +263,7 @@ fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list()
                 seen("c3", "Steve", LONG_AGO),
             ],
             links: vec![Link {
-                uuid: Some("a1".into()),
+                uuid: "a1".into(),
                 ..super::auto_links::link(8, "Alex")
             }],
             inactivity_notices: vec![InactivityNotice {

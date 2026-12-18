@@ -26,7 +26,7 @@ pub(super) enum Presence {
 pub(super) struct LastSeen {
     // By UUID.
     rows: HashMap<String, Seen>,
-    // By lowercase name, as the member list and the guild notifications since then show.
+    // By UUID, as the member list and the guild notifications since then show.
     online: HashSet<String>,
     check: Option<Check>,
 }
@@ -55,28 +55,8 @@ impl LastSeen {
         }
     }
 
-    pub fn online(&self, player: &str) -> bool {
-        self.online.contains(&player.to_ascii_lowercase())
-    }
-
-    pub fn presence(&self, player: &str) -> Presence {
-        if self.online(player) {
-            return Presence::Online;
-        }
-        self.of_player(player)
-            .map_or(Presence::NotSeen, Presence::Seen)
-    }
-
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.rows.values().map(|row| row.name.as_str())
-    }
-
-    // A row takes a member's new name at a sighting and after a full member list.
-    pub fn of_player(&self, player: &str) -> Option<SystemTime> {
-        self.rows
-            .values()
-            .find(|row| row.name.eq_ignore_ascii_case(player))
-            .map(|row| row.at)
     }
 
     pub fn name_of(&self, uuid: &str) -> Option<&str> {
@@ -91,18 +71,34 @@ impl LastSeen {
 }
 
 impl Core {
-    // The bridge account is in the game whenever the bridge runs, and its echoes come often.
-    pub(super) fn seen(&mut self, player: &str, now: Instant) -> Vec<Action> {
+    // The bridge account is in the game whenever the bridge runs.
+    pub(super) fn presence(&self, player: &str) -> Presence {
+        if self.bridge_account.is(player) && self.connections.minecraft() {
+            return Presence::Online;
+        }
+        let Some(uuid) = self.uuid_of(player) else {
+            return Presence::NotSeen;
+        };
+        if self.last_seen.online.contains(uuid) {
+            return Presence::Online;
+        }
+        self.last_seen
+            .rows
+            .get(uuid)
+            .map_or(Presence::NotSeen, |row| Presence::Seen(row.at))
+    }
+
+    // The bridge account's echoes come often, and it has no row.
+    pub(super) fn seen(&mut self, player: &str, online: bool, now: Instant) -> Vec<Action> {
         if self.bridge_account.is(player) {
             return vec![];
         }
         let at = self.wall_time(now);
-        self.find_uuid(player, UuidUse::Seen(at), now)
+        self.find_uuid(player, UuidUse::Seen { at, online }, now)
     }
 
     pub(super) fn seen_in_chat(&mut self, player: &str, now: Instant) -> Vec<Action> {
-        self.last_seen.online.insert(player.to_ascii_lowercase());
-        self.seen(player, now)
+        self.seen(player, true, now)
     }
 
     pub(super) fn seen_notification(
@@ -111,32 +107,19 @@ impl Core {
         player: &str,
         now: Instant,
     ) -> Vec<Action> {
-        let key = player.to_ascii_lowercase();
         match kind {
-            Notification::LoggedIn => {
-                self.last_seen.online.insert(key);
-            }
-            Notification::LoggedOut => {
-                self.last_seen.online.remove(&key);
-            }
-            Notification::LeftGuild | Notification::Kicked => {
-                self.last_seen.online.remove(&key);
-                return vec![];
-            }
-            _ => return vec![],
+            Notification::LoggedIn => self.seen(player, true, now),
+            Notification::LoggedOut => self.seen(player, false, now),
+            _ => vec![],
         }
-        self.seen(player, now)
     }
 
     // The members with an online dot in a full member list.
     pub(super) fn seen_in_list(&mut self, online: Vec<String>, now: Instant) -> Vec<Action> {
-        self.last_seen.online = online
-            .iter()
-            .map(|name| name.to_ascii_lowercase())
-            .collect();
+        self.last_seen.online.clear();
         online
             .iter()
-            .flat_map(|player| self.seen(player, now))
+            .flat_map(|player| self.seen(player, true, now))
             .collect()
     }
 
@@ -146,7 +129,13 @@ impl Core {
         player: String,
         uuid: String,
         at: SystemTime,
+        online: bool,
     ) -> Vec<Action> {
+        if online {
+            self.last_seen.online.insert(uuid.clone());
+        } else {
+            self.last_seen.online.remove(&uuid);
+        }
         if self
             .last_seen
             .rows
@@ -161,10 +150,10 @@ impl Core {
             name: player.clone(),
             at,
         };
-        self.last_seen.rows.insert(uuid, row.clone());
+        self.last_seen.rows.insert(uuid.clone(), row.clone());
         let mut actions = vec![Action::SaveSeen(row)];
         if let Some(old) = before.filter(|old| !old.eq_ignore_ascii_case(&player)) {
-            actions.extend(self.name_changed(&old, &player));
+            actions.extend(self.name_changed(&uuid, &old, &player));
         }
         actions
     }
@@ -252,7 +241,8 @@ impl Core {
             }
             match check.found.get(uuid) {
                 Some(name) => {
-                    changes.push((std::mem::replace(&mut row.name, name.clone()), name.clone()));
+                    let old = std::mem::replace(&mut row.name, name.clone());
+                    changes.push((uuid.clone(), old, name.clone()));
                     actions.push(Action::SaveSeen(row.clone()));
                     true
                 }
@@ -263,13 +253,14 @@ impl Core {
                 }
             }
         });
-        for (old, new) in changes {
-            actions.extend(self.name_changed(&old, &new));
+        for (uuid, old, new) in changes {
+            actions.extend(self.name_changed(&uuid, &old, &new));
         }
         actions
     }
 
     pub(super) fn left_found(&mut self, uuid: String) -> Vec<Action> {
+        self.last_seen.online.remove(&uuid);
         match self.last_seen.rows.remove(&uuid) {
             Some(_) => vec![Action::ForgetSeen(uuid)],
             None => vec![],

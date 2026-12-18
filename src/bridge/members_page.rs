@@ -136,7 +136,7 @@ impl Core {
         members.sort_by_key(|(name, rank)| (order(rank), name.to_ascii_lowercase()));
         let online = members
             .iter()
-            .filter(|(name, _)| self.last_seen.online(name))
+            .filter(|(name, _)| matches!(self.presence(name), Presence::Online))
             .count();
         let pages = members.len().div_ceil(PAGE_SIZE).max(1);
         let page = self
@@ -208,7 +208,7 @@ impl Core {
 
     fn member_row(&self, name: &str) -> String {
         let shown = escaped(name);
-        let mut row = match self.last_seen.presence(name) {
+        let mut row = match self.presence(name) {
             Presence::Online => format!("🟢 **{shown}** · online now"),
             Presence::Seen(at) => format!("⚫ **{shown}** · seen <t:{}:R>", unix(at)),
             Presence::NotSeen => format!("⚫ **{shown}** · not seen yet"),

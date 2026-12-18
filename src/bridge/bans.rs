@@ -224,7 +224,7 @@ impl Core {
             .unwrap_or_default();
         let text = format!("Banned **{}**{until}. Reason: {}", ban.player, ban.reason);
         // Without a member list, the player may still be in the guild.
-        let mut actions = if self.roster_lists(&ban.player) == Some(false) {
+        let mut actions = if self.roster_lists(&ban.uuid) == Some(false) {
             vec![Action::EditResponse {
                 token,
                 embed: result_embed("Ban", &text, GREEN),

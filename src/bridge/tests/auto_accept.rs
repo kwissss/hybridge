@@ -28,20 +28,34 @@ fn accept_audit(player: &str, reason: &str, reply: &str, color: u32) -> Action {
     }
 }
 
+// The bans and the links go by UUID, so Steve's request waits for Mojang.
+fn steve_requests(core: &mut Core, now: Instant) -> Vec<Action> {
+    assert_eq!(
+        core.handle(line(REQUEST), now),
+        [Action::Fetch(Fetch::Uuid("steve".into()))]
+    );
+    let mojang = fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE);
+    without_saved_names(core.handle(mojang, now))
+}
+
 #[test]
 fn auto_accept_takes_a_linked_player_and_writes_an_audit_entry() {
     let (mut core, now) = connected_core_with(auto_accept(0));
     core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
     assert_eq!(
-        core.handle(line(REQUEST), now),
+        steve_requests(&mut core, now),
         [Action::SendInGame("g accept Steve".into())]
     );
     assert_eq!(
         core.handle(line(JOINED), now),
         [
             accept_audit("Steve", "Linked to <@8>, and not banned.", JOINED, GREEN),
-            Action::Fetch(Fetch::Uuid("steve".into())),
-            steve_joined(),
+            Action::SaveJoinDate(JoinDate {
+                uuid: STEVE.into(),
+                joined: wall(2),
+                celebrated: None,
+            }),
+            known(steve_joined(), STEVE),
         ]
     );
 }
@@ -55,23 +69,24 @@ fn a_request_that_fails_a_check_goes_to_the_officers() {
             "auto-accept off",
             false,
             vec![],
-            vec![request_post("Steve", &[NOT_LINKED, NOT_BANNED], "", true)],
+            vec![known(
+                request_post("Steve", &[NOT_LINKED, NOT_BANNED], "", true),
+                STEVE,
+            )],
         ),
         (
             "no link",
             true,
             vec![],
-            vec![request_post(
-                "Steve",
-                &[NOT_LINKED, NOT_BANNED],
-                no_link,
-                true,
+            vec![known(
+                request_post("Steve", &[NOT_LINKED, NOT_BANNED], no_link, true),
+                STEVE,
             )],
         ),
         (
             "linked",
             true,
-            vec![link(8, "steve")],
+            vec![link(8, "Steve")],
             vec![Action::SendInGame("g accept Steve".into())],
         ),
     ];
@@ -82,7 +97,7 @@ fn a_request_that_fails_a_check_goes_to_the_officers() {
             lookups: false,
             ..settings()
         });
-        assert_eq!(core.handle(line(REQUEST), now), expected, "{label}");
+        assert_eq!(steve_requests(&mut core, now), expected, "{label}");
     }
 }
 
@@ -156,12 +171,15 @@ fn a_level_that_cannot_be_checked_leaves_the_request_to_the_officers() {
         ..auto_accept(100)
     });
     assert_eq!(
-        core.handle(line(REQUEST), now),
-        [request_post(
-            "Steve",
-            &["🔗 Linked to <@8>.", NOT_BANNED],
-            "Auto-accept did not take this player, because lookups are not configured, so Hybridge cannot check the SkyBlock level.",
-            true
+        steve_requests(&mut core, now),
+        [known(
+            request_post(
+                "Steve",
+                &["🔗 Linked to <@8>.", NOT_BANNED],
+                "Auto-accept did not take this player, because lookups are not configured, so Hybridge cannot check the SkyBlock level.",
+                true
+            ),
+            STEVE
         )]
     );
     let (mut core, now) = connected_core_with(auto_accept(100));
@@ -170,16 +188,17 @@ fn a_level_that_cannot_be_checked_leaves_the_request_to_the_officers() {
         fetch: Fetch::Uuid("steve".into()),
         result: Err("timed out".into()),
     });
+    // Without the UUID, the link cannot be found either.
     assert_eq!(
         core.handle(unknown, now),
         [request_post(
             "Steve",
             &[
-                "🔗 Linked to <@8>.",
+                NOT_LINKED,
                 NOT_BANNED,
                 "📈 Hybridge could not check the SkyBlock level. The Mojang API is not available. Try again later.",
             ],
-            "Auto-accept did not take this player, because Hybridge could not check the SkyBlock level.",
+            "",
             true
         )]
     );
@@ -237,7 +256,7 @@ fn ban_of(uuid: &str) -> Ban {
 #[test]
 fn hypixels_refusal_of_an_auto_accept_goes_into_the_audit_entry() {
     let (mut core, now) = connected_core_with(auto_accept(0));
-    core.handle(line(REQUEST), now);
+    steve_requests(&mut core, now);
     let full = "Your guild is full!";
     assert_eq!(
         core.handle(line(full), now),

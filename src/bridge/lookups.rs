@@ -116,10 +116,10 @@ pub struct MemberProfile {
 pub enum Outcome {
     Fetch(Fetch),
     Answer(Waiter, Result<MemberProfile, String>),
-    // The Hypixel profile names the member's Discord account.
-    Linked(Waiter),
-    // The Discord name on the player's Hypixel profile, for an auto-link.
-    Named(Waiter, Option<String>),
+    // The Hypixel profile of the UUID names the member's Discord account.
+    Linked(Waiter, String),
+    // The Discord name on the Hypixel profile of the UUID, for an auto-link.
+    Named(Waiter, String, Option<String>),
     Alert(String),
     Guild(Result<ApiGuild, String>),
 }
@@ -322,7 +322,7 @@ impl Lookups {
                     })
                     .ok_or_else(|| unavailable(fetch)),
             )],
-            Fetch::Player(_) => {
+            Fetch::Player(uuid) => {
                 let json: Value = serde_json::from_str(body).unwrap_or_default();
                 if json["success"] != Value::Bool(true) {
                     return vec![Outcome::Answer(waiter, Err(unavailable(fetch)))];
@@ -331,7 +331,7 @@ impl Lookups {
                 let username = match &waiter.purpose {
                     Purpose::Link(LinkCheck::Auto) => {
                         let named = named.map(String::from);
-                        return vec![Outcome::Named(waiter, named)];
+                        return vec![Outcome::Named(waiter, uuid.clone(), named)];
                     }
                     Purpose::Link(LinkCheck::Member { username, .. }) => Some(username.as_str()),
                     _ => None,
@@ -340,7 +340,7 @@ impl Lookups {
                     Some(named)
                         if username.is_some_and(|name| named.eq_ignore_ascii_case(name)) =>
                     {
-                        vec![Outcome::Linked(waiter)]
+                        vec![Outcome::Linked(waiter, uuid.clone())]
                     }
                     Some(_) => {
                         let text = format!(

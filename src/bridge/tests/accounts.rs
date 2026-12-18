@@ -58,7 +58,7 @@ fn a_code_in_guild_chat_links_the_accounts() {
     );
     let saved = Action::SaveLinks(vec![Link {
         discord: NonZeroU64::new(7).unwrap(),
-        uuid: Some(STEVE.into()),
+        uuid: STEVE.into(),
         minecraft: "Steve".into(),
     }]);
     assert!(actions.contains(&saved), "{actions:?}");
@@ -122,6 +122,7 @@ fn one_minecraft_account_has_one_discord_member() {
 fn members_unlink_themselves_and_admins_anyone() {
     let settings = || Settings {
         links: vec![link(7, "Steve"), link(8, "Alex")],
+        player_names: super::auto_links::directory_knows(&["Steve", "Alex"]),
         ..super::settings()
     };
     let removed = |player: &str| Action::Respond {
@@ -138,7 +139,7 @@ fn members_unlink_themselves_and_admins_anyone() {
     // Auto-link does not make a removed link again.
     let refused = |player: &str, member: u64| {
         Action::SaveRefusals(vec![Refusal {
-            player: player.into(),
+            uuid: super::auto_links::uuid_for(player),
             member: NonZeroU64::new(member).unwrap(),
             named: None,
         }])
@@ -163,10 +164,18 @@ fn members_unlink_themselves_and_admins_anyone() {
             },
         }]
     );
+    // A player name goes through the player directory, so the reply is deferred.
     assert_eq!(
         core.handle(unlink_slash(9, "alex", &[ADMIN_ROLE]), now),
         [
-            removed("Alex"),
+            Action::Respond {
+                interaction: interaction("t9"),
+                response: Response::Deferred { ephemeral: true },
+            },
+            Action::EditResponse {
+                token: "t9".into(),
+                embed: answer("Unlink", "The link to Alex is removed.", GREEN),
+            },
             Action::SaveLinks(vec![link(7, "Steve")]),
             refused("Alex", 8),
         ]
@@ -518,11 +527,35 @@ fn force_linking_the_same_player_in_other_case_replaces_nothing() {
 fn unlink_in_the_game_removes_the_senders_link() {
     let (mut core, now) = connected_core_with(Settings {
         links: vec![link(7, "Steve"), link(8, "Alex")],
+        player_names: super::auto_links::directory_knows(&["Steve", "Alex"]),
         ..settings()
     });
     let actions = core.handle(line("Guild > [VIP] Steve [Member]: !unlink"), now);
     assert!(
         actions.contains(&Action::SaveLinks(vec![link(8, "Alex")])),
+        "{actions:?}"
+    );
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [gc("Steve is no longer linked to Discord.")]
+    );
+}
+
+// The link goes by UUID, so a sender whom the directory does not know waits for Mojang.
+#[test]
+fn unlink_in_the_game_waits_for_the_senders_uuid() {
+    let (mut core, now) = connected_core_with(Settings {
+        links: vec![link(7, "Steve")],
+        ..settings()
+    });
+    let actions = core.handle(line("Guild > [VIP] Steve [Member]: !unlink"), now);
+    assert!(
+        actions.contains(&Action::Fetch(Fetch::Uuid("steve".into()))),
+        "{actions:?}"
+    );
+    let actions = core.handle(super::auto_links::mojang("Steve"), now);
+    assert!(
+        actions.contains(&Action::SaveLinks(Vec::new())),
         "{actions:?}"
     );
     assert_eq!(

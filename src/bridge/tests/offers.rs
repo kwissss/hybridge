@@ -1,4 +1,4 @@
-use super::auto_links::{MOJANG_STEVE, STEVE, id, press};
+use super::auto_links::{STEVE, id, press};
 use super::join_requests::{JOINED, NOT_BANNED, REQUEST, request_post};
 use super::queries::INFO;
 use super::waitlist::{ONE, TWO, edited, open_waitlist, private, refused, sign_up_ref, state};
@@ -43,7 +43,7 @@ fn offer_dm() -> Action {
         card: Card {
             color: GREEN,
             head: Some("Steve".into()),
-            head_uuid: None,
+            head_uuid: Some(STEVE.into()),
             sections: vec![
                 format!(
                     "## 🎟️ A slot is yours\nA slot in **TEST Guild Pls Ignore** is free for you until {OFFER_END}."
@@ -75,10 +75,6 @@ fn offer(left: Duration, dm: Option<MessageRef>) -> Offer {
         left,
         dm,
     }
-}
-
-fn mojang_steve() -> Event {
-    fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE)
 }
 
 fn saved_offers(queue: &[u64], offers: Vec<Offer>) -> Action {
@@ -128,7 +124,6 @@ fn core_with_offer() -> (Core, Instant) {
     let (mut core, now) = connected_core_with(queued(&[8, 9]));
     core.handle(Event::Connected(Side::Discord), now);
     feed(&mut core, info("Members: 124/125"), now);
-    core.handle(mojang_steve(), now);
     core.handle(Event::Tick, now + Duration::from_secs(1));
     (core, now)
 }
@@ -149,21 +144,10 @@ fn a_free_slot_gives_the_first_player_an_offer() {
                 &format!("Offered <@8> (Steve) a slot until {OFFER_END}."),
                 GREEN
             ),
-            Action::Fetch(Fetch::Uuid("steve".into())),
-            saved_offers(
-                &[9],
-                vec![Offer {
-                    uuid: None,
-                    ..offer(DAY, None)
-                }]
-            ),
+            // The offer takes the UUID of the link.
+            saved_offers(&[9], vec![offer(DAY, None)]),
             edited(ONE, "1 player is waiting."),
         ]
-    );
-    assert_eq!(
-        without_saved_names(core.handle(mojang_steve(), now)),
-        [saved_offers(&[9], vec![offer(DAY, None)])],
-        "the offer keeps the UUID"
     );
     assert_eq!(
         sends(core.handle(Event::Tick, now + Duration::from_secs(1))),
@@ -495,7 +479,7 @@ fn the_offer_follows_its_holder_to_a_new_name() {
     );
 }
 
-// Alex (9) holds an offer whose UUID Mojang has not named, and nobody else waits.
+// Alex (9) holds an offer from before offers took the UUID of the link, and nobody else waits.
 fn alex_holds_an_offer() -> Settings {
     Settings {
         auto_accept: true,
@@ -515,15 +499,10 @@ fn alex_holds_an_offer() -> Settings {
 }
 
 #[test]
-fn without_a_uuid_the_offer_holder_is_found_by_name() {
+fn an_offer_without_a_uuid_takes_the_one_of_the_link() {
     let (mut core, now) = connected_core_with(alex_holds_an_offer());
-    core.handle(line(&REQUEST.replace("Steve", "Alex")), now);
-    let failed = Event::Fetched(Fetched {
-        fetch: Fetch::Uuid("alex".into()),
-        result: Err("timed out".into()),
-    });
     assert_eq!(
-        core.handle(failed, now),
+        core.handle(line(&REQUEST.replace("Steve", "Alex")), now),
         [Action::SendInGame("g accept Alex".into())]
     );
 }
@@ -533,10 +512,6 @@ fn an_open_offer_keeps_its_slot_from_a_player_outside_the_waitlist() {
     let (mut core, now) = connected_core_with(alex_holds_an_offer());
     assert_eq!(
         core.handle(line(REQUEST), now),
-        [Action::Fetch(Fetch::Uuid("steve".into()))]
-    );
-    assert_eq!(
-        without_saved_names(core.handle(mojang_steve(), now)),
         [known(
             request_post(
                 "Steve",

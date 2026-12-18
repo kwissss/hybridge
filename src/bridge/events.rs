@@ -294,6 +294,8 @@ pub enum Action {
     SaveLinks(Vec<Link>),
     SaveLinkNotices(Vec<Link>),
     SaveRefusals(Vec<Refusal>),
+    // The rows from before UUIDs under this name are converted or dropped.
+    ForgetOldRows(String),
     // The notice about an auto-link: a DM in the panel layout that makes no sound, with a line
     // under the box. Without DMs from the bot, the member gets the box as a reply to their
     // message, which everyone in the channel sees.

@@ -127,9 +127,11 @@ impl Core {
                 Outcome::Guild(members) => {
                     actions.extend(self.members_guild_read(members, now));
                 }
-                Outcome::Linked(waiter) => actions.extend(self.linked_by_profile(waiter)),
-                Outcome::Named(waiter, named) => {
-                    actions.extend(self.auto_link_named(waiter.player, named, now));
+                Outcome::Linked(waiter, uuid) => {
+                    actions.extend(self.linked_by_profile(waiter, uuid));
+                }
+                Outcome::Named(waiter, uuid, named) => {
+                    actions.extend(self.auto_link_named(waiter.player, uuid, named, now));
                 }
                 Outcome::Answer(waiter, Err(text))
                     if matches!(waiter.purpose, Purpose::Link(_)) =>

@@ -3,13 +3,13 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::chat_line::Notification;
+use super::directory::UuidUse;
 use super::embeds::{Embed, RED};
 use super::{Action, Core};
 
 #[derive(Default)]
 pub struct Mutes {
-    // By UUID. A mute from before mutes held the UUID, or of a player whom the directory did
-    // not know, goes by lowercase name.
+    // By UUID.
     pub(super) until: HashMap<String, Instant>,
     // As the store held them at start, with the time left, until the first event gives a time.
     pending: Vec<(String, Duration)>,
@@ -53,14 +53,13 @@ fn left(duration: Duration) -> String {
 
 impl Core {
     pub(super) fn start_mutes(&mut self, now: Instant) {
-        for (player, left) in std::mem::take(&mut self.mutes.pending) {
-            self.mutes
-                .until
-                .insert(player.to_ascii_lowercase(), now + left);
+        for (uuid, left) in std::mem::take(&mut self.mutes.pending) {
+            self.mutes.until.insert(uuid, now + left);
         }
     }
 
-    // A player mute in guild chat holds for their linked Discord account too.
+    // A player mute in guild chat holds for their linked Discord account too. A player whom
+    // the directory does not know waits for it.
     pub(super) fn mute_notification(
         &mut self,
         kind: Notification,
@@ -68,25 +67,36 @@ impl Core {
         player: &str,
         now: Instant,
     ) -> Vec<Action> {
-        // A player whom the directory does not know goes by name until the next start.
-        let key = self
-            .uuid_of(player)
-            .map_or_else(|| player.to_ascii_lowercase(), String::from);
-        match kind {
+        let until = match kind {
             Notification::Muted => {
                 let Some(length) = text.rsplit_once(" for ").and_then(|(_, rest)| length(rest))
                 else {
                     return vec![];
                 };
-                self.mutes.until.insert(key, now + length);
+                Some(now + length)
             }
-            Notification::Unmuted => {
-                let by_name = self.mutes.until.remove(&player.to_ascii_lowercase());
-                if self.mutes.until.remove(&key).or(by_name).is_none() {
-                    return vec![];
-                }
-            }
+            Notification::Unmuted => None,
             _ => return vec![],
+        };
+        self.find_uuid(player, UuidUse::Mute(until), now)
+    }
+
+    // None for an unmute.
+    pub(super) fn mute_found(
+        &mut self,
+        uuid: Result<String, String>,
+        until: Option<Instant>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let Ok(uuid) = uuid else {
+            return vec![];
+        };
+        match until {
+            Some(until) => {
+                self.mutes.until.insert(uuid, until);
+            }
+            None if self.mutes.until.remove(&uuid).is_none() => return vec![],
+            None => {}
         }
         vec![self.save_mutes(now)]
     }
@@ -94,13 +104,8 @@ impl Core {
     // The time left on the mute of a Discord member's linked account.
     pub(super) fn muted_for(&self, member: NonZeroU64, now: Instant) -> Option<(String, Duration)> {
         let link = self.links.of_discord(member)?;
-        let name = self.link_name(link);
-        let until = link
-            .uuid
-            .as_ref()
-            .and_then(|uuid| self.mutes.until.get(uuid))
-            .or_else(|| self.mutes.until.get(&name.to_ascii_lowercase()))?;
-        (now < *until).then(|| (name.to_string(), *until - now))
+        let until = self.mutes.until.get(&link.uuid)?;
+        (now < *until).then(|| (self.link_name(link).to_string(), *until - now))
     }
 
     pub(super) fn muted_notice(name: &str, display: &str, left_for: Duration) -> Embed {

@@ -97,7 +97,7 @@ impl Core {
             return self.start_link(press.user, press.interaction, now);
         }
         if press.button == "unlink" {
-            return self.unlink(press.user, Level::Everyone, None, press.interaction);
+            return self.unlink(press.user, Level::Everyone, None, press.interaction, now);
         }
         // The auto-link notice is public, so only its member may use its button.
         if let Some(member) = press.button.strip_prefix("unlink:") {
@@ -115,7 +115,7 @@ impl Core {
                     },
                 }];
             }
-            return self.unlink(press.user, Level::Everyone, None, press.interaction);
+            return self.unlink(press.user, Level::Everyone, None, press.interaction, now);
         }
         if let Some(player) = press.button.strip_prefix("join-accept:") {
             let player = player.to_string();

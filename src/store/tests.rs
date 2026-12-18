@@ -3,8 +3,8 @@ use std::path::PathBuf;
 
 use super::*;
 use crate::bridge::{
-    DailyLimit, Departure, JoinDate, Kick, MessageRef, MotdSchedule, Offer, PendingApproval,
-    PlayerName,
+    DailyLimit, Departure, JoinDate, Kick, MessageRef, MotdSchedule, Offer, OldKind, OldRow,
+    PendingApproval, PlayerName,
 };
 
 // Each test gets its own folder, so the tests can run at the same time.
@@ -35,7 +35,7 @@ const STEVE: &str = "5fe2d4a1b8a54e4f9d7c6b5a4f3e2d1c";
 fn link(discord: u64, minecraft: &str) -> Link {
     Link {
         discord: NonZeroU64::new(discord).unwrap(),
-        uuid: Some(format!("{discord:032x}")),
+        uuid: format!("{discord:032x}"),
         minecraft: minecraft.into(),
     }
 }
@@ -63,7 +63,7 @@ fn a_link_keeps_its_uuid_and_name_across_a_restart() {
     let store = Store::open(&folder.database()).unwrap();
     let steve = Link {
         discord: member(7),
-        uuid: Some(STEVE.into()),
+        uuid: STEVE.into(),
         minecraft: "Steve".into(),
     };
     store.save_links(std::slice::from_ref(&steve));
@@ -74,29 +74,64 @@ fn a_link_keeps_its_uuid_and_name_across_a_restart() {
     assert_eq!(store.link_notices(), [steve]);
 }
 
+// Version 13 kept a link without a UUID, a refusal by name, and a mute by UUID or by name.
 #[test]
-fn links_from_before_uuids_keep_their_name_without_a_uuid() {
-    let folder = Folder::new("link-names");
+fn rows_from_before_uuids_wait_apart_for_their_conversion() {
+    let folder = Folder::new("old-rows");
     let connection = Connection::open(folder.database()).unwrap();
     connection
-        .execute_batch(&MIGRATIONS[..12].concat())
+        .execute_batch(&MIGRATIONS[..13].concat())
         .unwrap();
-    connection.pragma_update(None, "user_version", 12).unwrap();
+    connection.pragma_update(None, "user_version", 13).unwrap();
     connection
-        .execute_batch(
+        .execute_batch(&format!(
             "INSERT INTO links (discord, minecraft) VALUES (7, 'Steve');
-             INSERT INTO link_notices (discord, minecraft) VALUES (7, 'Steve');",
-        )
+             INSERT INTO links (discord, uuid, minecraft) VALUES (8, '{STEVE}', 'Alex');
+             INSERT INTO link_notices (discord, minecraft) VALUES (7, 'Steve');
+             INSERT INTO link_refusals (minecraft, discord, named) VALUES ('Steve', 9, 'steve.');
+             INSERT INTO mutes (player, until) VALUES ('steve', 1000600);
+             INSERT INTO mutes (player, until) VALUES ('{STEVE}', 1003600);
+             INSERT INTO mutes (player, until) VALUES ('alex', 1000000);"
+        ))
         .unwrap();
     drop(connection);
     let store = Store::open(&folder.database()).unwrap();
-    let steve = Link {
-        discord: member(7),
-        uuid: None,
-        minecraft: "Steve".into(),
+    let alex = Link {
+        discord: member(8),
+        uuid: STEVE.into(),
+        minecraft: "Alex".into(),
     };
-    assert_eq!(store.links(), std::slice::from_ref(&steve));
-    assert_eq!(store.link_notices(), [steve]);
+    assert_eq!(store.links(), [alex]);
+    assert_eq!(store.link_notices(), []);
+    assert_eq!(store.link_refusals(), []);
+    let now = UNIX_EPOCH + Duration::from_secs(1_000_000);
+    assert_eq!(
+        store.mutes(now),
+        [(STEVE.to_string(), Duration::from_secs(3600))]
+    );
+    let old = |kind| OldRow {
+        name: "Steve".into(),
+        kind,
+    };
+    assert_eq!(
+        store.old_rows(now),
+        [
+            old(OldKind::Link(member(7))),
+            old(OldKind::LinkNotice(member(7))),
+            old(OldKind::Refusal {
+                member: member(9),
+                named: Some("steve.".into()),
+            }),
+            OldRow {
+                name: "steve".into(),
+                kind: OldKind::Mute(Duration::from_secs(600)),
+            },
+        ]
+    );
+    store.forget_old_rows("STEVE");
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.old_rows(now), []);
 }
 
 #[test]
@@ -116,16 +151,16 @@ fn link_refusals_survive_a_restart() {
     let folder = Folder::new("link-refusals");
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(store.link_refusals(), []);
-    let refusal = |player: &str, member: u64, named: Option<&str>| Refusal {
-        player: player.into(),
+    let refusal = |uuid: &str, member: u64, named: Option<&str>| Refusal {
+        uuid: uuid.into(),
         member: self::member(member),
         named: named.map(String::from),
     };
-    store.save_link_refusals(&[refusal("Steve", 7, None), refusal("Alex", 8, Some("alex."))]);
-    store.save_link_refusals(&[refusal("Alex", 8, Some("alex."))]);
+    store.save_link_refusals(&[refusal(STEVE, 7, None), refusal("a1ex", 8, Some("alex."))]);
+    store.save_link_refusals(&[refusal("a1ex", 8, Some("alex."))]);
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.link_refusals(), [refusal("Alex", 8, Some("alex."))]);
+    assert_eq!(store.link_refusals(), [refusal("a1ex", 8, Some("alex."))]);
 }
 
 #[test]
@@ -135,8 +170,8 @@ fn mutes_keep_their_end_across_a_restart() {
     let store = Store::open(&folder.database()).unwrap();
     store.save_mutes(
         &[
-            ("Steve".into(), Duration::from_secs(3600)),
-            ("Alex".into(), Duration::from_secs(60)),
+            (STEVE.into(), Duration::from_secs(3600)),
+            ("a1ex".into(), Duration::from_secs(60)),
         ],
         start,
     );
@@ -145,7 +180,7 @@ fn mutes_keep_their_end_across_a_restart() {
     let later = start + Duration::from_secs(600);
     assert_eq!(
         store.mutes(later),
-        [("Steve".to_string(), Duration::from_secs(3000))]
+        [(STEVE.to_string(), Duration::from_secs(3000))]
     );
 }
 
@@ -311,14 +346,14 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let folder = Folder::new("newer");
     drop(Store::open(&folder.database()).unwrap());
     let connection = Connection::open(folder.database()).unwrap();
-    connection.pragma_update(None, "user_version", 14).unwrap();
+    connection.pragma_update(None, "user_version", 15).unwrap();
     drop(connection);
     let Err(err) = Store::open(&folder.database()) else {
         panic!("a newer database opened");
     };
     assert_eq!(
         err.to_string(),
-        "/config/hybridge.db has schema version 14, but this Hybridge knows only up to 13. A \
+        "/config/hybridge.db has schema version 15, but this Hybridge knows only up to 14. A \
          newer Hybridge wrote it, so start that version again."
     );
 }

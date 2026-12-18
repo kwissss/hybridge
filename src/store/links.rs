@@ -3,13 +3,13 @@ use std::time::{Duration, SystemTime};
 use rusqlite::params;
 
 use super::{Store, discord_id, sql_id, unix};
-use crate::bridge::{Link, Refusal};
+use crate::bridge::{Link, OldKind, OldRow, Refusal};
 
 impl Store {
     pub fn links(&self) -> Vec<Link> {
         self.rows(
             "links",
-            "SELECT discord, uuid, minecraft FROM links ORDER BY rowid",
+            "SELECT discord, uuid, minecraft FROM links WHERE uuid IS NOT NULL ORDER BY rowid",
             [],
             |row| {
                 let (uuid, minecraft) = (row.get(1)?, row.get(2)?);
@@ -38,7 +38,7 @@ impl Store {
     pub fn link_notices(&self) -> Vec<Link> {
         self.rows(
             "link notices",
-            "SELECT discord, uuid, minecraft FROM link_notices ORDER BY rowid",
+            "SELECT discord, uuid, minecraft FROM link_notices WHERE uuid IS NOT NULL ORDER BY rowid",
             [],
             |row| {
                 let (uuid, minecraft) = (row.get(1)?, row.get(2)?);
@@ -67,12 +67,12 @@ impl Store {
     pub fn link_refusals(&self) -> Vec<Refusal> {
         self.rows(
             "link refusals",
-            "SELECT minecraft, discord, named FROM link_refusals ORDER BY rowid",
+            "SELECT uuid, discord, named FROM link_refusals ORDER BY rowid",
             [],
             |row| {
-                let (player, named) = (row.get(0)?, row.get(2)?);
+                let (uuid, named) = (row.get(0)?, row.get(2)?);
                 Ok(discord_id(row.get(1)?).map(|member| Refusal {
-                    player,
+                    uuid,
                     member,
                     named,
                 }))
@@ -85,9 +85,9 @@ impl Store {
             transaction.execute("DELETE FROM link_refusals", [])?;
             for refusal in refusals {
                 transaction.execute(
-                    "INSERT OR REPLACE INTO link_refusals (minecraft, discord, named) \
+                    "INSERT OR REPLACE INTO link_refusals (uuid, discord, named) \
                      VALUES (?1, ?2, ?3)",
-                    params![refusal.player, sql_id(refusal.member), refusal.named],
+                    params![refusal.uuid, sql_id(refusal.member), refusal.named],
                 )?;
             }
             Ok(())
@@ -100,7 +100,7 @@ impl Store {
         let now = unix(now);
         self.rows(
             "mutes",
-            "SELECT player, until FROM mutes WHERE until > ?1",
+            "SELECT uuid, until FROM mutes WHERE until > ?1",
             [now],
             |row| {
                 let until: i64 = row.get(1)?;
@@ -116,13 +116,51 @@ impl Store {
         let now = unix(now);
         self.write("mutes", |transaction| {
             transaction.execute("DELETE FROM mutes", [])?;
-            for (player, left) in mutes {
+            for (uuid, left) in mutes {
                 let left = i64::try_from(left.as_secs()).unwrap_or(i64::MAX);
                 transaction.execute(
-                    "INSERT OR REPLACE INTO mutes (player, until) VALUES (?1, ?2)",
-                    params![player, now.saturating_add(left)],
+                    "INSERT OR REPLACE INTO mutes (uuid, until) VALUES (?1, ?2)",
+                    params![uuid, now.saturating_add(left)],
                 )?;
             }
+            Ok(())
+        });
+    }
+
+    // An expired mute is no row to convert.
+    pub fn old_rows(&self, now: SystemTime) -> Vec<OldRow> {
+        let now = unix(now);
+        self.rows(
+            "rows from before UUIDs",
+            "SELECT name, kind, discord, until, named FROM old_rows ORDER BY rowid",
+            [],
+            |row| {
+                let (name, kind): (String, String) = (row.get(0)?, row.get(1)?);
+                let discord = row.get::<_, Option<i64>>(2)?.and_then(discord_id);
+                let until: Option<i64> = row.get(3)?;
+                let kind = match (kind.as_str(), discord, until) {
+                    ("link", Some(member), _) => OldKind::Link(member),
+                    ("link notice", Some(member), _) => OldKind::LinkNotice(member),
+                    ("refusal", Some(member), _) => OldKind::Refusal {
+                        member,
+                        named: row.get(4)?,
+                    },
+                    ("mute", _, Some(until)) if until > now => OldKind::Mute(Duration::from_secs(
+                        until.saturating_sub(now).unsigned_abs(),
+                    )),
+                    _ => return Ok(None),
+                };
+                Ok(Some(OldRow { name, kind }))
+            },
+        )
+    }
+
+    pub fn forget_old_rows(&self, name: &str) {
+        self.write("rows from before UUIDs", |transaction| {
+            transaction.execute(
+                "DELETE FROM old_rows WHERE name = ?1 COLLATE NOCASE",
+                [name],
+            )?;
             Ok(())
         });
     }

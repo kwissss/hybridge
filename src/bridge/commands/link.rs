@@ -68,7 +68,7 @@ fn unlink(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
     match (invocation.requester, invocation.caller) {
         (Requester::Game(chat), Caller::Game(name)) => core.unlink_in_game(&name, chat, now),
         (Requester::Slash(interaction, _), Caller::Discord(member)) => {
-            core.unlink(member, invocation.level, player, interaction)
+            core.unlink(member, invocation.level, player, interaction, now)
         }
         _ => vec![],
     }

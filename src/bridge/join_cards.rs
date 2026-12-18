@@ -36,6 +36,8 @@ enum End {
 // A card that changes once the player joins or the request expires.
 struct Posted {
     player: String,
+    // As the player directory knew it at the request.
+    uuid: Option<String>,
     // The sections after the header.
     facts: Vec<String>,
     until: Instant,
@@ -110,8 +112,10 @@ impl Core {
             })
             .into_iter()
             .collect();
+        let uuid = self.uuid_of(player).map(String::from);
         self.join_cards.posted.push(Posted {
             player: player.into(),
+            uuid,
             facts,
             until: now + REQUEST_TIME,
             message: None,
@@ -189,8 +193,8 @@ impl Core {
         }
     }
 
-    pub(super) fn join_request_joined(&mut self, player: &str) -> Vec<Action> {
-        self.end_join_requests(End::Joined, |card| card.player.eq_ignore_ascii_case(player))
+    pub(super) fn join_request_joined(&mut self, uuid: &str) -> Vec<Action> {
+        self.end_join_requests(End::Joined, |card| card.uuid.as_deref() == Some(uuid))
     }
 
     pub(super) fn expire_join_requests(&mut self, now: Instant) -> Vec<Action> {

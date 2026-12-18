@@ -1,27 +1,45 @@
-use std::time::Instant;
+use std::num::NonZeroU64;
+use std::time::{Duration, Instant};
 
-use super::directory::{UuidUse, valid_uuid};
-use super::embeds::{YELLOW, alert};
-use super::{Action, Core, Link};
+use super::directory::{Missing, UuidUse};
+use super::embeds::{RED, YELLOW, alert};
+use super::{Action, Core, Link, Refusal};
 
-// Links, link notices, and mutes held the name before they held the UUID. A name without a
-// UUID keeps its rows as they are, so no link is lost, and staff hear about it.
+// A row from before it held the UUID, under the name that it held. Nothing matches it by that
+// name: it waits apart until the player directory finds the UUID.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OldRow {
+    pub name: String,
+    pub kind: OldKind,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum OldKind {
+    Link(NonZeroU64),
+    LinkNotice(NonZeroU64),
+    Refusal {
+        member: NonZeroU64,
+        named: Option<String>,
+    },
+    // With the time left at start.
+    Mute(Duration),
+}
+
+fn described(kind: &OldKind) -> String {
+    match kind {
+        OldKind::Link(member) => format!("the link of <@{member}>"),
+        OldKind::LinkNotice(member) => format!("the auto-link notice of <@{member}>"),
+        OldKind::Refusal { member, .. } => format!("the auto-link refusal of <@{member}>"),
+        OldKind::Mute(_) => "a game mute".into(),
+    }
+}
+
 impl Core {
     pub(super) fn convert_stored_names(&mut self, now: Instant) -> Vec<Action> {
         let mut names: Vec<String> = self
-            .links
-            .links
+            .old_rows
             .iter()
-            .chain(&self.auto_links.notices)
-            .filter(|link| link.uuid.is_none())
-            .map(|link| link.minecraft.to_ascii_lowercase())
-            .chain(
-                self.mutes
-                    .until
-                    .keys()
-                    .filter(|key| !valid_uuid(key))
-                    .cloned(),
-            )
+            .map(|row| row.name.to_ascii_lowercase())
             .collect();
         names.sort();
         names.dedup();
@@ -31,43 +49,103 @@ impl Core {
             .collect()
     }
 
+    // Without a player of the name, the rows go. Without an answer, they wait in the store for
+    // the next start.
     pub(super) fn stored_found(
         &mut self,
         player: &str,
-        uuid: Result<String, String>,
+        uuid: Result<String, Missing>,
         now: Instant,
     ) -> Vec<Action> {
-        let uuid = match uuid {
-            Ok(uuid) => uuid,
-            Err(text) => {
-                let text = format!(
-                    "The links and mutes of {player} stay under the name, because the player directory found no UUID. {text}"
-                );
-                return vec![Action::alert(alert(text, YELLOW))];
-            }
+        let rows: Vec<OldRow> = self
+            .old_rows
+            .extract_if(.., |row| row.name.eq_ignore_ascii_case(player))
+            .collect();
+        let missing = match uuid {
+            Ok(uuid) => return self.convert(rows, &uuid, player, now),
+            Err(missing) => missing,
         };
+        if !missing.no_player {
+            let text = format!(
+                "Hybridge could not find the UUID of {player}, so the links and mutes that it kept under that name do nothing until the next start tries again. {}",
+                missing.text
+            );
+            return vec![Action::alert(alert(text, YELLOW))];
+        }
+        let mut dropped: Vec<String> = rows.iter().map(|row| described(&row.kind)).collect();
+        let last = dropped.pop().unwrap_or_default();
+        let list = match dropped.is_empty() {
+            true => last,
+            false => format!("{} and {last}", dropped.join(", ")),
+        };
+        let text = format!(
+            "Hybridge dropped {list}, which it kept under the name {player}, because Mojang knows no player of that name."
+        );
+        vec![
+            Action::alert(alert(text, RED)),
+            Action::ForgetOldRows(player.into()),
+        ]
+    }
+
+    // A link or notice that the member or the player got since then wins.
+    fn convert(
+        &mut self,
+        rows: Vec<OldRow>,
+        uuid: &str,
+        player: &str,
+        now: Instant,
+    ) -> Vec<Action> {
         let mut actions = Vec::new();
-        if give_uuid(&mut self.links.links, player, &uuid) {
+        let (mut links, mut notices, mut mutes) = (false, false, false);
+        for row in rows {
+            let link = |discord| Link {
+                discord,
+                uuid: uuid.into(),
+                minecraft: row.name.clone(),
+            };
+            match row.kind {
+                OldKind::Link(member)
+                    if self.links.of_discord(member).is_none()
+                        && self.link_of_uuid(uuid).is_none() =>
+                {
+                    let link = link(member);
+                    self.links.links.push(link.clone());
+                    actions.extend(self.sync_link(&link));
+                    links = true;
+                }
+                OldKind::LinkNotice(member)
+                    if !self.auto_links.notices.iter().any(|n| n.discord == member) =>
+                {
+                    self.auto_links.notices.push(link(member));
+                    notices = true;
+                }
+                OldKind::Refusal { member, named } if self.auto_links.refusal(uuid).is_none() => {
+                    actions.push(self.auto_links.add_refusal(Refusal {
+                        uuid: uuid.into(),
+                        member,
+                        named,
+                    }));
+                }
+                OldKind::Mute(left) => {
+                    let until = self.started.unwrap_or(now) + left;
+                    if now < until {
+                        self.mutes.until.insert(uuid.into(), until);
+                        mutes = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if links {
             actions.push(self.save_links());
         }
-        if give_uuid(&mut self.auto_links.notices, player, &uuid) {
+        if notices {
             actions.push(Action::SaveLinkNotices(self.auto_links.notices.clone()));
         }
-        if let Some(until) = self.mutes.until.remove(&player.to_ascii_lowercase()) {
-            self.mutes.until.insert(uuid, until);
+        if mutes {
             actions.push(self.save_mutes(now));
         }
+        actions.push(Action::ForgetOldRows(player.into()));
         actions
     }
-}
-
-fn give_uuid(links: &mut [Link], player: &str, uuid: &str) -> bool {
-    let mut given = false;
-    for link in links {
-        if link.uuid.is_none() && link.minecraft.eq_ignore_ascii_case(player) {
-            link.uuid = Some(uuid.to_string());
-            given = true;
-        }
-    }
-    given
 }

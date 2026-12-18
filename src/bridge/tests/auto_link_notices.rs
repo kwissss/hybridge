@@ -1,6 +1,4 @@
-use super::auto_links::{
-    HYPIXEL_PLAYER, MOJANG_STEVE, STEVE, core_with_auto_link, found, link, press,
-};
+use super::auto_links::{HYPIXEL_PLAYER, STEVE, core_with_auto_link, found, link, press};
 use super::*;
 
 const NOTICE: &str = "### Link\nYou were linked to **PolarBlunk** automatically, because that player's Hypixel profile names your Discord account. If that is not you, press Unlink.";
@@ -82,7 +80,6 @@ fn a_second_auto_link_replaces_the_unheard_notice() {
     let (mut core, now) = core_with_auto_link();
     core.handle(slash("unlink", 9, "t1"), now);
     // Steve's profile names kwis. too, so the next check links the member to Steve.
-    core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
     core.handle(fetched(Fetch::Player(STEVE.into()), HYPIXEL_PLAYER), now);
     let linked = core.handle(found("kwis.", Some(9)), now);
     assert!(
@@ -128,7 +125,6 @@ fn a_refused_notice_about_a_replaced_link_is_not_kept() {
     core.handle(discord("Alice", "hi"), now);
     // An admin linked the member to Steve while Discord refused the notice.
     core.handle(forcelink_steve(), now);
-    core.handle(super::auto_links::mojang("Steve"), now);
     assert_eq!(
         core.handle(Event::DirectMessageFailed(link(9, "PolarBlunk")), now),
         []

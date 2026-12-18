@@ -48,14 +48,28 @@ pub(super) fn mojang(player: &str) -> Event {
 pub(super) fn link(discord: u64, minecraft: &str) -> Link {
     Link {
         discord: id(discord),
-        uuid: Some(uuid_for(minecraft)),
+        uuid: uuid_for(minecraft),
         minecraft: minecraft.into(),
     }
 }
 
+// The player directory's answers for linked players, so that it knows their UUIDs at start.
+pub(super) fn directory_knows(players: &[&str]) -> Vec<PlayerName> {
+    players
+        .iter()
+        .map(|player| PlayerName {
+            uuid: uuid_for(player),
+            name: player.to_string(),
+            at: wall(0),
+        })
+        .collect()
+}
+
+// The directory knows Steve, so only PolarBlunk's check asks Mojang.
 pub(super) fn auto_settings() -> Settings {
     Settings {
         auto_link: true,
+        player_names: directory_knows(&["Steve"]),
         roles: RoleSync {
             verified: Some(id(VERIFIED)),
             ..RoleSync::default()
@@ -164,14 +178,14 @@ fn a_profile_that_names_a_member_links_them() {
                 ),
             },
             Action::SaveLinkNotices(vec![link(9, "PolarBlunk")]),
-            Action::Fetch(Fetch::Uuid("steve".into())),
+            Action::Fetch(Fetch::Player(STEVE.into())),
         ]
     );
 }
 
 #[test]
 fn no_match_or_an_existing_link_moves_on_to_the_next_player() {
-    let next = [Action::Fetch(Fetch::Uuid("steve".into()))];
+    let next = [Action::Fetch(Fetch::Player(STEVE.into()))];
     // Each case: the Discord name on the profile, and the member that the search finds.
     let cases = [
         ("no Discord name", None, None),
@@ -217,7 +231,6 @@ fn a_checked_player_waits_a_day_for_the_next_check() {
         now,
     );
     core.handle(fetched(Fetch::Player(POLARBLUNK.into()), &named(None)), now);
-    core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
     assert_eq!(
         core.handle(fetched(Fetch::Player(STEVE.into()), &named(None)), now),
         []
@@ -264,7 +277,7 @@ fn a_new_guild_member_gets_checked() {
     let (mut core, now) = connected_core_with(auto_settings());
     let actions = core.handle(line("[VIP] Steve joined the guild!"), now);
     assert!(
-        actions.contains(&Action::Fetch(Fetch::Uuid("steve".into()))),
+        actions.contains(&Action::Fetch(Fetch::Player(STEVE.into()))),
         "{actions:?}"
     );
 }
@@ -293,11 +306,12 @@ fn auto_link_needs_its_setting_and_the_api_key() {
     for (name, settings, checks) in cases {
         let (mut core, now) = connected_core_with(settings);
         core.handle(Event::Tick, now);
-        let fetches: Vec<Action> = members(&mut core, now)
-            .into_iter()
-            .filter(|action| matches!(action, Action::Fetch(_)))
-            .collect();
-        assert_eq!(!fetches.is_empty(), checks, "{name}: {fetches:?}");
+        let mut actions = members(&mut core, now);
+        // The member list asks Mojang for each member's UUID either way.
+        let mojang = fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK);
+        actions.extend(core.handle(mojang, now));
+        let checked = actions.contains(&Action::Fetch(Fetch::Player(POLARBLUNK.into())));
+        assert_eq!(checked, checks, "{name}: {actions:?}");
     }
 }
 
@@ -372,7 +386,7 @@ fn an_unlinked_auto_link_comes_back_only_after_the_profile_changes() {
     assert!(!saves_links(&actions), "{actions:?}");
     assert!(
         actions.contains(&Action::SaveRefusals(vec![Refusal {
-            player: "PolarBlunk".into(),
+            uuid: POLARBLUNK.into(),
             member: id(9),
             named: Some("kwis.".into()),
         }])),
@@ -478,7 +492,7 @@ fn the_bridge_account_is_never_auto_linked() {
     core.handle(Event::Tick, now);
     assert_eq!(
         members(&mut core, now),
-        [Action::Fetch(Fetch::Uuid("steve".into()))]
+        [Action::Fetch(Fetch::Player(STEVE.into()))]
     );
 }
 

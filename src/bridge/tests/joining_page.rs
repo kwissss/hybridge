@@ -33,6 +33,7 @@ pub(super) fn audit_texts(actions: &[Action]) -> Vec<&str> {
 fn an_admin_turns_auto_accept_on_from_the_joining_page() {
     let (mut core, now) = connected_core_with(Settings {
         links: vec![link(8, "Steve")],
+        player_names: super::auto_links::directory_knows(&["Steve"]),
         ..settings()
     });
     let opened = core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);

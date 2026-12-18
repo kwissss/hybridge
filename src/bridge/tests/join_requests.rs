@@ -1,4 +1,4 @@
-use super::auto_links::{MOJANG_POLARBLUNK, POLARBLUNK, link};
+use super::auto_links::{MOJANG_POLARBLUNK, POLARBLUNK, STEVE, directory_knows, link};
 use super::moderation::{audit, officer_slash, press, result, slash_interaction};
 use super::waitlist::{open_waitlist, state};
 use super::*;
@@ -57,19 +57,24 @@ pub(super) fn request_post(player: &str, facts: &[&str], note: &str, accept: boo
     }
 }
 
+// The player directory knows Steve, so his request needs no Mojang.
 fn without_key() -> Settings {
     Settings {
         lookups: false,
+        player_names: directory_knows(&["Steve"]),
         ..settings()
     }
 }
 
 #[test]
 fn a_join_request_goes_to_the_officers_with_an_accept_button() {
-    let post = |channel| Action::PostJoinRequest {
-        channel,
-        player: "Steve".into(),
-        card: request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true),
+    let post = |channel| {
+        let post = Action::PostJoinRequest {
+            channel,
+            player: "Steve".into(),
+            card: request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true),
+        };
+        known(post, STEVE)
     };
     let cases = [
         (
@@ -122,15 +127,18 @@ fn without_a_key_the_card_has_no_skyblock_level() {
     actions.retain(|action| *action != Action::SendInGame("g info".into()));
     assert_eq!(
         actions,
-        [request_post(
-            "Steve",
-            &[
-                "🔗 Linked to <@8>.",
-                NOT_BANNED,
-                "⏳ Number 2 on the waitlist."
-            ],
-            "",
-            true
+        [known(
+            request_post(
+                "Steve",
+                &[
+                    "🔗 Linked to <@8>.",
+                    NOT_BANNED,
+                    "⏳ Number 2 on the waitlist."
+                ],
+                "",
+                true
+            ),
+            STEVE
         )]
     );
 }
@@ -211,6 +219,7 @@ fn ended(header: &str, color: u32) -> Action {
         message: CARD,
         card: Card {
             color,
+            head_uuid: Some(STEVE.into()),
             sections: vec![header.into(), format!("{NOT_LINKED}\n{NOT_BANNED}")],
             buttons: vec![],
             ..request_card("Steve", &[], "", false)

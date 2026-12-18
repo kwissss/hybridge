@@ -5,6 +5,7 @@ use super::*;
 fn linked_settings() -> Settings {
     Settings {
         links: vec![link(9, "Steve")],
+        player_names: super::auto_links::directory_knows(&["Steve"]),
         ..settings()
     }
 }
@@ -73,6 +74,7 @@ fn only_a_linked_player_mute_blocks() {
             "guild chat mute",
             Settings {
                 links: vec![link(9, "Boss")],
+                player_names: super::auto_links::directory_knows(&["Boss"]),
                 ..settings()
             },
             "[MVP++] Boss has muted the guild chat for 1h",
@@ -100,7 +102,7 @@ fn only_a_linked_player_mute_blocks() {
 #[test]
 fn mutes_from_the_store_hold_after_a_restart() {
     let (mut core, now) = connected_core_with(Settings {
-        mutes: vec![("Steve".into(), Duration::from_secs(600))],
+        mutes: vec![(STEVE.into(), Duration::from_secs(600))],
         ..linked_settings()
     });
     assert!(blocked(&core.handle(discord("Alice", "hi"), now)));
@@ -125,5 +127,28 @@ fn a_mute_is_stored_by_uuid() {
     let actions = core.handle(line("[MVP++] Boss has muted [VIP] Steve for 1h"), now);
     let saved = Action::SaveMutes(vec![(STEVE.into(), Duration::from_secs(3600))]);
     assert_eq!(actions[0], saved, "{actions:?}");
+    assert!(blocked(&core.handle(discord("Alice", "hi"), now)));
+}
+
+// A mute goes by UUID, so a player whom the directory does not know waits for Mojang.
+#[test]
+fn a_mute_of_a_player_whom_the_directory_does_not_know_waits_for_it() {
+    let (mut core, now) = connected_core_with(Settings {
+        links: vec![link(9, "Steve")],
+        ..settings()
+    });
+    let actions = core.handle(line("[MVP++] Boss has muted [VIP] Steve for 1h"), now);
+    assert!(
+        actions.contains(&Action::Fetch(Fetch::Uuid("steve".into()))),
+        "{actions:?}"
+    );
+    let actions = core.handle(super::auto_links::mojang("Steve"), now);
+    assert!(
+        actions.contains(&Action::SaveMutes(vec![(
+            STEVE.into(),
+            Duration::from_secs(3600)
+        )])),
+        "{actions:?}"
+    );
     assert!(blocked(&core.handle(discord("Alice", "hi"), now)));
 }

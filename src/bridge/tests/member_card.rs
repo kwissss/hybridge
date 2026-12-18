@@ -13,6 +13,18 @@ fn page_open_with(inactivity_notices: Vec<InactivityNotice>) -> (Core, Instant) 
     let (mut core, now) = ready_core_with(Settings {
         inactivity_notices,
         links: vec![super::auto_links::link(7, "Steve")],
+        player_names: vec![
+            PlayerName {
+                uuid: super::auto_links::STEVE.into(),
+                name: "Steve".into(),
+                at: wall(0),
+            },
+            PlayerName {
+                uuid: "fedcba9876543210fedcba9876543210".into(),
+                name: "Bob".into(),
+                at: wall(0),
+            },
+        ],
         last_seen: vec![Seen {
             uuid: "0123456789abcdef0123456789abcdef".into(),
             name: "Alex".into(),
@@ -143,7 +155,7 @@ fn picking_a_member_opens_a_private_card() {
         [private_card(Card {
             color: 0x5865F2,
             head: Some("Steve".into()),
-            head_uuid: None,
+            head_uuid: Some(super::auto_links::STEVE.into()),
             sections: vec![
                 "## Steve\nRank **Officer**\n🟢 Online now\nLinked to <@7>".into(),
                 "Not banned".into(),
@@ -198,13 +210,33 @@ fn the_card_of_a_banned_member_shows_the_ban() {
         [private_card(Card {
             color: RED,
             head: Some("Bob".into()),
-            head_uuid: None,
+            head_uuid: Some("fedcba9876543210fedcba9876543210".into()),
             sections: vec![
                 "## Bob\nRank **Member**\n⚫ Not seen yet\nNo linked Discord user".into(),
                 "🚫 **Banned**, ends <t:1800000000:R>\n-# griefing · by <@8>".into(),
             ],
             buttons: card_buttons("Bob"),
         })]
+    );
+}
+
+// A ban follows the UUID, so a name alone cannot show whether the player is banned.
+#[test]
+fn the_card_of_a_member_whom_the_directory_does_not_know_says_so() {
+    let (mut core, later) = page_open();
+    let actions = picks(&mut core, "KRISTIAAAAAAAAAN", later);
+    let [
+        Action::Respond {
+            response: Response::PrivateCard(card),
+            ..
+        },
+    ] = actions.as_slice()
+    else {
+        panic!("{actions:?}");
+    };
+    assert_eq!(
+        card.sections[1],
+        "Hybridge cannot check the bans yet, because the player directory does not know this player's UUID."
     );
 }
 

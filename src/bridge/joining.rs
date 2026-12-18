@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
 use super::awaiting::{NO_ANSWER, Waiter};
@@ -42,14 +43,14 @@ pub(super) fn welcome_template(text: &str, filtered_words: &[String]) -> Result<
 enum Step {
     // A join request, with why the bridge accepts it, for the audit entry.
     Accept { player: String, reason: String },
-    // The invite of a waitlist offer.
-    Invite { player: String },
+    // The invite of the waitlist offer of a member.
+    Invite { player: String, member: NonZeroU64 },
 }
 
 impl Step {
     fn player(&self) -> &str {
         match self {
-            Step::Accept { player, .. } | Step::Invite { player } => player,
+            Step::Accept { player, .. } | Step::Invite { player, .. } => player,
         }
     }
 
@@ -78,14 +79,8 @@ fn accept_audit(player: String, reason: String, reply: &str, color: u32) -> Acti
 }
 
 impl Core {
-    // Without bans, offers, and departures, the check needs no UUID.
+    // Bans, offers, links, and departures go by UUID.
     pub(super) fn join_requested(&mut self, player: &str, now: Instant) -> Vec<Action> {
-        if self.bans.all().is_empty()
-            && self.waitlist.offers.is_empty()
-            && self.departures.is_empty()
-        {
-            return self.join_unbanned(player, None, now);
-        }
         self.find_uuid(player, UuidUse::JoinRequest, now)
     }
 
@@ -100,13 +95,23 @@ impl Core {
             return vec![];
         }
         let at = self.wall_time(now);
-        let mut actions = self.join_request_joined(player);
         if self.bans.all().is_empty() && self.waitlist.offers.is_empty() {
             self.welcome(player);
-            actions.extend(self.find_uuid(player, UuidUse::JoinDate(at), now));
-            return actions;
+            return self.find_uuid(player, UuidUse::JoinDate(at), now);
         }
-        actions.extend(self.find_uuid(player, UuidUse::Joined(at), now));
+        self.find_uuid(player, UuidUse::Joined(at), now)
+    }
+
+    // The join ends the player's offer and join request, and gives the join date.
+    pub(super) fn joined_by_uuid(
+        &mut self,
+        uuid: &str,
+        joined: SystemTime,
+        now: Instant,
+    ) -> Vec<Action> {
+        let mut actions = self.offer_joined(uuid, now);
+        actions.extend(self.join_request_joined(uuid));
+        actions.extend(self.joined_on(uuid, joined));
         actions
     }
 
@@ -124,16 +129,20 @@ impl Core {
         uuid: Result<String, String>,
         now: Instant,
     ) -> Vec<Action> {
+        // Without the UUID, the ban, link, offer, and level cannot be checked.
         let uuid = match uuid {
             Ok(uuid) => uuid,
-            // The history can wait, and the offer holder is found by name.
-            Err(_) if self.bans.all().is_empty() => return self.join_unbanned(player, None, now),
             Err(text) => {
+                let ban = match self.bans.all().is_empty() {
+                    true => Ok(None),
+                    false => Err(text.clone()),
+                };
                 let check = JoinCheck {
-                    ban: Err(text),
+                    ban,
                     note: String::new(),
                 };
-                return self.join_request(player, check, None, now);
+                let level = self.settings.lookups.then_some(Err(text));
+                return self.join_request(player, check, level, now);
             }
         };
         if let Some(ban) = self.bans.of(&uuid) {
@@ -143,7 +152,7 @@ impl Core {
             };
             return self.join_request(player, check, None, now);
         }
-        self.join_unbanned(player, Some(&uuid), now)
+        self.join_unbanned(player, &uuid, now)
     }
 
     pub(super) fn join_checked(
@@ -153,9 +162,9 @@ impl Core {
         joined: SystemTime,
         now: Instant,
     ) -> Vec<Action> {
-        let mut actions = self.offer_joined(player, uuid.as_deref().ok(), now);
+        let mut actions = Vec::new();
         if let Ok(uuid) = &uuid {
-            actions.extend(self.joined_on(uuid, joined));
+            actions.extend(self.joined_by_uuid(uuid, joined, now));
         }
         let ban = match uuid {
             Ok(uuid) => self.bans.of(&uuid).cloned(),
@@ -182,14 +191,9 @@ impl Core {
     }
 
     // The ban check came first, so the player is not banned.
-    pub(super) fn join_unbanned(
-        &mut self,
-        player: &str,
-        uuid: Option<&str>,
-        now: Instant,
-    ) -> Vec<Action> {
+    fn join_unbanned(&mut self, player: &str, uuid: &str, now: Instant) -> Vec<Action> {
         // The waitlist already let the offer holder in, so auto-accept need not be on.
-        if self.offer_of(player, uuid).is_some() {
+        if self.offer_of(uuid).is_some() {
             self.run_step(Step::Accept {
                 player: player.into(),
                 reason: "Holds an offer from the waitlist.".into(),
@@ -203,7 +207,7 @@ impl Core {
         if (self.waitlist_open() && (queue > 0 || offers)) || !self.settings.auto_accept {
             return self.join_request(player, JoinCheck::unbanned(""), None, now);
         }
-        if self.settings.min_level == 0 || self.link_of_player(player).is_none() {
+        if self.settings.min_level == 0 || self.link_of_uuid(uuid).is_none() {
             return self.auto_accept(player, None, now);
         }
         if !self.settings.lookups {
@@ -256,9 +260,10 @@ impl Core {
         vec![]
     }
 
-    pub(super) fn invite_on_own(&mut self, player: &str) {
+    pub(super) fn invite_on_own(&mut self, player: &str, member: NonZeroU64) {
         self.run_step(Step::Invite {
             player: player.into(),
+            member,
         });
     }
 
@@ -298,8 +303,8 @@ impl Core {
                 vec![accept_audit(player, reason, &reply, color)]
             }
             Step::Invite { .. } if success => vec![],
-            Step::Invite { player } => {
-                self.invite_failed(&player, &format!("Hypixel said: {reply}"), RED)
+            Step::Invite { player, member } => {
+                self.invite_failed(member, &player, &format!("Hypixel said: {reply}"), RED)
             }
         })
     }
@@ -309,7 +314,9 @@ impl Core {
             Some(Step::Accept { player, reason }) => {
                 vec![accept_audit(player, reason, NO_ANSWER, YELLOW)]
             }
-            Some(Step::Invite { player }) => self.invite_failed(&player, NO_ANSWER, YELLOW),
+            Some(Step::Invite { player, member }) => {
+                self.invite_failed(member, &player, NO_ANSWER, YELLOW)
+            }
             None => vec![],
         }
     }
