@@ -314,3 +314,34 @@ fn slash_skills_in_the_guild_channel_shows_both_arguments_in_the_game() {
         [gc("Alice: /skills PolarBlunk mining")]
     );
 }
+
+#[test]
+fn short_names_run_their_lookups_in_the_game() {
+    let cases = [
+        ("!lvl PolarBlunk", "SkyBlock level for PolarBlunk (Apple)"),
+        (
+            "!skill PolarBlunk",
+            "Skill average for PolarBlunk (Apple) is 55.7",
+        ),
+        (
+            "!SA PolarBlunk",
+            "Skill average for PolarBlunk (Apple) is 55.7",
+        ),
+        (
+            "!cata PolarBlunk",
+            "Catacombs level for PolarBlunk (Apple) is 40",
+        ),
+        (
+            "!dungeons PolarBlunk",
+            "Catacombs level for PolarBlunk (Apple) is 40",
+        ),
+        (
+            "!slayers PolarBlunk",
+            "Slayer levels for PolarBlunk (Apple) are",
+        ),
+    ];
+    for (command, start) in cases {
+        let answer = game_answer(command, HYPIXEL_MEMBER_PROFILES);
+        assert!(answer.starts_with(start), "{command}: {answer}");
+    }
+}

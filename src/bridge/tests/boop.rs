@@ -117,3 +117,13 @@ fn a_boop_that_cannot_go_out_answers_at_once() {
         [refused("The bridge is not connected to Hypixel.")]
     );
 }
+
+#[test]
+fn bp_boops_as_boop_does() {
+    let (mut core, now) = ready_core();
+    let actions = core.handle(line("Guild > [VIP] Steve [Member]: !bp alex"), now);
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [Action::SendInGame("boop alex".into())]
+    );
+}

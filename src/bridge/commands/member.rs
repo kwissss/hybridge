@@ -7,6 +7,7 @@ use crate::bridge::{Action, Card, Core, Requester, Response};
 
 pub const STATUS: Definition = Definition {
     name: "status",
+    aliases: &[],
     title: "Status",
     description: "Show whether the bridge is connected to Hypixel and Discord",
     level: Level::Everyone,
@@ -17,6 +18,7 @@ pub const STATUS: Definition = Definition {
 
 pub const HELP: Definition = Definition {
     name: "help",
+    aliases: &[],
     title: "Help",
     description: "List the commands",
     level: Level::Everyone,
@@ -27,6 +29,7 @@ pub const HELP: Definition = Definition {
 
 pub const RECONNECT: Definition = Definition {
     name: "reconnect",
+    aliases: &[],
     title: "Reconnect",
     description: "Start a new Minecraft session",
     level: Level::Admin,
@@ -91,7 +94,12 @@ fn reconnect(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action>
 fn help_line(prefix: &str) -> String {
     let names: Vec<String> = all()
         .filter(|definition| works_in_game(definition))
-        .map(|definition| format!("{prefix}{}", definition.name))
+        .map(
+            |definition| match aliases(definition, |alias| format!("{prefix}{alias}")) {
+                Some(aliases) => format!("{prefix}{} ({aliases})", definition.name),
+                None => format!("{prefix}{}", definition.name),
+            },
+        )
         .collect();
     let (last, others) = names.split_last().expect("some commands work in the game");
     format!("The commands are {} and {last}.", others.join(", "))
@@ -113,14 +121,26 @@ fn help_card(prefix: &str) -> Card {
                             format!("{usage} [{}]", argument.name)
                         }
                     });
-            let written = match officer_prefix(definition) {
+            let mut written = match officer_prefix(definition) {
                 true => format!("`/{usage}` or `{prefix}{usage}`"),
                 false => format!("`/{usage}`"),
             };
+            if let Some(aliases) = aliases(definition, |alias| format!("`{prefix}{alias}`")) {
+                written.push_str(&format!(" ({aliases})"));
+            }
             text.push_str(&format!("{written} · {}\n", definition.description));
         }
     }
     Card::titled(HELP.title, text.trim_end(), GREEN)
+}
+
+fn aliases(definition: &Definition, written: impl Fn(&str) -> String) -> Option<String> {
+    let aliases: Vec<String> = definition
+        .aliases
+        .iter()
+        .map(|alias| written(alias))
+        .collect();
+    (!aliases.is_empty()).then(|| aliases.join(", "))
 }
 
 fn state(up: bool) -> &'static str {

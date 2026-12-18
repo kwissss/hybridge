@@ -96,6 +96,7 @@ const fn officer(
 ) -> Definition {
     Definition {
         name,
+        aliases: &[],
         title,
         description,
         level: Level::Officer,

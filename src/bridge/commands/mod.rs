@@ -104,6 +104,8 @@ impl Level {
 
 pub struct Definition {
     pub name: &'static str,
+    // Short names for the prefix only, because Discord lists each slash command by one name.
+    pub aliases: &'static [&'static str],
     pub title: &'static str,
     pub description: &'static str,
     pub level: Level,
@@ -189,7 +191,11 @@ pub fn written(definition: &Definition, arguments: &[String]) -> String {
 }
 
 pub fn find(name: &str) -> Option<&'static Definition> {
-    all().find(|definition| definition.name.eq_ignore_ascii_case(name))
+    all().find(|definition| {
+        std::iter::once(&definition.name)
+            .chain(definition.aliases)
+            .any(|known| known.eq_ignore_ascii_case(name))
+    })
 }
 
 // The core answers these itself, so they also work with the prefix in the game.

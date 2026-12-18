@@ -18,6 +18,7 @@ mod durations;
 mod expected_cards;
 mod guild_notifications;
 mod guild_settings;
+mod help;
 mod hypixel_filters;
 mod inactivity;
 mod invite_ranks;

@@ -8,6 +8,7 @@ use crate::bridge::{Action, Card, Core, Requester, Response};
 
 pub const LIST: Definition = Definition {
     name: "list",
+    aliases: &[],
     title: "Guild Members",
     description: "List every guild member by rank",
     level: Level::Everyone,

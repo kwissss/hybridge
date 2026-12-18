@@ -8,6 +8,7 @@ use crate::bridge::{Action, Caller, Core, Requester, Response};
 
 pub const BAN: Definition = Definition {
     name: "ban",
+    aliases: &[],
     title: "Ban",
     description: "Ban a player from the guild",
     level: Level::Officer,
@@ -34,6 +35,7 @@ pub const BAN: Definition = Definition {
 
 pub const UNBAN: Definition = Definition {
     name: "unban",
+    aliases: &[],
     title: "Unban",
     description: "Lift a player's ban",
     level: Level::Officer,

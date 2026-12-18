@@ -7,6 +7,7 @@ use crate::bridge::{Action, Caller, Card, Core, Link, Requester, Response, durat
 
 pub const INACTIVITY: Definition = Definition {
     name: "inactivity",
+    aliases: &[],
     title: "Inactivity notice",
     description: "Tell the officers that you are away, for how long, and why",
     level: Level::Everyone,
@@ -32,6 +33,7 @@ pub const INACTIVITY: Definition = Definition {
 
 pub const BACK: Definition = Definition {
     name: "back",
+    aliases: &[],
     title: "Back",
     description: "End your inactivity notice, or as an officer a player's notice",
     level: Level::Everyone,
