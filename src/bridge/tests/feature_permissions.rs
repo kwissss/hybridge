@@ -118,7 +118,7 @@ fn a_log_channel_without_access_gets_nothing_and_gets_the_status_card_once_the_b
     assert!(
         granted.iter().any(|action| matches!(
             action,
-            Action::Alert { channel: Some(LOG_CHANNEL), card } if card.sections[0] == "**Bridge status**"
+            Action::Alert { channel: Some(LOG_CHANNEL), card } if card.sections[0].starts_with("**Bridge status**\n")
         )),
         "{granted:?}"
     );

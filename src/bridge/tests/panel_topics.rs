@@ -239,3 +239,21 @@ fn an_en_space_parts_each_topic_emoji_from_its_name() {
         assert!(text.starts_with(title), "{text}");
     }
 }
+
+#[test]
+fn the_bridge_section_shows_the_api_key_and_the_log_channel() {
+    let (mut core, now) = ranked_core_with(settings());
+    let overview = open(&mut core, now);
+    let bridge: Vec<&str> = overview
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Section { text, .. } if text.starts_with("### 🌉") => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        bridge,
+        ["### 🌉\u{2002}Bridge\nAPI key set, checking it with Hypixel · Log <#45>"]
+    );
+}

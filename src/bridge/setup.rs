@@ -55,40 +55,15 @@ impl Core {
 
     // The card in a new log channel, so admins see the bridge's state without the container log.
     pub(super) fn status_card(&self) -> Card {
-        let connected = |up: bool| if up { "connected" } else { "not connected" };
-        let account = self
-            .bridge_account
-            .name()
-            .map_or("not logged in".into(), escaped);
-        let guild = match self.bridge_account.current_guild() {
-            Some(guild) => format!("{}{}", escaped(guild), self.rank_note()),
-            None => "none".into(),
-        };
-        let mut facts = vec![
-            (
-                "Hypixel".into(),
-                connected(self.connections.minecraft()).into(),
-            ),
-            (
-                "Discord".into(),
-                connected(self.connections.discord()).into(),
-            ),
-            ("Bridge account".into(), account),
-            ("Guild".into(), guild),
-        ];
-        let problems: Vec<String> = self
-            .not_relaying()
-            .map(String::from)
-            .into_iter()
-            .chain(self.problems())
-            .collect();
-        let color = if problems.is_empty() {
+        let problems = self.needs_attention();
+        let color = if self.not_relaying().is_none() && problems.is_none() {
             GREEN
         } else {
-            facts.push(("Problems".into(), problems.join("\n")));
             YELLOW
         };
-        Card::titled("Bridge status", "", color).with_facts(facts)
+        let mut card = Card::titled("Bridge status", &self.status_lines(), color);
+        card.sections.extend(problems);
+        card
     }
 
     // The bridge account's rank after its guild, once the member list names it.

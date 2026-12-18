@@ -3,11 +3,19 @@ use super::*;
 
 const LINK: &str = "https://www.microsoft.com/link?otc=ABCD1234";
 
-fn header(panel: &Panel) -> &str {
-    match panel.blocks.first() {
-        Some(Block::Header { text, .. }) => text,
-        other => panic!("no header: {other:?}"),
-    }
+// The blocks above the first topic section, a small divider as `---`.
+fn top(panel: &Panel) -> String {
+    let lines: Vec<&str> = panel
+        .blocks
+        .iter()
+        .take_while(|block| !matches!(block, Block::Section { .. }))
+        .map(|block| match block {
+            Block::Header { text, .. } | Block::Text(text) => text.as_str(),
+            Block::Divider { big: false } => "---",
+            other => panic!("not in the top: {other:?}"),
+        })
+        .collect();
+    lines.join("\n")
 }
 
 fn officer_opens(core: &mut Core, now: Instant) -> Panel {
@@ -41,14 +49,14 @@ fn an_admin_sees_the_login_link_and_code_and_an_officer_does_not() {
     let mut core = core_from(settings());
     let now = Instant::now();
     core.handle(Event::LoginPrompt(LINK.into()), now);
-    let shown = header(&open(&mut core, now)).to_string();
+    let shown = top(&open(&mut core, now));
     assert!(
         shown.contains(&format!(
             "❌ Log in the bridge account\nOpen {LINK} and log in with the bridge account.\nCode: **ABCD1234**"
         )),
         "{shown}"
     );
-    let by_officer = header(&officer_opens(&mut core, now)).to_string();
+    let by_officer = top(&officer_opens(&mut core, now));
     assert!(
         by_officer.contains("❌ Log in the bridge account\n"),
         "{by_officer}"
@@ -69,17 +77,17 @@ fn an_open_panel_redraws_on_a_new_link_and_on_the_login() {
         panic!("{prompted:?}");
     };
     assert_eq!(token, "t1");
-    assert!(header(panel).contains("Code: **WXYZ9876**"), "{panel:?}");
+    assert!(top(panel).contains("Code: **WXYZ9876**"), "{panel:?}");
     let logged_in = core.handle(account_login("KRISTIAAAAAAAAAN"), now);
     let [(token, panel)] = redrawn(&logged_in)[..] else {
         panic!("{logged_in:?}");
     };
     assert_eq!(token, "t1");
     assert!(
-        header(panel).contains("✅ Logged in as **KRISTIAAAAAAAAAN**\n"),
+        top(panel).contains("✅ Logged in as **KRISTIAAAAAAAAAN**\n"),
         "{panel:?}"
     );
-    assert!(!header(panel).contains("microsoft.com"), "{panel:?}");
+    assert!(!top(panel).contains("microsoft.com"), "{panel:?}");
 }
 
 #[test]
@@ -88,8 +96,9 @@ fn a_fresh_install_shows_every_step_as_not_done() {
     // A fresh install has no admin roles, so Manage Server opens the panel.
     let opened = core.handle(input("open:overview", &[], &[], true, "t1"), Instant::now());
     assert_eq!(
-        header(panel_of(&opened)),
+        top(panel_of(&opened)),
         "## Hybridge settings\n\
+        ---\n\
         **Setup**\n\
         ❌ Log in the bridge account\n\
         ❌ Invite the bridge account to your guild\n\
@@ -98,7 +107,8 @@ fn a_fresh_install_shows_every_step_as_not_done() {
         ➖ Log channel\n\
         ➖ Officer roles\n\
         ➖ Admin roles\n\
-        ➖ Hypixel API key"
+        ➖ Hypixel API key\n\
+        ---"
     );
 }
 
@@ -106,8 +116,9 @@ fn a_fresh_install_shows_every_step_as_not_done() {
 fn the_checklist_names_the_guild_and_the_rank_of_the_bridge_account() {
     let (mut core, now) = ranked_core_with((settings().with_guild_channel(None), ranked_kept()));
     assert_eq!(
-        header(&open(&mut core, now)),
+        top(&open(&mut core, now)),
         "## Hybridge settings\n\
+        ---\n\
         **Setup**\n\
         ✅ Logged in as **KRISTIAAAAAAAAAN**\n\
         ✅ In the guild **TEST Guild Pls Ignore** (Guild Master)\n\
@@ -116,16 +127,21 @@ fn the_checklist_names_the_guild_and_the_rank_of_the_bridge_account() {
         ✅ Log channel\n\
         ✅ Officer roles\n\
         ✅ Admin roles\n\
-        ✅ Hypixel API key"
+        ✅ Hypixel API key\n\
+        ---"
     );
 }
 
 #[test]
-fn once_the_required_steps_are_done_the_checklist_shrinks_to_the_status() {
+fn once_the_required_steps_are_done_the_checklist_gives_way_to_the_status() {
     let (mut core, now) = ranked_core_with((settings().with_log_channel(None), ranked_kept()));
     assert_eq!(
-        header(&open(&mut core, now)),
-        "## Hybridge settings\nRelaying guild chat"
+        top(&open(&mut core, now)),
+        "## Hybridge settings\n\
+        ---\n\
+        🟢 Connected to Hypixel as KRISTIAAAAAAAAAN\n\
+        🟢 Relaying guild chat in <#42>\n\
+        ---"
     );
 }
 
@@ -141,10 +157,39 @@ fn the_overview_turns_yellow_while_it_does_not_relay() {
     core.handle(Event::Disconnected(Side::Minecraft), now);
     let shown = open(&mut core, now);
     assert_eq!(
-        header(&shown),
-        "## Hybridge settings\nNot relaying: not connected to Hypixel"
+        top(&shown),
+        "## Hybridge settings\n\
+        ---\n\
+        🔴 Not connected to Hypixel\n\
+        🔴 Not relaying: not connected to Hypixel\n\
+        ---"
     );
     assert_eq!(shown.color, YELLOW);
+}
+
+#[test]
+fn the_overview_names_why_it_does_not_relay() {
+    let (mut core, now) = ranked_core_with((settings().with_log_channel(None), ranked_kept()));
+    core.handle(
+        Event::BotAccess(BotAccess {
+            channels: [(GUILD_CHANNEL, false), (OFFICER_CHANNEL, true)].into(),
+            manage_roles: true,
+            manage_nicknames: true,
+            ..BotAccess::default()
+        }),
+        now,
+    );
+    assert_eq!(
+        top(&open(&mut core, now)),
+        "## Hybridge settings\n\
+        ---\n\
+        🟢 Connected to Hypixel as KRISTIAAAAAAAAAN\n\
+        🔴 Not relaying: the bot can't view and post in the guild channel\n\
+        ---\n\
+        **⚠️ NEEDS ATTENTION**\n\
+        The guild channel is off until the bot can view and post in <#42>.\n\
+        ---"
+    );
 }
 
 #[test]
@@ -165,12 +210,16 @@ fn the_overview_lists_what_needs_attention_in_yellow() {
     );
     let shown = open(&mut core, now);
     assert_eq!(
-        header(&shown),
+        top(&shown),
         "## Hybridge settings\n\
-        Relaying guild chat\n\
-        **Needs attention**\n\
+        ---\n\
+        🟢 Connected to Hypixel as KRISTIAAAAAAAAAN\n\
+        🟢 Relaying guild chat in <#42>\n\
+        ---\n\
+        **⚠️ NEEDS ATTENTION**\n\
         The officer channel is off until the bot can view and post in <#43>.\n\
-        Give the bot Manage Roles to turn on role sync."
+        Give the bot Manage Roles to turn on role sync.\n\
+        ---"
     );
     assert_eq!(shown.color, YELLOW);
 }
@@ -178,7 +227,7 @@ fn the_overview_lists_what_needs_attention_in_yellow() {
 #[test]
 fn an_open_overview_shows_the_guild_once_the_member_list_names_it() {
     let (mut core, now) = ready_core_with((settings(), ranked_kept()));
-    let shown = header(&open(&mut core, now)).to_string();
+    let shown = top(&open(&mut core, now));
     assert!(
         shown.contains("❌ Invite **KRISTIAAAAAAAAAN** to your guild\n"),
         "{shown}"
@@ -192,7 +241,10 @@ fn an_open_overview_shows_the_guild_once_the_member_list_names_it() {
     let [(_, panel)] = redrawn(&listed)[..] else {
         panic!("{listed:?}");
     };
-    assert_eq!(header(panel), "## Hybridge settings\nRelaying guild chat");
+    assert!(
+        top(panel).contains("\n🟢 Relaying guild chat in <#42>\n"),
+        "{panel:?}"
+    );
 }
 
 #[test]
@@ -204,17 +256,17 @@ fn setting_the_log_channel_posts_one_status_card_there() {
         alerts(&actions),
         [&Action::Alert {
             channel: NonZeroU64::new(555),
-            card: titled(
-                "Bridge status",
-                "",
-                GREEN,
-                &[
-                    ("Hypixel", "connected"),
-                    ("Discord", "connected"),
-                    ("Bridge account", "KRISTIAAAAAAAAAN"),
-                    ("Guild", "TEST Guild Pls Ignore (Guild Master)"),
-                ]
-            ),
+            card: Card {
+                color: GREEN,
+                head: None,
+                sections: vec![
+                    "**Bridge status**\n\
+                    🟢 Connected to Hypixel as KRISTIAAAAAAAAAN\n\
+                    🟢 Relaying guild chat in <#42>"
+                        .into()
+                ],
+                buttons: Vec::new(),
+            },
         }]
     );
     let cleared = core.handle(click("set:discord.log_channel", &[], "b2"), now);
@@ -238,22 +290,20 @@ fn the_status_card_names_the_current_problems() {
         alerts(&actions),
         [&Action::Alert {
             channel: NonZeroU64::new(555),
-            card: titled(
-                "Bridge status",
-                "",
-                YELLOW,
-                &[
-                    ("Hypixel", "not connected"),
-                    ("Discord", "not connected"),
-                    ("Bridge account", "not logged in"),
-                    ("Guild", "none"),
-                    (
-                        "Problems",
-                        "Not relaying: not connected to Hypixel\n\
-                        The officer channel is off until the bot can view and post in <#43>."
-                    ),
-                ]
-            ),
+            card: Card {
+                color: YELLOW,
+                head: None,
+                sections: vec![
+                    "**Bridge status**\n\
+                    🔴 Not connected to Hypixel\n\
+                    🔴 Not relaying: not connected to Hypixel"
+                        .into(),
+                    "**⚠️ NEEDS ATTENTION**\n\
+                    The officer channel is off until the bot can view and post in <#43>."
+                        .into(),
+                ],
+                buttons: Vec::new(),
+            },
         }]
     );
 }
