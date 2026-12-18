@@ -124,6 +124,10 @@ _Avoid_: Name cache, UUID cache, resolver
 The experience that a guild member earns for the guild by playing on Hypixel. The Hypixel API keeps each member's guild experience for the last 7 days, and officers see it on the Members page.
 _Avoid_: GEXP, GXP
 
+**Guild data**:
+The guild's data from the Hypixel API: its members by UUID, with each member's join date and guild experience. The bridge reads it, with a fresh member list, only when the Members, Purge, or Automatic ranks page opens, or for the daily run of automatic ranks, never on a timer, because Hypixel's API policy allows guild activity tracking only at a slow rate. The guild data keeps the time of its read, and it stays until the next read, except that a leave or kick removes the member. Without a Hypixel API key, the bridge has no guild data.
+_Avoid_: Guild API data, guild info
+
 **Member card**:
 The private card that an officer opens for one guild member from the Members page. It shows the member's rank, last seen, link, inactivity notice, and ban, and its buttons run the commands for that member, such as /promote, /mute, /kick, and /ban, with the same checks.
 _Avoid_: Member panel, profile (a profile is a SkyBlock save)
@@ -133,7 +137,7 @@ A linked member's note to the officers that they are away from the game until an
 _Avoid_: Absence, leave, away status
 
 **Anniversary**:
-The day, in UTC, each full year after a guild member joined the guild. The bridge posts a card in the guild channel and a line in guild chat, such as "Steve joined the guild 1 year ago today." It keeps each member's join date by UUID, from the join line and from the guild data that the Members page reads. A member who left or was kicked gets no anniversary, also when the guild data was read before the leave. A member who joined on 29 February has the anniversary on 28 February in other years.
+The day, in UTC, each full year after a guild member joined the guild. The bridge posts a card in the guild channel and a line in guild chat, such as "Steve joined the guild 1 year ago today." It keeps each member's join date by UUID, from the join line and from the guild data. A member who left or was kicked gets no anniversary, also when the guild data was read before the leave. A member who joined on 29 February has the anniversary on 28 February in other years.
 _Avoid_: Birthday, milestone, jubilee
 
 **Departure**:

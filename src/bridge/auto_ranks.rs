@@ -11,6 +11,8 @@ use super::runner::Owner;
 use super::{Action, Core, Part, PlayerUuid};
 
 const DAY: Duration = Duration::from_secs(86_400);
+// As long as the lookups keep the guild data, so a fresh read would ask Hypixel nothing new.
+const GUILD_FRESH: Duration = Duration::from_secs(3600);
 
 const NO_KEY: &str = "Guild experience and SkyBlock levels need a Hypixel API key.";
 const READING_LIST: &str = "The member list is not read yet.";
@@ -137,7 +139,7 @@ impl Core {
             judgement.waiting = Some(READING_LIST);
             return judgement;
         }
-        let guild = match self.api_guild() {
+        let guild = match self.guild_data.guild() {
             Some(Ok(guild)) => Some(guild),
             _ if !experience_rule => None,
             Some(Err(_)) => {
@@ -241,11 +243,14 @@ impl Core {
             self.auto_ranks.last_run = Some(wall);
             self.auto_ranks.tried.clear();
             actions.push(Action::Save(Part::LastRankRun(Some(wall))));
-            if !self.guild_fresh(now) {
-                actions.extend(self.read_guild(now));
+            let fresh = self.guild_data.last().is_some_and(|read| {
+                read.guild.is_ok() && now.duration_since(read.at) < GUILD_FRESH
+            });
+            if !fresh {
+                actions.extend(self.read_guild_data(now));
             }
         }
-        if self.guild_reading() {
+        if self.guild_data.reading() {
             return actions;
         }
         actions.extend(self.fetch_levels(&rules, now));

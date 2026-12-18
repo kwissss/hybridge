@@ -15,7 +15,7 @@ use super::setting::{Key, SettingValue};
 
 // Admins reach the page from the Members page.
 pub(super) static PAGE: Page = Page {
-    opened: |core, panel, now| core.members_opened(panel, now),
+    opened: |core, _, now| core.read_guild_data(now),
     control: |core, click| core.purge_control(click.panel, click.action, click.input, click.now),
     closed: |core, panel| core.purge_closed(panel),
     ..Page::new(
