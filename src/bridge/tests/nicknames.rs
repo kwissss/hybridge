@@ -172,3 +172,46 @@ fn exempt_roles_set_in_the_panel_apply_at_once() {
     assert!(actions.contains(&read_roles(STEVE_MEMBER)), "{actions:?}");
     assert_eq!(core.handle(has_roles(STEVE_MEMBER, &[EXEMPT]), now), []);
 }
+
+fn manage_nicknames(granted: bool) -> Event {
+    Event::BotAccess(BotAccess {
+        manage_roles: true,
+        manage_nicknames: granted,
+        ..BotAccess::default()
+    })
+}
+
+#[test]
+fn without_manage_nicknames_nobody_is_renamed_until_the_bot_gets_it() {
+    let (mut core, now) = connected_core_with(nickname_settings(&[]));
+    read_members(&mut core, now);
+    core.handle(Event::NicknameRefused(id(STEVE_MEMBER)), now);
+    // Discord refuses every rename without the permission, so the refusal says nothing.
+    core.handle(Event::NicknameRefused(id(ALEX_MEMBER)), now);
+    assert_eq!(core.handle(manage_nicknames(false), now), []);
+    let later = now + Duration::from_secs(6 * 3600);
+    assert_eq!(
+        read_members(&mut core, later),
+        [nickname(STEVE_MEMBER, None), nickname(ALEX_MEMBER, None)]
+    );
+    let page = super::panel::text(super::panel::panel_of(&core.handle(
+        super::panel::input("open:nicknames", &[], &[ADMIN_ROLE], false, "t1"),
+        later,
+    )));
+    assert!(
+        page.contains("⏸️ **Nickname sync** · Disabled until the bot has **Manage Nicknames**"),
+        "{page}"
+    );
+    let granted: Vec<Action> = core
+        .handle(manage_nicknames(true), later)
+        .into_iter()
+        .filter(|action| matches!(action, Action::SyncRoles { .. }))
+        .collect();
+    assert_eq!(
+        granted,
+        [
+            nickname(STEVE_MEMBER, Some("Steve")),
+            nickname(ALEX_MEMBER, Some("Alex")),
+        ]
+    );
+}

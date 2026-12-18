@@ -141,6 +141,8 @@ pub(super) enum Control {
     Set(Key),
     Toggle(Key),
     Rank(String),
+    // Features of the page that Hypixel refused for a permission try again.
+    CheckAgain(Area),
     // A control of a guild page, which the page reads, such as cfg:{panel}:motd:edit.
     Page(Area, String),
 }
@@ -157,6 +159,7 @@ impl Control {
             Control::Set(key) => ("set", key.name()),
             Control::Toggle(key) => ("toggle", key.name()),
             Control::Rank(rank) => ("rank", rank.as_str()),
+            Control::CheckAgain(area) => ("check_again", area.page().name),
             Control::Page(area, argument) => (area.page().name, argument.as_str()),
         };
         format!("cfg:{panel}:{verb}:{argument}")
@@ -176,6 +179,7 @@ impl Control {
             "set" => Control::Set(key()?),
             "toggle" => Control::Toggle(key()?),
             "rank" => Control::Rank(argument.into()),
+            "check_again" => Control::CheckAgain(Area::find(argument)?),
             page => Control::Page(Area::find(page)?, argument.into()),
         };
         Some((panel.parse().ok()?, control))
@@ -184,7 +188,9 @@ impl Control {
     // A page's own controls need the page's level, and a setting needs an admin.
     pub(super) fn level(&self) -> Level {
         match self {
-            Control::Area(area) | Control::Page(area, _) => area.page().level,
+            Control::Area(area) | Control::Page(area, _) | Control::CheckAgain(area) => {
+                area.page().level
+            }
             _ => Level::Admin,
         }
     }

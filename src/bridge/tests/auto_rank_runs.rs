@@ -230,3 +230,40 @@ fn the_run_uses_guild_data_from_the_last_hour_without_a_new_read() {
         [Action::SendInGame("g setrank Alex Elite".into())]
     );
 }
+
+#[test]
+fn a_run_refused_for_change_ranks_stops_until_checked_again() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", Some(50_000), Some(200), None),
+    ];
+    let (mut core, now, started) = logged_in(on(rules));
+    let (later, listed) = read(&mut core, started, now);
+    sends_over_time(&mut core, listed, later);
+    // From Hypixel's rejections of a guild command, not captured for /g setrank.
+    let refusal = "Your guild rank does not have permission to use this!";
+    core.handle(line(refusal), later + Duration::from_secs(6));
+    let day = now + DAY;
+    let ran = |actions: &[Action]| {
+        actions
+            .iter()
+            .any(|action| matches!(action, Action::Save(Part::LastRankRun(_))))
+    };
+    assert!(!ran(&core.handle(Event::Tick, day)));
+    let opened = core.handle(
+        input("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
+        day,
+    );
+    let page = super::panel::text(super::panel::panel_of(&opened));
+    assert!(
+        page.contains(
+            "⏸️ **Automatic ranks** · Disabled until the bridge account has **Change ranks** in `/g permissions`"
+        ),
+        "{page}"
+    );
+    let checked = core.handle(
+        super::panel::click("check_again:auto_ranks", &[], "b1"),
+        day,
+    );
+    assert!(ran(&checked), "{checked:?}");
+}

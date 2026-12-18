@@ -20,9 +20,12 @@ mod connection;
 mod departures;
 mod directory;
 mod directory_answers;
+mod disabled;
+mod discord_access;
 mod durations;
 mod events;
 mod fetch_queue;
+mod game_permissions;
 mod guild_api;
 mod guild_data;
 mod guild_notifications;
@@ -115,6 +118,7 @@ use connection::Connections;
 pub use departures::{Departure, Kick};
 pub use directory::PlayerName;
 use directory::{Directory, Player, Waiting};
+pub use discord_access::BotAccess;
 pub use events::{
     AccountState, Action, Attachment, Autocomplete, BridgePost, Button, ButtonPress, ChatText,
     DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberRoles,
@@ -123,6 +127,7 @@ pub use events::{
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
+use game_permissions::GameRefusals;
 use guild_data::GuildData;
 use guild_notifications::GuildNotifications;
 pub use head_emojis::HeadEmoji;
@@ -148,7 +153,7 @@ pub use motd_schedule::MotdSchedule;
 use mute_sync::Mutes;
 pub use offers::Offer;
 use panel::Panels;
-pub use panel::{BotAccess, Change, PanelInput};
+pub use panel::{Change, PanelInput};
 use panel_pages::Area;
 pub use panel_view::{Block, Panel, PanelButton, Select, Style};
 use permissions::Permissions;
@@ -285,6 +290,7 @@ pub struct Core {
     head_emojis: HeadEmojis,
     // The last write to the database failed.
     writes_failing: bool,
+    game_refusals: GameRefusals,
 }
 
 impl Core {
@@ -363,6 +369,7 @@ impl Core {
             news: HypixelNews::new(skyblock_version),
             head_emojis: HeadEmojis::default(),
             writes_failing: false,
+            game_refusals: GameRefusals::default(),
         }
     }
 
@@ -380,6 +387,8 @@ impl Core {
             self.forget_unused_names();
         }
         let mut actions = self.fetch_tick(now);
+        // A refusal from a day ago goes before the event, such as a panel, can show it.
+        actions.extend(self.game_refusals_tick(now));
         actions.extend(self.apply(event, now));
         if first {
             actions.extend(self.start_waitlist(now));
@@ -419,7 +428,7 @@ impl Core {
         for action in actions {
             match action {
                 Action::Alert { channel, .. } | Action::Audit { channel, .. } => {
-                    *channel = self.settings.log_channel();
+                    *channel = self.usable(self.settings.log_channel());
                 }
                 Action::SyncRoles { channel, .. }
                 | Action::ReadMemberRoles { channel, .. }
@@ -454,7 +463,7 @@ impl Core {
             Event::ButtonPress(press) => self.button_pressed(press, now),
             Event::ModalSubmit(submit) => self.modal_submitted(submit, now),
             Event::PanelInput(input) => self.panel_input(input, now),
-            Event::BotAccess(access) => self.bot_access(access),
+            Event::BotAccess(access) => self.bot_access(access, now),
             Event::Fetched(fetched) => self.fetched(fetched, now),
             Event::CheckKey if self.settings.lookups() => {
                 let outcomes = self.lookups.check_key();
@@ -515,10 +524,10 @@ impl Core {
     }
 
     fn bridge_channel(&self, chat: Chat) -> Option<NonZeroU64> {
-        match chat {
+        self.usable(match chat {
             Chat::Guild => self.settings.guild_channel(),
             Chat::Officer => self.settings.officer_channel(),
-        }
+        })
     }
 }
 

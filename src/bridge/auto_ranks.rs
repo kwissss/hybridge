@@ -5,6 +5,7 @@ use super::answer_style::thousands;
 use super::cards::{YELLOW, alert};
 use super::commands::guild::SETRANK;
 use super::directory::Player;
+use super::game_permissions::GamePermission;
 use super::lookups::{Ask, Purpose};
 use super::panel_pages::Area;
 use super::runner::Owner;
@@ -250,6 +251,7 @@ impl Core {
         if !self.auto_ranks.running {
             let wall = self.wall_time(now);
             let due = rules.len() > 1
+                && self.may_in_game(GamePermission::ChangeRanks)
                 && self.connections.ready()
                 && self.bridge_account.name().is_some()
                 && self
@@ -310,10 +312,18 @@ impl Core {
                 title: "Automatic rank",
                 player: promotion.name.clone(),
                 reason,
+                needs: GamePermission::ChangeRanks,
             };
             self.run_on_own(&SETRANK, &promotion.name, &promotion.to, owner);
         }
         actions
+    }
+
+    // After a refusal, the run comes again at once.
+    pub(super) fn run_ranks_again(&mut self) {
+        if !self.auto_ranks.running {
+            self.auto_ranks.last_run = None;
+        }
     }
 
     // The confirmed rules take effect, and while automatic ranks are on, a run starts at once.

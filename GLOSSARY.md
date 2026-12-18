@@ -100,6 +100,10 @@ _Avoid_: Tab, screen
 The steps of a first run at the top of the overview, each done or not done. Three are required: the bridge account logged in, the bridge account in a guild, with the guild's name and the account's rank from the member list, and the guild channel set. The log channel, the officer roles, the admin roles, and the Hypixel API key show as optional. While the bridge account is not logged in, admins see the Microsoft login link and its code there. Once the required steps are done, the overview shows only the bridge's status.
 _Avoid_: Wizard, onboarding, setup guide
 
+**Disabled feature**:
+A feature that the bridge does not run because it lacks a permission: on Discord, a channel that the bot cannot view and post in, or Manage Roles, Manage Nicknames, or Manage Webhooks; in the game, a guild permission of the bridge account's rank, after Hypixel refused it to a feature that runs on its own, such as auto-accept, the waitlist offers, automatic ranks, or the kick of a banned player. Admins can still set the feature up. Its page and the overview name the permission. A Discord feature starts once the bot has the permission, which the bridge learns from each change on the Discord server. A game feature tries again a day after the refusal, at once on Check again on its page, and when the bridge account's rank changes. A command that an officer runs once, such as /kick, is never disabled and answers with Hypixel's refusal.
+_Avoid_: Warning, broken feature, missing permission alert
+
 **Rank picker**:
 The guild's ranks on a page, for an admin to choose from: the protected ranks, the rank roles, a rank ceiling, or the ranks of the rank rules. It lists the guild's ranks in the member list's order, then each chosen rank that the guild does not have. It matches a rank in any case, as Hypixel does, and shows the guild's spelling. Until the bridge reads the member list, a note says that the ranks are on their way, or, while the bridge is not connected to Hypixel, that they show once it is.
 _Avoid_: Rank selector, rank menu

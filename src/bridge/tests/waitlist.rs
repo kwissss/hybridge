@@ -15,11 +15,11 @@ pub(super) fn sign_up_ref() -> MessageRef {
     }
 }
 
-const EMPTY: &str = "⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜";
+pub(super) const EMPTY: &str = "⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜";
 pub(super) const ONE: &str = "🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜";
 pub(super) const TWO: &str = "🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜";
 
-fn sign_up(bar: &str, waiting: &str) -> Card {
+pub(super) fn sign_up(bar: &str, waiting: &str) -> Card {
     Card {
         color: GREEN,
         head: None,

@@ -11,6 +11,12 @@ impl Core {
         announcement: ListAnnouncement,
         now: Instant,
     ) -> Vec<Action> {
+        let mut actions = self.rank_changed(&announcement, now);
+        actions.extend(self.announced(announcement, now));
+        actions
+    }
+
+    fn announced(&mut self, announcement: ListAnnouncement, now: Instant) -> Vec<Action> {
         match announcement {
             ListAnnouncement::Listed { online, guild } => {
                 if let Some(guild) = guild {

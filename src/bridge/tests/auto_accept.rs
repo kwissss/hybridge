@@ -293,3 +293,87 @@ fn hypixels_refusal_of_an_auto_accept_goes_into_the_audit_entry() {
         )]
     );
 }
+
+// From Hypixel's rejections of a guild command, not captured for /g accept.
+const NO_INVITES: &str = "You do not have permission to invite players!";
+const DISABLED: &str = "⏸️ **Auto-accept** · Disabled until the bridge account has **Invite members** in `/g permissions`";
+
+fn joining_page(core: &mut Core, now: Instant) -> String {
+    let opened = core.handle(
+        super::panel::input("open:joining", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    let panel = opened.iter().find_map(|action| match action {
+        Action::PanelRespond {
+            response: PanelResponse::Open(panel),
+            ..
+        } => Some(panel),
+        _ => None,
+    });
+    super::panel::text(panel.expect("the page"))
+}
+
+fn accepts(actions: &[Action]) -> bool {
+    actions.contains(&Action::SendInGame("g accept Steve".into()))
+}
+
+#[test]
+fn auto_accept_refused_for_a_permission_stops_until_checked_again() {
+    let (settings, kept) = auto_accept(0);
+    let (mut core, now) = connected_core_with((settings.with_lookups(false), kept));
+    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    assert!(accepts(&steve_requests(&mut core, now)));
+    assert_eq!(
+        core.handle(line(NO_INVITES), now),
+        [accept_audit(
+            "Steve",
+            "Linked to <@8>, and not banned.",
+            NO_INVITES,
+            RED
+        )]
+    );
+    let later = now + Duration::from_secs(60);
+    let request = untagged(core.handle(line(REQUEST), later));
+    assert_eq!(
+        request,
+        [known(
+            request_post("Steve", &["🔗 Linked to <@8>.", NOT_BANNED], "", true),
+            STEVE
+        )]
+    );
+    assert!(joining_page(&mut core, later).contains(DISABLED));
+    let checked = core.handle(super::panel::click("check_again:joining", &[], "b1"), later);
+    assert!(
+        !super::panel::text(super::panel::panel_of(&checked)).contains("Disabled"),
+        "{checked:?}"
+    );
+    assert!(accepts(&core.handle(line(REQUEST), later)));
+}
+
+#[test]
+fn the_overview_names_a_feature_that_hypixel_refused() {
+    let (mut core, now) = connected_core_with(auto_accept(0));
+    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    steve_requests(&mut core, now);
+    core.handle(line(NO_INVITES), now);
+    let overview = super::panel::text(&super::panel::open(&mut core, now));
+    assert!(overview.contains(DISABLED), "{overview}");
+}
+
+#[test]
+fn auto_accept_tries_again_a_day_after_the_refusal_and_after_a_rank_change() {
+    let (mut core, now) = connected_core_with(auto_accept(0));
+    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    steve_requests(&mut core, now);
+    core.handle(line(NO_INVITES), now);
+    let almost = now + Duration::from_secs(86_399);
+    assert!(joining_page(&mut core, almost).contains(DISABLED));
+    let day = now + Duration::from_secs(86_400);
+    assert!(!joining_page(&mut core, day).contains(DISABLED));
+    assert!(accepts(&core.handle(line(REQUEST), day)));
+    core.handle(line(NO_INVITES), day);
+    assert!(joining_page(&mut core, day).contains(DISABLED));
+    let promoted = "[VIP+] KRISTIAAAAAAAAAN was promoted from Officer to Admin";
+    core.handle(line(promoted), day);
+    assert!(!joining_page(&mut core, day).contains(DISABLED));
+}

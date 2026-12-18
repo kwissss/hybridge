@@ -568,3 +568,20 @@ fn an_open_offer_keeps_its_slot_from_a_player_outside_the_waitlist() {
         )]
     );
 }
+
+#[test]
+fn an_invite_refused_for_its_permission_stops_the_offers_until_a_day_later() {
+    let (mut core, now) = core_with_offer();
+    // From Hypixel's rejections of a guild command, not captured.
+    core.handle(
+        line("You do not have permission to invite players!"),
+        now + Duration::from_secs(2),
+    );
+    let reads =
+        |actions: Vec<Action>| sends(actions).contains(&Action::SendInGame("g info".into()));
+    let left = line("[VIP] Alex left the guild!");
+    assert!(!reads(core.handle(left, now + Duration::from_secs(3))));
+    assert!(reads(
+        core.handle(Event::Tick, now + DAY + Duration::from_secs(2))
+    ));
+}

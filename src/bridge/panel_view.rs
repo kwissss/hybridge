@@ -1,6 +1,5 @@
 use std::num::NonZeroU64;
 
-use super::Core;
 use super::answer_style::plural;
 use super::cards::unix;
 use super::commands::Level;
@@ -9,6 +8,7 @@ use super::member_list::ListWanted;
 use super::panel::Change;
 use super::panel_pages::{Area, Blocks, Control, Page};
 use super::setting::{Key, SettingValue, describe};
+use super::{Chat, Core};
 
 pub(super) const BLURPLE: u32 = 0x5865F2;
 const GREY: u32 = 0x4F545C;
@@ -155,6 +155,7 @@ impl Core {
         };
         // The overview is the panel's home, with no way back.
         if area != Area::Overview {
+            blocks.extend(self.disabled_blocks(panel, area));
             blocks.push(Block::Divider { big: true });
             blocks.extend(self.bottom_row(panel, area));
         }
@@ -229,35 +230,24 @@ impl Core {
             Some(_) if !self.connections.minecraft() => {
                 Some("⏸️ Not relaying: not connected to Hypixel")
             }
+            Some(_) if self.bridge_channel(Chat::Guild).is_none() => {
+                Some("⏸️ Not relaying: the bot can't view and post in the guild chat channel")
+            }
             Some(_) => None,
         }
     }
 
-    // What the bot lacks on Discord for the settings.
+    // The disabled features, and the roles above the bot's.
     pub(super) fn warnings(&self) -> Vec<String> {
-        let mut lines = Vec::new();
+        let mut lines = self.disabled_lines();
         let Some(access) = &self.panels.access else {
             return lines;
         };
-        let channels = [
-            self.settings.guild_channel(),
-            self.settings.officer_channel(),
-            self.settings.log_channel(),
-            self.settings.notification_channel(),
-        ];
-        for channel in channels.into_iter().flatten() {
-            if access.channels.get(&channel) == Some(&false) {
-                lines.push(format!("⚠️ The bot cannot view or post in <#{channel}>"));
-            }
-        }
         let synced: Vec<NonZeroU64> = self
             .settings
             .managed_roles()
             .chain(self.settings.join_roles().iter().copied())
             .collect();
-        if !synced.is_empty() && !access.manage_roles {
-            lines.push("⚠️ Role sync needs the **Manage Roles** permission".into());
-        }
         for role in synced {
             if access
                 .role_positions
@@ -266,9 +256,6 @@ impl Core {
             {
                 lines.push(format!("⚠️ Move the bot's role above <@&{role}>"));
             }
-        }
-        if self.settings.sync_nicknames() && !access.manage_nicknames {
-            lines.push("⚠️ Nickname sync needs the **Manage Nicknames** permission".into());
         }
         lines
     }

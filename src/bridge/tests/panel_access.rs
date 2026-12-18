@@ -14,6 +14,7 @@ fn a_manager_of_another_server_cannot_open_the_panel() {
             channels: [(here, true)].into(),
             avatar: None,
             elsewhere: elsewhere.iter().copied().collect(),
+            webhooks: HashMap::new(),
         })
     };
     core.handle(access(OTHER_CHANNEL, &[GUILD_CHANNEL]), now);

@@ -35,7 +35,7 @@ pub enum Event {
     ButtonPress(ButtonPress),
     ModalSubmit(ModalSubmit),
     PanelInput(PanelInput),
-    // What the bot may do on the Discord server, sent before each panel input.
+    // What the bot may do on the Discord server, sent after each change there that can change\n    // it, and before each panel input.
     BotAccess(BotAccess),
     Fetched(Fetched),
     // Sent once at start, so the config panel knows whether Hypixel accepts the API key.

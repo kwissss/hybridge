@@ -207,7 +207,7 @@ fn the_status_card_names_the_current_problems() {
                     (
                         "Problems",
                         "⏸️ Not relaying: not connected to Hypixel\n\
-                        ⚠️ The bot cannot view or post in <#43>"
+                        ⏸️ **Officer chat** · Disabled until the bot can view and post in <#43>"
                     ),
                 ]
             ),

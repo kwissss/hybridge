@@ -431,3 +431,38 @@ fn a_timed_ban_ends_with_one_audit_entry() {
     });
     assert_eq!(core.handle(Event::Tick, Instant::now()), ended);
 }
+
+#[test]
+fn after_a_kick_refused_for_its_permission_a_banned_player_who_joins_only_alerts() {
+    let (mut core, now) = core_with_ban(ban("griefing", None));
+    core.handle(line(JOINED), now);
+    core.handle(steve(), now);
+    // From Hypixel's rejections of a guild command, not captured.
+    let refusal = "You do not have permission to kick people from the guild!";
+    assert_eq!(
+        core.handle(line(refusal), now),
+        [banned_kick_audit(refusal, RED)]
+    );
+    let later = now + Duration::from_secs(60);
+    assert_eq!(
+        without_saves(core.handle(line(JOINED), later)),
+        [
+            alert(
+                "Steve joined the guild but is banned. Hybridge can't kick them until the bridge account has Kick Members in /g permissions.",
+                RED
+            ),
+            steve_joined(),
+        ]
+    );
+    let opened = core.handle(
+        super::panel::input("open:bans", &[], &[ADMIN_ROLE], false, "t1"),
+        later,
+    );
+    let page = super::panel::text(super::panel::panel_of(&opened));
+    assert!(
+        page.contains(
+            "⏸️ **Kicking banned players** · Disabled until the bridge account has **Kick Members** in `/g permissions`"
+        ),
+        "{page}"
+    );
+}

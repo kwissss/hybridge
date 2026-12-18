@@ -110,7 +110,8 @@ impl Core {
         let Some(channel) = self
             .settings
             .officer_channel()
-            .or(self.settings.log_channel())
+            .filter(|&channel| self.usable(Some(channel)).is_some())
+            .or(self.usable(self.settings.log_channel()))
         else {
             let text = "Another officer must approve this, but there is no officer channel. Ask an admin to set one.";
             return vec![answer(failure_card(title, text)), request.audit(text, RED)];

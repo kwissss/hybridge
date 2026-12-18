@@ -5,6 +5,7 @@ use super::cards::{RED, YELLOW, alert};
 use super::commands::guild::{ACCEPT, INVITE, KICK};
 use super::commands::level::skyblock_level;
 use super::directory::{Player, Unknown, Waiting};
+use super::game_permissions::GamePermission;
 use super::join_cards::JoinCheck;
 use super::lookups::{MemberProfile, Purpose};
 use super::runner::{Outcome, Owner};
@@ -175,10 +176,18 @@ impl Core {
             self.welcome(player);
             return actions;
         };
+        if !self.may_in_game(GamePermission::Kick) {
+            let text = format!(
+                "{player} joined the guild but is banned. Hybridge can't kick them until the bridge account has Kick Members in /g permissions."
+            );
+            actions.push(Action::alert(alert(text, RED)));
+            return actions;
+        }
         let owner = Owner::Audit {
             title: KICK.title,
             player: player.into(),
             reason: format!("Banned: {}", ban.reason),
+            needs: GamePermission::Kick,
         };
         self.run_on_own(&KICK, player, &ban.reason, owner);
         let text = format!(
@@ -200,7 +209,10 @@ impl Core {
         // Each open offer holds a slot, also when nobody else waits.
         let offers = !self.waitlist.offers.is_empty();
         // Nobody skips the line by accident, so the officers see where the player stands.
-        if (self.waitlist_open() && (queue > 0 || offers)) || !self.settings.auto_accept() {
+        if (self.waitlist_open() && (queue > 0 || offers))
+            || !self.settings.auto_accept()
+            || !self.may_in_game(GamePermission::Invite)
+        {
             return self.join_request(player, JoinCheck::unbanned(uuid, ""), None, now);
         }
         if self.settings.min_level() == 0 || self.link_of_uuid(uuid).is_none() {
@@ -274,6 +286,7 @@ impl Core {
             title: "Auto-accept",
             player: player.into(),
             reason,
+            needs: GamePermission::Invite,
         };
         self.run_on_own(&ACCEPT, player, "", owner);
     }

@@ -22,7 +22,7 @@ use twilight_model::http::interaction::{
     InteractionResponse, InteractionResponseData, InteractionResponseType,
 };
 use twilight_model::id::Id;
-use twilight_model::id::marker::{ApplicationMarker, UserMarker};
+use twilight_model::id::marker::{ApplicationMarker, GuildMarker, UserMarker};
 
 use super::http::send;
 use crate::bridge::{
@@ -30,7 +30,7 @@ use crate::bridge::{
     Select, Style,
 };
 
-// The panel's warnings need the bot's own member and roles, and its avatar.
+// The bot's access needs its own member and roles, and the panel needs its avatar.
 pub const CACHED: ResourceType = ResourceType::CHANNEL
     .union(ResourceType::ROLE)
     .union(ResourceType::MEMBER)
@@ -120,14 +120,40 @@ fn bot_access(
     own_id: Option<Id<UserMarker>>,
 ) -> BotAccess {
     let permissions = interaction.app_permissions.unwrap_or(Permissions::empty());
-    let admin = permissions.contains(Permissions::ADMINISTRATOR);
+    match (interaction.guild_id, own_id) {
+        (Some(guild), Some(bot)) => access(guild, permissions, cache, bot),
+        _ => BotAccess {
+            manage_roles: granted(permissions, Permissions::MANAGE_ROLES),
+            manage_nicknames: granted(permissions, Permissions::MANAGE_NICKNAMES),
+            ..BotAccess::default()
+        },
+    }
+}
+
+// The bot's access after a change on the server, or None while the cache cannot tell it.
+pub fn server_access(
+    guild: Id<GuildMarker>,
+    cache: &DefaultInMemoryCache,
+    bot: Id<UserMarker>,
+) -> Option<BotAccess> {
+    let permissions = cache.permissions().root(bot, guild).ok()?;
+    Some(access(guild, permissions, cache, bot))
+}
+
+fn granted(permissions: Permissions, wanted: Permissions) -> bool {
+    permissions.intersects(Permissions::ADMINISTRATOR | wanted)
+}
+
+fn access(
+    guild: Id<GuildMarker>,
+    permissions: Permissions,
+    cache: &DefaultInMemoryCache,
+    bot: Id<UserMarker>,
+) -> BotAccess {
     let mut access = BotAccess {
-        manage_roles: admin || permissions.contains(Permissions::MANAGE_ROLES),
-        manage_nicknames: admin || permissions.contains(Permissions::MANAGE_NICKNAMES),
+        manage_roles: granted(permissions, Permissions::MANAGE_ROLES),
+        manage_nicknames: granted(permissions, Permissions::MANAGE_NICKNAMES),
         ..BotAccess::default()
-    };
-    let (Some(guild), Some(bot)) = (interaction.guild_id, own_id) else {
-        return access;
     };
     if let Some(user) = cache.current_user().filter(|user| user.id == bot)
         && let Some(hash) = user.avatar
@@ -163,6 +189,8 @@ fn bot_access(
         if let Ok(permissions) = cache.permissions().in_channel(bot, channel) {
             let can = permissions.contains(Permissions::VIEW_CHANNEL | Permissions::SEND_MESSAGES);
             access.channels.insert(channel.into_nonzero(), can);
+            let webhooks = permissions.contains(Permissions::MANAGE_WEBHOOKS);
+            access.webhooks.insert(channel.into_nonzero(), webhooks);
         }
     }
     access.elsewhere = cache
