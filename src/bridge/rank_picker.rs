@@ -51,7 +51,7 @@ impl Core {
     // Guild Master while its rank is not known.
     pub(super) fn rank_picker<'a>(&self, chosen: impl IntoIterator<Item = &'a str>) -> RankPicker {
         let ranks = self.guild_ranks().names();
-        let below = self.account_place().map_or(1, |own| own + 1);
+        let below = self.below_account();
         self.picker(&ranks[below.min(ranks.len())..], chosen)
     }
 
