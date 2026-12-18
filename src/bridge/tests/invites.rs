@@ -1,5 +1,6 @@
 use super::auto_links::STEVE;
 use super::bans::{ban, steve};
+use super::join_requests::JOINED;
 use super::members_page::BRIDGE_ACCOUNT;
 use super::moderation::{audit, deferred_privately, officer_slash, result};
 use super::*;
@@ -26,6 +27,13 @@ fn named() -> Kept {
 
 fn invite(core: &mut Core, player: &str, now: Instant) -> Vec<Action> {
     core.handle(officer_slash("invite", &[player], "t1"), now)
+}
+
+fn the_join_card(actions: Vec<Action>) -> Vec<Action> {
+    actions
+        .into_iter()
+        .filter(|action| matches!(action, Action::PostCard { .. }))
+        .collect()
 }
 
 #[test]
@@ -195,4 +203,70 @@ fn an_invite_waits_for_the_uuid_and_an_unknown_name_sends_nothing() {
             audit("Invite", "/invite NoSuchPlayer123", reply, RED),
         ]
     );
+}
+
+#[test]
+fn a_join_after_an_invite_from_the_bridge_names_the_officer() {
+    let credited = known(
+        Action::PostCard {
+            channel: GUILD_CHANNEL,
+            card: Card {
+                color: GREEN,
+                head: Some("Steve".into()),
+                head_uuid: None,
+                sections: vec![
+                    "### 👋 [VIP] Steve joined the guild!".into(),
+                    "Invited by Alice (Discord)".into(),
+                ],
+                buttons: Vec::new(),
+            },
+        },
+        STEVE,
+    );
+    let plain = known(steve_joined(), STEVE);
+    let minute = Duration::from_secs(60);
+    let cases = [
+        ("online invite", Some(INVITED), 4 * minute, &credited),
+        ("expired online invite", Some(INVITED), 5 * minute, &plain),
+        (
+            "offline invite",
+            Some(INVITED_OFFLINE),
+            60 * minute,
+            &credited,
+        ),
+        (
+            "refused invite",
+            Some("Your guild is full!"),
+            minute,
+            &plain,
+        ),
+        ("invite sent in the game by hand", None, minute, &plain),
+    ];
+    for (label, answer, after, card) in cases {
+        let (mut core, now) = ready_core_with(named());
+        if let Some(answer) = answer {
+            invite(&mut core, "Steve", now);
+            core.handle(line(answer), now);
+        }
+        let joined = now + after;
+        let mut actions = core.handle(line(JOINED), joined);
+        actions.extend(core.handle(Event::Tick, joined + Duration::from_secs(1)));
+        assert_eq!(
+            the_join_card(actions),
+            std::slice::from_ref(card),
+            "{label}"
+        );
+    }
+}
+
+#[test]
+fn the_officer_is_named_once() {
+    let (mut core, now) = ready_core_with(named());
+    invite(&mut core, "Steve", now);
+    core.handle(line(INVITED), now);
+    core.handle(line(JOINED), now);
+    core.handle(line("[VIP] Steve left the guild!"), now);
+    let mut actions = core.handle(line(JOINED), now);
+    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+    assert_eq!(the_join_card(actions), [known(steve_joined(), STEVE)]);
 }

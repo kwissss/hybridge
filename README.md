@@ -44,6 +44,8 @@ Each join request comes to the officers as one card with the player's details an
 
 A ban keeps a player out of the guild, and Hybridge kicks a banned player who joins anyway.
 
+`/invite` sends no invite to a guild member or a banned player, and says why. When the invited player joins, the join notice names the officer who invited them.
+
 Daily limits protect the guild from a rogue or stolen officer account: each officer can kick, mute, and ban only a set number of times in 24 hours. An admin changes or turns off each limit on the Access page of `/config`.
 
 Approval requests make an officer's kick, ban, or demotion wait until another officer or an admin approves it in the officer channel. An admin turns them on for each action on the Access page.
