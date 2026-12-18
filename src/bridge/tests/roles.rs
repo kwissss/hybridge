@@ -502,3 +502,36 @@ fn join_roles_set_in_the_panel_go_to_linked_members_in_the_guild() {
     );
     assert!(actions.contains(&given(&[JOIN])), "{actions:?}");
 }
+
+fn manage_roles(granted: bool) -> Event {
+    Event::BotAccess(BotAccess {
+        manage_roles: granted,
+        manage_nicknames: true,
+        ..BotAccess::default()
+    })
+}
+
+#[test]
+fn without_manage_roles_no_role_changes_until_the_bot_gets_it() {
+    let (mut core, now) = connected_core_with(synced_settings());
+    core.handle(manage_roles(false), now);
+    let actions: Vec<Action> = MEMBERS
+        .iter()
+        .flat_map(|text| core.handle(line(text), now))
+        .collect();
+    assert_eq!(actions, [account_lookup(), sync(&[], &[])]);
+    let page = super::panel::text(super::panel::panel_of(&core.handle(
+        super::panel::input("open:roles", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    )));
+    assert!(
+        page.contains("⏸️ **Role sync** · Disabled until the bot has **Manage Roles**"),
+        "{page}"
+    );
+    let granted: Vec<Action> = core
+        .handle(manage_roles(true), now)
+        .into_iter()
+        .filter(|action| matches!(action, Action::SyncRoles { .. }))
+        .collect();
+    assert_eq!(granted, [sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN])]);
+}

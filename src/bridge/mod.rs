@@ -20,6 +20,8 @@ mod connection;
 mod departures;
 mod directory;
 mod directory_answers;
+mod disabled;
+mod discord_access;
 mod durations;
 mod events;
 mod fetch_queue;
@@ -115,6 +117,7 @@ use connection::Connections;
 pub use departures::{Departure, Kick};
 pub use directory::PlayerName;
 use directory::{Directory, Player, Waiting};
+pub use discord_access::BotAccess;
 pub use events::{
     AccountState, Action, Attachment, Autocomplete, BridgePost, Button, ButtonPress, ChatText,
     DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberRoles,
@@ -148,7 +151,7 @@ pub use motd_schedule::MotdSchedule;
 use mute_sync::Mutes;
 pub use offers::Offer;
 use panel::Panels;
-pub use panel::{BotAccess, Change, PanelInput};
+pub use panel::{Change, PanelInput};
 use panel_pages::Area;
 pub use panel_view::{Block, Panel, PanelButton, Select, Style};
 use permissions::Permissions;
@@ -419,7 +422,7 @@ impl Core {
         for action in actions {
             match action {
                 Action::Alert { channel, .. } | Action::Audit { channel, .. } => {
-                    *channel = self.settings.log_channel();
+                    *channel = self.usable(self.settings.log_channel());
                 }
                 Action::SyncRoles { channel, .. }
                 | Action::ReadMemberRoles { channel, .. }
@@ -454,7 +457,7 @@ impl Core {
             Event::ButtonPress(press) => self.button_pressed(press, now),
             Event::ModalSubmit(submit) => self.modal_submitted(submit, now),
             Event::PanelInput(input) => self.panel_input(input, now),
-            Event::BotAccess(access) => self.bot_access(access),
+            Event::BotAccess(access) => self.bot_access(access, now),
             Event::Fetched(fetched) => self.fetched(fetched, now),
             Event::CheckKey if self.settings.lookups() => {
                 let outcomes = self.lookups.check_key();
@@ -515,10 +518,10 @@ impl Core {
     }
 
     fn bridge_channel(&self, chat: Chat) -> Option<NonZeroU64> {
-        match chat {
+        self.usable(match chat {
             Chat::Guild => self.settings.guild_channel(),
             Chat::Officer => self.settings.officer_channel(),
-        }
+        })
     }
 }
 

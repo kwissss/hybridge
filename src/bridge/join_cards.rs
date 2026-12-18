@@ -98,7 +98,8 @@ impl Core {
         let channel = self
             .settings
             .officer_channel()
-            .or(self.settings.log_channel());
+            .filter(|&channel| self.usable(Some(channel)).is_some())
+            .or(self.usable(self.settings.log_channel()));
         let Some(channel) = channel.filter(|_| commands::valid_player_name(player)) else {
             return vec![];
         };

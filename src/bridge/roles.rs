@@ -69,6 +69,8 @@ impl Core {
     // The roles that a linked member should have, against the roles that the bridge manages.
     // A join role goes to a member in the guild only once, and leaves with them.
     fn link_sync(&mut self, link: &Link, dropped: &[NonZeroU64]) -> Vec<Action> {
+        let roles = self.may(|access| access.manage_roles);
+        let dropped = if roles { dropped } else { &[] };
         if !self.settings.role_sync_on() {
             return (!dropped.is_empty())
                 .then(|| Action::SyncRoles {
@@ -86,7 +88,9 @@ impl Core {
         let sync = &self.settings;
         let mut add: Vec<NonZeroU64> = sync.verified_role().into_iter().collect();
         let mut remove = Vec::new();
-        if self.member_list_known() {
+        if !roles {
+            add.clear();
+        } else if self.member_list_known() {
             if listed {
                 add.extend(sync.guild_member_roles());
             }
@@ -105,8 +109,9 @@ impl Core {
             }
         }
         remove.extend(dropped.iter().filter(|role| !add.contains(role)));
-        let renamed =
-            self.settings.sync_nicknames() && !self.role_sync.refused.contains(&link.discord);
+        let renamed = self.settings.sync_nicknames()
+            && self.may(|access| access.manage_nicknames)
+            && !self.role_sync.refused.contains(&link.discord);
         // An exempt role can come with this sync, so the roles are read after it.
         let read_roles = renamed && !self.settings.nickname_exempt_roles().is_empty();
         let nickname = (renamed && !read_roles).then(|| self.link_name(link).to_string());
@@ -133,6 +138,7 @@ impl Core {
         };
         let exempt = self.settings.nickname_exempt_roles();
         if !self.settings.sync_nicknames()
+            || !self.may(|access| access.manage_nicknames)
             || self.role_sync.refused.contains(&member)
             || roles.iter().any(|role| exempt.contains(role))
         {
@@ -154,6 +160,10 @@ impl Core {
         if !self.role_sync.refused.contains(&member) {
             self.role_sync.refused.push(member);
         }
+    }
+
+    pub(super) fn forget_nickname_refusals(&mut self) {
+        self.role_sync.refused.clear();
     }
 
     fn give_join_roles(&mut self, uuid: PlayerUuid) -> Vec<NonZeroU64> {
@@ -195,7 +205,7 @@ impl Core {
     // After /unlink, the member keeps no role that only a link gives. The UUID's join roles
     // go too, so a replaced link is unsynced before the new link syncs, which then gets them.
     pub(super) fn unsync(&mut self, link: &Link) -> Vec<Action> {
-        if !self.settings.role_sync_on() {
+        if !self.settings.role_sync_on() || !self.may(|access| access.manage_roles) {
             return Vec::new();
         }
         let forgot = self.forget_join_roles(link.uuid);

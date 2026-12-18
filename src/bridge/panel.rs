@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -9,7 +9,7 @@ use super::lookups::KeyState;
 use super::panel_pages::{AREAS, Answer, Area, Click, Control};
 use super::rank_picker::same_rank;
 use super::setting::{Key, SettingValue};
-use super::{Action, Card, Core, Interaction, PanelResponse, Response};
+use super::{Action, BotAccess, Card, Core, Interaction, PanelResponse, Response};
 use crate::config::Source;
 
 // A panel without use for this long closes, before Discord's 15-minute interaction token
@@ -34,20 +34,6 @@ pub struct PanelInput {
     pub roles: Vec<NonZeroU64>,
     // Discord's Manage Server permission, which opens /config before any role is set.
     pub manager: bool,
-}
-
-// What the bot may do on the Discord server, for the panel's warnings.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct BotAccess {
-    pub manage_roles: bool,
-    pub manage_nicknames: bool,
-    pub top_role: i64,
-    pub role_positions: HashMap<NonZeroU64, i64>,
-    // Whether the bot can view and post in each channel.
-    pub channels: HashMap<NonZeroU64, bool>,
-    // The channels of the bot's other servers.
-    pub elsewhere: HashSet<NonZeroU64>,
-    pub avatar: Option<String>,
 }
 
 // A setting changed on Discord. None is the default.
@@ -76,6 +62,8 @@ struct OpenPanel {
 pub struct Panels {
     open: HashMap<NonZeroU64, OpenPanel>,
     pub(super) access: Option<BotAccess>,
+    // The latest access came from another server, as a panel input there sends it.
+    pub(super) elsewhere: bool,
     // Newest first.
     pub(super) history: Vec<Change>,
 }
@@ -366,15 +354,7 @@ impl Core {
     // open the panel. A deleted guild channel is in no server, so the bridge's own server can
     // still pick a new one. Before the setup, any server can.
     fn other_server(&self) -> bool {
-        match (self.settings.guild_channel(), &self.panels.access) {
-            (Some(guild), Some(access)) => access.elsewhere.contains(&guild),
-            _ => false,
-        }
-    }
-
-    pub(super) fn bot_access(&mut self, access: BotAccess) -> Vec<Action> {
-        self.panels.access = Some(access);
-        vec![]
+        self.panels.elsewhere
     }
 }
 

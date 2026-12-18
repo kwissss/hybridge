@@ -365,7 +365,7 @@ fn the_overview_shows_the_last_five_changes() {
 }
 
 #[test]
-fn the_overview_warns_about_missing_bot_permissions() {
+fn the_overview_names_the_features_that_lack_a_bot_permission() {
     let (mut core, now) = connected_core_with(
         settings()
             .with_verified_role(Some(NonZeroU64::new(31).unwrap()))
@@ -385,10 +385,10 @@ fn the_overview_warns_about_missing_bot_permissions() {
     );
     let shown = text(&open(&mut core, now));
     for warning in [
-        "⚠️ The bot cannot view or post in <#43>",
-        "⚠️ Role sync needs the **Manage Roles** permission",
+        "⏸️ **Officer chat** · Disabled until the bot can view and post in <#43>",
+        "⏸️ **Role sync** · Disabled until the bot has **Manage Roles**",
         "⚠️ Move the bot's role above <@&31>",
-        "⚠️ Nickname sync needs the **Manage Nicknames** permission",
+        "⏸️ **Nickname sync** · Disabled until the bot has **Manage Nicknames**",
     ] {
         assert!(shown.contains(warning), "{warning}\n{shown}");
     }

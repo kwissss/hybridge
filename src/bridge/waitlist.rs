@@ -104,7 +104,11 @@ fn closed(message: MessageRef) -> Action {
 
 impl Core {
     pub(super) fn waitlist_open(&self) -> bool {
-        self.settings.waitlist_channel().is_some()
+        self.usable(self.settings.waitlist_channel()).is_some()
+    }
+
+    pub(super) fn waitlist_sign_up(&self) -> Option<NonZeroU64> {
+        self.waitlist.sign_up.map(|message| message.channel)
     }
 
     // The place of a player in the queue, counted from 1, through their link.
@@ -134,7 +138,7 @@ impl Core {
         if !actions.is_empty() {
             actions.push(self.save_waitlist(now));
         }
-        if let Some(channel) = self.settings.waitlist_channel() {
+        if let Some(channel) = self.usable(self.settings.waitlist_channel()) {
             let card = sign_up_card(self.waitlist.queue.len());
             let (_, post) = self
                 .posts

@@ -280,7 +280,8 @@ impl Core {
         let channel = self
             .settings
             .officer_channel()
-            .or(self.settings.log_channel());
+            .filter(|&channel| self.usable(Some(channel)).is_some())
+            .or(self.usable(self.settings.log_channel()));
         if let Some(channel) = channel {
             actions.extend(self.post_now(channel, Card::titled("MOTD", text, YELLOW)));
         }

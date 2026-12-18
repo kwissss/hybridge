@@ -17,6 +17,7 @@ mod daily_limits;
 mod delivery;
 mod durations;
 mod expected_cards;
+mod feature_permissions;
 mod guild_notifications;
 mod guild_settings;
 mod head_emojis;

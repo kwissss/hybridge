@@ -1,0 +1,106 @@
+use super::auto_links::id;
+use super::panel::{click, input, panel_of, text};
+use super::waitlist::{EMPTY, SIGN_UP_CHANNEL, sign_up};
+use super::*;
+
+// What the adapter sends after a change on the Discord server.
+fn channels(access: &[(u64, bool)]) -> Event {
+    Event::BotAccess(BotAccess {
+        manage_roles: true,
+        manage_nicknames: true,
+        channels: access
+            .iter()
+            .map(|&(channel, can)| (id(channel), can))
+            .collect(),
+        ..BotAccess::default()
+    })
+}
+
+fn page(core: &mut Core, area: &str, now: Instant) -> String {
+    let opened = core.handle(
+        input(&format!("open:{area}"), &[], &[ADMIN_ROLE], false, "t9"),
+        now,
+    );
+    text(panel_of(&opened))
+}
+
+#[test]
+fn a_waitlist_channel_without_access_shows_disabled_and_opens_once_the_bot_can_post() {
+    let (mut core, now) = ready_core();
+    core.handle(channels(&[(SIGN_UP_CHANNEL, false)]), now);
+    core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
+    let channel = SIGN_UP_CHANNEL.to_string();
+    let actions = core.handle(
+        click("set:joining.waitlist_channel", &[&channel], "b1"),
+        now,
+    );
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, Action::Post { .. })),
+        "{actions:?}"
+    );
+    assert!(
+        text(panel_of(&actions))
+            .contains("⏸️ **Waitlist** · Disabled until the bot can view and post in <#50>"),
+        "{actions:?}"
+    );
+    let granted = untagged(core.handle(channels(&[(SIGN_UP_CHANNEL, true)]), now));
+    assert!(
+        granted.contains(&untagged_post(Post::Card {
+            channel: id(SIGN_UP_CHANNEL),
+            card: sign_up(EMPTY, "Nobody is waiting."),
+        })),
+        "{granted:?}"
+    );
+    assert!(!page(&mut core, "joining", now).contains("Disabled"));
+}
+
+#[test]
+fn a_guild_channel_without_access_relays_nothing_until_the_bot_can_post() {
+    let (mut core, now) = ranked_core_with((settings(), ranked_kept()));
+    core.handle(channels(&[(GUILD_CHANNEL.get(), false)]), now);
+    let hi = || line("Guild > Steve [Member]: hi");
+    assert_eq!(relay(&mut core, hi()), []);
+    let overview = page(&mut core, "overview", now);
+    assert!(
+        overview.contains("⏸️ Not relaying: the bot can't view and post in the guild chat channel"),
+        "{overview}"
+    );
+    assert!(
+        overview.contains("⏸️ **Guild chat** · Disabled until the bot can view and post in <#42>"),
+        "{overview}"
+    );
+    core.handle(channels(&[(GUILD_CHANNEL.get(), true)]), now);
+    assert_ne!(relay(&mut core, hi()), []);
+}
+
+#[test]
+fn a_log_channel_without_access_gets_nothing_and_gets_the_status_card_once_the_bot_can_post() {
+    let (mut core, now) = ready_core();
+    core.handle(channels(&[(LOG_CHANNEL.get(), false)]), now);
+    let problem = core.handle(
+        Event::Problem("Hypixel kicked the bridge account.".into()),
+        now,
+    );
+    let Action::Alert { card, .. } = alert("Hypixel kicked the bridge account.", RED) else {
+        unreachable!("an alert");
+    };
+    assert_eq!(
+        problem,
+        [Action::Alert {
+            channel: None,
+            card
+        }]
+    );
+    let granted = core.handle(channels(&[(LOG_CHANNEL.get(), true)]), now);
+    assert!(
+        granted.iter().any(|action| matches!(
+            action,
+            Action::Alert { channel: Some(LOG_CHANNEL), card } if card.sections[0] == "**Bridge status**"
+        )),
+        "{granted:?}"
+    );
+    let again = core.handle(channels(&[(LOG_CHANNEL.get(), true)]), now);
+    assert_eq!(again, []);
+}

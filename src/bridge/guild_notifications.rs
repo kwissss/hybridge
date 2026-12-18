@@ -166,9 +166,11 @@ impl Core {
     }
 
     fn notification_channel(&self) -> Option<NonZeroU64> {
-        self.settings
-            .notification_channel()
-            .or(self.settings.guild_channel())
+        self.usable(
+            self.settings
+                .notification_channel()
+                .or(self.settings.guild_channel()),
+        )
     }
 
     fn notification_card(
