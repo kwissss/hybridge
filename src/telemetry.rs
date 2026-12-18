@@ -172,15 +172,16 @@ impl Telemetry {
         )
     }
 
-    // The SDK logs a failed export itself.
+    // The SDK logs a failed export itself. The meter goes last, because the log processor
+    // can record metrics about itself while it shuts down.
     pub fn shutdown(self) {
         if let Some(tracer) = self.tracer {
             let _ = tracer.shutdown_with_timeout(FLUSH);
         }
-        let _ = self.meter.shutdown();
         if let Some(logger) = self.logger {
             let _ = logger.shutdown_with_timeout(FLUSH);
         }
+        let _ = self.meter.shutdown();
     }
 }
 
