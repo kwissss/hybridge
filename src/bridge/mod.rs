@@ -2,7 +2,6 @@ mod accounts;
 mod anniversaries;
 mod answer_style;
 mod auto_link;
-mod awaiting;
 mod bans;
 mod bans_page;
 mod bridge_account;
@@ -41,6 +40,7 @@ mod panel_view;
 mod purge;
 mod purge_page;
 mod roles;
+mod runner;
 mod send_queue;
 mod setting;
 mod setting_fields;
@@ -63,7 +63,6 @@ use accounts::Links;
 pub use anniversaries::JoinDate;
 use auto_link::AutoLinks;
 pub use auto_link::Refusal;
-use awaiting::{Awaiting, Waiter};
 pub use bans::Ban;
 use bans::Bans;
 use bridge_account::BridgeAccount;
@@ -75,7 +74,6 @@ use commands::Level;
 pub use commands::approvals::PendingApproval;
 use commands::moderation::Moderation;
 use commands::online::OnlineList;
-use commands::queries::Queries;
 pub use commands::{Argument, Definition, Kind, all as all_commands};
 use connection::Connections;
 pub use departures::{Departure, Kick};
@@ -94,7 +92,6 @@ pub use events::{
 };
 pub use inactivity::InactivityNotice;
 use join_cards::JoinCards;
-use joining::Joining;
 use last_seen::LastSeen;
 pub use last_seen::Seen;
 use limits::LimitUses;
@@ -112,6 +109,7 @@ pub use panel_view::{Block, Panel, PanelButton, Select, Style};
 pub use purge::StayConditions;
 pub use roles::RoleSync;
 use roles::Roster;
+use runner::Runner;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue};
 pub use stored_names::{OldKind, OldRow};
@@ -261,7 +259,7 @@ pub struct Core {
     // By the command's name.
     cooldowns: HashMap<(Caller, &'static str), Instant>,
     online_request: Option<OnlineRequest>,
-    awaiting: Awaiting,
+    runner: Runner,
     started: Option<Instant>,
     // The reply to a confirmed /logout, which gets the login link too.
     logout_reply: Option<String>,
@@ -271,7 +269,6 @@ pub struct Core {
     roster: Roster,
     mutes: Mutes,
     moderation: Moderation,
-    queries: Queries,
     panels: Panels,
     motd: Motd,
     last_seen: LastSeen,
@@ -279,7 +276,6 @@ pub struct Core {
     members: Members,
     purge: purge::Purge,
     bans: Bans,
-    joining: Joining,
     join_cards: JoinCards,
     waitlist: Waitlist,
     inactivity_notices: Vec<InactivityNotice>,
@@ -322,14 +318,12 @@ impl Core {
             batches: Vec::new(),
             cooldowns: HashMap::new(),
             online_request: None,
-            awaiting: Awaiting::default(),
+            runner: Runner::default(),
             started: None,
             logout_reply: None,
             lookups: Lookups::default(),
-            queries: Queries::default(),
             members: Members::default(),
             purge: purge::Purge::default(),
-            joining: Joining::default(),
             join_cards: JoinCards::default(),
             unhandled: Unhandled::default(),
         }
@@ -350,15 +344,7 @@ impl Core {
             actions.extend(self.end_kept_approvals());
         }
         actions.extend(self.connection_tick(now));
-        for waiter in self.awaiting.expired(now) {
-            actions.extend(match waiter {
-                Waiter::Moderation => self.moderation_expired(),
-                Waiter::Query => self.query_expired(now),
-                Waiter::Online => self.online_expired(now),
-                Waiter::Motd => self.motd_expired(),
-                Waiter::Joining => self.joining_expired(),
-            });
-        }
+        actions.extend(self.in_flight_expired(now));
         actions.extend(self.expired_confirmations(now));
         actions.extend(self.expired_approvals(now));
         actions.extend(self.expire_bans(now));
@@ -411,37 +397,8 @@ impl Core {
     fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
         match event {
             Event::ChatLine(ChatText { text: line, colors }) => {
-                // Each waiting guild command sees the line in the order it went out.
-                for waiter in self.awaiting.order() {
-                    match waiter {
-                        Waiter::Query => {
-                            if let Some(actions) = self.query_line(&line, &colors, now) {
-                                return actions;
-                            }
-                        }
-                        Waiter::Moderation => {
-                            let (mut actions, officer) = self.moderation_reply(&line);
-                            if !actions.is_empty() {
-                                actions.extend(self.chat_line(line, &colors, officer, now));
-                                return actions;
-                            }
-                        }
-                        Waiter::Motd => {
-                            if let Some(mut actions) = self.motd_reply(&line) {
-                                actions.extend(self.chat_line(line, &colors, None, now));
-                                return actions;
-                            }
-                        }
-                        Waiter::Joining => {
-                            if let Some(mut actions) = self.joining_reply(&line) {
-                                actions.extend(self.chat_line(line, &colors, None, now));
-                                return actions;
-                            }
-                        }
-                        // The list and its frame lines reach the online list through chat_line.
-                        Waiter::Online if commands::online::is_output(&line) => break,
-                        Waiter::Online => {}
-                    }
+                if let Some(actions) = self.in_flight_line(&line, &colors, now) {
+                    return actions;
                 }
                 if chat_line::parse(&line).is_none() {
                     return self.unhandled.came(line, now).into_iter().collect();
