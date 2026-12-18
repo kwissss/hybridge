@@ -371,7 +371,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::Connected(_) => "connected",
         Event::Disconnected(_) => "disconnected",
         Event::Closed(_) => "closed",
-        Event::BridgeAccount(_) => "bridge_account",
+        Event::BridgeAccount { .. } => "bridge_account",
         Event::Tick => "tick",
         Event::ShuttingDown => "shutting_down",
         Event::Problem(_) => "problem",

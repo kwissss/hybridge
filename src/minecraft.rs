@@ -81,7 +81,10 @@ pub async fn run(
         };
         info!(username = account.username(), "logged in to Minecraft");
         let _ = events
-            .send(Event::BridgeAccount(account.username().to_string()))
+            .send(Event::BridgeAccount {
+                name: account.username().to_string(),
+                uuid: account.uuid().simple().to_string(),
+            })
             .await;
         let session: Arc<Mutex<Session>> = Arc::default();
         let client = ClientBuilder::new()

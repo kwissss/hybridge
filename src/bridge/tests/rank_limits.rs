@@ -206,11 +206,9 @@ fn feed_list(core: &mut Core, now: Instant) -> Vec<Action> {
 #[test]
 fn a_rank_waits_for_the_uuid_of_a_member_whom_the_directory_does_not_know() {
     let (mut core, now) = listed_core(linked_officer());
+    // The member list asked Mojang for Dave already, so the rank waits for that answer.
     let actions = core.handle(slash_as("promote", &["Dave"], OFFICER_ONLY), now);
-    assert_eq!(
-        actions,
-        [deferred(), Action::Fetch(Fetch::UuidOfName("dave".into()))]
-    );
+    assert_eq!(actions, [deferred()]);
     let found = format!(r#"{{"id":"{}","name":"Dave"}}"#, uuid_for("Dave"));
     let actions = core.handle(fetched(Fetch::UuidOfName("dave".into()), &found), now);
     assert_eq!(

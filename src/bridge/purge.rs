@@ -64,7 +64,7 @@ impl Core {
         if stay.last_seen_days().is_none() && min_experience.is_none() {
             return Err("Set a stay condition first.");
         }
-        if !self.roster_known() {
+        if !self.member_list_known() {
             return Err("The member list is not read yet. Wait a moment, then try again.");
         }
         let guild = match (min_experience.or(new_member_days), self.api_guild()) {
@@ -85,22 +85,27 @@ impl Core {
         let since = |at| wall.duration_since(at).unwrap_or_default();
         let mut members = Vec::new();
         let mut unseen = 0;
-        for (name, rank) in self.roster_members() {
+        for member in self.listed_members() {
             // A member who joined after the member list has no known rank, so no protected
             // rank can be ruled out.
-            let Some(rank) = rank else { continue };
+            let Some(rank) = member.rank else { continue };
             let protected = stay
                 .protected_ranks()
                 .iter()
                 .any(|protected| protected.eq_ignore_ascii_case(rank));
+            // No condition can judge a pending member, who has no UUID yet.
+            let Some(uuid) = member.uuid else {
+                unseen += 1;
+                continue;
+            };
             let away = self
-                .link_of_player(name)
+                .link_of_uuid(uuid)
                 .is_some_and(|link| self.inactivity_notice(link.discord).is_some());
-            if protected || away || self.bridge_account.is(name) {
+            if protected || away || self.bridge_account.is(uuid) {
                 continue;
             }
-            let api = guild.and(self.api_member(name));
-            let presence = self.presence(name);
+            let api = guild.and(self.api_member(uuid));
+            let presence = self.presence(uuid);
             let judged = (stay.last_seen_days().is_some()
                 && !matches!(presence, Presence::NotSeen))
                 || (min_experience.is_some() && api.is_some());
@@ -127,7 +132,7 @@ impl Core {
             if !gone && !idle {
                 continue;
             }
-            let mut row = format!("**{}** · {rank}", escaped(name));
+            let mut row = format!("**{}** · {rank}", escaped(member.name));
             if let Some(at) = seen {
                 row.push_str(&format!(" · seen <t:{}:R>", unix(at)));
             }
@@ -137,7 +142,7 @@ impl Core {
                     thousands(member.experience)
                 ));
             }
-            members.push((name.clone(), row));
+            members.push((member.name.to_string(), row));
         }
         members.sort_by_key(|(name, _)| name.to_ascii_lowercase());
         Ok(Review {

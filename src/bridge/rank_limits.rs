@@ -4,6 +4,7 @@ use super::cards::RED;
 use super::commands::guild::RankChange;
 use super::commands::{Level, failure_card};
 use super::directory::{Player, Unknown, Waiting};
+use super::member_list::ListWanted;
 use super::officer_actions::{Officer, OfficerAction, Reply, Work};
 use super::{Action, Core};
 
@@ -53,7 +54,7 @@ impl Core {
         let Some(asked) = action.rank.take() else {
             return Ok((action, reply));
         };
-        let blocked = match self.rank_given(&action, &asked) {
+        let for_list = match self.rank_given(&action, &asked) {
             Ok(given) => {
                 if let Work::Invite { rank, .. } = &mut action.work {
                     *rank = given;
@@ -61,22 +62,20 @@ impl Core {
                 return Ok((action, reply));
             }
             Err(Blocked::Refused(text)) => return Err(refused(&action, reply, &text)),
-            Err(blocked) => blocked,
+            Err(Blocked::List) => true,
+            Err(Blocked::Member) => false,
         };
         action.rank = Some(asked);
         let (deferred, reply) = reply.deferred();
         let mut actions: Vec<Action> = deferred.into_iter().collect();
-        match blocked {
-            Blocked::List => {
-                self.want_roster();
-                self.rank_waits.listing.push((action, reply));
-            }
-            Blocked::Member | Blocked::Refused(_) => {
-                let player = action.player.clone();
-                let waiting = (Box::new(action), reply);
-                self.rank_waits.finding.push(&player, waiting);
-                actions.extend(self.find_uuid(&player, now));
-            }
+        if for_list {
+            self.want_member_list(ListWanted::Any);
+            self.rank_waits.listing.push((action, reply));
+        } else {
+            let player = action.player.clone();
+            let waiting = (Box::new(action), reply);
+            self.rank_waits.finding.push(&player, waiting);
+            actions.extend(self.find_uuid(&player, now));
         }
         Err(actions)
     }
@@ -91,10 +90,10 @@ impl Core {
         if *asked.change == RankChange::OnJoining && asked.named.is_empty() {
             return Ok(None);
         }
-        if !self.roster_known() {
+        if !self.member_list_known() {
             return Err(Blocked::List);
         }
-        let ranks = self.roster_ranks();
+        let ranks = self.guild_ranks();
         let refuse = |text: String| Blocked::Refused(text);
         let account = self
             .account_place()
@@ -107,11 +106,11 @@ impl Core {
             RankChange::OnJoining => None,
             _ => {
                 let uuid = self.uuid_of(player).ok_or(Blocked::Member)?;
-                if self.roster_lists(uuid) != Some(true) {
+                if self.listed(uuid) != Some(true) {
                     return Err(refuse(format!("{player} is not in the guild.")));
                 }
                 let place = self
-                    .roster_rank(uuid)
+                    .listed_rank(uuid)
                     .and_then(|rank| ranks.place(rank))
                     .ok_or_else(|| {
                         refuse(format!(
@@ -160,11 +159,11 @@ impl Core {
         if officer.level >= Level::Admin {
             return Some(below_account);
         }
-        let ranks = self.roster_ranks();
+        let ranks = self.guild_ranks();
         let own = self
             .links
             .of_discord(officer.id)
-            .and_then(|link| self.roster_rank(&link.uuid))
+            .and_then(|link| self.listed_rank(&link.uuid))
             .and_then(|rank| ranks.place(rank))
             .map(|own| own + 1)
             .filter(|&below| below < ranks.names().len());
@@ -178,14 +177,13 @@ impl Core {
     }
 
     fn account_place(&self) -> Option<usize> {
-        let account = self.bridge_account.name()?;
-        let rank = self.roster_rank(self.uuid_of(account)?)?;
-        self.roster_ranks().place(rank)
+        let rank = self.listed_rank(self.bridge_account.uuid()?)?;
+        self.guild_ranks().place(rank)
     }
 
     // The ranks that the bridge account can give, highest first.
     pub(super) fn ranks_to_give(&self) -> Vec<String> {
-        let ranks = self.roster_ranks().names();
+        let ranks = self.guild_ranks().names();
         let below = self.account_place().map_or(ranks.len(), |own| own + 1);
         ranks[below..].to_vec()
     }

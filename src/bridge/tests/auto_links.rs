@@ -506,7 +506,7 @@ fn the_next_member_list_tries_a_refused_key_again() {
 #[test]
 fn the_bridge_account_is_never_auto_linked() {
     let (mut core, now) = connected_core_with(auto_settings());
-    core.handle(Event::BridgeAccount("PolarBlunk".into()), now);
+    core.handle(account_login("PolarBlunk"), now);
     core.handle(Event::Tick, now);
     assert_eq!(
         members(&mut core, now),

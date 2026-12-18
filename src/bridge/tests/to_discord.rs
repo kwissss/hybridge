@@ -282,7 +282,7 @@ fn bridge_account_lines_stay_in_the_game() {
     let mut core = core_from(settings());
     let now = Instant::now();
     let steps = [
-        (Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), vec![]),
+        (account_login("KRISTIAAAAAAAAAN"), vec![]),
         (
             line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hello"),
             vec![Action::SetAccountState(AccountState::Speaking)],

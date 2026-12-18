@@ -37,7 +37,7 @@ fn steve_requests(core: &mut Core, now: Instant) -> Vec<Action> {
 #[test]
 fn auto_accept_takes_a_linked_player_and_writes_an_audit_entry() {
     let (mut core, now) = connected_core_with(auto_accept(0));
-    core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
+    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
     assert_eq!(
         steve_requests(&mut core, now),
         [Action::SendInGame("g accept Steve".into())]
@@ -143,7 +143,7 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
         assert_eq!(untagged(core.handle(profiles, now)), expected, "{label}");
     }
     let (mut core, now) = connected_core_with(auto_accept(500));
-    core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
+    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
     core.handle(polarblunk_request(), now);
     core.handle(
         fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),

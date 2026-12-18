@@ -1,7 +1,5 @@
 use super::auto_links::{MOJANG_STEVE, STEVE};
-use super::members_page::{
-    BRIDGE_ACCOUNT, HYPIXEL_GUILD, MOJANG_BRIDGE_ACCOUNT, officer_opens, opened_with_key,
-};
+use super::members_page::{BRIDGE_ACCOUNT, HYPIXEL_GUILD, officer_opens, opened_with_key};
 use super::player_directory::{BOB, guild_with};
 use super::*;
 
@@ -232,8 +230,6 @@ fn a_member_whom_the_bridge_never_saw_gets_a_post_once_the_guild_data_shows_them
     let opened = officer_opens(&mut core, now);
     assert_eq!(cards(&opened), Vec::<&Card>::new());
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
-    let account = Fetch::UuidOfName("kristiaaaaaaaaan".into());
-    core.handle(fetched(account, MOJANG_BRIDGE_ACCOUNT), now);
     let guild = guild_with(&[(BRIDGE_ACCOUNT, 0), (BOB, 500)]);
     let actions = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), &guild), now);
     assert_eq!(

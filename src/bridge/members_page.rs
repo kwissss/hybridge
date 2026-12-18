@@ -9,6 +9,7 @@ use super::components::{Paging, turned};
 use super::guild_api::{ApiGuild, ApiMember};
 use super::last_seen::Presence;
 use super::lookups::Purpose;
+use super::member_list::{ListWanted, Member};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, button};
@@ -55,7 +56,7 @@ impl Core {
     // The member list, and with a key the guild from the Hypixel API.
     pub(super) fn read_guild(&mut self, now: Instant) -> Vec<Action> {
         self.members.reading = true;
-        self.query_roster();
+        self.want_member_list(ListWanted::Fresh);
         let account = self.bridge_account.name().map(String::from);
         let Some(account) = account.filter(|_| self.settings.lookups()) else {
             self.members.guild = None;
@@ -107,16 +108,11 @@ impl Core {
         Some(guild.as_ref().map_err(String::as_str))
     }
 
-    pub(super) fn api_member(&self, name: &str) -> Option<&ApiMember> {
+    pub(super) fn api_member(&self, uuid: &str) -> Option<&ApiMember> {
         let Some(Ok(guild)) = self.api_guild() else {
             return None;
         };
-        let uuid = if self.bridge_account.is(name) {
-            Some(guild.account.as_str())
-        } else {
-            self.uuid_of(name)
-        };
-        guild.members.get(uuid?)
+        guild.members.get(uuid)
     }
 
     pub(super) fn members_closed(&mut self, panel: NonZeroU64) {
@@ -178,15 +174,16 @@ impl Core {
                 "## 👥 Members\n-# Reading the member list from Hypixel…".into(),
             )];
         }
-        if !self.roster_known() {
+        if !self.member_list_known() {
             return vec![Block::Text(
                 "## 👥 Members\nHypixel did not show the member list. Open the page again.".into(),
             )];
         }
-        let members = self.roster_by_rank();
+        let members = self.members_by_rank();
         let online = members
             .iter()
-            .filter(|(name, _)| matches!(self.presence(name), Presence::Online))
+            .filter_map(|member| member.uuid)
+            .filter(|uuid| matches!(self.presence(uuid), Presence::Online))
             .count();
         let paging = Paging::new(
             members.len(),
@@ -198,15 +195,15 @@ impl Core {
         ];
         let mut heading = None;
         let shown = paging.shown(&members);
-        for (name, rank) in shown.iter().copied() {
-            if heading != Some(rank) {
-                heading = Some(rank);
+        for member in shown {
+            if heading != Some(member.rank) {
+                heading = Some(member.rank);
                 lines.push(format!(
                     "**{}**",
-                    rank.as_deref().unwrap_or("Rank not known yet")
+                    member.rank.unwrap_or("Rank not known yet")
                 ));
             }
-            lines.push(self.member_row(name));
+            lines.push(self.member_row(member));
         }
         match self.api_guild() {
             Some(Ok(_)) => {}
@@ -227,7 +224,7 @@ impl Core {
                 placeholder: "Pick a member".into(),
                 options: shown
                     .iter()
-                    .map(|(name, _)| (name.clone(), name.clone()))
+                    .map(|member| (member.name.to_string(), member.name.to_string()))
                     .collect(),
                 selected: String::new(),
             }));
@@ -236,20 +233,24 @@ impl Core {
         blocks
     }
 
-    fn member_row(&self, name: &str) -> String {
-        let shown = escaped(name);
-        let mut row = match self.presence(name) {
+    // A pending member has no UUID yet, so nothing shows their last seen time or link.
+    fn member_row(&self, member: &Member) -> String {
+        let shown = escaped(member.name);
+        let Some(uuid) = member.uuid else {
+            return format!("⚫ **{shown}** · not seen yet");
+        };
+        let mut row = match self.presence(uuid) {
             Presence::Online => format!("🟢 **{shown}** · online now"),
             Presence::Seen(at) => format!("⚫ **{shown}** · seen <t:{}:R>", unix(at)),
             Presence::NotSeen => format!("⚫ **{shown}** · not seen yet"),
         };
-        if let Some(link) = self.link_of_player(name) {
+        if let Some(link) = self.link_of_uuid(uuid) {
             row.push_str(&format!(" · <@{}>", link.discord));
             if let Some(notice) = self.inactivity_notice(link.discord) {
                 row.push_str(&format!(" · away until <t:{}:f>", unix(notice.until)));
             }
         }
-        if let Some(member) = self.api_member(name) {
+        if let Some(member) = self.api_member(uuid) {
             row.push_str(&format!(
                 " · {} guild experience in 7 days · joined <t:{}:D>",
                 thousands(member.experience),

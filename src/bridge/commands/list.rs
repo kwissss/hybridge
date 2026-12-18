@@ -4,6 +4,7 @@ use super::{Definition, Invocation, Level, Run, failure_card};
 use crate::bridge::cards::{GREEN, escaped};
 use crate::bridge::components::grouped;
 use crate::bridge::last_seen::Presence;
+use crate::bridge::member_list::ListWanted;
 use crate::bridge::{Action, Card, Core, Requester, Response};
 
 pub const LIST: Definition = Definition {
@@ -24,8 +25,8 @@ fn list(core: &mut Core, invocation: Invocation, _now: Instant) -> Vec<Action> {
     let Requester::Slash(interaction, _) = invocation.requester else {
         return vec![];
     };
-    if !core.roster_known() {
-        core.want_roster();
+    if !core.member_list_known() {
+        core.want_member_list(ListWanted::Any);
         return vec![Action::Respond {
             interaction,
             response: Response::PrivateCard(failure_card(
@@ -36,19 +37,20 @@ fn list(core: &mut Core, invocation: Invocation, _now: Instant) -> Vec<Action> {
     }
     let mut groups: Vec<(String, Vec<String>)> = Vec::new();
     let mut online = 0;
-    let members = core.roster_by_rank();
+    let members = core.members_by_rank();
     let total = members.len();
-    for (name, rank) in members {
-        let heading = format!("### {}", rank.as_deref().unwrap_or("Rank not known yet"));
+    for member in members {
+        let heading = format!("### {}", member.rank.unwrap_or("Rank not known yet"));
         if groups.last().is_none_or(|(last, _)| *last != heading) {
             groups.push((heading, Vec::new()));
         }
-        let shown = match core.presence(name) {
-            Presence::Online => {
+        let presence = member.uuid.map(|uuid| core.presence(uuid));
+        let shown = match presence {
+            Some(Presence::Online) => {
                 online += 1;
-                format!("**{}**", escaped(name))
+                format!("**{}**", escaped(member.name))
             }
-            Presence::Seen(_) | Presence::NotSeen => escaped(name),
+            _ => escaped(member.name),
         };
         groups.last_mut().expect("pushed above").1.push(shown);
     }

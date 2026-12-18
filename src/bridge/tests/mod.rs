@@ -359,6 +359,18 @@ fn core_from(start: impl Start) -> Core {
     Core::new(settings, kept)
 }
 
+// The adapter's report of a login, with the bridge account's UUID.
+fn account_login(name: &str) -> Event {
+    let uuid = match name {
+        "KRISTIAAAAAAAAAN" => members_page::BRIDGE_ACCOUNT.into(),
+        _ => auto_links::uuid_for(name),
+    };
+    Event::BridgeAccount {
+        name: name.into(),
+        uuid,
+    }
+}
+
 // Both connections are up, and the bridge account is known.
 fn ready_core() -> (Core, Instant) {
     ready_core_with(settings())
@@ -367,7 +379,7 @@ fn ready_core() -> (Core, Instant) {
 fn ready_core_with(start: impl Start) -> (Core, Instant) {
     let (mut core, now) = connected_core_with(start);
     core.handle(Event::Connected(Side::Discord), now);
-    core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
+    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
     (core, now)
 }
 

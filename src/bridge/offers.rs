@@ -150,7 +150,7 @@ impl Core {
             let Some(uuid) = self.links.of_discord(member).map(|link| link.uuid.clone()) else {
                 continue;
             };
-            if self.roster_lists(&uuid) == Some(true) {
+            if self.listed(&uuid) == Some(true) {
                 continue;
             }
             actions.extend(self.offer(member, uuid, now));

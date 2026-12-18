@@ -173,7 +173,7 @@ impl Core {
         };
         if side == Side::Minecraft && up {
             // Ranks and members can change while the bridge is away.
-            self.roster_on_login();
+            self.member_list_on_login();
             // Limbo has no lobby chat, so the chat lines are mostly guild chat.
             self.send_queue.push_first(&["limbo", ONLINE_LINE]);
             self.check_slots(now);

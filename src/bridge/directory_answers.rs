@@ -2,21 +2,24 @@ use std::time::Instant;
 
 use super::accounts::LinkFinding;
 use super::bans::BanFinding;
-use super::directory::Announcement;
+use super::directory::{Announcement, Player};
 use super::joining::JoinFinding;
 use super::panel_pages::Area;
 use super::{Action, Core};
 
 impl Core {
     // A UUID now has a name, which the pages that name members show.
-    pub(super) fn name_announced(&mut self) -> Vec<Action> {
-        self.redraw_panels(|area| matches!(area, Area::Members | Area::Purge | Area::Bans))
+    pub(super) fn name_announced(&mut self, player: &Player, now: Instant) -> Vec<Action> {
+        let mut actions = self.member_list_named(player, now);
+        actions.extend(
+            self.redraw_panels(|area| matches!(area, Area::Members | Area::Purge | Area::Bans)),
+        );
+        actions
     }
 
     // Each feature takes the entries that waited for the name from its own state.
     pub(super) fn announce(&mut self, announcement: &Announcement, now: Instant) -> Vec<Action> {
-        let name = &announcement.name;
-        let mut actions = self.listed_found(announcement.answer_for(name.clone()));
+        let mut actions = self.member_list_found(announcement, now);
         // Mojang cannot always name a player, and last seen times and join dates do without them.
         for ((at, online), found) in self.last_seen.finding.collect(announcement) {
             if let Ok(player) = found {
@@ -43,12 +46,6 @@ impl Core {
         }
         for ((tag, at), found) in self.login_notices.finding.collect(announcement) {
             actions.extend(self.login_notice_found(tag, at, found));
-        }
-        if !self.auto_ranks.finding.collect(announcement).is_empty() {
-            actions.extend(self.redraw_panels(|area| area == Area::AutoRanks));
-        }
-        for ((), found) in self.roster.finding.collect(announcement) {
-            actions.extend(self.rostered_found(found.ok()));
         }
         for (until, found) in self.mutes.finding.collect(announcement) {
             actions.extend(self.mute_found(found.ok(), until, now));

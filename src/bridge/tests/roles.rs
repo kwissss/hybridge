@@ -39,6 +39,10 @@ fn sync(add: &[u64], remove: &[u64]) -> Action {
     }
 }
 
+fn account_lookup() -> Action {
+    Action::Fetch(Fetch::UuidOfName("kristiaaaaaaaaan".into()))
+}
+
 // The format of the captured /g members output, with Steve added as an officer.
 const MEMBERS: [&str; 11] = [
     "-----------------------------------------------------",
@@ -54,8 +58,9 @@ const MEMBERS: [&str; 11] = [
     "-----------------------------------------------------",
 ];
 
-// The member list goes out after login, and its answer syncs the linked members.
-fn core_with_roster() -> (Core, Instant) {
+// The member list goes out after login, and its answer syncs the linked members. No login
+// named the bridge account, so the member list asks Mojang for its UUID.
+fn core_with_member_list() -> (Core, Instant) {
     let (mut core, now) = connected_core_with(synced_settings());
     let sent = sends(core.handle(Event::Tick, now));
     assert_eq!(sent, [Action::SendInGame("g members".into())]);
@@ -63,18 +68,24 @@ fn core_with_roster() -> (Core, Instant) {
         .iter()
         .flat_map(|text| core.handle(line(text), now))
         .collect();
-    assert_eq!(actions, [sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN])]);
+    assert_eq!(
+        actions,
+        [
+            account_lookup(),
+            sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN])
+        ]
+    );
     (core, now)
 }
 
 #[test]
 fn the_member_list_sets_member_and_rank_roles() {
-    core_with_roster();
+    core_with_member_list();
 }
 
 #[test]
 fn rank_changes_and_leaves_update_the_roles() {
-    let (mut core, now) = core_with_roster();
+    let (mut core, now) = core_with_member_list();
     assert_eq!(
         core.handle(line("[VIP] Steve was demoted from Officer to Member"), now),
         [
@@ -183,7 +194,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
 
 #[test]
 fn the_member_list_comes_again_after_six_hours_and_only_with_a_sync() {
-    let (mut core, now) = core_with_roster();
+    let (mut core, now) = core_with_member_list();
     // The first list went out at the login, two seconds before `now`.
     let early = now + Duration::from_secs(6 * 3600 - 3);
     assert_eq!(sends(core.handle(Event::Tick, early)), []);
@@ -210,7 +221,7 @@ fn a_join_before_the_member_list_keeps_the_guild_member_roles_as_they_are() {
 
 #[test]
 fn a_refused_member_list_keeps_the_old_one_and_tries_again() {
-    let (mut core, now) = core_with_roster();
+    let (mut core, now) = core_with_member_list();
     let due = now + Duration::from_secs(6 * 3600 - 2);
     let mut sent = sends(core.handle(Event::Tick, due));
     sent.extend(sends(
@@ -247,7 +258,7 @@ fn a_refused_member_list_keeps_the_old_one_and_tries_again() {
 
 #[test]
 fn a_replaced_link_takes_the_roles_of_the_old_member() {
-    let (mut core, now) = core_with_roster();
+    let (mut core, now) = core_with_member_list();
     let mut link = slash("link", 8, "t2");
     if let Event::SlashCommand(slash) = &mut link {
         slash.arguments = vec![String::new()];
@@ -283,7 +294,7 @@ fn a_replaced_link_takes_the_roles_of_the_old_member() {
 
 #[test]
 fn a_reconnect_reads_the_member_list_again() {
-    let (mut core, now) = core_with_roster();
+    let (mut core, now) = core_with_member_list();
     let later = now + Duration::from_secs(3600);
     core.handle(Event::Disconnected(Side::Minecraft), later);
     core.handle(Event::Connected(Side::Minecraft), later);
@@ -311,7 +322,10 @@ fn every_guild_member_role_is_given_in_the_guild_and_taken_on_leaving() {
         .collect();
     assert_eq!(
         actions,
-        [sync(&[VERIFIED, MEMBER, EVENTS, OFFICER], &[PLAIN])]
+        [
+            account_lookup(),
+            sync(&[VERIFIED, MEMBER, EVENTS, OFFICER], &[PLAIN])
+        ]
     );
     let actions = core.handle(line("[VIP] Steve left the guild!"), now);
     assert_eq!(
@@ -352,6 +366,7 @@ fn join_roles_are_given_once_and_taken_when_the_member_leaves() {
     assert_eq!(
         read_members(&mut core, now),
         [
+            account_lookup(),
             sync(&[VERIFIED, MEMBER, OFFICER, EVENTS, JOIN], &[PLAIN]),
             given(&[EVENTS, JOIN]),
         ]
@@ -384,6 +399,7 @@ fn join_roles_given_before_a_restart_are_not_given_again() {
     assert_eq!(
         read_members(&mut core, now),
         [
+            account_lookup(),
             sync(&[VERIFIED, MEMBER, OFFICER, JOIN], &[PLAIN]),
             given(&[EVENTS, JOIN]),
         ]

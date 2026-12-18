@@ -1,8 +1,7 @@
 use super::auto_links::STEVE;
 use super::joining_page::{audit_texts, private_text};
 use super::members_page::{
-    BRIDGE_ACCOUNT, HYPIXEL_GUILD, MOJANG_BRIDGE_ACCOUNT, edited, feed, four_members, list_of,
-    listed,
+    BRIDGE_ACCOUNT, HYPIXEL_GUILD, edited, feed, four_members, list_of, listed,
 };
 use super::panel::{click, input, panel_of, text};
 use super::player_directory::{BOB, MOJANG_BOB, guild_with};
@@ -297,8 +296,6 @@ fn listed_with_guild(stay: Settings, guild: &str) -> (Core, Instant) {
     ));
     let opened = admin_opens(&mut core, now);
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
-    let uuid = Fetch::UuidOfName("kristiaaaaaaaaan".into());
-    core.handle(fetched(uuid, MOJANG_BRIDGE_ACCOUNT), now);
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
     let list = list_of(vec![

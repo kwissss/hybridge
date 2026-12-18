@@ -50,7 +50,7 @@ impl Core {
     pub(super) fn rank_picker<'a>(&self, chosen: impl IntoIterator<Item = &'a str>) -> RankPicker {
         let chosen: Vec<&str> = chosen.into_iter().collect();
         let mut ranks: Vec<PickedRank> = self
-            .roster_ranks()
+            .guild_ranks()
             .names()
             .iter()
             .map(|name| PickedRank {
@@ -66,7 +66,7 @@ impl Core {
                 });
             }
         }
-        let note = (!self.roster_known()).then(|| {
+        let note = (!self.member_list_known()).then(|| {
             if self.connections.minecraft() {
                 "-# Reading the guild's ranks from its member list…"
             } else {
@@ -77,7 +77,7 @@ impl Core {
     }
 
     pub(super) fn guild_spelling(&self, rank: &str) -> String {
-        let ranks = self.roster_ranks();
+        let ranks = self.guild_ranks();
         ranks
             .place(rank)
             .map_or(rank, |place| ranks.name(place))

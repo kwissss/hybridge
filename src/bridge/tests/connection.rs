@@ -182,7 +182,7 @@ fn the_answer_to_the_online_line_shows_the_account_state() {
     for (name, reply, state) in cases {
         let mut core = core_from(settings());
         let start = Instant::now();
-        core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), start);
+        core.handle(account_login("KRISTIAAAAAAAAAN"), start);
         core.handle(Event::Connected(Side::Minecraft), start);
         core.handle(Event::Tick, start + Duration::from_secs(1));
         let actions = core.handle(line(reply), start + Duration::from_secs(1));
@@ -417,7 +417,7 @@ fn admin_slash(name: &str, token: &str) -> Event {
 fn logout_asks_for_the_account_name_then_starts_a_new_login() {
     use super::moderation::{audit, modal_interaction, press, slash_interaction, submit};
     let (mut core, now) = ready_core();
-    core.handle(Event::BridgeAccount("Bridgy".into()), now);
+    core.handle(account_login("Bridgy"), now);
     let refused = core.handle(super::moderation::officer_slash("logout", &[], "t0"), now);
     assert!(
         matches!(
@@ -542,7 +542,7 @@ fn logout_works_while_hypixel_is_down() {
     let mut core = core_from(settings());
     let now = Instant::now();
     core.handle(Event::Connected(Side::Discord), now);
-    core.handle(Event::BridgeAccount("Bridgy".into()), now);
+    core.handle(account_login("Bridgy"), now);
     core.handle(admin_slash("logout", "t1"), now);
     core.handle(press("confirm:600", "b1"), now);
     let actions = core.handle(submit("Bridgy"), now);

@@ -19,7 +19,11 @@ pub enum Event {
     Disconnected(Side),
     // Hypixel closed the connection, with the reason it gave.
     Closed(String),
-    BridgeAccount(String),
+    // The bridge account logged in, with its name and its UUID without dashes.
+    BridgeAccount {
+        name: String,
+        uuid: String,
+    },
     Tick,
     ShuttingDown,
     // Something an admin needs to know, such as a kick reason or a login error.

@@ -51,7 +51,7 @@ impl Core {
             ) else {
                 continue;
             };
-            if self.bridge_account.is(name) {
+            if self.bridge_account.is(&joined.uuid) {
                 continue;
             }
             let joined = JoinDate {

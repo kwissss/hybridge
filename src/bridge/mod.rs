@@ -36,10 +36,12 @@ mod kept;
 mod last_seen;
 mod limits;
 mod links;
+mod list_announcements;
 mod login_notices;
 mod lookup_answers;
 mod lookups;
 mod member_card;
+mod member_list;
 mod members_page;
 mod motd;
 mod motd_schedule;
@@ -129,6 +131,7 @@ pub use limits::{DailyLimit, LimitUse};
 use login_notices::LoginNoticeState;
 pub use login_notices::LoginNotices;
 use lookups::Lookups;
+use member_list::MemberList;
 use members_page::Members;
 use motd::Motd;
 pub use motd_schedule::MotdSchedule;
@@ -142,7 +145,7 @@ pub use permissions::RolePermissions;
 use posts::Posts;
 pub use posts::{Post, PostTag};
 use rank_limits::RankWaits;
-use roles::Roster;
+use roles::RoleSync;
 use runner::Runner;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
@@ -229,7 +232,8 @@ pub struct Core {
     lookups: Lookups,
     links: Links,
     auto_links: AutoLinks,
-    roster: Roster,
+    member_list: MemberList,
+    role_sync: RoleSync,
     mutes: Mutes,
     moderation: Moderation,
     panels: Panels,
@@ -291,7 +295,8 @@ impl Core {
         Self {
             links: Links::new(links),
             auto_links: AutoLinks::new(link_notices, link_refusals),
-            roster: Roster::new(given_join_roles),
+            member_list: MemberList::default(),
+            role_sync: RoleSync::new(given_join_roles),
             mutes: Mutes::new(mutes),
             panels: Panels::new(history),
             last_seen: LastSeen::new(last_seen),
@@ -373,9 +378,7 @@ impl Core {
 
         actions.extend(self.waitlist_tick(now));
         actions.extend(self.close_idle_panels(now));
-        if self.roster_due(now) {
-            self.query_roster();
-        }
+        self.member_list_tick(now);
         actions.extend(self.post_due_batches(now));
         if self.connections.minecraft()
             && self.bridge_account.speak_check_due(now)
@@ -420,8 +423,8 @@ impl Core {
             Event::Autocomplete(request) => self.suggest(request),
             Event::Connected(side) => self.set_connection(side, true, now),
             Event::Disconnected(side) => self.set_connection(side, false, now),
-            Event::BridgeAccount(name) => {
-                self.bridge_account.logged_in(name);
+            Event::BridgeAccount { name, uuid } => {
+                self.bridge_account.logged_in(name, uuid);
                 vec![]
             }
             Event::Tick => vec![],

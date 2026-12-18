@@ -100,7 +100,7 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
 }
 
 // The member list in the format of the captured /g online, with only the bridge account.
-fn core_with_roster() -> (Core, Instant) {
+fn core_with_member_list() -> (Core, Instant) {
     let (mut core, now) = connected_core_with(settings().with_sync_nicknames(true));
     assert_eq!(
         sends(core.handle(Event::Tick, now)),
@@ -162,7 +162,7 @@ fn form_field(label: &str, max_length: u16, required: bool) -> FormField {
 
 #[test]
 fn a_ban_from_the_page_of_a_player_outside_the_guild_asks_nothing() {
-    let (mut core, now) = core_with_roster();
+    let (mut core, now) = core_with_member_list();
     assert!(panel_text(panel_of(&open_page(&mut core, now))).contains("No player is banned."));
     assert_eq!(
         core.handle(officer("bans:add", &[], "b1"), now),
@@ -224,7 +224,7 @@ fn unban_audit() -> Action {
 
 #[test]
 fn an_officer_lifts_a_ban_on_the_page_or_with_unban() {
-    let (mut core, now) = core_with_roster();
+    let (mut core, now) = core_with_member_list();
     core.handle(officer_slash("ban", &["Steve", "spam"], "t1"), now);
     core.handle(steve(), now);
     open_page(&mut core, now);
@@ -297,7 +297,7 @@ fn core_with_ban(ban: Ban) -> (Core, Instant) {
         },
     ));
     core.handle(Event::Connected(Side::Discord), now);
-    core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
+    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
     (core, now)
 }
 
@@ -396,7 +396,7 @@ fn the_kick_of_a_banned_player_who_joins_waits_for_its_answer_and_is_audited() {
 
 #[test]
 fn a_timed_ban_ends_with_one_audit_entry() {
-    let (mut core, now) = core_with_roster();
+    let (mut core, now) = core_with_member_list();
     core.handle(officer_slash("ban", &["Steve", "spam", "1h"], "t1"), now);
     core.handle(steve(), now);
     let ended = vec![

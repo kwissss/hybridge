@@ -154,8 +154,13 @@ pub(super) fn valid_uuid(uuid: &str) -> bool {
 impl Core {
     // The newest answer for the name decides. A guild member's name finds the UUID however old
     // the answer is, because the member list shows a new name, whose check asks Mojang again.
-    // Returns the UUID and the name as Mojang writes it.
+    // Returns the UUID and the name as Mojang writes it. The login names the bridge account.
     pub(super) fn known_player(&self, player: &str) -> Option<(&str, &str)> {
+        if let Some(account) = self.bridge_account_player()
+            && account.1.eq_ignore_ascii_case(player)
+        {
+            return Some(account);
+        }
         self.directory
             .names
             .values()
@@ -167,9 +172,10 @@ impl Core {
 
     // Mojang's answers also name players outside the guild, so they are no member names.
     pub(super) fn member_names(&self) -> Vec<&str> {
-        if self.roster_known() {
-            self.roster_members()
-                .map(|(name, _)| name.as_str())
+        if self.member_list_known() {
+            self.listed_members()
+                .into_iter()
+                .map(|member| member.name)
                 .collect()
         } else {
             self.last_seen
@@ -184,7 +190,14 @@ impl Core {
     }
 
     pub(super) fn name_of(&self, uuid: &str) -> Option<&str> {
-        self.directory.name_of(uuid)
+        match self.bridge_account_player() {
+            Some((account, name)) if account == uuid => Some(name),
+            _ => self.directory.name_of(uuid),
+        }
+    }
+
+    fn bridge_account_player(&self) -> Option<(&str, &str)> {
+        Some((self.bridge_account.uuid()?, self.bridge_account.name()?))
     }
 
     // A UUID that the directory cannot name yet shows as itself, until find_name names it.
@@ -259,7 +272,11 @@ impl Core {
                 if self.last_seen.has(uuid) {
                     actions.extend(self.name_changed(uuid, &before.name, name));
                 }
-                actions.extend(self.name_announced());
+                let player = Player {
+                    uuid: uuid.clone(),
+                    name: name.clone(),
+                };
+                actions.extend(self.name_announced(&player, now));
             }
         }
         let answer = match answer {
@@ -269,7 +286,7 @@ impl Core {
         };
         actions.extend(match (fetch, answer) {
             (Fetch::UuidOfName(name), answer) => self.announce(&Announcement { name, answer }, now),
-            (_, Ok(_)) => self.name_announced(),
+            (_, Ok(player)) => self.name_announced(&player, now),
             (_, Err(_)) => vec![],
         });
         actions
