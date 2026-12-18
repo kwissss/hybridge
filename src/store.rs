@@ -98,7 +98,14 @@ const MIGRATIONS: &[&str] = &["
 
 #[derive(Debug)]
 pub enum OpenError {
-    Newer { found: usize, known: usize },
+    Newer {
+        found: usize,
+        known: usize,
+    },
+    Backup {
+        version: usize,
+        err: Box<dyn std::error::Error + Send + Sync>,
+    },
     Sqlite(rusqlite::Error),
     File(std::io::Error),
 }
@@ -110,6 +117,11 @@ impl std::fmt::Display for OpenError {
                 f,
                 "{DATABASE} has schema version {found}, but this Hybridge knows only up to \
                  {known}, so start the newer Hybridge that wrote it"
+            ),
+            OpenError::Backup { version, err } => write!(
+                f,
+                "cannot copy {DATABASE} to {DATABASE}.v{version}.bak before its schema changes, \
+                 so Hybridge did not change it: {err}"
             ),
             OpenError::Sqlite(err) => write!(f, "cannot open {DATABASE}: {err}"),
             OpenError::File(err) => write!(f, "cannot create {DATABASE}: {err}"),
@@ -132,6 +144,10 @@ pub struct Store {
 
 impl Store {
     pub fn open(path: &Path) -> Result<Self, OpenError> {
+        Self::open_with(path, MIGRATIONS)
+    }
+
+    fn open_with(path: &Path, migrations: &[&str]) -> Result<Self, OpenError> {
         // The database holds a refresh token, so only the bridge user may read it. SQLite
         // gives its journal the same mode.
         OpenOptions::new()
@@ -141,7 +157,7 @@ impl Store {
             .open(path)
             .map_err(OpenError::File)?;
         let mut connection = Connection::open(path)?;
-        migrate(&mut connection)?;
+        migrate(&mut connection, path, migrations)?;
         Ok(Self {
             connection: Arc::new(Mutex::new(connection)),
         })
@@ -349,17 +365,20 @@ impl Store {
     }
 }
 
-fn migrate(connection: &mut Connection) -> Result<(), OpenError> {
+fn migrate(connection: &mut Connection, path: &Path, migrations: &[&str]) -> Result<(), OpenError> {
     let found: usize = connection
         .query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))
         .map(|version| usize::try_from(version).unwrap_or(usize::MAX))?;
-    if found > MIGRATIONS.len() {
+    if found > migrations.len() {
         return Err(OpenError::Newer {
             found,
-            known: MIGRATIONS.len(),
+            known: migrations.len(),
         });
     }
-    for (applied, migration) in MIGRATIONS.iter().enumerate().skip(found) {
+    if found > 0 && found < migrations.len() {
+        back_up(connection, path, found)?;
+    }
+    for (applied, migration) in migrations.iter().enumerate().skip(found) {
         let transaction = connection.transaction()?;
         transaction.execute_batch(migration)?;
         transaction.pragma_update(
@@ -369,6 +388,26 @@ fn migrate(connection: &mut Connection) -> Result<(), OpenError> {
         )?;
         transaction.commit()?;
     }
+    Ok(())
+}
+
+// VACUUM INTO writes a consistent copy of a live database, but only into a missing or empty
+// file. SQLite would create the file readable by all, so it gets the empty file with the
+// database's mode. A copy from an earlier try at the same version is replaced.
+fn back_up(connection: &Connection, path: &Path, version: usize) -> Result<(), OpenError> {
+    let mut backup = path.as_os_str().to_owned();
+    backup.push(format!(".v{version}.bak"));
+    let failed = |err| OpenError::Backup { version, err };
+    OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&backup)
+        .map_err(|err| failed(Box::new(err)))?;
+    connection
+        .execute("VACUUM INTO ?1", [backup.to_string_lossy()])
+        .map_err(|err| failed(Box::new(err)))?;
     Ok(())
 }
 

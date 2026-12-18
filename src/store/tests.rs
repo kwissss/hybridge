@@ -222,6 +222,74 @@ fn a_database_from_a_newer_version_stops_the_start() {
     );
 }
 
+// MIGRATIONS has one entry, so no released schema is older than the current one. A test-only
+// second migration makes the current schema the older one.
+fn one_migration_later() -> Vec<&'static str> {
+    vec![
+        MIGRATIONS[0],
+        "CREATE TABLE later (id INTEGER PRIMARY KEY);",
+    ]
+}
+
+fn backups(folder: &Folder) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(&folder.0)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|name| name.ends_with(".bak"))
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn a_migration_first_keeps_a_private_copy_of_the_old_database() {
+    let folder = Folder::new("backup");
+    let store = Store::open(&folder.database()).unwrap();
+    store.save_microsoft_token("before the migration");
+    drop(store);
+    let store = Store::open_with(&folder.database(), &one_migration_later()).unwrap();
+    store.save_microsoft_token("after the migration");
+    drop(store);
+    assert_eq!(backups(&folder), ["hybridge.db.v1.bak"]);
+    let backup = folder.0.join("hybridge.db.v1.bak");
+    let mode = std::fs::metadata(&backup).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+    // The copy is still at schema version 1, or this open would refuse a newer database.
+    let old = Store::open(&backup).unwrap();
+    assert_eq!(
+        old.microsoft_token().as_deref(),
+        Some("before the migration")
+    );
+}
+
+#[test]
+fn a_fresh_or_current_database_gets_no_copy() {
+    let folder = Folder::new("no-backup");
+    drop(Store::open(&folder.database()).unwrap());
+    drop(Store::open(&folder.database()).unwrap());
+    assert_eq!(backups(&folder), Vec::<String>::new());
+}
+
+#[test]
+fn a_failed_copy_stops_the_start_before_the_migration() {
+    let folder = Folder::new("backup-fails");
+    drop(Store::open(&folder.database()).unwrap());
+    std::fs::create_dir(folder.0.join("hybridge.db.v1.bak")).unwrap();
+    let Err(err) = Store::open_with(&folder.database(), &one_migration_later()) else {
+        panic!("the migration ran without a copy");
+    };
+    let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
+    assert!(
+        err.to_string().starts_with(
+            "cannot copy /config/hybridge.db to /config/hybridge.db.v1.bak before its schema \
+             changes, so Hybridge did not change it: "
+        ),
+        "{err}"
+    );
+    // The database is still at schema version 1, or this open would refuse a newer database.
+    Store::open(&folder.database()).unwrap();
+}
+
 #[test]
 fn only_the_bridge_user_can_read_the_database() {
     let folder = Folder::new("mode");
