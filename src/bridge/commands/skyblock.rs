@@ -65,12 +65,9 @@ const SKILL_LIST: [Skill; 10] = [
     }),
     skill("Mining", 60),
     skill("Combat", 60),
-    // Foraging from 51 to 53 needs tier IX of the Fig, Mangrove and Helix log
-    // collections, which count as reached. Each shop upgrade in the extra level cap
-    // unlocks one level above them.
-    capped("Foraging", 53, |member| {
-        level_count(&member["player_data"]["experience"]["SKILL_FORAGING_extra_level_cap"])
-    }),
+    // Foraging counts up to its highest cap, 57, for every player, because the
+    // profile does not show every unlock above 50 reliably.
+    skill("Foraging", 57),
     skill("Fishing", 50),
     skill("Enchanting", 60),
     skill("Alchemy", 50),

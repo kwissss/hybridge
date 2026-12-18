@@ -50,8 +50,8 @@ fn skills_show_the_skill_average_and_each_skill_level() {
     let answer = game_answer("!skills PolarBlunk", HYPIXEL_MEMBER_PROFILES);
     assert_eq!(
         answer,
-        "Skill average for PolarBlunk (Apple) is 55.6, with Farming 60, Mining 60, Combat 60, \
-         Foraging 56, Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 60 and Hunting 50."
+        "Skill average for PolarBlunk (Apple) is 55.7, with Farming 60, Mining 60, Combat 60, \
+         Foraging 57, Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 60 and Hunting 50."
     );
     assert!(!answer.contains(": "), "{answer}");
 }
@@ -78,7 +78,7 @@ fn level_answers_take_the_shape_of_pridge_level_rules() {
         (
             "!skills PolarBlunk FORAGING",
             HYPIXEL_MEMBER_PROFILES,
-            "Foraging level for PolarBlunk (Apple): 56 | Total XP: 143,473,324 | Overflow XP: 58,000,899",
+            "Foraging level for PolarBlunk (Apple): 57 | Total XP: 143,473,324 | Overflow XP: 51,900,899",
         ),
         (
             "!skills PolarBlunk taming",
@@ -174,15 +174,11 @@ fn skills_above_50_need_the_players_cap_unlocks() {
         let member = member.as_object_mut().unwrap();
         member.remove("jacobs_contest");
         member.remove("pets_data");
-        member["player_data"]["experience"]
-            .as_object_mut()
-            .unwrap()
-            .remove("SKILL_FORAGING_extra_level_cap");
     });
     assert_eq!(
         game_answer("!skills PolarBlunk", &without),
-        "Skill average for PolarBlunk (Apple) is 53.3, with Farming 50, Mining 60, Combat 60, \
-         Foraging 53, Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 50 and Hunting 50."
+        "Skill average for PolarBlunk (Apple) is 53.7, with Farming 50, Mining 60, Combat 60, \
+         Foraging 57, Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 50 and Hunting 50."
     );
     let fewer = apple_with(|member| {
         member["jacobs_contest"]["perks"]["farming_level_cap"] = 5.into();
@@ -203,7 +199,7 @@ fn skills_above_50_need_the_players_cap_unlocks() {
         (
             "!skills PolarBlunk foraging",
             &without,
-            "Foraging level for PolarBlunk (Apple): 53 | Total XP: 143,473,324 | Overflow XP: 74,500,899",
+            "Foraging level for PolarBlunk (Apple): 57 | Total XP: 143,473,324 | Overflow XP: 51,900,899",
         ),
         (
             "!skills PolarBlunk farming",
