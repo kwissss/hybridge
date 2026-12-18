@@ -37,11 +37,15 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
     let cache = DefaultInMemoryCache::builder()
         .resource_types(panel::CACHED)
         .build();
+    // Discord sends MEMBER_UPDATE for the bot's own member without the GUILD_MEMBERS intent.
+    // It and GUILD_UPDATE keep the cache behind the panel's warnings current.
     let wanted = EventTypeFlags::READY
         | EventTypeFlags::RESUMED
         | EventTypeFlags::MESSAGE_CREATE
         | EventTypeFlags::GUILD_CREATE
+        | EventTypeFlags::GUILD_UPDATE
         | EventTypeFlags::GUILD_DELETE
+        | EventTypeFlags::MEMBER_UPDATE
         | EventTypeFlags::CHANNEL_CREATE
         | EventTypeFlags::CHANNEL_UPDATE
         | EventTypeFlags::CHANNEL_DELETE
