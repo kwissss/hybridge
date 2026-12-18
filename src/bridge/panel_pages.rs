@@ -6,8 +6,8 @@ use super::panel::PanelInput;
 use super::panel_view::Block;
 use super::setting::{KEYS, Key};
 use super::{
-    Action, Core, PanelResponse, bans_page, joining_page, members_page, motd, panel_view,
-    purge_page, settings_pages,
+    Action, Core, PanelResponse, auto_ranks_page, bans_page, joining_page, members_page, motd,
+    panel_view, purge_page, settings_pages,
 };
 
 // A page of the panel: its name in control IDs, who can open it, its section on the overview,
@@ -92,6 +92,7 @@ pages! {
     Bans => bans_page::PAGE,
     Joining => joining_page::PAGE,
     Purge => purge_page::PAGE,
+    AutoRanks => auto_ranks_page::PAGE,
 }
 
 impl Area {

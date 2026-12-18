@@ -1,8 +1,8 @@
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use super::{
     Ban, Change, Departure, InactivityNotice, JoinDate, LimitUse, Link, MotdSchedule,
-    PendingApproval, PlayerName, Refusal, Seen, WaitlistState,
+    PendingApproval, PlayerName, RankRule, Refusal, Seen, WaitlistState,
 };
 
 // One line gives a table both its field and its part, so the store cannot load a table that
@@ -53,4 +53,8 @@ kept_state! {
     PendingApprovals pending_approvals: Vec<PendingApproval>,
     // Mojang's answers for the player directory.
     PlayerNames player_names: Vec<PlayerName>,
+    // The confirmed rules of automatic ranks.
+    RankRules rank_rules: Vec<RankRule>,
+    // The start of the last daily run of automatic ranks.
+    LastRankRun last_rank_run: Option<SystemTime>,
 }

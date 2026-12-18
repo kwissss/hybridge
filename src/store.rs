@@ -22,6 +22,7 @@ mod limits;
 mod links;
 mod motd;
 mod player_names;
+mod rank_rules;
 mod waitlist;
 
 pub const DATABASE: &str = "/config/hybridge.db";
@@ -95,6 +96,8 @@ const MIGRATIONS: &[&str] = &["
         player TEXT NOT NULL
     );
     CREATE TABLE player_names (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL);
+    CREATE TABLE rank_rules (rank TEXT PRIMARY KEY, experience INTEGER, days INTEGER, level INTEGER);
+    CREATE TABLE rank_run (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL);
 "];
 
 #[derive(Debug)]
@@ -301,6 +304,8 @@ impl Store {
             departures: self.departures(),
             pending_approvals: self.pending_approvals(),
             player_names: self.player_names(),
+            rank_rules: self.rank_rules(),
+            last_rank_run: self.last_rank_run(),
             history: self.history(5),
         }
     }
@@ -321,6 +326,8 @@ impl Store {
             Part::Departures(departures) => self.save_departures(departures),
             Part::PendingApprovals(pending) => self.save_pending_approvals(pending),
             Part::PlayerNames(answers) => self.save_player_names(answers),
+            Part::RankRules(rules) => self.save_rank_rules(rules),
+            Part::LastRankRun(at) => self.save_last_rank_run(*at),
         }
     }
 

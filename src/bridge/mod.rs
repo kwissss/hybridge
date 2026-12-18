@@ -2,6 +2,8 @@ mod accounts;
 mod anniversaries;
 mod answer_style;
 mod auto_link;
+mod auto_ranks;
+mod auto_ranks_page;
 mod bans;
 mod bans_page;
 mod bridge_account;
@@ -71,6 +73,8 @@ use accounts::Links;
 pub use anniversaries::JoinDate;
 use auto_link::AutoLinks;
 pub use auto_link::Refusal;
+use auto_ranks::AutoRanks;
+pub use auto_ranks::RankRule;
 pub use bans::Ban;
 use bans::Bans;
 use bridge_account::BridgeAccount;
@@ -216,6 +220,7 @@ pub struct Core {
     directory: Directory,
     members: Members,
     purge: purge::Purge,
+    auto_ranks: AutoRanks,
     bans: Bans,
     joining: Joining,
     invites: Invites,
@@ -252,6 +257,8 @@ impl Core {
             departures,
             pending_approvals,
             player_names,
+            rank_rules,
+            last_rank_run,
             history,
         } = kept;
         Self {
@@ -289,6 +296,7 @@ impl Core {
             lookups: Lookups::default(),
             members: Members::default(),
             purge: purge::Purge::default(),
+            auto_ranks: AutoRanks::new(rank_rules, last_rank_run),
             joining: Joining::default(),
             invites: Invites::default(),
             join_cards: JoinCards::default(),
@@ -324,6 +332,7 @@ impl Core {
         actions.extend(self.expire_join_requests(now));
         actions.extend(self.motd_schedule_tick(now));
         actions.extend(self.anniversaries_tick(now));
+        actions.extend(self.auto_ranks_tick(now));
         actions.extend(self.unhandled.due(now));
 
         actions.extend(self.waitlist_tick(now));

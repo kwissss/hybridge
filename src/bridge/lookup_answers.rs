@@ -156,6 +156,16 @@ impl Core {
                     let level = answer.map(|profile| skyblock_level(&profile));
                     actions.extend(self.join_request(&player, check, Some(level), now));
                 }
+                Outcome::Answer(
+                    Ask {
+                        purpose: Purpose::AutoRank(uuid),
+                        ..
+                    },
+                    answer,
+                ) => {
+                    let level = answer.ok().map(|profile| skyblock_level(&profile));
+                    actions.extend(self.rank_level_found(uuid, level, now));
+                }
                 Outcome::Answer(ask, answer) if matches!(ask.purpose, Purpose::AutoAccept) => {
                     actions.extend(self.join_level_found(&ask.player, answer, now));
                 }

@@ -333,6 +333,10 @@ impl Core {
     }
 
     // Open panels show news, such as a checked API key, without a click.
+    pub(super) fn panel_shows(&self, area: Area) -> bool {
+        self.panels.open.values().any(|open| open.area == area)
+    }
+
     pub(super) fn redraw_panels(&self, shows: impl Fn(Area) -> bool) -> Vec<Action> {
         self.panels
             .open

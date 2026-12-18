@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use super::*;
 use crate::bridge::{
     Ban, DailyLimit, Departure, InactivityNotice, JoinDate, Kick, LimitUse, MessageRef,
-    MotdSchedule, Offer, PendingApproval, PlayerName, WaitlistState,
+    MotdSchedule, Offer, PendingApproval, PlayerName, RankRule, WaitlistState,
 };
 
 // Each test gets its own folder, so the tests can run at the same time.
@@ -425,6 +425,38 @@ fn join_dates_survive_a_restart_by_uuid() {
             date(polarblunk, 1_600_000_000, None)
         ]
     );
+}
+
+#[test]
+fn rank_rules_in_their_order_and_the_last_run_survive_a_restart() {
+    let folder = Folder::new("rank-rules");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).rank_rules, []);
+    assert_eq!(kept(&store).last_rank_run, None);
+    let rule = |rank: &str, experience, days, level| RankRule {
+        rank: rank.into(),
+        experience,
+        days,
+        level,
+    };
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", Some(50_000), Some(30), Some(240)),
+        rule("Hero", None, Some(365), None),
+    ];
+    save(
+        &store,
+        Part::RankRules(vec![rule("Old", None, Some(1), None)]),
+    );
+    save(&store, Part::RankRules(rules.clone()));
+    let run = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    save(&store, Part::LastRankRun(Some(run)));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).rank_rules, rules);
+    assert_eq!(kept(&store).last_rank_run, Some(run));
+    save(&store, Part::LastRankRun(None));
+    assert_eq!(kept(&store).last_rank_run, None);
 }
 
 #[test]
