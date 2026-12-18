@@ -76,7 +76,6 @@ fn a_kick_runs_only_after_the_officer_confirms() {
                 GUILD_CHANNEL,
                 notification(
                     "[VIP] Steve was kicked from the guild by Alice (Discord)!",
-                    "Steve",
                     RED
                 )
             ),

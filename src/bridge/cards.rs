@@ -23,21 +23,30 @@ pub fn head(player: &str) -> String {
 }
 
 // A post for players in the shape of Discord's layout components, which the adapter draws: a box
-// in the color, the player's head beside the first section, a divider between sections, and the
-// buttons at the bottom.
+// in the color, the player's head, a divider between sections, and the buttons at the bottom.
 #[derive(Debug, PartialEq)]
 pub struct Card {
     pub color: u32,
-    // The player whose head shows.
-    pub head: Option<String>,
-    // The UUID of the head's player, if the player directory knows it.
+    pub head: Option<CardHead>,
+    // The UUID of the thumbnail's player, if the player directory knows it.
     pub head_uuid: Option<String>,
     pub sections: Vec<String>,
     pub buttons: Vec<Button>,
 }
 
+// The player whose head a card shows, by name.
+#[derive(Debug, PartialEq)]
+pub enum CardHead {
+    // Large beside the first section, on a card about one player in depth.
+    Thumbnail(String),
+    // The player's head emoji at the start of the first section. The core puts it in the text
+    // before the card goes out, or leaves it out.
+    Emoji(String),
+}
+
 impl Card {
-    // The adapter puts the player in a URL, so only a valid name gets a head.
+    // The player's head emoji goes before the first section. The adapter puts the player in a
+    // URL, so only a valid name gets a head.
     pub fn new(
         color: u32,
         player: Option<&str>,
@@ -48,10 +57,18 @@ impl Card {
             color,
             head: player
                 .filter(|player| valid_player_name(player))
-                .map(Into::into),
+                .map(|player| CardHead::Emoji(player.into())),
             head_uuid: None,
             sections,
             buttons,
+        }
+    }
+
+    // A card about one player in depth, with the player's head large beside the first section.
+    pub fn in_depth(color: u32, player: &str, sections: Vec<String>, buttons: Vec<Button>) -> Self {
+        Self {
+            head: valid_player_name(player).then(|| CardHead::Thumbnail(player.into())),
+            ..Self::new(color, None, sections, buttons)
         }
     }
 

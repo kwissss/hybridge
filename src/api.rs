@@ -4,7 +4,7 @@ use reqwest::Client;
 use reqwest::header::HeaderMap;
 use tracing::{Instrument, warn};
 
-use crate::bridge::{ApiResponse, Fetch, Fetched, RateLimit};
+use crate::bridge::{ApiResponse, Fetch, Fetched, RateLimit, Source};
 use crate::telemetry::{self, HttpRequest, Outcome};
 
 const HYPIXEL: &str = "api.hypixel.net";
@@ -66,7 +66,7 @@ impl Api {
             ),
         };
         let mut request = self.client.get(format!("https://{host}{path}"));
-        if host == HYPIXEL && !fetch.news() {
+        if fetch.source() == Source::Hypixel {
             request = request.header("API-Key", &self.key);
         }
         let http = HttpRequest::start(host, "GET", template.into());

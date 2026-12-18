@@ -82,7 +82,7 @@ impl Heads {
         if fresh && let Ok(bytes) = tokio::fs::read(&file).await {
             return Head::File(bytes);
         }
-        let Some(bytes) = self.download(&uuid).await else {
+        let Some(bytes) = self.download("/avatar/{uuid}", head(&uuid)).await else {
             return Head::Missing;
         };
         if let Err(err) = tokio::fs::write(&file, &bytes).await {
@@ -91,10 +91,16 @@ impl Heads {
         Head::File(bytes)
     }
 
-    async fn download(&self, uuid: &str) -> Option<Vec<u8>> {
-        let http = HttpRequest::start(HOST, "GET", "/avatar/{uuid}".into());
+    // A head emoji is 128 by 128 pixels.
+    pub async fn emoji_image(&self, uuid: &str) -> Option<Vec<u8>> {
+        self.download("/avatar/{uuid}/128", format!("{}/128", head(uuid)))
+            .await
+    }
+
+    async fn download(&self, template: &str, url: String) -> Option<Vec<u8>> {
+        let http = HttpRequest::start(HOST, "GET", template.into());
         let result = async {
-            let response = self.client.get(head(uuid)).send().await?;
+            let response = self.client.get(url).send().await?;
             let status = response.status();
             Ok::<_, reqwest::Error>((status, response.bytes().await?))
         }

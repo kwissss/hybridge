@@ -55,7 +55,7 @@ impl Core {
                 player,
                 good,
             }) => {
-                // The member list follows guild notifications, also without notification notices.
+                // The member list follows guild notifications.
                 let mut actions = Vec::new();
                 let taken = (player.as_deref())
                     .filter(|_| kind == Notification::JoinedGuild)

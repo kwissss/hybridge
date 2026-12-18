@@ -38,6 +38,9 @@ impl Core {
         for (message, found) in self.chat_posts.finding.collect(announcement) {
             self.chat_player_found(message, found);
         }
+        for (number, _) in self.head_emojis.finding.collect(announcement) {
+            self.head_player_found(number);
+        }
         for ((tag, at), found) in self.login_notices.finding.collect(announcement) {
             actions.extend(self.login_notice_found(tag, at, found));
         }

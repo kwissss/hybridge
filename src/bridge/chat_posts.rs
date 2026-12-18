@@ -3,7 +3,8 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::cards::{RED, alert, escaped, head};
-use super::directory::{Player, Unknown, Waiting};
+use super::directory::{Player, Unknown, Waiting, valid_player_name};
+use super::head_emojis::{HEAD_GAP, HEAD_ROOM};
 use super::posts::Owner;
 use super::{Action, Card, Chat, Core, MessageRef, Post, Relayed};
 
@@ -50,16 +51,23 @@ pub struct ChatEmbed {
 pub enum RelayedLines {
     Embeds(Vec<ChatEmbed>),
     Card(Card),
-    PlayerCard {
-        name: String,
-        avatar: String,
-        card: Card,
-    },
-    Player {
-        name: String,
-        avatar: String,
-        text: String,
-    },
+    PlayerCard { player: AsPlayer, card: Card },
+    Player { player: AsPlayer, text: String },
+}
+
+// The name and head that a webhook posts as.
+#[derive(Debug, PartialEq)]
+pub struct AsPlayer {
+    pub name: String,
+    pub avatar: String,
+}
+
+// One post of relayed lines, and the messages of each chat in it.
+#[derive(Debug, PartialEq)]
+pub struct ChatPost {
+    pub channel: NonZeroU64,
+    pub lines: RelayedLines,
+    pub relayed: Vec<Relayed>,
 }
 
 // A line for Discord: the player's name without the rank, and the rank color.
@@ -73,6 +81,21 @@ pub struct RelayLine {
 // of the named player as its icon.
 pub fn relayed_player<'a>(author_line: &'a str, icon_url: Option<&str>) -> Option<&'a str> {
     (icon_url == Some(head(author_line).as_str())).then_some(author_line)
+}
+
+// Reads the player name back from a card of the card style, whose first line is only the name
+// in bold, after the player's head emoji if it has one, over the lines.
+pub fn carded_player(text: &str) -> Option<String> {
+    let (first, _) = text.split_once('\n')?;
+    let first = match first.split_once(HEAD_GAP) {
+        Some((head, name)) if head.starts_with("<:") && head.ends_with('>') => name,
+        _ => first,
+    };
+    let name = first
+        .strip_prefix("**")?
+        .strip_suffix("**")?
+        .replace("\\_", "_");
+    valid_player_name(&name).then_some(name)
 }
 
 pub struct Batch {
@@ -153,7 +176,9 @@ impl Batch {
                     && parts.iter().all(|part| length(part) <= 4096)
                     && text + name * parts.len() <= 6000
             }
-            ChatStyle::Card => parts.len() == 1 && length(&self.title()) + 1 + text <= 4000,
+            ChatStyle::Card => {
+                parts.len() == 1 && HEAD_ROOM + length(&self.title()) + 1 + text <= 4000
+            }
             ChatStyle::PlayerCard => parts.len() == 1 && text <= 4000,
             ChatStyle::Player => parts.len() == 1 && text <= 2000,
         }
@@ -163,13 +188,14 @@ impl Batch {
         format!("**{}**", escaped(&self.name))
     }
 
-    fn card(&self, sections: Vec<String>) -> Card {
-        Card {
-            color: self.color,
-            head: None,
-            head_uuid: None,
-            sections,
-            buttons: Vec::new(),
+    fn card(&self, head: Option<&str>, sections: Vec<String>) -> Card {
+        Card::new(self.color, head, sections, Vec::new())
+    }
+
+    fn as_player(&self, avatar: String) -> AsPlayer {
+        AsPlayer {
+            name: self.name.clone(),
+            avatar,
         }
     }
 
@@ -189,16 +215,15 @@ impl Batch {
                     .collect(),
             ),
             ChatStyle::Card => {
-                RelayedLines::Card(self.card(vec![format!("{}\n{text}", self.title())]))
+                let section = format!("{}\n{text}", self.title());
+                RelayedLines::Card(self.card(Some(&self.name), vec![section]))
             }
             ChatStyle::PlayerCard => RelayedLines::PlayerCard {
-                name: self.name.clone(),
-                avatar,
-                card: self.card(vec![text]),
+                player: self.as_player(avatar),
+                card: self.card(None, vec![text]),
             },
             ChatStyle::Player => RelayedLines::Player {
-                name: self.name.clone(),
-                avatar,
+                player: self.as_player(avatar),
                 text,
             },
         }
@@ -207,7 +232,7 @@ impl Batch {
 
 #[derive(Default)]
 pub(super) struct ChatPosts {
-    // By the message ID of a post in a card or player style, the UUID of its player.
+    // By the message ID of a post in a player style, the UUID of its player.
     players: VecDeque<(NonZeroU64, String)>,
     // A post waits for the UUID of its player.
     pub(super) finding: Waiting<NonZeroU64>,
@@ -274,25 +299,18 @@ impl Core {
         vec![self.post_batch(full)]
     }
 
-    // A post in the embed style names its player itself, and the core waits for the message ID
-    // of any other.
+    // A post in the embed or card style names its player itself, and the core waits for the
+    // message ID of a webhook's post.
     pub(super) fn post_batch(&mut self, batch: Batch) -> Action {
-        let channel = batch.channel;
-        let lines = batch.lines();
-        let relayed = batch.relayed.clone();
-        if batch.style == ChatStyle::Embed {
-            return Action::PostChat {
-                channel,
-                lines,
-                relayed,
-            };
-        }
-        let post = Post::Chat {
-            channel,
-            lines,
-            relayed,
+        let post = ChatPost {
+            channel: batch.channel,
+            lines: batch.lines(),
+            relayed: batch.relayed.clone(),
         };
-        self.posts.post(Owner::Chat(batch), post).1
+        if !batch.style.as_player() {
+            return Action::PostChat(post);
+        }
+        self.posts.post(Owner::Chat(batch), Post::Chat(post)).1
     }
 
     pub(super) fn post_due_batches(&mut self, now: Instant) -> Vec<Action> {

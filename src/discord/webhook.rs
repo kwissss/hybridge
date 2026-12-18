@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::Ordering::Relaxed;
 
 use tokio::sync::Mutex;
 use tracing::warn;
@@ -12,7 +14,8 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, WebhookMarker};
 
 use super::http::send;
-use super::post::{WAITS, passes};
+use super::post::retried;
+use crate::bridge::AsPlayer;
 
 // Discord refuses a webhook name with "discord" in it.
 const NAME: &str = "Hybridge";
@@ -24,6 +27,7 @@ pub enum Sent {
     Failed,
 }
 
+#[derive(Clone, Copy)]
 pub enum Body<'a> {
     Text(&'a str),
     Card(&'a [Component]),
@@ -59,53 +63,50 @@ impl Webhooks {
         &self,
         application: Id<ApplicationMarker>,
         channel: NonZeroU64,
-        name: &str,
-        avatar: &str,
+        player: &AsPlayer,
         body: Body<'_>,
     ) -> Sent {
-        let no_pings = AllowedMentions::default();
-        let mut waits = WAITS.iter();
+        let no_pings = &AllowedMentions::default();
         // Someone can delete the webhook, and then the bot makes a new one.
-        let mut deleted = false;
-        loop {
-            let (id, token) = match self.webhook(application, channel).await {
-                Ok(webhook) => webhook,
-                Err(sent) => return sent,
-            };
-            let request = (self.client.execute_webhook(id, &token))
-                .username(name)
-                .avatar_url(avatar)
-                .allowed_mentions(Some(&no_pings));
-            // twilight checks the components against the flags set before them.
-            let request = match body {
-                Body::Text(text) => request.content(text),
-                Body::Card(components) => request
-                    .flags(MessageFlags::IS_COMPONENTS_V2)
-                    .components(components),
-            };
-            let err = match send(&self.client, request.wait()).await {
-                Ok(posted) => {
-                    return match posted.model().await {
-                        Ok(message) => Sent::Posted(message.id.into_nonzero()),
-                        Err(err) => {
-                            warn!(error = %err, "cannot read a post");
-                            Sent::Failed
-                        }
-                    };
+        let deleted = &AtomicBool::new(false);
+        let posted = retried(|| async move {
+            loop {
+                let (id, token) = match self.webhook(application, channel).await {
+                    Ok(webhook) => webhook,
+                    Err(sent) => return Ok(Err(sent)),
+                };
+                let request = (self.client.execute_webhook(id, &token))
+                    .username(&player.name)
+                    .avatar_url(&player.avatar)
+                    .allowed_mentions(Some(no_pings));
+                // twilight checks the components against the flags set before them.
+                let request = match body {
+                    Body::Text(text) => request.content(text),
+                    Body::Card(components) => request
+                        .flags(MessageFlags::IS_COMPONENTS_V2)
+                        .components(components),
+                };
+                match send(&self.client, request.wait()).await {
+                    Err(err) if status(&err) == Some(404) && !deleted.swap(true, Relaxed) => {
+                        self.known.lock().await.remove(&channel);
+                    }
+                    result => return result.map(Ok),
                 }
-                Err(err) => err,
-            };
-            if status(&err) == Some(404) && !deleted {
-                deleted = true;
-                self.known.lock().await.remove(&channel);
-                continue;
             }
-            match waits.next().filter(|_| passes(&err)) {
-                Some(wait) => tokio::time::sleep(*wait).await,
-                None => {
-                    warn!(error = %err, "cannot post to Discord as the player");
-                    return Sent::Failed;
+        })
+        .await;
+        match posted {
+            Ok(Ok(posted)) => match posted.model().await {
+                Ok(message) => Sent::Posted(message.id.into_nonzero()),
+                Err(err) => {
+                    warn!(error = %err, "cannot read a post");
+                    Sent::Failed
                 }
+            },
+            Ok(Err(sent)) => sent,
+            Err(err) => {
+                warn!(error = %err, "cannot post to Discord as the player");
+                Sent::Failed
             }
         }
     }

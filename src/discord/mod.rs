@@ -21,15 +21,16 @@ use twilight_http::Client;
 use twilight_model::application::interaction::modal::ModalInteractionComponent;
 use twilight_model::application::interaction::{InteractionData, InteractionType};
 use twilight_model::channel::Message;
-use twilight_model::channel::message::MessageType;
+use twilight_model::channel::message::component::Component;
+use twilight_model::channel::message::{MessageFlags, MessageType};
 use twilight_model::guild::PartialMember;
 use twilight_model::id::Id;
 use twilight_model::id::marker::UserMarker;
 use twilight_model::user::User;
 
 use crate::bridge::{
-    Attachment, Autocomplete, ButtonPress, DiscordMessage, DiscordUser, Event, Interaction,
-    MentionNames, ModalSubmit, PostedEmbed, Reply, Side, SlashCommand,
+    Attachment, Autocomplete, BridgePost, ButtonPress, DiscordMessage, DiscordUser, Event,
+    Interaction, MentionNames, ModalSubmit, PostedEmbed, Reply, Side, SlashCommand,
 };
 use slash_commands::{arguments, focused, register_commands};
 
@@ -256,15 +257,22 @@ fn discord_message(
             target.webhook_id.is_some(),
         ),
         bridge_post: (Some(target.author.id) == own_id).then(|| {
-            target
-                .embeds
-                .iter()
-                .filter_map(|embed| embed.author.as_ref())
-                .map(|author| PostedEmbed {
-                    author: author.name.clone(),
-                    icon_url: author.icon_url.clone(),
-                })
-                .collect()
+            let card = target
+                .flags
+                .is_some_and(|flags| flags.contains(MessageFlags::IS_COMPONENTS_V2));
+            if card {
+                return BridgePost::Card(first_text(&target.components).unwrap_or_default());
+            }
+            let embeds = target.embeds.iter();
+            let authors = embeds.filter_map(|embed| embed.author.as_ref());
+            BridgePost::Embeds(
+                authors
+                    .map(|author| PostedEmbed {
+                        author: author.name.clone(),
+                        icon_url: author.icon_url.clone(),
+                    })
+                    .collect(),
+            )
         }),
         message: target.id.into_nonzero(),
     });
@@ -292,6 +300,15 @@ fn discord_message(
         names,
         server: message.guild_id.map(Id::into_nonzero),
     }
+}
+
+fn first_text(components: &[Component]) -> Option<String> {
+    components.iter().find_map(|component| match component {
+        Component::Container(container) => first_text(&container.components),
+        Component::Section(section) => first_text(&section.components),
+        Component::TextDisplay(text) => Some(text.content.clone()),
+        _ => None,
+    })
 }
 
 fn typed_text(component: &ModalInteractionComponent) -> Option<String> {

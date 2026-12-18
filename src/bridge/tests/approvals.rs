@@ -180,7 +180,7 @@ pub(super) fn told(text: &str) -> Action {
         member: OFFICER,
         card: Card {
             color: RED,
-            head: Some("Steve".into()),
+            head: None,
             head_uuid: None,
             sections: vec![text.into()],
             buttons: Vec::new(),
@@ -213,10 +213,7 @@ fn a_denied_request_tells_the_officer_who_asked() {
                 Response::UpdateCard(answer("Demote", "<@9> denied /demote Steve.", RED))
             ),
             audit_of("Demote", "/demote Steve", "Denied by <@9>.", RED),
-            known(
-                told("<@9> denied your request for /demote Steve, so it did not run."),
-                STEVE
-            ),
+            told("<@9> denied your request for /demote Steve, so it did not run."),
         ]
     );
     assert_eq!(
@@ -257,12 +254,9 @@ fn a_request_ends_unanswered_after_24_hours() {
                 "Nobody approved it within 24 hours.",
                 YELLOW
             ),
-            known(
-                told(
-                    "Nobody approved your request for /demote Steve within 24 hours, so it did \
+            told(
+                "Nobody approved your request for /demote Steve within 24 hours, so it did \
                      not run."
-                ),
-                STEVE
             ),
         ]
     );

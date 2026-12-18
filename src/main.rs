@@ -154,6 +154,11 @@ async fn main() -> ExitCode {
         stopping: false,
     };
     let _ = shutdown.send(Event::CheckKey).await;
+    // The core learns which heads exist, so it uploads only new ones.
+    let (head_poster, heads_listed) = (effects.poster.clone(), effects.priority.clone());
+    tokio::spawn(async move {
+        let _ = heads_listed.send(Event::HeadEmojis(head_poster.head_emojis().await));
+    });
     let mut core_task = tokio::spawn(run_core(core, events_rx, priority_rx, effects));
 
     let (stop_serving, serving) = watch::channel(());

@@ -1,8 +1,8 @@
 use emojis::SkinTone;
 
 use super::chat_line::Chat;
-use super::chat_posts::relayed_player;
-use super::{DiscordMessage, LinkEncoder, MentionNames, links};
+use super::chat_posts::{carded_player, relayed_player};
+use super::{BridgePost, DiscordMessage, LinkEncoder, MentionNames, links};
 
 pub struct Rendered {
     pub lines: Vec<String>,
@@ -49,15 +49,16 @@ pub fn render(
     let author = &message.author;
     let mut speaker = clean(&in_game_name(&author.display_name, &author.username));
     if let Some(reply) = &message.reply_to {
-        // Only chat embeds name a player. Posts from older versions can hold several
-        // players, and a reply names no embed, so those get no target either.
+        // Only chat embeds and chat cards name a player. Posts from older versions can hold
+        // several players, and a reply names no embed, so those get no target either.
         let target = match &reply.bridge_post {
             _ if relayed.is_some() => relayed.map(&mut clean),
             None => Some(clean(&in_game_name(
                 &reply.author.display_name,
                 &reply.author.username,
             ))),
-            Some(embeds) => {
+            Some(BridgePost::Card(text)) => carded_player(text).map(|name| clean(&name)),
+            Some(BridgePost::Embeds(embeds)) => {
                 let players: Option<Vec<&str>> = embeds
                     .iter()
                     .map(|embed| relayed_player(&embed.author, embed.icon_url.as_deref()))

@@ -93,18 +93,11 @@ pub(super) fn facts_of(card: &Card) -> Vec<(String, String)> {
     facts
 }
 
-// A card whose head the player directory can find by UUID.
-pub(super) fn with_uuid(card: Card, uuid: &str) -> Card {
-    Card {
-        head_uuid: Some(uuid.into()),
-        ..card
-    }
-}
-
-pub(super) fn notification(text: &str, player: &str, color: u32) -> Card {
+// Without the list of head emojis, a notification shows no head.
+pub(super) fn notification(text: &str, color: u32) -> Card {
     Card {
         color,
-        head: (!player.is_empty()).then(|| player.into()),
+        head: None,
         head_uuid: None,
         sections: vec![format!("**{}**", text.replace('_', "\\_"))],
         buttons: Vec::new(),

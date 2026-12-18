@@ -77,7 +77,7 @@ fn the_bridge_reads_both_sources_at_the_start_and_every_5_minutes() {
 }
 
 #[test]
-fn each_alert_has_a_setting_that_stops_its_reads() {
+fn each_kind_of_news_has_a_setting_that_stops_its_reads() {
     for (status, version, expected) in [
         (true, false, vec![&Fetch::HypixelStatus]),
         (false, true, vec![&Fetch::SkyBlockVersion]),
@@ -94,7 +94,7 @@ fn each_alert_has_a_setting_that_stops_its_reads() {
 }
 
 #[test]
-fn both_alerts_are_on_by_default() {
+fn both_kinds_of_news_are_on_by_default() {
     let mut core = core_from(Settings::default());
     let actions = core.handle(Event::Tick, Instant::now());
     assert_eq!(
@@ -125,7 +125,7 @@ fn a_new_incident_and_each_new_update_post_once_in_guild_chat_and_on_discord() {
                 "### Connectivity Issues\n**Investigating** · We are currently investigating connectivity issues across the network and web services.\n-# Hypixel status · [View the incident](https://status.hypixel.net/incidents/c2jh830qr3s7)"
             ),
             gc(
-                "Hypixel status: Connectivity Issues: We are currently investigating connectivity issues across the network and web services."
+                "Hypixel status | Connectivity Issues - We are currently investigating connectivity issues across the network and web services."
             ),
         ]
     );
@@ -144,9 +144,9 @@ fn a_new_incident_and_each_new_update_post_once_in_guild_chat_and_on_discord() {
                 "### Connectivity Issues\n**Resolved** · This incident has been resolved.\n-# Hypixel status · [View the incident](https://status.hypixel.net/incidents/c2jh830qr3s7)"
             ),
             gc(
-                "Hypixel status: Connectivity Issues: Connectivity has been restored and we are monitoring"
+                "Hypixel status | Connectivity Issues - Connectivity has been restored and we are monitoring"
             ),
-            gc("Hypixel status: Connectivity Issues: This incident has been resolved."),
+            gc("Hypixel status | Connectivity Issues - This incident has been resolved."),
         ]
     );
 
@@ -183,10 +183,10 @@ fn a_long_update_is_shortened_to_one_line() {
     );
     let actions = core.handle(fetched(Fetch::HypixelStatus, &long), now);
     let sent = sends_over_time(&mut core, actions, now);
-    // 255 bytes: the 40 bytes up to the update, 42 words and their spaces, "wo", and the 3
-    // bytes of the ellipsis.
+    // 255 bytes: the 42 bytes up to the update, 42 words and their spaces, and the 3 bytes of
+    // the ellipsis.
     let expected = format!(
-        "gc Hypixel status: Connectivity Issues: {}wo…",
+        "gc Hypixel status | Connectivity Issues - {}…",
         "word ".repeat(42)
     );
     assert_eq!(sent, vec![Action::SendInGame(expected)]);
@@ -205,12 +205,26 @@ fn the_first_version_the_bridge_ever_reads_is_only_stored() {
     assert_eq!(posts_and_lines(&mut core, actions, now), vec![]);
 }
 
+// The lastUpdated of the capture, in Unix seconds.
+const VERSION_UPDATED: u64 = 1_797_528_139;
+
+// The bridge starts this long after Hypixel updated the version, with the version before it kept.
+fn core_after_update(since: Duration) -> (Core, Instant) {
+    ready_core_with((
+        settings()
+            .with_hypixel_status(true)
+            .with_skyblock_updates(true)
+            .with_wall_start(unix_time(VERSION_UPDATED) + since),
+        Kept {
+            skyblock_version: Some("0.28.0.11".into()),
+            ..Kept::default()
+        },
+    ))
+}
+
 #[test]
-fn a_new_version_posts_once_also_when_it_came_while_the_bridge_was_down() {
-    let (mut core, now) = news_core(Kept {
-        skyblock_version: Some("0.28.0.11".into()),
-        ..Kept::default()
-    });
+fn a_new_version_from_the_last_day_posts_once() {
+    let (mut core, now) = core_after_update(Duration::from_secs(23 * 3600));
     let actions = core.handle(fetched(Fetch::SkyBlockVersion, SKYBLOCK_VERSION), now);
     assert!(
         actions.contains(&Action::Save(Part::SkyBlockVersion(Some(
@@ -236,6 +250,43 @@ fn a_new_version_posts_once_also_when_it_came_while_the_bridge_was_down() {
         !actions
             .iter()
             .any(|action| matches!(action, Action::Save(Part::SkyBlockVersion(_)))),
+        "{actions:?}"
+    );
+    assert_eq!(posts_and_lines(&mut core, actions, now), vec![]);
+}
+
+// docs/standards/answers.md rule 2: Pridge shows a line with ": " as a Discord message.
+#[test]
+fn news_lines_hold_no_colon_with_a_space() {
+    let (mut core, now) = news_core(Kept {
+        skyblock_version: Some("0.28.0.11".into()),
+        ..Kept::default()
+    });
+    core.handle(fetched(Fetch::HypixelStatus, STATUS_BEFORE_INCIDENT), now);
+    let investigating = STATUS_INVESTIGATING
+        .replace("Connectivity Issues", "Network: Connectivity Issues")
+        .replace("We are currently", "Update: we are currently");
+    let mut actions = core.handle(fetched(Fetch::HypixelStatus, &investigating), now);
+    actions.extend(core.handle(fetched(Fetch::SkyBlockVersion, SKYBLOCK_VERSION), now));
+    let sent = sends_over_time(&mut core, actions, now);
+    assert_eq!(sent.len(), 2, "{sent:?}");
+    for action in sent {
+        let Action::SendInGame(line) = action else {
+            panic!("{action:?}");
+        };
+        assert!(!line.contains(": "), "{line}");
+    }
+}
+
+// A version that changed while the bridge was down long ago, or while the news was off, is old.
+#[test]
+fn a_new_version_older_than_a_day_is_only_stored() {
+    let (mut core, now) = core_after_update(Duration::from_secs(24 * 3600));
+    let actions = core.handle(fetched(Fetch::SkyBlockVersion, SKYBLOCK_VERSION), now);
+    assert!(
+        actions.contains(&Action::Save(Part::SkyBlockVersion(Some(
+            "0.28.0.12".into()
+        )))),
         "{actions:?}"
     );
     assert_eq!(posts_and_lines(&mut core, actions, now), vec![]);

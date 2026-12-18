@@ -104,8 +104,12 @@ fn replies_name_the_target() {
             username: "hybridge".into(),
             bot: true,
         },
-        bridge_post: Some(embeds),
+        bridge_post: Some(BridgePost::Embeds(embeds)),
         message: MESSAGE_ID,
+    };
+    let bridge_card = |text: &str| Reply {
+        bridge_post: Some(BridgePost::Card(text.into())),
+        ..bridge_post(Vec::new())
     };
     let cases = [
         (
@@ -155,6 +159,26 @@ fn replies_name_the_target() {
                 author: "Steve joined.".into(),
                 icon_url: Some("https://mc-heads.net/avatar/Steve".into()),
             }]),
+            "Alice: hi",
+        ),
+        (
+            "reply to a relayed line in the card style",
+            bridge_card("**Steve\\_99**\nhi all\nanyone?"),
+            "Alice [to] Steve_99: hi",
+        ),
+        (
+            "reply to a relayed line in the card style with the player's head",
+            bridge_card("<:8667ba71b85a4004af54457a9734eed7:77>\u{2002}**Steve**\nhi all"),
+            "Alice [to] Steve: hi",
+        ),
+        (
+            "reply to a notice card of the bridge",
+            bridge_card("**Hybridge is online.**"),
+            "Alice: hi",
+        ),
+        (
+            "reply to a card of the bridge whose title is no player name",
+            bridge_card("**Microsoft login**\nLog in the bridge account here."),
             "Alice: hi",
         ),
         (

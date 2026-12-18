@@ -74,7 +74,6 @@ fn the_kicks_run_one_by_one_after_the_confirmation_each_with_an_audit_entry() {
             GUILD_CHANNEL,
             notification(
                 "[MVP+] Alex was kicked from the guild by Alice (Discord)!",
-                "Alex",
                 RED
             )
         )),

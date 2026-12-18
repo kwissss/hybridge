@@ -57,7 +57,7 @@ impl Core {
         let value = self.settings.get(key);
         let described = value.describe();
         let title = field.title.replace("{value}", &described);
-        if let Some(variable) = self.locked(key) {
+        if let Some(variable) = self.settings.locked(key) {
             return vec![Block::Text(format!(
                 "**{title}** 🔒 {described}\n-# Set by `{variable}`, so it cannot change here."
             ))];

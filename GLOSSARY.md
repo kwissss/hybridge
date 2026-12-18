@@ -129,7 +129,7 @@ A leave or a kick of a guild member, as the bridge saw it in the guild notificat
 _Avoid_: Exit, leave record, kick log
 
 **Hypixel news**:
-A card in the guild channel and a line in guild chat about Hypixel itself: each new incident or incident update on Hypixel's status page, and each new SkyBlock version. The bridge reads both every 5 minutes without the API key. The first read of the status page after a start only remembers its updates, so a restart posts no old one. The bridge keeps the last SkyBlock version, so a version that came while it was down still posts. Each has its own setting, on by default.
+A card in the guild channel and a line in guild chat about Hypixel itself: each new incident or incident update on Hypixel's status page, and each new SkyBlock version. The bridge reads both every 5 minutes without the API key. The first read of the status page after a start only remembers its updates, so a restart posts no old one. The bridge keeps the last SkyBlock version, and it posts a new one only when Hypixel changed it less than a day ago. So a version that came shortly before a start still posts, and an older one, such as from a long stop or while the setting was off, is only kept. Each has its own setting, on by default.
 _Avoid_: Alert (an alert is for staff in the log channel), announcement, notice
 
 **Change history**:
@@ -167,11 +167,15 @@ A post in a bridge channel about the bridge itself, such as that it is online, o
 _Avoid_: Announcement, status message
 
 **Card**:
-A message of the bot in Discord's layout components: a box in a color, with a player's head, sections, and buttons. Every post, answer, alert, and audit entry of the bridge is a card, such as the join request, the answer to a slash command, and the post about a player who joined the guild. A card holds at most 4,000 characters of text.
+A message of the bot in Discord's layout components: a box in a color, with sections and buttons. A card that names a player shows the player's head emoji before the bold name, and a card about one player in depth, such as the member card, a lookup answer, or a join request, shows the head large beside its first section instead. Every post, answer, alert, and audit entry of the bridge is a card, such as the join request, the answer to a slash command, and the post about a player who joined the guild. A card holds at most 4,000 characters of text.
 _Avoid_: Embed (only the `embed` chat style uses one), panel (the `/config` screen)
 
+**Head emoji**:
+A player's head as an emoji of the bot's Discord application, named by the player's UUID without dashes, which any server can show. The bridge lists the emojis at the start and uploads a head the first time a card needs it. The card waits a few hundred milliseconds for the upload, and goes without the head after 5 seconds or when the upload failed, which the bridge does not try again until the next start. Near Discord's limit of 2000 emojis, the least recently used head makes room.
+_Avoid_: Avatar, skin icon, face
+
 **Chat style**:
-How the bridge shows lines from the game in a bridge channel. `embed` puts the player's head and name over the lines in the rank color. `card` puts the name in bold over the lines in a card. `player_card` and `player` post through a webhook of the bot with the player's name and head, as a card or as plain text. No style shows the Hypixel rank. A reply to a post in any style names its player in the game: the `embed` style reads the player from the embed, and the other styles find the player's UUID by the post's message ID.
+How the bridge shows lines from the game in a bridge channel. `embed` puts the player's head and name over the lines in the rank color. `card` puts the name in bold over the lines in a card. `player_card` and `player` post through a webhook of the bot with the player's name and head, as a card or as plain text. No style shows the Hypixel rank. A reply to a post in any style names its player in the game: the `embed` and `card` styles read the player's name from the post, and the player styles find the player's UUID by the post's message ID.
 _Avoid_: Chat format, message style
 
 **Post tag**:

@@ -35,6 +35,13 @@ fn lines_card(text: &str) -> Card {
     }
 }
 
+fn steve() -> AsPlayer {
+    AsPlayer {
+        name: "Steve".into(),
+        avatar: HEAD.into(),
+    }
+}
+
 fn styled_lines(style: ChatStyle, text: &str) -> RelayedLines {
     match style {
         ChatStyle::Embed => RelayedLines::Embeds(vec![ChatEmbed {
@@ -45,13 +52,11 @@ fn styled_lines(style: ChatStyle, text: &str) -> RelayedLines {
         }]),
         ChatStyle::Card => RelayedLines::Card(lines_card(&format!("**Steve**\n{text}"))),
         ChatStyle::PlayerCard => RelayedLines::PlayerCard {
-            name: "Steve".into(),
-            avatar: HEAD.into(),
+            player: steve(),
             card: lines_card(text),
         },
         ChatStyle::Player => RelayedLines::Player {
-            name: "Steve".into(),
-            avatar: HEAD.into(),
+            player: steve(),
             text: text.into(),
         },
     }
@@ -64,20 +69,16 @@ fn relayed(messages: u32) -> Vec<Relayed> {
     }]
 }
 
-// Only the embed style needs no message ID, because a reply reads the player from the embed.
+// The embed and card styles need no message ID, because a reply reads the player from the post.
 fn expected_post(style: ChatStyle, text: &str, messages: u32) -> Action {
-    let lines = styled_lines(style, text);
+    let post = ChatPost {
+        channel: GUILD_CHANNEL,
+        lines: styled_lines(style, text),
+        relayed: relayed(messages),
+    };
     match style {
-        ChatStyle::Embed => Action::PostChat {
-            channel: GUILD_CHANNEL,
-            lines,
-            relayed: relayed(messages),
-        },
-        _ => untagged_post(Post::Chat {
-            channel: GUILD_CHANNEL,
-            lines,
-            relayed: relayed(messages),
-        }),
+        ChatStyle::Embed | ChatStyle::Card => Action::PostChat(post),
+        _ => untagged_post(Post::Chat(post)),
     }
 }
 
@@ -125,8 +126,8 @@ fn lines_of_one_player_join_one_post_in_each_style() {
     }
 }
 
-// The bot posts a card, and a webhook posts as the player, so the bridge finds the player of a
-// reply by the message ID of the post.
+// A webhook posts as the player, so the bridge finds the player of a reply to it by the message
+// ID of the post. The bot's embed and card name the player themselves.
 #[test]
 fn a_reply_to_a_relayed_line_names_the_player_in_each_style() {
     let bot = || DiscordUser {
@@ -144,10 +145,10 @@ fn a_reply_to_a_relayed_line_names_the_player_in_each_style() {
             ChatStyle::Embed,
             Reply {
                 author: bot(),
-                bridge_post: Some(vec![PostedEmbed {
+                bridge_post: Some(BridgePost::Embeds(vec![PostedEmbed {
                     author: "Steve".into(),
                     icon_url: Some(HEAD.into()),
-                }]),
+                }])),
                 message: POST,
             },
         ),
@@ -155,7 +156,7 @@ fn a_reply_to_a_relayed_line_names_the_player_in_each_style() {
             ChatStyle::Card,
             Reply {
                 author: bot(),
-                bridge_post: Some(Vec::new()),
+                bridge_post: Some(BridgePost::Card("**Steve**\nhi all".into())),
                 message: POST,
             },
         ),
@@ -180,7 +181,7 @@ fn a_reply_to_a_relayed_line_names_the_player_in_each_style() {
         let (mut core, now) =
             connected_core_with((settings().with_chat_style(style), steve_known()));
         let actions = relay(&mut core, steve_says("hi all"));
-        if style != ChatStyle::Embed {
+        if matches!(style, ChatStyle::PlayerCard | ChatStyle::Player) {
             let message = MessageRef {
                 channel: GUILD_CHANNEL,
                 message: POST,
@@ -199,8 +200,9 @@ fn a_reply_to_a_relayed_line_names_the_player_in_each_style() {
     }
 }
 
+// The bridge forgets the message IDs of posts on a restart and after 1000 newer posts.
 #[test]
-fn a_reply_to_a_card_whose_message_the_bridge_does_not_know_names_nobody() {
+fn a_reply_to_a_card_from_before_a_restart_names_the_player() {
     let (mut core, now) =
         connected_core_with((settings().with_chat_style(ChatStyle::Card), steve_known()));
     let event = Event::DiscordMessage(Box::new(DiscordMessage {
@@ -210,12 +212,15 @@ fn a_reply_to_a_card_whose_message_the_bridge_does_not_know_names_nobody() {
                 username: "hybridge".into(),
                 bot: true,
             },
-            bridge_post: Some(Vec::new()),
+            bridge_post: Some(BridgePost::Card("**Steve**\nhi all".into())),
             message: POST,
         }),
         ..message("hello")
     }));
-    assert_eq!(sends(core.handle(event, now)), [gc("Alice: hello")]);
+    assert_eq!(
+        sends(core.handle(event, now)),
+        [gc("Alice [to] Steve: hello")]
+    );
 }
 
 const NO_WEBHOOK: &str = "Hybridge needs the Manage Webhooks permission in <#42> to post chat lines as the player, so it posts them as embeds for now. Give the bot Manage Webhooks in that channel, or pick another chat style on the Relay page of /config.";
@@ -252,7 +257,7 @@ fn a_name_that_discord_refuses_for_a_webhook_posts_an_embed() {
     let actions = relay(&mut core, line("Guild > DiscordFan [Member]: hi"));
     assert_eq!(
         actions,
-        [Action::PostChat {
+        [Action::PostChat(ChatPost {
             channel: GUILD_CHANNEL,
             lines: RelayedLines::Embeds(vec![ChatEmbed {
                 name: "DiscordFan".into(),
@@ -261,7 +266,7 @@ fn a_name_that_discord_refuses_for_a_webhook_posts_an_embed() {
                 text: "hi".into(),
             }]),
             relayed: relayed(1),
-        }]
+        })]
     );
 }
 

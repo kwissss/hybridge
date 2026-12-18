@@ -38,7 +38,7 @@ pub(super) fn request_card(player: &str, facts: &[&str], note: &str, accept: boo
     }
     Card {
         color: YELLOW,
-        head: Some(player.into()),
+        head: Some(CardHead::Thumbnail(player.into())),
         head_uuid: None,
         sections,
         buttons: if accept {

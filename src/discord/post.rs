@@ -2,6 +2,8 @@ use std::num::NonZeroU64;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use tokio::sync::OnceCell;
 use tracing::warn;
 use twilight_http::error::{Error, ErrorType};
@@ -27,16 +29,38 @@ use super::card;
 use super::http::send;
 pub use super::webhook::Sent;
 use super::webhook::{Body, Webhooks};
-use crate::bridge::{Button, Card, ChatEmbed, Interaction, MessageRef, RelayedLines, Response};
+use crate::bridge::{
+    AsPlayer, Button, Card, CardHead, ChatEmbed, HeadEmoji, Interaction, MessageRef, RelayedLines,
+    Response,
+};
 use crate::heads::{Head, Heads};
 
-// Discord's server errors and network errors often pass within seconds, so a post gets three
-// more tries before it is lost.
-pub(super) const WAITS: [Duration; 3] = [
+type Failure = Box<dyn std::error::Error + Send + Sync>;
+
+// Discord's server errors and network errors often pass within seconds, so a request gets three
+// more tries before it fails.
+const WAITS: [Duration; 3] = [
     Duration::from_secs(1),
     Duration::from_secs(2),
     Duration::from_secs(4),
 ];
+
+pub(super) async fn retried<T, F>(mut attempt: impl FnMut() -> F) -> Result<T, Error>
+where
+    F: Future<Output = Result<T, Error>>,
+{
+    let mut waits = WAITS.iter();
+    loop {
+        let err = match attempt().await {
+            Ok(done) => return Ok(done),
+            Err(err) => err,
+        };
+        match waits.next().filter(|_| passes(&err)) {
+            Some(wait) => tokio::time::sleep(*wait).await,
+            None => return Err(err),
+        }
+    }
+}
 
 // None when Discord refused the post. A card has no embeds, and its head can come as a file.
 pub async fn create_message(
@@ -48,12 +72,11 @@ pub async fn create_message(
     reply: Option<NonZeroU64>,
 ) -> Option<Posted<Message>> {
     // The default allows no pings, so "@everyone" from the game pings nobody.
-    let no_pings = AllowedMentions::default();
-    let mut waits = WAITS.iter();
-    loop {
+    let no_pings = &AllowedMentions::default();
+    let posted = retried(|| async move {
         let mut request = client
             .create_message(Id::from(channel))
-            .allowed_mentions(Some(&no_pings));
+            .allowed_mentions(Some(no_pings));
         request = match card {
             // twilight checks the components against the flags set before them.
             Some(attachments) => request
@@ -67,18 +90,12 @@ pub async fn create_message(
         if let Some(message) = reply {
             request = request.reply(Id::from(message));
         }
-        let err = match send(client, request).await {
-            Ok(posted) => return Some(posted),
-            Err(err) => err,
-        };
-        match waits.next().filter(|_| passes(&err)) {
-            Some(wait) => tokio::time::sleep(*wait).await,
-            None => {
-                warn!(error = %err, "cannot post to Discord");
-                return None;
-            }
-        }
-    }
+        send(client, request).await
+    })
+    .await;
+    posted
+        .inspect_err(|err| warn!(error = %err, "cannot post to Discord"))
+        .ok()
 }
 
 async fn message_id(posted: Posted<Message>) -> Option<NonZeroU64> {
@@ -87,7 +104,7 @@ async fn message_id(posted: Posted<Message>) -> Option<NonZeroU64> {
     Some(message.ok()?.id.into_nonzero())
 }
 
-pub(super) fn passes(err: &Error) -> bool {
+fn passes(err: &Error) -> bool {
     match err.kind() {
         ErrorType::RequestError | ErrorType::RequestTimedOut => true,
         ErrorType::Response { status, .. } => status.is_server_error(),
@@ -159,8 +176,10 @@ impl Poster {
 
     async fn head(&self, card: &Card) -> Head {
         match &card.head {
-            Some(player) => self.heads.of(player, card.head_uuid.as_deref()).await,
-            None => Head::Missing,
+            Some(CardHead::Thumbnail(player)) => {
+                self.heads.of(player, card.head_uuid.as_deref()).await
+            }
+            Some(CardHead::Emoji(_)) | None => Head::Missing,
         }
     }
 
@@ -175,33 +194,25 @@ impl Poster {
                 }
             }
             RelayedLines::Card(card) => self.post_card(channel, card).await,
-            RelayedLines::PlayerCard { name, avatar, card } => {
+            RelayedLines::PlayerCard { player, card } => {
                 let components = card::components(card, &Head::Missing, true);
                 return self
-                    .as_player(channel, name, avatar, Body::Card(&components))
+                    .as_player(channel, player, Body::Card(&components))
                     .await;
             }
-            RelayedLines::Player { name, avatar, text } => {
-                return self
-                    .as_player(channel, name, avatar, Body::Text(text))
-                    .await;
+            RelayedLines::Player { player, text } => {
+                return self.as_player(channel, player, Body::Text(text)).await;
             }
         };
         posted.map_or(Sent::Failed, Sent::Posted)
     }
 
-    async fn as_player(
-        &self,
-        channel: NonZeroU64,
-        name: &str,
-        avatar: &str,
-        body: Body<'_>,
-    ) -> Sent {
+    async fn as_player(&self, channel: NonZeroU64, player: &AsPlayer, body: Body<'_>) -> Sent {
         let Some(application) = self.application_id().await else {
             return Sent::Failed;
         };
         (self.webhooks)
-            .execute(application, channel, name, avatar, body)
+            .execute(application, channel, player, body)
             .await
     }
 
@@ -380,6 +391,51 @@ impl Poster {
         if let Err(err) = result {
             warn!(error = %err, "cannot answer a slash command");
         }
+    }
+
+    // None when Discord did not answer, so the bridge cannot tell which heads exist.
+    pub async fn head_emojis(&self) -> Option<Vec<HeadEmoji>> {
+        let application = self.application_id().await?;
+        let listed = async {
+            let request = self.client.get_application_emojis(application);
+            Ok::<_, Failure>(send(&self.client, request).await?.model().await?)
+        };
+        let listed = listed.await;
+        let listed = listed.inspect_err(|err| warn!(error = %err, "cannot list the app's emojis"));
+        let emojis = listed.ok()?.items.into_iter();
+        let emojis = emojis.map(|emoji| HeadEmoji {
+            name: emoji.name,
+            id: emoji.id.into_nonzero(),
+        });
+        Some(emojis.collect())
+    }
+
+    // The emoji's name is the player's UUID, which the core checked. Discord takes a 128 by 128
+    // image of at most 256 KiB.
+    pub async fn upload_head_emoji(
+        &self,
+        uuid: &str,
+        replaces: Option<NonZeroU64>,
+    ) -> Option<NonZeroU64> {
+        let application = self.application_id().await?;
+        if let Some(old) = replaces {
+            let request = self
+                .client
+                .delete_application_emoji(application, Id::from(old));
+            if let Err(err) = send(&self.client, request).await {
+                warn!(error = %err, "cannot delete a head emoji");
+            }
+        }
+        let image = self.heads.emoji_image(uuid).await?;
+        let image = format!("data:image/png;base64,{}", STANDARD.encode(image));
+        let uploaded = async {
+            let request = self.client.add_application_emoji(application, uuid, &image);
+            Ok::<_, Failure>(send(&self.client, request).await?.model().await?)
+        };
+        let uploaded = uploaded.await;
+        let uploaded =
+            uploaded.inspect_err(|err| warn!(error = %err, "cannot upload a head emoji"));
+        Some(uploaded.ok()?.id.into_nonzero())
     }
 
     async fn application_id(&self) -> Option<Id<ApplicationMarker>> {

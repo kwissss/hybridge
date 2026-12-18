@@ -24,6 +24,7 @@ mod events;
 mod fetch_queue;
 mod guild_api;
 mod guild_ranks;
+mod head_emojis;
 mod hypixel_news;
 mod in_game;
 mod inactivity;
@@ -62,7 +63,6 @@ mod send_queue;
 mod setting;
 mod setting_controls;
 mod setting_fields;
-mod setting_sources;
 mod setting_value;
 mod settings_pages;
 mod suggestions;
@@ -86,13 +86,13 @@ pub use auto_ranks::RankRule;
 pub use bans::Ban;
 use bans::Bans;
 use bridge_account::BridgeAccount;
-pub use cards::Card;
+pub use cards::{Card, CardHead};
 use cards::{GREEN, RED, YELLOW, alert, login_prompt, notice, notification};
 pub use cards::{head, unix};
 pub use chat_line::Chat;
 use chat_line::{ChatLine, Rejection};
+pub use chat_posts::{AsPlayer, ChatEmbed, ChatPost, ChatStyle, RelayedLines};
 use chat_posts::{Batch, ChatPosts, NO_RANK_COLOR, RelayLine};
-pub use chat_posts::{ChatEmbed, ChatStyle, RelayedLines};
 pub use closed::stop_reason;
 use commands::Level;
 pub use commands::approvals::PendingApproval;
@@ -105,12 +105,15 @@ pub use departures::{Departure, Kick};
 use directory::{Directory, Waiting};
 pub use directory::{PlayerName, player_of};
 pub use events::{
-    AccountState, Action, Attachment, Autocomplete, Button, ButtonPress, ChatText, DiscordMessage,
-    DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames,
-    ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response, Side, SlashCommand,
+    AccountState, Action, Attachment, Autocomplete, BridgePost, Button, ButtonPress, ChatText,
+    DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberSearch,
+    MentionNames, ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response, Side,
+    SlashCommand,
 };
 use fetch_queue::FetchQueue;
-pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit};
+pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
+pub use head_emojis::HeadEmoji;
+use head_emojis::HeadEmojis;
 use hypixel_news::HypixelNews;
 pub use inactivity::InactivityNotice;
 pub use invites::Invite;
@@ -254,6 +257,7 @@ pub struct Core {
     kicking: Waiting<(String, SystemTime)>,
     unhandled: Unhandled,
     news: HypixelNews,
+    head_emojis: HeadEmojis,
     // The last write to the database failed.
     writes_failing: bool,
 }
@@ -329,11 +333,13 @@ impl Core {
             login_notices: LoginNoticeState::default(),
             unhandled: Unhandled::default(),
             news: HypixelNews::new(skyblock_version),
+            head_emojis: HeadEmojis::default(),
             writes_failing: false,
         }
     }
 
     pub fn handle(&mut self, event: Event, now: Instant) -> Vec<Action> {
+        let stopping = event == Event::ShuttingDown;
         let first = self.started.is_none();
         if first {
             self.start_mutes(now);
@@ -380,7 +386,7 @@ impl Core {
         actions.extend(self.send_queue.waiting());
         self.address(&mut actions);
         self.head_uuids(&mut actions);
-        actions
+        self.place_head_emojis(actions, stopping, now)
     }
 
     // The core knows the channels, so it addresses what the adapter posts for it.
@@ -457,6 +463,14 @@ impl Core {
             Event::Posted { tag, message } => self.posted(tag, message, now),
             Event::WebhookRefused(tag) => self.post_refused(tag, now),
             Event::Written(result) => self.written(result),
+            Event::HeadEmojis(emojis) => {
+                self.head_emojis_listed(emojis);
+                vec![]
+            }
+            Event::HeadEmojiUploaded { uuid, emoji } => {
+                self.head_emoji_uploaded(uuid, emoji);
+                vec![]
+            }
         }
     }
 

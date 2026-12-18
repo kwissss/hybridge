@@ -142,11 +142,9 @@ impl Core {
                 "Back",
                 Style::Secondary,
             )];
-            if area
-                .keys()
-                .iter()
-                .any(|&key| self.locked(key).is_none() && self.value(key).is_some())
-            {
+            if area.keys().iter().any(|&key| {
+                self.settings.locked(key).is_none() && key.stored(&self.settings.get(key)).is_some()
+            }) {
                 row.push(button(
                     panel,
                     Control::Reset(area),
@@ -165,7 +163,7 @@ impl Core {
     // A value for the overview, with a lock when the environment sets it.
     pub(super) fn shown(&self, key: Key) -> String {
         let value = self.settings.get(key).describe();
-        if self.locked(key).is_some() {
+        if self.settings.locked(key).is_some() {
             format!("{value} 🔒")
         } else {
             value

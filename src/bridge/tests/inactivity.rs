@@ -1,4 +1,4 @@
-use super::auto_links::{STEVE, link};
+use super::auto_links::link;
 use super::moderation::{officer_slash, refused, slash_interaction};
 use super::*;
 
@@ -40,18 +40,13 @@ fn answered(title: &str, text: &str) -> Action {
 }
 
 fn away_post(fields: &[(&str, &str)]) -> Action {
-    let mut card = notification("Steve is away", "Steve", YELLOW);
-    card.head_uuid = Some(STEVE.into());
+    let mut card = notification("Steve is away", YELLOW);
     card.sections.push(facts_section(fields));
     card_to(OFFICER_CHANNEL, card)
 }
 
 fn officer_post(text: &str, color: u32) -> Action {
-    let card = Card {
-        head_uuid: Some(STEVE.into()),
-        ..notification(text, "Steve", color)
-    };
-    card_to(OFFICER_CHANNEL, card)
+    card_to(OFFICER_CHANNEL, notification(text, color))
 }
 
 fn officer_posts(actions: &[Action]) -> Vec<&Action> {
