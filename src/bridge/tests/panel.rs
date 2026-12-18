@@ -319,8 +319,9 @@ fn an_idle_panel_closes_into_a_summary_of_its_changes() {
     assert_eq!(token, "b1");
     assert_eq!(
         text(panel),
-        "### ⚙️ Settings panel closed\n1 setting changed:\n- <@7> changed the nickname sync: off → on\n-# `/config` opens it again."
+        "### ⚙️ Settings panel closed\n1 setting changed:\n- <@7> changed the nickname sync: off → on"
     );
+    assert_eq!(labels(panel), ["Open again"]);
     // The closed panel's controls lead nowhere, also after a restart.
     let gone = core.handle(
         click("area:overview", &[], "b2"),

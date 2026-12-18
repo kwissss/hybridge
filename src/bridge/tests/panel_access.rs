@@ -174,4 +174,39 @@ fn a_member_without_a_staff_role_cannot_open_the_panel() {
     let control = format!("cfg:{PANEL}:area:motd");
     let actions = core.handle(input(&control, &[], &[], false, "b1"), now);
     assert_eq!(refusal(&actions), "Only officers can use this page.");
+    let actions = core.handle(input("cfg:reopen", &[], &[], false, "b2"), now);
+    assert_eq!(refusal(&actions), "Only officers can use this page.");
+}
+
+#[test]
+fn open_again_on_a_closed_panel_opens_the_overview_in_its_place() {
+    // A fresh core holds no open panel, as after a restart.
+    let (mut core, now) = ready_core();
+    let officer = |control: &str, token: &str| input(control, &[], &[OFFICER_ROLE], false, token);
+    // The press's interaction ID names the new panel.
+    let pages = |actions: &[Action]| -> Vec<String> {
+        panel_of(actions)
+            .blocks
+            .iter()
+            .filter_map(|block| match block {
+                Block::Section { button, .. } => Some(button.id.clone()),
+                _ => None,
+            })
+            .collect()
+    };
+    let actions = core.handle(officer("cfg:reopen", "b1"), now);
+    let Some(Action::PanelRespond {
+        interaction,
+        response: PanelResponse::Update(_),
+    }) = actions.first()
+    else {
+        panic!("no update in place: {actions:?}");
+    };
+    assert_eq!(interaction.token, "b1");
+    assert_eq!(
+        pages(&actions),
+        ["cfg:901:area:members_topic", "cfg:901:area:chat_topic"]
+    );
+    let chat = core.handle(officer("cfg:901:area:chat_topic", "b2"), now);
+    assert_eq!(pages(&chat), ["cfg:901:area:motd"]);
 }
