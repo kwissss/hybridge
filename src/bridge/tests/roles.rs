@@ -5,6 +5,7 @@ const MEMBER: u64 = 32;
 const OFFICER: u64 = 33;
 const PLAIN: u64 = 34;
 const EVENTS: u64 = 35;
+const JOIN: u64 = 36;
 
 fn role(id: u64) -> NonZeroU64 {
     NonZeroU64::new(id).unwrap()
@@ -321,4 +322,177 @@ fn every_guild_member_role_is_given_in_the_guild_and_taken_on_leaving() {
         actions[0],
         sync(&[VERIFIED], &[MEMBER, EVENTS, OFFICER, PLAIN])
     );
+}
+
+fn join_role_settings(given: Vec<(String, NonZeroU64)>) -> (Settings, Kept) {
+    let (settings, kept) = synced_settings();
+    (
+        settings.with_join_roles(vec![role(EVENTS), role(JOIN)]),
+        Kept {
+            given_join_roles: given,
+            ..kept
+        },
+    )
+}
+
+fn given(roles: &[u64]) -> Action {
+    let steve = super::auto_links::STEVE.to_string();
+    Action::Save(Part::GivenJoinRoles(
+        roles.iter().map(|&id| (steve.clone(), role(id))).collect(),
+    ))
+}
+
+fn read_members(core: &mut Core, now: Instant) -> Vec<Action> {
+    core.handle(Event::Tick, now);
+    MEMBERS
+        .iter()
+        .flat_map(|text| core.handle(line(text), now))
+        .collect()
+}
+
+#[test]
+fn join_roles_are_given_once_and_taken_when_the_member_leaves() {
+    let (mut core, now) = connected_core_with(join_role_settings(Vec::new()));
+    assert_eq!(
+        read_members(&mut core, now),
+        [
+            sync(&[VERIFIED, MEMBER, OFFICER, EVENTS, JOIN], &[PLAIN]),
+            given(&[EVENTS, JOIN]),
+        ]
+    );
+    // Steve took a join role off, which the bridge does not give back.
+    let actions = core.handle(line("[VIP] Steve was demoted from Officer to Member"), now);
+    assert_eq!(actions[0], sync(&[VERIFIED, MEMBER, PLAIN], &[OFFICER]));
+    let actions = core.handle(line("[VIP] Steve left the guild!"), now);
+    assert_eq!(
+        actions[..2],
+        [
+            sync(&[VERIFIED], &[MEMBER, OFFICER, PLAIN, EVENTS, JOIN]),
+            given(&[]),
+        ]
+    );
+    let actions = core.handle(line("[VIP] Steve joined the guild!"), now);
+    assert_eq!(
+        actions[..2],
+        [
+            sync(&[VERIFIED, MEMBER, EVENTS, JOIN], &[OFFICER, PLAIN]),
+            given(&[EVENTS, JOIN]),
+        ]
+    );
+}
+
+#[test]
+fn join_roles_given_before_a_restart_are_not_given_again() {
+    let steve = super::auto_links::STEVE.to_string();
+    let (mut core, now) = connected_core_with(join_role_settings(vec![(steve, role(EVENTS))]));
+    assert_eq!(
+        read_members(&mut core, now),
+        [
+            sync(&[VERIFIED, MEMBER, OFFICER, JOIN], &[PLAIN]),
+            given(&[EVENTS, JOIN]),
+        ]
+    );
+}
+
+fn link_code(core: &mut Core, member: u64, now: Instant) -> String {
+    let mut link = slash("link", member, "t2");
+    if let Event::SlashCommand(slash) = &mut link {
+        slash.arguments = vec![String::new()];
+    }
+    let reply = without_sends(core.handle(link, now));
+    let [
+        Action::Respond {
+            response: Response::Embed { embed, .. },
+            ..
+        },
+    ] = reply.as_slice()
+    else {
+        panic!("{reply:?}");
+    };
+    let start = embed.description.find("!link ").unwrap() + 6;
+    embed.description[start..start + 6].to_string()
+}
+
+// The UUID's join roles move with its link to another Discord member.
+#[test]
+fn a_member_who_links_in_the_guild_gets_the_join_roles() {
+    let (mut core, now) = connected_core_with(join_role_settings(Vec::new()));
+    read_members(&mut core, now);
+    let code = link_code(&mut core, 8, now);
+    let actions = core.handle(
+        line(&format!("Guild > [VIP] Steve [Officer]: !link {code}")),
+        now,
+    );
+    let syncs: Vec<&Action> = actions
+        .iter()
+        .filter(|action| {
+            matches!(
+                action,
+                Action::SyncRoles { .. } | Action::Save(Part::GivenJoinRoles(_))
+            )
+        })
+        .collect();
+    assert_eq!(
+        syncs,
+        [
+            &Action::SyncRoles {
+                channel: Some(GUILD_CHANNEL),
+                member: role(7),
+                add: Vec::new(),
+                remove: [VERIFIED, MEMBER, OFFICER, PLAIN, EVENTS, JOIN]
+                    .map(role)
+                    .to_vec(),
+                nickname: None,
+            },
+            &given(&[]),
+            &Action::SyncRoles {
+                channel: Some(GUILD_CHANNEL),
+                member: role(8),
+                add: [VERIFIED, MEMBER, OFFICER, EVENTS, JOIN].map(role).to_vec(),
+                remove: vec![role(PLAIN)],
+                nickname: Some("Steve".into()),
+            },
+            &given(&[EVENTS, JOIN]),
+        ]
+    );
+}
+
+#[test]
+fn an_unlink_takes_the_join_roles_and_forgets_them() {
+    let (mut core, now) = connected_core_with(join_role_settings(Vec::new()));
+    read_members(&mut core, now);
+    let mut unlink = slash("unlink", 7, "t1");
+    if let Event::SlashCommand(slash) = &mut unlink {
+        slash.arguments = vec![String::new()];
+    }
+    let actions = core.handle(unlink, now);
+    assert!(
+        actions.contains(&Action::SyncRoles {
+            channel: Some(GUILD_CHANNEL),
+            member: role(7),
+            add: Vec::new(),
+            remove: [VERIFIED, MEMBER, OFFICER, PLAIN, EVENTS, JOIN]
+                .map(role)
+                .to_vec(),
+            nickname: None,
+        }),
+        "{actions:?}"
+    );
+    assert!(actions.contains(&given(&[])), "{actions:?}");
+}
+
+#[test]
+fn join_roles_set_in_the_panel_go_to_linked_members_in_the_guild() {
+    let (mut core, now) = connected_core_with(synced_settings());
+    read_members(&mut core, now);
+    super::panel::open(&mut core, now);
+    let actions = core.handle(
+        super::panel::click("set:discord.join_roles", &["36"], "b1"),
+        now,
+    );
+    assert!(
+        actions.contains(&sync(&[VERIFIED, MEMBER, OFFICER, JOIN], &[PLAIN])),
+        "{actions:?}"
+    );
+    assert!(actions.contains(&given(&[JOIN])), "{actions:?}");
 }

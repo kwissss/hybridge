@@ -184,7 +184,11 @@ impl Core {
                 lines.push(format!("⚠️ The bot cannot view or post in <#{channel}>"));
             }
         }
-        let synced: Vec<NonZeroU64> = self.settings.managed_roles().collect();
+        let synced: Vec<NonZeroU64> = self
+            .settings
+            .managed_roles()
+            .chain(self.settings.join_roles().iter().copied())
+            .collect();
         if !synced.is_empty() && !access.manage_roles {
             lines.push("⚠️ Role sync needs the **Manage Roles** permission".into());
         }

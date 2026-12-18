@@ -183,6 +183,14 @@ settings! {
             "linked members in the guild, given back if removed",
             "Guild member roles",
         );
+    // Given once on joining the guild or linking, so a member can take one off for good.
+    JoinRoles join_roles with_join_roles: Roles(Vec<NonZeroU64>) -> &[NonZeroU64] = Vec::new(),
+        "discord.join_roles", "join roles", Roles, None,
+        field(
+            "Join roles",
+            "given once to linked members who join the guild, and taken when they leave",
+            "Join roles",
+        );
     RankRoles rank_roles with_rank_roles: Ranks(Vec<(String, NonZeroU64)>) -> &[(String, NonZeroU64)] = Vec::new(),
         "discord.rank_roles", "rank roles", Roles, None,
         field("Rank roles", "one role for each guild rank", "");
@@ -418,7 +426,11 @@ impl Key {
     pub fn role_sync(self) -> bool {
         matches!(
             self,
-            Key::VerifiedRole | Key::GuildMemberRoles | Key::RankRoles | Key::SyncNicknames
+            Key::VerifiedRole
+                | Key::GuildMemberRoles
+                | Key::JoinRoles
+                | Key::RankRoles
+                | Key::SyncNicknames
         )
     }
 }

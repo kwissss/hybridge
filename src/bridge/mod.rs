@@ -252,12 +252,13 @@ impl Core {
             departures,
             pending_approvals,
             player_names,
+            given_join_roles,
             history,
         } = kept;
         Self {
             links: Links::new(links),
             auto_links: AutoLinks::new(link_notices, link_refusals),
-            roster: Roster::default(),
+            roster: Roster::new(given_join_roles),
             mutes: Mutes::new(mutes),
             panels: Panels::new(history),
             last_seen: LastSeen::new(last_seen),

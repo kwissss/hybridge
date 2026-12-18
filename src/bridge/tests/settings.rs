@@ -397,6 +397,7 @@ fn each_page_shows_each_of_its_settings() {
         (Key::DemoteApproval, "access"),
         (Key::VerifiedRole, "roles"),
         (Key::GuildMemberRoles, "roles"),
+        (Key::JoinRoles, "roles"),
         (Key::RankRoles, "roles"),
         (Key::SyncNicknames, "roles"),
         (Key::AutoLink, "roles"),

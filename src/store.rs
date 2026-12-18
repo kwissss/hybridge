@@ -95,6 +95,11 @@ const MIGRATIONS: &[&str] = &["
         player TEXT NOT NULL
     );
     CREATE TABLE player_names (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL);
+    CREATE TABLE given_join_roles (
+        uuid TEXT NOT NULL,
+        role INTEGER NOT NULL,
+        PRIMARY KEY (uuid, role)
+    );
 "];
 
 #[derive(Debug)]
@@ -301,6 +306,7 @@ impl Store {
             departures: self.departures(),
             pending_approvals: self.pending_approvals(),
             player_names: self.player_names(),
+            given_join_roles: self.given_join_roles(),
             history: self.history(5),
         }
     }
@@ -321,6 +327,7 @@ impl Store {
             Part::Departures(departures) => self.save_departures(departures),
             Part::PendingApprovals(pending) => self.save_pending_approvals(pending),
             Part::PlayerNames(answers) => self.save_player_names(answers),
+            Part::GivenJoinRoles(given) => self.save_given_join_roles(given),
         }
     }
 

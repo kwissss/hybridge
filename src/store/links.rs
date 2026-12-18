@@ -1,3 +1,4 @@
+use std::num::NonZeroU64;
 use std::time::{Duration, SystemTime};
 
 use rusqlite::params;
@@ -115,6 +116,33 @@ impl Store {
             for (uuid, left) in mutes {
                 let left = i64::try_from(left.as_secs()).unwrap_or(i64::MAX);
                 insert.execute(params![uuid, now.saturating_add(left)])?;
+            }
+            Ok(())
+        })
+    }
+
+    pub(super) fn given_join_roles(&self) -> Vec<(String, NonZeroU64)> {
+        self.rows(
+            "the given join roles",
+            "SELECT uuid, role FROM given_join_roles ORDER BY rowid",
+            [],
+            |row| {
+                let uuid: String = row.get(0)?;
+                Ok(discord_id(row.get(1)?).map(|role| (uuid, role)))
+            },
+        )
+    }
+
+    pub(super) fn save_given_join_roles(
+        &self,
+        given: &[(String, NonZeroU64)],
+    ) -> rusqlite::Result<()> {
+        self.write("the given join roles", |transaction| {
+            transaction.execute("DELETE FROM given_join_roles", [])?;
+            let mut insert = transaction
+                .prepare("INSERT OR REPLACE INTO given_join_roles (uuid, role) VALUES (?1, ?2)")?;
+            for (uuid, role) in given {
+                insert.execute(params![uuid, sql_id(*role)])?;
             }
             Ok(())
         })
