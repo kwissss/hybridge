@@ -90,7 +90,7 @@ impl Core {
             .not_relaying()
             .map(String::from)
             .into_iter()
-            .chain(self.warnings())
+            .chain(self.problems())
             .collect();
         let color = if problems.is_empty() {
             GREEN

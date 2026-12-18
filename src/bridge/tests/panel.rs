@@ -413,13 +413,13 @@ fn the_overview_names_the_features_that_lack_a_bot_permission() {
         now,
     );
     let shown = text(&open(&mut core, now));
-    for warning in [
+    for problem in [
         "Officer chat is off until the bot can view and post in <#43>.",
         "Give the bot Manage Roles to turn on role sync.",
         "Move the bot's role above <@&31>.",
         "Give the bot Manage Nicknames to turn on nickname sync.",
     ] {
-        assert!(shown.contains(warning), "{warning}\n{shown}");
+        assert!(shown.contains(problem), "{problem}\n{shown}");
     }
 }
 

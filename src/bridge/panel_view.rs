@@ -155,7 +155,7 @@ impl Core {
         };
         // The overview is the panel's home, with no way back.
         let attention = if area == Area::Overview {
-            self.not_relaying().is_some() || !self.warnings().is_empty()
+            self.not_relaying().is_some() || !self.problems().is_empty()
         } else {
             let disabled = self.disabled_blocks(panel, area);
             let attention = !disabled.is_empty();
@@ -221,10 +221,10 @@ impl Core {
         if lines.is_empty() {
             lines.push(self.not_relaying().unwrap_or("Relaying guild chat").into());
         }
-        let warnings = self.warnings();
-        if !warnings.is_empty() {
+        let problems = self.problems();
+        if !problems.is_empty() {
             lines.push("**Needs attention**".into());
-            lines.extend(warnings);
+            lines.extend(problems);
         }
         lines.join("\n")
     }
@@ -243,7 +243,7 @@ impl Core {
     }
 
     // The disabled features, and the roles above the bot's.
-    pub(super) fn warnings(&self) -> Vec<String> {
+    pub(super) fn problems(&self) -> Vec<String> {
         let mut lines = self.disabled_lines();
         let Some(access) = &self.panels.access else {
             return lines;
