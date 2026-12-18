@@ -1,4 +1,4 @@
-use super::auto_links::{STEVE, link, mojang};
+use super::auto_links::{link, mojang};
 use super::*;
 
 fn link_slash(user: u64, token: &str, arguments: &[&str]) -> Event {
@@ -214,7 +214,6 @@ fn linking_never_shows_in_the_game() {
 // Recorded from Hypixel's player endpoint on 2026-11-29, trimmed to the social media links.
 const HYPIXEL_PLAYER: &str = include_str!("fixtures/hypixel_player_polarblunk.json");
 const MOJANG_POLARBLUNK: &str = include_str!("fixtures/mojang_polarblunk.json");
-const POLARBLUNK: PlayerUuid = player_uuid("02dc5178f7ec425484011a57a7442a2f");
 
 fn profile_link(username: &str) -> Event {
     let mut event = link_slash(7, "t1", &["PolarBlunk"]);

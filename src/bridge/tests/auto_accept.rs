@@ -1,4 +1,4 @@
-use super::auto_links::{MOJANG_POLARBLUNK, MOJANG_STEVE, POLARBLUNK, STEVE, link};
+use super::auto_links::{MOJANG_POLARBLUNK, MOJANG_STEVE, link};
 use super::join_requests::{
     HYPIXEL_POLARBLUNK, JOINED, NOT_BANNED, NOT_LINKED, REQUEST, polarblunk_request, request_post,
 };

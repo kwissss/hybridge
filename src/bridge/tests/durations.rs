@@ -1,4 +1,4 @@
-use super::auto_links::{MOJANG_STEVE, STEVE};
+use super::auto_links::MOJANG_STEVE;
 use super::moderation::{OFFICER, audit, officer_slash, refused};
 use super::*;
 

@@ -1,4 +1,4 @@
-use super::auto_links::{MOJANG_POLARBLUNK, POLARBLUNK, STEVE, directory_knows, link};
+use super::auto_links::{MOJANG_POLARBLUNK, directory_knows, link};
 use super::moderation::{audit, officer_slash, press, result, slash_interaction};
 use super::waitlist::{open_waitlist, state};
 use super::*;

@@ -1,13 +1,9 @@
-use super::auto_links::STEVE;
 use super::joining_page::{audit_texts, private_text};
 use super::members_page::{BRIDGE_ACCOUNT, edited, feed, fetches, list_of, listed};
 use super::panel::{click, input, panel_of, text};
-use super::player_directory::{BOB, guild_with};
+use super::player_directory::guild_with;
 use super::purge::{LONG_AGO, buttons};
 use super::*;
-
-pub(super) const ALEX: PlayerUuid = player_uuid("a1e0a1e0a1e0a1e0a1e0a1e0a1e0a1e0");
-const CARL: PlayerUuid = player_uuid("ca410000ca410000ca410000ca410000");
 
 // Steve is an officer, Carl is Elite, and Alex and Bob are members.
 pub(super) fn ranked_list() -> Vec<Event> {

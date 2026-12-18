@@ -1,4 +1,4 @@
-use super::auto_links::{STEVE, link};
+use super::auto_links::link;
 use super::*;
 
 // The Discord author of `message`, linked to Steve.

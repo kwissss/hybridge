@@ -1,7 +1,5 @@
-use super::auto_links::{MOJANG_STEVE, STEVE};
+use super::auto_links::MOJANG_STEVE;
 use super::*;
-
-const ALEX: PlayerUuid = player_uuid("c06f89064c8a49119c29ea1dbd1aab82");
 
 const FIRST: MessageRef = MessageRef {
     channel: GUILD_CHANNEL,

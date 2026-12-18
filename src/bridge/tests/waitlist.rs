@@ -277,7 +277,7 @@ fn join_requests_show_the_place_on_the_waitlist() {
                     "",
                     true,
                 ),
-                super::auto_links::STEVE,
+                STEVE,
             ),
         ),
         (
@@ -304,7 +304,7 @@ fn join_requests_show_the_place_on_the_waitlist() {
                     "",
                     true,
                 ),
-                super::auto_links::STEVE,
+                STEVE,
             ),
         ),
         (

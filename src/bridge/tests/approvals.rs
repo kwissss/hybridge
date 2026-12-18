@@ -1,4 +1,4 @@
-use super::auto_links::{MOJANG_STEVE, STEVE, steve_stored};
+use super::auto_links::{MOJANG_STEVE, steve_stored};
 use super::daily_limits::counted;
 use super::head_emojis::{head, listed};
 use super::moderation::{

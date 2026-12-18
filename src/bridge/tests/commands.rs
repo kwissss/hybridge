@@ -346,11 +346,7 @@ fn game_commands_get_no_reply_while_the_bridge_account_cannot_speak() {
 
 #[test]
 fn refused_or_unknown_game_commands_get_no_reply() {
-    let (mut core, now) = ready_core_with(seen_members(&[(
-        super::auto_links::STEVE,
-        "Steve",
-        1_690_000_000,
-    )]));
+    let (mut core, now) = ready_core_with(seen_members(&[(STEVE, "Steve", 1_690_000_000)]));
     core.handle(line("Guild > [VIP] Steve [Member]: !status"), now);
     let again = core.handle(
         line("Guild > [VIP] Steve [Member]: !status"),
@@ -551,11 +547,7 @@ fn prefix_commands_from_discord_respect_the_cooldown_and_a_mute() {
 
 #[test]
 fn a_name_change_keeps_the_in_game_cooldown() {
-    let (mut core, now) = ready_core_with(seen_members(&[(
-        super::auto_links::STEVE,
-        "OldSteve",
-        1_690_000_000,
-    )]));
+    let (mut core, now) = ready_core_with(seen_members(&[(STEVE, "OldSteve", 1_690_000_000)]));
     let first = core.handle(line("Guild > [VIP] OldSteve [Member]: !status"), now);
     assert_ne!(sends_over_time(&mut core, first, now), []);
     let later = now + Duration::from_secs(6);

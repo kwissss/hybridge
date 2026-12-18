@@ -1,9 +1,8 @@
-use super::auto_links::{MOJANG_STEVE, STEVE};
+use super::auto_links::MOJANG_STEVE;
 use super::members_page::{BRIDGE_ACCOUNT, edited, fetches, opened_with_key};
 use super::moderation::officer_slash;
 use super::*;
 
-pub(super) const BOB: PlayerUuid = player_uuid("b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0");
 pub(super) const MOJANG_BOB: &str = r#"{"id":"b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0","name":"Bob"}"#;
 const DAY: u64 = 86_400;
 

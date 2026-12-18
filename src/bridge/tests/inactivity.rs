@@ -299,7 +299,7 @@ fn renamed() -> Kept {
     Kept {
         links: vec![link(9, "Steve")],
         player_names: vec![PlayerName {
-            uuid: super::auto_links::STEVE,
+            uuid: STEVE,
             name: "OldSteve".into(),
             at: wall(0),
         }],

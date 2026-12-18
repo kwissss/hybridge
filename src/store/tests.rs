@@ -2,6 +2,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use super::*;
+use crate::bridge::tests::{ALEX, POLARBLUNK, STEVE, player_uuid};
 use crate::bridge::{
     Ban, DailyLimit, Departure, InactivityNotice, JoinDate, Kick, LimitUse, MessageRef,
     MotdSchedule, Offer, PendingApproval, PlayerName, RankRule, RolePermissions, WaitlistState,
@@ -30,10 +31,6 @@ impl Drop for Folder {
     }
 }
 
-pub(super) const fn uuid(text: &str) -> PlayerUuid {
-    PlayerUuid::parse(text).unwrap()
-}
-
 pub(super) fn member(id: u64) -> NonZeroU64 {
     NonZeroU64::new(id).unwrap()
 }
@@ -59,11 +56,8 @@ fn bans_survive_a_restart() {
         at: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
         until: until.map(|seconds| UNIX_EPOCH + Duration::from_secs(seconds)),
     };
-    let steve = ban(uuid("8667ba71b85a4004af54457a9734eed7"), None);
-    let alex = ban(
-        uuid("ec561538f3fd461daff5086b22154bce"),
-        Some(1_702_592_000),
-    );
+    let steve = ban(STEVE, None);
+    let alex = ban(ALEX, Some(1_702_592_000));
     save(&store, Part::Bans(vec![steve.clone()]));
     save(&store, Part::Bans(vec![steve.clone(), alex.clone()]));
     drop(store);
@@ -170,7 +164,7 @@ fn pending_approval_requests_survive_a_restart() {
     let kick = pending(
         1,
         "/kick Steve spam",
-        Some(uuid("0123456789abcdef0123456789abcdef")),
+        Some(player_uuid("0123456789abcdef0123456789abcdef")),
     );
     // The player directory did not know the name at the request.
     let ban = pending(2, "/ban Alex griefing 7d", None);
@@ -310,19 +304,17 @@ fn last_seen_survives_a_restart() {
         uuid,
         at: UNIX_EPOCH + Duration::from_secs(at),
     };
-    let steve = uuid("8667ba71b85a4004af54457a9734eed7");
-    let polarblunk = uuid("02dc5178f7ec425484011a57a7442a2f");
     save(
         &store,
         Part::LastSeen(vec![
-            seen(steve, 1_700_000_000),
-            seen(polarblunk, 1_700_000_100),
+            seen(STEVE, 1_700_000_000),
+            seen(POLARBLUNK, 1_700_000_100),
         ]),
     );
-    save(&store, Part::LastSeen(vec![seen(steve, 1_700_000_200)]));
+    save(&store, Part::LastSeen(vec![seen(STEVE, 1_700_000_200)]));
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(kept(&store).last_seen, [seen(steve, 1_700_000_200)]);
+    assert_eq!(kept(&store).last_seen, [seen(STEVE, 1_700_000_200)]);
 }
 
 #[test]
@@ -335,21 +327,19 @@ fn player_names_survive_a_restart() {
         name: name.into(),
         at: UNIX_EPOCH + Duration::from_secs(at),
     };
-    let steve = uuid("8667ba71b85a4004af54457a9734eed7");
-    let polarblunk = uuid("02dc5178f7ec425484011a57a7442a2f");
-    let other = uuid("0123456789abcdef0123456789abcdef");
+    let other = player_uuid("0123456789abcdef0123456789abcdef");
     save(
         &store,
         Part::PlayerNames(vec![
-            named(steve, "Steve", 1_700_000_000),
-            named(polarblunk, "PolarBlunk", 1_700_000_100),
+            named(STEVE, "Steve", 1_700_000_000),
+            named(POLARBLUNK, "PolarBlunk", 1_700_000_100),
         ]),
     );
     save(
         &store,
         Part::PlayerNames(vec![
-            named(steve, "Alex", 1_700_000_200),
-            named(other, "polarblunk", 1_700_000_300),
+            named(STEVE, "Alex", 1_700_000_200),
+            named(other, "POLARBLUNK", 1_700_000_300),
         ]),
     );
     drop(store);
@@ -357,8 +347,8 @@ fn player_names_survive_a_restart() {
     assert_eq!(
         kept(&store).player_names,
         [
-            named(steve, "Alex", 1_700_000_200),
-            named(other, "polarblunk", 1_700_000_300)
+            named(STEVE, "Alex", 1_700_000_200),
+            named(other, "POLARBLUNK", 1_700_000_300)
         ]
     );
 }
@@ -375,7 +365,7 @@ fn the_waitlist_survives_a_restart() {
     };
     let offer = |left: u64, dm| Offer {
         member: member(6),
-        uuid: uuid("8667ba71b85a4004af54457a9734eed7"),
+        uuid: STEVE,
         left: Duration::from_secs(left),
         dm,
     };
@@ -452,17 +442,15 @@ fn join_dates_survive_a_restart_by_uuid() {
         joined: UNIX_EPOCH + Duration::from_secs(joined),
         celebrated: celebrated.map(|at| UNIX_EPOCH + Duration::from_secs(at)),
     };
-    let steve = uuid("8667ba71b85a4004af54457a9734eed7");
-    let polarblunk = uuid("02dc5178f7ec425484011a57a7442a2f");
     save(
         &store,
-        Part::JoinDates(vec![date(steve, 1_700_000_000, None)]),
+        Part::JoinDates(vec![date(STEVE, 1_700_000_000, None)]),
     );
     save(
         &store,
         Part::JoinDates(vec![
-            date(steve, 1_700_000_000, Some(1_731_546_000)),
-            date(polarblunk, 1_600_000_000, None),
+            date(STEVE, 1_700_000_000, Some(1_731_546_000)),
+            date(POLARBLUNK, 1_600_000_000, None),
         ]),
     );
     drop(store);
@@ -470,8 +458,8 @@ fn join_dates_survive_a_restart_by_uuid() {
     assert_eq!(
         kept(&store).join_dates,
         [
-            date(steve, 1_700_000_000, Some(1_731_546_000)),
-            date(polarblunk, 1_600_000_000, None)
+            date(STEVE, 1_700_000_000, Some(1_731_546_000)),
+            date(POLARBLUNK, 1_600_000_000, None)
         ]
     );
 }
@@ -525,9 +513,8 @@ fn departures_keep_every_row_across_a_restart() {
     let folder = Folder::new("departures");
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).departures, []);
-    let steve = uuid("8667ba71b85a4004af54457a9734eed7");
     let departure = |at: u64, kick: Option<Kick>| Departure {
-        uuid: steve,
+        uuid: STEVE,
         at: UNIX_EPOCH + Duration::from_secs(at),
         kick,
     };
@@ -536,7 +523,7 @@ fn departures_keep_every_row_across_a_restart() {
         departure(
             1_650_000_000,
             Some(Kick::Game {
-                by: Some(uuid("ec561538f3fd461daff5086b22154bce")),
+                by: Some(player_uuid("ec561538f3fd461daff5086b22154bce")),
             }),
         ),
         departure(1_660_000_000, Some(Kick::Game { by: None })),
@@ -560,7 +547,7 @@ fn a_failed_write_reports_its_error_and_keeps_nothing() {
     let folder = Folder::new("no-journal");
     let store = Store::open(&folder.database()).unwrap();
     let ban = Ban {
-        uuid: uuid("8667ba71b85a4004af54457a9734eed7"),
+        uuid: STEVE,
         reason: "griefing".into(),
         officer: member(1),
         at: UNIX_EPOCH,

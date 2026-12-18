@@ -96,9 +96,18 @@ fn wall(seconds: u64) -> SystemTime {
     unix_time(1_700_000_000 + seconds)
 }
 
-const fn player_uuid(text: &str) -> PlayerUuid {
+// The store tests build their UUIDs and name their players with these too.
+pub(crate) const fn player_uuid(text: &str) -> PlayerUuid {
     PlayerUuid::parse(text).unwrap()
 }
+
+// The test players, one UUID for each name. PolarBlunk's and Steve's are Mojang's.
+pub(crate) const POLARBLUNK: PlayerUuid = player_uuid("02dc5178f7ec425484011a57a7442a2f");
+pub(crate) const STEVE: PlayerUuid = player_uuid("8667ba71b85a4004af54457a9734eed7");
+pub(crate) const ALEX: PlayerUuid = player_uuid("a1e0a1e0a1e0a1e0a1e0a1e0a1e0a1e0");
+const BOB: PlayerUuid = player_uuid("b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0");
+const CARL: PlayerUuid = player_uuid("ca410000ca410000ca410000ca410000");
+const DAVE: PlayerUuid = player_uuid("da7eda7eda7eda7eda7eda7eda7eda7e");
 
 // Guild members as (UUID, name, Unix time when the bridge last saw them). The player directory
 // knows each name since that time.
@@ -611,7 +620,7 @@ fn fetched_with_limit(
 // rank once read_ranks read the member list.
 fn ranked_kept() -> Kept {
     let names = [
-        (auto_links::STEVE, "Steve"),
+        (STEVE, "Steve"),
         (members_page::BRIDGE_ACCOUNT, "KRISTIAAAAAAAAAN"),
     ];
     Kept {

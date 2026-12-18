@@ -1,4 +1,3 @@
-use super::auto_links::STEVE;
 use super::bans::{ban, steve};
 use super::join_requests::JOINED;
 use super::members_page::BRIDGE_ACCOUNT;

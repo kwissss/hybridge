@@ -1,14 +1,12 @@
-use super::tests::{Folder, kept, member, save, uuid};
+use super::tests::{Folder, kept, member, save};
 use super::*;
+use crate::bridge::tests::{ALEX, STEVE, player_uuid};
 use crate::bridge::{Invite, Link, Refusal};
-
-const STEVE: PlayerUuid = uuid("5fe2d4a1b8a54e4f9d7c6b5a4f3e2d1c");
-const ALEX: PlayerUuid = uuid("a1e0a1e0a1e0a1e0a1e0a1e0a1e0a1e0");
 
 fn link(discord: u64) -> Link {
     Link {
         discord: NonZeroU64::new(discord).unwrap(),
-        uuid: uuid(&format!("{discord:032x}")),
+        uuid: player_uuid(&format!("{discord:032x}")),
     }
 }
 

@@ -1,4 +1,4 @@
-use super::auto_links::{STEVE, id, press, uuid_for};
+use super::auto_links::{id, press, uuid_for};
 use super::head_emojis::{head, listed};
 use super::join_requests::{JOINED, NOT_BANNED, REQUEST, request_post};
 use super::queries::INFO;

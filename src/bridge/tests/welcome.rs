@@ -1,4 +1,4 @@
-use super::auto_links::{MOJANG_STEVE, STEVE};
+use super::auto_links::MOJANG_STEVE;
 use super::joining_page::{audit_texts, private_text};
 use super::panel::{PANEL, click, input, panel_of, text};
 use super::*;
@@ -40,7 +40,7 @@ fn only_a_player_who_is_not_banned_gets_the_welcome_message() {
     let (mut core, now) = connected_core_with((
         welcome_on(),
         Kept {
-            bans: vec![banned(player_uuid("02dc5178f7ec425484011a57a7442a2f"))],
+            bans: vec![banned(POLARBLUNK)],
             ..Kept::default()
         },
     ));

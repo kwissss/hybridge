@@ -1,7 +1,6 @@
 use super::approvals::{
     SECOND_OFFICER, audit_of, kick_with_name_check, press_by, told, with_approval,
 };
-use super::auto_links::STEVE;
 use super::head_emojis::{head, listed};
 use super::moderation::{OFFICER, officer_slash};
 use super::*;

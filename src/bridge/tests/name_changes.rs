@@ -1,4 +1,4 @@
-use super::auto_links::{MOJANG_STEVE, STEVE, link};
+use super::auto_links::{MOJANG_STEVE, link};
 use super::members_page::officer_opens;
 use super::panel::{input, panel_of, text};
 use super::*;

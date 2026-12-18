@@ -1,10 +1,9 @@
-use super::auto_links::STEVE;
 use super::joining_page::{audit_texts, private_text};
 use super::members_page::{
     BRIDGE_ACCOUNT, HYPIXEL_GUILD, edited, feed, four_members, list_of, listed,
 };
 use super::panel::{click, input, panel_of, text};
-use super::player_directory::{BOB, MOJANG_BOB, guild_with};
+use super::player_directory::{MOJANG_BOB, guild_with};
 use super::*;
 
 pub(super) fn admin_opens(core: &mut Core, now: Instant) -> Vec<Action> {
@@ -189,21 +188,9 @@ fn alex_and_bob() -> (Settings, Kept) {
         stay(Some(30), None),
         Kept {
             ..seen_members(&[
-                (
-                    player_uuid("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"),
-                    "Alex",
-                    LONG_AGO,
-                ),
-                (
-                    player_uuid("b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"),
-                    "Bob",
-                    1_699_900_000,
-                ),
-                (
-                    player_uuid("c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"),
-                    "Steve",
-                    LONG_AGO,
-                ),
+                (ALEX, "Alex", LONG_AGO),
+                (BOB, "Bob", 1_699_900_000),
+                (STEVE, "Steve", LONG_AGO),
             ])
         },
     )
@@ -263,7 +250,7 @@ fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list()
             stay(Some(30), None).with_protected_ranks(vec!["Officer".into()]),
             Kept {
                 links: vec![Link {
-                    uuid: player_uuid("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"),
+                    uuid: ALEX,
                     ..super::auto_links::link(8, "Alex")
                 }],
                 inactivity_notices: vec![InactivityNotice {
@@ -272,21 +259,9 @@ fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list()
                     until: std::time::UNIX_EPOCH + Duration::from_secs(1_701_000_000),
                 }],
                 ..seen_members(&[
-                    (
-                        player_uuid("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"),
-                        "Alex",
-                        LONG_AGO,
-                    ),
-                    (
-                        player_uuid("b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"),
-                        "Bob",
-                        LONG_AGO,
-                    ),
-                    (
-                        player_uuid("c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"),
-                        "Steve",
-                        LONG_AGO,
-                    ),
+                    (ALEX, "Alex", LONG_AGO),
+                    (BOB, "Bob", LONG_AGO),
+                    (STEVE, "Steve", LONG_AGO),
                 ])
             },
         ),

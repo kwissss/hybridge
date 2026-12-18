@@ -1,4 +1,4 @@
-use super::auto_links::{MOJANG_STEVE, STEVE, steve_stored};
+use super::auto_links::{MOJANG_STEVE, steve_stored};
 use super::daily_limits::counted;
 use super::join_requests::{JOINED, NOT_BANNED, NOT_LINKED, REQUEST, request_post};
 use super::moderation::{
@@ -341,7 +341,7 @@ fn a_banned_players_join_request_comes_without_an_accept_button() {
     );
     // Another player's ban changes nothing for Steve.
     let (mut core, now) = core_with_ban(Ban {
-        uuid: player_uuid("02dc5178f7ec425484011a57a7442a2f"),
+        uuid: POLARBLUNK,
         ..ban("griefing", None)
     });
     core.handle(line(REQUEST), now);

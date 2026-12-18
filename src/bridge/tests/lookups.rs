@@ -1,3 +1,4 @@
+use super::auto_links::MOJANG_STEVE;
 use super::*;
 
 // Recorded from the Mojang and Hypixel APIs on 2026-11-29. The Hypixel profiles keep
@@ -7,8 +8,6 @@ const MOJANG_UNKNOWN: &str = include_str!("fixtures/mojang_unknown.json");
 const HYPIXEL_POLARBLUNK: &str = include_str!("fixtures/hypixel_polarblunk.json");
 const HYPIXEL_NO_PROFILES: &str = include_str!("fixtures/hypixel_no_profiles.json");
 const HYPIXEL_INVALID_KEY: &str = include_str!("fixtures/hypixel_invalid_key.json");
-
-const POLARBLUNK: PlayerUuid = player_uuid("02dc5178f7ec425484011a57a7442a2f");
 
 // Each token gets its own user, so the cooldown refuses no lookup.
 fn level_slash(player: &str, token: &str) -> Event {
@@ -328,16 +327,14 @@ fn hypixel_fetches_wait_while_the_rate_limit_is_used_up() {
         fetches(core.handle(line("Guild > [VIP] Steve [Member]: !level"), at(1))),
         [Action::Fetch(uuid("steve"))]
     );
-    let steve = player_uuid("0123456789abcdef0123456789abcdef");
-    let mojang_steve = format!(r#"{{"id":"{steve}","name":"Steve"}}"#);
     assert_eq!(
-        without_last_seen(core.handle(answered(uuid("steve"), 200, &mojang_steve), at(1))),
+        without_last_seen(core.handle(answered(uuid("steve"), 200, MOJANG_STEVE), at(1))),
         []
     );
     assert_eq!(fetches(core.handle(Event::Tick, at(29))), []);
     assert_eq!(
         fetches(core.handle(Event::Tick, at(30))),
-        [Action::Fetch(profiles(steve))]
+        [Action::Fetch(profiles(STEVE))]
     );
 }
 
@@ -380,12 +377,10 @@ fn a_throttled_fetch_is_sent_again_after_the_reset() {
 fn a_throttle_without_a_reset_time_pauses_for_a_minute() {
     let (mut core, now) = ready_core();
     let at = |s| now + Duration::from_secs(s);
-    let steve = player_uuid("0123456789abcdef0123456789abcdef");
-    let mojang_steve = format!(r#"{{"id":"{steve}","name":"Steve"}}"#);
     core.handle(level_slash("polarblunk", "t1"), now);
     core.handle(level_slash("steve", "t2"), now);
     core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
-    core.handle(answered(uuid("steve"), 200, &mojang_steve), now);
+    core.handle(answered(uuid("steve"), 200, MOJANG_STEVE), now);
     let used_up = RateLimit {
         remaining: 0,
         reset: Duration::from_secs(10),
@@ -396,21 +391,19 @@ fn a_throttle_without_a_reset_time_pauses_for_a_minute() {
     );
     // That pause is over, and no tick ended it before Steve's throttle came back.
     assert_eq!(
-        fetches(core.handle(answered(profiles(steve), 429, "{}"), at(10))),
+        fetches(core.handle(answered(profiles(STEVE), 429, "{}"), at(10))),
         []
     );
     assert_eq!(fetches(core.handle(Event::Tick, at(69))), []);
     assert_eq!(
         fetches(core.handle(Event::Tick, at(70))),
-        [Action::Fetch(profiles(steve))]
+        [Action::Fetch(profiles(STEVE))]
     );
 }
 
 #[test]
 fn fetches_in_flight_count_against_the_rate_limit() {
     let (mut core, now) = ready_core();
-    let steve = player_uuid("0123456789abcdef0123456789abcdef");
-    let mojang_steve = format!(r#"{{"id":"{steve}","name":"Steve"}}"#);
     core.handle(level_slash("polarblunk", "t1"), now);
     core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
     let one_left = RateLimit {
@@ -428,11 +421,11 @@ fn fetches_in_flight_count_against_the_rate_limit() {
     );
     core.handle(level_slash("steve", "t2"), now);
     assert_eq!(
-        fetches(core.handle(answered(uuid("steve"), 200, &mojang_steve), now)),
-        [Action::Fetch(profiles(steve))]
+        fetches(core.handle(answered(uuid("steve"), 200, MOJANG_STEVE), now)),
+        [Action::Fetch(profiles(STEVE))]
     );
     // The one request left is on its way, so Alex's fetch waits for its answer.
-    let mojang_alex = r#"{"id":"fedcba9876543210fedcba9876543210","name":"Alex"}"#;
+    let mojang_alex = r#"{"id":"a1e0a1e0a1e0a1e0a1e0a1e0a1e0a1e0","name":"Alex"}"#;
     core.handle(level_slash("alex", "t3"), now);
     assert_eq!(
         fetches(core.handle(answered(uuid("alex"), 200, mojang_alex), now)),
@@ -444,12 +437,10 @@ fn fetches_in_flight_count_against_the_rate_limit() {
     };
     assert_eq!(
         fetches(core.handle(
-            fetched_with_limit(profiles(steve), 200, HYPIXEL_NO_PROFILES, Some(two_left)),
+            fetched_with_limit(profiles(STEVE), 200, HYPIXEL_NO_PROFILES, Some(two_left)),
             now,
         )),
-        [Action::Fetch(profiles(player_uuid(
-            "fedcba9876543210fedcba9876543210"
-        )))]
+        [Action::Fetch(profiles(ALEX))]
     );
 }
 
