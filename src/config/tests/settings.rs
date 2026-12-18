@@ -24,7 +24,7 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("discord.officer_roles", "21,22"),
         ("discord.admin_roles", "23"),
         ("discord.verified_role", "31"),
-        ("discord.guild_member_role", "32"),
+        ("discord.guild_member_roles", "32,36"),
         ("discord.rank_roles", "Officer=11,Guild Master=13"),
         ("discord.sync_nicknames", "true"),
         ("discord.auto_link", "false"),

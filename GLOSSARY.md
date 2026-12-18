@@ -265,7 +265,7 @@ A new Minecraft name of a guild member, which the bridge notices by UUID when Mo
 _Avoid_: Rename, name update
 
 **Verification**:
-The Discord roles and nickname that follow a link: the verified role for every linked member, the guild member role while the player is in the guild, and the rank roles.
+The Discord roles and nickname that follow a link: the verified role for every linked member, the guild member roles while the player is in the guild, and the rank roles.
 _Avoid_: Verify, for the link itself
 
 **Boop**:

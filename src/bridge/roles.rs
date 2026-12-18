@@ -14,7 +14,7 @@ const ROSTER_RETRY: Duration = Duration::from_secs(60);
 impl Settings {
     fn role_sync_on(&self) -> bool {
         self.verified_role().is_some()
-            || self.guild_member_role().is_some()
+            || !self.guild_member_roles().is_empty()
             || !self.rank_roles().is_empty()
             || self.sync_nicknames()
     }
@@ -22,7 +22,7 @@ impl Settings {
     pub(super) fn managed_roles(&self) -> impl Iterator<Item = NonZeroU64> + '_ {
         self.verified_role()
             .into_iter()
-            .chain(self.guild_member_role())
+            .chain(self.guild_member_roles().iter().copied())
             .chain(self.rank_roles().iter().map(|(_, role)| *role))
     }
 }
@@ -201,7 +201,7 @@ impl Core {
         let mut add: Vec<NonZeroU64> = sync.verified_role().into_iter().collect();
         if self.roster.known {
             if entry.is_some() {
-                add.extend(sync.guild_member_role());
+                add.extend(sync.guild_member_roles());
             }
             let rank = entry.and_then(|(_, rank)| rank.as_deref());
             add.extend(

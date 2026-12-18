@@ -4,6 +4,7 @@ const VERIFIED: u64 = 31;
 const MEMBER: u64 = 32;
 const OFFICER: u64 = 33;
 const PLAIN: u64 = 34;
+const EVENTS: u64 = 35;
 
 fn role(id: u64) -> NonZeroU64 {
     NonZeroU64::new(id).unwrap()
@@ -13,7 +14,7 @@ fn synced_settings() -> (Settings, Kept) {
     (
         settings()
             .with_verified_role(Some(role(VERIFIED)))
-            .with_guild_member_role(Some(role(MEMBER)))
+            .with_guild_member_roles(vec![role(MEMBER)])
             .with_rank_roles(vec![
                 ("Officer".into(), role(OFFICER)),
                 ("Member".into(), role(PLAIN)),
@@ -298,5 +299,26 @@ fn a_reconnect_reads_the_member_list_again() {
     assert!(
         sent.contains(&Action::SendInGame("g members".into())),
         "{sent:?}"
+    );
+}
+
+#[test]
+fn every_guild_member_role_is_given_in_the_guild_and_taken_on_leaving() {
+    let (settings, kept) = synced_settings();
+    let settings = settings.with_guild_member_roles(vec![role(MEMBER), role(EVENTS)]);
+    let (mut core, now) = connected_core_with((settings, kept));
+    core.handle(Event::Tick, now);
+    let actions: Vec<Action> = MEMBERS
+        .iter()
+        .flat_map(|text| core.handle(line(text), now))
+        .collect();
+    assert_eq!(
+        actions,
+        [sync(&[VERIFIED, MEMBER, EVENTS, OFFICER], &[PLAIN])]
+    );
+    let actions = core.handle(line("[VIP] Steve left the guild!"), now);
+    assert_eq!(
+        actions[0],
+        sync(&[VERIFIED], &[MEMBER, EVENTS, OFFICER, PLAIN])
     );
 }

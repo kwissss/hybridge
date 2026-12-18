@@ -212,7 +212,7 @@ fn no_match_or_an_existing_link_moves_on_to_the_next_player() {
             (
                 settings
                     .with_verified_role(None)
-                    .with_guild_member_role(None)
+                    .with_guild_member_roles(Vec::new())
                     .with_rank_roles(Vec::new())
                     .with_sync_nicknames(false),
                 Kept {
