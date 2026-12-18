@@ -6,9 +6,9 @@ use super::approvals::PendingApproval;
 use super::guild::{self, GuildInput, LEAVE};
 use crate::bridge::cards::alert;
 use crate::bridge::cards::{RED, YELLOW};
-use crate::bridge::commands::{self, Definition, Level, audit_entry};
+use crate::bridge::commands::{self, Definition, audit_entry};
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::officer_actions::{Lookup, Officer, OfficerAction, Reply, Work};
+use crate::bridge::officer_actions::{Asker, Lookup, OfficerAction, Reply, Work};
 use crate::bridge::rank_limits::RankAsked;
 use crate::bridge::{Action, ButtonPress, Core, Kick, MessageRef, ONLINE_LINE, Response, in_game};
 
@@ -48,10 +48,14 @@ impl Core {
         &mut self,
         definition: &'static Definition,
         arguments: Vec<String>,
-        officer: Officer,
+        asker: Asker,
         reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
+        let (officer, reply) = match self.pass_level(definition, asker, &arguments, reply, None) {
+            Ok(passed) => passed,
+            Err(refused) => return refused,
+        };
         let officer_id = officer.id;
         let command = commands::written(definition, &arguments);
         let refuse = |reply: Reply, text: &str| {
@@ -158,24 +162,21 @@ impl Core {
                 Action::audit(audit_entry(definition.title, user, &command, text, RED)),
             ]
         };
-        let level = self.level_for(&roles, definition);
-        if level < Level::Officer {
-            return refuse("Only officers can accept join requests.");
-        }
+        let arguments = [player.clone()];
+        let asker = Asker::command(user, author.display_name, roles);
+        let reply = Reply::New(interaction.clone());
+        let own = Some("Only officers can accept join requests.");
+        let officer = match self.pass_level(definition, asker, &arguments, reply, own) {
+            Ok((officer, _)) => officer,
+            Err(refused) => return refused,
+        };
         if !commands::valid_player_name(&player) {
             return vec![];
         }
         if !self.connections.minecraft() {
             return refuse(NOT_CONNECTED);
         }
-        let arguments = [player.clone()];
         let work = Work::InGame(format!("g accept {player}"));
-        let officer = Officer {
-            id: user,
-            name: author.display_name,
-            level,
-            roles,
-        };
         let action = self.asked(definition, &arguments, officer, work);
         // The card is in Discord's layout components, which take no embed, so the officer
         // gets the reply on their own.

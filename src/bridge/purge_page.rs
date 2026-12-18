@@ -6,6 +6,7 @@ use super::answer_style::plural;
 use super::commands::Level;
 use super::components::{Paging, turned};
 use super::connection::NOT_CONNECTED;
+use super::officer_actions::Asker;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Page};
 use super::panel_view::{Block, Style, page_button};
@@ -106,7 +107,7 @@ impl Core {
                 Answer::Redraw(vec![])
             }
             "kick" if !self.connections.minecraft() => Answer::Refusal(NOT_CONNECTED.into()),
-            "kick" => Answer::Redraw(self.start_purge(panel, input.user, input.name.clone(), now)),
+            "kick" => Answer::Redraw(self.start_purge(panel, Asker::on_panel(input), now)),
             "stop" => {
                 self.stop_purge("Stopped.");
                 Answer::Redraw(vec![])

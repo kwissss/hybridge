@@ -45,7 +45,8 @@ pub struct Invocation {
     pub(in crate::bridge) arguments: Vec<String>,
     pub(in crate::bridge) caller: Caller,
     pub(in crate::bridge) requester: Requester,
-    // Everyone in the game; on Discord, the member's level and username.
+    // Everyone in the game and for an officer action, whose first gate works out the level; on
+    // Discord, the member's level and username.
     pub(in crate::bridge) level: Level,
     pub(in crate::bridge) username: String,
     // On Discord, the member's name as the server shows it, for a guild notification notice.
@@ -61,14 +62,13 @@ impl Invocation {
         user: NonZeroU64,
         author: &DiscordUser,
         roles: &[NonZeroU64],
-        level: Level,
         interaction: Interaction,
     ) -> Self {
         Self {
             arguments,
             caller: Caller::Discord(user),
             requester: Requester::Slash(interaction, None),
-            level,
+            level: Level::Everyone,
             username: author.username.clone(),
             display_name: author.display_name.clone(),
             roles: roles.to_vec(),
@@ -202,6 +202,10 @@ pub fn find(name: &str) -> Option<&'static Definition> {
 pub fn works_in_game(definition: &Definition) -> bool {
     definition.level == Level::Everyone
         && matches!(definition.run, Run::Answer(_) | Run::Private(_))
+}
+
+pub fn starts_officer_action(definition: &Definition) -> bool {
+    matches!(definition.run, Run::Guild(_)) || definition.name == bans::BAN.name
 }
 
 pub fn officer_prefix(definition: &Definition) -> bool {

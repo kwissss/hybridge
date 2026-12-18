@@ -55,7 +55,6 @@ pub(super) struct Click<'a> {
     pub(super) panel: NonZeroU64,
     pub(super) action: &'a str,
     pub(super) input: &'a PanelInput,
-    pub(super) level: Level,
     pub(super) now: Instant,
 }
 
