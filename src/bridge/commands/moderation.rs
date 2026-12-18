@@ -89,7 +89,7 @@ impl Core {
         };
         let lookup = match guild.player_check {
             Some(_) => Lookup::NotLookedUp,
-            None => Lookup::NotNeeded,
+            None => Lookup::NotNeeded(None),
         };
         let rank = guild.rank.as_ref().map(|change| RankAsked {
             change,
