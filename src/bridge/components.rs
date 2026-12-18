@@ -8,7 +8,7 @@ pub const BUTTONS_IN_A_ROW: usize = 5;
 // Discord allows 25 options in a select menu, and 25 picks in a menu of roles.
 pub(super) const MENU_OPTIONS: usize = 25;
 // Discord allows 40 components in a message, and a section with its button takes 3.
-const SECTIONS: usize = 8;
+pub(super) const SECTIONS: usize = 8;
 #[cfg(test)]
 pub(super) const COMPONENTS: usize = 40;
 // Discord allows 4000 characters of text in a message with layout components. A byte count is
@@ -91,20 +91,21 @@ pub(super) fn turned(action: &str) -> Option<usize> {
     action.strip_prefix("page:")?.parse().ok()
 }
 
-// A section for each row that fits in the message, and a line about the rest.
+// A section for each of the first `shown` rows, and a line about the rest.
 pub(super) fn sections<T>(
     rows: &[T],
+    shown: usize,
     section: impl Fn(usize, &T) -> Block,
     rest: impl FnOnce(&[T]) -> String,
 ) -> Vec<Block> {
     let mut blocks: Vec<Block> = rows
         .iter()
-        .take(SECTIONS)
+        .take(shown)
         .enumerate()
         .map(|(index, row)| section(index, row))
         .collect();
-    if rows.len() > SECTIONS {
-        blocks.push(Block::Text(rest(&rows[SECTIONS..])));
+    if rows.len() > shown {
+        blocks.push(Block::Text(rest(&rows[shown..])));
     }
     blocks
 }
