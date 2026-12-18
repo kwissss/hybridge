@@ -183,6 +183,35 @@ fn picking_a_member_opens_a_private_card() {
     );
 }
 
+// A pick names the member, and the rank is found only by UUID, so the card of a member whose
+// UUID the directory does not know yet shows no rank.
+#[test]
+fn the_card_of_a_member_whom_the_directory_does_not_know_yet_shows_no_rank() {
+    let (mut core, now) = ready_core();
+    let opened = officer_opens(&mut core, now);
+    sends_over_time(&mut core, opened, now);
+    let later = now + Duration::from_secs(6);
+    let list = vec![
+        line("                             -- Member --"),
+        listed("[VIP] Alex ●  ", &[false]),
+    ];
+    feed(&mut core, list_of(list), later);
+    let actions = picks(&mut core, "Alex", later);
+    let [
+        Action::Respond {
+            response: Response::PrivateCard(card),
+            ..
+        },
+    ] = actions.as_slice()
+    else {
+        panic!("{actions:?}");
+    };
+    assert_eq!(
+        card.sections[0],
+        "## Alex\nRank **not known yet**\n⚫ Not seen yet\nNo linked Discord user"
+    );
+}
+
 #[test]
 fn the_card_of_a_member_who_is_away_shows_the_inactivity_notice() {
     let (mut core, later) = page_open_with(vec![InactivityNotice {

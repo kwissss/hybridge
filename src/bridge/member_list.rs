@@ -277,19 +277,6 @@ impl Core {
         self.member_list.members.get(uuid)?.as_deref()
     }
 
-    // The guild rank of a listed member by a name from input, such as a pick on a page.
-    pub(super) fn listed_rank_of(&self, player: &str) -> Option<&str> {
-        match self.uuid_of(player) {
-            Some(uuid) => self.listed_rank(uuid),
-            None => self
-                .member_list
-                .pending
-                .get(&player.to_ascii_lowercase())?
-                .1
-                .as_deref(),
-        }
-    }
-
     pub(super) fn listed_members(&self) -> Vec<Member<'_>> {
         let list = &self.member_list;
         let members = list.members.iter().map(|(uuid, rank)| Member {

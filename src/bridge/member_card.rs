@@ -88,8 +88,9 @@ fn ban_text(ban: &Ban) -> String {
 impl Core {
     // The card is private, so an action never changes the shared panel for others.
     pub(super) fn member_picked(&self, player: &str, interaction: Interaction) -> Vec<Action> {
-        let rank = self.listed_rank_of(player).unwrap_or("not known yet");
         let uuid = self.uuid_of(player);
+        let rank = uuid.and_then(|uuid| self.listed_rank(uuid));
+        let rank = rank.unwrap_or("not known yet");
         let seen = match uuid.map(|uuid| self.presence(uuid)) {
             Some(Presence::Online) => "🟢 Online now".to_string(),
             Some(Presence::Seen(at)) => format!("⚫ Seen <t:{}:R>", unix(at)),
