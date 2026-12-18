@@ -30,6 +30,12 @@ impl Core {
         channel.filter(|&channel| can_post(self.panels.access.as_ref(), channel))
     }
 
+    // Where officers see what needs them, when the bot can post there.
+    pub(super) fn officer_or_log_channel(&self) -> Option<NonZeroU64> {
+        self.usable(self.settings.officer_channel())
+            .or(self.usable(self.settings.log_channel()))
+    }
+
     // Whether the bot has a permission on the server. Before the adapter tells, it has.
     pub(super) fn may(&self, permission: fn(&BotAccess) -> bool) -> bool {
         self.panels.access.as_ref().is_none_or(permission)
