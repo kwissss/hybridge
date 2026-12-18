@@ -7,6 +7,7 @@ const TWO_WEEKS: u64 = 14 * 86_400;
 fn linked() -> Settings {
     Settings {
         links: vec![link(9, "Steve")],
+        player_names: super::auto_links::directory_knows(&["Steve"]),
         ..settings()
     }
 }
@@ -268,6 +269,7 @@ fn only_officers_remove_the_notice_of_another_player() {
     let (mut core, now) = ready_core_with(Settings {
         inactivity_notices: vec![notice("vacation", wall(TWO_WEEKS))],
         links: vec![link(9, "Steve"), link(10, "Alex")],
+        player_names: super::auto_links::directory_knows(&["Steve", "Alex"]),
         ..settings()
     });
     let text = "Only officers can end the inactivity notice of another player.";

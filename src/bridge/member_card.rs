@@ -85,7 +85,7 @@ impl Core {
             .find(|(name, _)| name.eq_ignore_ascii_case(player))
             .and_then(|(_, rank)| rank.as_deref())
             .unwrap_or("not known yet");
-        let seen = match self.last_seen.presence(player) {
+        let seen = match self.presence(player) {
             Presence::Online => "🟢 Online now".to_string(),
             Presence::Seen(at) => format!("⚫ Seen <t:{}:R>", unix(at)),
             Presence::NotSeen => "⚫ Not seen yet".into(),
@@ -101,16 +101,15 @@ impl Core {
                 link.push_str(&format!("\n-# {}", notice.reason));
             }
         }
-        // A ban follows the UUID, which the player directory may not know.
-        let ban = self
-            .uuid_of(player)
-            .and_then(|uuid| self.bans.of(uuid))
-            .or_else(|| {
-                self.bans
-                    .all()
-                    .iter()
-                    .find(|ban| ban.player.eq_ignore_ascii_case(player))
-            });
+        let uuid = self.uuid_of(player);
+        let ban = uuid.and_then(|uuid| self.bans.of(uuid));
+        let ban_line = match (uuid, ban) {
+            (None, _) => {
+                "Hybridge cannot check the bans yet, because the player directory does not know this player's UUID.".into()
+            }
+            (Some(_), Some(ban)) => ban_text(ban),
+            (Some(_), None) => "Not banned".into(),
+        };
         let buttons = ACTIONS
             .iter()
             .map(|action| Button {
@@ -124,7 +123,7 @@ impl Core {
             Some(player),
             vec![
                 format!("## {}\nRank **{rank}**\n{seen}\n{link}", escaped(player)),
-                ban.map_or_else(|| "Not banned".into(), ban_text),
+                ban_line,
             ],
             buttons,
         );

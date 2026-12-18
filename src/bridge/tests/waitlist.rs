@@ -91,6 +91,7 @@ pub(super) fn open_waitlist() -> Settings {
     Settings {
         waitlist_channel: Some(id(SIGN_UP_CHANNEL)),
         links: vec![link(8, "Steve"), link(9, "Alex")],
+        player_names: super::auto_links::directory_knows(&["Steve", "Alex"]),
         waitlist: state(&[], Some(sign_up_ref())),
         ..settings()
     }
@@ -253,28 +254,35 @@ fn join_requests_show_the_place_on_the_waitlist() {
         (
             "number 2",
             queued(vec![9, 8], false),
-            request_post(
-                "Steve",
-                &[LINKED, NOT_BANNED, "⏳ Number 2 on the waitlist."],
-                "",
-                true,
+            known(
+                request_post(
+                    "Steve",
+                    &[LINKED, NOT_BANNED, "⏳ Number 2 on the waitlist."],
+                    "",
+                    true,
+                ),
+                super::auto_links::STEVE,
             ),
         ),
         (
             "outside the queue, with auto-accept on",
             Settings {
                 links: vec![link(9, "Alex")],
+                player_names: super::auto_links::directory_knows(&["Alex", "Steve"]),
                 ..queued(vec![9], true)
             },
-            request_post(
-                "Steve",
-                &[
-                    NOT_LINKED,
-                    NOT_BANNED,
-                    "⏳ Not on the waitlist, and 1 player is waiting.",
-                ],
-                "",
-                true,
+            known(
+                request_post(
+                    "Steve",
+                    &[
+                        NOT_LINKED,
+                        NOT_BANNED,
+                        "⏳ Not on the waitlist, and 1 player is waiting.",
+                    ],
+                    "",
+                    true,
+                ),
+                super::auto_links::STEVE,
             ),
         ),
         (

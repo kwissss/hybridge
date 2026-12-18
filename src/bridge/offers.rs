@@ -3,7 +3,6 @@ use std::time::{Duration, Instant};
 
 use super::chat_line::{self, Notification};
 use super::commands::result_embed;
-use super::directory::UuidUse;
 use super::embeds::{GREEN, RED, YELLOW, alert, escaped, unix};
 use super::panel_pages::Area;
 use super::{Action, Button, ButtonPress, Card, Core, MessageRef, Response};
@@ -20,7 +19,8 @@ pub struct Offer {
     pub member: NonZeroU64,
     // The linked player when the offer started.
     pub player: String,
-    // Lowercase, without dashes, once Mojang named it.
+    // Lowercase, without dashes. None only for an offer from before offers took the UUID of the
+    // link, which nothing matches.
     pub uuid: Option<String>,
     pub left: Duration,
     // The DM about the offer, once Discord took it.
@@ -74,41 +74,27 @@ fn offer_card(player: &str, text: &str, color: u32, buttons: Vec<Button>) -> Car
 }
 
 impl Core {
+    // An offer without a UUID takes the one of its member's link.
     pub(super) fn start_offers(&mut self, now: Instant) {
         for offer in std::mem::take(&mut self.waitlist.pending) {
+            let linked = self.links.of_discord(offer.member);
+            let uuid = offer.uuid.or_else(|| linked.map(|link| link.uuid.clone()));
             self.waitlist.offers.push(Held {
                 member: offer.member,
                 player: offer.player,
-                uuid: offer.uuid,
+                uuid,
                 until: now + offer.left,
                 dm: offer.dm,
             });
         }
     }
 
-    // The UUID decides where both are known, so a new name keeps the offer. The name decides
-    // only while Mojang has not named the UUID.
-    pub(super) fn offer_of(&self, player: &str, uuid: Option<&str>) -> Option<usize> {
+    // The UUID decides, so a new name keeps the offer.
+    pub(super) fn offer_of(&self, uuid: &str) -> Option<usize> {
         self.waitlist
             .offers
             .iter()
-            .position(|offer| match (offer.uuid.as_deref(), uuid) {
-                (Some(held), Some(uuid)) => held == uuid,
-                _ => offer.player.eq_ignore_ascii_case(player),
-            })
-    }
-
-    pub(super) fn offer_uuid_found(
-        &mut self,
-        member: NonZeroU64,
-        uuid: String,
-        now: Instant,
-    ) -> Vec<Action> {
-        let Some(index) = self.waitlist.offer_index(member) else {
-            return vec![];
-        };
-        self.waitlist.offers[index].uuid = Some(uuid);
-        vec![self.save_waitlist(now)]
+            .position(|offer| offer.uuid.as_deref() == Some(uuid))
     }
 
     fn offer_end(&self, offer: &Held) -> String {
@@ -162,17 +148,17 @@ impl Core {
         while open > 0 && !self.waitlist.queue.is_empty() {
             let member = self.waitlist.queue.remove(0);
             // A player who lost the link or joined meanwhile leaves the queue.
-            let Some(player) = self
+            let Some((uuid, player)) = self
                 .links
                 .of_discord(member)
-                .map(|link| self.link_name(link).to_string())
+                .map(|link| (link.uuid.clone(), self.link_name(link).to_string()))
             else {
                 continue;
             };
-            if self.roster_lists(&player) == Some(true) {
+            if self.roster_lists(&uuid) == Some(true) {
                 continue;
             }
-            actions.extend(self.offer(member, player, now));
+            actions.extend(self.offer(member, player, uuid, now));
             open -= 1;
         }
         if self.waitlist.queue.len() != before {
@@ -182,12 +168,18 @@ impl Core {
         actions
     }
 
-    fn offer(&mut self, member: NonZeroU64, player: String, now: Instant) -> Vec<Action> {
-        self.invite_on_own(&player);
+    fn offer(
+        &mut self,
+        member: NonZeroU64,
+        player: String,
+        uuid: String,
+        now: Instant,
+    ) -> Vec<Action> {
+        self.invite_on_own(&player, member);
         let held = Held {
             member,
             player,
-            uuid: None,
+            uuid: Some(uuid),
             until: now + OFFER_TIME,
             dm: None,
         };
@@ -205,20 +197,24 @@ impl Core {
         let audit = format!("Offered <@{member}> ({}) a slot until {ends}.", held.player);
         let player = held.player.clone();
         self.waitlist.offers.push(held);
-        let mut actions = vec![
+        vec![
             Action::DirectMessage {
                 member,
                 card: Card::new(GREEN, Some(&player), sections, offer_buttons()),
             },
             Action::audit(result_embed("Waitlist", &audit, GREEN)),
-        ];
-        actions.extend(self.find_uuid(&player, UuidUse::Offer(member), now));
-        actions
+        ]
     }
 
     // The offer holds the slot either way, so the officers can reach the player another way.
-    pub(super) fn invite_failed(&self, player: &str, why: &str, color: u32) -> Vec<Action> {
-        let Some(index) = self.offer_of(player, None) else {
+    pub(super) fn invite_failed(
+        &self,
+        member: NonZeroU64,
+        player: &str,
+        why: &str,
+        color: u32,
+    ) -> Vec<Action> {
+        let Some(index) = self.waitlist.offer_index(member) else {
             return vec![];
         };
         let offer = &self.waitlist.offers[index];
@@ -282,7 +278,7 @@ impl Core {
         };
         let mut actions = match action {
             "invite" => {
-                self.invite_on_own(&player);
+                self.invite_on_own(&player, member);
                 let text = format!(
                     "Hybridge invited {player} again. Accept the invite in the game within 5 minutes after you come online."
                 );
@@ -315,13 +311,8 @@ impl Core {
     }
 
     // The offer holder joined the guild, through the invite or a join request.
-    pub(super) fn offer_joined(
-        &mut self,
-        player: &str,
-        uuid: Option<&str>,
-        now: Instant,
-    ) -> Vec<Action> {
-        let Some(index) = self.offer_of(player, uuid) else {
+    pub(super) fn offer_joined(&mut self, uuid: &str, now: Instant) -> Vec<Action> {
+        let Some(index) = self.offer_of(uuid) else {
             return vec![];
         };
         let ended = self.end_offer(index, "they joined the guild");

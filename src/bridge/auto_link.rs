@@ -15,9 +15,10 @@ const RECHECK: Duration = Duration::from_secs(24 * 3600);
 pub struct AutoLinks {
     // One player at a time, so a full member list never floods the APIs or holds up lookups.
     queue: VecDeque<String>,
-    // The player under check, and the Discord username that their profile names.
-    current: Option<(String, Option<String>)>,
-    // By lowercase name.
+    // The player under check by name, and once their profile is read, their UUID and the
+    // Discord username that the profile names.
+    current: Option<(String, Option<(String, String)>)>,
+    // By UUID.
     checked: HashMap<String, Instant>,
     // Auto-links that their members have not heard about yet.
     pub(super) notices: Vec<Link>,
@@ -28,7 +29,7 @@ pub struct AutoLinks {
 // same Discord username.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Refusal {
-    pub player: String,
+    pub uuid: String,
     pub member: NonZeroU64,
     // The name on the profile, which the first check after the unlink fills in.
     pub named: Option<String>,
@@ -43,15 +44,20 @@ impl AutoLinks {
         }
     }
 
-    fn refusal(&mut self, player: &str) -> Option<&mut Refusal> {
+    pub(super) fn refusal(&mut self, uuid: &str) -> Option<&mut Refusal> {
         self.refusals
             .iter_mut()
-            .find(|refusal| refusal.player.eq_ignore_ascii_case(player))
+            .find(|refusal| refusal.uuid == uuid)
     }
 
-    fn forget_refusal(&mut self, player: &str) -> Action {
-        self.refusals
-            .retain(|refusal| !refusal.player.eq_ignore_ascii_case(player));
+    fn forget_refusal(&mut self, uuid: &str) -> Action {
+        self.refusals.retain(|refusal| refusal.uuid != uuid);
+        Action::SaveRefusals(self.refusals.clone())
+    }
+
+    pub(super) fn add_refusal(&mut self, refusal: Refusal) -> Action {
+        self.refusals.retain(|other| other.uuid != refusal.uuid);
+        self.refusals.push(refusal);
         Action::SaveRefusals(self.refusals.clone())
     }
 }
@@ -77,17 +83,20 @@ impl Core {
         if !self.auto_link_on() {
             return vec![];
         }
-        let unlinked: Vec<String> = players
+        let unlinked: Vec<(String, bool)> = players
             .into_iter()
             .filter(|player| self.link_of_player(player).is_none())
+            .map(|player| {
+                let recent = self
+                    .uuid_of(&player)
+                    .and_then(|uuid| self.auto_links.checked.get(uuid))
+                    .is_some_and(|at| now.duration_since(*at) < RECHECK);
+                (player, recent)
+            })
             .collect();
         let auto = &mut self.auto_links;
-        for player in unlinked {
+        for (player, recent) in unlinked {
             let key = player.to_ascii_lowercase();
-            let recent = auto
-                .checked
-                .get(&key)
-                .is_some_and(|at| now.duration_since(*at) < RECHECK);
             let waiting = auto
                 .queue
                 .iter()
@@ -132,30 +141,29 @@ impl Core {
     pub(super) fn auto_link_named(
         &mut self,
         player: String,
+        uuid: String,
         named: Option<String>,
         now: Instant,
     ) -> Vec<Action> {
-        self.auto_links
-            .checked
-            .insert(player.to_ascii_lowercase(), now);
+        self.auto_links.checked.insert(uuid.clone(), now);
         if !self.auto_link_on() {
             return self.auto_link_next(now);
         }
         let username = named.as_deref().and_then(discord_username);
         let mut actions = Vec::new();
-        if let Some(refusal) = self.auto_links.refusal(&player)
+        if let Some(refusal) = self.auto_links.refusal(&uuid)
             && let Some(refused) = &refusal.named
         {
             if Some(refused) == username.as_ref() {
                 return self.auto_link_next(now);
             }
-            actions.push(self.auto_links.forget_refusal(&player));
+            actions.push(self.auto_links.forget_refusal(&uuid));
         }
         let Some(username) = username else {
             actions.extend(self.auto_link_next(now));
             return actions;
         };
-        self.auto_links.current = Some((player, Some(username.clone())));
+        self.auto_links.current = Some((player, Some((uuid, username.clone()))));
         actions.push(Action::FindMember {
             channel: None,
             username,
@@ -170,17 +178,17 @@ impl Core {
         search: MemberSearch,
         now: Instant,
     ) -> Vec<Action> {
-        let Some((player, Some(searched))) = &self.auto_links.current else {
+        let Some((player, Some((uuid, searched)))) = &self.auto_links.current else {
             return vec![];
         };
         if searched != username {
             return vec![];
         }
-        let (player, searched) = (player.clone(), searched.clone());
+        let (player, uuid, searched) = (player.clone(), uuid.clone(), searched.clone());
         // The next member list checks the player again, with the refusal as it was.
         let member = match search {
             MemberSearch::Failed => {
-                self.auto_links.checked.remove(&player.to_ascii_lowercase());
+                self.auto_links.checked.remove(&uuid);
                 return self.auto_link_next(now);
             }
             MemberSearch::Member(member) => Some(member),
@@ -188,23 +196,23 @@ impl Core {
         };
         let mut actions = Vec::new();
         // The first check after an unlink learns which name the refusal is about.
-        if let Some(refusal) = self.auto_links.refusal(&player) {
+        if let Some(refusal) = self.auto_links.refusal(&uuid) {
             if member == Some(refusal.member) {
                 refusal.named = Some(searched);
                 actions.push(Action::SaveRefusals(self.auto_links.refusals.clone()));
                 actions.extend(self.auto_link_next(now));
                 return actions;
             }
-            actions.push(self.auto_links.forget_refusal(&player));
+            actions.push(self.auto_links.forget_refusal(&uuid));
         }
         if let Some(member) = member
             && self.auto_link_on()
             && self.links.of_discord(member).is_none()
-            && self.link_of_player(&player).is_none()
+            && self.link_of_uuid(&uuid).is_none()
         {
             let link = Link {
                 discord: member,
-                uuid: self.uuid_of(&player).map(String::from),
+                uuid,
                 minecraft: player.clone(),
             };
             self.links.set(link.clone());
@@ -292,14 +300,10 @@ impl Core {
 
     // A removed link stays removed until the player's profile names another Discord account.
     pub(super) fn refuse_auto_link(&mut self, link: &Link) -> Action {
-        let player = self.link_name(link).to_string();
-        let refusals = &mut self.auto_links.refusals;
-        refusals.retain(|refusal| !refusal.player.eq_ignore_ascii_case(&player));
-        refusals.push(Refusal {
-            player,
+        self.auto_links.add_refusal(Refusal {
+            uuid: link.uuid.clone(),
             member: link.discord,
             named: None,
-        });
-        Action::SaveRefusals(refusals.clone())
+        })
     }
 }

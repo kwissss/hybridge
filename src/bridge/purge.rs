@@ -110,7 +110,7 @@ impl Core {
                 continue;
             }
             let api = guild.and(self.api_member(name));
-            let presence = self.last_seen.presence(name);
+            let presence = self.presence(name);
             let judged = (stay.last_seen_days.is_some() && !matches!(presence, Presence::NotSeen))
                 || (min_experience.is_some() && api.is_some());
             if !judged {

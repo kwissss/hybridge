@@ -103,6 +103,7 @@ async fn main() -> ExitCode {
         link_notices: store.link_notices(),
         link_refusals: store.link_refusals(),
         mutes: store.mutes(SystemTime::now()),
+        old_rows: store.old_rows(SystemTime::now()),
         wall_start: SystemTime::now(),
         history: store.history(5),
         last_seen: store.last_seen(),
@@ -341,6 +342,9 @@ impl Effects {
             }
             Action::SaveRefusals(refusals) => {
                 let _ = self.store_jobs.send(StoreJob::LinkRefusals(refusals));
+            }
+            Action::ForgetOldRows(name) => {
+                let _ = self.store_jobs.send(StoreJob::ForgetOldRows(name));
             }
             Action::FindMember { channel, username } => {
                 let (finder, events) = (self.member_finder.clone(), self.fetched.clone());

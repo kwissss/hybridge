@@ -96,6 +96,7 @@ pub(super) fn edited(actions: &[Action]) -> String {
 fn an_officer_opens_the_page_and_it_lists_the_members_by_rank() {
     let (mut core, now) = connected_core_with(Settings {
         links: vec![link(7, "Steve")],
+        player_names: super::auto_links::directory_knows(&["Steve"]),
         last_seen: vec![Seen {
             uuid: "0123456789abcdef0123456789abcdef".into(),
             name: "Alex".into(),
@@ -435,6 +436,7 @@ fn a_failed_guild_answer_shows_the_game_data_with_a_note() {
 fn a_member_with_an_inactivity_notice_shows_as_away_until_its_end() {
     let (mut core, now) = connected_core_with(Settings {
         links: vec![link(7, "Steve")],
+        player_names: super::auto_links::directory_knows(&["Steve"]),
         inactivity_notices: vec![InactivityNotice {
             member: NonZeroU64::new(7).unwrap(),
             reason: "vacation".into(),

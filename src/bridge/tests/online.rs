@@ -116,6 +116,7 @@ fn a_long_online_list_goes_over_several_embeds() {
 fn linked_members_show_their_discord_name() {
     let (mut core, now) = connected_core_with(Settings {
         links: vec![super::auto_links::link(77, "steve")],
+        player_names: super::auto_links::directory_knows(&["steve"]),
         ..settings()
     });
     core.handle(Event::Connected(Side::Discord), now);
@@ -160,12 +161,14 @@ fn one_rank_too_long_for_an_embed_goes_over_several() {
         .enumerate()
         .map(|(n, name)| Link {
             discord: NonZeroU64::new(100_000_000_000_000_000 + n as u64).unwrap(),
-            uuid: Some(super::auto_links::uuid_for(name)),
+            uuid: super::auto_links::uuid_for(name),
             minecraft: name.clone(),
         })
         .collect();
+    let known: Vec<&str> = names.iter().map(String::as_str).collect();
     let (mut core, now) = connected_core_with(Settings {
         links,
+        player_names: super::auto_links::directory_knows(&known),
         ..settings()
     });
     core.handle(Event::Connected(Side::Discord), now);

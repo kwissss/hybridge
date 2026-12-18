@@ -7,7 +7,7 @@ use super::chat_line::Chat;
 use super::commands::valid_player_name;
 use super::lookups::{Waiter, player_of, unavailable};
 use super::panel_pages::Area;
-use super::{Action, Core, Fetch, Fetched, Interaction, Kick, Response};
+use super::{Action, Core, Fetch, Fetched, Interaction, Kick, Requester, Response};
 
 // Mojang lets another player take a changed name only after 37 days, so a stored answer
 // never points at the wrong player.
@@ -27,8 +27,11 @@ pub struct PlayerName {
 
 // What the bridge does with a player's UUID once the player directory finds it.
 pub enum UuidUse {
-    // The player was in the game at this time.
-    Seen(SystemTime),
+    // The player was in the game at this time, and is in it now or not.
+    Seen {
+        at: SystemTime,
+        online: bool,
+    },
     // The player left the guild at this time.
     Left {
         at: SystemTime,
@@ -36,6 +39,9 @@ pub enum UuidUse {
     },
     // A member in a full member list, who may have a last seen row under an old name.
     Listed,
+    // A guild notification about a member whom the directory did not know, so their link's
+    // roles wait for the UUID.
+    Rostered,
     Ban(BanRequest),
     Unban {
         officer: NonZeroU64,
@@ -47,8 +53,6 @@ pub enum UuidUse {
     Joined(SystemTime),
     // The player joined the guild at this time, and the join needs no other check.
     JoinDate(SystemTime),
-    // The player of a new offer, so the offer follows a new name.
-    Offer(NonZeroU64),
     // A Hypixel fetch, which goes by UUID.
     Hypixel(Waiter),
     // The sender of a link code, whose /link reply waits for the link.
@@ -63,8 +67,19 @@ pub enum UuidUse {
         member: NonZeroU64,
         token: String,
     },
-    // A link, link notice, or mute from before they held the UUID.
+    // An unlink by player name.
+    Unlink(Requester),
+    // A game mute until this time, or None for an unmute.
+    Mute(Option<Instant>),
+    // A row from before it held the UUID.
     Stored,
+}
+
+// Why the player directory has no UUID for a name.
+pub(super) struct Missing {
+    pub text: String,
+    // Mojang says that no player has the name, or the name cannot be one.
+    pub no_player: bool,
 }
 
 #[derive(Default)]
@@ -141,8 +156,11 @@ impl Core {
             return self.uuid_found(purpose, name, Ok(uuid), now);
         }
         if !valid_player_name(player) {
-            let text = "That is not a valid player name.".to_string();
-            return self.uuid_found(purpose, player.into(), Err(text), now);
+            let missing = Missing {
+                text: "That is not a valid player name.".into(),
+                no_player: true,
+            };
+            return self.uuid_found(purpose, player.into(), Err(missing), now);
         }
         let fetch = Fetch::Uuid(player.to_ascii_lowercase());
         self.ask_mojang(fetch, Some((player.into(), purpose)), now)
@@ -236,9 +254,24 @@ impl Core {
                 Some(Some((uuid, name))) => (name.clone(), Ok(uuid.clone())),
                 Some(None) => {
                     let text = format!("No player is named {player}.");
-                    (player, Err(text))
+                    (
+                        player,
+                        Err(Missing {
+                            text,
+                            no_player: true,
+                        }),
+                    )
                 }
-                None => (player, Err(unavailable(&fetch))),
+                None => {
+                    let text = unavailable(&fetch);
+                    (
+                        player,
+                        Err(Missing {
+                            text,
+                            no_player: false,
+                        }),
+                    )
+                }
             };
             actions.extend(self.uuid_found(purpose, player, uuid, now));
         }
@@ -251,20 +284,25 @@ impl Core {
         &mut self,
         purpose: UuidUse,
         player: String,
-        uuid: Result<String, String>,
+        uuid: Result<String, Missing>,
         now: Instant,
     ) -> Vec<Action> {
+        if matches!(purpose, UuidUse::Stored) {
+            return self.stored_found(&player, uuid, now);
+        }
+        let uuid = uuid.map_err(|missing| missing.text);
         match (purpose, uuid) {
-            (UuidUse::Seen(at), Ok(uuid)) => self.seen_found(player, uuid, at),
+            (UuidUse::Seen { at, online }, Ok(uuid)) => self.seen_found(player, uuid, at, online),
             (UuidUse::Left { at, kick }, Ok(uuid)) => {
                 let mut actions = self.left_found(uuid.clone());
                 actions.extend(self.departed(uuid, player, at, kick));
                 actions
             }
             (UuidUse::Listed, uuid) => self.listed_found(player, uuid),
+            (UuidUse::Rostered, uuid) => self.rostered_found(uuid),
             // Mojang cannot always name a player, and last seen times and join dates do without them.
-            (UuidUse::Seen(_) | UuidUse::Left { .. } | UuidUse::JoinDate(_), Err(_)) => vec![],
-            (UuidUse::JoinDate(at), Ok(uuid)) => self.joined_on(&uuid, at),
+            (UuidUse::Seen { .. } | UuidUse::Left { .. } | UuidUse::JoinDate(_), Err(_)) => vec![],
+            (UuidUse::JoinDate(at), Ok(uuid)) => self.joined_by_uuid(&uuid, at, now),
             (UuidUse::Ban(request), uuid) => self.ban_found(request, &player, uuid, now),
             (
                 UuidUse::Unban {
@@ -275,9 +313,6 @@ impl Core {
             ) => self.unban_found(officer, interaction.token, &player, uuid),
             (UuidUse::JoinRequest, uuid) => self.join_request_checked(&player, uuid, now),
             (UuidUse::Joined(at), uuid) => self.join_checked(&player, uuid, at, now),
-            (UuidUse::Offer(member), Ok(uuid)) => self.offer_uuid_found(member, uuid, now),
-            // The offer holder is then found by name.
-            (UuidUse::Offer(_), Err(_)) => vec![],
             (
                 UuidUse::LinkCode {
                     member,
@@ -294,7 +329,9 @@ impl Core {
                 },
                 uuid,
             ) => self.force_link_found(admin, member, token, &player, uuid),
-            (UuidUse::Stored, uuid) => self.stored_found(&player, uuid, now),
+            (UuidUse::Mute(until), uuid) => self.mute_found(uuid, until, now),
+            (UuidUse::Unlink(requester), uuid) => self.unlink_found(requester, &player, uuid, now),
+            (UuidUse::Stored, _) => vec![],
             (UuidUse::Hypixel(waiter), uuid) => {
                 let outcomes = self.lookups.uuid_found(waiter, player, uuid, now);
                 self.lookup_outcomes(outcomes, now)

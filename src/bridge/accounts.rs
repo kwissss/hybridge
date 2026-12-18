@@ -19,9 +19,9 @@ const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 #[derive(Debug, Clone, PartialEq)]
 pub struct Link {
     pub discord: NonZeroU64,
-    // None for a link from before links held the UUID, until the player directory finds it.
-    pub uuid: Option<String>,
-    // The name at the time of the link. The bridge shows the name that the directory knows.
+    pub uuid: String,
+    // The name at the time of the link, shown only while the directory knows no name for the
+    // UUID. It never identifies the player.
     pub minecraft: String,
 }
 
@@ -53,21 +53,13 @@ impl Links {
     pub(super) fn set(&mut self, link: Link) -> Vec<Link> {
         let (kept, replaced) = std::mem::take(&mut self.links)
             .into_iter()
-            .partition(|other| other.discord != link.discord && !same_player(other, &link));
+            .partition(|other| other.discord != link.discord && other.uuid != link.uuid);
         self.links = kept;
         self.links.push(link.clone());
         replaced
             .into_iter()
             .filter(|old: &Link| old.discord != link.discord)
             .collect()
-    }
-}
-
-// A link from before links held the UUID names its player.
-fn same_player(one: &Link, other: &Link) -> bool {
-    match (&one.uuid, &other.uuid) {
-        (Some(one), Some(other)) => one == other,
-        _ => one.minecraft.eq_ignore_ascii_case(&other.minecraft),
     }
 }
 
@@ -86,23 +78,17 @@ fn code_from(token: &str) -> String {
 }
 
 impl Core {
-    // A link without a UUID, or whose UUID the directory cannot name, goes by its own name.
+    // A player whom the player directory does not know has no link that the bridge can find.
     pub(super) fn link_of_player(&self, player: &str) -> Option<&Link> {
-        let uuid = self.uuid_of(player);
-        self.links
-            .links
-            .iter()
-            .find(|link| match (&link.uuid, uuid) {
-                (Some(linked), Some(uuid)) => linked == uuid,
-                _ => self.link_name(link).eq_ignore_ascii_case(player),
-            })
+        self.link_of_uuid(self.uuid_of(player)?)
+    }
+
+    pub(super) fn link_of_uuid(&self, uuid: &str) -> Option<&Link> {
+        self.links.links.iter().find(|link| link.uuid == uuid)
     }
 
     pub(super) fn link_name<'a>(&'a self, link: &'a Link) -> &'a str {
-        link.uuid
-            .as_deref()
-            .and_then(|uuid| self.name_of(uuid))
-            .unwrap_or(&link.minecraft)
+        self.name_of(&link.uuid).unwrap_or(&link.minecraft)
     }
 
     pub(super) fn start_link(
@@ -193,7 +179,7 @@ impl Core {
         };
         let link = Link {
             discord: member,
-            uuid: Some(uuid),
+            uuid,
             minecraft: player.to_string(),
         };
         let replaced = self.links.set(link.clone());
@@ -316,12 +302,12 @@ impl Core {
         let before = self.links.of_discord(member).cloned();
         let link = Link {
             discord: member,
-            uuid: Some(uuid),
+            uuid,
             minecraft: player.to_string(),
         };
         let replaced = self.links.set(link.clone());
         let mut text = format!("<@{member}> is linked to {player}.");
-        if let Some(before) = before.filter(|before| !same_player(before, &link)) {
+        if let Some(before) = before.filter(|before| before.uuid != link.uuid) {
             text.push_str(&format!(
                 " It replaces their link to {}.",
                 self.link_name(&before)
@@ -360,6 +346,7 @@ impl Core {
         level: Level,
         player: Option<String>,
         interaction: Interaction,
+        now: Instant,
     ) -> Vec<Action> {
         let respond = |text: &str, color| Action::Respond {
             interaction: interaction.clone(),
@@ -375,7 +362,15 @@ impl Core {
                     super::embeds::RED,
                 )];
             }
-            Some(player) => self.link_of_player(&player).cloned(),
+            Some(player) => {
+                let mut actions = vec![Action::Respond {
+                    interaction: interaction.clone(),
+                    response: Response::Deferred { ephemeral: true },
+                }];
+                let purpose = UuidUse::Unlink(Requester::Slash(interaction, None));
+                actions.extend(self.find_uuid(&player, purpose, now));
+                return actions;
+            }
             None => self.links.of_discord(member).cloned(),
         };
         let Some(link) = link else {
@@ -425,7 +420,8 @@ impl Core {
         actions
     }
 
-    pub(super) fn linked_by_profile(&mut self, waiter: Waiter) -> Vec<Action> {
+    // The UUID is the one that the Hypixel profile was fetched by.
+    pub(super) fn linked_by_profile(&mut self, waiter: Waiter, uuid: String) -> Vec<Action> {
         let (
             Purpose::Link(LinkCheck::Member { member, .. }),
             Some(Requester::Slash(interaction, _)),
@@ -435,7 +431,7 @@ impl Core {
         };
         let link = Link {
             discord: member,
-            uuid: self.uuid_of(&waiter.player).map(String::from),
+            uuid,
             minecraft: waiter.player.clone(),
         };
         let replaced = self.links.set(link.clone());
@@ -464,16 +460,54 @@ impl Core {
 
     // The sender of the guild chat line owns the Minecraft account, so they can remove its link.
     pub(super) fn unlink_in_game(&mut self, player: &str, chat: Chat, now: Instant) -> Vec<Action> {
-        let Some(link) = self.link_of_player(player).cloned() else {
-            return self.reply_in_game(chat, format!("{player} is not linked to Discord."), now);
-        };
-        let mut actions = self.remove_link(&link);
-        actions.extend(self.reply_in_game(
-            chat,
-            format!("{player} is no longer linked to Discord."),
-            now,
-        ));
-        actions
+        self.find_uuid(player, UuidUse::Unlink(Requester::Game(chat)), now)
+    }
+
+    // The player is the name as the player directory knows it. A slash reply was deferred.
+    pub(super) fn unlink_found(
+        &mut self,
+        requester: Requester,
+        player: &str,
+        uuid: Result<String, String>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let link = uuid
+            .as_deref()
+            .ok()
+            .and_then(|uuid| self.link_of_uuid(uuid))
+            .cloned();
+        match (requester, link) {
+            (Requester::Game(chat), None) => {
+                self.reply_in_game(chat, format!("{player} is not linked to Discord."), now)
+            }
+            (Requester::Game(chat), Some(link)) => {
+                let mut actions = self.remove_link(&link);
+                actions.extend(self.reply_in_game(
+                    chat,
+                    format!("{player} is no longer linked to Discord."),
+                    now,
+                ));
+                actions
+            }
+            (Requester::Slash(interaction, _), None) => {
+                let text = uuid
+                    .err()
+                    .unwrap_or_else(|| "There is no such link.".into());
+                vec![Action::EditResponse {
+                    token: interaction.token,
+                    embed: result_embed(commands::link::UNLINK.title, &text, super::embeds::RED),
+                }]
+            }
+            (Requester::Slash(interaction, _), Some(link)) => {
+                let text = format!("The link to {} is removed.", self.link_name(&link));
+                let mut actions = vec![Action::EditResponse {
+                    token: interaction.token,
+                    embed: result_embed(commands::link::UNLINK.title, &text, GREEN),
+                }];
+                actions.extend(self.remove_link(&link));
+                actions
+            }
+        }
     }
 
     pub(super) fn save_links(&self) -> Action {

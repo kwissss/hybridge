@@ -24,6 +24,7 @@ impl Default for Settings {
             links: Vec::new(),
             link_notices: Vec::new(),
             link_refusals: Vec::new(),
+            old_rows: Vec::new(),
             auto_link: true,
             roles: RoleSync::default(),
             mutes: Vec::new(),

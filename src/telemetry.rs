@@ -402,6 +402,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::SaveLinks(_) => "save_links",
         Action::SaveLinkNotices(_) => "save_link_notices",
         Action::SaveRefusals(_) => "save_refusals",
+        Action::ForgetOldRows(_) => "forget_old_rows",
         Action::LinkNotice { .. } => "link_notice",
         Action::FindMember { .. } => "find_member",
         Action::SaveBans(_) => "save_bans",

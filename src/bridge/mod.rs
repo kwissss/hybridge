@@ -114,6 +114,7 @@ pub use roles::RoleSync;
 use roles::Roster;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue};
+pub use stored_names::{OldKind, OldRow};
 use unhandled::Unhandled;
 use waitlist::Waitlist;
 pub use waitlist::WaitlistState;
@@ -202,8 +203,10 @@ pub struct Settings {
     // Links guild members whose Hypixel profile names their Discord account.
     pub auto_link: bool,
     pub roles: RoleSync,
-    // Game mutes of guild members as the store held them, with the time left.
+    // Game mutes of guild members by UUID as the store held them, with the time left.
     pub mutes: Vec<(String, Duration)>,
+    // Links, link notices, link refusals, and mutes from before they held the UUID.
+    pub old_rows: Vec<OldRow>,
     // The wall clock at the start, for the times in the change history.
     pub wall_start: SystemTime,
     // The latest setting changes, newest first, as the store held them.
@@ -283,6 +286,7 @@ pub struct Core {
     limit_uses: LimitUses,
     join_dates: HashMap<String, JoinDate>,
     departures: Vec<Departure>,
+    old_rows: Vec<OldRow>,
     unhandled: Unhandled,
 }
 
@@ -309,6 +313,7 @@ impl Core {
                 .map(|date| (date.uuid.clone(), date))
                 .collect(),
             departures: std::mem::take(&mut settings.departures),
+            old_rows: std::mem::take(&mut settings.old_rows),
             moderation: Moderation::new(std::mem::take(&mut settings.pending_approvals)),
             settings,
             connections: Connections::default(),

@@ -128,7 +128,8 @@ fn mute_runs_in_game_and_answers_with_hypixels_reply() {
         [
             result("t1", "Mute", MUTED, GREEN),
             audit("Mute", "/mute Steve 1h", MUTED, GREEN),
-            Action::SaveMutes(vec![("steve".into(), Duration::from_secs(3600))]),
+            // The mute goes by UUID, so it waits for the player directory.
+            Action::Fetch(Fetch::Uuid("steve".into())),
             embeds_to(
                 GUILD_CHANNEL,
                 vec![notification(

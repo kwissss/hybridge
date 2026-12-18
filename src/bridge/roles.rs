@@ -3,6 +3,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::chat_line::{self, ChatLine, ListLine, Notification};
+use super::directory::UuidUse;
 use super::{Action, Core, Link};
 
 // A full look at the member list catches changes that guild notifications missed.
@@ -36,7 +37,8 @@ impl RoleSync {
 
 #[derive(Default)]
 pub struct Roster {
-    // By lowercase name: the name as Hypixel writes it, and the guild rank if known.
+    // By lowercase name, as the member list and the guild notifications give it: the name as
+    // Hypixel writes it, and the guild rank if known. The player directory gives each its UUID.
     members: HashMap<String, (String, Option<String>)>,
     // Until the first full list, member and rank roles stay as they are.
     known: bool,
@@ -108,11 +110,7 @@ impl Core {
         self.roster.ranks = ranks;
         self.roster.known = true;
         self.roster.wanted = false;
-        let links: Vec<Link> = self.links.all().to_vec();
-        let mut actions: Vec<Action> = links
-            .iter()
-            .filter_map(|link| self.sync_link(link))
-            .collect();
+        let mut actions = self.sync_all_links();
         actions.extend(self.show_ranks());
         actions.extend(self.seen_in_list(online, now));
         let mut players: Vec<String> = self
@@ -126,6 +124,30 @@ impl Core {
         actions.extend(self.members_listed());
         actions.extend(self.auto_link_queue(players, now));
         actions
+    }
+
+    fn sync_all_links(&self) -> Vec<Action> {
+        let links: Vec<Link> = self.links.all().to_vec();
+        links
+            .iter()
+            .filter_map(|link| self.sync_link(link))
+            .collect()
+    }
+
+    pub(super) fn rostered_found(&mut self, uuid: Result<String, String>) -> Vec<Action> {
+        let link = uuid.ok().and_then(|uuid| self.link_of_uuid(&uuid).cloned());
+        link.and_then(|link| self.sync_link(&link))
+            .into_iter()
+            .collect()
+    }
+
+    // The listed member under the player's name in the directory, if the directory gives that
+    // listed name the same UUID. A name change that the directory missed shows up in the full
+    // member list, whose check renames the last seen row and syncs the link again.
+    fn roster_entry(&self, uuid: &str) -> Option<&(String, Option<String>)> {
+        let name = self.name_of(uuid)?;
+        let entry = self.roster.members.get(&name.to_ascii_lowercase())?;
+        (self.uuid_of(&entry.0) == Some(uuid)).then_some(entry)
     }
 
     // Joins, leaves, kicks, and rank changes come as guild notifications, between full lists.
@@ -160,6 +182,12 @@ impl Core {
             }
             _ => return vec![],
         }
+        if self.uuid_of(player).is_none() {
+            if !self.settings.roles.enabled() {
+                return vec![];
+            }
+            return self.find_uuid(player, UuidUse::Rostered, now);
+        }
         let link = self.link_of_player(player).cloned();
         link.and_then(|link| self.sync_link(&link))
             .into_iter()
@@ -173,7 +201,7 @@ impl Core {
             return None;
         }
         let name = self.link_name(link);
-        let entry = self.roster.members.get(&name.to_ascii_lowercase());
+        let entry = self.roster_entry(&link.uuid);
         let mut add: Vec<NonZeroU64> = sync.verified.into_iter().collect();
         if self.roster.known {
             if entry.is_some() {
@@ -214,12 +242,8 @@ impl Core {
     }
 
     // None until the first full member list.
-    pub(super) fn roster_lists(&self, player: &str) -> Option<bool> {
-        self.roster.known.then(|| {
-            self.roster
-                .members
-                .contains_key(&player.to_ascii_lowercase())
-        })
+    pub(super) fn roster_lists(&self, uuid: &str) -> Option<bool> {
+        self.roster.known.then(|| self.roster_entry(uuid).is_some())
     }
 
     pub(super) fn roster_known(&self) -> bool {
