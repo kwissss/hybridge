@@ -24,6 +24,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | An adapter result keeps a failed call apart from an empty answer | judgment |
 | Code uses the terms of `GLOSSARY.md` | judgment |
 | A player is identified by UUID; a name is only shown or parsed | judgment |
+| A time shown on Discord uses a Discord timestamp (`<t:…>`) | judgment |
 | A comment states a constraint, not what the code does | judgment |
 | Tests drive only `Core::handle` and `config::resolve` | judgment |
 | An in-game answer has no `: ` unless it takes the shape of a Pridge rule | `game_answers_hold_no_colon_with_a_space`, `mise run test` |
