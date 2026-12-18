@@ -289,7 +289,8 @@ The Discord roles and nickname that follow a link: the verified role for every l
 _Avoid_: Verify, for the link itself
 
 **Join role**:
-A Discord role that the bridge gives a linked member once: when the member joins the guild, or links while in the guild. A member who removes a join role, or whose join role an admin removes, does not get it back. The bridge keeps the join roles that it gave by the player's UUID. When that member leaves the guild or unlinks, the bridge removes all join roles and forgets them, so a return gives them again. A guild member role, by contrast, is given back when removed.
+A Discord role that the bridge gives a linked member once: when the member joins the guild, or links while in the guild. A member who removes a join role, or whose join role an admin removes, does not get it back. The bridge keeps the join roles that it gave by the player's UUID. When that member leaves the guild or unlinks, the bridge removes all join roles and forgets them, so a return gives them again. A join role that an admin adds goes at once to every linked member in the guild who has not had it. A guild member role, by contrast, is given back when removed.
+_Avoid_: Welcome role, starter role, one-time role
 
 **Boop**:
 Hypixel's `/boop <player>`, which sends the player a private "Boop!". The boop command makes the bridge account send one for a member.

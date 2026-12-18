@@ -14,6 +14,7 @@ Hybridge is in early development. The [spec](https://github.com/kwissss/hybridge
 - Long Discord messages split into parts that the [Pridge](https://modrinth.com/mod/pridge) mod joins again.
 - Guild notifications, such as joins, promotions, and level-ups, show on Discord.
 - Members link their Discord and Minecraft accounts, and Discord roles and nicknames can follow the guild.
+- Join roles go once to a linked member who joins the guild or links while in it, and a member who removes one keeps it off. A join role that an admin adds goes at once to every linked member in the guild.
 - With the Hypixel API key, Hybridge links guild members whose Hypixel profile names their Discord account. The next time the member speaks in a bridge channel, the bot sends them a silent DM about the link, or replies in the channel if they take no DMs. Unlinked members are not linked again until their profile names another Discord account.
 - Guild management configures everything on Discord with `/config`.
 
