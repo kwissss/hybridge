@@ -26,7 +26,6 @@ fn card(color: u32, section: &str) -> Action {
         card: Card {
             color,
             head: None,
-            head_uuid: None,
             sections: vec![section.into()],
             buttons: Vec::new(),
         },

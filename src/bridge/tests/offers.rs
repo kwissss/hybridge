@@ -1,4 +1,5 @@
 use super::auto_links::{STEVE, id, press, uuid_for};
+use super::head_emojis::{head, listed};
 use super::join_requests::{JOINED, NOT_BANNED, REQUEST, request_post};
 use super::queries::INFO;
 use super::waitlist::{ONE, TWO, edited, open_waitlist, private, refused, sign_up_ref, state};
@@ -38,15 +39,19 @@ fn offer_buttons() -> Vec<Button> {
 }
 
 fn offer_dm() -> Action {
+    offer_dm_with("")
+}
+
+// The heading's marks come before the head.
+fn offer_dm_with(head: &str) -> Action {
     untagged_post(Post::Dm {
         member: id(8),
         card: Card {
             color: GREEN,
             head: None,
-            head_uuid: None,
             sections: vec![
                 format!(
-                    "## 🎟️ A slot is yours\nA slot in **TEST Guild Pls Ignore** is free for you until {OFFER_END}."
+                    "## {head}🎟️ A slot is yours\nA slot in **TEST Guild Pls Ignore** is free for you until {OFFER_END}."
                 ),
                 "Hybridge invited **Steve** to the guild. Accept the invite in the game within 5 minutes after you come online, or run `/guild join TEST Guild Pls Ignore`.".into(),
                 "Press **Later** to go back to the end of the waitlist, or **No thanks** to leave it.".into(),
@@ -61,7 +66,6 @@ fn offer_card(text: &str, color: u32, buttons: Vec<Button>) -> Card {
     Card {
         color,
         head: None,
-        head_uuid: None,
         sections: vec![format!("## 🎟️ Waitlist offer\n{text}")],
         buttons,
     }
@@ -205,6 +209,35 @@ fn an_invite_without_an_answer_alerts_the_officers() {
             YELLOW
         )]
     );
+}
+
+// The player directory's answer for Steve's name is too old to find his UUID by the name, but
+// the offer holds the UUID, so the DM shows his head and asks Mojang nothing.
+#[test]
+fn the_offer_dm_shows_the_head_of_the_offers_uuid_however_old_the_name() {
+    let (settings, kept) = queued(&[8, 9]);
+    let old = unix_time(1_700_000_000 - 30 * 86_400);
+    let kept = Kept {
+        player_names: ["Steve", "Alex"]
+            .into_iter()
+            .map(|name| PlayerName {
+                uuid: uuid_for(name),
+                name: name.into(),
+                at: old,
+            })
+            .collect(),
+        ..kept
+    };
+    let (mut core, now) = connected_core_with((settings, kept));
+    core.handle(Event::Connected(Side::Discord), now);
+    core.handle(listed(&[(STEVE.as_str(), 77)]), now);
+    let dm = feed(&mut core, info("Members: 124/125"), now);
+    assert!(
+        !dm.iter()
+            .any(|action| matches!(action, Action::Fetch(Fetch::UuidOfName(_)))),
+        "{dm:?}"
+    );
+    assert_eq!(untagged(dm).first(), Some(&offer_dm_with(&head(STEVE, 77))));
 }
 
 #[test]

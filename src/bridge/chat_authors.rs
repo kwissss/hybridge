@@ -33,7 +33,7 @@ impl Author {
     pub fn head(self) -> Option<CardHead> {
         match self {
             Author::Finding(number) => Some(CardHead::ChatLine(number)),
-            Author::Found(uuid) => Some(CardHead::Uuid(uuid)),
+            Author::Found(uuid) => Some(CardHead::Emoji(uuid)),
             Author::Unknown => None,
         }
     }

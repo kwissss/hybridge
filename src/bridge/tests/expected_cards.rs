@@ -11,7 +11,6 @@ pub(super) fn alert(text: &str, color: u32) -> Action {
         card: Card {
             color,
             head: None,
-            head_uuid: None,
             sections: vec![text.into()],
             buttons: Vec::new(),
         },
@@ -43,7 +42,6 @@ pub(super) fn titled(title: &str, text: &str, color: u32, facts: &[(&str, &str)]
     Card {
         color,
         head: None,
-        head_uuid: None,
         sections,
         buttons: Vec::new(),
     }
@@ -98,7 +96,6 @@ pub(super) fn notification(text: &str, color: u32) -> Card {
     Card {
         color,
         head: None,
-        head_uuid: None,
         sections: vec![format!("**{}**", text.replace('_', "\\_"))],
         buttons: Vec::new(),
     }

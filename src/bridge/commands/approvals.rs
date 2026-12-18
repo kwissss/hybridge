@@ -9,7 +9,9 @@ use crate::bridge::cards::{RED, YELLOW, unix};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::officer_actions::{OfficerAction, Reply, Work};
 use crate::bridge::posts::Owner;
-use crate::bridge::{Action, Button, ButtonPress, Card, Core, MessageRef, Part, Post, Response};
+use crate::bridge::{
+    Action, Button, ButtonPress, Card, Core, MessageRef, Part, PlayerUuid, Post, Response,
+};
 
 const APPROVAL_TIME: Duration = Duration::from_secs(24 * 3600);
 const ENDED: &str = "Nobody approved it within 24 hours.";
@@ -41,7 +43,8 @@ pub struct PendingApproval {
     pub officer: NonZeroU64,
     // As the officer wrote it.
     pub command: String,
-    pub player: String,
+    // If the player directory knew the player's name at the request.
+    pub player: Option<PlayerUuid>,
 }
 
 impl OfficerAction {
@@ -49,7 +52,7 @@ impl OfficerAction {
     fn tell_officer(&self, text: String) -> Action {
         Action::DirectMessage {
             member: self.officer.id,
-            card: Card::new(RED, Some(&self.player), vec![text], Vec::new()),
+            card: Card::new(RED, self.head, vec![text], Vec::new()),
         }
     }
 }
@@ -75,7 +78,7 @@ impl Core {
     // Posts the request, and answers the officer who asked in place of the question or form.
     pub(in crate::bridge) fn ask_approval(
         &mut self,
-        request: OfficerAction,
+        mut request: OfficerAction,
         reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
@@ -130,6 +133,7 @@ impl Core {
             },
         };
         let (_, post) = self.posts.post(Owner::Approval(id), post);
+        request.head = self.uuid_of(&request.player);
         self.moderation
             .approvals
             .insert(id, (request, now + APPROVAL_TIME, None));
@@ -265,7 +269,7 @@ impl Core {
                     post: (*post)?,
                     officer: request.officer.id,
                     command: request.command.clone(),
-                    player: request.player.clone(),
+                    player: request.head,
                 })
             })
             .collect();
@@ -305,7 +309,7 @@ impl Core {
                 )),
                 Action::DirectMessage {
                     member: request.officer,
-                    card: Card::new(RED, Some(&request.player), vec![told], Vec::new()),
+                    card: Card::new(RED, request.player, vec![told], Vec::new()),
                 },
             ]);
         }

@@ -37,9 +37,6 @@ impl Core {
         for (line, found) in self.chat_authors.finding.collect(announcement) {
             actions.extend(self.author_found(line, found, now));
         }
-        for (number, _) in self.head_emojis.finding.collect(announcement) {
-            self.head_player_found(number);
-        }
         for ((officer, interaction), found) in self.bans.finding.collect(announcement) {
             actions.extend(self.unban_found(officer, interaction.token, found));
         }

@@ -38,8 +38,7 @@ pub(super) fn request_card(player: &str, facts: &[&str], note: &str, accept: boo
     }
     Card {
         color: YELLOW,
-        head: Some(CardHead::Thumbnail(player.into())),
-        head_uuid: None,
+        head: None,
         sections,
         buttons: if accept {
             vec![accept_button(player)]
@@ -224,10 +223,9 @@ fn ended_at(message: MessageRef, header: &str, color: u32) -> Action {
         message,
         card: Card {
             color,
-            head_uuid: Some(STEVE),
+            head: Some(CardHead::Thumbnail(STEVE)),
             sections: vec![header.into(), format!("{NOT_LINKED}\n{NOT_BANNED}")],
             buttons: vec![],
-            ..request_card("Steve", &[], "", false)
         },
         enabled: false,
     }

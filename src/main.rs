@@ -107,7 +107,7 @@ async fn main() -> ExitCode {
     let api = Api::new(api_key.clone());
     // One client holds one rate limiter, so calls to the same route wait for each other.
     let discord = Arc::new(twilight_http::Client::new(token.clone()));
-    let poster = Arc::new(Poster::new(discord.clone(), Heads::new(api.clone())));
+    let poster = Arc::new(Poster::new(discord.clone(), Heads::new()));
     let (posts, mut post_worker) = effects::spawn_posts();
     let (role_jobs, mut role_worker) = discord::role_sync::spawn(discord.clone());
     let panel_poster = Arc::new(PanelPoster::new(discord.clone()));

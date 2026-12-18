@@ -1,5 +1,6 @@
 use super::auto_links::{MOJANG_STEVE, STEVE, steve_stored};
 use super::daily_limits::counted;
+use super::head_emojis::{head, listed};
 use super::moderation::{
     KICKED, OFFICER, deferred_privately, officer_slash, press, refused, result,
 };
@@ -183,7 +184,6 @@ pub(super) fn told(text: &str) -> Action {
         card: Card {
             color: RED,
             head: None,
-            head_uuid: None,
             sections: vec![text.into()],
             buttons: Vec::new(),
         },
@@ -227,6 +227,25 @@ fn a_denied_request_tells_the_officer_who_asked() {
             "b8",
             Response::UpdateCard(answer("Approval", "This request ended.", RED))
         )]
+    );
+}
+
+#[test]
+fn the_denial_dm_shows_the_head_of_a_player_whom_the_directory_knew() {
+    let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
+    core.handle(listed(&[(STEVE.as_str(), 77)]), now);
+    read_ranks(&mut core, now);
+    core.handle(officer_slash("demote", &["Steve"], "t1"), now);
+    let denied = core.handle(
+        press_by("deny:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
+        now,
+    );
+    assert_eq!(
+        denied.last(),
+        Some(&told(&format!(
+            "{}<@9> denied your request for /demote Steve, so it did not run.",
+            head(STEVE, 77)
+        )))
     );
 }
 
@@ -293,7 +312,12 @@ fn name_check(check: u64, id: u64, token: &str, value: &str) -> Event {
     })
 }
 
-fn kick_with_name_check(core: &mut Core, player: &str, id: u64, now: Instant) -> Vec<Action> {
+pub(super) fn kick_with_name_check(
+    core: &mut Core,
+    player: &str,
+    id: u64,
+    now: Instant,
+) -> Vec<Action> {
     let mut command = officer_slash("kick", &[player, "spam"], "t1");
     if let Event::SlashCommand(slash) = &mut command {
         slash.interaction.id = NonZeroU64::new(id).unwrap();

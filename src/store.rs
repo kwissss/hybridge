@@ -95,7 +95,7 @@ const MIGRATIONS: &[&str] = &["
         message INTEGER NOT NULL,
         officer INTEGER NOT NULL,
         command TEXT NOT NULL,
-        player TEXT NOT NULL
+        player TEXT
     );
     CREATE TABLE player_names (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE role_permissions (role INTEGER NOT NULL UNIQUE, rank_ceiling TEXT);

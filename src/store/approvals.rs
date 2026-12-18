@@ -1,6 +1,6 @@
 use rusqlite::params;
 
-use super::{Store, discord_id, sql_id};
+use super::{Store, discord_id, player_uuid, sql_id};
 use crate::bridge::{MessageRef, PendingApproval};
 
 impl Store {
@@ -10,7 +10,8 @@ impl Store {
             "SELECT channel, message, officer, command, player FROM approvals ORDER BY rowid",
             [],
             |row| {
-                let (command, player) = (row.get(3)?, row.get(4)?);
+                let command = row.get(3)?;
+                let player = row.get::<_, Option<String>>(4)?.and_then(player_uuid);
                 let post = discord_id(row.get(0)?)
                     .zip(discord_id(row.get(1)?))
                     .map(|(channel, message)| MessageRef { channel, message });

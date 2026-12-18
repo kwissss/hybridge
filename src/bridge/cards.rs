@@ -1,6 +1,5 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use super::commands::valid_player_name;
 use super::{Button, PlayerUuid};
 
 // Discord's own green and red.
@@ -28,22 +27,18 @@ pub fn head(player: &str) -> String {
 pub struct Card {
     pub color: u32,
     pub head: Option<CardHead>,
-    // The UUID of the thumbnail's player, if the player directory knows it.
-    pub head_uuid: Option<PlayerUuid>,
     pub sections: Vec<String>,
     pub buttons: Vec<Button>,
 }
 
-// The player whose head a card shows.
+// The player whose head a card shows. The card's text names the player.
 #[derive(Debug, PartialEq)]
 pub enum CardHead {
     // Large beside the first section, on a card about one player in depth.
-    Thumbnail(String),
+    Thumbnail(PlayerUuid),
     // The player's head emoji at the start of the first section. The core puts it in the text
     // before the card goes out, or leaves it out.
-    Emoji(String),
-    // The head emoji of the player with this UUID.
-    Uuid(PlayerUuid),
+    Emoji(PlayerUuid),
     // The card of the guild notification with this number, which waits for its player's UUID.
     Notification(u64),
     // The card of relayed lines whose chat line with this number waits for its author's UUID.
@@ -51,29 +46,30 @@ pub enum CardHead {
 }
 
 impl Card {
-    // The player's head emoji goes before the first section. The adapter puts the player in a
-    // URL, so only a valid name gets a head.
+    // The player's head emoji goes before the first section.
     pub fn new(
         color: u32,
-        player: Option<&str>,
+        player: Option<PlayerUuid>,
         sections: Vec<String>,
         buttons: Vec<Button>,
     ) -> Self {
         Self {
             color,
-            head: player
-                .filter(|player| valid_player_name(player))
-                .map(|player| CardHead::Emoji(player.into())),
-            head_uuid: None,
+            head: player.map(CardHead::Emoji),
             sections,
             buttons,
         }
     }
 
     // A card about one player in depth, with the player's head large beside the first section.
-    pub fn in_depth(color: u32, player: &str, sections: Vec<String>, buttons: Vec<Button>) -> Self {
+    pub fn in_depth(
+        color: u32,
+        player: Option<PlayerUuid>,
+        sections: Vec<String>,
+        buttons: Vec<Button>,
+    ) -> Self {
         Self {
-            head: valid_player_name(player).then(|| CardHead::Thumbnail(player.into())),
+            head: player.map(CardHead::Thumbnail),
             ..Self::new(color, None, sections, buttons)
         }
     }
@@ -112,7 +108,7 @@ pub fn notice(text: &str, color: u32) -> Card {
     Card::titled(text, "", color)
 }
 
-pub fn notification(text: &str, player: Option<&str>, color: u32) -> Card {
+pub fn notification(text: &str, player: Option<PlayerUuid>, color: u32) -> Card {
     Card::new(
         color,
         player,

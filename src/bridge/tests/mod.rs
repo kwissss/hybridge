@@ -214,14 +214,13 @@ fn join_card(section: &str) -> Action {
         card: Card {
             color: GREEN,
             head: None,
-            head_uuid: None,
             sections: vec![section.into()],
             buttons: Vec::new(),
         },
     }
 }
 
-// A card whose player the player directory knows, so the adapter gets the head by UUID.
+// A card whose player the player directory knows, so it shows the player's head large.
 fn known(mut action: Action, uuid: PlayerUuid) -> Action {
     match &mut action {
         Action::PostCard { card, .. }
@@ -234,7 +233,7 @@ fn known(mut action: Action, uuid: PlayerUuid) -> Action {
         | Action::Respond {
             response: Response::UpdateCard(card) | Response::PrivateCard(card),
             ..
-        } => card.head_uuid = Some(uuid),
+        } => card.head = Some(CardHead::Thumbnail(uuid)),
         _ => panic!("{action:?} has no card"),
     }
     action

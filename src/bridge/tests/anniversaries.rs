@@ -54,7 +54,6 @@ fn anniversary_card(text: &str) -> Action {
         card: Card {
             color: GREEN,
             head: None,
-            head_uuid: None,
             sections: vec![format!("### 🎉 {text}")],
             buttons: Vec::new(),
         },
@@ -234,7 +233,6 @@ fn a_member_whom_the_bridge_never_saw_gets_a_post_once_the_guild_data_shows_them
         [&Card {
             color: GREEN,
             head: None,
-            head_uuid: None,
             sections: vec!["### 🎉 Bob joined the guild 1 year ago today.".into()],
             buttons: Vec::new(),
         }]
