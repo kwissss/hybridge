@@ -421,6 +421,7 @@ fn each_page_shows_each_of_its_settings() {
         (Key::PurgeExperience, "purge"),
         (Key::PurgeNewMembers, "purge"),
         (Key::ProtectedRanks, "purge"),
+        (Key::AutoRanks, "auto_ranks"),
     ];
     let listed: Vec<Key> = pages.iter().map(|(key, _)| *key).collect();
     assert!(

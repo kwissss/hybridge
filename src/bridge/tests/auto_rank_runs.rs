@@ -1,0 +1,162 @@
+use super::auto_ranks::{ALEX, guild, members, profile, ranked_list, rule};
+use super::members_page::{BRIDGE_ACCOUNT, MOJANG_BRIDGE_ACCOUNT, feed, fetches};
+use super::player_directory::BOB;
+use super::*;
+
+const DAY: Duration = Duration::from_secs(86_400);
+
+fn on(rules: Vec<RankRule>) -> (Settings, Kept) {
+    (settings().with_auto_ranks(true), members(rules))
+}
+
+// Both connections are up, and the bridge account logged in. The actions are those of the
+// login, when the run starts.
+fn logged_in(start: (Settings, Kept)) -> (Core, Instant, Vec<Action>) {
+    let (mut core, now) = connected_core_with(start);
+    core.handle(Event::Connected(Side::Discord), now);
+    let actions = core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
+    (core, now, actions)
+}
+
+// The run read the guild from the API and the member list in the game.
+fn read(core: &mut Core, started: Vec<Action>, now: Instant) -> (Instant, Vec<Action>) {
+    let uuid = Fetch::UuidOfName("kristiaaaaaaaaan".into());
+    core.handle(fetched(uuid, MOJANG_BRIDGE_ACCOUNT), now);
+    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), &guild()), now);
+    let sent = sends_over_time(core, started, now);
+    assert!(
+        sent.contains(&Action::SendInGame("g members".into())),
+        "{sent:?}"
+    );
+    let later = now + Duration::from_secs(6);
+    (later, feed(core, ranked_list(), later))
+}
+
+fn promotion_audit(actions: &[Action]) -> Vec<Vec<(String, String)>> {
+    actions
+        .iter()
+        .filter_map(|action| match action {
+            Action::Audit { embed, .. } => Some(embed.fields.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn field(name: &str, value: &str) -> (String, String) {
+    (name.into(), value.into())
+}
+
+#[test]
+fn the_daily_run_promotes_with_setrank_and_audits_each_promotion() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", Some(50_000), Some(200), None),
+    ];
+    let (mut core, now, started) = logged_in(on(rules));
+    assert!(started.contains(&Action::Save(Part::LastRankRun(Some(wall(2))))));
+    assert_eq!(
+        fetches(&started),
+        [&Fetch::UuidOfName("kristiaaaaaaaaan".into())]
+    );
+    let (later, listed) = read(&mut core, started, now);
+    assert_eq!(
+        sends_over_time(&mut core, listed, later),
+        [Action::SendInGame("g setrank Alex Elite".into())]
+    );
+    let promoted = "[MVP+] Alex was promoted from Member to Elite";
+    let replied = core.handle(line(promoted), later + Duration::from_secs(6));
+    assert_eq!(
+        promotion_audit(&replied),
+        [vec![
+            field("Player", "Alex"),
+            field(
+                "Reason",
+                "From Member to Elite, whose rule asks for 50,000 guild experience in 7 days and 200 days in the guild."
+            ),
+            field("Reply", promoted),
+        ]]
+    );
+    let next = |core: &mut Core, after: Duration| {
+        core.handle(Event::Tick, now + after)
+            .contains(&Action::Save(Part::LastRankRun(Some(wall(2) + after))))
+    };
+    assert!(!next(&mut core, DAY - Duration::from_secs(1)));
+    assert!(next(&mut core, DAY));
+}
+
+#[test]
+fn automatic_ranks_that_are_off_or_without_conditions_never_run() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", Some(1), None, None),
+    ];
+    let (_, _, started) = logged_in((settings(), members(rules)));
+    assert_eq!(fetches(&started), Vec::<&Fetch>::new());
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", None, None, None),
+    ];
+    let (_, _, started) = logged_in(on(rules));
+    assert_eq!(fetches(&started), Vec::<&Fetch>::new());
+}
+
+#[test]
+fn the_run_refreshes_levels_and_skips_the_day_when_hypixel_does_not_answer_for_one() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", None, None, Some(200)),
+    ];
+    let (mut core, now, started) = logged_in(on(rules));
+    let (later, listed) = read(&mut core, started, now);
+    let mut asked = fetches(&listed);
+    asked.sort_by_key(|fetch| format!("{fetch:?}"));
+    assert_eq!(
+        asked,
+        [&Fetch::Profiles(ALEX.into()), &Fetch::Profiles(BOB.into())]
+    );
+    core.handle(
+        fetched(Fetch::Profiles(ALEX.into()), &profile(ALEX, 23_456)),
+        later,
+    );
+    let failed = core.handle(
+        fetched_with_limit(Fetch::Profiles(BOB.into()), 500, "", None),
+        later,
+    );
+    assert!(
+        failed.contains(&alert(
+            "Automatic ranks skipped today's run. Hypixel did not answer for every SkyBlock level.",
+            YELLOW
+        )),
+        "{failed:?}"
+    );
+    assert_eq!(sends_over_time(&mut core, failed, later), []);
+}
+
+#[test]
+fn a_new_member_gets_a_level_only_while_a_level_rule_runs() {
+    let dave = "da7eda7eda7eda7eda7eda7eda7eda7e";
+    let mojang_dave = r#"{"id":"da7eda7eda7eda7eda7eda7eda7eda7e","name":"Dave"}"#;
+    let joins = |settings: Settings, rules: Vec<RankRule>| {
+        let (mut core, now) = ready_core_with((
+            settings,
+            Kept {
+                last_rank_run: Some(wall(0)),
+                ..members(rules)
+            },
+        ));
+        core.handle(line("Dave joined the guild!"), now);
+        let found = core.handle(fetched(Fetch::UuidOfName("dave".into()), mojang_dave), now);
+        found.contains(&Action::Fetch(Fetch::Profiles(dave.into())))
+    };
+    let level = vec![
+        rule("Member", None, None, None),
+        rule("Elite", None, None, Some(200)),
+    ];
+    let experience = vec![
+        rule("Member", None, None, None),
+        rule("Elite", Some(1), None, None),
+    ];
+    assert!(joins(settings().with_auto_ranks(true), level.clone()));
+    assert!(!joins(settings().with_auto_ranks(true), experience));
+    assert!(!joins(settings(), level));
+}

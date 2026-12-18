@@ -1,9 +1,9 @@
 use std::num::NonZeroU64;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use super::{
     Ban, Change, Departure, InactivityNotice, JoinDate, LimitUse, Link, MotdSchedule,
-    PendingApproval, PlayerName, Refusal, RolePermissions, Seen, WaitlistState,
+    PendingApproval, PlayerName, RankRule, Refusal, RolePermissions, Seen, WaitlistState,
 };
 
 // One line gives a table both its field and its part, so the store cannot load a table that
@@ -57,4 +57,8 @@ kept_state! {
     RolePermissions role_permissions: Vec<RolePermissions>,
     // Each join role that the bridge gave a linked member, by the member's UUID.
     GivenJoinRoles given_join_roles: Vec<(String, NonZeroU64)>,
+    // The confirmed rules of automatic ranks.
+    RankRules rank_rules: Vec<RankRule>,
+    // The start of the last daily run of automatic ranks.
+    LastRankRun last_rank_run: Option<SystemTime>,
 }

@@ -105,6 +105,7 @@ impl Core {
         let mut actions = self.offer_joined(uuid, now);
         actions.extend(self.join_request_joined(uuid));
         actions.extend(self.joined_on(uuid, joined));
+        actions.extend(self.auto_ranks_joined(uuid, now));
         actions
     }
 

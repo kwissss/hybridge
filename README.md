@@ -57,6 +57,8 @@ Command permissions let trusted members use single officer commands without an o
 
 A purge kicks the guild members who fail the stay conditions, such as the most days since a member was last seen. An admin sets the conditions and starts the purge on the Purge page of `/config`.
 
+Automatic ranks promote guild members once a day by rules: each rank that an admin chooses can ask for guild experience in 7 days, days in the guild, and a SkyBlock level. A member moves only up, and only from a chosen rank. A change to the rules counts only after a preview of every promotion and an admin's Confirm. An admin sets the rules and turns automatic ranks on with the Automatic ranks button on the Members page of `/config`. Guild experience and SkyBlock levels need the Hypixel API key.
+
 Auto-accept accepts a join request from a linked player who is not banned, and it can also check a minimum SkyBlock level. On the Joining page of `/config`, an admin turns it on.
 
 The waitlist lets linked players queue for a full guild, and when a slot opens, the first player in the queue gets a guild invite and a DM. An admin opens the waitlist with a sign-up channel on the Joining page.
@@ -91,7 +93,7 @@ Hypixel lets a rank kick, mute, promote, and demote members only up to its own r
 | Invite members | `/invite` and the waitlist offers |
 | Kick Members | `/kick`, the purge, and the kick of a banned player |
 | Mute Members | `/mute` and `/unmute` |
-| Change ranks | `/promote`, `/demote`, and `/setrank` |
+| Change ranks | `/promote`, `/demote`, `/setrank`, and automatic ranks |
 | Modify Guild MOTD | the MOTD page |
 | Audit Log | `/log` |
 
@@ -173,6 +175,7 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `purge.min_experience` | `HYBRIDGE__PURGE__MIN_EXPERIENCE` | `off`, or the least guild experience in 7 days, with the Hypixel API key |
 | `purge.new_member_days` | `HYBRIDGE__PURGE__NEW_MEMBER_DAYS` | `off`, or the days that keep a new member off the purge list, with the Hypixel API key |
 | `purge.protected_ranks` | `HYBRIDGE__PURGE__PROTECTED_RANKS` | none, written as `Guild Master,Officer` |
+| `auto_ranks.enabled` | `HYBRIDGE__AUTO_RANKS__ENABLED` | `false` |
 | `hypixel.api_key` | `HYBRIDGE__HYPIXEL__API_KEY` | none |
 | `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!`, written as 1 to 5 characters without spaces |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |

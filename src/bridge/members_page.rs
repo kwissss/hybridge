@@ -41,9 +41,14 @@ pub(super) struct Members {
 
 impl Core {
     // Hypixel's API policy allows guild activity tracking only at a slow rate, so only an
-    // opening reads the guild, never a timer.
+    // opening or the daily run of automatic ranks reads the guild, never another timer.
     pub(super) fn members_opened(&mut self, panel: NonZeroU64, now: Instant) -> Vec<Action> {
         self.members.pages.insert(panel, 0);
+        self.read_guild(now)
+    }
+
+    // The member list, and with a key the guild from the Hypixel API.
+    pub(super) fn read_guild(&mut self, now: Instant) -> Vec<Action> {
         self.members.reading = true;
         self.query_roster();
         let account = self.bridge_account.name().map(String::from);
@@ -73,9 +78,15 @@ impl Core {
         self.members.guild = Some(guild);
         self.members.guild_reading = false;
         if !self.members.reading {
-            actions.extend(self.redraw_panels(|area| matches!(area, Area::Members | Area::Purge)));
+            actions.extend(self.redraw_panels(|area| {
+                matches!(area, Area::Members | Area::Purge | Area::AutoRanks)
+            }));
         }
         actions
+    }
+
+    pub(super) fn guild_reading(&self) -> bool {
+        self.members.reading || self.members.guild_reading
     }
 
     // None before the first read of the guild, and without a key.
@@ -123,7 +134,7 @@ impl Core {
     // The member list came, or Hypixel did not show it.
     pub(super) fn members_listed(&mut self) -> Vec<Action> {
         self.members.reading = false;
-        self.redraw_panels(|area| matches!(area, Area::Members | Area::Purge))
+        self.redraw_panels(|area| matches!(area, Area::Members | Area::Purge | Area::AutoRanks))
     }
 
     fn members_page(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
@@ -131,12 +142,20 @@ impl Core {
         if level == Level::Admin {
             blocks.push(Block::Divider { big: false });
             blocks.extend(self.setting_fields(panel, Area::Members));
-            blocks.push(Block::Buttons(vec![button(
-                panel,
-                Control::Area(Area::Purge),
-                "Purge members",
-                Style::Danger,
-            )]));
+            blocks.push(Block::Buttons(vec![
+                button(
+                    panel,
+                    Control::Area(Area::AutoRanks),
+                    "Automatic ranks",
+                    Style::Secondary,
+                ),
+                button(
+                    panel,
+                    Control::Area(Area::Purge),
+                    "Purge members",
+                    Style::Danger,
+                ),
+            ]));
         }
         blocks
     }

@@ -343,6 +343,14 @@ settings! {
             "press a rank to protect it or to end its protection",
             "",
         );
+    // Promotes members once a day by the confirmed rank rules.
+    AutoRanks auto_ranks with_auto_ranks: Flag(bool) = false,
+        "auto_ranks.enabled", "automatic ranks", AutoRanks, None,
+        field(
+            "Automatic ranks",
+            "promotes members once a day by the confirmed rules below",
+            "Automatic ranks",
+        );
 }
 
 impl Settings {

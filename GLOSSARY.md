@@ -244,6 +244,14 @@ _Avoid_: Requirement, activity check
 A guild rank whose members are never on the purge list. Admins pick the protected ranks on the Purge page.
 _Avoid_: Exempt rank, immune rank
 
+**Automatic ranks**:
+The bridge's own promotions of guild members by the rank rules, once a day while an admin has turned them on. A member moves only up, and only from a chosen rank, so officers demote by hand. Each promotion has an audit entry and counts against no daily limit. The run reads the guild data and the member list, and while a rank rule asks for a SkyBlock level, it refreshes the levels that are a day old. If any is missing, it skips the day with an alert.
+_Avoid_: Auto-promote, rank sync
+
+**Rank rule**:
+A guild rank that an admin chose for automatic ranks, with the conditions to reach it: at least an amount of guild experience in 7 days, a number of days in the guild, or a SkyBlock level. A rule without conditions only lets its members move up. A change to the rules counts only after the preview, which lists every member that the rules would promote with the current and new rank, and an admin's Confirm. Confirm works only once the preview knows every level it needs.
+_Avoid_: Rank requirement, promotion condition
+
 **Auto-accept**:
 The bridge accepts a join request without an officer. The player must not be banned and must have a link, and an admin can ask for a minimum SkyBlock level. Admins turn it on on the Joining page.
 _Avoid_: Auto-join, auto-approve
