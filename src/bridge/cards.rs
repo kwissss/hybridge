@@ -17,8 +17,14 @@ pub fn escaped(name: &str) -> String {
     name.replace('_', "\\_")
 }
 
-pub fn head(player: &str) -> String {
+pub fn head(player: PlayerUuid) -> String {
     format!("https://mc-heads.net/avatar/{player}")
+}
+
+// A live chat line names the player by the current name, so the head of that name is the
+// player's own. A name from anywhere else can belong to someone else by now.
+pub fn chat_line_head(name: &str) -> String {
+    format!("https://mc-heads.net/avatar/{name}")
 }
 
 // A post for players in the shape of Discord's layout components, which the adapter draws: a box
