@@ -87,5 +87,9 @@ fn no_two_commands_share_a_name_or_an_alias() {
             }
         }
     }
-    assert!(seen.contains_key("sa"), "{seen:?}");
+    // A change to the layout of help must not leave names unread.
+    let names: usize = crate::bridge::commands::all()
+        .map(|definition| 1 + definition.aliases.len())
+        .sum();
+    assert_eq!(seen.len(), names, "help names only {seen:?}");
 }
