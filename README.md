@@ -53,15 +53,15 @@ Officers can also invite with the prefix in a bridge channel, for example `!invi
 
 An invite can give a rank, for example `/invite Steve Veteran` or `!invite Steve Veteran`. When the player joins, Hybridge runs `/g setrank` once, and the join notice and the audit entry name the rank. The option suggests the guild's ranks below the bridge account's rank, because Hypixel refuses the others. An officer can give the rank below their own guild rank, which Hybridge reads through their link, or the highest rank ceiling of their roles, whichever is higher. The same limit holds for `/setrank`, `/promote`, and `/demote`, also for the member's current rank. An officer with neither gives no rank, so they invite with the default rank only. Admins have no limit. When Hybridge has not read the member list yet, the command waits for it. An invite keeps its officer and rank across a restart of Hybridge.
 
-Daily limits protect the guild from a rogue or stolen officer account: each officer can kick, mute, and ban only a set number of times in 24 hours. An admin changes or turns off each limit on the Access page of `/config`.
+Daily limits protect the guild from a rogue or stolen officer account: each officer can kick, mute, and ban only a set number of times in 24 hours. An admin changes or turns off each limit on the Limits page of `/config`, under Members and Staff.
 
-Approval requests make an officer's kick, ban, or demotion wait until another officer or an admin approves it in the officer channel. An admin turns them on for each action on the Access page.
+Approval requests make an officer's kick, ban, or demotion wait until another officer or an admin approves it in the officer channel. An admin turns them on for each action on the Limits page.
 
-Command permissions let trusted members use single officer commands without an officer role. On the Permissions page, which the Access page leads to, an admin gives a Discord role commands such as `/invite`, and its members then use them as officers do, also with the prefix. Each role can also have the highest guild rank that its members may give. Each change posts an audit entry.
+Command permissions let trusted members use single officer commands without an officer role. On the Command permissions page, which the Staff and Access pages lead to, an admin gives a Discord role commands such as `/invite`, and its members then use them as officers do, also with the prefix. Each role can also have the highest guild rank that its members may give. Each change posts an audit entry.
 
 A purge kicks the guild members who fail the stay conditions, such as the most days since a member was last seen. An admin sets the conditions and starts the purge on the Purge page of `/config`.
 
-Automatic ranks promote guild members once a day by rules: each rank that an admin chooses can ask for guild experience in 7 days, days in the guild, and a SkyBlock level. A member moves only up, and only from a chosen rank. A change to the rules counts only after a preview of every promotion and an admin's Confirm. An admin sets the rules and turns automatic ranks on with the Automatic ranks button on the Members page of `/config`. Guild experience and SkyBlock levels need the Hypixel API key.
+Automatic ranks promote guild members once a day by rules: each rank that an admin chooses can ask for guild experience in 7 days, days in the guild, and a SkyBlock level. A member moves only up, and only from a chosen rank. A change to the rules counts only after a preview of every promotion and an admin's Confirm. On the Automatic ranks page of `/config`, under Members, an admin sets the rules and turns automatic ranks on. Guild experience and SkyBlock levels need the Hypixel API key.
 
 Auto-accept accepts a join request from a linked player who is not banned, and it can also check a minimum SkyBlock level. On the Joining page of `/config`, an admin turns it on.
 
