@@ -310,14 +310,23 @@ impl Core {
     }
 
     pub(super) fn close_idle_panels(&mut self, now: Instant) -> Vec<Action> {
-        let idle: Vec<NonZeroU64> = self
+        self.close_panels(|open| now.duration_since(open.used) >= IDLE)
+    }
+
+    pub(super) fn close_all_panels(&mut self) -> Vec<Action> {
+        self.close_panels(|_| true)
+    }
+
+    fn close_panels(&mut self, closes: impl Fn(&OpenPanel) -> bool) -> Vec<Action> {
+        let closing: Vec<NonZeroU64> = self
             .panels
             .open
             .iter()
-            .filter(|(_, open)| now.duration_since(open.used) >= IDLE)
+            .filter(|(_, open)| closes(open))
             .map(|(&id, _)| id)
             .collect();
-        idle.into_iter()
+        closing
+            .into_iter()
             .filter_map(|id| {
                 for area in AREAS {
                     (area.page().closed)(self, id);

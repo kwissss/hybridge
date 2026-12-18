@@ -211,3 +211,27 @@ fn open_again_on_a_closed_panel_opens_the_overview_in_its_place() {
     let chat = core.handle(officer("cfg:901:area:chat_topic", "b2"), now);
     assert_eq!(pages(&chat), ["cfg:901:area:motd"]);
 }
+
+// A panel left open across a restart keeps buttons that lead nowhere, so the stop closes it.
+#[test]
+fn a_stop_closes_every_open_panel() {
+    let (mut core, now) = ready_core();
+    open(&mut core, now);
+    core.handle(click("toggle:discord.sync_nicknames", &[], "b1"), now);
+    let stop = core.handle(Event::ShuttingDown, now + Duration::from_secs(60));
+    let closed: Vec<(&str, String)> = stop
+        .iter()
+        .filter_map(|action| match action {
+            Action::EditPanel { token, panel } => Some((token.as_str(), super::panel::text(panel))),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        closed,
+        [(
+            "b1",
+            "### Settings panel closed\n1 setting changed:\n- <@7> changed the nickname sync: off → on"
+                .to_string()
+        )]
+    );
+}

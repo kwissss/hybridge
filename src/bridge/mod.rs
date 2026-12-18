@@ -488,6 +488,7 @@ impl Core {
             Event::ShuttingDown => {
                 let mut actions =
                     vec![Action::alert(alert("Hybridge is stopping.".into(), YELLOW))];
+                actions.extend(self.close_all_panels());
                 actions.extend(self.post_all_batches());
                 actions.extend(self.send_queue.drop_all());
                 if self.connections.ready() {
