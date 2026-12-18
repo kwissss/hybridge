@@ -5,6 +5,7 @@ use super::chat_line::{self, Notification};
 use super::commands::result_embed;
 use super::embeds::{GREEN, RED, YELLOW, alert, escaped, unix};
 use super::panel_pages::Area;
+use super::runner::Outcome;
 use super::{Action, Button, ButtonPress, Card, Core, MessageRef, Response};
 
 // An offer holds the slot this long, because the player can be offline at the invite.
@@ -207,13 +208,17 @@ impl Core {
     }
 
     // The offer holds the slot either way, so the officers can reach the player another way.
-    pub(super) fn invite_failed(
+    pub(super) fn invite_answered(
         &self,
         member: NonZeroU64,
         player: &str,
-        why: &str,
-        color: u32,
+        outcome: Outcome,
     ) -> Vec<Action> {
+        let (why, color) = match outcome {
+            Outcome::Answered(_) => return vec![],
+            Outcome::Failed(reply) => (format!("Hypixel said: {reply}"), RED),
+            outcome => outcome.reply(),
+        };
         let Some(index) = self.waitlist.offer_index(member) else {
             return vec![];
         };

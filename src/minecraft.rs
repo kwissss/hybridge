@@ -23,6 +23,8 @@ const STABLE_SESSION: Duration = Duration::from_secs(60);
 const FORCED_DELAY: Duration = Duration::from_secs(1);
 // azalea refreshes the Microsoft token only in memory, so the cache needs its own refresh.
 const TOKEN_REFRESH_INTERVAL: Duration = Duration::from_secs(3600);
+// reqwest has no timeout by default, so a stalled login would never reach the retry.
+const LOGIN_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub enum ToMinecraft {
     Send(String),
@@ -62,12 +64,12 @@ pub async fn run(
     mut logout: mpsc::UnboundedReceiver<()>,
     store: Store,
 ) {
-    tokio::spawn(refresh_token_cache(events.clone(), store.clone()));
+    let http = login_client();
     let to_minecraft = Arc::new(Mutex::new(to_minecraft));
     loop {
         let mut failures = 0;
         let account = loop {
-            match login(&events, &store).await {
+            match login(&http, &events, &store).await {
                 Ok(account) => break account,
                 Err(problem) => {
                     error!(error = problem, "the login failed");
@@ -121,17 +123,30 @@ pub async fn run(
     }
 }
 
-async fn login(events: &mpsc::UnboundedSender<Event>, store: &Store) -> Result<Account, String> {
-    let token = microsoft_token(events, store)
+fn login_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .timeout(LOGIN_TIMEOUT)
+        .build()
+        .expect("the HTTP client has a valid configuration")
+}
+
+async fn login(
+    http: &reqwest::Client,
+    events: &mpsc::UnboundedSender<Event>,
+    store: &Store,
+) -> Result<Account, String> {
+    let token = microsoft_token(http, events, store)
         .await
         .map_err(|err| format!("The Microsoft login failed: {err}"))?;
-    Account::with_microsoft_access_token(token)
+    // azalea sends these requests with a client of its own, which has no timeout.
+    tokio::time::timeout(LOGIN_TIMEOUT, Account::with_microsoft_access_token(token))
         .await
+        .map_err(|_| "The Minecraft login timed out".to_string())?
         .map_err(|err| format!("The Minecraft login failed: {err}"))
 }
 
-async fn refresh_token_cache(events: mpsc::UnboundedSender<Event>, store: Store) {
-    let client = reqwest::Client::new();
+pub async fn refresh_token_cache(events: mpsc::UnboundedSender<Event>, store: Store) {
+    let http = login_client();
     loop {
         tokio::time::sleep(TOKEN_REFRESH_INTERVAL).await;
         let Some(stored) = store.microsoft_token() else {
@@ -140,7 +155,7 @@ async fn refresh_token_cache(events: mpsc::UnboundedSender<Event>, store: Store)
         let Some(cached) = parse_token_cache(&stored).filter(ExpiringValue::is_expired) else {
             continue;
         };
-        match auth::refresh_ms_auth_token(&client, &cached.data.refresh_token, None, None).await {
+        match auth::refresh_ms_auth_token(&http, &cached.data.refresh_token, None, None).await {
             Ok(fresh) => store.replace_microsoft_token(&stored, &token_json(&fresh)),
             Err(err) => {
                 warn!(error = %err, "cannot refresh the cached Microsoft token");
@@ -296,15 +311,15 @@ fn flatten_chat(component: &FormattedText, parent_color: Option<u32>, line: &mut
 // azalea's own login flow prints the device code as plain text, so this flow logs it as JSON
 // and sends it to the log channel instead.
 async fn microsoft_token(
+    http: &reqwest::Client,
     events: &mpsc::UnboundedSender<Event>,
     store: &Store,
 ) -> Result<ExpiringValue<AccessTokenResponse>, String> {
-    let client = reqwest::Client::new();
     if let Some(cached) = read_token_cache(store) {
         if !cached.is_expired() {
             return Ok(cached);
         }
-        match auth::refresh_ms_auth_token(&client, &cached.data.refresh_token, None, None).await {
+        match auth::refresh_ms_auth_token(http, &cached.data.refresh_token, None, None).await {
             Ok(fresh) => {
                 write_token_cache(store, &fresh);
                 return Ok(fresh);
@@ -314,7 +329,7 @@ async fn microsoft_token(
             }
         }
     }
-    let code = auth::get_ms_link_code(&client, None, None)
+    let code = auth::get_ms_link_code(http, None, None)
         .await
         .map_err(|err| err.to_string())?;
     let link = format!("{}?otc={}", code.verification_uri, code.user_code);
@@ -325,7 +340,7 @@ async fn microsoft_token(
         "Microsoft login: open the link and log in with the bridge account"
     );
     let _ = events.send(Event::LoginPrompt(link));
-    let token = auth::get_ms_auth_token(&client, code, None)
+    let token = auth::get_ms_auth_token(http, code, None)
         .await
         .map_err(|err| err.to_string())?;
     write_token_cache(store, &token);

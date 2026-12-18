@@ -142,6 +142,10 @@ _Avoid_: Loopback, mirror line
 A reply from Hypixel that it did not deliver a message or carry out a guild command from the bridge account. For example, the message repeats the last message, or the player outranks the bridge account.
 _Avoid_: Error, bounce
 
+**Guild command in flight**:
+A guild command that the bridge account sent, such as a kick or `/g online`, while the bridge waits for Hypixel's answer. Hypixel answers in order, so a line goes to the first command in flight that takes it. Each one has an owner, such as an officer's reply, an audit entry, the purge, an offer, or a query, which gets one outcome: answered, failed, or no answer after 10 seconds. In the code, the `Runner` keeps them.
+_Avoid_: Waiter, pending command
+
 **Filter**:
 The list of filtered words that the game never sees.
 _Avoid_: Blocklist, word list

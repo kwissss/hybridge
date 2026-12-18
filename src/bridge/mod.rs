@@ -2,7 +2,6 @@ mod accounts;
 mod anniversaries;
 mod answer_style;
 mod auto_link;
-mod awaiting;
 mod bans;
 mod bans_page;
 mod bridge_account;
@@ -14,9 +13,11 @@ mod commands;
 mod connection;
 mod departures;
 mod directory;
+mod directory_answers;
 mod durations;
 mod embeds;
 mod events;
+mod fetch_queue;
 mod guild_api;
 mod in_game;
 mod inactivity;
@@ -42,6 +43,7 @@ mod panel_view;
 mod purge;
 mod purge_page;
 mod roles;
+mod runner;
 mod send_queue;
 mod setting;
 mod setting_fields;
@@ -64,7 +66,6 @@ use accounts::Links;
 pub use anniversaries::JoinDate;
 use auto_link::AutoLinks;
 pub use auto_link::Refusal;
-use awaiting::{Awaiting, Waiter};
 pub use bans::Ban;
 use bans::Bans;
 use bridge_account::BridgeAccount;
@@ -76,12 +77,11 @@ use commands::Level;
 pub use commands::approvals::PendingApproval;
 use commands::moderation::Moderation;
 use commands::online::OnlineList;
-use commands::queries::Queries;
 pub use commands::{Argument, Definition, Kind, all as all_commands};
 use connection::Connections;
 pub use departures::{Departure, Kick};
-use directory::Directory;
-pub use directory::PlayerName;
+use directory::{Directory, Waiting};
+pub use directory::{PlayerName, player_of};
 use embeds::{
     BATCH_WINDOW, Batch, GREEN, RED, YELLOW, alert, chat_embed, login_prompt, notice,
     notification_embed,
@@ -93,6 +93,8 @@ pub use events::{
     MemberSearch, MentionNames, ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response,
     Side, SlashCommand,
 };
+use fetch_queue::FetchQueue;
+pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit};
 pub use inactivity::InactivityNotice;
 use join_cards::JoinCards;
 use joining::Joining;
@@ -102,7 +104,6 @@ pub use last_seen::Seen;
 use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
 use lookups::Lookups;
-pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit, player_of};
 use members_page::Members;
 use motd::Motd;
 pub use motd_schedule::MotdSchedule;
@@ -114,6 +115,7 @@ pub use panel_view::{Block, Panel, PanelButton, Select, Style};
 pub use purge::StayConditions;
 pub use roles::RoleSync;
 use roles::Roster;
+use runner::Runner;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue};
 pub use stored_names::{OldKind, OldRow};
@@ -236,17 +238,17 @@ pub struct Core {
     // By the command's name.
     cooldowns: HashMap<(Caller, &'static str), Instant>,
     online_request: Option<OnlineRequest>,
-    awaiting: Awaiting,
+    runner: Runner,
     started: Option<Instant>,
     // The reply to a confirmed /logout, which gets the login link too.
     logout_reply: Option<String>,
+    fetches: FetchQueue,
     lookups: Lookups,
     links: Links,
     auto_links: AutoLinks,
     roster: Roster,
     mutes: Mutes,
     moderation: Moderation,
-    queries: Queries,
     panels: Panels,
     motd: Motd,
     last_seen: LastSeen,
@@ -261,6 +263,8 @@ pub struct Core {
     limit_uses: LimitUses,
     join_dates: HashMap<String, JoinDate>,
     departures: Vec<Departure>,
+    // A departure waits for the UUID with its time and kick.
+    departing: Waiting<(SystemTime, Option<Kick>)>,
     old_rows: Vec<OldRow>,
     unhandled: Unhandled,
 }
@@ -303,6 +307,7 @@ impl Core {
                 .map(|date| (date.uuid.clone(), date))
                 .collect(),
             departures,
+            departing: Waiting::default(),
             old_rows,
             moderation: Moderation::new(pending_approvals),
             settings,
@@ -312,11 +317,11 @@ impl Core {
             batches: Vec::new(),
             cooldowns: HashMap::new(),
             online_request: None,
-            awaiting: Awaiting::default(),
+            runner: Runner::default(),
             started: None,
             logout_reply: None,
+            fetches: FetchQueue::default(),
             lookups: Lookups::default(),
-            queries: Queries::default(),
             members: Members::default(),
             purge: purge::Purge::default(),
             joining: Joining::default(),
@@ -332,7 +337,8 @@ impl Core {
         }
         self.started.get_or_insert(now);
         // Old answers of the player directory go before the event can read them.
-        let mut actions = self.directory_tick(now);
+        self.directory_tick(now);
+        let mut actions = self.fetch_tick(now);
         actions.extend(self.apply(event, now));
         if first {
             actions.extend(self.convert_stored_names(now));
@@ -340,15 +346,7 @@ impl Core {
             actions.extend(self.end_kept_approvals());
         }
         actions.extend(self.connection_tick(now));
-        for waiter in self.awaiting.expired(now) {
-            actions.extend(match waiter {
-                Waiter::Moderation => self.moderation_expired(),
-                Waiter::Query => self.query_expired(now),
-                Waiter::Online => self.online_expired(now),
-                Waiter::Motd => self.motd_expired(),
-                Waiter::Joining => self.joining_expired(),
-            });
-        }
+        actions.extend(self.in_flight_expired(now));
         actions.extend(self.expired_confirmations(now));
         actions.extend(self.expired_approvals(now));
         actions.extend(self.expire_bans(now));
@@ -363,8 +361,6 @@ impl Core {
         if self.roster_due(now) {
             self.query_roster();
         }
-        let outcomes = self.lookups.tick(now);
-        actions.extend(self.lookup_outcomes(outcomes, now));
         let (due, open): (Vec<Batch>, _) = std::mem::take(&mut self.batches)
             .into_iter()
             .partition(|batch| now.duration_since(batch.opened) >= BATCH_WINDOW);
@@ -401,37 +397,8 @@ impl Core {
     fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
         match event {
             Event::ChatLine(ChatText { text: line, colors }) => {
-                // Each waiting guild command sees the line in the order it went out.
-                for waiter in self.awaiting.order() {
-                    match waiter {
-                        Waiter::Query => {
-                            if let Some(actions) = self.query_line(&line, &colors, now) {
-                                return actions;
-                            }
-                        }
-                        Waiter::Moderation => {
-                            let (mut actions, officer) = self.moderation_reply(&line);
-                            if !actions.is_empty() {
-                                actions.extend(self.chat_line(line, &colors, officer, now));
-                                return actions;
-                            }
-                        }
-                        Waiter::Motd => {
-                            if let Some(mut actions) = self.motd_reply(&line) {
-                                actions.extend(self.chat_line(line, &colors, None, now));
-                                return actions;
-                            }
-                        }
-                        Waiter::Joining => {
-                            if let Some(mut actions) = self.joining_reply(&line) {
-                                actions.extend(self.chat_line(line, &colors, None, now));
-                                return actions;
-                            }
-                        }
-                        // The list and its frame lines reach the online list through chat_line.
-                        Waiter::Online if commands::online::is_output(&line) => break,
-                        Waiter::Online => {}
-                    }
+                if let Some(actions) = self.in_flight_line(&line, &colors, now) {
+                    return actions;
                 }
                 if chat_line::parse(&line).is_none() {
                     return self.unhandled.came(line, now).into_iter().collect();
@@ -451,20 +418,9 @@ impl Core {
             Event::ModalSubmit(submit) => self.modal_submitted(submit, now),
             Event::PanelInput(input) => self.panel_input(input, now),
             Event::BotAccess(access) => self.bot_access(access),
-            Event::Fetched(fetched) if matches!(fetched.fetch, Fetch::Uuid(_) | Fetch::Name(_)) => {
-                self.directory_fetched(fetched, now)
-            }
-            Event::Fetched(fetched) => {
-                let key = self.lookups.key;
-                let outcomes = self.lookups.fetched(fetched, now);
-                let mut actions = self.lookup_outcomes(outcomes, now);
-                if self.lookups.key != key {
-                    actions.extend(self.redraw_panels(|_| true));
-                }
-                actions
-            }
+            Event::Fetched(fetched) => self.fetched(fetched, now),
             Event::CheckKey if self.settings.lookups => {
-                let outcomes = self.lookups.check_key(now);
+                let outcomes = self.lookups.check_key();
                 self.lookup_outcomes(outcomes, now)
             }
             Event::CheckKey => vec![],

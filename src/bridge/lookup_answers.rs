@@ -6,7 +6,6 @@ use super::commands::skyblock::{
     slayer_answer,
 };
 use super::commands::{self, Definition};
-use super::directory::UuidUse;
 use super::embeds::{RED, alert};
 use super::lookups::{MemberProfile, Outcome, Purpose, Waiter};
 use super::{Action, Caller, Core, Requester, Response};
@@ -91,7 +90,8 @@ impl Core {
             player: player.clone(),
             purpose,
         };
-        self.find_uuid(&player, UuidUse::Hypixel(waiter), now)
+        self.lookups.finding.push(&player, waiter);
+        self.find_uuid(&player, now)
     }
 
     pub(super) fn lookup_failure(
@@ -122,7 +122,7 @@ impl Core {
         let mut actions = Vec::new();
         for outcome in outcomes {
             match outcome {
-                Outcome::Fetch(fetch) => actions.push(Action::Fetch(fetch)),
+                Outcome::Fetch(fetch) => actions.extend(self.fetch(fetch, now)),
                 Outcome::Alert(text) => actions.push(Action::alert(alert(text, RED))),
                 Outcome::Guild(members) => {
                     actions.extend(self.members_guild_read(members, now));

@@ -1,16 +1,15 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::approvals::{Approval, ApprovalRequest, PendingApproval};
 use super::guild::{self, GuildInput, LEAVE};
-use crate::bridge::awaiting::{NO_ANSWER, Waiter};
-use crate::bridge::commands::replies;
 use crate::bridge::commands::{self, Definition, Level, audit_embed, result_embed};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::alert;
-use crate::bridge::embeds::{GREEN, RED, YELLOW};
+use crate::bridge::embeds::{RED, YELLOW};
 use crate::bridge::limits::DailyLimit;
+use crate::bridge::runner::{Outcome, Owner, Reader};
 use crate::bridge::{
     Action, ButtonPress, Core, Interaction, Kick, MessageRef, ONLINE_LINE, Response, in_game,
 };
@@ -25,16 +24,40 @@ pub(in crate::bridge) struct ModerationRequest {
     pub(in crate::bridge) player: String,
     // The second argument, such as the reason of a kick.
     second: String,
-    line: String,
+    pub(in crate::bridge) line: String,
     // The daily limit that the officer who asked uses up when the action runs. None for an
     // admin and for a command without a limit.
     pub(in crate::bridge) limit: Option<DailyLimit>,
     pub(in crate::bridge) approval: Approval,
-    // A kick of the purge, whose reply goes to the purge's page.
-    pub(in crate::bridge) purge: bool,
 }
 
 impl ModerationRequest {
+    pub(in crate::bridge) fn reader(&self) -> Reader {
+        Reader::reply(self.definition, &self.player)
+    }
+
+    pub(in crate::bridge) fn credit(&self) -> Option<Credit> {
+        guild::of(self.definition).credit.then(|| Credit {
+            label: officer_label(&self.officer_name),
+            kick: (self.definition.name == guild::KICK.name).then(|| Kick::Discord {
+                officer: self.officer,
+                reason: self.second.clone(),
+            }),
+        })
+    }
+
+    pub(in crate::bridge) fn answered(self, outcome: Outcome) -> Vec<Action> {
+        let (reply, color) = outcome.reply();
+        let audit = audit(&self, &reply, color);
+        vec![
+            Action::EditResponse {
+                token: self.reply_token,
+                embed: result_embed(self.definition.title, &reply, color),
+            },
+            audit,
+        ]
+    }
+
     // The kick that a ban of a guild member asks about, as if the officer ran /kick. It
     // belongs to the ban, so it does not count against the kick limit.
     pub(in crate::bridge) fn kick(
@@ -56,7 +79,6 @@ impl ModerationRequest {
             line,
             limit: None,
             approval: Approval::NotNeeded,
-            purge: false,
         }
     }
 }
@@ -70,7 +92,6 @@ pub(in crate::bridge) struct Credit {
 
 #[derive(Default)]
 pub struct Moderation {
-    requests: VecDeque<ModerationRequest>,
     // Kicks that wait for the officer's confirmation, by the slash command's ID.
     pub(in crate::bridge) confirmations: HashMap<NonZeroU64, (ModerationRequest, Instant)>,
     // Requests that wait for a second officer, by the ID of the asking interaction, with
@@ -152,7 +173,6 @@ impl Core {
             line,
             limit,
             approval: self.approval(definition, level),
-            purge: false,
         };
         if definition.name == LEAVE.name && request.player.is_empty() {
             self.look_up_guild_then_leave(request, interaction.clone());
@@ -245,7 +265,6 @@ impl Core {
             second: String::new(),
             limit: None,
             approval: Approval::NotNeeded,
-            purge: false,
         });
         // The card is in Discord's layout components, which take no embed, so the officer
         // gets the reply on their own.
@@ -256,79 +275,8 @@ impl Core {
     }
 
     pub(in crate::bridge) fn queue_moderation(&mut self, request: ModerationRequest) {
-        self.send_queue.push(request.line.clone());
-        self.awaiting.push(Waiter::Moderation, &request.line);
-        self.moderation.requests.push_back(request);
-    }
-
-    // Hypixel answers guild commands in order, so a reply belongs to the oldest one.
-    // The second value names the officer for the guild notifications notice of the same line.
-    pub(in crate::bridge) fn moderation_reply(
-        &mut self,
-        line: &str,
-    ) -> (Vec<Action>, Option<Credit>) {
-        if !self.awaiting.order().contains(&Waiter::Moderation) {
-            return (vec![], None);
-        }
-        let Some(request) = self.moderation.requests.front() else {
-            return (vec![], None);
-        };
-        let guild = guild::of(request.definition);
-        let answer = replies::answer(
-            guild.succeeded,
-            &request.player,
-            line,
-            self.bridge_account.name(),
-        );
-        let Some((reply, success)) = answer else {
-            return (vec![], None);
-        };
-        let request = self
-            .moderation
-            .requests
-            .pop_front()
-            .expect("the request is still pending");
-        self.awaiting.done(Waiter::Moderation);
-        let officer = (success && guild.credit).then(|| Credit {
-            label: officer_label(&request.officer_name),
-            kick: (request.definition.name == guild::KICK.name).then(|| Kick::Discord {
-                officer: request.officer,
-                reason: request.second.clone(),
-            }),
-        });
-        let reply = (guild.explain)(&request.player, reply);
-        let color = if success { GREEN } else { RED };
-        (self.finish(request, reply, success, color), officer)
-    }
-
-    // The oldest command got no answer in time.
-    pub(in crate::bridge) fn moderation_expired(&mut self) -> Vec<Action> {
-        match self.moderation.requests.pop_front() {
-            Some(request) => self.finish(request, NO_ANSWER.into(), false, YELLOW),
-            None => vec![],
-        }
-    }
-
-    fn finish(
-        &mut self,
-        request: ModerationRequest,
-        reply: String,
-        success: bool,
-        color: u32,
-    ) -> Vec<Action> {
-        let audit = audit(&request, &reply, color);
-        if request.purge {
-            let mut actions = vec![audit];
-            actions.extend(self.purge_kicked(&request.player, success));
-            return actions;
-        }
-        vec![
-            Action::EditResponse {
-                token: request.reply_token,
-                embed: result_embed(request.definition.title, &reply, color),
-            },
-            audit,
-        ]
+        let reader = request.reader();
+        self.run_in_game(request.line.clone(), reader, Owner::Officer(request));
     }
 
     // The game line of a guild command that the bridge runs on its own, for a valid player.

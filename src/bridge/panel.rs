@@ -124,7 +124,7 @@ impl Core {
             // A key that failed to answer before gets another check when someone looks.
             let mut checks = Vec::new();
             if self.settings.lookups && self.lookups.key == KeyState::Unknown {
-                let outcomes = self.lookups.check_key(now);
+                let outcomes = self.lookups.check_key();
                 checks = self.lookup_outcomes(outcomes, now);
             }
             self.panels.open.insert(

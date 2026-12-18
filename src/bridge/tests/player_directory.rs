@@ -226,3 +226,23 @@ fn a_card_carries_the_uuid_that_the_bridge_knows() {
         "{picked:?}"
     );
 }
+
+#[test]
+fn two_features_waiting_on_one_name_cause_one_mojang_request() {
+    let (mut core, now) = ready_core();
+    let steve = Fetch::Uuid("steve".into());
+    assert_eq!(fetches(&ban_steve(&mut core, now)), [&steve]);
+    let lookup = core.handle(line("Guild > [VIP] Alex [Member]: !level Steve"), now);
+    assert!(!fetches(&lookup).contains(&&steve), "{lookup:?}");
+    let answered = core.handle(fetched(steve, MOJANG_STEVE), now);
+    assert!(
+        fetches(&answered).contains(&&Fetch::Profiles(STEVE.into())),
+        "{answered:?}"
+    );
+    assert!(
+        answered
+            .iter()
+            .any(|action| matches!(action, Action::EditButtons { .. })),
+        "{answered:?}"
+    );
+}

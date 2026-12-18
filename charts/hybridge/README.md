@@ -88,5 +88,5 @@ Kubernetes: `>=1.25.0-0`
 | serviceAccount.create | bool | `true` | Create a ServiceAccount without API credentials mounted into the pod. |
 | serviceAccount.name | string | `""` | Existing ServiceAccount name; defaults to the release name when creating one. |
 | startupProbe | object | `{"failureThreshold":60,"httpGet":{"path":"/healthz/liveness","port":"health"},"periodSeconds":5}` | Startup probe, which allows time for database migrations before liveness checks begin. |
-| terminationGracePeriodSeconds | int | `30` | Grace period for the offline notice and the last database writes. |
+| terminationGracePeriodSeconds | int | `40` | Grace period for the offline notice and the last database writes. |
 | tolerations | list | `[]` | Scheduling tolerations. |

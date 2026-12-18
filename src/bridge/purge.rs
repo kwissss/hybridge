@@ -3,10 +3,11 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::answer_style::thousands;
-use super::commands::moderation::ModerationRequest;
+use super::commands::moderation::{ModerationRequest, audit};
 use super::embeds::{escaped, unix};
 use super::last_seen::Presence;
 use super::panel_pages::Area;
+use super::runner::{Outcome, Owner};
 use super::{Action, Core};
 
 const REASON: &str = "Did not meet the stay conditions";
@@ -195,24 +196,29 @@ impl Core {
         run.current = Some(player.clone());
         let (admin, admin_name) = (run.admin, run.admin_name.clone());
         let line = self.kick_line(&player, REASON);
-        let mut kick =
-            ModerationRequest::kick(&player, REASON, line, admin, admin_name, String::new());
-        kick.purge = true;
-        self.queue_moderation(kick);
+        let kick = ModerationRequest::kick(&player, REASON, line, admin, admin_name, String::new());
+        let reader = kick.reader();
+        self.run_in_game(kick.line.clone(), reader, Owner::Purge(kick));
         vec![]
     }
 
-    // Hypixel answered a kick of the purge, or did not answer in time.
-    pub(super) fn purge_kicked(&mut self, player: &str, success: bool) -> Vec<Action> {
+    pub(super) fn purge_answered(
+        &mut self,
+        kick: ModerationRequest,
+        outcome: Outcome,
+    ) -> Vec<Action> {
+        let success = matches!(outcome, Outcome::Answered(_));
+        let (reply, color) = outcome.reply();
+        let mut actions = vec![audit(&kick, &reply, color)];
         if let Some(run) = self.purge.run.as_mut() {
             run.current = None;
             if success {
                 run.kicked += 1;
             } else {
-                run.failed.push(player.into());
+                run.failed.push(kick.player);
             }
         }
-        let mut actions = self.purge_next();
+        actions.extend(self.purge_next());
         actions.extend(self.redraw_panels(|area| area == Area::Purge));
         actions
     }

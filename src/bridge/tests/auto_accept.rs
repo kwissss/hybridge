@@ -19,7 +19,7 @@ fn auto_accept(min_level: u16) -> (Settings, Kept) {
     )
 }
 
-fn accept_audit(player: &str, reason: &str, reply: &str, color: u32) -> Action {
+pub(super) fn accept_audit(player: &str, reason: &str, reply: &str, color: u32) -> Action {
     Action::Audit {
         channel: Some(LOG_CHANNEL),
         embed: Embed {

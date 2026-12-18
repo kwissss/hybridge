@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Instant, SystemTime};
 
 use super::chat_line::Notification;
-use super::directory::UuidUse;
+use super::directory::Waiting;
 use super::panel_pages::Area;
 use super::{Action, Core, Part};
 
@@ -29,6 +29,8 @@ pub(super) struct LastSeen {
     // By UUID, as the member list and the guild notifications since then show.
     online: HashSet<String>,
     check: Option<Check>,
+    // The player was in the game at this time, and is in it now or not.
+    pub(super) finding: Waiting<(SystemTime, bool)>,
 }
 
 // A full member list without the name of a row, while Mojang names the UUIDs of the listed
@@ -52,6 +54,7 @@ impl LastSeen {
                 .collect(),
             online: HashSet::new(),
             check: None,
+            finding: Waiting::default(),
         }
     }
 
@@ -100,7 +103,8 @@ impl Core {
             return vec![];
         }
         let at = self.wall_time(now);
-        self.find_uuid(player, UuidUse::Seen { at, online }, now)
+        self.last_seen.finding.push(player, (at, online));
+        self.find_uuid(player, now)
     }
 
     pub(super) fn seen_in_chat(&mut self, player: &str, now: Instant) -> Vec<Action> {
@@ -199,7 +203,7 @@ impl Core {
         });
         let mut actions = Vec::new();
         for name in unknown {
-            actions.extend(self.find_uuid(&name, UuidUse::Listed, now));
+            actions.extend(self.find_uuid(&name, now));
         }
         actions.extend(self.settle_last_seen());
         actions

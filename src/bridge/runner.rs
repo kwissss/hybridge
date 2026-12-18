@@ -1,0 +1,269 @@
+use std::collections::VecDeque;
+use std::num::NonZeroU64;
+use std::time::{Duration, Instant};
+
+use super::chat_line::{self, ChatLine, ListLine, MotdReply};
+use super::commands::guild;
+use super::commands::moderation::{Credit, ModerationRequest};
+use super::commands::online::is_output;
+use super::commands::queries::{Output, QueryRequest};
+use super::commands::{Definition, replies};
+use super::embeds::{GREEN, RED, YELLOW};
+use super::{Action, Core, motd};
+
+// Hypixel answers a guild command at once, so a longer wait means no answer.
+const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
+pub(super) const NO_ANSWER: &str = "Hypixel did not answer.";
+
+// How a guild command in flight reads Hypixel's lines.
+pub(super) enum Reader {
+    // One reply, as the command's entry in guild.rs reads it.
+    Reply {
+        definition: &'static Definition,
+        player: String,
+    },
+    // A MOTD line can hold a colon, so the reply is read without the colon rule for chat.
+    Motd(MotdReply),
+    // A query's output, which goes nowhere else.
+    Output(Output),
+    // The online list, whose lines reach the online list as chat lines too.
+    Online,
+}
+
+impl Reader {
+    pub(super) fn reply(definition: &'static Definition, player: &str) -> Self {
+        Reader::Reply {
+            definition,
+            player: player.into(),
+        }
+    }
+
+    fn read(&mut self, line: &str, colors: &[(usize, u32)], account: Option<&str>) -> Option<Read> {
+        match self {
+            Reader::Reply { definition, player } => {
+                let guild = guild::of(definition);
+                let (reply, success) = replies::answer(guild.succeeded, player, line, account)?;
+                let reply = (guild.explain)(player, reply);
+                Some(Read::Done(match success {
+                    true => Outcome::Answered(reply),
+                    false => Outcome::Failed(reply),
+                }))
+            }
+            Reader::Motd(wanted) => motd::read_reply(*wanted, line).map(Read::Done),
+            Reader::Output(output) => output.read(line, colors),
+            Reader::Online if !is_output(line) => None,
+            Reader::Online => Some(match chat_line::parse(line) {
+                Some(ChatLine::List(ListLine::End)) => Read::Done(Outcome::Answered(line.into())),
+                _ => Read::More,
+            }),
+        }
+    }
+
+    // Output that came keeps its place.
+    fn timed_out(self) -> Outcome {
+        match self {
+            Reader::Output(output) if output.came() => Outcome::Output(output),
+            _ => Outcome::NoAnswer,
+        }
+    }
+}
+
+pub(super) enum Read {
+    // The line is part of the answer, and more is to come.
+    More,
+    Done(Outcome),
+}
+
+// What the owner of a guild command in flight gets once.
+pub(super) enum Outcome {
+    // Hypixel's reply, in Hybridge's words where the guild.rs entry has its own.
+    Answered(String),
+    // A query's output, or its one-line answer.
+    Output(Output),
+    // Hypixel's rejection.
+    Failed(String),
+    NoAnswer,
+}
+
+impl Outcome {
+    // The reply as an audit entry shows it, with its color.
+    pub(super) fn reply(self) -> (String, u32) {
+        match self {
+            Outcome::Answered(reply) => (reply, GREEN),
+            Outcome::Failed(reply) => (reply, RED),
+            Outcome::NoAnswer => (NO_ANSWER.into(), YELLOW),
+            Outcome::Output(_) => unreachable!("only a query reads output"),
+        }
+    }
+}
+
+// Who gets the outcome of a guild command in flight.
+pub(super) enum Owner {
+    // An officer's command, whose outcome edits the officer's response.
+    Officer(ModerationRequest),
+    Purge(ModerationRequest),
+    // A guild command that the bridge runs on its own and only audits, such as an auto-accept.
+    Audit {
+        title: &'static str,
+        player: String,
+        reason: String,
+    },
+    // The invite of a waitlist offer.
+    Offer {
+        player: String,
+        member: NonZeroU64,
+    },
+    // The oldest step of the MOTD save, which keeps the steps.
+    MotdStep,
+    Query(QueryRequest),
+    // The online request of the core, which keeps who asked.
+    Online,
+}
+
+impl Owner {
+    // The guild notification of the same line names the officer instead of the bridge account.
+    fn credit(&self, outcome: &Outcome) -> Option<Credit> {
+        match (self, outcome) {
+            (Owner::Officer(request) | Owner::Purge(request), Outcome::Answered(_)) => {
+                request.credit()
+            }
+            _ => None,
+        }
+    }
+}
+
+struct Entry {
+    line: String,
+    reader: Reader,
+    owner: Owner,
+    // Set once the line goes out, so time in the send queue does not count.
+    deadline: Option<Instant>,
+}
+
+// Hypixel answers guild commands in order, so a line goes to the first command that went out
+// and takes it.
+#[derive(Default)]
+pub(super) struct Runner {
+    entries: VecDeque<Entry>,
+}
+
+struct Taken {
+    settled: Option<(Owner, Outcome)>,
+    // Query output goes nowhere else, and other lines also take their usual way.
+    used_up: bool,
+}
+
+impl Runner {
+    pub(super) fn sent(&mut self, line: &str, now: Instant) {
+        if let Some(entry) = self
+            .entries
+            .iter_mut()
+            .find(|entry| entry.deadline.is_none() && entry.line == line)
+        {
+            entry.deadline = Some(now + REPLY_TIMEOUT);
+        }
+    }
+
+    fn read(
+        &mut self,
+        line: &str,
+        colors: &[(usize, u32)],
+        account: Option<&str>,
+    ) -> Option<Taken> {
+        let (index, read) = self
+            .entries
+            .iter_mut()
+            .enumerate()
+            .filter(|(_, entry)| entry.deadline.is_some())
+            .find_map(|(index, entry)| Some((index, entry.reader.read(line, colors, account)?)))?;
+        let used_up = matches!(self.entries[index].reader, Reader::Output(_));
+        let settled = match read {
+            Read::More => None,
+            Read::Done(outcome) => {
+                let entry = self.entries.remove(index).expect("the entry read the line");
+                Some((entry.owner, outcome))
+            }
+        };
+        Some(Taken { settled, used_up })
+    }
+
+    fn expired(&mut self, now: Instant) -> Vec<(Owner, Outcome)> {
+        let (late, waiting) = std::mem::take(&mut self.entries)
+            .into_iter()
+            .partition(|entry| entry.deadline.is_some_and(|deadline| now >= deadline));
+        self.entries = waiting;
+        late.into_iter()
+            .map(|entry: Entry| (entry.owner, entry.reader.timed_out()))
+            .collect()
+    }
+}
+
+impl Core {
+    // The line goes out through the send queue, and its owner gets one outcome.
+    pub(super) fn run_in_game(&mut self, line: String, reader: Reader, owner: Owner) {
+        self.send_queue.push(line.clone());
+        self.runner.entries.push_back(Entry {
+            line,
+            reader,
+            owner,
+            deadline: None,
+        });
+    }
+
+    // A guild command that the bridge runs on its own, for a valid player.
+    pub(super) fn run_on_own(
+        &mut self,
+        definition: &'static Definition,
+        player: &str,
+        second: &str,
+        owner: Owner,
+    ) {
+        let line = self.guild_line(definition, player, second);
+        self.run_in_game(line, Reader::reply(definition, player), owner);
+    }
+
+    // None when no guild command in flight takes the line.
+    pub(super) fn in_flight_line(
+        &mut self,
+        line: &str,
+        colors: &[(usize, u32)],
+        now: Instant,
+    ) -> Option<Vec<Action>> {
+        let taken = self.runner.read(line, colors, self.bridge_account.name())?;
+        let (mut actions, credit) = match taken.settled {
+            Some((owner, outcome)) => {
+                let credit = owner.credit(&outcome);
+                (self.settle(owner, outcome, now), credit)
+            }
+            None => (vec![], None),
+        };
+        if !taken.used_up {
+            actions.extend(self.chat_line(line.into(), colors, credit, now));
+        }
+        Some(actions)
+    }
+
+    pub(super) fn in_flight_expired(&mut self, now: Instant) -> Vec<Action> {
+        let mut actions = Vec::new();
+        for (owner, outcome) in self.runner.expired(now) {
+            actions.extend(self.settle(owner, outcome, now));
+        }
+        actions
+    }
+
+    fn settle(&mut self, owner: Owner, outcome: Outcome, now: Instant) -> Vec<Action> {
+        match owner {
+            Owner::Officer(request) => request.answered(outcome),
+            Owner::Purge(kick) => self.purge_answered(kick, outcome),
+            Owner::Audit {
+                title,
+                player,
+                reason,
+            } => vec![super::joining::own_audit(title, player, reason, outcome)],
+            Owner::Offer { player, member } => self.invite_answered(member, &player, outcome),
+            Owner::MotdStep => self.motd_step_answered(outcome),
+            Owner::Query(request) => self.query_answered(request, outcome, now),
+            Owner::Online => self.online_answered(outcome, now),
+        }
+    }
+}

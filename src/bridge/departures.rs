@@ -3,7 +3,6 @@ use std::time::{Instant, SystemTime};
 
 use super::answer_style::plural;
 use super::chat_line::Notification;
-use super::directory::UuidUse;
 use super::embeds::{escaped, unix};
 use super::{Action, Core, Part};
 
@@ -50,7 +49,8 @@ impl Core {
             _ => return vec![],
         };
         let at = self.wall_time(now);
-        self.find_uuid(player, UuidUse::Left { at, kick }, now)
+        self.departing.push(player, (at, kick));
+        self.find_uuid(player, now)
     }
 
     // The player is the name as the player directory knows it.

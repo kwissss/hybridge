@@ -8,11 +8,11 @@ use super::moderation::{
 use super::panel::{PANEL, input, panel_of};
 use super::*;
 
-fn steve() -> Event {
+pub(super) fn steve() -> Event {
     fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE)
 }
 
-fn ban(reason: &str, until: Option<SystemTime>) -> Ban {
+pub(super) fn ban(reason: &str, until: Option<SystemTime>) -> Ban {
     Ban {
         uuid: STEVE.into(),
         player: "Steve".into(),
@@ -372,6 +372,43 @@ fn a_banned_player_who_joins_anyway_is_kicked_with_an_alert() {
             Action::SendInGame("g kick Steve griefing".into()),
         ]
     );
+}
+
+// The audit entry of the kick of Steve, banned for griefing, after he joined.
+pub(super) fn banned_kick_audit(reply: &str, color: u32) -> Action {
+    Action::Audit {
+        channel: Some(LOG_CHANNEL),
+        embed: Embed {
+            fields: vec![
+                ("Player".into(), "Steve".into()),
+                ("Reason".into(), "Banned: griefing".into()),
+                ("Reply".into(), reply.into()),
+            ],
+            ..answer("Kick", "", color)
+        },
+    }
+}
+
+#[test]
+fn the_kick_of_a_banned_player_who_joins_waits_for_its_answer_and_is_audited() {
+    let cases = [
+        ("kicked", Some(KICKED), banned_kick_audit(KICKED, GREEN)),
+        (
+            "no answer",
+            None,
+            banned_kick_audit("Hypixel did not answer.", YELLOW),
+        ),
+    ];
+    for (label, reply, expected) in cases {
+        let (mut core, now) = core_with_ban(ban("griefing", None));
+        core.handle(line(JOINED), now);
+        core.handle(steve(), now);
+        let actions = match reply {
+            Some(reply) => core.handle(line(reply), now),
+            None => core.handle(Event::Tick, now + Duration::from_secs(10)),
+        };
+        assert!(actions.contains(&expected), "{label}: {actions:?}");
+    }
 }
 
 #[test]

@@ -194,6 +194,20 @@ fn a_full_guild_makes_no_offer() {
 }
 
 #[test]
+fn an_invite_without_an_answer_alerts_the_officers() {
+    let (mut core, now) = core_with_offer();
+    assert_eq!(
+        core.handle(Event::Tick, now + Duration::from_secs(11)),
+        [alert(
+            &format!(
+                "Hybridge could not invite Steve for their waitlist offer. Hypixel did not answer. The offer still holds the slot until {OFFER_END}."
+            ),
+            YELLOW
+        )]
+    );
+}
+
+#[test]
 fn a_refused_invite_and_a_failed_dm_alert_the_officers() {
     let (mut core, now) = core_with_offer();
     let later = now + Duration::from_secs(1);

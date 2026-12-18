@@ -6,7 +6,7 @@ use super::commands::bans::BAN;
 use super::commands::guild;
 use super::commands::moderation::ModerationRequest;
 use super::commands::{self, Level, failure_embed, result_embed};
-use super::directory::UuidUse;
+use super::directory::Waiting;
 use super::embeds::{Embed, GREEN, YELLOW, unix};
 use super::limits::DailyLimit;
 use super::panel_pages::Area;
@@ -29,6 +29,15 @@ pub struct Ban {
 #[derive(Default)]
 pub struct Bans {
     list: Vec<Ban>,
+    pub(super) finding: Waiting<BanFinding>,
+}
+
+pub(super) enum BanFinding {
+    Ban(BanRequest),
+    Unban {
+        officer: NonZeroU64,
+        interaction: Interaction,
+    },
 }
 
 // A ban from /ban or the Bans page, while Mojang looks up the UUID. Its reply was deferred.
@@ -47,7 +56,10 @@ pub struct BanRequest {
 
 impl Bans {
     pub fn new(list: Vec<Ban>) -> Self {
-        Self { list }
+        Self {
+            list,
+            finding: Waiting::default(),
+        }
     }
 
     pub(super) fn all(&self) -> &[Ban] {
@@ -156,7 +168,8 @@ impl Core {
             interaction,
             response: Response::Deferred { ephemeral: true },
         }];
-        actions.extend(self.find_uuid(player, UuidUse::Ban(request), now));
+        self.bans.finding.push(player, BanFinding::Ban(request));
+        actions.extend(self.find_uuid(player, now));
         Ok(actions)
     }
 
@@ -171,11 +184,12 @@ impl Core {
             interaction: interaction.clone(),
             response: Response::Deferred { ephemeral: true },
         }];
-        let purpose = UuidUse::Unban {
+        let finding = BanFinding::Unban {
             officer,
             interaction,
         };
-        actions.extend(self.find_uuid(player, purpose, now));
+        self.bans.finding.push(player, finding);
+        actions.extend(self.find_uuid(player, now));
         actions
     }
 
