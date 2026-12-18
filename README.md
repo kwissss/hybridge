@@ -22,6 +22,7 @@ Commands work as slash commands, and with the prefix in the game and the bridge 
 | Command | What it does |
 | --- | --- |
 | `level [player]` | shows a player's SkyBlock level |
+| `skills <player> [skill]`, `catacombs <player> [class]`, `slayer <player> [slayer]` | shows a player's skill average, Catacombs level, or slayer levels, or one of them |
 | `online [rank] [count]` | lists the online guild members |
 | `status` | shows the connections and the uptime |
 | `help` | lists the commands |
