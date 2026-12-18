@@ -29,23 +29,24 @@ These rules cover every text that someone reads on Discord or in the game: panel
 | Member · no conditions, so its members only move up | Member · Start, with "needs a condition" on each rank above it that has none |
 | Hypixel did not list the MOTD: You do not have a MOTD! Use /guild motd add to add one! | The guild has no MOTD yet. With a "Set MOTD" button, which reads "Edit MOTD" once the MOTD has lines |
 
-## Disabled features
+## Problems on the panel
 
-A feature that lacks a permission says so in one line, on its page and on the overview: the feature's name, then what to grant. A page with a feature that Hypixel refused has a "Check again" button under the lines. These are the texts:
+A problem is a plain sentence with no emoji. Where a fix exists, the sentence says what to do. The overview shows "Relaying guild chat", or "Not relaying: " and the reason, under its title, then lists each problem under a "**Needs attention**" line. A page with a disabled feature shows its sentence over the bottom row, and a page with a feature that Hypixel refused has a "Check again" button under the lines. The "Bridge status" card in the log channel lists the same sentences. The panel's accent is yellow while its page shows a problem, or while the overview does not relay. These are the texts:
 
 ```text
-⏸️ **Guild chat** · Disabled until the bot can view and post in #channel
-⏸️ **Officer chat** · Disabled until the bot can view and post in #channel
-⏸️ **Guild notifications** · Disabled until the bot can view and post in #channel
-⏸️ **Log channel** · Disabled until the bot can view and post in #channel
-⏸️ **Waitlist** · Disabled until the bot can view and post in #channel
-⏸️ **Role sync** · Disabled until the bot has **Manage Roles**
-⏸️ **Nickname sync** · Disabled until the bot has **Manage Nicknames**
-⏸️ **Chat style** · Disabled until the bot has **Manage Webhooks** in #channel
-⏸️ **Auto-accept** · Disabled until the bridge account has **Invite members** in `/g permissions`
-⏸️ **Waitlist** · Disabled until the bridge account has **Invite members** in `/g permissions`
-⏸️ **Automatic ranks** · Disabled until the bridge account has **Change ranks** in `/g permissions`
-⏸️ **Kicking banned players** · Disabled until the bridge account has **Kick Members** in `/g permissions`
-⏸️ Not relaying: the bot can't view and post in the guild chat channel
+Guild chat is off until the bot can view and post in #channel.
+Officer chat is off until the bot can view and post in #channel.
+Guild notifications are off until the bot can view and post in #channel.
+The log channel is off until the bot can view and post in #channel.
+Waitlist is off until the bot can view and post in #channel.
+Give the bot Manage Roles to turn on role sync.
+Give the bot Manage Nicknames to turn on nickname sync.
+Give the bot Manage Webhooks in #channel to use the chat style.
+Give the bridge account Invite members in `/g permissions` to turn on auto-accept.
+Give the bridge account Invite members in `/g permissions` to turn on the waitlist.
+Give the bridge account Change ranks in `/g permissions` to turn on automatic ranks.
+Give the bridge account Kick Members in `/g permissions` to kick banned players.
+Move the bot's role above @role.
+Not relaying: the bot can't view and post in the guild chat channel
 Steve joined the guild but is banned. Hybridge can't kick them until the bridge account has Kick Members in /g permissions.
 ```

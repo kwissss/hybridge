@@ -461,7 +461,7 @@ fn after_a_kick_refused_for_its_permission_a_banned_player_who_joins_only_alerts
     let page = super::panel::text(super::panel::panel_of(&opened));
     assert!(
         page.contains(
-            "⏸️ **Kicking banned players** · Disabled until the bridge account has **Kick Members** in `/g permissions`"
+            "Give the bridge account Kick Members in `/g permissions` to kick banned players."
         ),
         "{page}"
     );

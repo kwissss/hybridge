@@ -106,8 +106,8 @@ fn an_officer_sees_only_the_topics_and_pages_they_may_use() {
     assert_eq!(
         sections(&overview),
         [
-            "### 👥 Members\nThe member list, joining, and bans",
-            "### 🗨️ Chat\nThe guild's MOTD",
+            "### 👥\u{2002}Members\nThe member list, joining, and bans",
+            "### 🗨️\u{2002}Chat\nThe guild's MOTD",
         ]
     );
     assert_eq!(

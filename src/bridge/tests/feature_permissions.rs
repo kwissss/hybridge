@@ -42,7 +42,7 @@ fn a_waitlist_channel_without_access_shows_disabled_and_opens_once_the_bot_can_p
     );
     assert!(
         text(panel_of(&actions))
-            .contains("⏸️ **Waitlist** · Disabled until the bot can view and post in <#50>"),
+            .contains("Waitlist is off until the bot can view and post in <#50>."),
         "{actions:?}"
     );
     let granted = untagged(core.handle(channels(&[(SIGN_UP_CHANNEL, true)]), now));
@@ -53,7 +53,28 @@ fn a_waitlist_channel_without_access_shows_disabled_and_opens_once_the_bot_can_p
         })),
         "{granted:?}"
     );
-    assert!(!page(&mut core, "joining", now).contains("Disabled"));
+    assert!(!page(&mut core, "joining", now).contains("is off until"));
+}
+
+#[test]
+fn a_page_with_a_disabled_feature_turns_yellow() {
+    let (mut core, now) =
+        ready_core_with(settings().with_waitlist_channel(Some(id(SIGN_UP_CHANNEL))));
+    core.handle(channels(&[(SIGN_UP_CHANNEL, false)]), now);
+    let open = |core: &mut Core, area: &str| {
+        let opened = core.handle(
+            input(&format!("open:{area}"), &[], &[ADMIN_ROLE], false, "t9"),
+            now,
+        );
+        panel_of(&opened).clone()
+    };
+    let joining = open(&mut core, "joining");
+    assert!(
+        text(&joining).contains("Waitlist is off until the bot can view and post in <#50>."),
+        "{joining:?}"
+    );
+    assert_eq!(joining.color, YELLOW);
+    assert_eq!(open(&mut core, "relay").color, BLURPLE);
 }
 
 #[test]
@@ -64,11 +85,11 @@ fn a_guild_channel_without_access_relays_nothing_until_the_bot_can_post() {
     assert_eq!(relay(&mut core, hi()), []);
     let overview = page(&mut core, "overview", now);
     assert!(
-        overview.contains("⏸️ Not relaying: the bot can't view and post in the guild chat channel"),
+        overview.contains("Not relaying: the bot can't view and post in the guild chat channel"),
         "{overview}"
     );
     assert!(
-        overview.contains("⏸️ **Guild chat** · Disabled until the bot can view and post in <#42>"),
+        overview.contains("Guild chat is off until the bot can view and post in <#42>."),
         "{overview}"
     );
     core.handle(channels(&[(GUILD_CHANNEL.get(), true)]), now);

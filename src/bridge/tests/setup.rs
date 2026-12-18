@@ -89,7 +89,7 @@ fn a_fresh_install_shows_every_step_as_not_done() {
     let opened = core.handle(input("open:overview", &[], &[], true, "t1"), Instant::now());
     assert_eq!(
         header(panel_of(&opened)),
-        "## ⚙️ Hybridge settings\n\
+        "## Hybridge settings\n\
         **Setup**\n\
         ❌ Log in the bridge account\n\
         ❌ Invite the bridge account to your guild\n\
@@ -107,7 +107,7 @@ fn the_checklist_names_the_guild_and_the_rank_of_the_bridge_account() {
     let (mut core, now) = ranked_core_with((settings().with_guild_channel(None), ranked_kept()));
     assert_eq!(
         header(&open(&mut core, now)),
-        "## ⚙️ Hybridge settings\n\
+        "## Hybridge settings\n\
         **Setup**\n\
         ✅ Logged in as **KRISTIAAAAAAAAAN**\n\
         ✅ In the guild **TEST Guild Pls Ignore** as Guild Master\n\
@@ -125,8 +125,54 @@ fn once_the_required_steps_are_done_the_checklist_shrinks_to_the_status() {
     let (mut core, now) = ranked_core_with((settings().with_log_channel(None), ranked_kept()));
     assert_eq!(
         header(&open(&mut core, now)),
-        "## ⚙️ Hybridge settings\n✅ Relaying guild chat"
+        "## Hybridge settings\nRelaying guild chat"
     );
+}
+
+#[test]
+fn the_overview_is_blurple_while_it_relays_with_nothing_to_fix() {
+    let (mut core, now) = ranked_core_with((settings().with_log_channel(None), ranked_kept()));
+    assert_eq!(open(&mut core, now).color, BLURPLE);
+}
+
+#[test]
+fn the_overview_turns_yellow_while_it_does_not_relay() {
+    let (mut core, now) = ranked_core_with((settings().with_log_channel(None), ranked_kept()));
+    core.handle(Event::Disconnected(Side::Minecraft), now);
+    let shown = open(&mut core, now);
+    assert_eq!(
+        header(&shown),
+        "## Hybridge settings\nNot relaying: not connected to Hypixel"
+    );
+    assert_eq!(shown.color, YELLOW);
+}
+
+#[test]
+fn the_overview_lists_what_needs_attention_in_yellow() {
+    let (mut core, now) = ranked_core_with((
+        settings()
+            .with_log_channel(None)
+            .with_verified_role(Some(NonZeroU64::new(31).unwrap())),
+        ranked_kept(),
+    ));
+    core.handle(
+        Event::BotAccess(BotAccess {
+            channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, false)].into(),
+            manage_nicknames: true,
+            ..BotAccess::default()
+        }),
+        now,
+    );
+    let shown = open(&mut core, now);
+    assert_eq!(
+        header(&shown),
+        "## Hybridge settings\n\
+        Relaying guild chat\n\
+        **Needs attention**\n\
+        Officer chat is off until the bot can view and post in <#43>.\n\
+        Give the bot Manage Roles to turn on role sync."
+    );
+    assert_eq!(shown.color, YELLOW);
 }
 
 #[test]
@@ -146,10 +192,7 @@ fn an_open_overview_shows_the_guild_once_the_member_list_names_it() {
     let [(_, panel)] = redrawn(&listed)[..] else {
         panic!("{listed:?}");
     };
-    assert_eq!(
-        header(panel),
-        "## ⚙️ Hybridge settings\n✅ Relaying guild chat"
-    );
+    assert_eq!(header(panel), "## Hybridge settings\nRelaying guild chat");
 }
 
 #[test]
@@ -206,8 +249,8 @@ fn the_status_card_names_the_current_problems() {
                     ("Guild", "none"),
                     (
                         "Problems",
-                        "⏸️ Not relaying: not connected to Hypixel\n\
-                        ⏸️ **Officer chat** · Disabled until the bot can view and post in <#43>"
+                        "Not relaying: not connected to Hypixel\n\
+                        Officer chat is off until the bot can view and post in <#43>."
                     ),
                 ]
             ),

@@ -23,8 +23,6 @@ pub struct BotAccess {
     pub avatar: Option<String>,
 }
 
-const VIEW_AND_POST: &str = "Disabled until the bot can view and post in";
-
 impl Core {
     // The channel, unless the bot cannot view and post in it. Before the adapter tells, every
     // channel counts.
@@ -47,26 +45,33 @@ impl Core {
         let settings = &self.settings;
         let guild = settings.guild_channel();
         let channels = [
-            ("Guild chat", Area::Channels, guild),
-            ("Officer chat", Area::Channels, settings.officer_channel()),
+            ("Guild chat is", Area::Channels, guild),
             (
-                "Guild notifications",
+                "Officer chat is",
+                Area::Channels,
+                settings.officer_channel(),
+            ),
+            (
+                "Guild notifications are",
                 Area::Channels,
                 settings
                     .notification_channel()
                     .filter(|&own| Some(own) != guild),
             ),
-            ("Log channel", Area::BridgeTopic, settings.log_channel()),
-            ("Waitlist", Area::Joining, settings.waitlist_channel()),
+            (
+                "The log channel is",
+                Area::BridgeTopic,
+                settings.log_channel(),
+            ),
+            ("Waitlist is", Area::Joining, settings.waitlist_channel()),
         ];
         let mut disabled: Vec<Disabled> = channels
             .into_iter()
             .filter_map(|(feature, area, channel)| {
                 let channel = channel?;
                 self.usable(Some(channel)).is_none().then(|| Disabled {
-                    feature,
                     area,
-                    until: format!("{VIEW_AND_POST} <#{channel}>"),
+                    line: format!("{feature} off until the bot can view and post in <#{channel}>."),
                     permission: None,
                 })
             })
@@ -74,9 +79,8 @@ impl Core {
         let synced = settings.managed_roles().next().is_some() || !settings.join_roles().is_empty();
         if synced && !self.may(|access| access.manage_roles) {
             disabled.push(Disabled {
-                feature: "Role sync",
                 area: Area::Roles,
-                until: "Disabled until the bot has **Manage Roles**".into(),
+                line: "Give the bot Manage Roles to turn on role sync.".into(),
                 permission: None,
             });
         }
@@ -88,17 +92,17 @@ impl Core {
                 .find(|&channel| !self.may_use_webhooks(channel))
         {
             disabled.push(Disabled {
-                feature: "Chat style",
                 area: Area::Relay,
-                until: format!("Disabled until the bot has **Manage Webhooks** in <#{channel}>"),
+                line: format!(
+                    "Give the bot Manage Webhooks in <#{channel}> to use the chat style."
+                ),
                 permission: None,
             });
         }
         if settings.sync_nicknames() && !self.may(|access| access.manage_nicknames) {
             disabled.push(Disabled {
-                feature: "Nickname sync",
                 area: Area::Nicknames,
-                until: "Disabled until the bot has **Manage Nicknames**".into(),
+                line: "Give the bot Manage Nicknames to turn on nickname sync.".into(),
                 permission: None,
             });
         }

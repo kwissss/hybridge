@@ -257,7 +257,7 @@ fn a_run_refused_for_change_ranks_stops_until_checked_again() {
     let page = super::panel::text(super::panel::panel_of(&opened));
     assert!(
         page.contains(
-            "⏸️ **Automatic ranks** · Disabled until the bridge account has **Change ranks** in `/g permissions`"
+            "Give the bridge account Change ranks in `/g permissions` to turn on automatic ranks."
         ),
         "{page}"
     );

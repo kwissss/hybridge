@@ -128,10 +128,7 @@ fn manage_server_or_an_admin_role_opens_the_panel() {
     let by_manager = text(panel_of(
         &core.handle(input("open:overview", &[], &[], true, "t1"), now),
     ));
-    assert!(
-        by_manager.contains("✅ Relaying guild chat"),
-        "{by_manager}"
-    );
+    assert!(by_manager.contains("Relaying guild chat"), "{by_manager}");
     let shown = text(&open(&mut core, now));
     assert!(shown.contains(" · Log <#45>"), "{shown}");
     let chat = text(panel_of(
@@ -319,7 +316,7 @@ fn an_idle_panel_closes_into_a_summary_of_its_changes() {
     assert_eq!(token, "b1");
     assert_eq!(
         text(panel),
-        "### ⚙️ Settings panel closed\n1 setting changed:\n- <@7> changed the nickname sync: off → on"
+        "### Settings panel closed\n1 setting changed:\n- <@7> changed the nickname sync: off → on"
     );
     assert_eq!(labels(panel), ["Open again"]);
     // The closed panel's controls lead nowhere, also after a restart.
@@ -327,7 +324,7 @@ fn an_idle_panel_closes_into_a_summary_of_its_changes() {
         click("area:overview", &[], "b2"),
         later + Duration::from_secs(601),
     );
-    assert!(text(panel_of(&gone)).starts_with("### ⚙️ Settings panel closed"));
+    assert!(text(panel_of(&gone)).starts_with("### Settings panel closed"));
 }
 
 #[test]
@@ -417,10 +414,10 @@ fn the_overview_names_the_features_that_lack_a_bot_permission() {
     );
     let shown = text(&open(&mut core, now));
     for warning in [
-        "⏸️ **Officer chat** · Disabled until the bot can view and post in <#43>",
-        "⏸️ **Role sync** · Disabled until the bot has **Manage Roles**",
-        "⚠️ Move the bot's role above <@&31>",
-        "⏸️ **Nickname sync** · Disabled until the bot has **Manage Nicknames**",
+        "Officer chat is off until the bot can view and post in <#43>.",
+        "Give the bot Manage Roles to turn on role sync.",
+        "Move the bot's role above <@&31>.",
+        "Give the bot Manage Nicknames to turn on nickname sync.",
     ] {
         assert!(shown.contains(warning), "{warning}\n{shown}");
     }
@@ -445,7 +442,7 @@ fn the_overview_warns_about_a_join_role_above_the_bot_and_the_members_topic_show
     );
     let shown = text(&open(&mut core, now));
     assert!(
-        shown.contains("⚠️ Move the bot's role above <@&36>"),
+        shown.contains("Move the bot's role above <@&36>."),
         "{shown}"
     );
     let topic = text(panel_of(

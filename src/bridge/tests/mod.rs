@@ -162,6 +162,8 @@ const RED: u32 = 0xED4245;
 
 const YELLOW: u32 = 0xFEE75C;
 
+const BLURPLE: u32 = 0x5865F2;
+
 fn line(text: &str) -> Event {
     Event::ChatLine(ChatText {
         text: text.into(),

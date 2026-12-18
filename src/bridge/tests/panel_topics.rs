@@ -139,7 +139,7 @@ fn the_bridge_page_shows_the_account_the_connection_and_the_guild_on_their_own_l
     let text = super::panel::text(panel_of(&page));
     assert!(
         text.starts_with(
-            "## 🌉 Bridge\n\
+            "## 🌉\u{2002}Bridge\n\
             Bridge account **KRISTIAAAAAAAAAN**\n\
             Connected to Hypixel\n\
             Guild **TEST Guild Pls Ignore**\n"
@@ -194,5 +194,27 @@ fn only_topics_and_their_sections_have_emojis_and_every_title_has_a_divider_unde
         }
         queue.extend(linked_pages(panel));
         seen.push(page);
+    }
+}
+
+#[test]
+fn an_en_space_parts_each_topic_emoji_from_its_name() {
+    let (mut core, now) = ranked_core_with(settings());
+    let overview = super::panel::text(&open(&mut core, now));
+    for section in [
+        "### 👥\u{2002}Members\n",
+        "### 🗨️\u{2002}Chat\n",
+        "### 🌉\u{2002}Bridge\n",
+    ] {
+        assert!(overview.contains(section), "{section}\n{overview}");
+    }
+    for (topic, title) in [
+        ("members_topic", "## 👥\u{2002}Members\n"),
+        ("chat_topic", "## 🗨️\u{2002}Chat\n"),
+        ("bridge_topic", "## 🌉\u{2002}Bridge\n"),
+    ] {
+        let page = core.handle(click(&format!("area:{topic}"), &[], "b1"), now);
+        let text = super::panel::text(panel_of(&page));
+        assert!(text.starts_with(title), "{text}");
     }
 }

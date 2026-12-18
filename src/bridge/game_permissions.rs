@@ -52,25 +52,25 @@ impl Core {
         let settings = &self.settings;
         let features = [
             (
-                "Auto-accept",
+                "turn on auto-accept",
                 Area::Joining,
                 GamePermission::Invite,
                 settings.auto_accept(),
             ),
             (
-                "Waitlist",
+                "turn on the waitlist",
                 Area::Joining,
                 GamePermission::Invite,
                 settings.waitlist_channel().is_some(),
             ),
             (
-                "Automatic ranks",
+                "turn on automatic ranks",
                 Area::AutoRanks,
                 GamePermission::ChangeRanks,
                 settings.auto_ranks(),
             ),
             (
-                "Kicking banned players",
+                "kick banned players",
                 Area::Bans,
                 GamePermission::Kick,
                 !self.bans.all().is_empty(),
@@ -79,11 +79,10 @@ impl Core {
         features
             .into_iter()
             .filter(|&(_, _, permission, on)| on && !self.may_in_game(permission))
-            .map(|(feature, area, permission, _)| Disabled {
-                feature,
+            .map(|(goal, area, permission, _)| Disabled {
                 area,
-                until: format!(
-                    "Disabled until the bridge account has **{}** in `/g permissions`",
+                line: format!(
+                    "Give the bridge account {} in `/g permissions` to {goal}.",
                     permission.name()
                 ),
                 permission: Some(permission),

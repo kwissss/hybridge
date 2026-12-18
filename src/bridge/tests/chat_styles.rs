@@ -308,9 +308,7 @@ fn without_manage_webhooks_the_player_styles_post_embeds_until_the_bot_gets_it()
     );
     let page = super::panel::text(super::panel::panel_of(&opened));
     assert!(
-        page.contains(
-            "⏸️ **Chat style** · Disabled until the bot has **Manage Webhooks** in <#42>"
-        ),
+        page.contains("Give the bot Manage Webhooks in <#42> to use the chat style."),
         "{page}"
     );
     core.handle(manage_webhooks(true), now);
