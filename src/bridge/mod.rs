@@ -30,6 +30,7 @@ mod kept;
 mod last_seen;
 mod limits;
 mod links;
+mod login_notices;
 mod lookup_answers;
 mod lookups;
 mod member_card;
@@ -109,6 +110,8 @@ use last_seen::LastSeen;
 pub use last_seen::Seen;
 use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
+use login_notices::LoginNoticeState;
+pub use login_notices::LoginNotices;
 use lookups::Lookups;
 use members_page::Members;
 use motd::Motd;
@@ -221,6 +224,7 @@ pub struct Core {
     invites: Invites,
     join_cards: JoinCards,
     posts: Posts,
+    login_notices: LoginNoticeState,
     waitlist: Waitlist,
     inactivity_notices: Vec<InactivityNotice>,
     limit_uses: LimitUses,
@@ -293,6 +297,7 @@ impl Core {
             invites: Invites::default(),
             join_cards: JoinCards::default(),
             posts: Posts::default(),
+            login_notices: LoginNoticeState::default(),
             unhandled: Unhandled::default(),
             writes_failing: false,
         }

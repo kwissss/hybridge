@@ -22,6 +22,7 @@ mod joining_page;
 mod kicks;
 mod last_seen;
 mod links;
+mod login_notices;
 mod lookups;
 mod member_card;
 mod members_page;

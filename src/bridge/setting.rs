@@ -6,7 +6,7 @@ use super::setting_controls::{Form, short_form};
 use super::setting_fields::{Field, field};
 use super::setting_value::SettingKind;
 pub use super::setting_value::SettingValue;
-use super::{Chat, Core, LinkEncoder, in_game};
+use super::{Chat, Core, LinkEncoder, LoginNotices, in_game};
 use crate::config::Source;
 
 pub const DEFAULT_PREFIX: &str = "!";
@@ -216,6 +216,13 @@ settings! {
     Notifications notifications with_notifications: Flag(bool) = true,
         "guild_notifications.enabled", "guild notifications posts", Notifications, None,
         field("Posting", "", "Posting").noted(posting_place);
+    LoginNotices login_notices with_login_notices: Logins(LoginNotices) = LoginNotices::Latest,
+        "guild_notifications.logins", "login notices", Notifications, None,
+        field(
+            "Logins · {value}",
+            "latest only deletes a player's notice from the last hour when the next comes",
+            "Pick one",
+        );
     // Accepts join requests from linked players who are not banned.
     AutoAccept auto_accept with_auto_accept: Flag(bool) = false,
         "joining.auto_accept", "auto-accept", Joining, None,

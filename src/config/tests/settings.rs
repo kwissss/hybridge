@@ -32,6 +32,7 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("relay.link_encoder", "none"),
         ("relay.filtered_words", "bad,very bad"),
         ("guild_notifications.enabled", "false"),
+        ("guild_notifications.logins", "off"),
         ("joining.auto_accept", "true"),
         ("joining.min_level", "100"),
         ("joining.waitlist_channel", "47"),
@@ -88,6 +89,14 @@ fn each_kind_of_setting_comes_from_a_variable_the_store_or_its_default() {
             "none",
         ),
         ("approval.ban", "true", "true", "true", "true", "false"),
+        (
+            "guild_notifications.logins",
+            "on",
+            "off",
+            "on",
+            "off",
+            "latest",
+        ),
         ("commands.prefix", "+", "?", "+", "?", "!"),
         (
             "relay.link_encoder",
