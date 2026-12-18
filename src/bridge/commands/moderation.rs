@@ -113,7 +113,10 @@ impl Moderation {
 }
 
 impl Core {
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the parts of one moderation command, which its only caller has apart"
+    )]
     pub(in crate::bridge) fn start_moderation(
         &mut self,
         definition: &'static Definition,

@@ -92,8 +92,10 @@ fn passes(err: &Error) -> bool {
     }
 }
 
-// twilight's TextInput still has the deprecated label field, and a literal must set it.
-#[allow(deprecated)]
+#[expect(
+    deprecated,
+    reason = "twilight's TextInput still has the deprecated label field, and a literal must set it"
+)]
 fn text_input() -> Component {
     Component::TextInput(TextInput {
         custom_id: "value".into(),

@@ -479,8 +479,10 @@ fn menu(select: &Select) -> Component {
     })
 }
 
-// twilight's TextInput still has the deprecated label field, and a literal must set it.
-#[allow(deprecated)]
+#[expect(
+    deprecated,
+    reason = "twilight's TextInput still has the deprecated label field, and a literal must set it"
+)]
 fn form_data(id: String, title: String, fields: Vec<FormField>) -> InteractionResponseData {
     let components = fields
         .into_iter()
