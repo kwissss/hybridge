@@ -109,7 +109,7 @@ A MOTD that the bridge writes at a start time that an officer sets on the MOTD p
 _Avoid_: Timed MOTD, MOTD event
 
 **Member list**:
-The guild's members and their ranks, which the bridge reads in the game with `/g list`. The bridge holds each member by UUID: a listed name that the player directory does not know yet waits as pending until the directory answers. It reads the list after a login, when a feature needs a fresh one, and every 6 hours while role sync or auto-link is on. Joins, leaves, kicks, and rank changes update it between reads.
+The guild's members and their ranks, which the bridge reads in the game with `/g members`. The bridge holds each member by UUID: a listed name that the player directory does not know yet waits as pending until the directory answers. It reads the list after a login, when a feature needs a fresh one, and every 6 hours while role sync or auto-link is on. Joins, leaves, kicks, and rank changes update it between reads.
 _Avoid_: Roster
 
 **Last seen**:
