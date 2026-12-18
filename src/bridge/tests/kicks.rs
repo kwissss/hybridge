@@ -13,8 +13,7 @@ fn a_kick_runs_only_after_the_officer_confirms() {
         asked,
         [Action::Respond {
             interaction: slash_interaction("t1"),
-            response: Response::Buttons {
-                embed: answer("Kick", "Kick Steve? Reason: spam", YELLOW),
+            response: Response::PrivateCard(Card {
                 buttons: vec![
                     Button {
                         id: "confirm:600".into(),
@@ -27,7 +26,8 @@ fn a_kick_runs_only_after_the_officer_confirms() {
                         danger: false,
                     },
                 ],
-            },
+                ..answer("Kick", "Kick Steve? Reason: spam", YELLOW)
+            }),
         }]
     );
     assert_eq!(
@@ -49,14 +49,11 @@ fn a_kick_runs_only_after_the_officer_confirms() {
         core.handle(submit("Alex"), now),
         [Action::Respond {
             interaction: modal_interaction(),
-            response: Response::Embed {
-                embed: answer(
-                    "Kick",
-                    "That is not the player's name. Type **Steve** to kick them.",
-                    RED
-                ),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(answer(
+                "Kick",
+                "That is not the player's name. Type **Steve** to kick them.",
+                RED
+            )),
         }]
     );
     assert_eq!(
@@ -64,9 +61,7 @@ fn a_kick_runs_only_after_the_officer_confirms() {
         [
             Action::Respond {
                 interaction: modal_interaction(),
-                response: Response::Update {
-                    embed: answer("Kick", "Kicking **Steve**…", YELLOW),
-                },
+                response: Response::UpdateCard(answer("Kick", "Kicking **Steve**…", YELLOW)),
             },
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Kick, 2)])),
             Action::SendInGame("g kick Steve spam".into()),
@@ -77,13 +72,13 @@ fn a_kick_runs_only_after_the_officer_confirms() {
         [
             result("m1", "Kick", KICKED, GREEN),
             audit("Kick", "/kick Steve spam", KICKED, GREEN),
-            embeds_to(
+            card_to(
                 GUILD_CHANNEL,
-                vec![notification(
+                notification(
                     "[VIP] Steve was kicked from the guild by Alice (Discord)!",
                     "Steve",
                     RED
-                )]
+                )
             ),
         ]
     );

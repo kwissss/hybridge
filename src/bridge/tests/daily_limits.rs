@@ -97,10 +97,7 @@ fn a_kick_over_the_limit_is_refused_before_the_question_and_at_the_name_check() 
         [
             Action::Respond {
                 interaction: modal_interaction(),
-                response: Response::Embed {
-                    embed: answer("Kick", text, RED),
-                    ephemeral: true,
-                },
+                response: Response::PrivateCard(answer("Kick", text, RED)),
             },
             audit("Kick", "/kick Alex spam", text, RED),
             reached(),
@@ -236,11 +233,11 @@ fn a_limit_that_is_off_refuses_nothing() {
     );
 }
 
-fn audit_texts(actions: &[Action]) -> Vec<&str> {
+fn audit_texts(actions: &[Action]) -> Vec<String> {
     actions
         .iter()
         .filter_map(|action| match action {
-            Action::Audit { embed, .. } => Some(embed.description.as_str()),
+            Action::Audit { card, .. } => Some(card_text(card)),
             _ => None,
         })
         .collect()
@@ -282,14 +279,11 @@ fn admins_change_and_turn_off_a_limit_on_the_access_page() {
                 id: NonZeroU64::new(901).unwrap(),
                 token: "b2".into(),
             },
-            response: Response::Embed {
-                embed: answer(
-                    "Settings",
-                    "Write the limit as a whole number, such as 10, or off.",
-                    RED
-                ),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(answer(
+                "Settings",
+                "Write the limit as a whole number, such as 10, or off.",
+                RED
+            )),
         }]
     );
     let actions = core.handle(click("text:limits.kicks", &[" 3 "], "b3"), now);

@@ -51,13 +51,14 @@ fn a_restart_ends_each_kept_request() {
     assert_eq!(
         core.handle(Event::Tick, Instant::now()),
         [
-            Action::EditPost {
+            Action::EditMessage {
                 message: post(),
-                embed: answer(
+                card: answer(
                     "Demote",
                     "This request ended, because the bridge restarted.",
                     YELLOW
                 ),
+                enabled: true
             },
             audit_of(
                 "Demote",

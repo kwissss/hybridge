@@ -74,18 +74,14 @@ pub(super) fn edited(actions: &[Action]) -> &Panel {
         .unwrap_or_else(|| panic!("no edited panel: {actions:?}"))
 }
 
-pub(super) fn refusal(actions: &[Action]) -> &str {
+pub(super) fn refusal(actions: &[Action]) -> String {
     match actions {
         [
             Action::Respond {
-                response:
-                    Response::Embed {
-                        embed,
-                        ephemeral: true,
-                    },
+                response: Response::PrivateCard(embed),
                 ..
             },
-        ] => &embed.description,
+        ] => card_text(embed),
         other => panic!("no private refusal: {other:?}"),
     }
 }
@@ -123,18 +119,18 @@ pub(super) fn answer_steps(
 }
 
 pub(super) fn audit_fields(actions: &[Action]) -> (u32, Vec<(String, String)>) {
-    let audits: Vec<&Embed> = actions
+    let audits: Vec<&Card> = actions
         .iter()
         .filter_map(|action| match action {
-            Action::Audit { embed, .. } => Some(embed),
+            Action::Audit { card, .. } => Some(card),
             _ => None,
         })
         .collect();
-    let [embed] = audits.as_slice() else {
+    let [card] = audits.as_slice() else {
         panic!("not one audit entry: {actions:?}");
     };
-    assert_eq!(embed.author.as_deref(), Some("MOTD"));
-    (embed.color, embed.fields.clone())
+    assert!(card.sections[0].starts_with("**MOTD**"), "{card:?}");
+    (card.color, facts_of(card))
 }
 
 #[test]

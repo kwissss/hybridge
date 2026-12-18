@@ -24,14 +24,11 @@ fn a_manager_of_another_server_cannot_open_the_panel() {
                 id: NonZeroU64::new(PANEL).unwrap(),
                 token: "t1".into(),
             },
-            response: Response::Embed {
-                embed: answer(
-                    "Settings",
-                    "This bridge belongs to another Discord server, so its settings cannot change here.",
-                    RED,
-                ),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(answer(
+                "Settings",
+                "This bridge belongs to another Discord server, so its settings cannot change here.",
+                RED,
+            )),
         }]
     );
     core.handle(access(GUILD_CHANNEL, &[OTHER_CHANNEL]), now);
@@ -70,18 +67,14 @@ fn a_form_does_not_keep_the_panel_open_past_its_token() {
     );
 }
 
-fn refusal(actions: &[Action]) -> &str {
+fn refusal(actions: &[Action]) -> String {
     match actions {
         [
             Action::Respond {
-                response:
-                    Response::Embed {
-                        embed,
-                        ephemeral: true,
-                    },
+                response: Response::PrivateCard(card),
                 ..
             },
-        ] => &embed.description,
+        ] => card_text(card),
         other => panic!("no private refusal: {other:?}"),
     }
 }

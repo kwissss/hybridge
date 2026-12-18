@@ -2,15 +2,15 @@ use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::cards::{GREEN, RED, YELLOW};
 use super::chat_line::{self, MotdReply};
-use super::commands::{Level, replies, result_embed};
+use super::commands::{Level, replies};
 use super::connection::NOT_CONNECTED;
-use super::embeds::{GREEN, RED, YELLOW};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
 use super::runner::{NO_ANSWER, Outcome, Owner, Reader};
-use super::{Action, Core, FormField, MotdSchedule, PanelResponse, in_game};
+use super::{Action, Card, Core, FormField, MotdSchedule, PanelResponse, in_game};
 
 // Hypixel refuses a tenth line with "The Guild MOTD can only be 9 lines!".
 const MAX_LINES: usize = 9;
@@ -160,7 +160,7 @@ pub(super) fn numbered(lines: &[String]) -> String {
     format!("```\n{}\n```", lines.join("\n"))
 }
 
-// Discord refuses an embed field over 1024 characters.
+// The lines can fill most of a card's 4000 characters, and an audit entry holds the old and the new.
 fn clipped(mut text: String) -> String {
     if text.len() > 1000 {
         text.truncate(text.floor_char_boundary(1000));
@@ -443,27 +443,27 @@ impl Core {
             Some(NO_ANSWER) => YELLOW,
             Some(_) => RED,
         };
-        let mut embed = result_embed("MOTD", "", color);
+        let mut text = String::new();
         let mut actions = match save.purpose {
             Purpose::Form(panel) => {
                 self.motd.notes.insert(panel, note);
                 vec![]
             }
             purpose => {
-                let (text, actions) = self.schedule_written(purpose, &save.before, &save.after);
-                embed.description = text;
+                let (written, actions) = self.schedule_written(purpose, &save.before, &save.after);
+                text = written;
                 actions
             }
         };
-        embed.fields = vec![
+        let mut facts = vec![
             ("Member".into(), format!("<@{}>", save.member)),
             ("Before".into(), clipped(numbered(&save.before))),
             ("After".into(), clipped(numbered(&save.after))),
         ];
-        embed
-            .fields
-            .extend(refusal.map(|reply| ("Reply".into(), reply)));
-        actions.push(Action::audit(embed));
+        facts.extend(refusal.map(|reply| ("Reply".into(), reply)));
+        actions.push(Action::audit(
+            Card::titled("MOTD", &text, color).with_facts(facts),
+        ));
         actions.extend(self.redraw_panels(|area| area == Area::Motd));
         actions
     }

@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::{
-    Argument, Definition, GUILD_MEMBER, Invocation, Kind, Level, PLAYER, Run, failure_embed,
+    Argument, Definition, GUILD_MEMBER, Invocation, Kind, Level, PLAYER, Run, failure_card,
 };
 use crate::bridge::officer_actions::Officer;
 use crate::bridge::{Action, Caller, Core, Requester, Response};
@@ -60,10 +60,7 @@ fn ban(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     started.unwrap_or_else(|text| {
         vec![Action::Respond {
             interaction,
-            response: Response::Embed {
-                embed: failure_embed(BAN.title, &text),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(failure_card(BAN.title, &text)),
         }]
     })
 }

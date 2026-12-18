@@ -77,13 +77,6 @@ fn the_rank_of_an_invite_is_given_once_when_the_player_joins() {
     assert_eq!(steve_joins(&mut core, later), []);
 }
 
-fn fields(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
-    pairs
-        .iter()
-        .map(|&(name, value)| (name.into(), value.into()))
-        .collect()
-}
-
 fn audits(actions: Vec<Action>) -> Vec<Action> {
     actions
         .into_iter()
@@ -92,18 +85,17 @@ fn audits(actions: Vec<Action>) -> Vec<Action> {
 }
 
 fn rank_audit(reply: &str, color: u32) -> Action {
-    Action::Audit {
-        channel: Some(LOG_CHANNEL),
-        embed: Embed {
-            fields: fields(&[
-                ("Player", "Steve"),
-                ("Invited by", "<@7>"),
-                ("Rank", "Veteran"),
-                ("Reply", reply),
-            ]),
-            ..answer("Set Rank", "", color)
-        },
-    }
+    audited(titled(
+        "Set Rank",
+        "",
+        color,
+        &[
+            ("Player", "Steve"),
+            ("Invited by", "<@7>"),
+            ("Rank", "Veteran"),
+            ("Reply", reply),
+        ],
+    ))
 }
 
 // An officer invited Steve with Veteran, Hypixel took the invite, and Steve joined.
@@ -125,18 +117,17 @@ fn the_audit_entry_and_the_join_card_name_the_rank() {
     let reply = "Invited Steve, who has 5m to accept.";
     assert_eq!(
         audits(core.handle(line(INVITED), now + Duration::from_secs(6))),
-        [Action::Audit {
-            channel: Some(LOG_CHANNEL),
-            embed: Embed {
-                fields: fields(&[
-                    ("Member", "<@7>"),
-                    ("Command", "/invite Steve veteran"),
-                    ("Reply", reply),
-                    ("Rank", "Veteran"),
-                ]),
-                ..answer("Invite", "", GREEN)
-            },
-        }]
+        [audited(titled(
+            "Invite",
+            "",
+            GREEN,
+            &[
+                ("Member", "<@7>"),
+                ("Command", "/invite Steve veteran"),
+                ("Reply", reply),
+                ("Rank", "Veteran"),
+            ],
+        ))]
     );
     let joined = now + Duration::from_secs(60);
     let mut actions = core.handle(line(JOINED), joined);

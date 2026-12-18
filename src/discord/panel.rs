@@ -174,7 +174,7 @@ fn bot_access(
     access
 }
 
-// Panels need no embeds, so they get a poster of their own.
+// Panels need no heads, so they get a poster of their own.
 pub struct PanelPoster {
     client: Arc<Client>,
     application_id: OnceCell<Id<ApplicationMarker>>,

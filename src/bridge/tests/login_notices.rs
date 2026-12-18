@@ -23,11 +23,19 @@ fn members() -> Kept {
 }
 
 fn login_post(text: &str, player: &str, color: u32) -> Action {
-    untagged_post(Post::Embed {
+    untagged_post(Post::Card {
         channel: GUILD_CHANNEL,
-        embed: notification(text, player, color),
-        buttons: Vec::new(),
+        card: seen(text, player, color),
     })
+}
+
+// The player directory knows both members, so their cards carry the UUID for the head.
+fn seen(text: &str, player: &str, color: u32) -> Card {
+    let uuid = if player == "Steve" { STEVE } else { ALEX };
+    Card {
+        head_uuid: Some(uuid.into()),
+        ..notification(text, player, color)
+    }
 }
 
 fn deleted(message: MessageRef) -> Action {
@@ -84,7 +92,13 @@ fn latest_waits_for_the_uuid_of_an_unknown_player() {
     let login = without_last_seen(core.handle(line("Guild > Steve joined."), now));
     core.handle(posted(&login, Some(FIRST)), now);
     let logout = without_last_seen(core.handle(line("Guild > Steve left."), now + MINUTE));
-    assert_eq!(untagged(logout), [login_post("Steve left.", "Steve", RED)]);
+    assert_eq!(
+        untagged(logout),
+        [untagged_post(Post::Card {
+            channel: GUILD_CHANNEL,
+            card: notification("Steve left.", "Steve", RED),
+        })]
+    );
     let answer = fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE);
     assert_eq!(
         without_saves(core.handle(answer, now + MINUTE)),
@@ -99,10 +113,7 @@ fn on_keeps_every_notice() {
     for (text, color) in [("Steve joined.", GREEN), ("Steve left.", RED)] {
         assert_eq!(
             without_saves(core.handle(line(&format!("Guild > {text}")), now)),
-            [embeds_to(
-                GUILD_CHANNEL,
-                vec![notification(text, "Steve", color)]
-            )],
+            [card_to(GUILD_CHANNEL, seen(text, "Steve", color))],
             "{text}"
         );
     }
@@ -118,9 +129,6 @@ fn off_posts_no_login_notices_and_other_guild_notifications_still_post() {
     let promoted = "[VIP] Steve was promoted from Member to Officer";
     assert_eq!(
         without_saves(core.handle(line(promoted), now)),
-        [embeds_to(
-            GUILD_CHANNEL,
-            vec![notification(promoted, "Steve", GREEN)]
-        )]
+        [card_to(GUILD_CHANNEL, seen(promoted, "Steve", GREEN))]
     );
 }

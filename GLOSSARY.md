@@ -163,8 +163,12 @@ A post in a bridge channel about the bridge itself, such as that it is online, o
 _Avoid_: Announcement, status message
 
 **Card**:
-A post for players in Discord's layout components: a box with the player's head, sections, and buttons. The join request, the sign-up message, the DM about an offer, and the post about a player who joined the guild are cards.
-_Avoid_: Embed (the older layout), panel (the `/config` screen)
+A message of the bot in Discord's layout components: a box in a color, with a player's head, sections, and buttons. Every post, answer, alert, and audit entry of the bridge is a card, such as the join request, the answer to a slash command, and the post about a player who joined the guild. A card holds at most 4,000 characters of text.
+_Avoid_: Embed (only the `embed` chat style uses one), panel (the `/config` screen)
+
+**Chat style**:
+How the bridge shows lines from the game in a bridge channel. `embed` puts the player's head and name over the lines in the rank color. `card` puts the name in bold over the lines in a card. `player_card` and `player` post through a webhook of the bot with the player's name and head, as a card or as plain text. No style shows the Hypixel rank. A reply to a post in any style names its player in the game: the `embed` style reads the player from the embed, and the other styles find the player's UUID by the post's message ID.
+_Avoid_: Chat format, message style
 
 **Post tag**:
 A number that the bridge gives a post whose message ID it needs later, such as a join request, an approval request, the sign-up message, or the DM about an offer. Discord's answer carries the tag back, so the ID reaches the feature that made the post, even when one player has two join requests.

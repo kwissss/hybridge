@@ -4,9 +4,9 @@ use std::time::{Duration, Instant};
 use super::bans::BAN;
 use super::guild::{DEMOTE, KICK};
 use super::moderation::Waiting;
-use super::{Definition, Level, audit_embed, failure_embed, find, result_embed};
+use super::{Definition, Level, audit_entry, failure_card, find};
+use crate::bridge::cards::{RED, YELLOW, unix};
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::embeds::{RED, YELLOW, unix};
 use crate::bridge::officer_actions::{OfficerAction, Reply, Work};
 use crate::bridge::posts::Owner;
 use crate::bridge::{Action, Button, ButtonPress, Card, Core, MessageRef, Part, Post, Response};
@@ -83,21 +83,18 @@ impl Core {
             return vec![];
         };
         let title = request.definition.title;
-        let answer = |embed| match reply {
+        let answer = |card| match reply {
             Reply::NameCheck(_) => Action::Respond {
                 interaction: interaction.clone(),
-                response: Response::Update { embed },
+                response: Response::UpdateCard(card),
             },
             Reply::Deferred(_) => Action::EditResponse {
                 token: interaction.token.clone(),
-                embed,
+                card,
             },
             _ => Action::Respond {
                 interaction: interaction.clone(),
-                response: Response::Embed {
-                    embed,
-                    ephemeral: true,
-                },
+                response: Response::PrivateCard(card),
             },
         };
         let Some(channel) = self
@@ -106,7 +103,7 @@ impl Core {
             .or(self.settings.log_channel())
         else {
             let text = "Another officer must approve this, but there is no officer channel. Ask an admin to set one.";
-            return vec![answer(failure_embed(title, text)), request.audit(text, RED)];
+            return vec![answer(failure_card(title, text)), request.audit(text, RED)];
         };
         let id = interaction.id;
         let until = unix(self.wall_time(now) + APPROVAL_TIME);
@@ -114,28 +111,30 @@ impl Core {
             "<@{}> asks for {}. Another officer or an admin can approve it until <t:{until}:f>.",
             request.officer.id, request.command
         );
-        let post = Post::Embed {
+        let post = Post::Card {
             channel,
-            embed: result_embed(title, &text, YELLOW),
-            buttons: vec![
-                Button {
-                    id: format!("{APPROVE}{id}"),
-                    label: "Approve",
-                    danger: true,
-                },
-                Button {
-                    id: format!("{DENY}{id}"),
-                    label: "Deny",
-                    danger: false,
-                },
-            ],
+            card: Card {
+                buttons: vec![
+                    Button {
+                        id: format!("{APPROVE}{id}"),
+                        label: "Approve",
+                        danger: true,
+                    },
+                    Button {
+                        id: format!("{DENY}{id}"),
+                        label: "Deny",
+                        danger: false,
+                    },
+                ],
+                ..Card::titled(title, &text, YELLOW)
+            },
         };
         let (_, post) = self.posts.post(Owner::Approval(id), post);
         self.moderation
             .approvals
             .insert(id, (request, now + APPROVAL_TIME, None));
         let text = format!("Another officer must approve this. The request is in <#{channel}>.");
-        vec![answer(result_embed(title, &text, YELLOW)), post]
+        vec![answer(Card::titled(title, &text, YELLOW)), post]
     }
 
     // The request is on a message that the officers share, so the press checks who pressed.
@@ -155,10 +154,7 @@ impl Core {
         let refuse = |text: &str| {
             vec![Action::Respond {
                 interaction: interaction.clone(),
-                response: Response::Embed {
-                    embed: failure_embed("Approval", text),
-                    ephemeral: true,
-                },
+                response: Response::PrivateCard(failure_card("Approval", text)),
             }]
         };
         if self.level_of(&roles) < Level::Officer {
@@ -174,9 +170,7 @@ impl Core {
         }) else {
             return vec![Action::Respond {
                 interaction,
-                response: Response::Update {
-                    embed: failure_embed("Approval", "This request ended."),
-                },
+                response: Response::UpdateCard(failure_card("Approval", "This request ended.")),
             }];
         };
         if self.moderation.approvals[&id].0.officer.id == user {
@@ -191,9 +185,7 @@ impl Core {
         let title = request.definition.title;
         let update = |text: &str, color| Action::Respond {
             interaction: interaction.clone(),
-            response: Response::Update {
-                embed: result_embed(title, text, color),
-            },
+            response: Response::UpdateCard(Card::titled(title, text, color)),
         };
         if !approved {
             let text = format!("<@{user}> denied {}.", request.command);
@@ -299,11 +291,12 @@ impl Core {
                 request.command
             );
             actions.extend([
-                Action::EditPost {
+                Action::EditMessage {
                     message: request.post,
-                    embed: result_embed(title, RESTARTED, YELLOW),
+                    card: Card::titled(title, RESTARTED, YELLOW),
+                    enabled: true,
                 },
-                Action::audit(audit_embed(
+                Action::audit(audit_entry(
                     title,
                     request.officer,
                     &request.command,

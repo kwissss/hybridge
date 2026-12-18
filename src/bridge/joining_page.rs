@@ -1,9 +1,9 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::cards::escaped;
 use super::commands::Level;
 use super::components::sections;
-use super::embeds::escaped;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};

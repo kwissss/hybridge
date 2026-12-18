@@ -49,7 +49,8 @@ pub(super) static RELAY: Page = Page {
     summary: Some(Summary {
         text: |core| {
             format!(
-                "### 📨 Relay\nPrefix {} · Links {} · Filtered {}",
+                "### 📨 Relay\nChat style {} · Prefix {} · Links {} · Filtered {}",
+                core.shown(Key::ChatStyle),
                 core.shown(Key::Prefix),
                 core.shown(Key::LinkEncoder),
                 core.shown(Key::FilteredWords),

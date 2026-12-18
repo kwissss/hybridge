@@ -3,9 +3,9 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::answer_style::thousands;
+use super::cards::{escaped, unix};
 use super::commands::{Level, valid_player_name};
 use super::components::{Paging, turned};
-use super::embeds::{escaped, unix};
 use super::guild_api::{ApiGuild, ApiMember};
 use super::last_seen::Presence;
 use super::lookups::Purpose;

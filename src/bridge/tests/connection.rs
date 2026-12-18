@@ -90,7 +90,7 @@ fn notices_come_after_waiting_lines() {
     core.handle(line("Guild > [VIP] Steve: bye"), now);
     let steve = chat_post(
         GUILD_CHANNEL,
-        vec![embed(Some("VIP"), "Steve", GRAY, &["bye"])],
+        vec![embed("Steve", GRAY, &["bye"])],
         Chat::Guild,
         1,
     );
@@ -115,7 +115,7 @@ fn shutdown_posts_waiting_lines_first() {
             alert("Hybridge is stopping.", YELLOW),
             chat_post(
                 GUILD_CHANNEL,
-                vec![embed(Some("VIP"), "Steve", GRAY, &["last words"])],
+                vec![embed("Steve", GRAY, &["last words"])],
                 Chat::Guild,
                 1
             ),
@@ -305,15 +305,12 @@ fn the_login_prompt_goes_only_to_the_log_channel() {
         ),
         [Action::Alert {
             channel: Some(LOG_CHANNEL),
-            embed: Embed {
-                author: Some("Microsoft login".into()),
-                icon_url: None,
-                color: YELLOW,
-                description:
-                    "Log in the bridge account here: https://www.microsoft.com/link?otc=ABCD1234"
-                        .into(),
-                fields: Vec::new(),
-            },
+            card: titled(
+                "Microsoft login",
+                "Log in the bridge account here: https://www.microsoft.com/link?otc=ABCD1234",
+                YELLOW,
+                &[]
+            ),
         }]
     );
 }
@@ -433,13 +430,7 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
         core.handle(admin_slash("logout", "t1"), now),
         [Action::Respond {
             interaction: slash_interaction("t1"),
-            response: Response::Buttons {
-                embed: answer(
-                    "Log out",
-                    "Log out **Bridgy**? Nothing is relayed until someone logs in again with \
-                     the link that follows.",
-                    YELLOW
-                ),
+            response: Response::PrivateCard(Card {
                 buttons: vec![
                     Button {
                         id: "confirm:600".into(),
@@ -452,7 +443,13 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
                         danger: false,
                     },
                 ],
-            },
+                ..answer(
+                    "Log out",
+                    "Log out **Bridgy**? Nothing is relayed until someone logs in again with \
+                     the link that follows.",
+                    YELLOW
+                )
+            }),
         }]
     );
     assert_eq!(
@@ -474,14 +471,11 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
         core.handle(submit("Steve"), now),
         [Action::Respond {
             interaction: modal_interaction(),
-            response: Response::Embed {
-                embed: answer(
-                    "Log out",
-                    "That is not the bridge account's name. Type **Bridgy** to log it out.",
-                    RED
-                ),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(answer(
+                "Log out",
+                "That is not the bridge account's name. Type **Bridgy** to log it out.",
+                RED
+            )),
         }]
     );
     assert_eq!(
@@ -489,14 +483,12 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
         [
             Action::Respond {
                 interaction: modal_interaction(),
-                response: Response::Update {
-                    embed: answer(
-                        "Log out",
-                        "Logging out **Bridgy**. The login link follows here and in the log \
+                response: Response::UpdateCard(answer(
+                    "Log out",
+                    "Logging out **Bridgy**. The login link follows here and in the log \
                          channel.",
-                        YELLOW
-                    ),
-                },
+                    YELLOW
+                )),
             },
             audit(
                 "Log out",
@@ -518,11 +510,11 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
         prompted.last(),
         Some(&Action::EditResponse {
             token: "m1".into(),
-            embed: answer(
+            card: answer(
                 "Log out",
                 "Open https://www.microsoft.com/link?otc=ABCD1234 and log in with the bridge account.",
                 YELLOW
-            ),
+            )
         })
     );
     assert_eq!(core.handle(Event::LoginPrompt(link.into()), now).len(), 1);
@@ -530,7 +522,7 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
     let again = core.handle(admin_slash("logout", "t2"), now);
     let [
         Action::Respond {
-            response: Response::Embed { embed, .. },
+            response: Response::Card(embed) | Response::PrivateCard(embed),
             ..
         },
         Action::Audit { .. },
@@ -539,7 +531,7 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
         panic!("{again:?}");
     };
     assert_eq!(
-        embed.description,
+        card_text(embed),
         "No bridge account is logged in. The login link is in the log channel."
     );
 }

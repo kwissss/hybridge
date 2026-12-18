@@ -33,7 +33,7 @@ fn deferred(ephemeral: bool) -> Action {
 fn shown(title: &str, text: &str) -> Action {
     Action::EditResponse {
         token: "t1".into(),
-        embed: answer(title, text, GREEN),
+        card: answer(title, text, GREEN),
     }
 }
 
@@ -62,7 +62,7 @@ fn guild_info_shows_hypixels_output_and_learns_the_guild_name() {
     }
     let asked = core.handle(leave, now + Duration::from_secs(1));
     assert!(
-        matches!(asked.as_slice(), [Action::Respond { response: Response::Buttons { embed, .. }, .. }] if embed.description.contains("TEST Guild Pls Ignore")),
+        matches!(asked.as_slice(), [Action::Respond { response: Response::PrivateCard(card), .. }] if card_text(card).contains("TEST Guild Pls Ignore")),
         "{asked:?}"
     );
 }
@@ -131,7 +131,7 @@ fn a_one_line_answer_or_no_answer_ends_a_query() {
         core.handle(Event::Tick, now + Duration::from_secs(10)),
         [Action::EditResponse {
             token: "t1".into(),
-            embed: answer("Guild Quest", "Hypixel did not answer.", YELLOW),
+            card: answer("Guild Quest", "Hypixel did not answer.", YELLOW)
         }]
     );
 }
@@ -154,10 +154,11 @@ fn queries_run_only_as_slash_commands() {
         core.handle(member, now),
         [Action::Respond {
             interaction: interaction("t1"),
-            response: Response::Embed {
-                embed: answer("Guild Member", "That is not a valid player name.", RED),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(answer(
+                "Guild Member",
+                "That is not a valid player name.",
+                RED
+            )),
         }]
     );
 }
@@ -178,13 +179,13 @@ fn chat_during_a_query_takes_its_usual_way() {
     let answer = actions
         .iter()
         .find_map(|action| match action {
-            Action::EditResponse { embed, .. } => Some(embed.description.clone()),
+            Action::EditResponse { card, .. } => Some(card_text(card).clone()),
             _ => None,
         })
         .expect("the query answers");
     assert!(!answer.contains("secret"), "{answer}");
     assert!(
-        actions.iter().any(|action| matches!(action, Action::PostEmbeds { channel, .. } if *channel == OFFICER_CHANNEL)),
+        actions.iter().any(|action| matches!(action, Action::PostChat { channel, .. } if *channel == OFFICER_CHANNEL)),
         "the officer chat line reaches its bridge channel: {actions:?}"
     );
 }

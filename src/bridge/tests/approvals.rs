@@ -39,27 +39,29 @@ fn pressed(token: &str, response: Response) -> Action {
 }
 
 pub(super) fn waits(id: u64, title: &str, command: &str) -> Action {
-    untagged_post(Post::Embed {
+    untagged_post(Post::Card {
         channel: OFFICER_CHANNEL,
-        embed: answer(
-            title,
-            &format!(
-                "<@7> asks for {command}. Another officer or an admin can approve it until <t:1700086402:f>."
-            ),
-            YELLOW,
-        ),
-        buttons: vec![
-            Button {
-                id: format!("approve:{id}"),
-                label: "Approve",
-                danger: true,
-            },
-            Button {
-                id: format!("deny:{id}"),
-                label: "Deny",
-                danger: false,
-            },
-        ],
+        card: Card {
+            buttons: vec![
+                Button {
+                    id: format!("approve:{id}"),
+                    label: "Approve",
+                    danger: true,
+                },
+                Button {
+                    id: format!("deny:{id}"),
+                    label: "Deny",
+                    danger: false,
+                },
+            ],
+            ..answer(
+                title,
+                &format!(
+                    "<@7> asks for {command}. Another officer or an admin can approve it until <t:1700086402:f>."
+                ),
+                YELLOW,
+            )
+        },
     })
 }
 
@@ -69,30 +71,26 @@ fn told_to_wait(title: &str) -> Action {
             id: NonZeroU64::new(600).unwrap(),
             token: "t1".into(),
         },
-        response: Response::Embed {
-            embed: answer(
-                title,
-                "Another officer must approve this. The request is in <#43>.",
-                YELLOW,
-            ),
-            ephemeral: true,
-        },
+        response: Response::PrivateCard(answer(
+            title,
+            "Another officer must approve this. The request is in <#43>.",
+            YELLOW,
+        )),
     }
 }
 
 fn audit_by_two(title: &str, command: &str, reply: &str, color: u32) -> Action {
-    Action::Audit {
-        channel: Some(LOG_CHANNEL),
-        embed: Embed {
-            fields: vec![
-                ("Member".into(), "<@7>".into()),
-                ("Command".into(), command.into()),
-                ("Reply".into(), reply.into()),
-                ("Approved by".into(), "<@9>".into()),
-            ],
-            ..answer(title, "", color)
-        },
-    }
+    audited(titled(
+        title,
+        "",
+        color,
+        &[
+            ("Member", "<@7>"),
+            ("Command", command),
+            ("Reply", reply),
+            ("Approved by", "<@9>"),
+        ],
+    ))
 }
 
 #[test]
@@ -116,9 +114,11 @@ fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
         [
             pressed(
                 "b9",
-                Response::Update {
-                    embed: answer("Demote", "<@9> approved it. Running /demote Steve…", YELLOW),
-                }
+                Response::UpdateCard(answer(
+                    "Demote",
+                    "<@9> approved it. Running /demote Steve…",
+                    YELLOW
+                ))
             ),
             Action::SendInGame("g demote Steve".into()),
         ]
@@ -128,7 +128,7 @@ fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
         [
             Action::EditResponse {
                 token: "b9".into(),
-                embed: answer("Demote", DEMOTED, GREEN),
+                card: answer("Demote", DEMOTED, GREEN)
             },
             audit_by_two("Demote", "/demote Steve", DEMOTED, GREEN),
         ]
@@ -140,13 +140,12 @@ fn the_officer_who_asked_cannot_answer_their_own_request() {
     let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
     read_ranks(&mut core, now);
     core.handle(officer_slash("demote", &["Steve"], "t1"), now);
-    let own = || Response::Embed {
-        embed: answer(
+    let own = || {
+        Response::PrivateCard(answer(
             "Approval",
             "Another officer or an admin must answer your request.",
             RED,
-        ),
-        ephemeral: true,
+        ))
     };
     for button in ["approve:600", "deny:600"] {
         assert_eq!(
@@ -159,14 +158,11 @@ fn the_officer_who_asked_cannot_answer_their_own_request() {
         core.handle(press_by("approve:600", SECOND_OFFICER, 99, "b2"), now),
         [pressed(
             "b2",
-            Response::Embed {
-                embed: answer(
-                    "Approval",
-                    "Only officers and admins can answer this request.",
-                    RED
-                ),
-                ephemeral: true,
-            }
+            Response::PrivateCard(answer(
+                "Approval",
+                "Only officers and admins can answer this request.",
+                RED
+            ))
         )]
     );
     // An admin may answer it.
@@ -193,17 +189,12 @@ pub(super) fn told(text: &str) -> Action {
 }
 
 pub(super) fn audit_of(title: &str, command: &str, reply: &str, color: u32) -> Action {
-    Action::Audit {
-        channel: Some(LOG_CHANNEL),
-        embed: Embed {
-            fields: vec![
-                ("Member".into(), "<@7>".into()),
-                ("Command".into(), command.into()),
-                ("Reply".into(), reply.into()),
-            ],
-            ..answer(title, "", color)
-        },
-    }
+    audited(titled(
+        title,
+        "",
+        color,
+        &[("Member", "<@7>"), ("Command", command), ("Reply", reply)],
+    ))
 }
 
 #[test]
@@ -219,9 +210,7 @@ fn a_denied_request_tells_the_officer_who_asked() {
         [
             pressed(
                 "b9",
-                Response::Update {
-                    embed: answer("Demote", "<@9> denied /demote Steve.", RED),
-                }
+                Response::UpdateCard(answer("Demote", "<@9> denied /demote Steve.", RED))
             ),
             audit_of("Demote", "/demote Steve", "Denied by <@9>.", RED),
             known(
@@ -237,9 +226,7 @@ fn a_denied_request_tells_the_officer_who_asked() {
         ),
         [pressed(
             "b8",
-            Response::Update {
-                embed: answer("Approval", "This request ended.", RED),
-            }
+            Response::UpdateCard(answer("Approval", "This request ended.", RED))
         )]
     );
 }
@@ -262,9 +249,7 @@ fn a_request_ends_unanswered_after_24_hours() {
         [
             pressed(
                 "b9",
-                Response::Update {
-                    embed: answer("Approval", "This request ended.", RED),
-                }
+                Response::UpdateCard(answer("Approval", "This request ended.", RED))
             ),
             audit_of(
                 "Demote",
@@ -334,13 +319,11 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
                     id: NonZeroU64::new(800).unwrap(),
                     token: "m1".into(),
                 },
-                response: Response::Update {
-                    embed: answer(
-                        "Kick",
-                        "Another officer must approve this. The request is in <#43>.",
-                        YELLOW
-                    ),
-                },
+                response: Response::UpdateCard(answer(
+                    "Kick",
+                    "Another officer must approve this. The request is in <#43>.",
+                    YELLOW
+                )),
             },
             waits(800, "Kick", "/kick Steve spam"),
         ]
@@ -354,13 +337,11 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
         [
             pressed(
                 "b9",
-                Response::Update {
-                    embed: answer(
-                        "Kick",
-                        "<@9> approved it. Running /kick Steve spam…",
-                        YELLOW
-                    ),
-                }
+                Response::UpdateCard(answer(
+                    "Kick",
+                    "<@9> approved it. Running /kick Steve spam…",
+                    YELLOW
+                ))
             ),
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Kick, 2)])),
             Action::SendInGame("g kick Steve spam".into()),
@@ -371,7 +352,7 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
         [
             Action::EditResponse {
                 token: "b9".into(),
-                embed: answer("Kick", KICKED, GREEN),
+                card: answer("Kick", KICKED, GREEN)
             },
             audit_by_two("Kick", "/kick Steve spam", KICKED, GREEN),
         ]
@@ -386,9 +367,7 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
         [
             pressed(
                 "b8",
-                Response::Update {
-                    embed: answer("Kick", "<@7> reached their daily limit.", RED),
-                }
+                Response::UpdateCard(answer("Kick", "<@7> reached their daily limit.", RED))
             ),
             audit_of("Kick", "/kick Alex spam", text, RED),
             alert(
@@ -449,13 +428,11 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
         [
             pressed(
                 "b9",
-                Response::Update {
-                    embed: answer(
-                        "Ban",
-                        "<@9> approved it. Running /ban steve griefing…",
-                        YELLOW
-                    ),
-                }
+                Response::UpdateCard(answer(
+                    "Ban",
+                    "<@9> approved it. Running /ban steve griefing…",
+                    YELLOW
+                ))
             ),
             Action::Fetch(Fetch::UuidOfName("steve".into())),
         ]
@@ -472,29 +449,30 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
         core.handle(found, now),
         [
             steve_stored(),
-            Action::EditButtons {
+            Action::EditResponse {
                 token: "b9".into(),
-                embed: answer(
-                    "Kick",
-                    "Banned **Steve**. Reason: griefing\nKick Steve now?",
-                    YELLOW
-                ),
-                buttons: kick_buttons(700),
+                card: Card {
+                    buttons: kick_buttons(700),
+                    ..answer(
+                        "Kick",
+                        "Banned **Steve**. Reason: griefing\nKick Steve now?",
+                        YELLOW
+                    )
+                }
             },
             Action::Save(Part::Bans(vec![ban])),
-            Action::Audit {
-                channel: Some(LOG_CHANNEL),
-                embed: Embed {
-                    fields: vec![
-                        ("Member".into(), "<@7>".into()),
-                        ("Player".into(), "Steve".into()),
-                        ("Reason".into(), "griefing".into()),
-                        ("Ends".into(), "No end".into()),
-                        ("Approved by".into(), "<@9>".into()),
-                    ],
-                    ..answer("Ban", "", GREEN)
-                },
-            },
+            audited(titled(
+                "Ban",
+                "",
+                GREEN,
+                &[
+                    ("Member", "<@7>"),
+                    ("Player", "Steve"),
+                    ("Reason", "griefing"),
+                    ("Ends", "No end"),
+                    ("Approved by", "<@9>")
+                ]
+            )),
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Ban, 2)])),
         ]
     );
@@ -537,10 +515,10 @@ fn admins_turn_approval_on_for_each_action_on_the_access_page() {
     let shown = text(panel_of(&opened));
     assert!(shown.contains("### Approval requests"), "{shown}");
     let actions = core.handle(click("toggle:approval.kick", &[], "b1"), now);
-    let audits: Vec<&str> = actions
+    let audits: Vec<String> = actions
         .iter()
         .filter_map(|action| match action {
-            Action::Audit { embed, .. } => Some(embed.description.as_str()),
+            Action::Audit { card, .. } => Some(card_text(card)),
             _ => None,
         })
         .collect();
@@ -564,14 +542,11 @@ fn a_demote_from_the_member_card_waits_for_approval_too() {
         [
             pressed(
                 "b1",
-                Response::Embed {
-                    embed: answer(
-                        "Demote",
-                        "Another officer must approve this. The request is in <#43>.",
-                        YELLOW
-                    ),
-                    ephemeral: true,
-                }
+                Response::PrivateCard(answer(
+                    "Demote",
+                    "Another officer must approve this. The request is in <#43>.",
+                    YELLOW
+                ))
             ),
             waits(700, "Demote", "/demote Steve"),
         ]

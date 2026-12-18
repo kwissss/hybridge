@@ -31,23 +31,17 @@ fn slow_chat_answers_and_names_the_officer_in_the_notice() {
             actions[0],
             Action::EditResponse {
                 token: "t1".into(),
-                embed: answer(
+                card: answer(
                     "Slow Chat",
                     reply.strip_prefix("Guild > ").unwrap_or(reply),
                     GREEN
-                ),
+                )
             },
             "{reply}"
         );
         assert_eq!(
             actions.last(),
-            Some(&embeds_to(
-                GUILD_CHANNEL,
-                vec![Embed {
-                    icon_url: None,
-                    ..notification(notice, "", color)
-                }]
-            )),
+            Some(&card_to(GUILD_CHANNEL, notification(notice, "", color))),
             "{reply}"
         );
     }

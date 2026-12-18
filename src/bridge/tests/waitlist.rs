@@ -57,20 +57,14 @@ pub(super) fn edited(bar: &str, waiting: &str) -> Action {
 pub(super) fn private(text: &str) -> Action {
     Action::Respond {
         interaction: interaction("b1"),
-        response: Response::Embed {
-            embed: answer("Waitlist", text, GREEN),
-            ephemeral: true,
-        },
+        response: Response::PrivateCard(answer("Waitlist", text, GREEN)),
     }
 }
 
 pub(super) fn refused(text: &str) -> Action {
     Action::Respond {
         interaction: interaction("b1"),
-        response: Response::Embed {
-            embed: answer("Waitlist", text, RED),
-            ephemeral: true,
-        },
+        response: Response::PrivateCard(answer("Waitlist", text, RED)),
     }
 }
 
@@ -342,10 +336,12 @@ fn officers_see_the_queue_and_remove_a_player() {
         [
             saved(&[9], Some(sign_up_ref())),
             edited(ONE, "1 player is waiting."),
-            Action::Audit {
-                channel: Some(LOG_CHANNEL),
-                embed: answer("Waitlist", "<@7> removed <@8> from the waitlist.", YELLOW),
-            },
+            audited(titled(
+                "Waitlist",
+                "<@7> removed <@8> from the waitlist.",
+                YELLOW,
+                &[]
+            )),
         ]
     );
 }

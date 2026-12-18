@@ -317,12 +317,11 @@ pub(super) fn prefix_invite(player: &str, roles: &[u64]) -> Event {
     }))
 }
 
-pub(super) fn in_channel(embed: Embed) -> Action {
+pub(super) fn in_channel(card: Card) -> Action {
     Action::Reply {
         channel: GUILD_CHANNEL,
         message: MESSAGE_ID,
-        embed,
-        buttons: Vec::new(),
+        card,
     }
 }
 

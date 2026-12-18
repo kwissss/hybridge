@@ -16,17 +16,12 @@ fn auto_accept(min_level: u16) -> (Settings, Kept) {
 }
 
 pub(super) fn accept_audit(player: &str, reason: &str, reply: &str, color: u32) -> Action {
-    Action::Audit {
-        channel: Some(LOG_CHANNEL),
-        embed: Embed {
-            fields: vec![
-                ("Player".into(), player.into()),
-                ("Reason".into(), reason.into()),
-                ("Reply".into(), reply.into()),
-            ],
-            ..answer("Auto-accept", "", color)
-        },
-    }
+    audited(titled(
+        "Auto-accept",
+        "",
+        color,
+        &[("Player", player), ("Reason", reason), ("Reply", reply)],
+    ))
 }
 
 // The bans and the links go by UUID, so Steve's request waits for Mojang.

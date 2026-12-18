@@ -388,13 +388,14 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::DirectMessageFailed(_) => "direct_message_failed",
         Event::MemberFound { .. } => "member_found",
         Event::Posted { .. } => "posted",
+        Event::WebhookRefused(_) => "webhook_refused",
         Event::Written(_) => "written",
     }
 }
 
 pub fn action_name(action: &Action) -> &'static str {
     match action {
-        Action::PostEmbeds { .. } => "post_embeds",
+        Action::PostChat { .. } => "post_chat",
         Action::PostCard { .. } => "post_card",
         Action::SetReadiness(_) => "set_readiness",
         Action::SendInGame(_) => "send_in_game",
@@ -410,15 +411,12 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::Post { .. } => "post",
         Action::DirectMessage { .. } => "direct_message",
         Action::EditMessage { .. } => "edit_message",
-        Action::EditPost { .. } => "edit_post",
         Action::DeleteMessage { .. } => "delete_message",
         Action::SetAccountState(_) => "set_account_state",
         Action::RelayedToGame(_) => "relayed_to_game",
         Action::LogUnhandled { .. } => "log_unhandled",
         Action::Respond { .. } => "respond",
         Action::EditResponse { .. } => "edit_response",
-        Action::EditButtons { .. } => "edit_buttons",
-        Action::FollowUp { .. } => "follow_up",
         Action::PanelRespond { .. } => "panel_respond",
         Action::EditPanel { .. } => "edit_panel",
         Action::SaveSetting(_) => "save_setting",
