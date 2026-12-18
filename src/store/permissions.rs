@@ -5,16 +5,26 @@ use crate::bridge::RolePermissions;
 
 impl Store {
     pub(super) fn role_permissions(&self) -> Vec<RolePermissions> {
+        let commands: Vec<(i64, String)> = self.rows(
+            "role commands",
+            "SELECT role, command FROM role_commands ORDER BY rowid",
+            [],
+            |row| Ok(Some((row.get(0)?, row.get(1)?))),
+        );
         self.rows(
             "role permissions",
-            "SELECT role, commands, rank_ceiling FROM role_permissions ORDER BY rowid",
+            "SELECT role, rank_ceiling FROM role_permissions ORDER BY rowid",
             [],
             |row| {
-                let commands: String = row.get(1)?;
-                let rank_ceiling = row.get(2)?;
-                Ok(discord_id(row.get(0)?).map(|role| RolePermissions {
-                    role,
-                    commands: commands.split_whitespace().map(String::from).collect(),
+                let role: i64 = row.get(0)?;
+                let rank_ceiling = row.get(1)?;
+                Ok(discord_id(role).map(|id| RolePermissions {
+                    role: id,
+                    commands: commands
+                        .iter()
+                        .filter(|(of, _)| *of == role)
+                        .map(|(_, command)| command.clone())
+                        .collect(),
                     rank_ceiling,
                 }))
             },
@@ -24,15 +34,16 @@ impl Store {
     pub(super) fn save_role_permissions(&self, rows: &[RolePermissions]) -> rusqlite::Result<()> {
         self.write("role permissions", |transaction| {
             transaction.execute("DELETE FROM role_permissions", [])?;
-            let mut insert = transaction.prepare(
-                "INSERT INTO role_permissions (role, commands, rank_ceiling) VALUES (?1, ?2, ?3)",
-            )?;
+            transaction.execute("DELETE FROM role_commands", [])?;
+            let mut role = transaction
+                .prepare("INSERT INTO role_permissions (role, rank_ceiling) VALUES (?1, ?2)")?;
+            let mut command = transaction
+                .prepare("INSERT OR REPLACE INTO role_commands (role, command) VALUES (?1, ?2)")?;
             for row in rows {
-                insert.execute(params![
-                    sql_id(row.role),
-                    row.commands.join(" "),
-                    row.rank_ceiling
-                ])?;
+                role.execute(params![sql_id(row.role), row.rank_ceiling])?;
+                for name in &row.commands {
+                    command.execute(params![sql_id(row.role), name])?;
+                }
             }
             Ok(())
         })

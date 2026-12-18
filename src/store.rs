@@ -97,10 +97,11 @@ const MIGRATIONS: &[&str] = &["
         player TEXT NOT NULL
     );
     CREATE TABLE player_names (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL);
-    CREATE TABLE role_permissions (
-        role INTEGER NOT NULL UNIQUE,
-        commands TEXT NOT NULL,
-        rank_ceiling TEXT
+    CREATE TABLE role_permissions (role INTEGER NOT NULL UNIQUE, rank_ceiling TEXT);
+    CREATE TABLE role_commands (
+        role INTEGER NOT NULL,
+        command TEXT NOT NULL,
+        PRIMARY KEY (role, command)
     );
     CREATE TABLE given_join_roles (
         uuid TEXT NOT NULL,
