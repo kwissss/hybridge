@@ -47,14 +47,14 @@ pub fn is_panel(interaction: &DiscordInteraction) -> bool {
 }
 
 // The bot's access goes first, so the panel's warnings are current.
-pub fn forward(
+pub async fn forward(
     interaction: &DiscordInteraction,
     cache: &DefaultInMemoryCache,
     own_id: Option<Id<UserMarker>>,
-    events: &mpsc::UnboundedSender<Event>,
+    events: &mpsc::Sender<Event>,
 ) {
     for event in panel_events(interaction, cache, own_id) {
-        let _ = events.send(event);
+        let _ = events.send(event).await;
     }
 }
 

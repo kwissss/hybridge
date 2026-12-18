@@ -85,9 +85,13 @@ async fn main() -> ExitCode {
     }
 
     let readiness = Arc::new(AtomicBool::new(false));
-    let (events, events_rx) = mpsc::unbounded_channel();
-    let (to_minecraft, to_minecraft_rx) = mpsc::unbounded_channel();
-    let (logout, logout_rx) = mpsc::unbounded_channel();
+    // Hypixel answers a command such as /g online with a burst of lines, and the queue holds
+    // many bursts while the core waits on Discord. The parts outside the core wait for room.
+    let (events, events_rx) = mpsc::channel(1024);
+    // The core sends at most one line a second, and the client takes the lines on each game
+    // tick, so only a long disconnect fills the queue.
+    let (to_minecraft, to_minecraft_rx) = mpsc::channel(64);
+    let (logout, logout_rx) = mpsc::channel(1);
     let token = config.discord.token.value.expose().to_string();
     let api_key = config
         .hypixel
@@ -143,7 +147,7 @@ async fn main() -> ExitCode {
         logout,
         instruments: Instruments::new(),
     };
-    let _ = shutdown.send(Event::CheckKey);
+    let _ = shutdown.send(Event::CheckKey).await;
     let mut core_task = tokio::spawn(run_core(core, events_rx, effects));
 
     let servers = async {
@@ -194,15 +198,18 @@ async fn main() -> ExitCode {
 
 // A finished task is skipped, because a JoinHandle panics when it is awaited a second time.
 async fn stop(
-    shutdown: &mpsc::UnboundedSender<Event>,
+    shutdown: &mpsc::Sender<Event>,
     core_task: JoinHandle<()>,
     role_worker: JoinHandle<()>,
     store_worker: JoinHandle<()>,
 ) {
-    let _ = shutdown.send(Event::ShuttingDown);
     // The offline notice must not hold up the stop for long.
     if !core_task.is_finished() {
-        let _ = tokio::time::timeout(Duration::from_secs(5), core_task).await;
+        let notice = async {
+            let _ = shutdown.send(Event::ShuttingDown).await;
+            let _ = core_task.await;
+        };
+        let _ = tokio::time::timeout(Duration::from_secs(5), notice).await;
     }
     // A role removal after /unlink is saved nowhere else, so the queue empties first.
     // With the telemetry flush, a stop can take 31 seconds, so the grace period of the
@@ -221,7 +228,7 @@ fn log_config(config: &Config) {
     }
 }
 
-async fn run_core(mut core: Core, mut events: mpsc::UnboundedReceiver<Event>, effects: Effects) {
+async fn run_core(mut core: Core, mut events: mpsc::Receiver<Event>, effects: Effects) {
     let mut ticks = tokio::time::interval(Duration::from_millis(100));
     // The core reads the time from each event, so a missed tick needs no catch-up burst.
     ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);

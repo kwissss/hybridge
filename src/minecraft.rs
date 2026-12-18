@@ -47,8 +47,8 @@ struct Session {
 // azalea needs a Default state, so the channels are optional although run always sets them.
 #[derive(Clone, Component, Default)]
 struct State {
-    events: Option<mpsc::UnboundedSender<Event>>,
-    to_minecraft: Option<Arc<Mutex<mpsc::UnboundedReceiver<ToMinecraft>>>>,
+    events: Option<mpsc::Sender<Event>>,
+    to_minecraft: Option<Arc<Mutex<mpsc::Receiver<ToMinecraft>>>>,
     session: Arc<Mutex<Session>>,
 }
 
@@ -59,9 +59,9 @@ fn backoff(failures: u32) -> Duration {
 }
 
 pub async fn run(
-    events: mpsc::UnboundedSender<Event>,
-    to_minecraft: mpsc::UnboundedReceiver<ToMinecraft>,
-    mut logout: mpsc::UnboundedReceiver<()>,
+    events: mpsc::Sender<Event>,
+    to_minecraft: mpsc::Receiver<ToMinecraft>,
+    mut logout: mpsc::Receiver<()>,
     store: Store,
 ) {
     let http = login_client();
@@ -73,14 +73,16 @@ pub async fn run(
                 Ok(account) => break account,
                 Err(problem) => {
                     error!(error = problem, "the login failed");
-                    let _ = events.send(Event::Problem(problem));
+                    let _ = events.send(Event::Problem(problem)).await;
                     tokio::time::sleep(backoff(failures)).await;
                     failures += 1;
                 }
             }
         };
         info!(username = account.username(), "logged in to Minecraft");
-        let _ = events.send(Event::BridgeAccount(account.username().to_string()));
+        let _ = events
+            .send(Event::BridgeAccount(account.username().to_string()))
+            .await;
         let session: Arc<Mutex<Session>> = Arc::default();
         let client = ClientBuilder::new()
             .set_handler(handle)
@@ -119,7 +121,7 @@ pub async fn run(
         }
         blocking(&store, Store::clear_microsoft_token).await;
         info!("logged out of Minecraft, starting a new login");
-        let _ = events.send(Event::Disconnected(Side::Minecraft));
+        let _ = events.send(Event::Disconnected(Side::Minecraft)).await;
     }
 }
 
@@ -132,7 +134,7 @@ fn login_client() -> reqwest::Client {
 
 async fn login(
     http: &reqwest::Client,
-    events: &mpsc::UnboundedSender<Event>,
+    events: &mpsc::Sender<Event>,
     store: &Store,
 ) -> Result<Account, String> {
     let token = microsoft_token(http, events, store)
@@ -145,7 +147,7 @@ async fn login(
         .map_err(|err| format!("The Minecraft login failed: {err}"))
 }
 
-pub async fn refresh_token_cache(events: mpsc::UnboundedSender<Event>, store: Store) {
+pub async fn refresh_token_cache(events: mpsc::Sender<Event>, store: Store) {
     let http = login_client();
     loop {
         tokio::time::sleep(TOKEN_REFRESH_INTERVAL).await;
@@ -165,9 +167,10 @@ pub async fn refresh_token_cache(events: mpsc::UnboundedSender<Event>, store: St
             }
             Err(err) => {
                 warn!(error = %err, "cannot refresh the cached Microsoft token");
-                let _ = events.send(Event::Problem(format!(
+                let problem = format!(
                     "Cannot refresh the cached Microsoft token, so the next start may need a new login: {err}"
-                )));
+                );
+                let _ = events.send(Event::Problem(problem)).await;
             }
         }
     }
@@ -185,103 +188,111 @@ async fn handle(client: Client, event: GameEvent, state: State) {
     let (Some(events), Some(to_minecraft)) = (state.events, state.to_minecraft) else {
         return;
     };
-    let mut session = state
-        .session
-        .lock()
-        .expect("no handler panics while it holds the lock");
-    if session.client.is_none() {
-        session.client = Some(client.clone());
-    }
-    let event = match event {
-        GameEvent::Tick => {
-            if session.failures > 0
-                && session
-                    .since
-                    .is_some_and(|since| since.elapsed() >= STABLE_SESSION)
-            {
-                session.failures = 0;
-                set_reconnect_delay(&client, FIRST_DELAY);
-            }
-            let mut to_minecraft = to_minecraft
-                .lock()
-                .expect("no handler panics while it holds the lock");
-            loop {
-                let message = match session.held.take() {
-                    Some(command) => ToMinecraft::Send(command),
-                    None => match to_minecraft.try_recv() {
-                        Ok(message) => message,
-                        Err(_) => break,
-                    },
-                };
-                match message {
-                    ToMinecraft::Send(command)
-                        if session
-                            .last_command
-                            .is_some_and(|last| last.elapsed() < SEND_INTERVAL) =>
-                    {
-                        session.held = Some(command);
-                        break;
-                    }
-                    // A command packet carries no signature, so the bridge sends unsigned chat.
-                    ToMinecraft::Send(command) => {
-                        debug!(command, "sending a command");
-                        session.last_command = Some(Instant::now());
-                        client.write_command_packet(&command);
-                    }
-                    ToMinecraft::Reconnect => {
-                        info!("starting a new Minecraft session");
-                        session.forced = true;
-                        set_reconnect_delay(&client, FORCED_DELAY);
-                        client.disconnect();
+    // The next handler needs the lock, so it is released before a send waits for room.
+    let (closed, event) = {
+        let mut session = state
+            .session
+            .lock()
+            .expect("no handler panics while it holds the lock");
+        if session.client.is_none() {
+            session.client = Some(client.clone());
+        }
+        let mut closed = None;
+        let event = match event {
+            GameEvent::Tick => {
+                if session.failures > 0
+                    && session
+                        .since
+                        .is_some_and(|since| since.elapsed() >= STABLE_SESSION)
+                {
+                    session.failures = 0;
+                    set_reconnect_delay(&client, FIRST_DELAY);
+                }
+                let mut to_minecraft = to_minecraft
+                    .lock()
+                    .expect("no handler panics while it holds the lock");
+                loop {
+                    let message = match session.held.take() {
+                        Some(command) => ToMinecraft::Send(command),
+                        None => match to_minecraft.try_recv() {
+                            Ok(message) => message,
+                            Err(_) => break,
+                        },
+                    };
+                    match message {
+                        ToMinecraft::Send(command)
+                            if session
+                                .last_command
+                                .is_some_and(|last| last.elapsed() < SEND_INTERVAL) =>
+                        {
+                            session.held = Some(command);
+                            break;
+                        }
+                        // A command packet carries no signature, so the bridge sends unsigned chat.
+                        ToMinecraft::Send(command) => {
+                            debug!(command, "sending a command");
+                            session.last_command = Some(Instant::now());
+                            client.write_command_packet(&command);
+                        }
+                        ToMinecraft::Reconnect => {
+                            info!("starting a new Minecraft session");
+                            session.forced = true;
+                            set_reconnect_delay(&client, FORCED_DELAY);
+                            client.disconnect();
+                        }
                     }
                 }
+                return;
             }
-            return;
-        }
-        GameEvent::Login => {
-            session.since = Some(Instant::now());
-            Event::Connected(Side::Minecraft)
-        }
-        GameEvent::Chat(packet) => {
-            let mut line = ChatText {
-                text: String::new(),
-                colors: Vec::new(),
-            };
-            flatten_chat(&packet.message(), None, &mut line);
-            debug!(line = line.text, colors = ?line.colors, "chat line");
-            Event::ChatLine(line)
-        }
-        GameEvent::Disconnect(reason) => {
-            let reason = reason.map(|text| text.to_string()).unwrap_or_default();
-            warn!(reason, "disconnected from Minecraft");
-            let short = session
-                .since
-                .is_none_or(|since| since.elapsed() < STABLE_SESSION);
-            if !session.forced {
-                session.failures = if short { session.failures + 1 } else { 0 };
+            GameEvent::Login => {
+                session.since = Some(Instant::now());
+                Event::Connected(Side::Minecraft)
             }
-            session.forced = false;
-            session.since = None;
-            set_reconnect_delay(&client, backoff(session.failures));
-            // azalea reconnects right after this handler, so the stop cannot wait for the core.
-            if stop_reason(&reason).is_some() {
-                client.ecs.write().remove_resource::<AutoReconnectDelay>();
+            GameEvent::Chat(packet) => {
+                let mut line = ChatText {
+                    text: String::new(),
+                    colors: Vec::new(),
+                };
+                flatten_chat(&packet.message(), None, &mut line);
+                debug!(line = line.text, colors = ?line.colors, "chat line");
+                Event::ChatLine(line)
             }
-            if !reason.is_empty() {
-                let _ = events.send(Event::Closed(reason));
+            GameEvent::Disconnect(reason) => {
+                let reason = reason.map(|text| text.to_string()).unwrap_or_default();
+                warn!(reason, "disconnected from Minecraft");
+                let short = session
+                    .since
+                    .is_none_or(|since| since.elapsed() < STABLE_SESSION);
+                if !session.forced {
+                    session.failures = if short { session.failures + 1 } else { 0 };
+                }
+                session.forced = false;
+                session.since = None;
+                set_reconnect_delay(&client, backoff(session.failures));
+                // azalea reconnects right after this handler, so the stop cannot wait for the core.
+                if stop_reason(&reason).is_some() {
+                    client.ecs.write().remove_resource::<AutoReconnectDelay>();
+                }
+                if !reason.is_empty() {
+                    closed = Some(Event::Closed(reason));
+                }
+                Event::Disconnected(Side::Minecraft)
             }
-            Event::Disconnected(Side::Minecraft)
-        }
-        GameEvent::ConnectionFailed(err) => {
-            warn!(error = %err, "cannot connect to Minecraft");
-            session.failures += 1;
-            set_reconnect_delay(&client, backoff(session.failures));
-            Event::Problem(format!("Cannot connect to Hypixel: {err}"))
-        }
-        _ => return,
+            GameEvent::ConnectionFailed(err) => {
+                warn!(error = %err, "cannot connect to Minecraft");
+                session.failures += 1;
+                set_reconnect_delay(&client, backoff(session.failures));
+                Event::Problem(format!("Cannot connect to Hypixel: {err}"))
+            }
+            _ => return,
+        };
+        (closed, event)
     };
-    // azalea starts the handlers in order on one thread, so a send without await keeps the order.
-    let _ = events.send(event);
+    // azalea starts the handlers in order on one thread, and a full queue gives room in the
+    // order that the handlers wait, so the events keep their order.
+    for event in closed.into_iter().chain([event]) {
+        let _ = events.send(event).await;
+    }
 }
 
 // Walks the components in the order that azalea's own text conversion uses.
@@ -318,7 +329,7 @@ fn flatten_chat(component: &FormattedText, parent_color: Option<u32>, line: &mut
 // and sends it to the log channel instead.
 async fn microsoft_token(
     http: &reqwest::Client,
-    events: &mpsc::UnboundedSender<Event>,
+    events: &mpsc::Sender<Event>,
     store: &Store,
 ) -> Result<ExpiringValue<AccessTokenResponse>, String> {
     if let Some(cached) = read_token_cache(store).await {
@@ -345,7 +356,7 @@ async fn microsoft_token(
         user_code = code.user_code,
         "Microsoft login: open the link and log in with the bridge account"
     );
-    let _ = events.send(Event::LoginPrompt(link));
+    let _ = events.send(Event::LoginPrompt(link)).await;
     let token = auth::get_ms_auth_token(http, code, None)
         .await
         .map_err(|err| err.to_string())?;
