@@ -1,18 +1,44 @@
 use super::auto_ranks::{members, rule};
+use super::invite_ranks::ranked_guild;
 use super::joining_page::audit_texts;
-use super::members_page::{feed, four_members};
+use super::members_page::{feed, four_members, list_of, listed};
 use super::panel::{click, panel_of, text};
 use super::purge::{admin_opens, buttons};
 use super::*;
 
 // The Purge page is open, and the member list with Guild Master, Officer, and Member came.
 fn ranks_read(start: impl Start) -> (Core, Instant) {
+    ranks_read_from(start, four_members())
+}
+
+fn ranks_read_from(start: impl Start, list: Vec<Event>) -> (Core, Instant) {
     let (mut core, now) = ready_core_with(start);
     let opened = admin_opens(&mut core, now);
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
-    feed(&mut core, four_members(), later);
+    feed(&mut core, list, later);
     (core, later)
+}
+
+// The options of the rank ceiling menu for role 30, as (label, value).
+fn ceiling_menu(core: &mut Core, now: Instant) -> Option<(Vec<(String, String)>, String)> {
+    core.handle(click("area:permissions", &[], "c1"), now);
+    let picked = core.handle(click("permissions:role", &["30"], "c2"), now);
+    panel_of(&picked)
+        .blocks
+        .iter()
+        .find_map(|block| match block {
+            Block::Select(Select::Choice {
+                options, selected, ..
+            }) if selected.starts_with("rank:") || selected == "none" => {
+                Some((options.clone(), selected.clone()))
+            }
+            _ => None,
+        })
+}
+
+fn option(label: &str, value: &str) -> (String, String) {
+    (label.to_string(), value.to_string())
 }
 
 fn rank_buttons<'a>(panel: &'a Panel, action: &str) -> Vec<(&'a str, Style)> {
@@ -33,11 +59,7 @@ fn a_protected_rank_in_another_case_shows_once_as_chosen_and_its_button_removes_
     let page = core.handle(click("area:purge", &[], "b1"), now);
     assert_eq!(
         rank_buttons(panel_of(&page), ":protect:"),
-        [
-            ("Guild Master", Style::Secondary),
-            ("Officer", Style::Success),
-            ("Member", Style::Secondary),
-        ]
+        [("Officer", Style::Success), ("Member", Style::Secondary)]
     );
     let actions = core.handle(click("purge:protect:Officer", &[], "b2"), now);
     assert_eq!(
@@ -112,24 +134,11 @@ fn a_rank_ceiling_in_another_case_is_the_chosen_guild_rank() {
         ..Kept::default()
     };
     let (mut core, now) = ranks_read((settings(), kept));
-    core.handle(click("area:permissions", &[], "b1"), now);
-    let picked = core.handle(click("permissions:role", &["30"], "b2"), now);
-    let menu = panel_of(&picked)
-        .blocks
-        .iter()
-        .find_map(|block| match block {
-            Block::Select(Select::Choice {
-                options, selected, ..
-            }) if selected.starts_with("rank:") => Some((options.clone(), selected.clone())),
-            _ => None,
-        });
-    let option = |label: &str, value: &str| (label.to_string(), value.to_string());
     assert_eq!(
-        menu,
+        ceiling_menu(&mut core, now),
         Some((
             vec![
                 option("No rank ceiling", "none"),
-                option("Guild Master", "rank:Guild Master"),
                 option("Officer", "rank:Officer"),
                 option("Member", "rank:Member"),
             ],
@@ -148,20 +157,12 @@ fn a_rank_rule_in_another_case_shows_once_as_chosen_and_its_button_removes_it() 
     let page = core.handle(click("area:auto_ranks", &[], "b1"), now);
     assert_eq!(
         rank_buttons(panel_of(&page), ":choose:"),
-        [
-            ("Guild Master", Style::Secondary),
-            ("Officer", Style::Secondary),
-            ("Member", Style::Success),
-        ]
+        [("Officer", Style::Secondary), ("Member", Style::Success)]
     );
     let actions = core.handle(click("auto_ranks:choose:Member", &[], "b2"), now);
     assert_eq!(
         rank_buttons(panel_of(&actions), ":choose:"),
-        [
-            ("Guild Master", Style::Secondary),
-            ("Officer", Style::Secondary),
-            ("Member", Style::Secondary),
-        ]
+        [("Officer", Style::Secondary), ("Member", Style::Secondary)]
     );
 }
 
@@ -184,4 +185,122 @@ fn while_offline_the_rank_pages_wait_for_the_connection() {
         );
         assert!(!shown.contains("Reading the guild's ranks"), "{shown}");
     }
+}
+
+// The bridge account is Staff in a guild of six ranks.
+#[test]
+fn the_purge_permissions_and_automatic_ranks_pages_offer_only_ranks_below_the_bridge_account() {
+    let (mut core, now) = ranks_read_from(settings(), ranked_guild());
+    let below = [
+        ("Officer", Style::Secondary),
+        ("Veteran", Style::Secondary),
+        ("Senior Member", Style::Secondary),
+        ("Member", Style::Secondary),
+    ];
+    let purge = core.handle(click("area:purge", &[], "b1"), now);
+    assert_eq!(rank_buttons(panel_of(&purge), ":protect:"), below);
+    let auto_ranks = core.handle(click("area:auto_ranks", &[], "b2"), now);
+    assert_eq!(rank_buttons(panel_of(&auto_ranks), ":choose:"), below);
+    assert_eq!(
+        ceiling_menu(&mut core, now),
+        Some((
+            vec![
+                option("No rank ceiling", "none"),
+                option("Officer", "rank:Officer"),
+                option("Veteran", "rank:Veteran"),
+                option("Senior Member", "rank:Senior Member"),
+                option("Member", "rank:Member"),
+            ],
+            "none".into()
+        ))
+    );
+}
+
+#[test]
+fn rank_roles_offer_every_rank_with_guild_master() {
+    let (mut core, now) = ranks_read_from(settings(), ranked_guild());
+    let page = core.handle(click("area:rank_roles", &[], "b1"), now);
+    let menus: Vec<&str> = panel_of(&page)
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Select(Select::Roles { placeholder, .. })
+                if placeholder.starts_with("Role for") =>
+            {
+                Some(placeholder.as_str())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        menus,
+        [
+            "Role for Guild Master",
+            "Role for Staff",
+            "Role for Officer",
+            "Role for Veteran",
+            "Role for Senior Member",
+            "Role for Member",
+        ]
+    );
+}
+
+#[test]
+fn a_stored_rank_that_is_no_longer_offered_still_shows_as_chosen() {
+    let kept = Kept {
+        role_permissions: vec![RolePermissions {
+            role: role(30),
+            commands: Vec::new(),
+            rank_ceiling: Some("Guild Master".into()),
+        }],
+        ..Kept::default()
+    };
+    let start = settings().with_protected_ranks(vec!["Guild Master".into()]);
+    let (mut core, now) = ranks_read_from((start, kept), ranked_guild());
+    let purge = core.handle(click("area:purge", &[], "b1"), now);
+    assert_eq!(
+        rank_buttons(panel_of(&purge), ":protect:"),
+        [
+            ("Officer", Style::Secondary),
+            ("Veteran", Style::Secondary),
+            ("Senior Member", Style::Secondary),
+            ("Member", Style::Secondary),
+            ("Guild Master", Style::Success),
+        ]
+    );
+    assert_eq!(
+        ceiling_menu(&mut core, now),
+        Some((
+            vec![
+                option("No rank ceiling", "none"),
+                option("Officer", "rank:Officer"),
+                option("Veteran", "rank:Veteran"),
+                option("Senior Member", "rank:Senior Member"),
+                option("Member", "rank:Member"),
+                option("Guild Master", "rank:Guild Master"),
+            ],
+            "rank:Guild Master".into()
+        ))
+    );
+}
+
+// The member list does not hold the bridge account.
+#[test]
+fn while_the_bridge_accounts_rank_is_unknown_the_pages_offer_the_ranks_below_guild_master() {
+    let list = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[MVP++] Notch ●  ", &[false]),
+        line(""),
+        line("                             -- Officer --"),
+        listed("[VIP] Steve ●  ", &[true]),
+        line(""),
+        line("                             -- Member --"),
+        listed("[MVP+] Alex ●  ", &[false]),
+    ]);
+    let (mut core, now) = ranks_read_from(settings(), list);
+    let purge = core.handle(click("area:purge", &[], "b1"), now);
+    assert_eq!(
+        rank_buttons(panel_of(&purge), ":protect:"),
+        [("Officer", Style::Secondary), ("Member", Style::Secondary)]
+    );
 }

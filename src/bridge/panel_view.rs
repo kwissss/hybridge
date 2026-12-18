@@ -5,6 +5,7 @@ use super::answer_style::plural;
 use super::cards::unix;
 use super::commands::Level;
 use super::lookups::KeyState;
+use super::member_list::ListWanted;
 use super::panel::Change;
 use super::panel_pages::{Area, Blocks, Control, Page};
 use super::setting::{Key, SettingValue, describe};
@@ -74,11 +75,18 @@ pub enum Select {
     },
 }
 
-pub(super) static OVERVIEW: Page = Page::new(
-    "overview",
-    Level::Officer,
-    Blocks::Own(|core, panel, level| core.overview(panel, level)),
-);
+pub(super) static OVERVIEW: Page = Page {
+    // The setup checklist names the guild from the member list.
+    opened: |core, _, _| {
+        core.want_member_list(ListWanted::Any);
+        Vec::new()
+    },
+    ..Page::new(
+        "overview",
+        Level::Officer,
+        Blocks::Own(|core, panel, level| core.overview(panel, level)),
+    )
+};
 
 pub fn closed(changes: &[String]) -> Panel {
     let text = if changes.is_empty() {
@@ -193,17 +201,34 @@ impl Core {
         }
     }
 
-    fn status(&self) -> String {
-        let mut lines = Vec::new();
-        lines.push(match self.settings.guild_channel() {
-            None => "⏸️ Not relaying: no guild chat channel is set".to_string(),
+    fn status(&self, level: Level) -> String {
+        let mut lines = self.setup_checklist(level);
+        if lines.is_empty() {
+            lines.push(
+                self.not_relaying()
+                    .unwrap_or("✅ Relaying guild chat")
+                    .into(),
+            );
+        }
+        lines.extend(self.warnings());
+        lines.join("\n")
+    }
+
+    pub(super) fn not_relaying(&self) -> Option<&'static str> {
+        match self.settings.guild_channel() {
+            None => Some("⏸️ Not relaying: no guild chat channel is set"),
             Some(_) if !self.connections.minecraft() => {
-                "⏸️ Not relaying: not connected to Hypixel".into()
+                Some("⏸️ Not relaying: not connected to Hypixel")
             }
-            Some(_) => "✅ Relaying guild chat".into(),
-        });
+            Some(_) => None,
+        }
+    }
+
+    // What the bot lacks on Discord for the settings.
+    pub(super) fn warnings(&self) -> Vec<String> {
+        let mut lines = Vec::new();
         let Some(access) = &self.panels.access else {
-            return lines.join("\n");
+            return lines;
         };
         let channels = [
             self.settings.guild_channel(),
@@ -236,14 +261,14 @@ impl Core {
         if self.settings.sync_nicknames() && !access.manage_nicknames {
             lines.push("⚠️ Nickname sync needs the **Manage Nicknames** permission".into());
         }
-        lines.join("\n")
+        lines
     }
 
     // The status, then a section for each topic that the member can open.
     fn overview(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
         let mut blocks = vec![
             Block::Header {
-                text: format!("## ⚙️ Hybridge settings\n{}", self.status()),
+                text: format!("## ⚙️ Hybridge settings\n{}", self.status(level)),
                 avatar: self
                     .panels
                     .access

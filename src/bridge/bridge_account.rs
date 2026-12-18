@@ -18,6 +18,8 @@ pub(super) struct BridgeAccount {
     // None until Hypixel shows how the bridge account stands.
     state: Option<AccountState>,
     next_speak_check: Option<Instant>,
+    // The Microsoft login link while the account is not logged in.
+    login_link: Option<String>,
 }
 
 impl BridgeAccount {
@@ -36,15 +38,33 @@ impl BridgeAccount {
     pub(super) fn logged_in(&mut self, name: String, uuid: PlayerUuid) {
         self.name = Some(name);
         self.uuid = Some(uuid);
+        self.login_link = None;
     }
 
     pub(super) fn logged_out(&mut self) {
         self.name = None;
         self.uuid = None;
+        self.login_link = None;
+    }
+
+    pub(super) fn prompted(&mut self, link: String) {
+        self.login_link = Some(link);
+    }
+
+    pub(super) fn login_link(&self) -> Option<&str> {
+        self.login_link.as_deref()
     }
 
     pub(super) fn guild(&self) -> Option<&str> {
         self.guild.as_deref()
+    }
+
+    // The guild's name stays after Hypixel says that the account is in no guild.
+    pub(super) fn current_guild(&self) -> Option<&str> {
+        match self.state {
+            Some(AccountState::OutsideGuild) => None,
+            _ => self.guild(),
+        }
     }
 
     pub(super) fn found_guild(&mut self, name: String) {

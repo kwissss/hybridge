@@ -186,7 +186,7 @@ impl Core {
     }
 
     fn rank_roles(&self, panel: NonZeroU64, set: &[(String, NonZeroU64)]) -> Vec<Block> {
-        let picker = self.rank_picker(set.iter().map(|(rank, _)| rank.as_str()));
+        let picker = self.every_rank_picker(set.iter().map(|(rank, _)| rank.as_str()));
         let mut blocks: Vec<Block> = picker
             .note
             .map(|note| Block::Text(note.into()))

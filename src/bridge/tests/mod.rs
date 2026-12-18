@@ -64,6 +64,7 @@ mod restarts;
 mod returning_players;
 mod roles;
 mod settings;
+mod setup;
 mod skyblock_lookups;
 mod suggestions;
 mod to_discord;
