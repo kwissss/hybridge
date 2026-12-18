@@ -174,7 +174,7 @@ fn a_ban_from_the_page_of_a_player_outside_the_guild_asks_nothing() {
                 fields: vec![
                     form_field("Player", 16, true),
                     form_field("Reason", 100, true),
-                    form_field("Duration, such as 30d. Empty for no end", 32, false),
+                    form_field("Duration, such as 30d. Empty for forever", 32, false),
                 ],
             },
         }]

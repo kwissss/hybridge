@@ -82,20 +82,18 @@ pub(super) static OVERVIEW: Page = Page::new(
 
 pub fn closed(changes: &[String]) -> Panel {
     let text = if changes.is_empty() {
-        "### ⚙️ Settings panel closed\nNo settings changed in it.".to_string()
+        "### ⚙️ Settings panel closed\nNothing changed.".to_string()
     } else {
         let lines: Vec<String> = changes.iter().map(|line| format!("- {line}")).collect();
         format!(
-            "### ⚙️ Settings panel closed\n{} changed in it:\n{}",
+            "### ⚙️ Settings panel closed\n{} changed:\n{}",
             plural(changes.len() as u64, "setting"),
             lines.join("\n")
         )
     };
     Panel {
         color: GREY,
-        blocks: vec![Block::Text(format!(
-            "{text}\n-# Run `/config` to open it again."
-        ))],
+        blocks: vec![Block::Text(format!("{text}\n-# `/config` opens it again."))],
     }
 }
 

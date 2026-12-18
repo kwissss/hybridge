@@ -56,6 +56,32 @@ pub(super) fn text(panel: &Panel) -> String {
     lines.join("\n")
 }
 
+// The labels of the panel's buttons in rows, which show the values of most settings.
+pub(super) fn labels(panel: &Panel) -> Vec<&str> {
+    panel
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Buttons(buttons) => Some(buttons),
+            _ => None,
+        })
+        .flatten()
+        .map(|button| button.label.as_str())
+        .collect()
+}
+
+// The labels of each row of buttons.
+pub(super) fn rows(panel: &Panel) -> Vec<Vec<&str>> {
+    panel
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Buttons(buttons) => Some(buttons.iter().map(|b| b.label.as_str()).collect()),
+            _ => None,
+        })
+        .collect()
+}
+
 // The pages that the panel's buttons lead to, in their order.
 pub(super) fn linked_pages(panel: &Panel) -> Vec<String> {
     let prefix = format!("cfg:{PANEL}:area:");
@@ -191,7 +217,7 @@ fn a_setting_from_the_environment_is_locked() {
     let page = core.handle(click("area:channels", &[], "b2"), now);
     let shown = text(panel_of(&page));
     assert!(
-        shown.contains("Set by `HYBRIDGE__DISCORD__OFFICER_CHANNEL`, so it cannot change here."),
+        shown.contains("**Officer chat: <#43>** 🔒\n-# Set by `HYBRIDGE__DISCORD__OFFICER_CHANNEL` on the host."),
         "{shown}"
     );
     let pickers = panel_of(&page)
@@ -229,8 +255,12 @@ fn filtered_words_stay_out_of_the_panel_and_the_audit_entry() {
         audits(&actions),
         ["<@7> changed the filtered words: 1 added, 1 removed."]
     );
-    let shown = text(panel_of(&core.handle(click("area:relay", &[], "b4"), now)));
-    assert!(shown.contains("Filtered words · 2 words"), "{shown}");
+    let relay = core.handle(click("area:relay", &[], "b4"), now);
+    let shown = text(panel_of(&relay));
+    assert!(
+        labels(panel_of(&relay)).contains(&"Filtered words: 2"),
+        "{shown}"
+    );
     let overview = text(panel_of(
         &core.handle(click("area:overview", &[], "b5"), now),
     ));
@@ -288,7 +318,7 @@ fn an_idle_panel_closes_into_a_summary_of_its_changes() {
     assert_eq!(token, "b1");
     assert_eq!(
         text(panel),
-        "### ⚙️ Settings panel closed\n1 setting changed in it:\n- <@7> changed the nickname sync: off → on\n-# Run `/config` to open it again."
+        "### ⚙️ Settings panel closed\n1 setting changed:\n- <@7> changed the nickname sync: off → on\n-# `/config` opens it again."
     );
     // The closed panel's controls lead nowhere, also after a restart.
     let gone = core.handle(

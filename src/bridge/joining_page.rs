@@ -31,7 +31,7 @@ pub(super) static PAGE: Page = Page {
 impl Core {
     fn joining_page(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
         let mut blocks = vec![Block::Text(
-            "## 🚪 Joining\nHow players get into the guild without an officer.".into(),
+            "## 🚪 Joining\nAuto-accept takes linked players who aren't banned.".into(),
         )];
         // Officers see the queue, and only admins see the settings, which take the room of 3
         // sections in Discord's 40 components.
@@ -49,7 +49,7 @@ impl Core {
         let queue = &self.waitlist.queue;
         let mut text = match self.waitlist_open() {
             true => format!("### ⏳ Waitlist\n{}", waiting(queue.len())),
-            false => "### ⏳ Waitlist\nThe waitlist is closed.".into(),
+            false => "### ⏳ Waitlist\nClosed.".into(),
         };
         for offer in self.offer_lines() {
             text.push_str(&format!("\n🎟️ {offer}"));

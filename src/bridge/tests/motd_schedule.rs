@@ -207,7 +207,7 @@ fn the_form_refuses_times_it_cannot_read_and_an_end_before_the_start() {
     let actions = fill(&mut core, &[&ten, "2023-11-14 23:00", ""], now);
     assert_eq!(
         refusal(&actions),
-        "The MOTD can have at most 9 lines, and this one has 10."
+        "The MOTD can have at most 9 lines. This one has 10."
     );
 }
 

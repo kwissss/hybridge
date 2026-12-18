@@ -179,7 +179,7 @@ fn while_offline_the_rank_pages_wait_for_the_connection() {
     ));
     for shown in [purge, auto_ranks, permissions] {
         assert!(
-            shown.contains("The guild's ranks show once the bridge is connected to Hypixel."),
+            shown.contains("The guild's ranks show once the bridge connects to Hypixel."),
             "{shown}"
         );
         assert!(!shown.contains("Reading the guild's ranks"), "{shown}");

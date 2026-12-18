@@ -69,7 +69,7 @@ const ACTIONS: [CardAction; 7] = [
         definition: &bans::BAN,
         label: "Ban",
         danger: true,
-        fields: &["Reason", "Duration, such as 30d. Empty for no end"],
+        fields: &["Reason", "Duration, such as 30d. Empty for forever"],
     },
 ];
 

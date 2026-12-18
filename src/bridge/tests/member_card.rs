@@ -413,7 +413,7 @@ fn a_button_with_more_arguments_asks_for_them_in_a_form() {
                 "Ban: Steve",
                 &[
                     ("Reason", 100, true),
-                    ("Duration, such as 30d. Empty for no end", 32, false),
+                    ("Duration, such as 30d. Empty for forever", 32, false),
                 ],
             ),
         ),

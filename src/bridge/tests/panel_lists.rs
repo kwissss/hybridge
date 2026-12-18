@@ -128,7 +128,7 @@ fn a_list_of_sections_names_the_rest_below_the_eighth() {
         panel_of(&core.handle(input("open:bans", &[], &[OFFICER_ROLE], false, "t1"), now)).clone();
     assert_eq!(sections(&page), 8);
     assert!(
-        text(&page).contains("-# Also banned: Player9. Lift these bans with /unban."),
+        text(&page).contains("-# Also banned: Player9. Use /unban to lift these."),
         "{}",
         text(&page)
     );

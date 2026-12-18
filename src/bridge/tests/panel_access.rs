@@ -26,7 +26,7 @@ fn a_manager_of_another_server_cannot_open_the_panel() {
             },
             response: Response::PrivateCard(answer(
                 "Settings",
-                "This bridge belongs to another Discord server, so its settings cannot change here.",
+                "This bridge belongs to another Discord server. Change its settings there.",
                 RED,
             )),
         }]

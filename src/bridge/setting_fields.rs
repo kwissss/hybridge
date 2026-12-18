@@ -1,23 +1,24 @@
 use std::num::NonZeroU64;
 
 use super::Core;
-use super::components::MENU_OPTIONS;
+use super::components::{BUTTONS_IN_A_ROW, MENU_OPTIONS};
 use super::panel_pages::{Area, Control};
-use super::panel_view::{Block, Select, Style, button};
+use super::panel_view::{Block, PanelButton, Select, Style, button};
 use super::rank_picker::same_rank;
 use super::setting::{Key, SettingValue};
 
 // How a page shows a setting: a title, a note after it, and the word on its control, which is
-// the menu's placeholder, the toggle's name, or the form button's label. The setting's kind
-// picks the control. "{value}" in the title or the note becomes the setting's value.
+// the menu's placeholder or the form button's label. The setting's kind picks the control. A
+// setting whose value fits on a button shows only a button, "{title}: {value}". "{value}" in
+// the note becomes the setting's value.
 pub(super) struct Field {
     title: &'static str,
     note: &'static str,
     control: &'static str,
     // A heading and text over the settings of a group on the page.
     group: Option<&'static str>,
-    // Whether the title and note show over the control. The field above can explain a control
-    // instead, which keeps the page within Discord's component limit.
+    // Whether the title and note show over the control. The page's heading can explain a
+    // control instead, which keeps the page within Discord's component limit.
     line: bool,
 }
 
@@ -29,6 +30,11 @@ pub(super) const fn field(title: &'static str, note: &'static str, control: &'st
         group: None,
         line: true,
     }
+}
+
+// A setting whose value fits on a button.
+pub(super) const fn on_button(title: &'static str) -> Field {
+    field(title, "", "")
 }
 
 impl Field {
@@ -52,32 +58,88 @@ impl Core {
     pub(super) fn setting_fields(&self, panel: NonZeroU64, area: Area) -> Vec<Block> {
         let mut blocks = Vec::new();
         let mut group = None;
+        let mut row = false;
         for key in area.keys() {
             let next = key.field().group;
             if let Some(heading) = next.filter(|_| next != group) {
-                blocks.push(Block::Divider { big: false });
+                // The page puts a divider above its settings.
+                if !blocks.is_empty() {
+                    blocks.push(Block::Divider { big: false });
+                }
                 blocks.push(Block::Text(heading.into()));
+                row = false;
             }
             group = next;
-            blocks.extend(self.setting_field(panel, key));
+            row = self.add_field(&mut blocks, panel, key, row);
         }
         blocks
     }
 
+    // The settings in their order, where the buttons of settings next to each other share rows.
+    pub(super) fn some_setting_fields(&self, panel: NonZeroU64, keys: &[Key]) -> Vec<Block> {
+        let mut blocks = Vec::new();
+        let mut row = false;
+        for &key in keys {
+            row = self.add_field(&mut blocks, panel, key, row);
+        }
+        blocks
+    }
+
+    // Adds the setting's blocks, and its button to the last row when that is a row of value
+    // buttons. Says whether the setting added a value button.
+    fn add_field(&self, blocks: &mut Vec<Block>, panel: NonZeroU64, key: Key, row: bool) -> bool {
+        let Some(button) = self.value_button(panel, key) else {
+            blocks.extend(self.setting_field(panel, key));
+            return false;
+        };
+        match blocks.last_mut() {
+            Some(Block::Buttons(buttons)) if row && buttons.len() < BUTTONS_IN_A_ROW => {
+                buttons.push(button)
+            }
+            _ => blocks.push(Block::Buttons(vec![button])),
+        }
+        true
+    }
+
+    // The button that shows the setting's value and changes it, for a value that fits on one.
+    fn value_button(&self, panel: NonZeroU64, key: Key) -> Option<PanelButton> {
+        if self.settings.locked(key).is_some() {
+            return None;
+        }
+        let value = self.settings.get(key);
+        let label = format!("{}: {}", key.field().title, value.on_button()?);
+        Some(match value {
+            SettingValue::Flag(on) => button(
+                panel,
+                Control::Toggle(key),
+                &label,
+                if on { Style::Success } else { Style::Secondary },
+            ),
+            _ => button(panel, Control::Form(key), &label, Style::Secondary),
+        })
+    }
+
     pub(super) fn setting_field(&self, panel: NonZeroU64, key: Key) -> Vec<Block> {
+        if let Some(button) = self.value_button(panel, key) {
+            return vec![Block::Buttons(vec![button])];
+        }
         let field = key.field();
         let value = self.settings.get(key);
         let described = value.describe();
-        let title = field.title.replace("{value}", &described);
         if let Some(variable) = self.settings.locked(key) {
             return vec![Block::Text(format!(
-                "**{title}** 🔒 {described}\n-# Set by `{variable}`, so it cannot change here."
+                "**{}: {described}** 🔒\n-# Set by `{variable}` on the host.",
+                field.title
             ))];
         }
         let note = field.note.replace("{value}", &described);
         let mut blocks = Vec::new();
         if field.line {
-            blocks.push(Block::Text(format!("**{title}** · {note}")));
+            blocks.push(Block::Text(if note.is_empty() {
+                format!("**{}**", field.title)
+            } else {
+                format!("**{}**: {note}", field.title)
+            }));
         }
         let id = Control::Set(key).id(panel);
         let placeholder = field.control.to_string();
@@ -99,12 +161,6 @@ impl Core {
             }
             SettingValue::Role(selected) => roles(selected.into_iter().collect(), 1),
             SettingValue::Roles(selected) => roles(selected, MENU_OPTIONS),
-            SettingValue::Flag(on) => Block::Buttons(vec![button(
-                panel,
-                Control::Toggle(key),
-                &format!("{}: {}", field.control, described),
-                if on { Style::Success } else { Style::Secondary },
-            )]),
             SettingValue::Links(_) | SettingValue::Logins(_) | SettingValue::Style(_) => {
                 Block::Select(Select::Choice {
                     id,

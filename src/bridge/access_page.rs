@@ -19,9 +19,7 @@ pub(super) static PAGE: Page = Page {
         Level::Admin,
         Blocks::Own(|core, panel, _| {
             let mut blocks = vec![
-                Block::Text(
-                    "## 🛡️ Access\nMembers with these roles use officer or admin commands.".into(),
-                ),
+                Block::Text("## 🛡️ Access\nWho can use officer and admin commands.".into()),
                 Block::Divider { big: false },
             ];
             blocks.extend(core.setting_fields(panel, Area::Access));
