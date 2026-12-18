@@ -30,13 +30,30 @@ use super::webhook::{Body, Webhooks};
 use crate::bridge::{Button, Card, ChatEmbed, Interaction, MessageRef, RelayedLines, Response};
 use crate::heads::{Head, Heads};
 
-// Discord's server errors and network errors often pass within seconds, so a post gets three
-// more tries before it is lost.
-pub(super) const WAITS: [Duration; 3] = [
+// Discord's server errors and network errors often pass within seconds, so a request gets three
+// more tries before it fails.
+const WAITS: [Duration; 3] = [
     Duration::from_secs(1),
     Duration::from_secs(2),
     Duration::from_secs(4),
 ];
+
+pub(super) async fn retried<T, F>(mut attempt: impl FnMut() -> F) -> Result<T, Error>
+where
+    F: Future<Output = Result<T, Error>>,
+{
+    let mut waits = WAITS.iter();
+    loop {
+        let err = match attempt().await {
+            Ok(done) => return Ok(done),
+            Err(err) => err,
+        };
+        match waits.next().filter(|_| passes(&err)) {
+            Some(wait) => tokio::time::sleep(*wait).await,
+            None => return Err(err),
+        }
+    }
+}
 
 // None when Discord refused the post. A card has no embeds, and its head can come as a file.
 pub async fn create_message(
@@ -48,12 +65,11 @@ pub async fn create_message(
     reply: Option<NonZeroU64>,
 ) -> Option<Posted<Message>> {
     // The default allows no pings, so "@everyone" from the game pings nobody.
-    let no_pings = AllowedMentions::default();
-    let mut waits = WAITS.iter();
-    loop {
+    let no_pings = &AllowedMentions::default();
+    let posted = retried(|| async move {
         let mut request = client
             .create_message(Id::from(channel))
-            .allowed_mentions(Some(&no_pings));
+            .allowed_mentions(Some(no_pings));
         request = match card {
             // twilight checks the components against the flags set before them.
             Some(attachments) => request
@@ -67,18 +83,12 @@ pub async fn create_message(
         if let Some(message) = reply {
             request = request.reply(Id::from(message));
         }
-        let err = match send(client, request).await {
-            Ok(posted) => return Some(posted),
-            Err(err) => err,
-        };
-        match waits.next().filter(|_| passes(&err)) {
-            Some(wait) => tokio::time::sleep(*wait).await,
-            None => {
-                warn!(error = %err, "cannot post to Discord");
-                return None;
-            }
-        }
-    }
+        send(client, request).await
+    })
+    .await;
+    posted
+        .inspect_err(|err| warn!(error = %err, "cannot post to Discord"))
+        .ok()
 }
 
 async fn message_id(posted: Posted<Message>) -> Option<NonZeroU64> {
@@ -87,7 +97,7 @@ async fn message_id(posted: Posted<Message>) -> Option<NonZeroU64> {
     Some(message.ok()?.id.into_nonzero())
 }
 
-pub(super) fn passes(err: &Error) -> bool {
+fn passes(err: &Error) -> bool {
     match err.kind() {
         ErrorType::RequestError | ErrorType::RequestTimedOut => true,
         ErrorType::Response { status, .. } => status.is_server_error(),
