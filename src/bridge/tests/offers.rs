@@ -218,7 +218,7 @@ fn a_refused_invite_and_a_failed_dm_alert_the_officers() {
         core.handle(line("Your guild is full!"), later),
         [alert(
             &format!(
-                "Hybridge could not invite Steve for their waitlist offer. Hypixel said: Your guild is full! The offer still holds the slot until {OFFER_END}."
+                "Hybridge could not invite Steve for their waitlist offer. The guild is full. Make room before the next invite. The offer still holds the slot until {OFFER_END}."
             ),
             RED
         )]

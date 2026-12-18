@@ -358,7 +358,6 @@ fn hypixels_refusals_come_back_to_the_officer() {
             vec!["Boss"],
             "You can only demote up to your own rank!",
         ),
-        ("full guild", "invite", vec!["Steve"], "Your guild is full!"),
         (
             "rank already held",
             "setrank",
@@ -370,12 +369,6 @@ fn hypixels_refusals_come_back_to_the_officer() {
             "setrank",
             vec!["KRISTIAAAAAAAAAN", "Member"],
             "You can only demote up to your own rank!----------------------------------------------------",
-        ),
-        (
-            "captured: invite a member",
-            "invite",
-            vec!["KRISTIAAAAAAAAAN"],
-            "[VIP+] KRISTIAAAAAAAAAN is already in your guild!",
         ),
     ];
     for (label, command, arguments, refusal) in cases {
