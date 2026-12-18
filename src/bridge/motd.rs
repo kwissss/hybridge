@@ -2,10 +2,10 @@ use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::cards::{GREEN, RED, YELLOW};
 use super::chat_line::{self, MotdReply};
 use super::commands::{Level, replies};
 use super::connection::NOT_CONNECTED;
-use super::embeds::{GREEN, RED, YELLOW};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
@@ -160,7 +160,7 @@ pub(super) fn numbered(lines: &[String]) -> String {
     format!("```\n{}\n```", lines.join("\n"))
 }
 
-// Discord refuses an embed field over 1024 characters.
+// The lines can fill most of a card's 4000 characters, and an audit entry holds the old and the new.
 fn clipped(mut text: String) -> String {
     if text.len() > 1000 {
         text.truncate(text.floor_char_boundary(1000));

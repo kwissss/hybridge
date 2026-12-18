@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::{Argument, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, Run, failure_card};
-use crate::bridge::embeds::GREEN;
+use crate::bridge::cards::GREEN;
 use crate::bridge::inactivity::NoticeChange;
 use crate::bridge::{Action, Caller, Card, Core, Link, Requester, Response, durations};
 
@@ -103,13 +103,13 @@ fn answer(
         }
         (Requester::Game(chat), Err(text)) => core.reply_in_game(chat, text, now),
         (Requester::Slash(interaction, _), changed) => {
-            let (embed, actions) = match changed {
+            let (card, actions) = match changed {
                 Ok(changed) => (Card::titled(title, &changed.text, GREEN), changed.actions),
                 Err(text) => (failure_card(title, &text), Vec::new()),
             };
             let mut all = vec![Action::Respond {
                 interaction,
-                response: Response::PrivateCard(embed),
+                response: Response::PrivateCard(card),
             }];
             all.extend(actions);
             all

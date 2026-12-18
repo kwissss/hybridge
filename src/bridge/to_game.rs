@@ -34,11 +34,15 @@ impl Core {
                     actions.extend(self.link_notice(message.user, message.server, origin));
                     return actions;
                 }
+                let relayed = (message.reply_to.as_ref())
+                    .and_then(|reply| self.chat_posts.player_of(reply.message))
+                    .map(|uuid| self.shown_name(uuid));
                 let rendered = in_game::render(
                     chat,
                     &message,
                     self.settings.link_encoder(),
                     self.settings.filtered_words(),
+                    relayed,
                 );
                 self.send_queue.push_message(origin, chat, rendered.lines);
                 let mut actions = Vec::new();

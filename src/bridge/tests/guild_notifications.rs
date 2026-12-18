@@ -115,7 +115,7 @@ fn guild_notifications_comes_after_waiting_lines() {
         [
             chat_post(
                 GUILD_CHANNEL,
-                vec![embed(Some("VIP"), "Steve", GRAY, &["bye all"])],
+                vec![embed("Steve", GRAY, &["bye all"])],
                 Chat::Guild,
                 1
             ),

@@ -124,7 +124,7 @@ fn a_new_officer_channel_applies_at_once_and_is_saved_and_audited() {
         .iter()
         .chain(&later)
         .filter_map(|action| match action {
-            Action::PostEmbeds { channel, .. } => Some(*channel),
+            Action::PostChat { channel, .. } => Some(*channel),
             _ => None,
         })
         .collect();

@@ -252,9 +252,9 @@ fn hidden_skills_get_a_reply_that_says_how_to_show_them() {
     );
 }
 
-// The embed shows the facts of the game line.
+// The card shows the facts of the game line.
 #[test]
-fn slash_skills_answers_with_an_embed() {
+fn slash_skills_answers_with_a_card() {
     let (mut core, now) = ready_core();
     let event = Event::SlashCommand(SlashCommand {
         interaction: interaction("t1"),

@@ -2,9 +2,9 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::cards::RED;
 use super::chat_line::Notification;
 use super::directory::{Player, Waiting};
-use super::embeds::RED;
 use super::{Action, Card, Core, Part};
 
 #[derive(Default)]

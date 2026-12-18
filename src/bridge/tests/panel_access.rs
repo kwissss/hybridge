@@ -71,10 +71,10 @@ fn refusal(actions: &[Action]) -> String {
     match actions {
         [
             Action::Respond {
-                response: Response::PrivateCard(embed),
+                response: Response::PrivateCard(card),
                 ..
             },
-        ] => card_text(embed),
+        ] => card_text(card),
         other => panic!("no private refusal: {other:?}"),
     }
 }

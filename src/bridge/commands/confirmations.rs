@@ -2,9 +2,9 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::guild::{self, LOGOUT};
+use crate::bridge::cards::{GREEN, RED, YELLOW};
 use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::embeds::{GREEN, RED, YELLOW};
 use crate::bridge::officer_actions::{OfficerAction, Reply};
 use crate::bridge::{Action, Button, ButtonPress, Card, Core, Interaction, ModalSubmit, Response};
 
@@ -40,7 +40,7 @@ impl Core {
             return vec![];
         };
         let id = interaction.id;
-        let embed = Card::titled(action.definition.title, question, YELLOW);
+        let card = Card::titled(action.definition.title, question, YELLOW);
         let buttons = vec![
             Button {
                 id: format!("{CONFIRM}{id}"),
@@ -59,11 +59,11 @@ impl Core {
         vec![match reply {
             Reply::New(_) => Action::Respond {
                 interaction,
-                response: Response::PrivateCard(Card { buttons, ..embed }),
+                response: Response::PrivateCard(Card { buttons, ..card }),
             },
             _ => Action::EditResponse {
                 token: interaction.token,
-                card: Card { buttons, ..embed },
+                card: Card { buttons, ..card },
             },
         }]
     }
@@ -76,10 +76,10 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let interaction = press.interaction;
-        let update = |embed| {
+        let update = |card| {
             vec![Action::Respond {
                 interaction: interaction.clone(),
-                response: Response::UpdateCard(embed),
+                response: Response::UpdateCard(card),
             }]
         };
         let confirmation = id
@@ -193,11 +193,11 @@ impl Core {
             "Logging out **{}**. The login link follows here and in the log channel.",
             request.player
         );
-        let embed = Card::titled(request.definition.title, &text, YELLOW);
+        let card = Card::titled(request.definition.title, &text, YELLOW);
         vec![
             Action::Respond {
                 interaction,
-                response: Response::UpdateCard(embed),
+                response: Response::UpdateCard(card),
             },
             request.audit("Logged out. A new login starts.", GREEN),
             Action::Logout,

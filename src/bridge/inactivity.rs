@@ -2,8 +2,8 @@ use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
 use super::answer_style::duration;
+use super::cards::{GREEN, YELLOW, notification, unix};
 use super::commands::Level;
-use super::embeds::{GREEN, YELLOW, notification, unix};
 use super::panel_pages::Area;
 use super::{Action, Card, Core, Link, Part, durations};
 

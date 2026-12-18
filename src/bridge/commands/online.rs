@@ -2,10 +2,10 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::{Argument, Definition, Invocation, Kind, Level, Run};
+use crate::bridge::cards::GREEN;
 use crate::bridge::chat_line::{self, ChatLine, ListLine};
 use crate::bridge::components::grouped;
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::embeds::GREEN;
 use crate::bridge::runner::{NO_ANSWER, Outcome, Owner, Reader};
 use crate::bridge::{
     Action, Card, Core, ONLINE_QUERY, OnlineRequest, Requester, Response, commands, in_game,
@@ -261,7 +261,7 @@ impl Core {
         deferred: bool,
         now: Instant,
     ) -> Vec<Action> {
-        let embed = commands::failure_card(ONLINE.title, text);
+        let card = commands::failure_card(ONLINE.title, text);
         if let Requester::Slash(_, chat) = &requester {
             self.answer_in_game(*chat, text.into());
         }
@@ -269,11 +269,11 @@ impl Core {
             Requester::Game(chat) => self.reply_in_game(chat, text.into(), now),
             Requester::Slash(interaction, _) if deferred => vec![Action::EditResponse {
                 token: interaction.token,
-                card: embed,
+                card,
             }],
             Requester::Slash(interaction, _) => vec![Action::Respond {
                 interaction,
-                response: Response::Card(embed),
+                response: Response::Card(card),
             }],
         }
     }

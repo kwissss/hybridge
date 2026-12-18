@@ -109,17 +109,17 @@ impl Core {
         match requester {
             Requester::Game(chat) => self.reply_in_game(chat, text, now),
             Requester::Slash(interaction, chat) => {
-                let embed = Card::titled(BOOP.title, &text, color);
+                let card = Card::titled(BOOP.title, &text, color);
                 self.answer_in_game(chat, text);
                 vec![if deferred {
                     Action::EditResponse {
                         token: interaction.token,
-                        card: embed,
+                        card,
                     }
                 } else {
                     Action::Respond {
                         interaction,
-                        response: Response::Card(embed),
+                        response: Response::Card(card),
                     }
                 }]
             }

@@ -260,6 +260,7 @@ impl Core {
                 &message,
                 self.settings.link_encoder(),
                 self.settings.filtered_words(),
+                None,
             );
             for line in rendered.lines {
                 self.send_queue.push(line);

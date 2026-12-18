@@ -11,6 +11,7 @@ mod bridge_account;
 mod calendar;
 mod cards;
 mod chat_line;
+mod chat_posts;
 mod closed;
 mod commands;
 mod components;
@@ -19,7 +20,6 @@ mod departures;
 mod directory;
 mod directory_answers;
 mod durations;
-mod embeds;
 mod events;
 mod fetch_queue;
 mod guild_api;
@@ -85,8 +85,12 @@ pub use bans::Ban;
 use bans::Bans;
 use bridge_account::BridgeAccount;
 pub use cards::Card;
+use cards::{GREEN, RED, YELLOW, alert, login_prompt, notice, notification};
+pub use cards::{head, unix};
 pub use chat_line::Chat;
 use chat_line::{ChatLine, Rejection};
+use chat_posts::{Batch, ChatPosts, NO_RANK_COLOR, RelayLine};
+pub use chat_posts::{ChatEmbed, ChatStyle, RelayedLines};
 pub use closed::stop_reason;
 use commands::Level;
 pub use commands::approvals::PendingApproval;
@@ -98,10 +102,6 @@ use connection::Connections;
 pub use departures::{Departure, Kick};
 use directory::{Directory, Waiting};
 pub use directory::{PlayerName, player_of};
-use embeds::{
-    BATCH_WINDOW, Batch, GREEN, RED, YELLOW, alert, chat_embed, login_prompt, notice, notification,
-};
-pub use embeds::{Embed, head, unix};
 pub use events::{
     AccountState, Action, Attachment, Autocomplete, Button, ButtonPress, ChatText, DiscordMessage,
     DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames,
@@ -210,6 +210,7 @@ pub struct Core {
     bridge_account: BridgeAccount,
     send_queue: SendQueue,
     batches: Vec<Batch>,
+    chat_posts: ChatPosts,
     // By the command's name.
     cooldowns: HashMap<(Caller, &'static str), Instant>,
     online_request: Option<OnlineRequest>,
@@ -305,6 +306,7 @@ impl Core {
             bridge_account: BridgeAccount::default(),
             send_queue: SendQueue::default(),
             batches: Vec::new(),
+            chat_posts: ChatPosts::default(),
             cooldowns: HashMap::new(),
             online_request: None,
             runner: Runner::default(),
@@ -360,11 +362,7 @@ impl Core {
         if self.roster_due(now) {
             self.query_roster();
         }
-        let (due, open): (Vec<Batch>, _) = std::mem::take(&mut self.batches)
-            .into_iter()
-            .partition(|batch| now.duration_since(batch.opened) >= BATCH_WINDOW);
-        self.batches = open;
-        actions.extend(due.into_iter().map(Batch::post));
+        actions.extend(self.post_due_batches(now));
         if self.connections.minecraft()
             && self.bridge_account.speak_check_due(now)
             && !self.send_queue.contains(ONLINE_LINE)
@@ -439,7 +437,7 @@ impl Core {
             Event::ShuttingDown => {
                 let mut actions =
                     vec![Action::alert(alert("Hybridge is stopping.".into(), YELLOW))];
-                actions.extend(self.batches.drain(..).map(Batch::post));
+                actions.extend(self.post_all_batches());
                 actions.extend(self.send_queue.drop_all());
                 if self.connections.ready() {
                     actions.extend(self.notice(OFFLINE, RED));
@@ -450,6 +448,7 @@ impl Core {
             Event::MemberFound { username, search } => self.member_found(&username, search, now),
             Event::DirectMessageFailed(link) => self.link_notice_failed(link),
             Event::Posted { tag, message } => self.posted(tag, message, now),
+            Event::WebhookRefused(tag) => self.post_refused(tag, now),
             Event::Written(result) => self.written(result),
         }
     }

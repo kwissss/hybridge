@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::Duration;
 
 use super::answer_style::{duration, thousands};
-use super::{LinkEncoder, LoginNotices, durations, joining};
+use super::{ChatStyle, LinkEncoder, LoginNotices, durations, joining};
 
 // A setting's value by its kind. Each kind reads and writes its text in one way, for the
 // variables, the store, and the forms alike.
@@ -18,6 +18,7 @@ pub enum SettingValue {
     Prefix(String),
     Links(LinkEncoder),
     Logins(LoginNotices),
+    Style(ChatStyle),
     // Shown only as a count.
     Words(Vec<String>),
     RankList(Vec<String>),
@@ -45,6 +46,7 @@ pub enum SettingKind {
     Prefix,
     Links,
     Logins,
+    Style,
     Words,
     RankList,
     Level,
@@ -59,6 +61,21 @@ const PREFIX: &str = "Write the prefix as 1 to 5 characters without spaces.";
 const LEVEL: &str = "Write the level as a whole number, such as 100.";
 const LIMIT: &str = "Write the limit as a whole number, such as 10, or off.";
 const CONDITION: &str = "Write a whole number above 0, such as 30, or off.";
+
+// Each chat style with its text in the store and its name on the panel.
+const STYLES: [(ChatStyle, &str, &str); 4] = [
+    (ChatStyle::Embed, "embed", "embed"),
+    (ChatStyle::Card, "card", "card"),
+    (ChatStyle::PlayerCard, "player_card", "card as the player"),
+    (ChatStyle::Player, "player", "text as the player"),
+];
+
+fn style_text(style: ChatStyle) -> (ChatStyle, &'static str, &'static str) {
+    STYLES
+        .into_iter()
+        .find(|(each, _, _)| *each == style)
+        .expect("each style has a row")
+}
 
 fn id(text: &str) -> Option<NonZeroU64> {
     text.parse().ok()
@@ -128,6 +145,10 @@ impl SettingKind {
                 "latest" => Some(SettingValue::Logins(LoginNotices::Latest)),
                 _ => None,
             },
+            SettingKind::Style => STYLES
+                .iter()
+                .find(|(_, name, _)| *name == text)
+                .map(|&(style, _, _)| SettingValue::Style(style)),
             SettingKind::Words => Some(SettingValue::Words(list(text))),
             SettingKind::RankList => Some(SettingValue::RankList(list(text))),
             SettingKind::Level => {
@@ -174,6 +195,7 @@ impl SettingKind {
             SettingKind::Prefix => "1 to 5 characters without spaces, such as !",
             SettingKind::Links => "pridge or none",
             SettingKind::Logins => "on, off, or latest",
+            SettingKind::Style => "embed, card, player_card, or player",
             SettingKind::Words | SettingKind::RankList => "a list of words",
             SettingKind::Level => "a SkyBlock level, such as 100, or 0 for none",
             SettingKind::Template => "a welcome message that fits one line of guild chat",
@@ -208,6 +230,7 @@ impl SettingValue {
             SettingValue::Logins(LoginNotices::On) => "on".into(),
             SettingValue::Logins(LoginNotices::Off) => "off".into(),
             SettingValue::Logins(LoginNotices::Latest) => "latest".into(),
+            SettingValue::Style(style) => style_text(*style).1.into(),
             SettingValue::Words(words) | SettingValue::RankList(words) => words.join(","),
             SettingValue::Level(level) => level.to_string(),
             SettingValue::Duration(length) => durations::hypixel(*length),
@@ -273,6 +296,7 @@ impl SettingValue {
             SettingValue::Logins(LoginNotices::On) => "all".into(),
             SettingValue::Logins(LoginNotices::Off) => "off".into(),
             SettingValue::Logins(LoginNotices::Latest) => "latest only".into(),
+            SettingValue::Style(style) => style_text(*style).2.into(),
             SettingValue::Words(words) => format!("{} words", words.len()),
             SettingValue::RankList(ranks) => list(ranks.clone()),
             SettingValue::Level(0) => "none".into(),

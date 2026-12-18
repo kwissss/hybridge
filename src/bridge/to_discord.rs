@@ -1,11 +1,11 @@
 use std::time::Instant;
 
+use super::cards::escaped;
 use super::chat_line::Notification;
 use super::commands::{Level, works_in_game};
-use super::embeds::escaped;
 use super::{
-    Action, Caller, Card, Chat, ChatLine, Core, GREEN, LoginNotices, ONLINE_LINE, RED, Rejection,
-    Requester, YELLOW, alert, chat_embed, chat_line, commands::moderation,
+    Action, Caller, Card, Chat, ChatLine, Core, GREEN, LoginNotices, NO_RANK_COLOR, ONLINE_LINE,
+    RED, Rejection, RelayLine, Requester, YELLOW, alert, chat_line, commands::moderation,
     commands::moderation::Credit, notification,
 };
 
@@ -163,14 +163,20 @@ impl Core {
         let Some(channel) = self.bridge_channel(chat) else {
             return vec![];
         };
-        let rank = rank.as_ref().map(|(rank, offset)| {
-            let color = colors
-                .iter()
-                .rev()
-                .find(|&&(start, _)| start <= *offset)
-                .map(|&(_, color)| color);
-            (rank.as_str(), color)
-        });
-        self.add_to_batch(channel, chat_embed(rank, name, message), Some(chat), now)
+        let color = rank
+            .and_then(|(_, offset)| {
+                colors
+                    .iter()
+                    .rev()
+                    .find(|&&(start, _)| start <= offset)
+                    .map(|&(_, color)| color)
+            })
+            .unwrap_or(NO_RANK_COLOR);
+        let line = RelayLine {
+            name: name.into(),
+            color,
+            text: message,
+        };
+        self.add_to_batch(channel, line, Some(chat), now)
     }
 }

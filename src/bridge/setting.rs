@@ -6,7 +6,7 @@ use super::setting_controls::{Form, short_form};
 use super::setting_fields::{Field, field};
 use super::setting_value::SettingKind;
 pub use super::setting_value::SettingValue;
-use super::{Chat, Core, LinkEncoder, LoginNotices, in_game};
+use super::{Chat, ChatStyle, Core, LinkEncoder, LoginNotices, in_game};
 use crate::config::Source;
 
 pub const DEFAULT_PREFIX: &str = "!";
@@ -201,6 +201,9 @@ settings! {
         "commands.prefix", "command prefix", Relay,
         short_form("Command prefix", "Prefix for commands in the game", 5),
         field("Command prefix {value}", "for commands in the game", "Change prefix");
+    ChatStyle chat_style with_chat_style: Style(ChatStyle) = ChatStyle::Embed,
+        "relay.chat_style", "chat style", Relay, None,
+        field("Chat style · {value}", "how lines from the game look on Discord", "Pick one");
     LinkEncoder link_encoder with_link_encoder: Links(LinkEncoder) = LinkEncoder::Pridge,
         "relay.link_encoder", "link format", Relay, None,
         field("Links", "how Discord links appear in the game", "Pick one");

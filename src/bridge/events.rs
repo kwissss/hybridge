@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 
 use super::{
-    BotAccess, Card, Change, Chat, Embed, Fetch, Fetched, Link, MessageRef, Panel, PanelInput,
-    Part, Post, PostTag,
+    BotAccess, Card, Change, Chat, Fetch, Fetched, Link, MessageRef, Panel, PanelInput, Part, Post,
+    PostTag, RelayedLines,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -48,6 +48,8 @@ pub enum Event {
         tag: PostTag,
         message: Option<MessageRef>,
     },
+    // Discord refused the webhook of the post, which needs Manage Webhooks.
+    WebhookRefused(PostTag),
     // The outcome of a write to the database: each failure, and the first success after one.
     Written(Result<(), String>),
 }
@@ -202,6 +204,7 @@ pub struct Reply {
     pub author: DiscordUser,
     // The embeds of the post, when the bridge itself posted it.
     pub bridge_post: Option<Vec<PostedEmbed>>,
+    pub message: NonZeroU64,
 }
 
 #[derive(Debug, PartialEq)]
@@ -225,9 +228,10 @@ pub enum LinkEncoder {
 
 #[derive(Debug, PartialEq)]
 pub enum Action {
-    PostEmbeds {
+    // Relayed lines in the embed style.
+    PostChat {
         channel: NonZeroU64,
-        embeds: Vec<Embed>,
+        lines: RelayedLines,
         relayed: Vec<Relayed>,
     },
     PostCard {

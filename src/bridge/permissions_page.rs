@@ -1,8 +1,8 @@
 use std::num::NonZeroU64;
 
+use super::cards::YELLOW;
 use super::commands::{self, Definition, Level};
 use super::components::BUTTONS_IN_A_ROW;
-use super::embeds::YELLOW;
 use super::panel_pages::{Answer, Area, Blocks, Click, Control, Page};
 use super::panel_view::{Block, PanelButton, Select, Style, page_button};
 use super::permissions::RolePermissions;

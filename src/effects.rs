@@ -11,7 +11,7 @@ use crate::api::Api;
 use crate::bridge::{Action, Event, MessageRef, Post, Relayed, Side};
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
-use crate::discord::post::Poster;
+use crate::discord::post::{Poster, Sent};
 use crate::discord::role_sync::RoleJob;
 use crate::minecraft::ToMinecraft;
 use crate::store::StoreJob;
@@ -80,17 +80,15 @@ impl Effects {
             Action::SaveSetting(change) => {
                 let _ = self.store_jobs.send(StoreJob::Setting(change)).await;
             }
-            Action::PostEmbeds {
+            Action::PostChat {
                 channel,
-                embeds,
+                lines,
                 relayed,
             } => {
                 let instruments = self.instruments.clone();
                 self.post(|poster| async move {
-                    if poster.post(channel, &embeds).await {
-                        for Relayed { chat, messages } in relayed {
-                            instruments.relayed(Side::Discord, chat, messages);
-                        }
+                    if let Sent::Posted(_) = poster.post_lines(channel, &lines).await {
+                        count_relayed(&instruments, relayed);
                     }
                 })
                 .await;
@@ -156,9 +154,25 @@ impl Effects {
             }
             Action::Post { tag, post } => {
                 let priority = self.priority.clone();
+                let instruments = self.instruments.clone();
                 let queued = self
                     .post(|poster| async move {
                         let message = match post {
+                            Post::Chat {
+                                channel,
+                                lines,
+                                relayed,
+                            } => match poster.post_lines(channel, &lines).await {
+                                Sent::Posted(message) => {
+                                    count_relayed(&instruments, relayed);
+                                    Some(MessageRef { channel, message })
+                                }
+                                Sent::Refused => {
+                                    let _ = priority.send(Event::WebhookRefused(tag));
+                                    return;
+                                }
+                                Sent::Failed => None,
+                            },
                             Post::Card { channel, card } => poster
                                 .post_card(channel, &card)
                                 .await
@@ -274,5 +288,11 @@ impl Effects {
         if let Err(TrySendError::Full(_)) = self.to_minecraft.try_send(message) {
             warn!("the queue to Minecraft is full, so a line is lost");
         }
+    }
+}
+
+fn count_relayed(instruments: &Instruments, relayed: Vec<Relayed>) {
+    for Relayed { chat, messages } in relayed {
+        instruments.relayed(Side::Discord, chat, messages);
     }
 }

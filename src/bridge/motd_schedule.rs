@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::calendar::{days_in_month, midnight};
-use super::embeds::{YELLOW, unix};
+use super::cards::{YELLOW, unix};
 use super::motd::{Purpose, numbered};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};

@@ -8,6 +8,7 @@ mod auto_rank_runs;
 mod auto_ranks;
 mod bans;
 mod boop;
+mod chat_styles;
 mod commands;
 mod commands_in_flight;
 mod connection;
@@ -146,32 +147,29 @@ fn line(text: &str) -> Event {
 
 const GRAY: u32 = 0xAAAAAA;
 
-fn embed(rank: Option<&str>, name: &str, color: u32, lines: &[&str]) -> Embed {
-    Embed {
-        author: Some(match rank {
-            Some(rank) => format!("[{rank}] {name}"),
-            None => name.into(),
-        }),
-        icon_url: Some(format!("https://mc-heads.net/avatar/{name}")),
+// A relayed line in the default chat style: the name without the rank.
+fn embed(name: &str, color: u32, lines: &[&str]) -> ChatEmbed {
+    ChatEmbed {
+        name: name.into(),
+        head: format!("https://mc-heads.net/avatar/{name}"),
         color,
-        description: lines.join("\n"),
-        fields: Vec::new(),
+        text: lines.join("\n"),
     }
 }
 
-fn embeds_to(channel: NonZeroU64, embeds: Vec<Embed>) -> Action {
-    Action::PostEmbeds {
+fn embeds_to(channel: NonZeroU64, embeds: Vec<ChatEmbed>) -> Action {
+    Action::PostChat {
         channel,
-        embeds,
+        lines: RelayedLines::Embeds(embeds),
         relayed: Vec::new(),
     }
 }
 
 // A post of chat lines from the game, which count for the metric of relayed messages.
-fn chat_post(channel: NonZeroU64, embeds: Vec<Embed>, chat: Chat, messages: u32) -> Action {
-    Action::PostEmbeds {
+fn chat_post(channel: NonZeroU64, embeds: Vec<ChatEmbed>, chat: Chat, messages: u32) -> Action {
+    Action::PostChat {
         channel,
-        embeds,
+        lines: RelayedLines::Embeds(embeds),
         relayed: vec![Relayed { chat, messages }],
     }
 }

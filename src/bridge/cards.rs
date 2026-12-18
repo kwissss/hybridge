@@ -1,5 +1,26 @@
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use super::Button;
 use super::commands::valid_player_name;
+
+// Discord's own green and red.
+pub const GREEN: u32 = 0x57F287;
+pub const RED: u32 = 0xED4245;
+pub const YELLOW: u32 = 0xFEE75C;
+
+pub fn unix(time: SystemTime) -> u64 {
+    time.duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
+// An underscore in a player name would start italics.
+pub fn escaped(name: &str) -> String {
+    name.replace('_', "\\_")
+}
+
+pub fn head(player: &str) -> String {
+    format!("https://mc-heads.net/avatar/{player}")
+}
 
 // A post for players in the shape of Discord's layout components, which the adapter draws: a box
 // in the color, the player's head beside the first section, a divider between sections, and the
@@ -62,4 +83,29 @@ impl Card {
         }
         self
     }
+}
+
+pub fn notice(text: &str, color: u32) -> Card {
+    Card::titled(text, "", color)
+}
+
+pub fn notification(text: &str, player: Option<&str>, color: u32) -> Card {
+    Card::new(
+        color,
+        player,
+        vec![format!("**{}**", escaped(text))],
+        Vec::new(),
+    )
+}
+
+pub fn login_prompt(link: &str) -> Card {
+    Card::titled(
+        "Microsoft login",
+        &format!("Log in the bridge account here: {link}"),
+        YELLOW,
+    )
+}
+
+pub fn alert(text: String, color: u32) -> Card {
+    Card::new(color, None, vec![text], Vec::new())
 }

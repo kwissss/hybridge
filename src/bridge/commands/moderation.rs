@@ -4,10 +4,10 @@ use std::time::Instant;
 
 use super::approvals::PendingApproval;
 use super::guild::{self, GuildInput, LEAVE};
+use crate::bridge::cards::alert;
+use crate::bridge::cards::{RED, YELLOW};
 use crate::bridge::commands::{self, Definition, Level, audit_entry};
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::embeds::alert;
-use crate::bridge::embeds::{RED, YELLOW};
 use crate::bridge::officer_actions::{Invitee, Officer, OfficerAction, Reply, Work};
 use crate::bridge::rank_limits::RankAsked;
 use crate::bridge::{Action, ButtonPress, Core, Kick, MessageRef, ONLINE_LINE, Response, in_game};

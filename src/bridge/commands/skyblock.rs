@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use super::{Argument, Definition, Invocation, Kind, Level, PLAYER, Run};
 use crate::bridge::Card;
 use crate::bridge::answer_style::thousands;
-use crate::bridge::embeds::{GREEN, escaped};
+use crate::bridge::cards::{GREEN, escaped};
 use crate::bridge::lookup_answers::Lookup;
 use crate::bridge::lookups::MemberProfile;
 use crate::bridge::{Action, Core};

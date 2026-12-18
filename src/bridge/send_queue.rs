@@ -2,7 +2,8 @@ use std::collections::{HashSet, VecDeque};
 use std::time::Instant;
 
 use super::{
-    Action, Chat, Core, MessageRef, ONLINE_LINE, REJECTED, SEND_INTERVAL, chat_embed, in_game,
+    Action, Chat, Core, MessageRef, NO_RANK_COLOR, ONLINE_LINE, REJECTED, RelayLine, SEND_INTERVAL,
+    in_game,
 };
 
 const WAITING: &str = "⏳";
@@ -232,7 +233,12 @@ impl Core {
             return vec![];
         };
         let account = self.bridge_account.name().unwrap_or_default().to_string();
-        self.add_to_batch(channel, chat_embed(None, &account, text), None, now)
+        let line = RelayLine {
+            name: account,
+            color: NO_RANK_COLOR,
+            text,
+        };
+        self.add_to_batch(channel, line, None, now)
     }
 
     pub(super) fn send_next(&mut self, now: Instant) -> Vec<Action> {

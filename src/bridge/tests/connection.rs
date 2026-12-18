@@ -90,7 +90,7 @@ fn notices_come_after_waiting_lines() {
     core.handle(line("Guild > [VIP] Steve: bye"), now);
     let steve = chat_post(
         GUILD_CHANNEL,
-        vec![embed(Some("VIP"), "Steve", GRAY, &["bye"])],
+        vec![embed("Steve", GRAY, &["bye"])],
         Chat::Guild,
         1,
     );
@@ -115,7 +115,7 @@ fn shutdown_posts_waiting_lines_first() {
             alert("Hybridge is stopping.", YELLOW),
             chat_post(
                 GUILD_CHANNEL,
-                vec![embed(Some("VIP"), "Steve", GRAY, &["last words"])],
+                vec![embed("Steve", GRAY, &["last words"])],
                 Chat::Guild,
                 1
             ),

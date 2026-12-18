@@ -3,10 +3,10 @@ use std::hash::{Hash, Hasher};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::cards::{GREEN, YELLOW};
 use super::chat_line::Chat;
 use super::commands::{self, Level};
 use super::directory::{Player, Unknown, Waiting};
-use super::embeds::{GREEN, YELLOW};
 use super::lookups::{Ask, LinkCheck, Purpose};
 use super::{Action, Button, Card, Core, Interaction, Part, Requester, Response};
 
@@ -378,7 +378,7 @@ impl Core {
             Some(_) if level < Level::Admin => {
                 return vec![respond(
                     "Only admins can unlink another member.",
-                    super::embeds::RED,
+                    super::cards::RED,
                 )];
             }
             Some(player) => {
@@ -394,7 +394,7 @@ impl Core {
             None => self.links.of_discord(member).cloned(),
         };
         let Some(link) = link else {
-            return vec![respond("There is no such link.", super::embeds::RED)];
+            return vec![respond("There is no such link.", super::cards::RED)];
         };
         let mut actions = vec![respond(
             &format!("The link to {} is removed.", self.link_name(&link)),
@@ -524,7 +524,7 @@ impl Core {
                     .map_or_else(|| "There is no such link.".into(), |unknown| unknown.text());
                 vec![Action::EditResponse {
                     token: interaction.token,
-                    card: Card::titled(commands::link::UNLINK.title, &text, super::embeds::RED),
+                    card: Card::titled(commands::link::UNLINK.title, &text, super::cards::RED),
                 }]
             }
             (Requester::Slash(interaction, _), Some(link)) => {

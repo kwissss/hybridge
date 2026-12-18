@@ -62,7 +62,7 @@ fn guild_info_shows_hypixels_output_and_learns_the_guild_name() {
     }
     let asked = core.handle(leave, now + Duration::from_secs(1));
     assert!(
-        matches!(asked.as_slice(), [Action::Respond { response: Response::PrivateCard(embed), .. }] if card_text(embed).contains("TEST Guild Pls Ignore")),
+        matches!(asked.as_slice(), [Action::Respond { response: Response::PrivateCard(card), .. }] if card_text(card).contains("TEST Guild Pls Ignore")),
         "{asked:?}"
     );
 }
@@ -179,13 +179,13 @@ fn chat_during_a_query_takes_its_usual_way() {
     let answer = actions
         .iter()
         .find_map(|action| match action {
-            Action::EditResponse { card: embed, .. } => Some(card_text(embed).clone()),
+            Action::EditResponse { card, .. } => Some(card_text(card).clone()),
             _ => None,
         })
         .expect("the query answers");
     assert!(!answer.contains("secret"), "{answer}");
     assert!(
-        actions.iter().any(|action| matches!(action, Action::PostEmbeds { channel, .. } if *channel == OFFICER_CHANNEL)),
+        actions.iter().any(|action| matches!(action, Action::PostChat { channel, .. } if *channel == OFFICER_CHANNEL)),
         "the officer chat line reaches its bridge channel: {actions:?}"
     );
 }

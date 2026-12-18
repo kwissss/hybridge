@@ -1,8 +1,8 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::cards::{GREEN, RED, YELLOW, alert, escaped, unix};
 use super::chat_line::{self, Notification};
-use super::embeds::{GREEN, RED, YELLOW, alert, escaped, unix};
 use super::panel_pages::Area;
 use super::posts::Owner;
 use super::runner::Outcome;

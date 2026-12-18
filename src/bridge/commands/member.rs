@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use super::{Definition, Invocation, Level, Run, all, officer_prefix, works_in_game};
 use crate::bridge::answer_style::duration;
-use crate::bridge::embeds::{GREEN, RED};
+use crate::bridge::cards::{GREEN, RED};
 use crate::bridge::{Action, Card, Core, Requester, Response};
 
 pub const STATUS: Definition = Definition {

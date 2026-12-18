@@ -1,12 +1,12 @@
 use std::time::Instant;
 
+use super::cards::{RED, alert};
 use super::commands::level::{LEVEL, level_answer, skyblock_level};
 use super::commands::skyblock::{
     Answer, CATACOMBS, SKILLS, SLAYER, Skill, Slayer, catacombs_answer, skills_answer,
     slayer_answer,
 };
 use super::commands::{self, Definition};
-use super::embeds::{RED, alert};
 use super::lookups::{Ask, MemberProfile, Outcome, Purpose};
 use super::{Action, Caller, Core, Requester, Response};
 
@@ -104,11 +104,11 @@ impl Core {
         match requester {
             Requester::Game(chat) => self.reply_in_game(chat, text, now),
             Requester::Slash(interaction, chat) => {
-                let embed = commands::failure_card(definition.title, &text);
+                let card = commands::failure_card(definition.title, &text);
                 self.answer_in_game(chat, text);
                 vec![Action::Respond {
                     interaction,
-                    response: Response::Card(embed),
+                    response: Response::Card(card),
                 }]
             }
         }
@@ -171,11 +171,11 @@ impl Core {
                     else {
                         continue;
                     };
-                    let (text, embed) = match profile.and_then(|profile| lookup.answer(&profile)) {
+                    let (text, card) = match profile.and_then(|profile| lookup.answer(&profile)) {
                         Ok(answer) => answer,
                         Err(text) => {
-                            let embed = commands::failure_card(lookup.definition().title, &text);
-                            (text, embed)
+                            let card = commands::failure_card(lookup.definition().title, &text);
+                            (text, card)
                         }
                     };
                     actions.extend(match requester {
@@ -184,7 +184,7 @@ impl Core {
                             self.answer_in_game(chat, text);
                             vec![Action::EditResponse {
                                 token: interaction.token,
-                                card: embed,
+                                card,
                             }]
                         }
                     })

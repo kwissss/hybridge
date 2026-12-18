@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::embeds::{GREEN, RED, YELLOW, alert};
+use super::cards::{GREEN, RED, YELLOW, alert};
 use super::offers::{Held, Offer};
 use super::panel_pages::Area;
 use super::posts::Owner;

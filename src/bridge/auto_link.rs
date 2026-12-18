@@ -2,8 +2,8 @@ use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::cards::{GREEN, escaped};
 use super::commands::{self, Level};
-use super::embeds::{GREEN, escaped};
 use super::lookups::{KeyState, LinkCheck, Purpose};
 use super::{
     Action, Block, ButtonPress, Card, Core, Link, MemberSearch, MessageRef, Panel, PanelButton,

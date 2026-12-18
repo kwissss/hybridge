@@ -2,9 +2,9 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::auto_ranks::{Judgement, Preview, RankRule};
+use super::cards::escaped;
 use super::commands::Level;
 use super::components::{BUTTONS_IN_A_ROW, Paging, turned};
-use super::embeds::escaped;
 use super::panel::{PanelInput, settings_audit};
 use super::panel_pages::{Answer, Area, Blocks, Control, Page};
 use super::panel_view::{Block, Select, Style, page_button};

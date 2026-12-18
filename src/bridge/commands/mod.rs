@@ -18,8 +18,8 @@ pub(super) mod skyblock;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::cards::RED;
 pub use super::directory::valid_player_name;
-use super::embeds::RED;
 use super::{Action, Caller, Card, Core, DiscordUser, Interaction, Requester};
 use guild::Guild;
 

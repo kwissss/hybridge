@@ -2,8 +2,8 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::answer_style::plural;
+use super::cards::{RED, alert, unix};
 use super::commands::Definition;
-use super::embeds::{RED, alert, unix};
 use super::{Action, Core, Part};
 
 const WINDOW: Duration = Duration::from_secs(24 * 3600);

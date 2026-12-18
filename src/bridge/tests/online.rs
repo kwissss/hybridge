@@ -253,10 +253,13 @@ fn a_line_that_the_filter_guard_lengthens_still_fits() {
     let shown = actions
         .iter()
         .find_map(|action| match action {
-            Action::PostEmbeds { embeds, .. } => embeds
+            Action::PostChat {
+                lines: RelayedLines::Embeds(embeds),
+                ..
+            } => embeds
                 .iter()
-                .find(|embed| embed.description.starts_with("60 of 60 online, "))
-                .map(|embed| embed.description.clone()),
+                .find(|embed| embed.text.starts_with("60 of 60 online, "))
+                .map(|embed| embed.text.clone()),
             _ => None,
         })
         .expect("the answer reaches the bridge channel");

@@ -5,8 +5,8 @@ use super::bans::BAN;
 use super::guild::{DEMOTE, KICK};
 use super::moderation::Waiting;
 use super::{Definition, Level, audit_entry, failure_card, find};
+use crate::bridge::cards::{RED, YELLOW, unix};
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::embeds::{RED, YELLOW, unix};
 use crate::bridge::officer_actions::{OfficerAction, Reply, Work};
 use crate::bridge::posts::Owner;
 use crate::bridge::{Action, Button, ButtonPress, Card, Core, MessageRef, Part, Post, Response};
@@ -83,18 +83,18 @@ impl Core {
             return vec![];
         };
         let title = request.definition.title;
-        let answer = |embed| match reply {
+        let answer = |card| match reply {
             Reply::NameCheck(_) => Action::Respond {
                 interaction: interaction.clone(),
-                response: Response::UpdateCard(embed),
+                response: Response::UpdateCard(card),
             },
             Reply::Deferred(_) => Action::EditResponse {
                 token: interaction.token.clone(),
-                card: embed,
+                card,
             },
             _ => Action::Respond {
                 interaction: interaction.clone(),
-                response: Response::PrivateCard(embed),
+                response: Response::PrivateCard(card),
             },
         };
         let Some(channel) = self

@@ -1,11 +1,11 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::cards::{RED, YELLOW};
 use super::commands::approvals::Approval;
 use super::commands::moderation::Credit;
 use super::commands::run::level_refusal;
 use super::commands::{self, Definition, Level, audit_entry, audit_facts, failure_card, guild};
-use super::embeds::{RED, YELLOW};
 use super::limits::DailyLimit;
 use super::rank_limits::RankAsked;
 use super::runner::{Outcome, Owner, Reader};
@@ -182,8 +182,8 @@ impl OfficerAction {
     pub(super) fn answered(self, outcome: Outcome) -> Vec<Action> {
         let (reply, color) = outcome.reply();
         let audit = self.audit(&reply, color);
-        let embed = Card::titled(self.definition.title, &reply, color);
-        let answer = self.reply.and_then(|to| to.answer(embed));
+        let card = Card::titled(self.definition.title, &reply, color);
+        let answer = self.reply.and_then(|to| to.answer(card));
         answer.into_iter().chain([audit]).collect()
     }
 

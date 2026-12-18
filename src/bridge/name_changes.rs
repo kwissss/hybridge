@@ -1,4 +1,4 @@
-use super::embeds::{YELLOW, notification};
+use super::cards::{YELLOW, notification};
 use super::{Action, Core};
 
 impl Core {

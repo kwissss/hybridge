@@ -201,14 +201,13 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
         [
             chat_post(
                 OFFICER_CHANNEL,
-                vec![embed(Some("VIP"), "Steve", GRAY, &["!status"])],
+                vec![embed("Steve", GRAY, &["!status"])],
                 Chat::Officer,
                 1
             ),
             embeds_to(
                 OFFICER_CHANNEL,
                 vec![embed(
-                    None,
                     "KRISTIAAAAAAAAAN",
                     GRAY,
                     &["Hypixel connected, Discord connected, up 2s."]
@@ -284,14 +283,14 @@ fn help_on_discord_lists_every_command_by_level_privately() {
     let actions = core.handle(slash("help", 7, "t1"), now);
     let [
         Action::Respond {
-            response: Response::PrivateCard(embed),
+            response: Response::PrivateCard(card),
             ..
         },
     ] = actions.as_slice()
     else {
         panic!("{actions:?}");
     };
-    let text = &card_text(embed);
+    let text = &card_text(card);
     assert!(
         text.starts_with(
             "**For members**\n\
@@ -321,7 +320,7 @@ fn help_on_discord_lists_every_command_by_level_privately() {
             .contains("`/logout` · Log the bridge account out and start a new Microsoft login"),
         "{text}"
     ); // Discord allows 4000 characters of text in a card.
-    assert!(embed.sections.concat().chars().count() <= 4000, "{text}");
+    assert!(card.sections.concat().chars().count() <= 4000, "{text}");
 }
 
 #[test]
@@ -395,7 +394,7 @@ fn game_commands_get_no_reply_while_the_bridge_account_cannot_speak() {
     assert_eq!(
         actions
             .iter()
-            .filter(|action| matches!(action, Action::PostEmbeds { .. }))
+            .filter(|action| matches!(action, Action::PostChat { .. }))
             .count(),
         1,
         "only Steve's line reaches Discord: {actions:?}"
@@ -519,7 +518,7 @@ fn prefix_commands_from_discord_run_after_the_relayed_message() {
         posted.extend(
             actions
                 .iter()
-                .filter(|action| matches!(action, Action::PostEmbeds { .. }))
+                .filter(|action| matches!(action, Action::PostChat { .. }))
                 .map(|action| format!("{action:?}")),
         );
         sent.extend(sends(actions));
@@ -532,7 +531,7 @@ fn prefix_commands_from_discord_run_after_the_relayed_message() {
             "{:?}",
             embeds_to(
                 GUILD_CHANNEL,
-                vec![embed(None, "KRISTIAAAAAAAAAN", GRAY, &[answer])]
+                vec![embed("KRISTIAAAAAAAAAN", GRAY, &[answer])]
             )
         )]
     );

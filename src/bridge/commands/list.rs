@@ -1,8 +1,8 @@
 use std::time::{Duration, Instant};
 
 use super::{Definition, Invocation, Level, Run, failure_card};
+use crate::bridge::cards::{GREEN, escaped};
 use crate::bridge::components::grouped;
-use crate::bridge::embeds::{GREEN, escaped};
 use crate::bridge::last_seen::Presence;
 use crate::bridge::{Action, Card, Core, Requester, Response};
 

@@ -2,10 +2,10 @@ use std::time::{Duration, Instant};
 
 use super::online::ONLINE;
 use super::{Definition, GUILD_MEMBER, Level, Run, guild};
+use crate::bridge::cards::{GREEN, RED, YELLOW};
 use crate::bridge::chat_line::{self, ChatLine};
 use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::embeds::{GREEN, RED, YELLOW};
 use crate::bridge::officer_actions::{OfficerAction, Reply};
 use crate::bridge::runner::{NO_ANSWER, Outcome, Owner, Read, Reader};
 use crate::bridge::{Action, Card, Core, Interaction, Response, commands::replies};
@@ -90,7 +90,7 @@ const MOTD_LIST: Definition = query(
     "g motd list",
 );
 
-// Discord shows at most 4096 characters in an embed's description.
+// A card shows at most 4000 characters, and the title needs some of them.
 const MAX_OUTPUT: usize = 3900;
 // Hypixel's one-line answers when a query has nothing to show.
 const NOTHING_TO_SHOW: [&str; 3] = [

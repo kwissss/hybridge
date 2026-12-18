@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
+use super::cards::YELLOW;
 use super::commands::{Level, failure_card};
-use super::embeds::YELLOW;
 use super::lookups::KeyState;
 use super::panel_pages::{AREAS, Answer, Area, Click, Control};
 use super::setting::{Key, SettingValue};

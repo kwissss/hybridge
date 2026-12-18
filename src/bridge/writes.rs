@@ -7,7 +7,7 @@ impl Core {
         if std::mem::replace(&mut self.writes_failing, failing) == failing {
             return vec![];
         }
-        let embed = match result {
+        let card = match result {
             Err(err) => alert(
                 format!(
                     "Cannot write to the database, so changes stay in memory and a restart \
@@ -23,6 +23,6 @@ impl Core {
                 GREEN,
             ),
         };
-        vec![Action::alert(embed)]
+        vec![Action::alert(card)]
     }
 }

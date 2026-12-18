@@ -21,18 +21,18 @@ pub(super) fn unlink_slash(user: u64, player: &str, roles: &[u64]) -> Event {
 fn code_of(actions: &[Action]) -> String {
     let [
         Action::Respond {
-            response: Response::PrivateCard(embed),
+            response: Response::PrivateCard(card),
             ..
         },
     ] = actions
     else {
         panic!("{actions:?}");
     };
-    let start = card_text(embed)
+    let start = card_text(card)
         .find("!link ")
         .expect("the reply names the command")
         + 6;
-    card_text(embed)[start..start + 6].to_string()
+    card_text(card)[start..start + 6].to_string()
 }
 
 #[test]
@@ -268,7 +268,7 @@ fn the_hypixel_profile_refuses_another_or_no_discord_account() {
     let (mut core, now) = connected_core_with(settings().with_lookups(false));
     let actions = core.handle(profile_link("kwis."), now);
     assert!(
-        matches!(actions.as_slice(), [Action::Respond { response: Response::Card(embed) | Response::PrivateCard(embed), .. }] if card_text(embed).starts_with("Linking through the Hypixel profile needs the Hypixel API key.")),
+        matches!(actions.as_slice(), [Action::Respond { response: Response::Card(card) | Response::PrivateCard(card), .. }] if card_text(card).starts_with("Linking through the Hypixel profile needs the Hypixel API key.")),
         "{actions:?}"
     );
 }
@@ -350,15 +350,15 @@ fn a_linked_member_hears_about_their_link() {
     let reply = core.handle(link_slash(9, "t1", &[""]), now);
     let [
         Action::Respond {
-            response: Response::Card(embed) | Response::PrivateCard(embed),
+            response: Response::Card(card) | Response::PrivateCard(card),
             ..
         },
     ] = reply.as_slice()
     else {
         panic!("{reply:?}");
     };
-    assert!(card_text(embed).starts_with("You are linked to PolarBlunk. Type `!link "));
-    assert!(card_text(embed).ends_with("to link another account instead."));
+    assert!(card_text(card).starts_with("You are linked to PolarBlunk. Type `!link "));
+    assert!(card_text(card).ends_with("to link another account instead."));
 }
 
 #[test]
@@ -388,7 +388,7 @@ fn without_an_api_key_the_hint_names_only_guild_chat() {
     let reply = core.handle(link_slash(7, "t1", &[""]), now);
     let [
         Action::Respond {
-            response: Response::Card(embed) | Response::PrivateCard(embed),
+            response: Response::Card(card) | Response::PrivateCard(card),
             ..
         },
     ] = reply.as_slice()
@@ -396,9 +396,9 @@ fn without_an_api_key_the_hint_names_only_guild_chat() {
         panic!("{reply:?}");
     };
     assert!(
-        card_text(embed).ends_with("to link your Minecraft account."),
+        card_text(card).ends_with("to link your Minecraft account."),
         "{}",
-        card_text(embed)
+        card_text(card)
     );
 }
 
@@ -465,13 +465,9 @@ fn only_admins_force_link_and_only_valid_names() {
             answer("Force link", "That is not a valid player name.", RED),
         ),
     ];
-    for (name, event, embed) in cases {
+    for (name, event, card) in cases {
         let (mut core, now) = connected_core();
-        assert_eq!(
-            core.handle(event, now),
-            [reply("t9", embed, true)],
-            "{name}"
-        );
+        assert_eq!(core.handle(event, now), [reply("t9", card, true)], "{name}");
     }
 }
 

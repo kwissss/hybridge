@@ -341,14 +341,14 @@ fn text_that_a_setting_cannot_read_is_refused_privately() {
         let actions = core.handle(click(control, &[value], "b1"), now);
         let [
             Action::Respond {
-                response: Response::PrivateCard(embed),
+                response: Response::PrivateCard(card),
                 ..
             },
         ] = actions.as_slice()
         else {
             panic!("{control}: {actions:?}");
         };
-        assert_eq!(card_text(embed), expected, "{control}");
+        assert_eq!(card_text(card), expected, "{control}");
     }
 }
 
@@ -403,6 +403,7 @@ fn each_page_shows_each_of_its_settings() {
         (Key::SyncNicknames, "roles"),
         (Key::AutoLink, "roles"),
         (Key::Prefix, "relay"),
+        (Key::ChatStyle, "relay"),
         (Key::LinkEncoder, "relay"),
         (Key::FilteredWords, "relay"),
         (Key::LoginNotices, "notifications"),
