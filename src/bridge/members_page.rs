@@ -6,9 +6,10 @@ use super::answer_style::thousands;
 use super::cards::{escaped, unix};
 use super::commands::{Level, valid_player_name};
 use super::components::{Paging, turned};
+use super::directory::Player;
 use super::guild_api::{ApiGuild, ApiMember};
 use super::last_seen::Presence;
-use super::lookups::Purpose;
+use super::lookups::{Ask, Purpose};
 use super::member_list::{ListWanted, Member};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
@@ -57,14 +58,21 @@ impl Core {
     pub(super) fn read_guild(&mut self, now: Instant) -> Vec<Action> {
         self.members.reading = true;
         self.want_member_list(ListWanted::Fresh);
-        let account = self.bridge_account.name().map(String::from);
-        let Some(account) = account.filter(|_| self.settings.lookups()) else {
+        let account = self.bridge_account.uuid().map(String::from);
+        let Some(uuid) = account.filter(|_| self.settings.lookups()) else {
             self.members.guild = None;
             self.members.guild_reading = false;
             return vec![];
         };
         self.members.guild_reading = true;
-        self.look_up(account, None, Purpose::Guild, now)
+        let name = self.shown_name(&uuid).to_string();
+        let ask = Ask {
+            requester: None,
+            player: name.clone(),
+            purpose: Purpose::Guild,
+        };
+        let outcomes = self.lookups.uuid_found(ask, Ok(Player { uuid, name }), now);
+        self.lookup_outcomes(outcomes, now)
     }
 
     // The guild data names no member, so the player directory names the members whom the

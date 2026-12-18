@@ -439,9 +439,9 @@ fn each_page_shows_each_of_its_settings() {
     }
 }
 
-// Each pick-one setting's menu, then each option picked in turn with its name in the audit entry.
+// Each pick-one setting's menu, then each choice picked in turn with its name in the audit entry.
 #[test]
-fn each_option_of_a_pick_one_setting_shows_its_label_and_its_name() {
+fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
     type Pairs = &'static [(&'static str, &'static str)];
     let cases: [(&str, &str, &str, Pairs, Pairs); 3] = [
         (
@@ -508,7 +508,7 @@ fn each_option_of_a_pick_one_setting_shows_its_label_and_its_name() {
             ],
         ),
     ];
-    for (page, name, selected, options, picks) in cases {
+    for (page, name, selected, choices, picks) in cases {
         let (mut core, now) = ready_core();
         open(&mut core, now);
         let shown = core.handle(click(&format!("area:{page}"), &[], "b1"), now);
@@ -527,7 +527,7 @@ fn each_option_of_a_pick_one_setting_shows_its_label_and_its_name() {
             Some(Select::Choice {
                 id: id.clone(),
                 placeholder: "Pick one".into(),
-                options: options
+                options: choices
                     .iter()
                     .map(|&(label, value)| (label.into(), value.into()))
                     .collect(),

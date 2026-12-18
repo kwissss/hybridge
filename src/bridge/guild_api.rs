@@ -14,10 +14,9 @@ pub struct ApiMember {
 // By UUID without dashes, in lowercase.
 pub type ApiMembers = HashMap<String, ApiMember>;
 
-// The guild of the bridge account, whose UUID no last seen row keeps.
+// The guild of the bridge account.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ApiGuild {
-    pub account: String,
     pub members: ApiMembers,
 }
 

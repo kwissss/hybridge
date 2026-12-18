@@ -63,7 +63,7 @@ const LEVEL: &str = "Write the level as a whole number, such as 100.";
 const LIMIT: &str = "Write the limit as a whole number, such as 10, or off.";
 const CONDITION: &str = "Write a whole number above 0, such as 30, or off.";
 
-// An option of a pick-one setting: its word in a variable, the store, and the menu, its name in
+// A choice of a pick-one setting: its word in a variable, the store, and the menu, its name in
 // the panel's title, the audit entry, and the change history, and its label in the menu.
 struct Choice {
     value: SettingValue,
@@ -86,7 +86,7 @@ const fn choice(
     }
 }
 
-// The menu lists the options in the order of their table.
+// The menu lists the choices in the order of their table.
 static STYLES: [Choice; 4] = [
     choice(
         SettingValue::Style(ChatStyle::Embed),
@@ -282,14 +282,14 @@ impl SettingKind {
     // The words of a pick-one setting, such as "on, latest, or off".
     fn words(self) -> String {
         let words: Vec<&str> = self.choices().iter().map(|choice| choice.word).collect();
-        let (last, rest) = words.split_last().expect("a choice has options");
+        let (last, rest) = words.split_last().expect("a pick-one setting has choices");
         match rest {
             [only] => format!("{only} or {last}"),
             _ => format!("{}, or {last}", rest.join(", ")),
         }
     }
 
-    // The label and the word of each option of a pick-one setting, for its menu.
+    // The label and the word of each choice of a pick-one setting, for its menu.
     pub(super) fn menu(self) -> Vec<(String, String)> {
         self.choices()
             .iter()
@@ -305,7 +305,7 @@ impl SettingValue {
             .chain(&LOGINS)
             .chain(&STYLES)
             .find(|choice| choice.value == *self)
-            .expect("each option has a row")
+            .expect("each choice has a row")
     }
 
     // The text in the store, which parse reads back.
