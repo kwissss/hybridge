@@ -8,7 +8,7 @@ use super::officer_actions::{Asker, Reply};
 use super::panel_view::BLURPLE;
 use super::{
     Action, Button, ButtonPress, Card, Core, FormField, Interaction, ModalSubmit, PanelResponse,
-    Response,
+    PlayerUuid, Response,
 };
 
 // The buttons of the member card and their forms, such as member:kick:Steve.
@@ -86,8 +86,13 @@ fn ban_text(ban: &Ban) -> String {
 
 impl Core {
     // The card is private, so an action never changes the shared panel for others.
-    pub(super) fn member_picked(&self, player: &str, interaction: Interaction) -> Vec<Action> {
-        let uuid = self.uuid_of(player);
+    // A pending member, whom the directory could not name yet, has no UUID.
+    pub(super) fn member_picked(
+        &self,
+        uuid: Option<PlayerUuid>,
+        player: &str,
+        interaction: Interaction,
+    ) -> Vec<Action> {
         let rank = uuid.and_then(|uuid| self.listed_rank(uuid));
         let rank = rank.unwrap_or("not known yet");
         let seen = match uuid.map(|uuid| self.presence(uuid)) {

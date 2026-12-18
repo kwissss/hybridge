@@ -1,4 +1,4 @@
-use super::auto_links::{MOJANG_STEVE, STEVE, link};
+use super::auto_links::{MOJANG_STEVE, link};
 use super::joining_page::{audit_texts, private_text};
 use super::panel::{PANEL, click, input, panel_of, text};
 use super::*;
@@ -95,11 +95,7 @@ pub(super) fn edited(actions: &[Action]) -> String {
 #[test]
 fn an_officer_opens_the_page_and_it_lists_the_members_by_rank() {
     let (mut core, now) = connected_core_with((settings().with_lookups(false), {
-        let alex = seen_members(&[(
-            player_uuid("0123456789abcdef0123456789abcdef"),
-            "Alex",
-            1_690_000_000,
-        )]);
+        let alex = seen_members(&[(ALEX, "Alex", 1_690_000_000)]);
         Kept {
             links: vec![link(7, "Steve")],
             player_names: [

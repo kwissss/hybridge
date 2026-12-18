@@ -1,9 +1,6 @@
-use super::auto_ranks::{
-    ALEX, MOJANG_DAVE, guild, list_with_dave, members, profile, ranked_list, rule,
-};
+use super::auto_ranks::{MOJANG_DAVE, guild, list_with_dave, members, profile, ranked_list, rule};
 use super::members_page::{BRIDGE_ACCOUNT, feed, fetches};
 use super::panel::input;
-use super::player_directory::BOB;
 use super::*;
 
 const DAY: Duration = Duration::from_secs(86_400);
@@ -138,8 +135,6 @@ fn the_run_refreshes_levels_and_skips_the_day_when_hypixel_does_not_answer_for_o
 
 #[test]
 fn a_new_member_gets_a_level_only_while_a_level_rule_runs() {
-    let dave = player_uuid("da7eda7eda7eda7eda7eda7eda7eda7e");
-    let mojang_dave = r#"{"id":"da7eda7eda7eda7eda7eda7eda7eda7e","name":"Dave"}"#;
     let joins = |settings: Settings, rules: Vec<RankRule>| {
         let (mut core, now) = ready_core_with((
             settings,
@@ -149,8 +144,8 @@ fn a_new_member_gets_a_level_only_while_a_level_rule_runs() {
             },
         ));
         core.handle(line("Dave joined the guild!"), now);
-        let found = core.handle(fetched(Fetch::UuidOfName("dave".into()), mojang_dave), now);
-        found.contains(&Action::Fetch(Fetch::Profiles(dave)))
+        let found = core.handle(fetched(Fetch::UuidOfName("dave".into()), MOJANG_DAVE), now);
+        found.contains(&Action::Fetch(Fetch::Profiles(DAVE)))
     };
     let level = vec![
         rule("Member", None, None, None),

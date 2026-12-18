@@ -1,7 +1,6 @@
 use super::approvals::{
     SECOND_OFFICER, audit_of, kick_with_name_check, press_by, told, with_approval,
 };
-use super::auto_links::STEVE;
 use super::head_emojis::{head, listed};
 use super::moderation::{OFFICER, officer_slash};
 use super::*;
@@ -18,7 +17,7 @@ fn pending() -> PendingApproval {
         post: post(),
         officer: OFFICER,
         command: "/demote Steve".into(),
-        player: Some(STEVE),
+        player_uuid: Some(STEVE),
     }
 }
 
@@ -91,7 +90,7 @@ fn a_request_keeps_the_players_uuid_only_when_the_directory_knows_the_name() {
                 post: post(),
                 officer: OFFICER,
                 command: "/kick Bob spam".into(),
-                player: None,
+                player_uuid: None,
             }
         ]))]
     );
@@ -105,7 +104,7 @@ fn the_restart_dm_shows_the_head_of_a_kept_uuid_and_none_without_one() {
             message: NonZeroU64::new(5001).unwrap(),
         },
         command: "/kick Bob spam".into(),
-        player: None,
+        player_uuid: None,
         ..pending()
     };
     let mut core = core_from((

@@ -1,4 +1,4 @@
-use super::auto_links::{STEVE, mojang};
+use super::auto_links::mojang;
 use super::*;
 
 const LINK_FIRST: &str = "Link your Minecraft account first, with /link on Discord.";

@@ -5,7 +5,7 @@ use super::answer_style::duration;
 use super::cards::{GREEN, YELLOW, notification, unix};
 use super::commands::Level;
 use super::panel_pages::Area;
-use super::{Action, Card, Chat, Core, Link, Part, durations};
+use super::{Action, Card, Core, Link, Part, durations};
 
 const LINK_FIRST: &str = "Link your Minecraft account first, with /link on Discord.";
 
@@ -26,22 +26,6 @@ pub(super) struct NoticeChange {
 }
 
 impl Core {
-    pub(super) fn notice_answer_in_game(
-        &mut self,
-        chat: Chat,
-        changed: Result<NoticeChange, String>,
-        now: Instant,
-    ) -> Vec<Action> {
-        match changed {
-            Ok(changed) => {
-                let mut actions = self.reply_in_game(chat, changed.line, now);
-                actions.extend(changed.actions);
-                actions
-            }
-            Err(text) => self.reply_in_game(chat, text, now),
-        }
-    }
-
     pub(super) fn inactivity_notice(&self, member: NonZeroU64) -> Option<&InactivityNotice> {
         self.inactivity_notices
             .iter()

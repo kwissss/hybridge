@@ -1,5 +1,6 @@
 use std::time::{Instant, SystemTime};
 
+use super::commands::link::LINK;
 use super::commands::{Definition, Level};
 use super::directory::{Player, Unknown, Waiting};
 use super::{Action, Caller, CardHead, Chat, Core, PlayerUuid, Requester};
@@ -89,17 +90,25 @@ impl Core {
         if !self.bridge_account.can_speak() {
             return actions;
         }
-        actions.extend(match found {
-            Ok(author) => self.run_command(
+        match found {
+            Ok(author) => actions.extend(self.run_command(
                 definition,
                 arguments,
                 Caller::Game(author),
                 Requester::Game(line.chat),
                 Level::Everyone,
                 now,
-            ),
-            Err(unknown) => self.reply_in_game(line.chat, unknown.text(), now),
-        });
+            )),
+            Err(unknown) => {
+                let text = unknown.text();
+                if definition.name == LINK.name
+                    && let Some(code) = arguments.first()
+                {
+                    actions.extend(self.link_code_unknown(code, &text, now));
+                }
+                actions.extend(self.reply_in_game(line.chat, text, now));
+            }
+        }
         actions
     }
 }

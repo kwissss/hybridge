@@ -20,11 +20,7 @@ fn three_in_flight() -> (Core, Instant) {
             Kept {
                 bans: vec![ban("griefing", None)],
                 links: vec![link(9, "PolarBlunk")],
-                ..seen_members(&[(
-                    player_uuid("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"),
-                    "Alex",
-                    LONG_AGO,
-                )])
+                ..seen_members(&[(ALEX, "Alex", LONG_AGO)])
             },
         ),
         four_members(),

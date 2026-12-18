@@ -1,4 +1,3 @@
-use super::auto_links::STEVE;
 use super::*;
 
 const VIP_GREEN: u32 = 0x55FF55;

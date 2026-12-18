@@ -15,18 +15,7 @@ fn reviewed() -> (Core, Instant) {
         (
             stay(Some(30), None),
             Kept {
-                ..seen_members(&[
-                    (
-                        player_uuid("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"),
-                        "Alex",
-                        LONG_AGO,
-                    ),
-                    (
-                        player_uuid("b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"),
-                        "Bob",
-                        LONG_AGO,
-                    ),
-                ])
+                ..seen_members(&[(ALEX, "Alex", LONG_AGO), (BOB, "Bob", LONG_AGO)])
             },
         ),
         four_members(),
@@ -183,21 +172,9 @@ fn the_kicks_stop_when_their_panel_closes() {
             stay(Some(30), None),
             Kept {
                 ..seen_members(&[
-                    (
-                        player_uuid("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"),
-                        "Alex",
-                        LONG_AGO,
-                    ),
-                    (
-                        player_uuid("b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"),
-                        "Bob",
-                        LONG_AGO,
-                    ),
-                    (
-                        player_uuid("c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"),
-                        "Carl",
-                        LONG_AGO,
-                    ),
+                    (ALEX, "Alex", LONG_AGO),
+                    (BOB, "Bob", LONG_AGO),
+                    (CARL, "Carl", LONG_AGO),
                 ])
             },
         ),

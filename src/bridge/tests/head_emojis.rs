@@ -1,6 +1,4 @@
-use super::auto_links::{MOJANG_STEVE, STEVE};
-use super::auto_ranks::ALEX;
-use super::player_directory::BOB;
+use super::auto_links::MOJANG_STEVE;
 use super::*;
 
 const UPLOADED: u64 = 5001;

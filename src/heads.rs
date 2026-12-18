@@ -47,13 +47,14 @@ impl Heads {
 
     pub async fn of(&self, uuid: PlayerUuid) -> Head {
         let Some(dir) = &self.dir else {
-            return Head::Url(head(uuid.as_str()));
+            return Head::Url(head(uuid));
         };
         tokio::time::timeout(WAIT, self.cached(dir, uuid))
             .await
             .unwrap_or(Head::Missing)
     }
 
+    // The cache goes by UUID, so a player who takes a free name does not get the old head.
     async fn cached(&self, dir: &Path, uuid: PlayerUuid) -> Head {
         let file = dir.join(format!("{uuid}.png"));
         let fresh = tokio::fs::metadata(&file)
@@ -63,7 +64,7 @@ impl Heads {
         if fresh && let Ok(bytes) = tokio::fs::read(&file).await {
             return Head::File(bytes);
         }
-        let Some(bytes) = self.download("/avatar/{uuid}", head(uuid.as_str())).await else {
+        let Some(bytes) = self.download("/avatar/{uuid}", head(uuid)).await else {
             return Head::Missing;
         };
         if let Err(err) = tokio::fs::write(&file, &bytes).await {
@@ -74,7 +75,7 @@ impl Heads {
 
     // A head emoji is 128 by 128 pixels.
     pub async fn emoji_image(&self, uuid: PlayerUuid) -> Option<Vec<u8>> {
-        self.download("/avatar/{uuid}/128", format!("{}/128", head(uuid.as_str())))
+        self.download("/avatar/{uuid}/128", format!("{}/128", head(uuid)))
             .await
     }
 

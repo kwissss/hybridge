@@ -19,6 +19,8 @@ pub(super) fn accept_button(id: &str) -> Option<&str> {
 
 // What the bridge found out about a join request before its SkyBlock level.
 pub struct JoinCheck {
+    // None when Mojang could not name the player.
+    pub uuid: Option<PlayerUuid>,
     // The reason of a ban, or why the bans could not be checked.
     pub ban: Result<Option<String>, String>,
     // Why auto-accept did not take the player.
@@ -26,8 +28,9 @@ pub struct JoinCheck {
 }
 
 impl JoinCheck {
-    pub fn unbanned(note: impl Into<String>) -> Self {
+    pub fn unbanned(uuid: PlayerUuid, note: impl Into<String>) -> Self {
         Self {
+            uuid: Some(uuid),
             ban: Ok(None),
             note: note.into(),
         }
@@ -43,7 +46,6 @@ enum End {
 // A card that changes once the player joins or the request expires.
 struct Posted {
     player: String,
-    // As the player directory knew it at the request.
     uuid: Option<PlayerUuid>,
     // The sections after the header.
     facts: Vec<String>,
@@ -100,11 +102,14 @@ impl Core {
         let Some(channel) = channel.filter(|_| commands::valid_player_name(player)) else {
             return vec![];
         };
-        if level.is_none() && self.settings.lookups() {
-            return self.look_up(player.into(), None, Purpose::JoinCard(check), now);
+        if let (None, Some(uuid)) = (&level, check.uuid)
+            && self.settings.lookups()
+        {
+            return self.look_up_uuid(player, uuid, Purpose::JoinCard(check), now);
         }
-        let mut facts = vec![self.request_facts(player, &check.ban, level)];
-        facts.extend(self.history(player));
+        let uuid = check.uuid;
+        let mut facts = vec![self.request_facts(uuid, &check.ban, level)];
+        facts.extend(uuid.and_then(|uuid| self.history(uuid)));
         if !check.note.is_empty() {
             facts.push(check.note);
         }
@@ -121,7 +126,6 @@ impl Core {
             })
             .into_iter()
             .collect();
-        let uuid = self.uuid_of(player);
         let card = Card::in_depth(YELLOW, uuid, sections, buttons);
         let (tag, post) = self
             .posts
@@ -139,11 +143,11 @@ impl Core {
 
     fn request_facts(
         &self,
-        player: &str,
+        uuid: Option<PlayerUuid>,
         ban: &Result<Option<String>, String>,
         level: Option<Result<u64, String>>,
     ) -> String {
-        let mut lines = vec![match self.link_of_player(player) {
+        let mut lines = vec![match uuid.and_then(|uuid| self.link_of_uuid(uuid)) {
             Some(link) => format!("🔗 Linked to <@{}>.", link.discord),
             None => "🔗 Not linked to a Discord account.".into(),
         }];
@@ -165,7 +169,7 @@ impl Core {
         }
         if self.waitlist_open() {
             let queue = self.waitlist.queue.len();
-            lines.push(match self.queue_place(player) {
+            lines.push(match uuid.and_then(|uuid| self.queue_place(uuid)) {
                 Some(place) => format!("⏳ Number {place} on the waitlist."),
                 None if queue > 0 => format!("⏳ Not on the waitlist, and {}", waiting(queue)),
                 None if !self.waitlist.offers.is_empty() => {

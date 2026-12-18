@@ -98,7 +98,12 @@ fn answer(
     now: Instant,
 ) -> Vec<Action> {
     match (requester, changed) {
-        (Requester::Game(chat), changed) => core.notice_answer_in_game(chat, changed, now),
+        (Requester::Game(chat), Ok(changed)) => {
+            let mut actions = core.reply_in_game(chat, changed.line, now);
+            actions.extend(changed.actions);
+            actions
+        }
+        (Requester::Game(chat), Err(text)) => core.reply_in_game(chat, text, now),
         (Requester::Slash(interaction, _), changed) => {
             let (card, actions) = match changed {
                 Ok(changed) => (Card::titled(title, &changed.text, GREEN), changed.actions),

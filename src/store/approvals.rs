@@ -11,7 +11,7 @@ impl Store {
             [],
             |row| {
                 let command = row.get(3)?;
-                let player = row.get::<_, Option<String>>(4)?.and_then(player_uuid);
+                let player_uuid = row.get::<_, Option<String>>(4)?.and_then(player_uuid);
                 let post = discord_id(row.get(0)?)
                     .zip(discord_id(row.get(1)?))
                     .map(|(channel, message)| MessageRef { channel, message });
@@ -21,7 +21,7 @@ impl Store {
                         post,
                         officer,
                         command,
-                        player,
+                        player_uuid,
                     }))
             },
         )
@@ -43,7 +43,7 @@ impl Store {
                     sql_id(request.post.message),
                     sql_id(request.officer),
                     request.command,
-                    request.player
+                    request.player_uuid
                 ])?;
             }
             Ok(())
