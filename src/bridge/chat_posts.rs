@@ -33,7 +33,7 @@ pub enum ChatStyle {
 }
 
 impl ChatStyle {
-    fn as_player(self) -> bool {
+    pub(super) fn as_player(self) -> bool {
         matches!(self, ChatStyle::PlayerCard | ChatStyle::Player)
     }
 }
@@ -272,6 +272,7 @@ impl Core {
         let style = self.settings.chat_style();
         let lower = name.to_ascii_lowercase();
         let refused = self.chat_posts.refused(channel, now)
+            || !self.may_use_webhooks(channel)
             || lower.contains("discord")
             || lower.contains("clyde");
         if style.as_player() && refused {
@@ -383,6 +384,10 @@ impl Core {
                 *waiting = author;
             }
         }
+    }
+
+    pub(super) fn forget_webhook_refusal(&mut self, channel: NonZeroU64) {
+        self.chat_posts.refused.remove(&channel);
     }
 
     // Without Manage Webhooks, the lines go as embeds, and the alert says once how to fix it.

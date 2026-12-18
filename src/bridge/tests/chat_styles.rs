@@ -285,3 +285,37 @@ fn the_relay_page_picks_the_chat_style() {
         [expected_post(ChatStyle::Player, "hi all", 1)]
     );
 }
+
+fn manage_webhooks(granted: bool) -> Event {
+    Event::BotAccess(BotAccess {
+        manage_roles: true,
+        manage_nicknames: true,
+        webhooks: [(GUILD_CHANNEL, granted)].into(),
+        ..BotAccess::default()
+    })
+}
+
+#[test]
+fn without_manage_webhooks_the_player_styles_post_embeds_until_the_bot_gets_it() {
+    let mut core = styled(ChatStyle::Player);
+    let now = Instant::now();
+    let first = relay(&mut core, steve_says("hi all"));
+    core.handle(Event::WebhookRefused(tag_of(&first)), now);
+    core.handle(manage_webhooks(false), now);
+    let opened = core.handle(
+        super::panel::input("open:relay", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    let page = super::panel::text(super::panel::panel_of(&opened));
+    assert!(
+        page.contains(
+            "⏸️ **Chat style** · Disabled until the bot has **Manage Webhooks** in <#42>"
+        ),
+        "{page}"
+    );
+    core.handle(manage_webhooks(true), now);
+    assert_eq!(
+        untagged(relay(&mut core, steve_says("anyone?"))),
+        [expected_post(ChatStyle::Player, "anyone?", 1)]
+    );
+}

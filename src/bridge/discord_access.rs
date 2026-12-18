@@ -16,6 +16,8 @@ pub struct BotAccess {
     pub role_positions: HashMap<NonZeroU64, i64>,
     // Whether the bot can view and post in each channel.
     pub channels: HashMap<NonZeroU64, bool>,
+    // Whether the bot has Manage Webhooks in each channel.
+    pub webhooks: HashMap<NonZeroU64, bool>,
     // The channels of the bot's other servers.
     pub elsewhere: HashSet<NonZeroU64>,
     pub avatar: Option<String>,
@@ -33,6 +35,10 @@ impl Core {
     // Whether the bot has a permission on the server. Before the adapter tells, it has.
     pub(super) fn may(&self, permission: fn(&BotAccess) -> bool) -> bool {
         self.panels.access.as_ref().is_none_or(permission)
+    }
+
+    pub(super) fn may_use_webhooks(&self, channel: NonZeroU64) -> bool {
+        webhooks(self.panels.access.as_ref(), channel)
     }
 
     // Each feature that lacks a permission on Discord, such as a channel setting whose channel
@@ -72,6 +78,19 @@ impl Core {
                 until: "Disabled until the bot has **Manage Roles**".into(),
             });
         }
+        let bridge_channels = [settings.guild_channel(), settings.officer_channel()];
+        if settings.chat_style().as_player()
+            && let Some(channel) = bridge_channels
+                .into_iter()
+                .flatten()
+                .find(|&channel| !self.may_use_webhooks(channel))
+        {
+            disabled.push(Disabled {
+                feature: "Chat style",
+                area: Area::Relay,
+                until: format!("Disabled until the bot has **Manage Webhooks** in <#{channel}>"),
+            });
+        }
         if settings.sync_nicknames() && !self.may(|access| access.manage_nicknames) {
             disabled.push(Disabled {
                 feature: "Nickname sync",
@@ -104,6 +123,14 @@ impl Core {
         };
         let roles = granted(|access| access.manage_roles);
         let nicknames = granted(|access| access.manage_nicknames);
+        let webhooks_granted: Vec<NonZeroU64> = [
+            self.settings.guild_channel(),
+            self.settings.officer_channel(),
+        ]
+        .into_iter()
+        .flatten()
+        .filter(|&channel| !webhooks(old.as_ref(), channel) && self.may_use_webhooks(channel))
+        .collect();
         let log = gained(self.settings.log_channel());
         let waitlist = self.settings.waitlist_channel();
         let sign_up = gained(waitlist) && self.waitlist_sign_up() != waitlist;
@@ -114,6 +141,9 @@ impl Core {
         if sign_up {
             actions.extend(self.waitlist_moved(now));
             self.read_slots(now);
+        }
+        for channel in webhooks_granted {
+            self.forget_webhook_refusal(channel);
         }
         // Without Manage Nicknames, Discord refused every rename, so the refusals say nothing.
         if nicknames {
@@ -131,4 +161,8 @@ impl Core {
 
 fn can_post(access: Option<&BotAccess>, channel: NonZeroU64) -> bool {
     access.is_none_or(|access| access.channels.get(&channel) != Some(&false))
+}
+
+fn webhooks(access: Option<&BotAccess>, channel: NonZeroU64) -> bool {
+    access.is_none_or(|access| access.webhooks.get(&channel) != Some(&false))
 }

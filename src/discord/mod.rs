@@ -25,7 +25,7 @@ use twilight_model::channel::message::component::Component;
 use twilight_model::channel::message::{MessageFlags, MessageType};
 use twilight_model::guild::PartialMember;
 use twilight_model::id::Id;
-use twilight_model::id::marker::UserMarker;
+use twilight_model::id::marker::{GuildMarker, UserMarker};
 use twilight_model::user::User;
 
 use crate::bridge::{
@@ -46,7 +46,7 @@ pub async fn run_gateway(
         .resource_types(panel::CACHED)
         .build();
     // Discord sends MEMBER_UPDATE for the bot's own member without the GUILD_MEMBERS intent.
-    // It and GUILD_UPDATE keep the cache behind the panel's warnings current.
+    // It and GUILD_UPDATE keep the cache behind the bot's access current.
     let wanted = EventTypeFlags::READY
         | EventTypeFlags::RESUMED
         | EventTypeFlags::MESSAGE_CREATE
@@ -66,6 +66,13 @@ pub async fn run_gateway(
     while let Some(item) = shard.next_event(wanted).await {
         if let Ok(event) = &item {
             cache.update(event);
+            // A disabled feature starts once the bot gets its permission, without a panel.
+            if let Some(bot) = own_id
+                && let Some(guild) = access_changed(event, bot)
+                && let Some(access) = panel::server_access(guild, &cache, bot)
+            {
+                let _ = priority.send(Event::BotAccess(access));
+            }
         }
         let event = match item {
             Ok(GatewayEvent::Ready(ready)) => {
@@ -202,6 +209,22 @@ pub async fn run_gateway(
     }
     error!("the Discord gateway closed for good, check the Discord token");
     let _ = priority.send(Event::Disconnected(Side::Discord));
+}
+
+// The server whose change can change what the bot may do there.
+fn access_changed(event: &GatewayEvent, bot: Id<UserMarker>) -> Option<Id<GuildMarker>> {
+    match event {
+        GatewayEvent::GuildCreate(guild) => Some(guild.id()),
+        GatewayEvent::GuildUpdate(guild) => Some(guild.id),
+        GatewayEvent::MemberUpdate(member) if member.user.id == bot => Some(member.guild_id),
+        GatewayEvent::ChannelCreate(channel) => channel.guild_id,
+        GatewayEvent::ChannelUpdate(channel) => channel.guild_id,
+        GatewayEvent::ChannelDelete(channel) => channel.guild_id,
+        GatewayEvent::RoleCreate(role) => Some(role.guild_id),
+        GatewayEvent::RoleUpdate(role) => Some(role.guild_id),
+        GatewayEvent::RoleDelete(role) => Some(role.guild_id),
+        _ => None,
+    }
 }
 
 // twilight's shard sends its heartbeats only while it is polled, so the shard loop never
