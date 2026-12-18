@@ -77,7 +77,7 @@ fn the_bridge_reads_both_sources_at_the_start_and_every_5_minutes() {
 }
 
 #[test]
-fn each_alert_has_a_setting_that_stops_its_reads() {
+fn each_kind_of_news_has_a_setting_that_stops_its_reads() {
     for (status, version, expected) in [
         (true, false, vec![&Fetch::HypixelStatus]),
         (false, true, vec![&Fetch::SkyBlockVersion]),
@@ -94,7 +94,7 @@ fn each_alert_has_a_setting_that_stops_its_reads() {
 }
 
 #[test]
-fn both_alerts_are_on_by_default() {
+fn both_kinds_of_news_are_on_by_default() {
     let mut core = core_from(Settings::default());
     let actions = core.handle(Event::Tick, Instant::now());
     assert_eq!(
