@@ -7,11 +7,12 @@ use super::commands::run::level_refusal;
 use super::commands::{self, Definition, Level, audit_embed, failure_embed, guild, result_embed};
 use super::embeds::{Embed, RED, YELLOW};
 use super::limits::DailyLimit;
+use super::rank_limits::RankAsked;
 use super::runner::{Outcome, Owner, Reader};
 use super::{Action, Core, Interaction, Kick, MessageRef, Response};
 
 // An officer's guild command or ban, from any entry. It passes its gates in a fixed order: the
-// level, the daily limit, the name check, the approval request, the UUID lookup of a ban or an
+// level, the daily limit, the rank limit, the name check, the approval request, the UUID lookup of a ban or an
 // invite, the count, and the run. A gate that it passed leaves its mark in the data, so a wait
 // comes back to `pass_gates` and goes on at the next gate.
 pub(super) struct OfficerAction {
@@ -29,6 +30,8 @@ pub(super) struct OfficerAction {
     pub(super) approval: Approval,
     // Asked before the name check, until the officer passes it.
     pub(super) question: Option<String>,
+    // Checked against the officer's rank limit, until the officer passes it.
+    pub(super) rank: Option<RankAsked>,
     pub(super) work: Work,
     // Where the outcome in the game goes, once the action runs.
     pub(super) reply: Option<Reply>,
@@ -97,6 +100,20 @@ impl Reply {
         }
     }
 
+    // A new slash command waits with a deferred response, which the answer then edits.
+    pub(super) fn deferred(self) -> (Option<Action>, Reply) {
+        match self {
+            Reply::New(interaction) => (
+                Some(Action::Respond {
+                    interaction: interaction.clone(),
+                    response: Response::Deferred { ephemeral: true },
+                }),
+                Reply::Deferred(interaction),
+            ),
+            other => (None, other),
+        }
+    }
+
     pub(super) fn answer(self, embed: Embed) -> Option<Action> {
         match self {
             Reply::New(interaction) | Reply::NameCheck(interaction) => Some(Action::Respond {
@@ -136,6 +153,7 @@ impl OfficerAction {
             limit: None,
             approval: Approval::NotNeeded,
             question: None,
+            rank: None,
             work,
             reply: None,
         }
@@ -221,7 +239,7 @@ impl Core {
     // so each pass checks the limit again.
     pub(super) fn pass_gates(
         &mut self,
-        mut action: OfficerAction,
+        action: OfficerAction,
         reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
@@ -236,6 +254,11 @@ impl Core {
             actions.push(alert);
             return actions;
         }
+        let (action, reply) = match self.pass_rank_limit(action, reply, now) {
+            Ok(passed) => passed,
+            Err(actions) => return actions,
+        };
+        let mut action = action;
         if let Some(question) = action.question.take() {
             return self.ask_to_confirm(action, &question, reply, now);
         }

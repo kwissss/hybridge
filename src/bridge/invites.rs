@@ -2,19 +2,16 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::commands::{Level, failure_embed, guild, result_embed};
+use super::commands::{failure_embed, guild, result_embed};
 use super::directory::{Missing, Player, Unknown, Waiting};
 use super::embeds::{Embed, RED, unix};
-use super::officer_actions::{Invitee, Officer, OfficerAction, Reply, Work};
+use super::officer_actions::{Invitee, OfficerAction, Reply, Work};
 use super::runner::{Outcome, Owner};
-use super::{Action, Core, Response};
+use super::{Action, Core};
 
 // Hypixel keeps an offline invite until the player comes online, which the bridge cannot see,
 // so it keeps the officer as long as a waitlist offer holds a slot.
 const OFFLINE_INVITE_KEPT: Duration = Duration::from_secs(24 * 3600);
-
-const NO_RANK_TO_GIVE: &str = "You can invite only with the guild's default rank, because you \
-                               have no guild rank and no role with a rank ceiling.";
 
 // The guild invites that officers sent through the bridge, so the join notice names them.
 #[derive(Default)]
@@ -43,17 +40,7 @@ impl Core {
         reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
-        let (deferred, reply) = match reply {
-            Reply::New(interaction) => (
-                Some(Action::Respond {
-                    interaction: interaction.clone(),
-                    response: Response::Deferred { ephemeral: true },
-                }),
-                Reply::Deferred(interaction),
-            ),
-            Reply::Message(origin) => (None, Reply::Message(origin)),
-            _ => return vec![],
-        };
+        let (deferred, reply) = reply.deferred();
         let player = action.player.clone();
         self.invites
             .finding
@@ -169,68 +156,6 @@ impl Core {
             self.run_on_own(&guild::SETRANK, player, rank, owner);
         }
         Some(invite)
-    }
-
-    // The guild's spelling of the rank that an invite gives, or why the officer cannot give it.
-    // Hypixel refuses /g setrank at or above the bridge account's rank.
-    pub(super) fn invite_rank(&mut self, rank: &str, officer: &Officer) -> Result<String, String> {
-        if !self.roster_known() {
-            self.want_roster();
-            return Err("The guild's ranks are not known yet. Try again in a minute.".into());
-        }
-        let ranks = self.roster_ranks();
-        let Some(given) = ranks.place(rank) else {
-            return Err(format!("The guild has no rank named {rank}."));
-        };
-        match self.account_rank().and_then(|own| ranks.place(own)) {
-            Some(own) if given > own => {}
-            Some(own) => {
-                return Err(format!(
-                    "The bridge account can give only ranks below its own rank, {}.",
-                    ranks.name(own)
-                ));
-            }
-            None => return Err("The bridge account's guild rank is not known yet.".into()),
-        }
-        if officer.level < Level::Admin {
-            match self.highest_rank_to_give(officer) {
-                Some(limit) if given >= limit => {}
-                Some(limit) => return Err(format!("You can give at most {}.", ranks.name(limit))),
-                None => return Err(NO_RANK_TO_GIVE.into()),
-            }
-        }
-        Ok(ranks.name(given).into())
-    }
-
-    // The ranks that the bridge account can give, highest first.
-    pub(super) fn ranks_to_give(&self) -> Vec<String> {
-        let ranks = self.roster_ranks();
-        let below = self
-            .account_rank()
-            .and_then(|own| ranks.place(own))
-            .map_or(ranks.names().len(), |own| own + 1);
-        ranks.names()[below..].to_vec()
-    }
-
-    fn account_rank(&self) -> Option<&str> {
-        let account = self.bridge_account.name()?;
-        self.roster_rank(self.uuid_of(account)?)
-    }
-
-    // The highest rank that an officer may give, as its place in the guild's ranks: the rank
-    // below their own guild rank, or the rank ceiling of their roles, whichever is higher.
-    fn highest_rank_to_give(&self, officer: &Officer) -> Option<usize> {
-        let ranks = self.roster_ranks();
-        let position = |rank: &str| ranks.place(rank);
-        let own = self
-            .links
-            .of_discord(officer.id)
-            .and_then(|link| self.roster_rank(&link.uuid))
-            .and_then(position)
-            .map(|own| own + 1)
-            .filter(|&below| below < ranks.names().len());
-        let ceiling = self.rank_ceiling(&officer.roles).and_then(position);
-        own.into_iter().chain(ceiling).min()
     }
 }
 

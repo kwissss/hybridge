@@ -75,7 +75,9 @@ impl Core {
     // A refusal or a cut list would look like a guild without members, so the old list stays.
     pub(super) fn roster_failed(&mut self, now: Instant) -> Vec<Action> {
         self.roster.next_refresh = Some(now + ROSTER_RETRY);
-        self.members_listed()
+        let mut actions = self.members_listed();
+        actions.extend(self.ranks_not_listed());
+        actions
     }
 
     // The member list comes as Hypixel's online list format, rank by rank.
@@ -130,6 +132,7 @@ impl Core {
         actions.extend(self.last_seen_listed(&players, now));
         actions.extend(self.members_listed());
         actions.extend(self.auto_link_queue(players, now));
+        actions.extend(self.ranks_listed(now));
         actions
     }
 

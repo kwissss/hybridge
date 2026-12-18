@@ -220,16 +220,20 @@ _Avoid_: Vote, sign-off, second approval
 An admin's choice on the Permissions page that lets the members of a Discord role use one moderation command that officers use, on top of the officer roles. Such a member runs it as an officer does, with the slash command or the prefix, and with the same daily limit and approval request. Permissions go to roles only, never to single members: a role with one member covers one member.
 _Avoid_: Grant, override, whitelist
 
+**Rank limit**:
+The highest guild rank that an officer may give with /invite, /setrank, /promote, or /demote. For /setrank, /promote, and /demote, the member's current rank must be within it too. An officer's rank limit is the rank below their own guild rank, which the bridge reads through their link and the member list, or the highest rank ceiling of their roles, whichever is higher. Admins have no rank limit, and every rank that the bridge gives is below the bridge account's rank. A command that gives a rank before the bridge has the member list waits for it. Automatic ranks keep to the rank rules instead.
+_Avoid_: Rank cap, max rank
+
 **Rank ceiling**:
 The highest guild rank that the members of a Discord role may give, which admins set on the Permissions page. It covers officers who have no guild rank in this guild, such as officers of a sister guild. A member with several roles has the highest of their roles' rank ceilings.
-_Avoid_: Max rank, rank cap, rank limit
+_Avoid_: Max rank, rank cap
 
 **Officer action**:
-One run of a moderation command or a ban, from a slash command, a command with the prefix in a bridge channel, the member card, the Bans page, or the purge. It passes its gates in a fixed order: the officer's level, the daily limit, the name check, the approval request, the UUID lookup of a ban or an invite, the count against the daily limit, and the run. After each wait, the action goes on at the next gate, and it checks the daily limit again. In the code, it is an `OfficerAction`.
+One run of a moderation command or a ban, from a slash command, a command with the prefix in a bridge channel, the member card, the Bans page, or the purge. It passes its gates in a fixed order: the officer's level, the daily limit, the rank limit, the name check, the approval request, the UUID lookup of a ban or an invite, the count against the daily limit, and the run. After each wait, the action goes on at the next gate, and it checks the daily limit again. In the code, it is an `OfficerAction`.
 _Avoid_: Moderation request, ban request
 
 **Invite**:
-A guild invite that an officer sends with /invite, or with `!invite` in a bridge channel. The bridge first finds the player's UUID, and it sends no invite to a guild member or a banned player. It keeps each invite that Hypixel took by the UUID for as long as Hypixel's invite lasts: 5 minutes, or 24 hours for an offline player, whose 5 minutes start when they come online. A player who joins in that time gets a join notice that names the officer. An invite can give a rank, which the bridge gives the player with `/g setrank` once they join. The rank is below the bridge account's rank. An officer gives at most the rank below their own guild rank, which the bridge reads through their link and the member list, or the highest rank ceiling of their roles, whichever is higher. An officer with neither invites with the guild's default rank only, and admins give any rank. An invite that an officer sends in the game is not the bridge's.
+A guild invite that an officer sends with /invite, or with `!invite` in a bridge channel. The bridge first finds the player's UUID, and it sends no invite to a guild member or a banned player. It keeps each invite that Hypixel took by the UUID for as long as Hypixel's invite lasts: 5 minutes, or 24 hours for an offline player, whose 5 minutes start when they come online. A player who joins in that time gets a join notice that names the officer. An invite can give a rank within the rank limit, which the bridge gives the player with `/g setrank` once they join. An invite that an officer sends in the game is not the bridge's.
 _Avoid_: Invitation (Hypixel's invitation of the bridge account to a guild), offer (a waitlist offer holds a slot and includes an invite)
 
 **Purge**:

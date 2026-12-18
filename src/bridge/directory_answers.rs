@@ -58,6 +58,9 @@ impl Core {
         for ((action, reply), found) in self.invites.finding.collect(announcement) {
             actions.extend(self.invite_found(*action, reply, found, now));
         }
+        for ((action, reply), found) in self.rank_waits.finding.collect(announcement) {
+            actions.extend(self.rank_member_found(*action, reply, found, now));
+        }
         for (finding, found) in self.joining.finding.collect(announcement) {
             actions.extend(match (finding, found) {
                 (JoinFinding::Request, found) => self.join_request_checked(found, now),

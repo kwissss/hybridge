@@ -53,6 +53,7 @@ mod permissions_page;
 mod posts;
 mod purge;
 mod purge_page;
+mod rank_limits;
 mod roles;
 mod routes;
 mod runner;
@@ -133,6 +134,7 @@ use permissions::Permissions;
 pub use permissions::RolePermissions;
 use posts::Posts;
 pub use posts::{Post, PostTag};
+use rank_limits::RankWaits;
 use roles::Roster;
 use runner::Runner;
 use send_queue::SendQueue;
@@ -240,6 +242,7 @@ pub struct Core {
     inactivity_notices: Vec<InactivityNotice>,
     limit_uses: LimitUses,
     permissions: Permissions,
+    rank_waits: RankWaits,
     join_dates: HashMap<String, JoinDate>,
     departures: Vec<Departure>,
     // A departure waits for the UUID with its time, kick, and the name of the kicker in the game.
@@ -288,6 +291,7 @@ impl Core {
             motd: Motd::new(motd_schedule),
             limit_uses: LimitUses::new(limit_uses),
             permissions: Permissions::new(role_permissions),
+            rank_waits: RankWaits::default(),
             join_dates: join_dates
                 .into_iter()
                 .map(|date| (date.uuid.clone(), date))

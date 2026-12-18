@@ -48,6 +48,7 @@ mod player_directory;
 mod purge;
 mod purge_kicks;
 mod queries;
+mod rank_limits;
 mod relay_counts;
 mod restarts;
 mod returning_players;
@@ -253,6 +254,7 @@ fn known(mut action: Action, uuid: &str) -> Action {
             ..
         }
         | Action::EditMessage { card, .. }
+        | Action::DirectMessage { card, .. }
         | Action::Respond {
             response: Response::UpdateCard(card) | Response::PrivateCard(card),
             ..
@@ -598,4 +600,51 @@ fn fetched_with_limit(
             rate_limit,
         }),
     })
+}
+
+// Steve is a Member, and the officer role gives ranks up to Officer, so officers change his
+// rank once read_ranks read the member list.
+fn ranked_kept() -> Kept {
+    let names = [
+        (auto_links::STEVE, "Steve"),
+        (members_page::BRIDGE_ACCOUNT, "KRISTIAAAAAAAAAN"),
+    ];
+    Kept {
+        player_names: names
+            .into_iter()
+            .map(|(uuid, name)| PlayerName {
+                uuid: uuid.into(),
+                name: name.into(),
+                at: wall(0),
+            })
+            .collect(),
+        role_permissions: vec![RolePermissions {
+            role: NonZeroU64::new(OFFICER_ROLE).unwrap(),
+            commands: Vec::new(),
+            rank_ceiling: Some("Officer".into()),
+        }],
+        ..Kept::default()
+    }
+}
+
+fn read_ranks(core: &mut Core, now: Instant) {
+    core.handle(slash("list", 9, "t0"), now);
+    let list = members_page::list_of(vec![
+        line("                             -- Guild Master --"),
+        members_page::listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        line(""),
+        line("                             -- Officer --"),
+        line(""),
+        line("                             -- Member --"),
+        members_page::listed("[VIP] Steve ●  ", &[true]),
+    ]);
+    members_page::feed(core, list, now);
+}
+
+// Like ready_core_with, after read_ranks, once the member list's request leaves room for the
+// next line to the game.
+fn ranked_core_with(start: impl Start) -> (Core, Instant) {
+    let (mut core, now) = ready_core_with(start);
+    read_ranks(&mut core, now);
+    (core, now + Duration::from_secs(1))
 }

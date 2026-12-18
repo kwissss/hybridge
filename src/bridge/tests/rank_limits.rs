@@ -1,0 +1,220 @@
+use super::auto_links::uuid_for;
+use super::invite_ranks::{linked_officer, listed_core, ranked_guild};
+use super::moderation::{audit, refused, slash_interaction};
+use super::*;
+
+// The guild's members besides Steve, whom the directory already knows.
+fn named_members() -> Kept {
+    let mut kept = linked_officer();
+    for name in ["Notch", "Bob", "Dave", "Carl"] {
+        kept.player_names.push(PlayerName {
+            uuid: uuid_for(name),
+            name: name.into(),
+            at: wall(0),
+        });
+    }
+    kept
+}
+
+fn slash_as(name: &str, arguments: &[&str], roles: &[u64]) -> Event {
+    Event::SlashCommand(SlashCommand {
+        interaction: slash_interaction("t1"),
+        name: name.into(),
+        arguments: arguments.iter().map(|&argument| argument.into()).collect(),
+        channel: OTHER_CHANNEL,
+        user: super::moderation::OFFICER,
+        author: user("Alice"),
+        roles: roles
+            .iter()
+            .map(|&role| NonZeroU64::new(role).unwrap())
+            .collect(),
+    })
+}
+
+// A command with its arguments and roles, and its game line or refusal.
+type Case<'a> = (
+    &'a str,
+    &'a [&'a str],
+    &'a [u64],
+    Kept,
+    Result<&'a str, &'a str>,
+);
+
+const OFFICER_ONLY: &[u64] = &[OFFICER_ROLE];
+const ADMIN: &[u64] = &[ADMIN_ROLE];
+
+// The officer's account, Alex, is an Officer, so the officer changes members up to Veteran.
+// The bridge account is Staff.
+#[test]
+fn every_command_that_gives_a_rank_keeps_to_the_officers_rank_limit() {
+    let at_most = "You can give at most Veteran.";
+    let above = "You can change only members at Veteran or below, and Notch is Guild Master.";
+    let account = "The bridge account can give only ranks below its own rank, Staff.";
+    let no_rank = "You can give no guild rank, because you have no guild rank and no role with a rank ceiling.";
+    let cases: [Case; 12] = [
+        (
+            "setrank",
+            &["Bob", "senior member"],
+            OFFICER_ONLY,
+            named_members(),
+            Ok("g setrank Bob senior member"),
+        ),
+        (
+            "setrank",
+            &["Bob", "Officer"],
+            OFFICER_ONLY,
+            named_members(),
+            Err(at_most),
+        ),
+        (
+            "setrank",
+            &["Notch", "Member"],
+            OFFICER_ONLY,
+            named_members(),
+            Err(above),
+        ),
+        (
+            "setrank",
+            &["Bob", "Elder"],
+            ADMIN,
+            named_members(),
+            Err("The guild has no rank named Elder."),
+        ),
+        (
+            "setrank",
+            &["Steve", "Member"],
+            ADMIN,
+            named_members(),
+            Err("Steve is not in the guild."),
+        ),
+        (
+            "promote",
+            &["Dave"],
+            OFFICER_ONLY,
+            named_members(),
+            Ok("g promote Dave"),
+        ),
+        (
+            "promote",
+            &["Bob"],
+            OFFICER_ONLY,
+            named_members(),
+            Err(at_most),
+        ),
+        ("promote", &["Alex"], ADMIN, named_members(), Err(account)),
+        (
+            "promote",
+            &["Bob"],
+            ADMIN,
+            named_members(),
+            Ok("g promote Bob"),
+        ),
+        (
+            "demote",
+            &["Bob"],
+            OFFICER_ONLY,
+            named_members(),
+            Ok("g demote Bob"),
+        ),
+        (
+            "demote",
+            &["Notch"],
+            OFFICER_ONLY,
+            named_members(),
+            Err(above),
+        ),
+        (
+            "demote",
+            &["Carl"],
+            OFFICER_ONLY,
+            Kept {
+                links: Vec::new(),
+                ..named_members()
+            },
+            Err(no_rank),
+        ),
+    ];
+    for (name, arguments, roles, kept, expected) in cases {
+        let (mut core, now) = listed_core(kept);
+        let actions = core.handle(slash_as(name, arguments, roles), now);
+        let label = format!("/{name} {}", arguments.join(" "));
+        match expected {
+            Ok(line) => assert_eq!(
+                sends_over_time(&mut core, actions, now),
+                [Action::SendInGame(line.into())],
+                "{label}"
+            ),
+            Err(text) => assert_eq!(
+                actions,
+                [
+                    refused(guild_title(name), text),
+                    audit(guild_title(name), &label, text, RED),
+                ],
+                "{label}"
+            ),
+        }
+    }
+}
+
+fn guild_title(name: &str) -> &'static str {
+    match name {
+        "setrank" => "Set Rank",
+        "promote" => "Promote",
+        "demote" => "Demote",
+        _ => "Invite",
+    }
+}
+
+fn deferred() -> Action {
+    Action::Respond {
+        interaction: slash_interaction("t1"),
+        response: Response::Deferred { ephemeral: true },
+    }
+}
+
+#[test]
+fn a_rank_before_the_member_list_waits_for_the_list() {
+    let cases: [(&str, &[&str], &str); 2] = [
+        ("invite", &["Steve", "Veteran"], "g invite Steve"),
+        ("promote", &["Dave"], "g promote Dave"),
+    ];
+    for (name, arguments, line) in cases {
+        let (mut core, now) = ready_core_with(named_members());
+        let actions = core.handle(slash_as(name, arguments, OFFICER_ONLY), now);
+        assert_eq!(
+            actions,
+            [deferred(), Action::SendInGame("g members".into())],
+            "{name}"
+        );
+        let later = now + Duration::from_secs(1);
+        let listed = feed_list(&mut core, later);
+        assert_eq!(
+            sends_over_time(&mut core, listed, later),
+            [Action::SendInGame(line.into())],
+            "{name}"
+        );
+    }
+}
+
+fn feed_list(core: &mut Core, now: Instant) -> Vec<Action> {
+    ranked_guild()
+        .into_iter()
+        .flat_map(|event| core.handle(event, now))
+        .collect()
+}
+
+#[test]
+fn a_rank_waits_for_the_uuid_of_a_member_whom_the_directory_does_not_know() {
+    let (mut core, now) = listed_core(linked_officer());
+    let actions = core.handle(slash_as("promote", &["Dave"], OFFICER_ONLY), now);
+    assert_eq!(
+        actions,
+        [deferred(), Action::Fetch(Fetch::UuidOfName("dave".into()))]
+    );
+    let found = format!(r#"{{"id":"{}","name":"Dave"}}"#, uuid_for("Dave"));
+    let actions = core.handle(fetched(Fetch::UuidOfName("dave".into()), &found), now);
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [Action::SendInGame("g promote Dave".into())]
+    );
+}

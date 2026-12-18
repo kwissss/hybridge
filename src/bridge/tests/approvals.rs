@@ -97,7 +97,8 @@ fn audit_by_two(title: &str, command: &str, reply: &str, color: u32) -> Action {
 
 #[test]
 fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
-    let (mut core, now) = ready_core_with(with_approval());
+    let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
+    read_ranks(&mut core, now);
     assert_eq!(
         untagged(core.handle(officer_slash("demote", &["Steve"], "t1"), now)),
         [
@@ -105,6 +106,8 @@ fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
             waits(600, "Demote", "/demote Steve")
         ]
     );
+    // The member list went out a second ago.
+    let now = now + Duration::from_secs(1);
     assert_eq!(
         core.handle(
             press_by("approve:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
@@ -134,7 +137,8 @@ fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
 
 #[test]
 fn the_officer_who_asked_cannot_answer_their_own_request() {
-    let (mut core, now) = ready_core_with(with_approval());
+    let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
+    read_ranks(&mut core, now);
     core.handle(officer_slash("demote", &["Steve"], "t1"), now);
     let own = || Response::Embed {
         embed: answer(
@@ -169,7 +173,7 @@ fn the_officer_who_asked_cannot_answer_their_own_request() {
     assert_eq!(
         sends(core.handle(
             press_by("approve:600", SECOND_OFFICER, ADMIN_ROLE, "b3"),
-            now
+            now + Duration::from_secs(1)
         )),
         [Action::SendInGame("g demote Steve".into())]
     );
@@ -204,7 +208,8 @@ pub(super) fn audit_of(title: &str, command: &str, reply: &str, color: u32) -> A
 
 #[test]
 fn a_denied_request_tells_the_officer_who_asked() {
-    let (mut core, now) = ready_core_with(with_approval());
+    let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
+    read_ranks(&mut core, now);
     core.handle(officer_slash("demote", &["Steve"], "t1"), now);
     assert_eq!(
         core.handle(
@@ -219,7 +224,10 @@ fn a_denied_request_tells_the_officer_who_asked() {
                 }
             ),
             audit_of("Demote", "/demote Steve", "Denied by <@9>.", RED),
-            told("<@9> denied your request for /demote Steve, so it did not run."),
+            known(
+                told("<@9> denied your request for /demote Steve, so it did not run."),
+                STEVE
+            ),
         ]
     );
     assert_eq!(
@@ -238,7 +246,8 @@ fn a_denied_request_tells_the_officer_who_asked() {
 
 #[test]
 fn a_request_ends_unanswered_after_24_hours() {
-    let (mut core, now) = ready_core_with(with_approval());
+    let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
+    read_ranks(&mut core, now);
     core.handle(officer_slash("demote", &["Steve"], "t1"), now);
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(86_399)),
@@ -263,8 +272,12 @@ fn a_request_ends_unanswered_after_24_hours() {
                 "Nobody approved it within 24 hours.",
                 YELLOW
             ),
-            told(
-                "Nobody approved your request for /demote Steve within 24 hours, so it did not run."
+            known(
+                told(
+                    "Nobody approved your request for /demote Steve within 24 hours, so it did \
+                     not run."
+                ),
+                STEVE
             ),
         ]
     );
@@ -273,13 +286,14 @@ fn a_request_ends_unanswered_after_24_hours() {
 
 #[test]
 fn admins_skip_the_approval() {
-    let (mut core, now) = ready_core_with(with_approval());
+    let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
+    read_ranks(&mut core, now);
     let mut command = officer_slash("demote", &["Steve"], "t1");
     if let Event::SlashCommand(slash) = &mut command {
         slash.roles = vec![NonZeroU64::new(ADMIN_ROLE).unwrap()];
     }
     assert_eq!(
-        sends(core.handle(command, now)),
+        sends(core.handle(command, now + Duration::from_secs(1))),
         [Action::SendInGame("g demote Steve".into())]
     );
 }
@@ -543,7 +557,8 @@ fn admins_turn_approval_on_for_each_action_on_the_access_page() {
 
 #[test]
 fn a_demote_from_the_member_card_waits_for_approval_too() {
-    let (mut core, now) = ready_core_with(with_approval());
+    let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
+    read_ranks(&mut core, now);
     assert_eq!(
         untagged(core.handle(press("member:demote:Steve", "b1"), now)),
         [

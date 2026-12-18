@@ -36,6 +36,20 @@ pub struct NameCheck {
     pub(in crate::bridge) doing: &'static str,
 }
 
+// How a guild command changes a guild rank, which the officer's rank limit must allow.
+#[derive(PartialEq)]
+pub enum RankChange {
+    // To the rank that the second argument names, once the invited player joins. Without one,
+    // the player keeps the guild's default rank, which needs no check.
+    OnJoining,
+    // A guild member to the rank that the second argument names.
+    Named,
+    // A guild member one rank up.
+    Up,
+    // A guild member one rank down.
+    Down,
+}
+
 pub struct Guild {
     // The game line, or why the arguments do not fit.
     pub(in crate::bridge) line: fn(&mut GuildInput) -> Result<String, &'static str>,
@@ -52,6 +66,8 @@ pub struct Guild {
     pub(in crate::bridge) offline: bool,
     // Also runs with the command prefix from a bridge channel on Discord, never in the game.
     pub(in crate::bridge) prefix: bool,
+    // The rank change, which passes the officer's rank limit before it runs.
+    pub(in crate::bridge) rank: Option<RankChange>,
 }
 
 const fn plain(
@@ -67,6 +83,7 @@ const fn plain(
         credit: true,
         offline: false,
         prefix: false,
+        rank: None,
     }
 }
 
@@ -155,6 +172,7 @@ pub const INVITE: Definition = officer(
         explain: invite_explained,
         credit: false,
         prefix: true,
+        rank: Some(RankChange::OnJoining),
         ..plain(invite_line, invited)
     },
 );
@@ -191,7 +209,10 @@ pub const PROMOTE: Definition = officer(
     "Promote",
     "Promote a guild member by one rank",
     &[GUILD_MEMBER],
-    plain(promote_line, promoted),
+    Guild {
+        rank: Some(RankChange::Up),
+        ..plain(promote_line, promoted)
+    },
 );
 
 pub const DEMOTE: Definition = officer(
@@ -199,7 +220,10 @@ pub const DEMOTE: Definition = officer(
     "Demote",
     "Demote a guild member by one rank",
     &[GUILD_MEMBER],
-    plain(demote_line, demoted),
+    Guild {
+        rank: Some(RankChange::Down),
+        ..plain(demote_line, demoted)
+    },
 );
 
 pub const SETRANK: Definition = officer(
@@ -216,7 +240,10 @@ pub const SETRANK: Definition = officer(
             kind: Kind::Text,
         },
     ],
-    plain(setrank_line, rank_set),
+    Guild {
+        rank: Some(RankChange::Named),
+        ..plain(setrank_line, rank_set)
+    },
 );
 
 // The notice of an accepted request names no one who acted.
