@@ -24,6 +24,7 @@ mod last_seen;
 mod links;
 mod lookups;
 mod member_card;
+mod member_list;
 mod members_page;
 mod membership;
 mod moderation;

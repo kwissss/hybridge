@@ -130,6 +130,8 @@ pub enum Response {
     UpdateCard(Card),
     // A card that only the member who pressed or picked sees.
     PrivateCard(Card),
+    // A card that everyone in the channel sees.
+    Card(Card),
     // A form with one text field, shown to the member who pressed a button.
     Modal {
         id: String,
