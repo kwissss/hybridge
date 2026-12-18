@@ -179,7 +179,8 @@ fn a_member_without_a_link_is_told_to_link_first() {
         core.handle(member_slash("inactivity", &["2 weeks", ""]), now),
         [refused("Inactivity notice", text)]
     );
-    let actions = core.handle(line("Guild > [VIP] Steve [Member]: !inactivity 2w"), now);
+    let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !inactivity 2w"), now);
+    actions.extend(core.handle(super::auto_links::mojang("Steve"), now));
     assert_eq!(sends_over_time(&mut core, actions, now), [gc(text)]);
 }
 
@@ -290,4 +291,58 @@ fn a_notice_ends_by_itself_at_its_end() {
         "{after:?}"
     );
     assert!(officer_posts(&after).is_empty(), "{after:?}");
+}
+
+// The directory knows the linked member by the name before the change, so the new name waits
+// for Mojang.
+fn renamed() -> Kept {
+    Kept {
+        links: vec![link(9, "Steve")],
+        player_names: vec![PlayerName {
+            uuid: super::auto_links::STEVE,
+            name: "OldSteve".into(),
+            at: wall(0),
+        }],
+        ..Kept::default()
+    }
+}
+
+#[test]
+fn a_notice_from_a_new_name_waits_for_the_players_uuid() {
+    let (mut core, now) = ready_core_with(renamed());
+    let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !inactivity 2w"), now);
+    assert!(
+        actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
+        "{actions:?}"
+    );
+    actions.extend(core.handle(super::auto_links::mojang("Steve"), now));
+    assert!(
+        actions.contains(&Action::Save(Part::InactivityNotices(vec![notice(
+            "",
+            wall(2 + TWO_WEEKS)
+        )]))),
+        "{actions:?}"
+    );
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [gc("Inactivity notice set for 14d.")]
+    );
+}
+
+#[test]
+fn a_new_name_ends_the_notice_once_the_directory_answers() {
+    let (mut core, now) = ready_core_with(Kept {
+        inactivity_notices: vec![notice("vacation", wall(TWO_WEEKS))],
+        ..renamed()
+    });
+    let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !back"), now);
+    actions.extend(core.handle(super::auto_links::mojang("Steve"), now));
+    assert!(
+        actions.contains(&Action::Save(Part::InactivityNotices(vec![]))),
+        "{actions:?}"
+    );
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [gc("Your inactivity notice ended.")]
+    );
 }
