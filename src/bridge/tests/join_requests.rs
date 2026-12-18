@@ -58,12 +58,17 @@ pub(super) fn request_post(player: &str, facts: &[&str], note: &str, accept: boo
 }
 
 // The player directory knows Steve, so his request needs no Mojang.
-fn without_key() -> Settings {
-    Settings {
-        lookups: false,
-        player_names: directory_knows(&["Steve"]),
-        ..settings()
-    }
+fn without_key() -> (Settings, Kept) {
+    (
+        Settings {
+            lookups: false,
+            ..settings()
+        },
+        Kept {
+            player_names: directory_knows(&["Steve"]),
+            ..Kept::default()
+        },
+    )
 }
 
 #[test]
@@ -92,10 +97,16 @@ fn a_join_request_goes_to_the_officers_with_an_accept_button() {
         ("nowhere", None, None, vec![]),
     ];
     for (label, officer_channel, log_channel, expected) in cases {
-        let mut core = Core::new(Settings {
-            officer_channel,
-            log_channel,
-            ..without_key()
+        let mut core = core_from({
+            let (settings, kept) = without_key();
+            (
+                Settings {
+                    officer_channel,
+                    log_channel,
+                    ..settings
+                },
+                kept,
+            )
         });
         assert_eq!(
             core.handle(line(REQUEST), Instant::now()),
@@ -103,7 +114,7 @@ fn a_join_request_goes_to_the_officers_with_an_accept_button() {
             "{label}"
         );
     }
-    let mut core = Core::new(without_key());
+    let mut core = core_from(without_key());
     let chat = "Guild > [VIP] Alex [Member]: Steve has requested to join the Guild!";
     assert!(
         !core
@@ -116,12 +127,18 @@ fn a_join_request_goes_to_the_officers_with_an_accept_button() {
 
 #[test]
 fn without_a_key_the_card_has_no_skyblock_level() {
-    let (mut core, now) = connected_core_with(Settings {
-        waitlist: state(&[9, 8], None),
-        ..Settings {
-            lookups: false,
-            ..open_waitlist()
-        }
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = open_waitlist();
+        (
+            Settings {
+                lookups: false,
+                ..settings
+            },
+            Kept {
+                waitlist: state(&[9, 8], None),
+                ..kept
+            },
+        )
     });
     let mut actions = core.handle(line(REQUEST), now);
     actions.retain(|action| *action != Action::SendInGame("g info".into()));
@@ -145,16 +162,16 @@ fn without_a_key_the_card_has_no_skyblock_level() {
 
 #[test]
 fn with_a_key_the_card_shows_the_skyblock_level_from_one_lookup() {
-    let (mut core, now) = connected_core_with(Settings {
+    let (mut core, now) = connected_core_with(Kept {
         links: vec![link(9, "PolarBlunk")],
-        ..settings()
+        ..Kept::default()
     });
     assert_eq!(
         core.handle(polarblunk_request(), now),
         [Action::Fetch(Fetch::Uuid("polarblunk".into()))]
     );
     assert_eq!(
-        without_saved_names(core.handle(
+        without_saves(core.handle(
             fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
             now
         )),

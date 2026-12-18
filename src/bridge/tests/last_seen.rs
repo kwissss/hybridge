@@ -13,7 +13,7 @@ fn steve_seen(name: &str, at: u64) -> Seen {
 fn stored(actions: Vec<Action>) -> Vec<Action> {
     actions
         .into_iter()
-        .filter(|action| matches!(action, Action::SaveSeen(_) | Action::ForgetSeen(_)))
+        .filter(|action| matches!(action, Action::Save(Part::LastSeen(_))))
         .collect()
 }
 
@@ -41,7 +41,10 @@ fn chat_and_logins_set_the_last_seen_time_by_uuid() {
         let answered = core.handle(mojang_steve(), now + Duration::from_secs(5));
         assert_eq!(
             stored(answered),
-            [Action::SaveSeen(steve_seen("Steve", 1_700_000_002))],
+            [Action::Save(Part::LastSeen(vec![steve_seen(
+                "Steve",
+                1_700_000_002
+            )]))],
             "{name}"
         );
     }
@@ -49,14 +52,17 @@ fn chat_and_logins_set_the_last_seen_time_by_uuid() {
 
 #[test]
 fn a_known_uuid_keeps_its_row_under_a_new_name() {
-    let (mut core, now) = connected_core_with(Settings {
+    let (mut core, now) = connected_core_with(Kept {
         last_seen: vec![steve_seen("OldSteve", 1_600_000_000)],
-        ..settings()
+        ..Kept::default()
     });
     core.handle(line("Guild > [VIP] Steve [Member]: hi"), now);
     assert_eq!(
         stored(core.handle(mojang_steve(), now)),
-        [Action::SaveSeen(steve_seen("Steve", 1_700_000_002))]
+        [Action::Save(Part::LastSeen(vec![steve_seen(
+            "Steve",
+            1_700_000_002
+        )]))]
     );
 }
 
@@ -76,9 +82,9 @@ fn the_bridge_account_needs_no_last_seen_time() {
 fn a_member_who_leaves_the_guild_loses_their_row() {
     let cases = [("left", "[VIP] Steve left the guild!"), ("kicked", KICKED)];
     for (name, text) in cases {
-        let (mut core, now) = connected_core_with(Settings {
+        let (mut core, now) = connected_core_with(Kept {
             last_seen: vec![steve_seen("Steve", 1_600_000_000)],
-            ..settings()
+            ..Kept::default()
         });
         // The row names Steve, so the leave needs no Mojang request.
         let actions = core.handle(line(text), now);
@@ -88,7 +94,7 @@ fn a_member_who_leaves_the_guild_loses_their_row() {
         );
         assert_eq!(
             stored(actions),
-            [Action::ForgetSeen(STEVE.into())],
+            [Action::Save(Part::LastSeen(Vec::new()))],
             "{name}"
         );
     }

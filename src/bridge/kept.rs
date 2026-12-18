@@ -1,0 +1,58 @@
+use std::time::Duration;
+
+use super::{
+    Ban, Change, Departure, InactivityNotice, JoinDate, LimitUse, Link, MotdSchedule, OldRow,
+    PendingApproval, PlayerName, Refusal, Seen, WaitlistState,
+};
+
+// One line gives a table both its field and its part, so the store cannot load a table that
+// it never saves, or save one that it never loads.
+macro_rules! kept_state {
+    ($($part:ident $field:ident: $type:ty,)*) => {
+        // Without Default outside the tests, the store's loader names every part.
+        #[cfg_attr(test, derive(Default))]
+        pub struct Kept {
+            $(pub $field: $type,)*
+            // The latest setting changes, newest first. Action::SaveSetting writes each one
+            // with its setting, so the change history is no part.
+            pub history: Vec<Change>,
+        }
+
+        // A part of the kept state, whole, which replaces the part that the store holds.
+        #[derive(Debug, Clone, PartialEq)]
+        pub enum Part {
+            $($part($type),)*
+        }
+
+        impl Part {
+            pub fn name(&self) -> &'static str {
+                match self {
+                    $(Part::$part(_) => concat!("save_", stringify!($field)),)*
+                }
+            }
+        }
+    };
+}
+
+kept_state! {
+    Links links: Vec<Link>,
+    // Auto-links that their members have not heard about.
+    LinkNotices link_notices: Vec<Link>,
+    // Removed links that auto-link does not make again.
+    LinkRefusals link_refusals: Vec<Refusal>,
+    // Links, link notices, link refusals, and mutes from before they held the UUID.
+    OldRows old_rows: Vec<OldRow>,
+    // Game mutes of guild members by UUID, with the time left.
+    Mutes mutes: Vec<(String, Duration)>,
+    LastSeen last_seen: Vec<Seen>,
+    Bans bans: Vec<Ban>,
+    Waitlist waitlist: WaitlistState,
+    MotdSchedule motd_schedule: Option<MotdSchedule>,
+    InactivityNotices inactivity_notices: Vec<InactivityNotice>,
+    LimitUses limit_uses: Vec<LimitUse>,
+    JoinDates join_dates: Vec<JoinDate>,
+    Departures departures: Vec<Departure>,
+    PendingApprovals pending_approvals: Vec<PendingApproval>,
+    // Mojang's answers for the player directory.
+    PlayerNames player_names: Vec<PlayerName>,
+}

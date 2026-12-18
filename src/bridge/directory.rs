@@ -4,7 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 use serde_json::Value;
 
 use super::fetch_queue::{Fetch, Fetched, unavailable};
-use super::{Action, Core, Response};
+use super::{Action, Core, Part, Response};
 
 // Mojang lets another player take a changed name only after 37 days, so a stored answer
 // never points at the wrong player.
@@ -208,8 +208,10 @@ impl Core {
             };
             let answers = &mut self.directory.answers;
             answers.retain(|_, other| !other.name.eq_ignore_ascii_case(name));
-            answers.insert(uuid.clone(), answer.clone());
-            actions.push(Action::SavePlayerName(answer));
+            answers.insert(uuid.clone(), answer);
+            let mut answers: Vec<PlayerName> = answers.values().cloned().collect();
+            answers.sort_by(|a, b| a.uuid.cmp(&b.uuid));
+            actions.push(Action::Save(Part::PlayerNames(answers)));
         }
         let answer = match answer {
             Some(Some((uuid, name))) => Ok(Player { uuid, name }),

@@ -4,7 +4,7 @@ use super::{Store, discord_id, sql_id};
 use crate::bridge::{MessageRef, PendingApproval};
 
 impl Store {
-    pub fn pending_approvals(&self) -> Vec<PendingApproval> {
+    pub(super) fn pending_approvals(&self) -> Vec<PendingApproval> {
         self.rows(
             "the approval requests",
             "SELECT channel, message, officer, command, player FROM approvals ORDER BY rowid",
@@ -26,7 +26,7 @@ impl Store {
         )
     }
 
-    pub fn save_pending_approvals(&self, pending: &[PendingApproval]) {
+    pub(super) fn save_pending_approvals(&self, pending: &[PendingApproval]) {
         self.write("the approval requests", |transaction| {
             transaction.execute("DELETE FROM approvals", [])?;
             for request in pending {

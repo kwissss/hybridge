@@ -4,7 +4,7 @@ use super::{Store, time, unix};
 use crate::bridge::PlayerName;
 
 impl Store {
-    pub fn player_names(&self) -> Vec<PlayerName> {
+    pub(super) fn player_names(&self) -> Vec<PlayerName> {
         self.rows(
             "the player names",
             "SELECT uuid, name, at FROM player_names ORDER BY at",
@@ -19,17 +19,15 @@ impl Store {
         )
     }
 
-    // A name belongs to one player at a time, so an answer replaces an older one for the name.
-    pub fn save_player_name(&self, answer: &PlayerName) {
-        self.write("a player name", |transaction| {
-            transaction.execute(
-                "DELETE FROM player_names WHERE name = ?1 COLLATE NOCASE",
-                [&answer.name],
-            )?;
-            transaction.execute(
-                "INSERT OR REPLACE INTO player_names (uuid, name, at) VALUES (?1, ?2, ?3)",
-                params![answer.uuid, answer.name, unix(answer.at)],
-            )?;
+    pub(super) fn save_player_names(&self, answers: &[PlayerName]) {
+        self.write("the player names", |transaction| {
+            transaction.execute("DELETE FROM player_names", [])?;
+            for answer in answers {
+                transaction.execute(
+                    "INSERT OR REPLACE INTO player_names (uuid, name, at) VALUES (?1, ?2, ?3)",
+                    params![answer.uuid, answer.name, unix(answer.at)],
+                )?;
+            }
             Ok(())
         });
     }

@@ -5,7 +5,7 @@ use super::answer_style::duration;
 use super::commands::Level;
 use super::embeds::{Embed, GREEN, YELLOW, notification_embed, unix};
 use super::panel_pages::Area;
-use super::{Action, Core, Link, durations};
+use super::{Action, Core, Link, Part, durations};
 
 const LINK_FIRST: &str = "Link your Minecraft account first, with /link on Discord.";
 
@@ -133,9 +133,9 @@ impl Core {
     }
 
     fn inactivity_changed(&mut self, post: Embed) -> Vec<Action> {
-        let mut actions = vec![Action::SaveInactivityNotices(
+        let mut actions = vec![Action::Save(Part::InactivityNotices(
             self.inactivity_notices.clone(),
-        )];
+        ))];
         if let Some(channel) = self.settings.officer_channel {
             actions.extend(self.post_now(channel, post));
         }
@@ -150,9 +150,9 @@ impl Core {
         if self.inactivity_notices.len() == before {
             return vec![];
         }
-        let mut actions = vec![Action::SaveInactivityNotices(
+        let mut actions = vec![Action::Save(Part::InactivityNotices(
             self.inactivity_notices.clone(),
-        )];
+        ))];
         actions.extend(self.redraw_panels(|area| area == Area::Members));
         actions
     }

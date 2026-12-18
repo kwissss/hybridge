@@ -16,7 +16,7 @@ fn message(channel: Option<i64>, message: Option<i64>) -> Option<MessageRef> {
 impl Store {
     // The core has no clock of its own, so the store keeps each offer's end as Unix time and
     // the core gets the time left. An offer that ended while the bridge was off ends at start.
-    pub fn waitlist(&self, now: SystemTime) -> WaitlistState {
+    pub(super) fn waitlist(&self, now: SystemTime) -> WaitlistState {
         let now = unix(now);
         let queue = self.rows(
             "the waitlist",
@@ -59,7 +59,7 @@ impl Store {
         }
     }
 
-    pub fn save_waitlist(&self, waitlist: &WaitlistState, now: SystemTime) {
+    pub(super) fn save_waitlist(&self, waitlist: &WaitlistState, now: SystemTime) {
         let now = unix(now);
         self.write("the waitlist", |transaction| {
             transaction.execute("DELETE FROM waitlist", [])?;

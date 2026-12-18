@@ -139,11 +139,8 @@ impl Effects {
                 enabled,
             } => self.poster.edit_card(message, &card, enabled).await,
             Action::FollowUp { token, embed } => self.poster.follow_up(&token, embed).await,
-            Action::SaveLinks(links) => {
-                let _ = self.store_jobs.send(StoreJob::Links(links));
-            }
-            Action::SaveLinkNotices(notices) => {
-                let _ = self.store_jobs.send(StoreJob::LinkNotices(notices));
+            Action::Save(part) => {
+                let _ = self.store_jobs.send(StoreJob::Save(part));
             }
             Action::LinkNotice {
                 link,
@@ -160,12 +157,6 @@ impl Effects {
                     let _ = self.fetched.send(Event::DirectMessageFailed(link));
                 }
             }
-            Action::SaveRefusals(refusals) => {
-                let _ = self.store_jobs.send(StoreJob::LinkRefusals(refusals));
-            }
-            Action::ForgetOldRows(name) => {
-                let _ = self.store_jobs.send(StoreJob::ForgetOldRows(name));
-            }
             Action::FindMember { channel, username } => {
                 let (finder, events) = (self.member_finder.clone(), self.fetched.clone());
                 tokio::spawn(
@@ -175,42 +166,6 @@ impl Effects {
                     }
                     .in_current_span(),
                 );
-            }
-            Action::SaveBans(bans) => {
-                let _ = self.store_jobs.send(StoreJob::Bans(bans));
-            }
-            Action::SavePendingApprovals(pending) => {
-                let _ = self.store_jobs.send(StoreJob::PendingApprovals(pending));
-            }
-            Action::SaveLimitUses(uses) => {
-                let _ = self.store_jobs.send(StoreJob::LimitUses(uses));
-            }
-            Action::SaveWaitlist(waitlist) => {
-                let _ = self.store_jobs.send(StoreJob::Waitlist(waitlist));
-            }
-            Action::SaveInactivityNotices(notices) => {
-                let _ = self.store_jobs.send(StoreJob::InactivityNotices(notices));
-            }
-            Action::SaveMotdSchedule(schedule) => {
-                let _ = self.store_jobs.send(StoreJob::MotdSchedule(schedule));
-            }
-            Action::SaveMutes(mutes) => {
-                let _ = self.store_jobs.send(StoreJob::Mutes(mutes));
-            }
-            Action::SaveSeen(seen) => {
-                let _ = self.store_jobs.send(StoreJob::Seen(seen));
-            }
-            Action::SaveJoinDate(date) => {
-                let _ = self.store_jobs.send(StoreJob::JoinDate(date));
-            }
-            Action::SavePlayerName(name) => {
-                let _ = self.store_jobs.send(StoreJob::PlayerName(name));
-            }
-            Action::SaveDeparture(departure) => {
-                let _ = self.store_jobs.send(StoreJob::Departure(departure));
-            }
-            Action::ForgetSeen(uuid) => {
-                let _ = self.store_jobs.send(StoreJob::ForgetSeen(uuid));
             }
             Action::SyncRoles {
                 channel,

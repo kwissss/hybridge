@@ -3,7 +3,7 @@ use std::time::{Instant, SystemTime};
 use super::answer_style::plural;
 use super::calendar::{date, is_leap};
 use super::embeds::{GREEN, escaped};
-use super::{Action, Card, Chat, Core};
+use super::{Action, Card, Chat, Core, Part};
 
 // When a guild member joined the guild. The UUID keeps it across name changes.
 #[derive(Debug, Clone, PartialEq)]
@@ -61,9 +61,13 @@ impl Core {
             due.push((joined, name.to_string(), years));
         }
         let mut actions = Vec::new();
-        for (joined, name, years) in due {
+        for (joined, _, _) in &due {
             self.join_dates.insert(joined.uuid.clone(), joined.clone());
-            actions.push(Action::SaveJoinDate(joined));
+        }
+        if !due.is_empty() {
+            actions.push(self.save_join_dates());
+        }
+        for (_, name, years) in due {
             let text = format!(
                 "{name} joined the guild {} ago today.",
                 plural(years, "year")
@@ -97,6 +101,12 @@ impl Core {
                 celebrated: None,
             });
         date.joined = joined;
-        vec![Action::SaveJoinDate(date.clone())]
+        vec![self.save_join_dates()]
+    }
+
+    fn save_join_dates(&self) -> Action {
+        let mut dates: Vec<JoinDate> = self.join_dates.values().cloned().collect();
+        dates.sort_by(|a, b| a.uuid.cmp(&b.uuid));
+        Action::Save(Part::JoinDates(dates))
     }
 }

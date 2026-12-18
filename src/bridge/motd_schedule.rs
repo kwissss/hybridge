@@ -8,7 +8,7 @@ use super::motd::{Purpose, numbered};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, Style, button};
-use super::{Action, Core, FormField, PanelResponse};
+use super::{Action, Core, FormField, PanelResponse, Part};
 
 // A MOTD that the bridge writes at the start and takes back at the end.
 #[derive(Debug, Clone, PartialEq)]
@@ -155,7 +155,7 @@ impl Core {
                     return Answer::Redraw(vec![]);
                 };
                 self.motd.schedule = Some(draft.clone());
-                Answer::Redraw(vec![Action::SaveMotdSchedule(Some(draft))])
+                Answer::Redraw(vec![Action::Save(Part::MotdSchedule(Some(draft)))])
             }
             "discard" => {
                 self.motd.drafts.remove(&panel);
@@ -164,7 +164,7 @@ impl Core {
             "cancel" if self.motd.schedule.take().is_some() => {
                 let note = "-# Cancelled the schedule. The MOTD in the game stays as it is.";
                 self.motd.notes.insert(panel, note.into());
-                Answer::Redraw(vec![Action::SaveMotdSchedule(None)])
+                Answer::Redraw(vec![Action::Save(Part::MotdSchedule(None))])
             }
             _ => Answer::Redraw(vec![]),
         }
@@ -263,7 +263,7 @@ impl Core {
         if purpose == Purpose::Start && schedule.end.is_some() {
             schedule.previous = Some(before.to_vec());
             schedule.lines = after.to_vec();
-            let saved = Action::SaveMotdSchedule(Some(schedule.clone()));
+            let saved = Action::Save(Part::MotdSchedule(Some(schedule.clone())));
             return ("The scheduled MOTD started.".into(), vec![saved]);
         }
         self.motd.schedule = None;
@@ -271,13 +271,13 @@ impl Core {
             Purpose::Start => "The scheduled MOTD started. It has no end.",
             _ => "The scheduled MOTD ended, and the MOTD from before is back.",
         };
-        (text.into(), vec![Action::SaveMotdSchedule(None)])
+        (text.into(), vec![Action::Save(Part::MotdSchedule(None))])
     }
 
     // Officers hear it where they talk, or else where alerts go.
     fn schedule_over(&mut self, text: &str) -> Vec<Action> {
         self.motd.schedule = None;
-        let mut actions = vec![Action::SaveMotdSchedule(None)];
+        let mut actions = vec![Action::Save(Part::MotdSchedule(None))];
         let channel = self.settings.officer_channel.or(self.settings.log_channel);
         if let Some(channel) = channel {
             actions.extend(self.post_now(channel, result_embed("MOTD", text, YELLOW)));

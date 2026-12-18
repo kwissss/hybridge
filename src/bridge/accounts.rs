@@ -8,7 +8,7 @@ use super::commands::{self, Level, result_embed};
 use super::directory::Waiting;
 use super::embeds::{Embed, GREEN, YELLOW};
 use super::lookups::{LinkCheck, Purpose, Waiter};
-use super::{Action, Button, Core, Interaction, Requester, Response};
+use super::{Action, Button, Core, Interaction, Part, Requester, Response};
 
 // A link code works once, and only for this long.
 const CODE_LIFETIME: Duration = Duration::from_secs(600);
@@ -535,6 +535,6 @@ impl Core {
     }
 
     pub(super) fn save_links(&self) -> Action {
-        Action::SaveLinks(self.links.links.clone())
+        Action::Save(Part::Links(self.links.links.clone()))
     }
 }

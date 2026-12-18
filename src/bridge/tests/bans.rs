@@ -1,4 +1,4 @@
-use super::auto_links::{MOJANG_STEVE, STEVE};
+use super::auto_links::{MOJANG_STEVE, STEVE, steve_stored};
 use super::daily_limits::counted;
 use super::join_requests::{JOINED, NOT_BANNED, NOT_LINKED, REQUEST, request_post};
 use super::moderation::{
@@ -65,8 +65,9 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
     );
     // Without a member list, Steve may still be in the guild.
     assert_eq!(
-        without_saved_names(core.handle(steve(), now)),
+        core.handle(steve(), now),
         [
+            steve_stored(),
             Action::EditButtons {
                 token: "t1".into(),
                 embed: answer(
@@ -76,9 +77,9 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
                 ),
                 buttons: confirm_buttons(600),
             },
-            Action::SaveBans(vec![ban("griefing", None)]),
+            Action::Save(Part::Bans(vec![ban("griefing", None)])),
             ban_audit("griefing", "No end"),
-            Action::SaveLimitUses(vec![counted(DailyLimit::Ban, 2)]),
+            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Ban, 2)])),
         ]
     );
     core.handle(press("confirm:600", "b1"), now);
@@ -197,10 +198,11 @@ fn a_ban_from_the_page_of_a_player_outside_the_guild_asks_nothing() {
         ]
     );
     // 30 days after 1_700_000_002.
-    let actions = without_saved_names(core.handle(steve(), now));
+    let actions = core.handle(steve(), now);
     assert_eq!(
-        actions[..3],
+        actions[..4],
         [
+            steve_stored(),
             Action::EditResponse {
                 token: "f1".into(),
                 embed: answer(
@@ -209,7 +211,7 @@ fn a_ban_from_the_page_of_a_player_outside_the_guild_asks_nothing() {
                     GREEN
                 ),
             },
-            Action::SaveBans(vec![ban("spam", Some(wall(2_592_002)))]),
+            Action::Save(Part::Bans(vec![ban("spam", Some(wall(2_592_002)))])),
             ban_audit("spam", "<t:1702592002:f>"),
         ]
     );
@@ -239,7 +241,10 @@ fn an_officer_lifts_a_ban_on_the_page_or_with_unban() {
     core.handle(steve(), now);
     open_page(&mut core, now);
     let actions = core.handle(officer(&format!("bans:remove:{STEVE}"), &[], "b1"), now);
-    assert_eq!(actions[1..], [Action::SaveBans(vec![]), unban_audit()]);
+    assert_eq!(
+        actions[1..],
+        [Action::Save(Part::Bans(vec![])), unban_audit()]
+    );
     assert!(panel_text(panel_of(&actions)).contains("No player is banned."));
     // Mojang's answer for Steve is still known, so the second ban needs no fetch.
     core.handle(officer_slash("ban", &["Steve", "spam"], "t2"), now);
@@ -249,7 +254,7 @@ fn an_officer_lifts_a_ban_on_the_page_or_with_unban() {
         [
             deferred_privately("t3"),
             result("t3", "Unban", "Lifted the ban of **Steve**.", GREEN),
-            Action::SaveBans(vec![]),
+            Action::Save(Part::Bans(vec![])),
             unban_audit(),
         ]
     );
@@ -296,11 +301,16 @@ fn a_ban_needs_a_known_player_and_a_valid_duration() {
 }
 
 fn core_with_ban(ban: Ban) -> (Core, Instant) {
-    let (mut core, now) = connected_core_with(Settings {
-        bans: vec![ban],
-        lookups: false,
-        ..settings()
-    });
+    let (mut core, now) = connected_core_with((
+        Settings {
+            lookups: false,
+            ..settings()
+        },
+        Kept {
+            bans: vec![ban],
+            ..Kept::default()
+        },
+    ));
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
     (core, now)
@@ -314,7 +324,7 @@ fn a_banned_players_join_request_comes_without_an_accept_button() {
         [Action::Fetch(Fetch::Uuid("steve".into()))]
     );
     assert_eq!(
-        without_saved_names(core.handle(steve(), now)),
+        without_saves(core.handle(steve(), now)),
         [known(
             request_post(
                 "Steve",
@@ -336,7 +346,7 @@ fn a_banned_players_join_request_comes_without_an_accept_button() {
     });
     core.handle(line(REQUEST), now);
     assert_eq!(
-        without_saved_names(core.handle(steve(), now)),
+        without_saves(core.handle(steve(), now)),
         [known(
             request_post("Steve", &[NOT_LINKED, NOT_BANNED], "", true),
             STEVE
@@ -353,13 +363,8 @@ fn a_banned_player_who_joins_anyway_is_kicked_with_an_alert() {
         "{actions:?}"
     );
     assert_eq!(
-        without_saved_names(core.handle(steve(), now)),
+        without_saves(core.handle(steve(), now)),
         [
-            Action::SaveJoinDate(JoinDate {
-                uuid: "8667ba71b85a4004af54457a9734eed7".into(),
-                joined: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_002),
-                celebrated: None,
-            }),
             alert(
                 "Steve joined the guild but is banned, so Hybridge kicks them. Reason: griefing",
                 RED
@@ -412,7 +417,7 @@ fn a_timed_ban_ends_with_one_audit_entry() {
     core.handle(officer_slash("ban", &["Steve", "spam", "1h"], "t1"), now);
     core.handle(steve(), now);
     let ended = vec![
-        Action::SaveBans(vec![]),
+        Action::Save(Part::Bans(vec![])),
         Action::Audit {
             channel: Some(LOG_CHANNEL),
             embed: answer("Ban", "The ban of Steve ended.", YELLOW),
@@ -426,9 +431,9 @@ fn a_timed_ban_ends_with_one_audit_entry() {
     }
     assert_eq!(actions, ended);
     // A ban that ended while the bridge was off ends at the start.
-    let mut core = Core::new(Settings {
+    let mut core = core_from(Kept {
         bans: vec![ban("spam", Some(wall(0) - Duration::from_secs(1)))],
-        ..settings()
+        ..Kept::default()
     });
     assert_eq!(core.handle(Event::Tick, Instant::now()), ended);
 }

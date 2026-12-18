@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use super::commands::result_embed;
 use super::embeds::{GREEN, escaped};
 use super::lookups::{KeyState, LinkCheck, Purpose};
-use super::{Action, Block, Core, Link, MemberSearch, MessageRef, Panel, PanelButton, Style};
+use super::{Action, Block, Core, Link, MemberSearch, MessageRef, Panel, PanelButton, Part, Style};
 
 // Members set their Discord name on the profile at any time, so a profile without a match
 // gets another look after this long.
@@ -52,13 +52,13 @@ impl AutoLinks {
 
     fn forget_refusal(&mut self, uuid: &str) -> Action {
         self.refusals.retain(|refusal| refusal.uuid != uuid);
-        Action::SaveRefusals(self.refusals.clone())
+        Action::Save(Part::LinkRefusals(self.refusals.clone()))
     }
 
     pub(super) fn add_refusal(&mut self, refusal: Refusal) -> Action {
         self.refusals.retain(|other| other.uuid != refusal.uuid);
         self.refusals.push(refusal);
-        Action::SaveRefusals(self.refusals.clone())
+        Action::Save(Part::LinkRefusals(self.refusals.clone()))
     }
 }
 
@@ -199,7 +199,9 @@ impl Core {
         if let Some(refusal) = self.auto_links.refusal(&uuid) {
             if member == Some(refusal.member) {
                 refusal.named = Some(searched);
-                actions.push(Action::SaveRefusals(self.auto_links.refusals.clone()));
+                actions.push(Action::Save(Part::LinkRefusals(
+                    self.auto_links.refusals.clone(),
+                )));
                 actions.extend(self.auto_link_next(now));
                 return actions;
             }
@@ -229,7 +231,9 @@ impl Core {
                 .notices
                 .retain(|notice| notice.discord != member);
             self.auto_links.notices.push(link);
-            actions.push(Action::SaveLinkNotices(self.auto_links.notices.clone()));
+            actions.push(Action::Save(Part::LinkNotices(
+                self.auto_links.notices.clone(),
+            )));
         }
         actions.extend(self.auto_link_next(now));
         actions
@@ -252,7 +256,9 @@ impl Core {
             return vec![];
         };
         let link = self.auto_links.notices.remove(at);
-        let mut actions = vec![Action::SaveLinkNotices(self.auto_links.notices.clone())];
+        let mut actions = vec![Action::Save(Part::LinkNotices(
+            self.auto_links.notices.clone(),
+        ))];
         if self.links.of_discord(member) == Some(&link) {
             let player = escaped(self.link_name(&link));
             let text = format!(
@@ -295,7 +301,7 @@ impl Core {
             return vec![];
         }
         notices.push(link);
-        vec![Action::SaveLinkNotices(notices.clone())]
+        vec![Action::Save(Part::LinkNotices(notices.clone()))]
     }
 
     // A removed link stays removed until the player's profile names another Discord account.

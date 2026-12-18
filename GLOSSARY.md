@@ -80,6 +80,10 @@ _Avoid_: Configuration file, preferences
 One choice in the config, such as a bridge channel, an officer role, or the command prefix. An environment variable can lock a setting, so it cannot change on Discord.
 _Avoid_: Option
 
+**Kept state**:
+What the bridge keeps in its database across a restart, other than the config: for example links, bans, last seen times, and pending approvals. It has one part for each table. The bridge loads all of it at the start, and after a change it writes the changed part whole.
+_Avoid_: Restored state, persisted state, saved data
+
 **Page**:
 One screen of the `/config` panel, such as Channels or MOTD. Only admins use the settings pages. Officers use the guild pages, such as the MOTD page. In the code, a page is an `Area`.
 _Avoid_: Tab, screen

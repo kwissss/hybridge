@@ -5,13 +5,18 @@ use super::join_requests::{
 use super::moderation::OFFICER;
 use super::*;
 
-fn auto_accept(min_level: u16) -> Settings {
-    Settings {
-        auto_accept: true,
-        min_level,
-        links: vec![link(8, "Steve"), link(9, "PolarBlunk")],
-        ..settings()
-    }
+fn auto_accept(min_level: u16) -> (Settings, Kept) {
+    (
+        Settings {
+            auto_accept: true,
+            min_level,
+            ..settings()
+        },
+        Kept {
+            links: vec![link(8, "Steve"), link(9, "PolarBlunk")],
+            ..Kept::default()
+        },
+    )
 }
 
 pub(super) fn accept_audit(player: &str, reason: &str, reply: &str, color: u32) -> Action {
@@ -35,7 +40,7 @@ fn steve_requests(core: &mut Core, now: Instant) -> Vec<Action> {
         [Action::Fetch(Fetch::Uuid("steve".into()))]
     );
     let mojang = fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE);
-    without_saved_names(core.handle(mojang, now))
+    without_saves(core.handle(mojang, now))
 }
 
 #[test]
@@ -50,11 +55,11 @@ fn auto_accept_takes_a_linked_player_and_writes_an_audit_entry() {
         core.handle(line(JOINED), now),
         [
             accept_audit("Steve", "Linked to <@8>, and not banned.", JOINED, GREEN),
-            Action::SaveJoinDate(JoinDate {
+            Action::Save(Part::JoinDates(vec![JoinDate {
                 uuid: STEVE.into(),
                 joined: wall(2),
                 celebrated: None,
-            }),
+            }])),
             known(steve_joined(), STEVE),
         ]
     );
@@ -91,12 +96,17 @@ fn a_request_that_fails_a_check_goes_to_the_officers() {
         ),
     ];
     for (label, on, links, expected) in cases {
-        let (mut core, now) = connected_core_with(Settings {
-            auto_accept: on,
-            links,
-            lookups: false,
-            ..settings()
-        });
+        let (mut core, now) = connected_core_with((
+            Settings {
+                auto_accept: on,
+                lookups: false,
+                ..settings()
+            },
+            Kept {
+                links,
+                ..Kept::default()
+            },
+        ));
         assert_eq!(steve_requests(&mut core, now), expected, "{label}");
     }
 }
@@ -131,7 +141,7 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
             "{label}"
         );
         assert_eq!(
-            without_saved_names(core.handle(
+            without_saves(core.handle(
                 fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
                 now
             )),
@@ -166,9 +176,15 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
 
 #[test]
 fn a_level_that_cannot_be_checked_leaves_the_request_to_the_officers() {
-    let (mut core, now) = connected_core_with(Settings {
-        lookups: false,
-        ..auto_accept(100)
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = auto_accept(100);
+        (
+            Settings {
+                lookups: false,
+                ..settings
+            },
+            kept,
+        )
     });
     assert_eq!(
         steve_requests(&mut core, now),
@@ -206,17 +222,25 @@ fn a_level_that_cannot_be_checked_leaves_the_request_to_the_officers() {
 
 #[test]
 fn auto_accept_never_takes_a_banned_player() {
-    let (mut core, now) = connected_core_with(Settings {
-        bans: vec![ban_of(STEVE)],
-        lookups: false,
-        ..auto_accept(0)
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = auto_accept(0);
+        (
+            Settings {
+                lookups: false,
+                ..settings
+            },
+            Kept {
+                bans: vec![ban_of(STEVE)],
+                ..kept
+            },
+        )
     });
     assert_eq!(
         core.handle(line(REQUEST), now),
         [Action::Fetch(Fetch::Uuid("steve".into()))]
     );
     assert_eq!(
-        without_saved_names(core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now)),
+        without_saves(core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now)),
         [known(
             request_post(
                 "Steve",
@@ -230,13 +254,19 @@ fn auto_accept_never_takes_a_banned_player() {
             STEVE
         )]
     );
-    let (mut core, now) = connected_core_with(Settings {
-        bans: vec![ban_of(POLARBLUNK)],
-        ..auto_accept(0)
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = auto_accept(0);
+        (
+            settings,
+            Kept {
+                bans: vec![ban_of(POLARBLUNK)],
+                ..kept
+            },
+        )
     });
     core.handle(line(REQUEST), now);
     assert_eq!(
-        without_saved_names(core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now)),
+        without_saves(core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now)),
         [Action::SendInGame("g accept Steve".into())],
         "another player's ban"
     );

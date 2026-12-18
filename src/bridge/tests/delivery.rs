@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn send_queue_keeps_a_second_between_commands() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let start = Instant::now();
     let at = |ms| start + Duration::from_millis(ms);
     let [one, two] = [1, 2].map(|id| NonZeroU64::new(id).unwrap());
@@ -30,7 +30,7 @@ fn send_queue_keeps_a_second_between_commands() {
 
 #[test]
 fn send_queue_waits_for_minecraft() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let start = Instant::now();
     let at = |ms| start + Duration::from_millis(ms);
     let [one, two] = [1, 2].map(|id| NonZeroU64::new(id).unwrap());
@@ -146,7 +146,7 @@ fn a_rejected_part_drops_the_rest_of_the_message() {
 
 #[test]
 fn a_rejection_blames_only_the_last_undelivered_message() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let start = Instant::now();
     let at = |s| start + Duration::from_secs(s);
     let two = NonZeroU64::new(2).unwrap();
@@ -280,7 +280,7 @@ fn filtered_words_in_a_reply_target_are_censored() {
 
 #[test]
 fn a_muted_bridge_account_raises_one_alert() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let start = Instant::now();
     let at = |s| start + Duration::from_secs(s);
     let [one, two] = [1, 2].map(|id| NonZeroU64::new(id).unwrap());
@@ -349,7 +349,7 @@ fn a_muted_bridge_account_raises_one_alert() {
 
 #[test]
 fn a_muted_bridge_account_checks_again_every_five_minutes() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let start = Instant::now();
     let at = |s| start + Duration::from_secs(s);
     let mute = "Your mute will expire in 6d 23h 59m";
