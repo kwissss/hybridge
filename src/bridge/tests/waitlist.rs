@@ -1,5 +1,7 @@
 use super::auto_links::{id, link, press};
+use super::invite_ranks::ranked_guild;
 use super::join_requests::{NOT_BANNED, NOT_LINKED, REQUEST, request_post};
+use super::member_list::read_list;
 use super::panel::{PANEL, click, input, panel_of, text};
 use super::*;
 
@@ -205,6 +207,20 @@ fn linked_players_join_and_leave_the_queue() {
     );
     assert_eq!(
         core.handle(press("waitlist:leave", 8), now),
+        [refused("You are not on the waitlist.")]
+    );
+}
+
+#[test]
+fn a_linked_guild_member_cannot_join_the_queue() {
+    let (mut core, now) = ready_core_with(open_waitlist());
+    let now = read_list(&mut core, ranked_guild(), now);
+    assert_eq!(
+        core.handle(press("waitlist:join", 9), now),
+        [refused("You are already in the guild.")]
+    );
+    assert_eq!(
+        core.handle(press("waitlist:leave", 9), now),
         [refused("You are not on the waitlist.")]
     );
 }
