@@ -90,36 +90,14 @@ impl Core {
                 &format!("{}: {}", field.control, described),
                 if on { Style::Success } else { Style::Secondary },
             )]),
-            SettingValue::Links(_) => Block::Select(Select::Choice {
-                id,
-                placeholder,
-                options: vec![
-                    ("Pridge links".into(), "pridge".into()),
-                    ("[link] and [image]".into(), "none".into()),
-                ],
-                selected: value.encode(),
-            }),
-            SettingValue::Logins(_) => Block::Select(Select::Choice {
-                id,
-                placeholder,
-                options: vec![
-                    ("All logins and logouts".into(), "on".into()),
-                    ("Only each player's latest".into(), "latest".into()),
-                    ("Off".into(), "off".into()),
-                ],
-                selected: value.encode(),
-            }),
-            SettingValue::Style(_) => Block::Select(Select::Choice {
-                id,
-                placeholder,
-                options: vec![
-                    ("Embed with head and name".into(), "embed".into()),
-                    ("Card with name".into(), "card".into()),
-                    ("Card as the player".into(), "player_card".into()),
-                    ("Text as the player".into(), "player".into()),
-                ],
-                selected: value.encode(),
-            }),
+            SettingValue::Links(_) | SettingValue::Logins(_) | SettingValue::Style(_) => {
+                Block::Select(Select::Choice {
+                    id,
+                    placeholder,
+                    options: key.kind().menu(),
+                    selected: value.encode(),
+                })
+            }
             SettingValue::Ranks(ranks) => {
                 blocks.extend(self.rank_roles(panel, &ranks));
                 return blocks;

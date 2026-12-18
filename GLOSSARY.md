@@ -84,6 +84,10 @@ _Avoid_: Configuration file, preferences
 One choice in the config, such as a bridge channel, an officer role, or the command prefix. An environment variable can lock a setting, so it cannot change on Discord.
 _Avoid_: Option
 
+**Pick-one setting**:
+A setting that takes one of a fixed list of choices: the chat style, the link format, and login notices. Each choice has a word for a variable and the store, which must match exactly, a short name for the panel, the audit entry, and the change history, and a label in the panel's menu. In the code, a choice is a `Choice`, one row in its setting's table.
+_Avoid_: Enum setting, option
+
 **Kept state**:
 What the bridge keeps in its database across a restart, other than the config: for example links, bans, last seen times, and pending approvals. It has one part for each table. The bridge loads all of it at the start, and after a change it writes the changed part whole.
 _Avoid_: Restored state, persisted state, saved data

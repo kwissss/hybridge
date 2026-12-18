@@ -1,4 +1,5 @@
 use std::num::NonZeroU64;
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use super::answer_style::{duration, thousands};
@@ -62,20 +63,92 @@ const LEVEL: &str = "Write the level as a whole number, such as 100.";
 const LIMIT: &str = "Write the limit as a whole number, such as 10, or off.";
 const CONDITION: &str = "Write a whole number above 0, such as 30, or off.";
 
-// Each chat style with its text in the store and its name on the panel.
-const STYLES: [(ChatStyle, &str, &str); 4] = [
-    (ChatStyle::Embed, "embed", "embed"),
-    (ChatStyle::Card, "card", "card"),
-    (ChatStyle::PlayerCard, "player_card", "card as the player"),
-    (ChatStyle::Player, "player", "text as the player"),
+// An option of a pick-one setting: its word in a variable, the store, and the menu, its name in
+// the panel's title, the audit entry, and the change history, and its label in the menu.
+struct Choice {
+    value: SettingValue,
+    word: &'static str,
+    name: &'static str,
+    label: &'static str,
+}
+
+const fn choice(
+    value: SettingValue,
+    word: &'static str,
+    name: &'static str,
+    label: &'static str,
+) -> Choice {
+    Choice {
+        value,
+        word,
+        name,
+        label,
+    }
+}
+
+// The menu lists the options in the order of their table.
+static STYLES: [Choice; 4] = [
+    choice(
+        SettingValue::Style(ChatStyle::Embed),
+        "embed",
+        "embed",
+        "Embed with head and name",
+    ),
+    choice(
+        SettingValue::Style(ChatStyle::Card),
+        "card",
+        "card",
+        "Card with name",
+    ),
+    choice(
+        SettingValue::Style(ChatStyle::PlayerCard),
+        "player_card",
+        "card as the player",
+        "Card as the player",
+    ),
+    choice(
+        SettingValue::Style(ChatStyle::Player),
+        "player",
+        "text as the player",
+        "Text as the player",
+    ),
 ];
 
-fn style_text(style: ChatStyle) -> (ChatStyle, &'static str, &'static str) {
-    STYLES
-        .into_iter()
-        .find(|(each, _, _)| *each == style)
-        .expect("each style has a row")
-}
+static LINKS: [Choice; 2] = [
+    choice(
+        SettingValue::Links(LinkEncoder::Pridge),
+        "pridge",
+        "Pridge",
+        "Pridge links",
+    ),
+    choice(
+        SettingValue::Links(LinkEncoder::Placeholder),
+        "none",
+        "[link] and [image]",
+        "[link] and [image]",
+    ),
+];
+
+static LOGINS: [Choice; 3] = [
+    choice(
+        SettingValue::Logins(LoginNotices::On),
+        "on",
+        "all",
+        "All logins and logouts",
+    ),
+    choice(
+        SettingValue::Logins(LoginNotices::Latest),
+        "latest",
+        "latest only",
+        "Only each player's latest",
+    ),
+    choice(SettingValue::Logins(LoginNotices::Off), "off", "off", "Off"),
+];
+
+// Built once, because the start error holds a &'static str.
+static STYLE_WORDS: LazyLock<String> = LazyLock::new(|| SettingKind::Style.words());
+static LINK_WORDS: LazyLock<String> = LazyLock::new(|| SettingKind::Links.words());
+static LOGIN_WORDS: LazyLock<String> = LazyLock::new(|| SettingKind::Logins.words());
 
 fn id(text: &str) -> Option<NonZeroU64> {
     text.parse().ok()
@@ -134,21 +207,11 @@ impl SettingKind {
                 }
                 Some(SettingValue::Prefix(text.into()))
             }
-            SettingKind::Links => match text {
-                "pridge" => Some(SettingValue::Links(LinkEncoder::Pridge)),
-                "none" => Some(SettingValue::Links(LinkEncoder::Placeholder)),
-                _ => None,
-            },
-            SettingKind::Logins => match text {
-                "on" => Some(SettingValue::Logins(LoginNotices::On)),
-                "off" => Some(SettingValue::Logins(LoginNotices::Off)),
-                "latest" => Some(SettingValue::Logins(LoginNotices::Latest)),
-                _ => None,
-            },
-            SettingKind::Style => STYLES
+            SettingKind::Links | SettingKind::Logins | SettingKind::Style => self
+                .choices()
                 .iter()
-                .find(|(_, name, _)| *name == text)
-                .map(|&(style, _, _)| SettingValue::Style(style)),
+                .find(|choice| choice.word == text)
+                .map(|choice| choice.value.clone()),
             SettingKind::Words => Some(SettingValue::Words(list(text))),
             SettingKind::RankList => Some(SettingValue::RankList(list(text))),
             SettingKind::Level => {
@@ -193,9 +256,9 @@ impl SettingKind {
             SettingKind::Ranks => "rank names with role IDs, such as Officer=123,Member=456",
             SettingKind::Flag => "true or false",
             SettingKind::Prefix => "1 to 5 characters without spaces, such as !",
-            SettingKind::Links => "pridge or none",
-            SettingKind::Logins => "on, off, or latest",
-            SettingKind::Style => "embed, card, player_card, or player",
+            SettingKind::Links => &LINK_WORDS,
+            SettingKind::Logins => &LOGIN_WORDS,
+            SettingKind::Style => &STYLE_WORDS,
             SettingKind::Words | SettingKind::RankList => "a list of words",
             SettingKind::Level => "a SkyBlock level, such as 100, or 0 for none",
             SettingKind::Template => "a welcome message that fits one line of guild chat",
@@ -206,9 +269,45 @@ impl SettingKind {
             }
         }
     }
+
+    fn choices(self) -> &'static [Choice] {
+        match self {
+            SettingKind::Links => &LINKS,
+            SettingKind::Logins => &LOGINS,
+            SettingKind::Style => &STYLES,
+            _ => &[],
+        }
+    }
+
+    // The words of a pick-one setting, such as "on, latest, or off".
+    fn words(self) -> String {
+        let words: Vec<&str> = self.choices().iter().map(|choice| choice.word).collect();
+        let (last, rest) = words.split_last().expect("a choice has options");
+        match rest {
+            [only] => format!("{only} or {last}"),
+            _ => format!("{}, or {last}", rest.join(", ")),
+        }
+    }
+
+    // The label and the word of each option of a pick-one setting, for its menu.
+    pub(super) fn menu(self) -> Vec<(String, String)> {
+        self.choices()
+            .iter()
+            .map(|choice| (choice.label.into(), choice.word.into()))
+            .collect()
+    }
 }
 
 impl SettingValue {
+    fn choice(&self) -> &'static Choice {
+        LINKS
+            .iter()
+            .chain(&LOGINS)
+            .chain(&STYLES)
+            .find(|choice| choice.value == *self)
+            .expect("each option has a row")
+    }
+
     // The text in the store, which parse reads back.
     pub(super) fn encode(&self) -> String {
         let join = |parts: Vec<String>| parts.join(",");
@@ -225,12 +324,9 @@ impl SettingValue {
             ),
             SettingValue::Flag(on) => on.to_string(),
             SettingValue::Prefix(text) | SettingValue::Template(text) => text.clone(),
-            SettingValue::Links(LinkEncoder::Pridge) => "pridge".into(),
-            SettingValue::Links(LinkEncoder::Placeholder) => "none".into(),
-            SettingValue::Logins(LoginNotices::On) => "on".into(),
-            SettingValue::Logins(LoginNotices::Off) => "off".into(),
-            SettingValue::Logins(LoginNotices::Latest) => "latest".into(),
-            SettingValue::Style(style) => style_text(*style).1.into(),
+            SettingValue::Links(_) | SettingValue::Logins(_) | SettingValue::Style(_) => {
+                self.choice().word.into()
+            }
             SettingValue::Words(words) | SettingValue::RankList(words) => words.join(","),
             SettingValue::Level(level) => level.to_string(),
             SettingValue::Duration(length) => durations::hypixel(*length),
@@ -291,12 +387,9 @@ impl SettingValue {
             ),
             SettingValue::Flag(on) => if *on { "on" } else { "off" }.into(),
             SettingValue::Prefix(text) | SettingValue::Template(text) => format!("`{text}`"),
-            SettingValue::Links(LinkEncoder::Pridge) => "Pridge".into(),
-            SettingValue::Links(LinkEncoder::Placeholder) => "[link] and [image]".into(),
-            SettingValue::Logins(LoginNotices::On) => "all".into(),
-            SettingValue::Logins(LoginNotices::Off) => "off".into(),
-            SettingValue::Logins(LoginNotices::Latest) => "latest only".into(),
-            SettingValue::Style(style) => style_text(*style).2.into(),
+            SettingValue::Links(_) | SettingValue::Logins(_) | SettingValue::Style(_) => {
+                self.choice().name.into()
+            }
             SettingValue::Words(words) => format!("{} words", words.len()),
             SettingValue::RankList(ranks) => list(ranks.clone()),
             SettingValue::Level(0) => "none".into(),

@@ -227,6 +227,29 @@ fn errors() {
             }],
         ),
         (
+            // A pick-one setting reads its exact word, as a flag does.
+            "chat style in capitals",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__RELAY__CHAT_STYLE", "Card")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__RELAY__CHAT_STYLE"),
+                expected: "embed, card, player_card, or player",
+            }],
+        ),
+        (
+            "unknown login notices",
+            &[
+                TOKEN,
+                CHANNEL,
+                ("HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS", "all"),
+            ],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS"),
+                expected: "on, latest, or off",
+            }],
+        ),
+        (
             "role that is not an ID",
             &[
                 TOKEN,
