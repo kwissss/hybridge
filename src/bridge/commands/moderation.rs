@@ -95,11 +95,15 @@ impl Core {
             true => second,
             false => String::new(),
         };
+        let work = match definition.name == guild::INVITE.name {
+            true => Work::Invite { line, uuid: None },
+            false => Work::InGame(line),
+        };
         let action = OfficerAction {
             player,
             reason,
             question,
-            ..self.asked(definition, &arguments, officer, Work::InGame(line))
+            ..self.asked(definition, &arguments, officer, work)
         };
         if definition.name == LEAVE.name && action.player.is_empty() {
             self.look_up_guild_then_leave(action, interaction.clone());

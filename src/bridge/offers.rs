@@ -201,7 +201,7 @@ impl Core {
     ) -> Vec<Action> {
         let (why, color) = match outcome {
             Outcome::Answered(_) => return vec![],
-            Outcome::Failed(reply) => (format!("Hypixel said: {reply}"), RED),
+            Outcome::Failed(reply) => (reply, RED),
             outcome => outcome.reply(),
         };
         let Some(index) = self.waitlist.offer_index(member) else {

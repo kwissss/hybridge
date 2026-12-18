@@ -257,7 +257,10 @@ impl Core {
 
     fn settle(&mut self, owner: Owner, outcome: Outcome, now: Instant) -> Vec<Action> {
         match owner {
-            Owner::Officer(request) => request.answered(outcome),
+            Owner::Officer(request) => {
+                self.keep_invite(&request, &outcome, now);
+                request.answered(outcome)
+            }
             Owner::Purge(kick) => self.purge_answered(kick, outcome, now),
             Owner::Audit {
                 title,
