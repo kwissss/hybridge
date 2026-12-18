@@ -262,6 +262,7 @@ pub fn hypixel_rate_limit(remaining: u32) {
     HYPIXEL_RATE_LIMIT.record(u64::from(remaining), &[]);
 }
 
+#[derive(Clone)]
 pub struct Instruments {
     account_muted: Gauge<u64>,
     account_in_guild: Gauge<u64>,
@@ -297,7 +298,9 @@ impl Instruments {
                 .build(),
             event_duration: meter
                 .f64_histogram("hybridge.event.duration")
-                .with_description("Time to handle an event and apply its actions")
+                .with_description(
+                    "Time to handle an event and apply its actions, without the Discord posts",
+                )
                 .with_unit("s")
                 .with_boundaries(SECONDS.to_vec())
                 .build(),

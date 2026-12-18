@@ -7,6 +7,7 @@ pub mod role_sync;
 mod slash_commands;
 
 use std::num::NonZeroU64;
+use std::sync::Arc;
 
 use tokio::sync::mpsc;
 use tracing::{error, info, warn};
@@ -30,9 +31,8 @@ use crate::bridge::{
 };
 use slash_commands::{arguments, focused, register_commands};
 
-pub async fn run_gateway(token: String, events: mpsc::Sender<Event>) {
+pub async fn run_gateway(token: String, client: Arc<Client>, events: mpsc::Sender<Event>) {
     let intents = Intents::GUILDS | Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
-    let client = Client::new(token.clone());
     let mut shard = Shard::new(ShardId::ONE, token, intents);
     let cache = DefaultInMemoryCache::builder()
         .resource_types(panel::CACHED)
@@ -65,10 +65,14 @@ pub async fn run_gateway(token: String, events: mpsc::Sender<Event>) {
                 application_id = Some(ready.application.id);
                 Event::Connected(Side::Discord)
             }
-            // Commands for one server appear at once, unlike global commands.
+            // Commands for one server appear at once, unlike global commands. The shard must
+            // keep polling to hold its connection, so the call runs in its own task.
             Ok(GatewayEvent::GuildCreate(guild)) => {
                 if let Some(application_id) = application_id {
-                    register_commands(&client, application_id, guild.id()).await;
+                    let (client, guild) = (client.clone(), guild.id());
+                    tokio::spawn(async move {
+                        register_commands(&client, application_id, guild).await;
+                    });
                 }
                 continue;
             }

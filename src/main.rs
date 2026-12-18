@@ -100,10 +100,13 @@ async fn main() -> ExitCode {
         .as_ref()
         .map(|key| key.expose().to_string());
     let api = Api::new(api_key.clone());
-    let poster = Poster::new(token.clone(), Heads::new(api.clone()));
-    let (role_jobs, mut role_worker) = discord::role_sync::spawn(token.clone());
-    let panel_poster = PanelPoster::new(token.clone());
-    let member_finder = Arc::new(MemberFinder::new(token.clone()));
+    // One client holds one rate limiter, so calls to the same route wait for each other.
+    let discord = Arc::new(twilight_http::Client::new(token.clone()));
+    let poster = Arc::new(Poster::new(discord.clone(), Heads::new(api.clone())));
+    let (posts, mut post_worker) = effects::spawn_posts();
+    let (role_jobs, mut role_worker) = discord::role_sync::spawn(discord.clone());
+    let panel_poster = Arc::new(PanelPoster::new(discord.clone()));
+    let member_finder = Arc::new(MemberFinder::new(discord.clone()));
     let wall_start = SystemTime::now();
     let mut settings = Settings {
         lookups: api_key.is_some(),
@@ -118,7 +121,7 @@ async fn main() -> ExitCode {
     let (store_jobs, mut store_worker) = store::spawn(store.clone());
     let shutdown = events.clone();
     let fetched = events.clone();
-    let gateway = tokio::spawn(discord::run_gateway(token, events.clone()));
+    let gateway = tokio::spawn(discord::run_gateway(token, discord, events.clone()));
     let token_refresh = tokio::spawn(minecraft::refresh_token_cache(
         events.clone(),
         store.clone(),
@@ -137,6 +140,7 @@ async fn main() -> ExitCode {
     let effects = Effects {
         to_minecraft,
         poster,
+        posts,
         api,
         fetched,
         readiness: readiness.clone(),
@@ -186,6 +190,7 @@ async fn main() -> ExitCode {
                 _ = gateway => "the Discord gateway",
                 _ = minecraft_stopped => "the Minecraft thread",
                 _ = token_refresh => "the token refresh",
+                _ = &mut post_worker => "the Discord posts",
                 _ = &mut role_worker => "the role sync",
                 _ = &mut store_worker => "the database writer",
             }
@@ -201,7 +206,7 @@ async fn main() -> ExitCode {
     let code = match stopping {
         Some(code) => {
             readiness.store(false, Ordering::Relaxed);
-            stop(&shutdown, core_task, role_worker, store_worker).await;
+            stop(&shutdown, core_task, post_worker, role_worker, store_worker).await;
             let _ = stop_serving.send(());
             // A client that keeps its connection open must not hold up the exit.
             let _ = tokio::time::timeout(Duration::from_secs(1), servers).await;
@@ -217,17 +222,21 @@ async fn main() -> ExitCode {
 async fn stop(
     shutdown: &mpsc::Sender<Event>,
     core_task: JoinHandle<()>,
+    post_worker: JoinHandle<()>,
     role_worker: JoinHandle<()>,
     store_worker: JoinHandle<()>,
 ) {
     // The offline notice must not hold up the stop for long.
-    if !core_task.is_finished() {
-        let notice = async {
+    let _ = tokio::time::timeout(Duration::from_secs(5), async {
+        if !core_task.is_finished() {
             let _ = shutdown.send(Event::ShuttingDown).await;
             let _ = core_task.await;
-        };
-        let _ = tokio::time::timeout(Duration::from_secs(5), notice).await;
-    }
+        }
+        if !post_worker.is_finished() {
+            let _ = post_worker.await;
+        }
+    })
+    .await;
     // A role removal after /unlink is saved nowhere else, so the queue empties first.
     // With the telemetry flush, a stop can take 32 seconds, so the grace period of the
     // container runtime must be longer.

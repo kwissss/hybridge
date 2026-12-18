@@ -1,8 +1,10 @@
+use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
+use tokio::task::JoinHandle;
 use tracing::{Instrument, info, warn};
 
 use crate::api::Api;
@@ -15,13 +17,29 @@ use crate::minecraft::ToMinecraft;
 use crate::store::StoreJob;
 use crate::telemetry::{self, Instruments};
 
+pub type PostJob = Pin<Box<dyn Future<Output = ()> + Send>>;
+
+// Discord needs an interaction reply within 3 seconds, so the replies go out from the core
+// loop, and the posts, which can wait for a rate limit, go out in their own task in order.
+// The task ends once the sender is gone and the queue is empty, so a stop can wait for it.
+pub fn spawn_posts() -> (mpsc::UnboundedSender<PostJob>, JoinHandle<()>) {
+    let (jobs, mut queue) = mpsc::unbounded_channel::<PostJob>();
+    let worker = tokio::spawn(async move {
+        while let Some(job) = queue.recv().await {
+            job.await;
+        }
+    });
+    (jobs, worker)
+}
+
 pub struct Effects {
     pub to_minecraft: mpsc::Sender<ToMinecraft>,
-    pub poster: Poster,
+    pub poster: Arc<Poster>,
+    pub posts: mpsc::UnboundedSender<PostJob>,
     pub api: Api,
     pub fetched: mpsc::Sender<Event>,
     pub readiness: Arc<AtomicBool>,
-    pub panel_poster: PanelPoster,
+    pub panel_poster: Arc<PanelPoster>,
     pub member_finder: Arc<MemberFinder>,
     pub role_jobs: mpsc::Sender<RoleJob>,
     pub store_jobs: mpsc::Sender<StoreJob>,
@@ -30,6 +48,10 @@ pub struct Effects {
 }
 
 impl Effects {
+    fn post(&self, job: impl Future<Output = ()> + Send + 'static) {
+        let _ = self.posts.send(Box::pin(job.in_current_span()));
+    }
+
     pub async fn apply(&self, action: Action) {
         match action {
             Action::PanelRespond {
@@ -45,15 +67,20 @@ impl Effects {
                 embeds,
                 relayed,
             } => {
-                let posted = self.poster.post(channel, &embeds, &[], None).await;
-                if posted {
-                    for Relayed { chat, messages } in relayed {
-                        self.instruments.relayed(Side::Discord, chat, messages);
+                let (poster, instruments) = (self.poster.clone(), self.instruments.clone());
+                self.post(async move {
+                    if poster.post(channel, &embeds, &[], None).await {
+                        for Relayed { chat, messages } in relayed {
+                            instruments.relayed(Side::Discord, chat, messages);
+                        }
                     }
-                }
+                });
             }
             Action::PostCard { channel, card } => {
-                self.poster.post_card(channel, &card).await;
+                let poster = self.poster.clone();
+                self.post(async move {
+                    poster.post_card(channel, &card).await;
+                });
             }
             Action::Reply {
                 channel,
@@ -61,9 +88,12 @@ impl Effects {
                 embed,
                 buttons,
             } => {
-                self.poster
-                    .post(channel, &[embed], &buttons, Some(message))
-                    .await;
+                let poster = self.poster.clone();
+                self.post(async move {
+                    poster
+                        .post(channel, &[embed], &buttons, Some(message))
+                        .await;
+                });
             }
             Action::SendInGame(text) => self.to_game(ToMinecraft::Send(text)),
             // A full queue holds a /logout already, so a second adds nothing.
@@ -85,47 +115,66 @@ impl Effects {
                 channel,
                 message,
                 emoji,
-            } => self.poster.add_reaction(channel, message, emoji).await,
+            } => {
+                let poster = self.poster.clone();
+                self.post(async move { poster.add_reaction(channel, message, emoji).await });
+            }
             Action::RemoveReaction {
                 channel,
                 message,
                 emoji,
-            } => self.poster.remove_reaction(channel, message, emoji).await,
+            } => {
+                let poster = self.poster.clone();
+                self.post(async move { poster.remove_reaction(channel, message, emoji).await });
+            }
             Action::Alert { channel, embed } => {
                 warn!(alert = embed.description, title = embed.author, "alert");
                 if let Some(channel) = channel {
-                    self.poster.post(channel, &[embed], &[], None).await;
+                    let poster = self.poster.clone();
+                    self.post(async move {
+                        poster.post(channel, &[embed], &[], None).await;
+                    });
                 }
             }
             Action::Post { tag, post } => {
-                let message = match post {
-                    Post::Card { channel, card } => self
-                        .poster
-                        .post_card(channel, &card)
-                        .await
-                        .map(|message| MessageRef { channel, message }),
-                    Post::Embed {
-                        channel,
-                        embed,
-                        buttons,
-                    } => self
-                        .poster
-                        .post_buttons(channel, &embed, &buttons)
-                        .await
-                        .map(|message| MessageRef { channel, message }),
-                    Post::Dm { member, card } => self.poster.direct_message(member, &card).await,
-                };
-                self.answer(Event::Posted { tag, message });
+                let (poster, fetched) = (self.poster.clone(), self.fetched.clone());
+                self.post(async move {
+                    let message = match post {
+                        Post::Card { channel, card } => poster
+                            .post_card(channel, &card)
+                            .await
+                            .map(|message| MessageRef { channel, message }),
+                        Post::Embed {
+                            channel,
+                            embed,
+                            buttons,
+                        } => poster
+                            .post_buttons(channel, &embed, &buttons)
+                            .await
+                            .map(|message| MessageRef { channel, message }),
+                        Post::Dm { member, card } => poster.direct_message(member, &card).await,
+                    };
+                    answer(&fetched, Event::Posted { tag, message });
+                });
             }
-            Action::EditPost { message, embed } => self.poster.edit_post(message, &embed).await,
+            Action::EditPost { message, embed } => {
+                let poster = self.poster.clone();
+                self.post(async move { poster.edit_post(message, &embed).await });
+            }
             Action::DirectMessage { member, card } => {
-                self.poster.direct_message(member, &card).await;
+                let poster = self.poster.clone();
+                self.post(async move {
+                    poster.direct_message(member, &card).await;
+                });
             }
             Action::EditMessage {
                 message,
                 card,
                 enabled,
-            } => self.poster.edit_card(message, &card, enabled).await,
+            } => {
+                let poster = self.poster.clone();
+                self.post(async move { poster.edit_card(message, &card, enabled).await });
+            }
             Action::FollowUp { token, embed } => self.poster.follow_up(&token, embed).await,
             Action::Save(part) => {
                 let _ = self.store_jobs.send(StoreJob::Save(part)).await;
@@ -137,13 +186,15 @@ impl Effects {
                 channel,
                 message,
             } => {
-                let sent = self
-                    .panel_poster
-                    .direct_message(link.discord, &panel, below.as_deref())
-                    .await;
-                if !sent && !self.panel_poster.reply(channel, message, &panel).await {
-                    self.answer(Event::DirectMessageFailed(link));
-                }
+                let (panel_poster, fetched) = (self.panel_poster.clone(), self.fetched.clone());
+                self.post(async move {
+                    let sent = panel_poster
+                        .direct_message(link.discord, &panel, below.as_deref())
+                        .await;
+                    if !sent && !panel_poster.reply(channel, message, &panel).await {
+                        answer(&fetched, Event::DirectMessageFailed(link));
+                    }
+                });
             }
             Action::FindMember { channel, username } => {
                 let (finder, events) = (self.member_finder.clone(), self.fetched.clone());
@@ -179,7 +230,10 @@ impl Effects {
                     "audit entry"
                 );
                 if let Some(channel) = channel {
-                    self.poster.post(channel, &[embed], &[], None).await;
+                    let poster = self.poster.clone();
+                    self.post(async move {
+                        poster.post(channel, &[embed], &[], None).await;
+                    });
                 }
             }
             Action::SetAccountState(state) => self.instruments.account_state(state),
@@ -206,19 +260,19 @@ impl Effects {
         }
     }
 
-    // The core reads its answers from the queue that it works through, so waiting for room
-    // would never end, and a full queue loses the answer.
-    fn answer(&self, event: Event) {
-        if let Err(TrySendError::Full(event)) = self.fetched.try_send(event) {
-            let event = telemetry::event_name(&event);
-            warn!(event, "the core's queue is full, so an answer is lost");
-        }
-    }
-
     // A full queue means a long disconnect, and a line that waited that long is stale.
     fn to_game(&self, message: ToMinecraft) {
         if let Err(TrySendError::Full(_)) = self.to_minecraft.try_send(message) {
             warn!("the queue to Minecraft is full, so a line is lost");
         }
+    }
+}
+
+// The core reads its answers from the queue that it works through, so waiting for room
+// would never end, and a full queue loses the answer.
+fn answer(events: &mpsc::Sender<Event>, event: Event) {
+    if let Err(TrySendError::Full(event)) = events.try_send(event) {
+        let event = telemetry::event_name(&event);
+        warn!(event, "the core's queue is full, so an answer is lost");
     }
 }
