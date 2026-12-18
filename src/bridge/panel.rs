@@ -7,6 +7,7 @@ use super::commands::{Level, failure_card};
 use super::guild_data::GuildDataAnnouncement;
 use super::lookups::KeyState;
 use super::panel_pages::{AREAS, Answer, Area, Click, Control};
+use super::panel_view::REOPEN;
 use super::rank_picker::same_rank;
 use super::setting::{Key, SettingValue};
 use super::{Action, Card, Core, Interaction, PanelResponse, Response};
@@ -120,8 +121,13 @@ impl Core {
             self.level_of(&input.roles)
         };
         let id = input.interaction.id;
-        if let Some(area) = input.control.strip_prefix("open:") {
-            let area = Area::from_name(area);
+        // /config posts a new panel, and Open again turns the closed panel into one.
+        let opens = match input.control.strip_prefix("open:") {
+            Some(area) => Some((Area::from_name(area), true)),
+            None if input.control == REOPEN => Some((Area::Overview, false)),
+            None => None,
+        };
+        if let Some((area, new_message)) = opens {
             if level < area.page().level {
                 return private(input.interaction, refusal(area.page().level));
             }
@@ -144,9 +150,14 @@ impl Core {
                 },
             );
             let panel = self.panel_view(id, area, level);
+            let response = if new_message {
+                PanelResponse::Open(panel)
+            } else {
+                PanelResponse::Update(panel)
+            };
             let mut actions = vec![Action::PanelRespond {
                 interaction: input.interaction,
-                response: PanelResponse::Open(panel),
+                response,
             }];
             actions.extend(checks);
             actions.extend(opened);

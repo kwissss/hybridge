@@ -12,6 +12,8 @@ use super::setting::{Key, SettingValue, describe};
 
 pub(super) const BLURPLE: u32 = 0x5865F2;
 const GREY: u32 = 0x4F545C;
+// The closed panel's button. It names no panel, so it still opens one after a restart.
+pub(super) const REOPEN: &str = "cfg:reopen";
 
 // A settings panel in the shape of Discord's layout components, which the adapter draws.
 #[derive(Debug, Clone, PartialEq)]
@@ -101,7 +103,14 @@ pub fn closed(changes: &[String]) -> Panel {
     };
     Panel {
         color: GREY,
-        blocks: vec![Block::Text(format!("{text}\n-# `/config` opens it again."))],
+        blocks: vec![
+            Block::Text(text),
+            Block::Buttons(vec![PanelButton {
+                id: REOPEN.into(),
+                label: "Open again".into(),
+                style: Style::Secondary,
+            }]),
+        ],
     }
 }
 
