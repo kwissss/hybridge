@@ -19,7 +19,7 @@ use axum::http::{StatusCode, header};
 use axum::routing::get;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 use tokio::time::MissedTickBehavior;
 use tracing::{Instrument, Span, error, info, info_span, warn};
@@ -150,28 +150,36 @@ async fn main() -> ExitCode {
     let _ = shutdown.send(Event::CheckKey).await;
     let mut core_task = tokio::spawn(run_core(core, events_rx, effects));
 
-    let servers = async {
-        let health = serve("health", HEALTH_PORT, health_router(readiness));
-        if config.metrics.enabled.value {
-            let metrics = serve(
-                "metrics",
-                config.metrics.port.value,
-                telemetry.metrics_router(),
-            );
-            tokio::try_join!(health, metrics).map(|_| ())
-        } else {
-            health.await
+    let (stop_serving, serving) = watch::channel(());
+    let health = serve(
+        "health",
+        HEALTH_PORT,
+        health_router(readiness.clone()),
+        serving.clone(),
+    );
+    let metrics = config.metrics.enabled.value.then(|| {
+        serve(
+            "metrics",
+            config.metrics.port.value,
+            telemetry.metrics_router(),
+            serving,
+        )
+    });
+    // The servers run on their own task, so the probes keep their answers during the stop.
+    let mut servers = tokio::spawn(async move {
+        match metrics {
+            Some(metrics) => tokio::try_join!(health, metrics).map(|_| ()),
+            None => health.await,
         }
-    };
+    });
     // The health checks cannot see a lost part, so the process exits and the container restarts.
-    let code = tokio::select! {
-        result = servers => match result {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(err) => {
+    let stopping = tokio::select! {
+        result = &mut servers => {
+            if let Err(err) = result.map_err(std::io::Error::from).flatten() {
                 error!(error = %err, "server failed");
-                ExitCode::FAILURE
             }
-        },
+            None
+        }
         part = async {
             tokio::select! {
                 _ = &mut core_task => "the core",
@@ -183,14 +191,23 @@ async fn main() -> ExitCode {
             }
         } => {
             error!(part, "a part of the bridge stopped, so the process exits");
-            stop(&shutdown, core_task, role_worker, store_worker).await;
-            ExitCode::FAILURE
+            Some(ExitCode::FAILURE)
         }
         () = shutdown_signal() => {
             info!("shutting down");
-            stop(&shutdown, core_task, role_worker, store_worker).await;
-            ExitCode::SUCCESS
+            Some(ExitCode::SUCCESS)
         }
+    };
+    let code = match stopping {
+        Some(code) => {
+            readiness.store(false, Ordering::Relaxed);
+            stop(&shutdown, core_task, role_worker, store_worker).await;
+            let _ = stop_serving.send(());
+            // A client that keeps its connection open must not hold up the exit.
+            let _ = tokio::time::timeout(Duration::from_secs(1), servers).await;
+            code
+        }
+        None => ExitCode::FAILURE,
     };
     telemetry.shutdown();
     code
@@ -212,7 +229,7 @@ async fn stop(
         let _ = tokio::time::timeout(Duration::from_secs(5), notice).await;
     }
     // A role removal after /unlink is saved nowhere else, so the queue empties first.
-    // With the telemetry flush, a stop can take 31 seconds, so the grace period of the
+    // With the telemetry flush, a stop can take 32 seconds, so the grace period of the
     // container runtime must be longer.
     if !role_worker.is_finished() {
         let _ = tokio::time::timeout(Duration::from_secs(10), role_worker).await;
@@ -284,10 +301,19 @@ async fn shutdown_signal() {
     }
 }
 
-async fn serve(name: &'static str, port: u16, router: Router) -> std::io::Result<()> {
+async fn serve(
+    name: &'static str,
+    port: u16,
+    router: Router,
+    mut stopping: watch::Receiver<()>,
+) -> std::io::Result<()> {
     let listener = TcpListener::bind(("0.0.0.0", port)).await?;
     info!(server = name, port, "listening");
-    axum::serve(listener, router).await
+    axum::serve(listener, router)
+        .with_graceful_shutdown(async move {
+            let _ = stopping.changed().await;
+        })
+        .await
 }
 
 fn health_router(readiness: Arc<AtomicBool>) -> Router {
