@@ -6,6 +6,7 @@ use super::cards::YELLOW;
 use super::commands::{Level, failure_card};
 use super::lookups::KeyState;
 use super::panel_pages::{AREAS, Answer, Area, Click, Control};
+use super::rank_picker::same_rank;
 use super::setting::{Key, SettingValue};
 use super::{Action, Card, Core, Interaction, PanelResponse, Response};
 use crate::config::Source;
@@ -197,9 +198,9 @@ impl Core {
             }
             Control::Rank(rank) => {
                 let mut ranks = self.settings.rank_roles().to_vec();
-                ranks.retain(|(name, _)| name != rank);
+                ranks.retain(|(name, _)| !same_rank(name, rank));
                 if let Some(role) = input.values.first().and_then(|id| id.parse().ok()) {
-                    ranks.push((rank.clone(), role));
+                    ranks.push((self.guild_spelling(rank), role));
                 }
                 let new = SettingValue::Ranks(ranks);
                 actions.extend(self.change(id, Key::RankRoles, new, input.user, now));

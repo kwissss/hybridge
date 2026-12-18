@@ -4,7 +4,7 @@ use std::time::Instant;
 use super::Core;
 use super::answer_style::plural;
 use super::commands::Level;
-use super::components::{BUTTONS_IN_A_ROW, Paging, turned};
+use super::components::{Paging, turned};
 use super::connection::NOT_CONNECTED;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Page};
@@ -65,32 +65,9 @@ impl Core {
         if self.settings.locked(key).is_some() {
             return blocks;
         }
-        let protected = self.settings.protected_ranks();
-        let mut ranks = self.roster_ranks().names().to_vec();
-        for rank in protected {
-            if !ranks.contains(rank) {
-                ranks.push(rank.clone());
-            }
-        }
-        if !self.roster_known() {
-            blocks.push(Block::Text(
-                "-# Reading the guild's ranks from its member list…".into(),
-            ));
-        }
-        for row in ranks.chunks(BUTTONS_IN_A_ROW) {
-            blocks.push(Block::Buttons(
-                row.iter()
-                    .map(|rank| {
-                        let style = if protected.contains(rank) {
-                            Style::Success
-                        } else {
-                            Style::Secondary
-                        };
-                        page_button(panel, Area::Purge, &format!("protect:{rank}"), rank, style)
-                    })
-                    .collect(),
-            ));
-        }
+        let picker = self.rank_picker(self.settings.protected_ranks().iter().map(String::as_str));
+        blocks.extend(picker.note.map(|note| Block::Text(note.into())));
+        blocks.extend(picker.buttons(panel, Area::Purge, "protect"));
         blocks
     }
 
@@ -103,11 +80,7 @@ impl Core {
     ) -> Answer {
         if let Some(rank) = action.strip_prefix("protect:") {
             let mut ranks = self.settings.protected_ranks().to_vec();
-            if ranks.iter().any(|known| known == rank) {
-                ranks.retain(|known| known != rank);
-            } else {
-                ranks.push(rank.into());
-            }
+            self.toggle_rank(&mut ranks, rank, String::as_str, |rank| rank);
             let new = SettingValue::RankList(ranks);
             return Answer::Redraw(self.change(panel, Key::ProtectedRanks, new, input.user, now));
         }

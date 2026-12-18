@@ -4,6 +4,7 @@ use super::Core;
 use super::components::MENU_OPTIONS;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Select, Style, button};
+use super::rank_picker::same_rank;
 use super::setting::{Key, SettingValue};
 
 // How a page shows a setting: a title, a note after it, and the word on its control, which is
@@ -137,32 +138,21 @@ impl Core {
     }
 
     fn rank_roles(&self, panel: NonZeroU64, set: &[(String, NonZeroU64)]) -> Vec<Block> {
-        let mut blocks = Vec::new();
-        let mut ranks = self.roster_ranks().names().to_vec();
-        for (rank, _) in set {
-            if !ranks.contains(rank) {
-                ranks.push(rank.clone());
-            }
-        }
-        if !self.roster_known() {
-            blocks.push(Block::Text(
-                if self.connections.minecraft() {
-                    "-# Reading the guild's ranks from its member list…"
-                } else {
-                    "-# The guild's ranks show once the bridge is connected to Hypixel."
-                }
-                .into(),
-            ));
-        }
-        for rank in ranks {
+        let picker = self.rank_picker(set.iter().map(|(rank, _)| rank.as_str()));
+        let mut blocks: Vec<Block> = picker
+            .note
+            .map(|note| Block::Text(note.into()))
+            .into_iter()
+            .collect();
+        for rank in picker.ranks {
             let selected = set
                 .iter()
-                .filter(|(name, _)| *name == rank)
+                .filter(|(name, _)| same_rank(name, &rank.name))
                 .map(|(_, role)| *role)
                 .collect();
             blocks.push(Block::Select(Select::Roles {
-                id: Control::Rank(rank.clone()).id(panel),
-                placeholder: format!("Role for {rank}"),
+                id: Control::Rank(rank.name.clone()).id(panel),
+                placeholder: format!("Role for {}", rank.name),
                 selected,
                 max: 1,
             }));
