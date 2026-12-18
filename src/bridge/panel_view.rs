@@ -242,9 +242,7 @@ impl Core {
             Some(_) if !self.connections.minecraft() => {
                 Some("Not relaying: not connected to Hypixel")
             }
-            Some(_) if self.bridge_channel(Chat::Guild).is_none() => {
-                Some("Not relaying: the bot can't view and post in the guild channel")
-            }
+            Some(_) if self.bridge_channel(Chat::Guild).is_none() => Some("Not relaying"),
             Some(_) => None,
         }
     }

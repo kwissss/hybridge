@@ -184,7 +184,7 @@ fn the_overview_names_why_it_does_not_relay() {
         "## Hybridge settings\n\
         ---\n\
         🟢 Connected to Hypixel as KRISTIAAAAAAAAAN\n\
-        🔴 Not relaying: the bot can't view and post in the guild channel\n\
+        🔴 Not relaying\n\
         ---\n\
         **⚠️ NEEDS ATTENTION**\n\
         The guild channel is off until the bot can view and post in <#42>.\n\
