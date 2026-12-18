@@ -5,6 +5,7 @@ This file is an index. The rules live in `docs/standards/`, and checks enforce m
 - When you write or review Rust code, read `docs/standards/code.md`. It covers the core and the adapters, names, comments, and file size.
 - When you write or review a test, read `docs/standards/tests.md`.
 - When you write or review an answer that goes into the game, read `docs/standards/answers.md`.
+- When you write or review any text that a player or an admin reads, read `docs/standards/words.md`.
 
 ## Rules and their checks
 
@@ -33,3 +34,4 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | The first migration after the starting schema comes with tests through `Store::open` on a real database at the old version: the copy exists, has mode 0600, and holds the old contents, and a failed copy stops the start. Commit 3f7ee42 has such tests to adapt | judgment |
 | An in-game answer has no `: ` unless it takes the shape of a Pridge rule | `game_answers_hold_no_colon_with_a_space`, `mise run test` |
 | An in-game answer follows the style of `docs/standards/answers.md` | judgment |
+| Text that a player or an admin reads follows `docs/standards/words.md` | judgment |
