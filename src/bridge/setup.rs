@@ -26,14 +26,7 @@ impl Core {
             }
         }
         lines.push(match guild {
-            Some(guild) => {
-                let rank = self.account_rank().map(|rank| format!(" as {rank}"));
-                format!(
-                    "✅ In the guild **{}**{}",
-                    escaped(guild),
-                    rank.unwrap_or_default()
-                )
-            }
+            Some(guild) => format!("✅ In the guild **{}**{}", escaped(guild), self.rank_note()),
             None => format!(
                 "❌ Invite {} to your guild",
                 account.map_or("the bridge account".into(), |name| format!(
@@ -68,10 +61,7 @@ impl Core {
             .name()
             .map_or("not logged in".into(), escaped);
         let guild = match self.bridge_account.current_guild() {
-            Some(guild) => {
-                let rank = self.account_rank().map(|rank| format!(" ({rank})"));
-                format!("{}{}", escaped(guild), rank.unwrap_or_default())
-            }
+            Some(guild) => format!("{}{}", escaped(guild), self.rank_note()),
             None => "none".into(),
         };
         let mut facts = vec![
@@ -101,7 +91,12 @@ impl Core {
         Card::titled("Bridge status", "", color).with_facts(facts)
     }
 
-    fn account_rank(&self) -> Option<&str> {
-        self.listed_rank(self.bridge_account.uuid()?)
+    // The bridge account's rank after its guild, once the member list names it.
+    fn rank_note(&self) -> String {
+        let rank = self
+            .bridge_account
+            .uuid()
+            .and_then(|uuid| self.listed_rank(uuid));
+        rank.map(|rank| format!(" ({rank})")).unwrap_or_default()
     }
 }

@@ -110,7 +110,7 @@ fn the_checklist_names_the_guild_and_the_rank_of_the_bridge_account() {
         "## Hybridge settings\n\
         **Setup**\n\
         ✅ Logged in as **KRISTIAAAAAAAAAN**\n\
-        ✅ In the guild **TEST Guild Pls Ignore** as Guild Master\n\
+        ✅ In the guild **TEST Guild Pls Ignore** (Guild Master)\n\
         ❌ Set the guild channel under 🗨️ Chat\n\
         **Optional**\n\
         ✅ Log channel\n\
