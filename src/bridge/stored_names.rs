@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::directory::Missing;
+use super::directory::{Missing, Player, Unknown};
 use super::embeds::{RED, YELLOW, alert};
 use super::{Action, Core, Link, Part, Refusal};
 
@@ -53,23 +53,27 @@ impl Core {
     // the next start.
     pub(super) fn stored_found(
         &mut self,
-        player: &str,
-        uuid: Result<String, Missing>,
+        found: Result<Player, Unknown>,
         now: Instant,
     ) -> Vec<Action> {
+        let player = match &found {
+            Ok(player) => &player.name,
+            Err(unknown) => &unknown.name,
+        };
         let rows: Vec<OldRow> = self
             .old_rows
             .extract_if(.., |row| row.name.eq_ignore_ascii_case(player))
             .collect();
-        let missing = match uuid {
-            Ok(uuid) => return self.convert(rows, &uuid, now),
-            Err(missing) => missing,
+        let unknown = match found {
+            Ok(player) => return self.convert(rows, &player.uuid, now),
+            Err(unknown) => unknown,
         };
-        if !missing.no_player() {
+        let player = &unknown.name;
+        if unknown.missing == Missing::Unavailable {
             self.old_rows.extend(rows);
             let text = format!(
                 "Hybridge could not find the UUID of {player}, so the links and mutes that it kept under that name do nothing until the next start tries again. {}",
-                missing.text(player)
+                unknown.text()
             );
             return vec![Action::alert(alert(text, YELLOW))];
         }

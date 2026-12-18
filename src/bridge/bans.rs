@@ -5,7 +5,7 @@ use super::commands::approvals::Approval;
 use super::commands::bans::BAN;
 use super::commands::guild;
 use super::commands::{self, Level, failure_embed, result_embed};
-use super::directory::Waiting;
+use super::directory::{Player, Unknown, Waiting};
 use super::embeds::{Embed, GREEN, YELLOW, unix};
 use super::officer_actions::{OfficerAction, Reply, Work};
 use super::panel_pages::Area;
@@ -178,8 +178,7 @@ impl Core {
         &mut self,
         mut action: OfficerAction,
         interaction: Interaction,
-        player: &str,
-        uuid: Result<String, String>,
+        found: Result<Player, Unknown>,
         now: Instant,
     ) -> Vec<Action> {
         let edit = |text: &str| {
@@ -188,14 +187,14 @@ impl Core {
                 embed: failure_embed("Ban", text),
             }]
         };
-        let uuid = match uuid {
-            Ok(uuid) => uuid,
-            Err(text) => return edit(&text),
+        let Player { uuid, name } = match found {
+            Ok(player) => player,
+            Err(unknown) => return edit(&unknown.text()),
         };
         if self.bans.of(&uuid).is_some() {
-            return edit(&format!("{player} is already banned."));
+            return edit(&format!("{name} is already banned."));
         }
-        action.player = player.into();
+        action.player = name;
         if let Work::Ban { uuid: found, .. } = &mut action.work {
             *found = Some(uuid);
         }
@@ -267,12 +266,15 @@ impl Core {
         &mut self,
         officer: NonZeroU64,
         token: String,
-        player: &str,
-        uuid: Result<String, String>,
+        found: Result<Player, Unknown>,
     ) -> Vec<Action> {
-        let found = uuid.and_then(|uuid| {
-            let index = self.bans.list.iter().position(|ban| ban.uuid == uuid);
-            index.ok_or_else(|| format!("{player} is not banned."))
+        let found = found.map_err(|unknown| unknown.text()).and_then(|player| {
+            let index = self
+                .bans
+                .list
+                .iter()
+                .position(|ban| ban.uuid == player.uuid);
+            index.ok_or_else(|| format!("{} is not banned.", player.name))
         });
         let index = match found {
             Ok(index) => index,

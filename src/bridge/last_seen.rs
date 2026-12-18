@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Instant, SystemTime};
 
 use super::chat_line::Notification;
-use super::directory::Waiting;
+use super::directory::{Player, Unknown, Waiting};
 use super::panel_pages::Area;
 use super::{Action, Core, Part};
 
@@ -136,11 +136,11 @@ impl Core {
     // A slow answer never moves a member's time back.
     pub(super) fn seen_found(
         &mut self,
-        player: String,
-        uuid: String,
+        player: Player,
         at: SystemTime,
         online: bool,
     ) -> Vec<Action> {
+        let Player { uuid, name: player } = player;
         if online {
             self.last_seen.online.insert(uuid.clone());
         } else {
@@ -210,20 +210,20 @@ impl Core {
     }
 
     // On success, the player is the name as the player directory knows it.
-    pub(super) fn listed_found(
-        &mut self,
-        player: String,
-        uuid: Result<String, String>,
-    ) -> Vec<Action> {
+    pub(super) fn listed_found(&mut self, found: Result<Player, Unknown>) -> Vec<Action> {
         let Some(check) = self.last_seen.check.as_mut() else {
             return vec![];
         };
-        if !check.waiting.remove(&player.to_ascii_lowercase()) {
+        let name = match &found {
+            Ok(player) => &player.name,
+            Err(unknown) => &unknown.name,
+        };
+        if !check.waiting.remove(&name.to_ascii_lowercase()) {
             return vec![];
         }
-        match uuid {
-            Ok(uuid) => {
-                check.found.insert(uuid, player);
+        match found {
+            Ok(Player { uuid, name }) => {
+                check.found.insert(uuid, name);
             }
             Err(_) => check.failed = true,
         }

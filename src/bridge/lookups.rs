@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use super::Requester;
-use super::directory::Waiting;
+use super::directory::{Player, Unknown, Waiting};
 use super::fetch_queue::{ApiResponse, Fetch, Fetched, unavailable};
 use super::guild_api::{ApiGuild, members_of};
 use super::join_cards::JoinCheck;
@@ -115,24 +115,25 @@ enum Profiles {
 }
 
 impl Lookups {
-    // The player is the name as the player directory knows it.
     pub fn uuid_found(
         &mut self,
         waiter: Waiter,
-        player: String,
-        uuid: Result<String, String>,
+        found: Result<Player, Unknown>,
         now: Instant,
     ) -> Vec<Outcome> {
-        let uuid = match uuid {
-            Ok(uuid) => uuid,
-            Err(text) => return vec![waiter.failed(text)],
+        let Player { uuid, name } = match found {
+            Ok(player) => player,
+            Err(unknown) => return vec![waiter.failed(unknown.text())],
         };
         let next = match waiter.purpose {
             Purpose::Link(_) => Fetch::Player(uuid),
             Purpose::Guild => Fetch::Guild(uuid),
             _ => Fetch::Profiles(uuid),
         };
-        let waiter = Waiter { player, ..waiter };
+        let waiter = Waiter {
+            player: name,
+            ..waiter
+        };
         self.need(next, waiter, now)
     }
 

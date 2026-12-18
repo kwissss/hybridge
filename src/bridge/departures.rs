@@ -3,6 +3,7 @@ use std::time::{Instant, SystemTime};
 
 use super::answer_style::plural;
 use super::chat_line::Notification;
+use super::directory::Player;
 use super::embeds::{escaped, unix};
 use super::{Action, Core, Part};
 
@@ -56,14 +57,14 @@ impl Core {
     // The player is the name as the player directory knows it.
     pub(super) fn departed(
         &mut self,
-        uuid: String,
-        player: String,
+        player: Player,
         at: SystemTime,
         kick: Option<Kick>,
     ) -> Vec<Action> {
+        let Player { uuid, name } = player;
         let departure = Departure {
             uuid,
-            name: player,
+            name,
             at,
             kick,
         };

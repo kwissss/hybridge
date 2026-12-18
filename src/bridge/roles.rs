@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::chat_line::{self, ChatLine, ListLine, Notification};
-use super::directory::Waiting;
+use super::directory::{Player, Waiting};
 use super::{Action, Core, Link, Settings};
 
 // A full look at the member list catches changes that guild notifications missed.
@@ -129,8 +129,8 @@ impl Core {
             .collect()
     }
 
-    pub(super) fn rostered_found(&mut self, uuid: Result<String, String>) -> Vec<Action> {
-        let link = uuid.ok().and_then(|uuid| self.link_of_uuid(&uuid).cloned());
+    pub(super) fn rostered_found(&mut self, player: Option<Player>) -> Vec<Action> {
+        let link = player.and_then(|player| self.link_of_uuid(&player.uuid).cloned());
         link.and_then(|link| self.sync_link(&link))
             .into_iter()
             .collect()
