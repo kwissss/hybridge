@@ -168,7 +168,7 @@ Each variable also has a `_FILE` form that reads the value from a file. If a var
 ## Operations
 
 - Logs are JSON lines on stdout.
-- Port 8080 serves `/health`, `/healthz/liveness`, and `/healthz/readiness`. Hybridge is ready while both connections are up.
+- Port 8080 serves `/health`, `/healthz/liveness`, and `/healthz/readiness`. Hybridge is ready while both connections are up. During a stop, the endpoints keep answering and report not ready.
 - Port 9090 serves Prometheus metrics at `/metrics`. The metrics are listed under [OpenTelemetry](#opentelemetry).
 - The database `hybridge.db` holds the Microsoft refresh token, so protect its backups like the bridge account.
 - After a lost connection, Hybridge reconnects with a growing wait, up to 5 minutes. Some disconnects stop the reconnects until you restart Hybridge. These are a ban or a block, a login of the bridge account from somewhere else, and a Minecraft version that Hypixel refuses.

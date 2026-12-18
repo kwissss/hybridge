@@ -75,16 +75,17 @@ impl Heads {
             return Head::Url(head(player));
         };
         let file = dir.join(format!("{uuid}.png"));
-        let fresh = std::fs::metadata(&file)
+        let fresh = tokio::fs::metadata(&file)
+            .await
             .and_then(|metadata| metadata.modified())
             .is_ok_and(|modified| modified.elapsed().is_ok_and(|age| age < FRESH));
-        if fresh && let Ok(bytes) = std::fs::read(&file) {
+        if fresh && let Ok(bytes) = tokio::fs::read(&file).await {
             return Head::File(bytes);
         }
         let Some(bytes) = self.download(&uuid).await else {
             return Head::Missing;
         };
-        if let Err(err) = std::fs::write(&file, &bytes) {
+        if let Err(err) = tokio::fs::write(&file, &bytes).await {
             warn!(error = %err, "cannot cache a head");
         }
         Head::File(bytes)

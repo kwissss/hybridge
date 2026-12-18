@@ -30,7 +30,7 @@ use crate::bridge::{
 };
 use slash_commands::{arguments, focused, register_commands};
 
-pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
+pub async fn run_gateway(token: String, events: mpsc::Sender<Event>) {
     let intents = Intents::GUILDS | Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
     let client = Client::new(token.clone());
     let mut shard = Shard::new(ShardId::ONE, token, intents);
@@ -73,7 +73,7 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                 continue;
             }
             Ok(GatewayEvent::InteractionCreate(interaction)) if panel::is_panel(&interaction) => {
-                panel::forward(&interaction, &cache, own_id, &events);
+                panel::forward(&interaction, &cache, own_id, &events).await;
                 continue;
             }
             Ok(GatewayEvent::InteractionCreate(interaction))
@@ -179,12 +179,12 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                 continue;
             }
         };
-        if events.send(event).is_err() {
+        if events.send(event).await.is_err() {
             return;
         }
     }
     error!("the Discord gateway closed for good, check the Discord token");
-    let _ = events.send(Event::Disconnected(Side::Discord));
+    let _ = events.send(Event::Disconnected(Side::Discord)).await;
 }
 
 fn discord_message(

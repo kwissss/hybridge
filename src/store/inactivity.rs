@@ -23,11 +23,15 @@ impl Store {
     pub(super) fn save_inactivity_notices(&self, notices: &[InactivityNotice]) {
         self.write("inactivity notices", |transaction| {
             transaction.execute("DELETE FROM inactivity", [])?;
+            let mut insert = transaction.prepare(
+                "INSERT OR REPLACE INTO inactivity (member, reason, until) VALUES (?1, ?2, ?3)",
+            )?;
             for notice in notices {
-                transaction.execute(
-                    "INSERT OR REPLACE INTO inactivity (member, reason, until) VALUES (?1, ?2, ?3)",
-                    params![sql_id(notice.member), notice.reason, unix(notice.until)],
-                )?;
+                insert.execute(params![
+                    sql_id(notice.member),
+                    notice.reason,
+                    unix(notice.until)
+                ])?;
             }
             Ok(())
         });

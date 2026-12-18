@@ -22,11 +22,14 @@ impl Store {
     pub(super) fn save_limit_uses(&self, uses: &[LimitUse]) {
         self.write("limit uses", |transaction| {
             transaction.execute("DELETE FROM limit_uses", [])?;
+            let mut insert = transaction
+                .prepare("INSERT INTO limit_uses (officer, action, at) VALUES (?1, ?2, ?3)")?;
             for used in uses {
-                transaction.execute(
-                    "INSERT INTO limit_uses (officer, action, at) VALUES (?1, ?2, ?3)",
-                    params![sql_id(used.officer), used.limit.name(), unix(used.at)],
-                )?;
+                insert.execute(params![
+                    sql_id(used.officer),
+                    used.limit.name(),
+                    unix(used.at)
+                ])?;
             }
             Ok(())
         });

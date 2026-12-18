@@ -51,6 +51,7 @@ fn error_messages() {
         ),
     ];
     for (error, expected) in cases {
+        let error: Box<dyn std::error::Error + Send + Sync> = Box::new(error);
         assert_eq!(error.to_string(), expected);
     }
 }

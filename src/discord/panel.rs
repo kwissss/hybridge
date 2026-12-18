@@ -47,14 +47,14 @@ pub fn is_panel(interaction: &DiscordInteraction) -> bool {
 }
 
 // The bot's access goes first, so the panel's warnings are current.
-pub fn forward(
+pub async fn forward(
     interaction: &DiscordInteraction,
     cache: &DefaultInMemoryCache,
     own_id: Option<Id<UserMarker>>,
-    events: &mpsc::UnboundedSender<Event>,
+    events: &mpsc::Sender<Event>,
 ) {
     for event in panel_events(interaction, cache, own_id) {
-        let _ = events.send(event);
+        let _ = events.send(event).await;
     }
 }
 
@@ -479,8 +479,10 @@ fn menu(select: &Select) -> Component {
     })
 }
 
-// twilight's TextInput still has the deprecated label field, and a literal must set it.
-#[allow(deprecated)]
+#[expect(
+    deprecated,
+    reason = "twilight's TextInput still has the deprecated label field, and a literal must set it"
+)]
 fn form_data(id: String, title: String, fields: Vec<FormField>) -> InteractionResponseData {
     let components = fields
         .into_iter()

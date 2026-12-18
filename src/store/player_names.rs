@@ -22,11 +22,11 @@ impl Store {
     pub(super) fn save_player_names(&self, answers: &[PlayerName]) {
         self.write("the player names", |transaction| {
             transaction.execute("DELETE FROM player_names", [])?;
+            let mut insert = transaction.prepare(
+                "INSERT OR REPLACE INTO player_names (uuid, name, at) VALUES (?1, ?2, ?3)",
+            )?;
             for answer in answers {
-                transaction.execute(
-                    "INSERT OR REPLACE INTO player_names (uuid, name, at) VALUES (?1, ?2, ?3)",
-                    params![answer.uuid, answer.name, unix(answer.at)],
-                )?;
+                insert.execute(params![answer.uuid, answer.name, unix(answer.at)])?;
             }
             Ok(())
         });

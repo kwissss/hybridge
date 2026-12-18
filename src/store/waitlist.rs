@@ -63,11 +63,10 @@ impl Store {
         let now = unix(now);
         self.write("the waitlist", |transaction| {
             transaction.execute("DELETE FROM waitlist", [])?;
+            let mut insert =
+                transaction.prepare("INSERT INTO waitlist (place, member) VALUES (?1, ?2)")?;
             for (place, member) in (0_i64..).zip(&waitlist.queue) {
-                transaction.execute(
-                    "INSERT INTO waitlist (place, member) VALUES (?1, ?2)",
-                    params![place, sql_id(*member)],
-                )?;
+                insert.execute(params![place, sql_id(*member)])?;
             }
             transaction.execute("DELETE FROM sign_up", [])?;
             if let Some(sign_up) = waitlist.sign_up {
@@ -77,20 +76,20 @@ impl Store {
                 )?;
             }
             transaction.execute("DELETE FROM offers", [])?;
+            let mut insert = transaction.prepare(
+                "INSERT INTO offers (member, player, uuid, until, dm_channel, dm_message) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            )?;
             for offer in &waitlist.offers {
                 let left = i64::try_from(offer.left.as_secs()).unwrap_or(i64::MAX);
-                transaction.execute(
-                    "INSERT INTO offers (member, player, uuid, until, dm_channel, dm_message) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                    params![
-                        sql_id(offer.member),
-                        offer.player,
-                        offer.uuid,
-                        now.saturating_add(left),
-                        offer.dm.map(|dm| sql_id(dm.channel)),
-                        offer.dm.map(|dm| sql_id(dm.message)),
-                    ],
-                )?;
+                insert.execute(params![
+                    sql_id(offer.member),
+                    offer.player,
+                    offer.uuid,
+                    now.saturating_add(left),
+                    offer.dm.map(|dm| sql_id(dm.channel)),
+                    offer.dm.map(|dm| sql_id(dm.message)),
+                ])?;
             }
             Ok(())
         });

@@ -219,10 +219,11 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let Err(err) = Store::open(&folder.database()) else {
         panic!("a newer database opened");
     };
+    let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
     assert_eq!(
         err.to_string(),
-        "/config/hybridge.db has schema version 15, but this Hybridge knows only up to 14. A \
-         newer Hybridge wrote it, so start that version again."
+        "/config/hybridge.db has schema version 15, but this Hybridge knows only up to 14, so \
+         start the newer Hybridge that wrote it"
     );
 }
 

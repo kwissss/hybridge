@@ -115,10 +115,11 @@ pub struct RoleJob {
 }
 
 // Role calls run in their own task, one after another, so a full sync of a big guild never
-// holds up chat and commands.
+// holds up chat and commands. A guild has at most 125 members, so the queue holds a full sync,
+// and the core waits for room only when syncs pile up.
 // The task ends once the sender is gone and the queue is empty, so a stop can wait for it.
-pub fn spawn(token: String) -> (mpsc::UnboundedSender<RoleJob>, JoinHandle<()>) {
-    let (jobs, mut queue) = mpsc::unbounded_channel::<RoleJob>();
+pub fn spawn(token: String) -> (mpsc::Sender<RoleJob>, JoinHandle<()>) {
+    let (jobs, mut queue) = mpsc::channel::<RoleJob>(256);
     let syncer = RoleSyncer::new(token);
     let worker = tokio::spawn(async move {
         while let Some(job) = queue.recv().await {
