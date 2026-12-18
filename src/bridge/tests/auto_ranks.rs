@@ -285,6 +285,13 @@ fn a_rank_that_becomes_the_start_drops_its_conditions_on_save() {
     core.handle(click("auto_ranks:choose:Member", &[], "b1"), now);
     let saved = preview(&mut core, now);
     assert!(
+        saved.starts_with(
+            "## Automatic ranks\nOnce a day, members move up the ladder to the highest rank \
+             whose conditions they meet.\n"
+        ),
+        "{saved}"
+    );
+    assert!(
         saved.contains("### Preview\n-# Elite is now the start, so its conditions were removed.\n"),
         "{saved}"
     );
