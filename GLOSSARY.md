@@ -92,6 +92,10 @@ _Avoid_: Restored state, persisted state, saved data
 One screen of the `/config` panel, such as Channels or MOTD. Only admins use the settings pages. Officers use the guild pages, such as the MOTD page. In the code, a page is an `Area`, and its `Page` describes it.
 _Avoid_: Tab, screen
 
+**Rank picker**:
+The guild's ranks on a page, for an admin to choose from: the protected ranks, the rank roles, a rank ceiling, or the ranks of the rank rules. It lists the guild's ranks in the member list's order, then each chosen rank that the guild does not have. It matches a rank in any case, as Hypixel does, and shows the guild's spelling. Until the bridge reads the member list, a note says that the ranks are on their way.
+_Avoid_: Rank selector, rank menu
+
 **MOTD**:
 The guild's message of the day: up to 9 lines that Hypixel shows to guild members when they log in. Officers edit it on the MOTD page.
 _Avoid_: Welcome message (the line for a player who joins), guild description

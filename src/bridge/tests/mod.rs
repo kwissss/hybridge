@@ -54,6 +54,7 @@ mod purge;
 mod purge_kicks;
 mod queries;
 mod rank_limits;
+mod rank_picker;
 mod relay_counts;
 mod restarts;
 mod returning_players;
