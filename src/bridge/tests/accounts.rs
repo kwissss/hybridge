@@ -67,7 +67,7 @@ fn a_code_in_guild_chat_links_the_accounts() {
 
 #[test]
 fn a_wrong_old_or_discord_written_code_links_nothing() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(knows_steve());
     let code = code_of(&core.handle(link_slash(7, "t1", &[""]), now));
     // Only the game proves who owns the Minecraft account.
     let from_discord = core.handle(discord("Alice", &format!("!link {code}")), now);
@@ -286,7 +286,7 @@ fn a_link_attempt_without_a_code_or_from_discord_explains_the_way() {
             ) } }),
         "{actions:?}"
     );
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(knows_steve());
     let actions = core.handle(line("Guild > [VIP] Steve [Member]: !link"), now);
     assert!(sends_over_time(&mut core, actions, now).contains(&gc(
         "Run /link on Discord to get a code, then type !link <code> here."

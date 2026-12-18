@@ -126,7 +126,7 @@ impl Core {
         let notice = match line.held {
             true => {
                 let invited = invite.as_ref().map(invited_by).into_iter().collect();
-                self.notification_card_found(line.number, head, invited);
+                self.held_card_found(CardHead::Notification(line.number), head, invited);
                 line.notice
             }
             false => {

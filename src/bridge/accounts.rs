@@ -31,12 +31,6 @@ pub struct Links {
 }
 
 pub(super) enum LinkFinding {
-    // The sender of a link code, whose /link reply waits for the link.
-    Code {
-        member: NonZeroU64,
-        token: String,
-        chat: Chat,
-    },
     // A /forcelink, whose reply was deferred.
     Force {
         admin: NonZeroU64,
@@ -148,7 +142,7 @@ impl Core {
     // The sender of the guild chat line owns the Minecraft account, so the code links it.
     pub(super) fn redeem_link_code(
         &mut self,
-        player: &str,
+        author: Player,
         code: &str,
         chat: Chat,
         now: Instant,
@@ -169,36 +163,8 @@ impl Core {
             };
             return self.reply_in_game(chat, text, now);
         };
-        let finding = LinkFinding::Code {
-            member,
-            token,
-            chat,
-        };
-        self.links.finding.push(player, finding);
-        self.find_uuid(player, now)
-    }
-
-    // The player is the name as the player directory knows it.
-    pub(super) fn link_code_found(
-        &mut self,
-        member: NonZeroU64,
-        token: String,
-        chat: Chat,
-        found: Result<Player, Unknown>,
-        now: Instant,
-    ) -> Vec<Action> {
-        let Player { uuid, name: player } = match found {
-            Ok(player) => player,
-            Err(unknown) => {
-                let text = unknown.text();
-                let mut actions = self.reply_in_game(chat, text.clone(), now);
-                actions.push(Action::EditResponse {
-                    token,
-                    card: commands::failure_card(commands::link::LINK.title, &text),
-                });
-                return actions;
-            }
-        };
+        // The player is the name as the player directory knows it.
+        let Player { uuid, name: player } = author;
         let link = Link {
             discord: member,
             uuid,
@@ -480,13 +446,6 @@ impl Core {
         let mut actions = vec![self.save_links(), self.refuse_auto_link(link)];
         actions.extend(self.unsync(link));
         actions
-    }
-
-    // The sender of the guild chat line owns the Minecraft account, so they can remove its link.
-    pub(super) fn unlink_in_game(&mut self, player: &str, chat: Chat, now: Instant) -> Vec<Action> {
-        let finding = LinkFinding::Unlink(Requester::Game(chat));
-        self.links.finding.push(player, finding);
-        self.find_uuid(player, now)
     }
 
     // The player is the name as the player directory knows it. A slash reply was deferred.

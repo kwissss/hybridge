@@ -2,8 +2,8 @@ use std::time::{Duration, Instant};
 
 use super::{Argument, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, Run, failure_card};
 use crate::bridge::cards::GREEN;
-use crate::bridge::inactivity::{NoticeChange, NoticeRequest};
-use crate::bridge::{Action, Caller, Card, Core, Requester, Response, durations};
+use crate::bridge::inactivity::NoticeChange;
+use crate::bridge::{Action, Caller, Card, Core, Link, Requester, Response, durations};
 
 pub const INACTIVITY: Definition = Definition {
     name: "inactivity",
@@ -58,34 +58,24 @@ fn inactivity(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Acti
             (argument(0), argument(1))
         }
     };
-    match (invocation.caller, invocation.requester) {
-        (Caller::Game(author), Requester::Game(chat)) => {
-            let request = NoticeRequest::Set { length, reason };
-            core.notice_from_game(&author, request, chat, now)
-        }
-        (Caller::Discord(member), requester) => {
-            let link = core.links.of_discord(member).cloned();
-            let changed = core.set_inactivity(link, &length, &reason, now);
-            answer(core, requester, INACTIVITY.title, changed, now)
-        }
-        _ => vec![],
-    }
+    let link = link_of(core, &invocation.caller);
+    let changed = core.set_inactivity(link, &length, &reason, now);
+    answer(core, invocation.requester, INACTIVITY.title, changed, now)
 }
 
 fn back(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+    let link = link_of(core, &invocation.caller);
     let player = invocation.argument();
-    match (invocation.caller, invocation.requester) {
-        (Caller::Game(author), Requester::Game(chat)) => {
-            core.notice_from_game(&author, NoticeRequest::End { player }, chat, now)
-        }
-        (Caller::Discord(member), requester) => {
-            let link = core.links.of_discord(member).cloned();
-            let changed =
-                core.end_inactivity(link, player, invocation.level, &invocation.display_name);
-            answer(core, requester, BACK.title, changed, now)
-        }
-        _ => vec![],
+    let changed = core.end_inactivity(link, player, invocation.level, &invocation.display_name);
+    answer(core, invocation.requester, BACK.title, changed, now)
+}
+
+fn link_of(core: &Core, caller: &Caller) -> Option<Link> {
+    match caller {
+        Caller::Discord(member) => core.links.of_discord(*member),
+        Caller::Game(author) => core.link_of_uuid(author.uuid),
     }
+    .cloned()
 }
 
 // In the game, the longest start of the text that reads as a duration is the duration, and

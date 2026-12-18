@@ -214,7 +214,10 @@ fn a_card_carries_the_uuid_that_the_bridge_knows() {
 
 #[test]
 fn two_features_waiting_on_one_name_cause_one_mojang_request() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(Kept {
+        player_names: super::auto_links::directory_knows(&["Alex"]),
+        ..Kept::default()
+    });
     let steve = Fetch::UuidOfName("steve".into());
     assert_eq!(fetches(&ban_steve(&mut core, now)), [&steve]);
     let lookup = core.handle(line("Guild > [VIP] Alex [Member]: !level Steve"), now);

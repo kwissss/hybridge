@@ -8,6 +8,7 @@ mod auto_rank_runs;
 mod auto_ranks;
 mod bans;
 mod boop;
+mod chat_authors;
 mod chat_styles;
 mod commands;
 mod commands_in_flight;
@@ -378,6 +379,14 @@ fn account_login(name: &str) -> Event {
 // Both connections are up, and the bridge account is known.
 fn ready_core() -> (Core, Instant) {
     ready_core_with(settings())
+}
+
+// The player directory knows Steve, so his commands in the game run at once.
+fn knows_steve() -> Kept {
+    Kept {
+        player_names: auto_links::directory_knows(&["Steve"]),
+        ..Kept::default()
+    }
 }
 
 fn ready_core_with(start: impl Start) -> (Core, Instant) {

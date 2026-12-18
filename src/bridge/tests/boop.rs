@@ -5,7 +5,7 @@ const BOOPED: &str = "To [MVP+] Alex: Boop!";
 
 #[test]
 fn a_boop_from_guild_chat_goes_out_once_and_answers_there() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(knows_steve());
     let actions = core.handle(line("Guild > [VIP] Steve [Member]: !boop alex"), now);
     assert_eq!(
         sends_over_time(&mut core, actions, now),
@@ -20,7 +20,7 @@ fn a_boop_from_guild_chat_goes_out_once_and_answers_there() {
 }
 
 fn boop_answer(answer: &str) -> Vec<Action> {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(knows_steve());
     core.handle(line("Guild > [VIP] Steve [Member]: !boop alex"), now);
     let later = now + Duration::from_secs(6);
     let actions = core.handle(line(answer), later);
@@ -120,7 +120,7 @@ fn a_boop_that_cannot_go_out_answers_at_once() {
 
 #[test]
 fn bp_boops_as_boop_does() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(knows_steve());
     let actions = core.handle(line("Guild > [VIP] Steve [Member]: !bp alex"), now);
     assert_eq!(
         sends_over_time(&mut core, actions, now),

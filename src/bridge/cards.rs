@@ -46,6 +46,8 @@ pub enum CardHead {
     Uuid(PlayerUuid),
     // The card of the guild notification with this number, which waits for its player's UUID.
     Notification(u64),
+    // The card of relayed lines whose chat line with this number waits for its author's UUID.
+    ChatLine(u64),
 }
 
 impl Card {

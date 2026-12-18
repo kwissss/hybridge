@@ -82,10 +82,6 @@ impl Core {
         self.find_uuid(player, now)
     }
 
-    pub(super) fn seen_in_chat(&mut self, player: &str, now: Instant) -> Vec<Action> {
-        self.seen(player, true, now)
-    }
-
     // At the time of the line. A player whom the player directory found no UUID for gets no
     // time.
     pub(super) fn seen_notification(

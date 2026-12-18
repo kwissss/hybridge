@@ -98,7 +98,7 @@ fn slash_level_resolves_the_name_then_reads_the_selected_profile() {
 
 #[test]
 fn game_level_replies_in_one_line_and_on_discord() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(knows_steve());
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !level PolarBlunk"), now);
     actions.extend(core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now));
     actions.extend(core.handle(answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now));
@@ -145,7 +145,7 @@ fn game_level_without_a_name_looks_up_the_caller() {
 
 #[test]
 fn lookups_without_an_api_key_reply_not_configured() {
-    let (mut core, now) = connected_core_with(settings().with_lookups(false));
+    let (mut core, now) = connected_core_with((settings().with_lookups(false), knows_steve()));
     core.handle(Event::Connected(Side::Discord), now);
     let text = "Lookups are not configured on this bridge.";
     assert_eq!(
@@ -494,7 +494,7 @@ fn game_level_writes_large_numbers_with_thousands_separators() {
     let body = r#"{"success":true,"profiles":[
         {"cute_name":"Apple","selected":true,"members":{"02dc5178f7ec425484011a57a7442a2f":
             {"leveling":{"experience":1234505},"profile":{}}}}]}"#;
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(knows_steve());
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !level PolarBlunk"), now);
     actions.extend(core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now));
     actions.extend(core.handle(answered(profiles(POLARBLUNK), 200, body), now));
@@ -508,8 +508,10 @@ fn game_level_writes_large_numbers_with_thousands_separators() {
 
 #[test]
 fn lookup_replies_censor_filtered_words() {
-    let (mut core, now) =
-        connected_core_with(settings().with_filtered_words(vec!["badword".into()]));
+    let (mut core, now) = connected_core_with((
+        settings().with_filtered_words(vec!["badword".into()]),
+        knows_steve(),
+    ));
     core.handle(Event::Connected(Side::Discord), now);
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !level Badword"), now);
     actions.extend(core.handle(answered(uuid("badword"), 404, MOJANG_UNKNOWN), now));
