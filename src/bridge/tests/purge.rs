@@ -373,3 +373,61 @@ fn a_new_read_of_the_guild_keeps_the_last_answer() {
     assert!(opened.contains(&Action::Fetch(Fetch::Guild(BRIDGE_ACCOUNT))));
     assert!(review(&mut core, hour_later).contains("**1 member fails the stay conditions.**"));
 }
+
+// The bridge account is Staff. Hypixel lets it kick only members below its own rank.
+#[test]
+fn members_at_or_above_the_bridge_accounts_rank_are_never_on_the_list() {
+    let list = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[MVP++] Carl ●  ", &[false]),
+        line("                             -- Staff --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  [VIP] Steve ●  ", &[true, false]),
+        line("                             -- Member --"),
+        listed("[MVP+] Alex ●  ", &[false]),
+    ]);
+    let (mut core, later) = listed_without_key(
+        (
+            stay(Some(30), None),
+            seen_members(&[
+                (CARL, "Carl", LONG_AGO),
+                (STEVE, "Steve", LONG_AGO),
+                (ALEX, "Alex", LONG_AGO),
+            ]),
+        ),
+        list,
+    );
+    let shown = review(&mut core, later);
+    assert!(
+        shown.ends_with(
+            "**1 member fails the stay conditions.** Check the list before the kicks.\n\
+             **Alex** · Member · seen <t:1690000000:R>"
+        ),
+        "{shown}"
+    );
+}
+
+// The member list does not hold the bridge account.
+#[test]
+fn while_the_bridge_accounts_rank_is_unknown_the_guild_master_is_never_on_the_list() {
+    let list = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[MVP++] Carl ●  ", &[false]),
+        line("                             -- Member --"),
+        listed("[MVP+] Alex ●  ", &[false]),
+    ]);
+    let (mut core, later) = listed_without_key(
+        (
+            stay(Some(30), None),
+            seen_members(&[(CARL, "Carl", LONG_AGO), (ALEX, "Alex", LONG_AGO)]),
+        ),
+        list,
+    );
+    let shown = review(&mut core, later);
+    assert!(
+        shown.ends_with(
+            "**1 member fails the stay conditions.** Check the list before the kicks.\n\
+             **Alex** · Member · seen <t:1690000000:R>"
+        ),
+        "{shown}"
+    );
+}
