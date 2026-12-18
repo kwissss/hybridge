@@ -26,3 +26,4 @@ These rules cover every text that someone reads on Discord or in the game: panel
 | Each officer can kick, mute, and ban this often in 24 hours. Admins have no limit. | How many times one officer can do each per day. |
 | Kicks · 10 a day · with /kick, then a "Change kicks" button | A "Kicks: 10 a day" button |
 | An officer's action waits in the officer channel until another officer or an admin approves it. Admins need no approval. | Needs a second officer's OK |
+| Hypixel did not list the MOTD: You do not have a MOTD! Use /guild motd add to add one! | The guild has no MOTD yet. With a "Set MOTD" button, which reads "Edit MOTD" once the MOTD has lines |
