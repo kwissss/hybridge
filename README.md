@@ -147,7 +147,7 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `joining.waitlist_channel` | `HYBRIDGE__JOINING__WAITLIST_CHANNEL` | none, so the waitlist is closed |
 | `inactivity.max_duration` | `HYBRIDGE__INACTIVITY__MAX_DURATION` | `30d`, the longest inactivity notice, written as `2 weeks` or `14d` |
 | `joining.welcome` | `HYBRIDGE__JOINING__WELCOME` | `false` |
-| `joining.welcome_template` | `HYBRIDGE__JOINING__WELCOME_TEMPLATE` | `Welcome to the guild, {player}!` |
+| `joining.welcome_template` | `HYBRIDGE__JOINING__WELCOME_TEMPLATE` | `Welcome to the guild, {player}!`, which must fit one line of guild chat |
 | `limits.kicks` | `HYBRIDGE__LIMITS__KICKS` | `10` a day for each officer, or `off` |
 | `limits.mutes` | `HYBRIDGE__LIMITS__MUTES` | `20` a day for each officer, or `off` |
 | `limits.bans` | `HYBRIDGE__LIMITS__BANS` | `5` a day for each officer, or `off` |
@@ -159,7 +159,7 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `purge.new_member_days` | `HYBRIDGE__PURGE__NEW_MEMBER_DAYS` | `off`, or the days that keep a new member off the purge list, with the Hypixel API key |
 | `purge.protected_ranks` | `HYBRIDGE__PURGE__PROTECTED_RANKS` | none, written as `Guild Master,Officer` |
 | `hypixel.api_key` | `HYBRIDGE__HYPIXEL__API_KEY` | none |
-| `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!` |
+| `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!`, written as 1 to 5 characters without spaces |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |
 | `metrics.port` | `HYBRIDGE__METRICS__PORT` | `9090` |
 

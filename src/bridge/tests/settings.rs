@@ -136,10 +136,7 @@ fn each_setting_with_text_opens_its_own_form() {
     let (mut core, now) = ready_core_with(Settings {
         filtered_words: vec!["bad".into(), "very bad".into()],
         ban_limit: None,
-        stay: StayConditions {
-            last_seen_days: Some(30),
-            ..StayConditions::default()
-        },
+        last_seen_days: Some(30),
         ..settings()
     });
     open(&mut core, now);
@@ -287,10 +284,7 @@ fn off_in_any_case_turns_a_limit_or_a_condition_off_in_the_form() {
         ("text:purge.last_seen_days", "purge.last_seen_days"),
     ] {
         let (mut core, now) = ready_core_with(Settings {
-            stay: StayConditions {
-                last_seen_days: Some(30),
-                ..StayConditions::default()
-            },
+            last_seen_days: Some(30),
             ..settings()
         });
         open(&mut core, now);
@@ -358,4 +352,24 @@ fn text_that_a_setting_cannot_read_is_refused_privately() {
         };
         assert_eq!(embed.description, expected, "{control}");
     }
+}
+
+#[test]
+fn reset_to_defaults_resets_every_setting_of_its_page() {
+    let (mut core, now) = ready_core_with(Settings {
+        auto_accept: true,
+        welcome: true,
+        welcome_template: "Hi {player}".into(),
+        ..settings()
+    });
+    open(&mut core, now);
+    let actions = core.handle(click("reset:joining", &[], "b1"), now);
+    assert_eq!(
+        audits(&actions),
+        [
+            "<@7> changed the auto-accept from on to off.",
+            "<@7> changed the welcome message from on to off.",
+            "<@7> changed the welcome template from `Hi {player}` to `Welcome to the guild, {player}!`.",
+        ]
+    );
 }

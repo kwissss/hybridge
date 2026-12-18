@@ -104,10 +104,7 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
 // The member list in the format of the captured /g online, with only the bridge account.
 fn core_with_roster() -> (Core, Instant) {
     let (mut core, now) = connected_core_with(Settings {
-        roles: RoleSync {
-            nicknames: true,
-            ..RoleSync::default()
-        },
+        sync_nicknames: true,
         ..settings()
     });
     assert_eq!(

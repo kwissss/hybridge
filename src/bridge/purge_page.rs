@@ -81,7 +81,7 @@ impl Core {
         note: &str,
         label: &str,
     ) -> Vec<Block> {
-        let value = self.settings.get(key).describe(key);
+        let value = self.settings.get(key).describe();
         match self.locked(key) {
             Some(variable) => vec![Block::Text(format!(
                 "**{title}** 🔒 {value}\n-# Set by `{variable}`, so it cannot change here."
@@ -100,7 +100,7 @@ impl Core {
 
     fn protected_ranks(&self, panel: NonZeroU64) -> Vec<Block> {
         let key = Key::ProtectedRanks;
-        let value = self.settings.get(key).describe(key);
+        let value = self.settings.get(key).describe();
         if let Some(variable) = self.locked(key) {
             return vec![Block::Text(format!(
                 "**Protected ranks** 🔒 {value}\n-# Set by `{variable}`, so it cannot change here."
@@ -109,7 +109,7 @@ impl Core {
         let mut blocks = vec![Block::Text(format!(
             "**Protected ranks · {value}** · press a rank to protect it or to end its protection"
         ))];
-        let protected = &self.settings.stay.protected_ranks;
+        let protected = &self.settings.protected_ranks;
         let mut ranks = self.roster_ranks();
         for rank in protected {
             if !ranks.contains(rank) {
@@ -146,13 +146,13 @@ impl Core {
         now: Instant,
     ) -> Answer {
         if let Some(rank) = action.strip_prefix("protect:") {
-            let mut ranks = self.settings.stay.protected_ranks.clone();
+            let mut ranks = self.settings.protected_ranks.clone();
             if ranks.iter().any(|known| known == rank) {
                 ranks.retain(|known| known != rank);
             } else {
                 ranks.push(rank.into());
             }
-            let new = SettingValue::Words(ranks);
+            let new = SettingValue::RankList(ranks);
             return Answer::Redraw(self.change(panel, Key::ProtectedRanks, new, input.user, now));
         }
         if let Some(page) = action

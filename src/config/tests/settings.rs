@@ -169,3 +169,23 @@ fn each_kind_of_setting_comes_from_a_variable_the_store_or_its_default() {
         assert_eq!(shown(&config), (default.into(), Source::Default), "{name}");
     }
 }
+
+#[test]
+fn off_in_any_case_turns_a_limit_or_a_condition_off() {
+    for (name, var) in [
+        ("limits.mutes", "HYBRIDGE__LIMITS__MUTES"),
+        ("purge.last_seen_days", "HYBRIDGE__PURGE__LAST_SEEN_DAYS"),
+    ] {
+        let key = Key::from_name(name).unwrap();
+        let config = with_stored(&[TOKEN, (var, "OFF")], &[]);
+        let (value, source) = config.setting(key);
+        assert_eq!(
+            (value.show(), source),
+            ("off".into(), &env_source(var)),
+            "{name}"
+        );
+        let config = with_stored(&[TOKEN], &[(name, " Off ")]);
+        assert_eq!(config.setting(key).0.show(), "off", "{name}");
+        assert_eq!(config.setting(key).1, &Source::Discord, "{name}");
+    }
+}

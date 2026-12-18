@@ -46,8 +46,7 @@ mod roles;
 mod runner;
 mod send_queue;
 mod setting;
-mod setting_fields;
-mod setting_input;
+mod setting_value;
 mod stored_names;
 mod suggestions;
 mod to_discord;
@@ -56,7 +55,6 @@ mod unhandled;
 mod waitlist;
 mod waitlist_page;
 
-use crate::config::Source;
 use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
@@ -112,12 +110,10 @@ pub use offers::Offer;
 use panel::Panels;
 pub use panel::{BotAccess, Change, PanelInput};
 pub use panel_view::{Block, Panel, PanelButton, Select, Style};
-pub use purge::StayConditions;
-pub use roles::RoleSync;
 use roles::Roster;
 use runner::Runner;
 use send_queue::SendQueue;
-pub use setting::{KEYS, Key, SettingValue};
+pub use setting::{KEYS, Key, SettingValue, Settings};
 pub use stored_names::{OldKind, OldRow};
 use unhandled::Unhandled;
 use waitlist::Waitlist;
@@ -181,50 +177,6 @@ const ONLINE: &str = "The bridge is online.";
 const OFFLINE: &str = "The bridge is offline.";
 
 const REJECTED: &str = "❌";
-
-pub struct Settings {
-    pub guild_channel: Option<NonZeroU64>,
-    pub officer_channel: Option<NonZeroU64>,
-    // Without their own channel, guild notifications go to the guild chat channel.
-    pub notification_channel: Option<NonZeroU64>,
-    pub notifications: bool,
-    pub log_channel: Option<NonZeroU64>,
-    pub link_encoder: LinkEncoder,
-    pub filtered_words: Vec<String>,
-    pub command_prefix: String,
-    pub officer_roles: Vec<NonZeroU64>,
-    pub admin_roles: Vec<NonZeroU64>,
-    // Where each panel setting came from. A variable locks its setting in the panel.
-    pub sources: Vec<(Key, Source)>,
-    // Lookups need the admin's Hypixel API key.
-    pub lookups: bool,
-    // Links guild members whose Hypixel profile names their Discord account.
-    pub auto_link: bool,
-    pub roles: RoleSync,
-    // The wall clock at the start, for the times in the change history.
-    pub wall_start: SystemTime,
-    // Accepts join requests from linked players who are not banned.
-    pub auto_accept: bool,
-    // The SkyBlock level that auto-accept asks for. 0 asks for none.
-    pub min_level: u16,
-    // The waitlist is open while it has a channel for its sign-up message.
-    pub waitlist_channel: Option<NonZeroU64>,
-    // Sends the welcome message in guild chat when a player joins the guild.
-    pub welcome: bool,
-    // The welcome message, with {player} for the player's name.
-    pub welcome_template: String,
-    // The longest inactivity notice that a member can set.
-    pub max_inactivity: Duration,
-    // Each officer's kicks, mutes, and bans in 24 hours, or None for no limit.
-    pub kick_limit: Option<u16>,
-    pub mute_limit: Option<u16>,
-    pub ban_limit: Option<u16>,
-    // Whether an officer's kick, ban, or demotion waits for a second officer.
-    pub kick_approval: bool,
-    pub ban_approval: bool,
-    pub demote_approval: bool,
-    pub stay: StayConditions,
-}
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
 pub const SEND_INTERVAL: Duration = Duration::from_secs(1);

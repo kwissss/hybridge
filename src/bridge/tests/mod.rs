@@ -53,6 +53,7 @@ mod waitlist;
 mod welcome;
 
 use super::*;
+use crate::config::Source;
 
 const GUILD_CHANNEL: NonZeroU64 = NonZeroU64::new(42).unwrap();
 
@@ -88,7 +89,10 @@ fn settings() -> Settings {
         sources: Vec::new(),
         lookups: true,
         auto_link: false,
-        roles: RoleSync::default(),
+        verified_role: None,
+        guild_member_role: None,
+        rank_roles: Vec::new(),
+        sync_nicknames: false,
         notifications: true,
         wall_start: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000),
         auto_accept: false,
@@ -103,7 +107,10 @@ fn settings() -> Settings {
         kick_approval: false,
         ban_approval: false,
         demote_approval: false,
-        stay: StayConditions::default(),
+        last_seen_days: None,
+        min_experience: None,
+        new_member_days: None,
+        protected_ranks: Vec::new(),
     }
 }
 

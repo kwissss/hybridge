@@ -8,9 +8,9 @@ mod otel;
 mod values;
 
 pub use otel::Otlp;
+pub use values::Secret;
 use values::Show;
-pub(crate) use values::Value;
-pub use values::{RankRoles, Secret};
+use values::Value;
 
 pub const HEALTH_PORT: u16 = 8080;
 const DEFAULT_METRICS_PORT: u16 = 9090;
@@ -272,13 +272,13 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
             Lookup::Found(raw) => raw,
             Lookup::Unset | Lookup::Failed => return default,
         };
-        match key.decode(&raw.value) {
-            Some(value) => (key, value, raw.source),
-            None if raw.source == Source::Discord => default,
-            None => {
+        match key.parse(&raw.value) {
+            Ok(value) => (key, value, raw.source),
+            Err(_) if raw.source == Source::Discord => default,
+            Err(_) => {
                 self.errors.push(ConfigError::Invalid {
                     source: raw.source,
-                    expected: key.expected(),
+                    expected: key.default_value().expected(),
                 });
                 default
             }

@@ -12,15 +12,13 @@ fn role(id: u64) -> NonZeroU64 {
 fn synced_settings() -> (Settings, Kept) {
     (
         Settings {
-            roles: RoleSync {
-                verified: Some(role(VERIFIED)),
-                guild_member: Some(role(MEMBER)),
-                ranks: vec![
-                    ("Officer".into(), role(OFFICER)),
-                    ("Member".into(), role(PLAIN)),
-                ],
-                nicknames: true,
-            },
+            verified_role: Some(role(VERIFIED)),
+            guild_member_role: Some(role(MEMBER)),
+            rank_roles: vec![
+                ("Officer".into(), role(OFFICER)),
+                ("Member".into(), role(PLAIN)),
+            ],
+            sync_nicknames: true,
             ..settings()
         },
         Kept {

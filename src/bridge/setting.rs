@@ -1,121 +1,212 @@
 use std::num::NonZeroU64;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use std::time::Duration;
-
-use super::answer_style::{duration, thousands};
-use super::durations;
-use super::{Core, LinkEncoder};
+use super::panel_pages::{Area, Control};
+pub use super::setting_value::SettingValue;
+use super::{Chat, Core, FormField, LinkEncoder, PanelResponse, in_game, joining};
 use crate::config::Source;
-use crate::config::{RankRoles, Value};
 
 pub const DEFAULT_PREFIX: &str = "!";
-pub(super) const DEFAULT_WELCOME: &str = "Welcome to the guild, {player}!";
 
-// The settings that /config changes, by the names that the variables and the store use.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Key {
-    GuildChannel,
-    OfficerChannel,
-    LogChannel,
-    NotificationChannel,
-    OfficerRoles,
-    AdminRoles,
-    VerifiedRole,
-    GuildMemberRole,
-    RankRoles,
-    SyncNicknames,
-    AutoLink,
-    Prefix,
-    LinkEncoder,
-    FilteredWords,
-    Notifications,
-    AutoAccept,
-    MinLevel,
-    WaitlistChannel,
-    Welcome,
-    WelcomeTemplate,
-    MaxInactivity,
-    KickLimit,
-    MuteLimit,
-    BanLimit,
-    KickApproval,
-    BanApproval,
-    DemoteApproval,
-    PurgeLastSeen,
-    PurgeExperience,
-    PurgeNewMembers,
-    ProtectedRanks,
+// The form that changes a setting of text.
+pub(super) struct Form {
+    title: &'static str,
+    label: &'static str,
+    long: bool,
+    max_length: u16,
 }
 
-pub const KEYS: [Key; 31] = [
-    Key::GuildChannel,
-    Key::OfficerChannel,
-    Key::LogChannel,
-    Key::NotificationChannel,
-    Key::OfficerRoles,
-    Key::AdminRoles,
-    Key::VerifiedRole,
-    Key::GuildMemberRole,
-    Key::RankRoles,
-    Key::SyncNicknames,
-    Key::AutoLink,
-    Key::Prefix,
-    Key::LinkEncoder,
-    Key::FilteredWords,
-    Key::Notifications,
-    Key::AutoAccept,
-    Key::MinLevel,
-    Key::WaitlistChannel,
-    Key::Welcome,
-    Key::WelcomeTemplate,
-    Key::MaxInactivity,
-    Key::KickLimit,
-    Key::MuteLimit,
-    Key::BanLimit,
-    Key::KickApproval,
-    Key::BanApproval,
-    Key::DemoteApproval,
-    Key::PurgeLastSeen,
-    Key::PurgeExperience,
-    Key::PurgeNewMembers,
-    Key::ProtectedRanks,
-];
+// What a setting is apart from its value: its name in the variables and the store, its label
+// in the audit entries, and the page that resets it.
+struct Spec {
+    name: &'static str,
+    label: &'static str,
+    page: Area,
+    form: Option<Form>,
+}
+
+// One entry gives a setting its key, its field and kind in Settings, its default, and its spec.
+macro_rules! settings {
+    ($(
+        $key:ident $field:ident: $kind:ident($type:ty) = $default:expr,
+            $name:literal, $label:literal, $page:ident, $form:expr;
+    )*) => {
+        // The settings that /config changes.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        pub enum Key {
+            $($key,)*
+        }
+
+        pub const KEYS: [Key; [$(Key::$key),*].len()] = [$(Key::$key),*];
+
+        pub struct Settings {
+            $(pub $field: $type,)*
+            // Where each panel setting came from. A variable locks its setting in the panel.
+            pub sources: Vec<(Key, Source)>,
+            // Lookups need the admin's Hypixel API key.
+            pub lookups: bool,
+            // The wall clock at the start, for the times in the change history.
+            pub wall_start: SystemTime,
+        }
+
+        impl Default for Settings {
+            // Every panel setting at its default, and nothing else known yet.
+            fn default() -> Self {
+                Settings {
+                    $($field: $default,)*
+                    sources: Vec::new(),
+                    lookups: false,
+                    wall_start: UNIX_EPOCH,
+                }
+            }
+        }
+
+        impl Settings {
+            pub fn get(&self, key: Key) -> SettingValue {
+                match key {
+                    $(Key::$key => SettingValue::$kind(self.$field.clone()),)*
+                }
+            }
+
+            pub fn set(&mut self, key: Key, value: SettingValue) {
+                match (key, value) {
+                    $((Key::$key, SettingValue::$kind(value)) => self.$field = value,)*
+                    (key, value) => unreachable!("{value:?} is not a value of {key:?}"),
+                }
+            }
+        }
+
+        impl Key {
+            pub fn default_value(self) -> SettingValue {
+                match self {
+                    $(Key::$key => SettingValue::$kind($default),)*
+                }
+            }
+
+            fn spec(self) -> Spec {
+                match self {
+                    $(Key::$key => Spec {
+                        name: $name,
+                        label: $label,
+                        page: Area::$page,
+                        form: $form,
+                    },)*
+                }
+            }
+        }
+    };
+}
+
+const fn short_form(title: &'static str, label: &'static str, max_length: u16) -> Option<Form> {
+    Some(Form {
+        title,
+        label,
+        long: false,
+        max_length,
+    })
+}
+
+settings! {
+    GuildChannel guild_channel: Channel(Option<NonZeroU64>) = None,
+        "discord.guild_channel", "guild chat channel", Channels, None;
+    OfficerChannel officer_channel: Channel(Option<NonZeroU64>) = None,
+        "discord.officer_channel", "officer chat channel", Channels, None;
+    LogChannel log_channel: Channel(Option<NonZeroU64>) = None,
+        "discord.log_channel", "log channel", Channels, None;
+    NotificationChannel notification_channel: ChannelOrGuild(Option<NonZeroU64>) = None,
+        "guild_notifications.channel", "guild notifications channel", Channels, None;
+    OfficerRoles officer_roles: Roles(Vec<NonZeroU64>) = Vec::new(),
+        "discord.officer_roles", "officer roles", Access, None;
+    AdminRoles admin_roles: Roles(Vec<NonZeroU64>) = Vec::new(),
+        "discord.admin_roles", "admin roles", Access, None;
+    // The roles and the nicknames of role sync are each off without their setting.
+    VerifiedRole verified_role: Role(Option<NonZeroU64>) = None,
+        "discord.verified_role", "verified role", Roles, None;
+    GuildMemberRole guild_member_role: Role(Option<NonZeroU64>) = None,
+        "discord.guild_member_role", "guild member role", Roles, None;
+    RankRoles rank_roles: Ranks(Vec<(String, NonZeroU64)>) = Vec::new(),
+        "discord.rank_roles", "rank roles", Roles, None;
+    SyncNicknames sync_nicknames: Flag(bool) = false,
+        "discord.sync_nicknames", "nickname sync", Roles, None;
+    // Links guild members whose Hypixel profile names their Discord account.
+    AutoLink auto_link: Flag(bool) = true,
+        "discord.auto_link", "auto-link", Roles, None;
+    Prefix command_prefix: Prefix(String) = DEFAULT_PREFIX.into(),
+        "commands.prefix", "command prefix", Relay,
+        short_form("Command prefix", "Prefix for commands in the game", 5);
+    LinkEncoder link_encoder: Links(LinkEncoder) = LinkEncoder::Pridge,
+        "relay.link_encoder", "link format", Relay, None;
+    FilteredWords filtered_words: Words(Vec<String>) = Vec::new(),
+        "relay.filtered_words", "filtered words", Relay,
+        Some(Form {
+            title: "Filtered words",
+            label: "One word or phrase per line",
+            long: true,
+            max_length: 4000,
+        });
+    Notifications notifications: Flag(bool) = true,
+        "guild_notifications.enabled", "guild notifications posts", Notifications, None;
+    // Accepts join requests from linked players who are not banned.
+    AutoAccept auto_accept: Flag(bool) = false,
+        "joining.auto_accept", "auto-accept", Joining, None;
+    // The SkyBlock level that auto-accept asks for. 0 asks for none.
+    MinLevel min_level: Level(u16) = 0,
+        "joining.min_level", "minimum SkyBlock level", Joining,
+        short_form("Minimum SkyBlock level", "Level for auto-accept, 0 for none", 3);
+    // The waitlist is open while it has a channel for its sign-up message.
+    WaitlistChannel waitlist_channel: Channel(Option<NonZeroU64>) = None,
+        "joining.waitlist_channel", "waitlist channel", Joining, None;
+    // Sends the welcome message in guild chat when a player joins the guild.
+    Welcome welcome: Flag(bool) = false,
+        "joining.welcome", "welcome message", Joining, None;
+    WelcomeTemplate welcome_template: Template(String) = "Welcome to the guild, {player}!".into(),
+        "joining.welcome_template", "welcome template", Joining,
+        Some(Form {
+            title: "Welcome message",
+            label: "{player} becomes the player's name",
+            long: true,
+            max_length: in_game::line_room(Chat::Guild) as u16,
+        });
+    // The longest inactivity notice that a member can set.
+    MaxInactivity max_inactivity: Duration(Duration) = Duration::from_secs(30 * 86_400),
+        "inactivity.max_duration", "longest inactivity notice", Members,
+        short_form("Longest inactivity notice", "Duration, such as 30d or 2 weeks", 32);
+    // Each officer's kicks, mutes, and bans in 24 hours, or None for no limit.
+    KickLimit kick_limit: Limit(Option<u16>) = Some(10),
+        "limits.kicks", "kick limit", Access,
+        short_form("Kick limit", "Kicks a day for each officer, or off", 5);
+    MuteLimit mute_limit: Limit(Option<u16>) = Some(20),
+        "limits.mutes", "mute limit", Access,
+        short_form("Mute limit", "Mutes a day for each officer, or off", 5);
+    BanLimit ban_limit: Limit(Option<u16>) = Some(5),
+        "limits.bans", "ban limit", Access,
+        short_form("Ban limit", "Bans a day for each officer, or off", 5);
+    // Whether an officer's kick, ban, or demotion waits for a second officer.
+    KickApproval kick_approval: Flag(bool) = false,
+        "approval.kick", "approval of kicks", Access, None;
+    BanApproval ban_approval: Flag(bool) = false,
+        "approval.ban", "approval of bans", Access, None;
+    DemoteApproval demote_approval: Flag(bool) = false,
+        "approval.demote", "approval of demotions", Access, None;
+    // The stay conditions of the purge: at most this many days since the member was last seen,
+    // at least this much guild experience in the last 7 days, and the days that a new member is
+    // never on the list.
+    PurgeLastSeen last_seen_days: Condition(Option<u32>) = None,
+        "purge.last_seen_days", "last seen condition", Purge,
+        short_form("Last seen condition", "Most days since last seen, or off", 10);
+    PurgeExperience min_experience: Experience(Option<u32>) = None,
+        "purge.min_experience", "guild experience condition", Purge,
+        short_form("Guild experience condition", "Least guild experience in 7 days, or off", 10);
+    PurgeNewMembers new_member_days: Condition(Option<u32>) = None,
+        "purge.new_member_days", "new member protection", Purge,
+        short_form("New member protection", "Days that a new member is protected, or off", 10);
+    ProtectedRanks protected_ranks: RankList(Vec<String>) = Vec::new(),
+        "purge.protected_ranks", "protected ranks", Purge, None;
+}
 
 impl Key {
     pub fn name(self) -> &'static str {
-        match self {
-            Key::GuildChannel => "discord.guild_channel",
-            Key::OfficerChannel => "discord.officer_channel",
-            Key::LogChannel => "discord.log_channel",
-            Key::NotificationChannel => "guild_notifications.channel",
-            Key::OfficerRoles => "discord.officer_roles",
-            Key::AdminRoles => "discord.admin_roles",
-            Key::VerifiedRole => "discord.verified_role",
-            Key::GuildMemberRole => "discord.guild_member_role",
-            Key::RankRoles => "discord.rank_roles",
-            Key::SyncNicknames => "discord.sync_nicknames",
-            Key::AutoLink => "discord.auto_link",
-            Key::Prefix => "commands.prefix",
-            Key::LinkEncoder => "relay.link_encoder",
-            Key::FilteredWords => "relay.filtered_words",
-            Key::Notifications => "guild_notifications.enabled",
-            Key::AutoAccept => "joining.auto_accept",
-            Key::MinLevel => "joining.min_level",
-            Key::WaitlistChannel => "joining.waitlist_channel",
-            Key::Welcome => "joining.welcome",
-            Key::WelcomeTemplate => "joining.welcome_template",
-            Key::MaxInactivity => "inactivity.max_duration",
-            Key::KickLimit => "limits.kicks",
-            Key::MuteLimit => "limits.mutes",
-            Key::BanLimit => "limits.bans",
-            Key::KickApproval => "approval.kick",
-            Key::BanApproval => "approval.ban",
-            Key::DemoteApproval => "approval.demote",
-            Key::PurgeLastSeen => "purge.last_seen_days",
-            Key::PurgeExperience => "purge.min_experience",
-            Key::PurgeNewMembers => "purge.new_member_days",
-            Key::ProtectedRanks => "purge.protected_ranks",
-        }
+        self.spec().name
     }
 
     pub fn from_name(name: &str) -> Option<Key> {
@@ -123,120 +214,21 @@ impl Key {
     }
 
     pub fn label(self) -> &'static str {
-        match self {
-            Key::GuildChannel => "guild chat channel",
-            Key::OfficerChannel => "officer chat channel",
-            Key::LogChannel => "log channel",
-            Key::NotificationChannel => "guild notifications channel",
-            Key::OfficerRoles => "officer roles",
-            Key::AdminRoles => "admin roles",
-            Key::VerifiedRole => "verified role",
-            Key::GuildMemberRole => "guild member role",
-            Key::RankRoles => "rank roles",
-            Key::SyncNicknames => "nickname sync",
-            Key::AutoLink => "auto-link",
-            Key::Prefix => "command prefix",
-            Key::LinkEncoder => "link format",
-            Key::FilteredWords => "filtered words",
-            Key::Notifications => "guild notifications posts",
-            Key::AutoAccept => "auto-accept",
-            Key::MinLevel => "minimum SkyBlock level",
-            Key::WaitlistChannel => "waitlist channel",
-            Key::Welcome => "welcome message",
-            Key::WelcomeTemplate => "welcome template",
-            Key::MaxInactivity => "longest inactivity notice",
-            Key::KickLimit => "kick limit",
-            Key::MuteLimit => "mute limit",
-            Key::BanLimit => "ban limit",
-            Key::KickApproval => "approval of kicks",
-            Key::BanApproval => "approval of bans",
-            Key::DemoteApproval => "approval of demotions",
-            Key::PurgeLastSeen => "last seen condition",
-            Key::PurgeExperience => "guild experience condition",
-            Key::PurgeNewMembers => "new member protection",
-            Key::ProtectedRanks => "protected ranks",
-        }
+        self.spec().label
     }
 
-    pub fn default_value(self) -> SettingValue {
-        match self {
-            Key::GuildChannel
-            | Key::OfficerChannel
-            | Key::LogChannel
-            | Key::NotificationChannel
-            | Key::WaitlistChannel => SettingValue::Channel(None),
-            Key::OfficerRoles | Key::AdminRoles => SettingValue::Roles(Vec::new()),
-            Key::VerifiedRole | Key::GuildMemberRole => SettingValue::Role(None),
-            Key::RankRoles => SettingValue::Ranks(Vec::new()),
-            Key::SyncNicknames
-            | Key::AutoAccept
-            | Key::Welcome
-            | Key::KickApproval
-            | Key::BanApproval
-            | Key::DemoteApproval => SettingValue::Flag(false),
-            Key::Notifications | Key::AutoLink => SettingValue::Flag(true),
-            Key::Prefix => SettingValue::Prefix(DEFAULT_PREFIX.into()),
-            Key::LinkEncoder => SettingValue::Links(LinkEncoder::Pridge),
-            Key::FilteredWords | Key::ProtectedRanks => SettingValue::Words(Vec::new()),
-            Key::MinLevel => SettingValue::Level(0),
-            Key::WelcomeTemplate => SettingValue::Template(DEFAULT_WELCOME.into()),
-            Key::MaxInactivity => SettingValue::Duration(Duration::from_secs(30 * 86_400)),
-            Key::KickLimit => SettingValue::Limit(Some(10)),
-            Key::MuteLimit => SettingValue::Limit(Some(20)),
-            Key::BanLimit => SettingValue::Limit(Some(5)),
-            Key::PurgeLastSeen | Key::PurgeExperience | Key::PurgeNewMembers => {
-                SettingValue::Condition(None)
-            }
-        }
+    pub(super) fn page(self) -> Area {
+        self.spec().page
+    }
+
+    pub fn parse(self, text: &str) -> Result<SettingValue, String> {
+        self.default_value().parse(text)
     }
 
     // The value of the store's text, or the default when the text is missing or unreadable.
     pub fn read(self, text: Option<&str>) -> SettingValue {
-        text.and_then(|text| self.decode(text))
+        text.and_then(|text| self.parse(text).ok())
             .unwrap_or_else(|| self.default_value())
-    }
-
-    // What a variable for this setting must hold, for the error at start.
-    pub fn expected(self) -> &'static str {
-        match self.default_value() {
-            SettingValue::Channel(_) => NonZeroU64::EXPECTED,
-            SettingValue::Role(_) => "a Discord role ID",
-            SettingValue::Roles(_) => Vec::<NonZeroU64>::EXPECTED,
-            SettingValue::Ranks(_) => RankRoles::EXPECTED,
-            SettingValue::Flag(_) => bool::EXPECTED,
-            SettingValue::Prefix(_) => String::EXPECTED,
-            SettingValue::Links(_) => LinkEncoder::EXPECTED,
-            SettingValue::Words(_) => Vec::<String>::EXPECTED,
-            SettingValue::Level(_) => "a SkyBlock level, such as 100, or 0 for none",
-            SettingValue::Template(_) => String::EXPECTED,
-            SettingValue::Duration(_) => "a duration, such as 30d or 2 weeks",
-            SettingValue::Limit(_) => "a number a day, such as 10, or off",
-            SettingValue::Condition(_) => "a whole number above 0, such as 30, or off",
-        }
-    }
-
-    pub fn decode(self, text: &str) -> Option<SettingValue> {
-        Some(match self.default_value() {
-            SettingValue::Channel(_) => SettingValue::Channel(Some(NonZeroU64::parse(text)?)),
-            SettingValue::Role(_) => SettingValue::Role(Some(NonZeroU64::parse(text)?)),
-            SettingValue::Roles(_) => SettingValue::Roles(Vec::parse(text)?),
-            SettingValue::Ranks(_) => SettingValue::Ranks(RankRoles::parse(text)?.0),
-            SettingValue::Flag(_) => SettingValue::Flag(bool::parse(text)?),
-            SettingValue::Prefix(_) => SettingValue::Prefix(String::parse(text)?),
-            SettingValue::Links(_) => SettingValue::Links(LinkEncoder::parse(text)?),
-            SettingValue::Words(_) => SettingValue::Words(Vec::parse(text)?),
-            SettingValue::Level(_) => SettingValue::Level(text.parse().ok()?),
-            SettingValue::Template(_) => SettingValue::Template(String::parse(text)?),
-            SettingValue::Duration(_) => SettingValue::Duration(durations::parse(text)?),
-            SettingValue::Limit(_) => SettingValue::Limit(match text {
-                "off" => None,
-                number => Some(number.parse().ok()?),
-            }),
-            SettingValue::Condition(_) => SettingValue::Condition(match text {
-                "off" => None,
-                number => Some(number.parse().ok().filter(|number| *number > 0)?),
-            }),
-        })
     }
 
     // The value as the store keeps it, or None for the default.
@@ -252,124 +244,9 @@ impl Key {
     }
 }
 
-// A setting's value by its kind. Key::default_value gives each key its kind.
-#[derive(Debug, Clone, PartialEq)]
-pub enum SettingValue {
-    Channel(Option<NonZeroU64>),
-    Role(Option<NonZeroU64>),
-    Roles(Vec<NonZeroU64>),
-    Ranks(Vec<(String, NonZeroU64)>),
-    Flag(bool),
-    Prefix(String),
-    Links(LinkEncoder),
-    Words(Vec<String>),
-    Level(u16),
-    // A line for the game, with a placeholder such as {player}.
-    Template(String),
-    Duration(Duration),
-    // None is off.
-    Limit(Option<u16>),
-    // A stay condition's number of days or guild experience. None is off.
-    Condition(Option<u32>),
-}
-
-impl SettingValue {
-    // As the start log shows the value, the way an admin writes it in a variable.
-    pub fn show(&self) -> String {
-        let text = match self {
-            SettingValue::Roles(ids) => ids
-                .iter()
-                .map(ToString::to_string)
-                .collect::<Vec<_>>()
-                .join(", "),
-            SettingValue::Words(words) => words.join(", "),
-            _ => self.encode(),
-        };
-        if text.is_empty() { "none".into() } else { text }
-    }
-
-    // The text in the store, which Key::decode reads back.
-    fn encode(&self) -> String {
-        let join = |parts: Vec<String>| parts.join(",");
-        match self {
-            SettingValue::Channel(id) | SettingValue::Role(id) => {
-                id.map(|id| id.to_string()).unwrap_or_default()
-            }
-            SettingValue::Roles(ids) => join(ids.iter().map(ToString::to_string).collect()),
-            SettingValue::Ranks(ranks) => join(
-                ranks
-                    .iter()
-                    .map(|(rank, role)| format!("{rank}={role}"))
-                    .collect(),
-            ),
-            SettingValue::Flag(on) => on.to_string(),
-            SettingValue::Prefix(text) | SettingValue::Template(text) => text.clone(),
-            SettingValue::Links(LinkEncoder::Pridge) => "pridge".into(),
-            SettingValue::Links(LinkEncoder::Placeholder) => "none".into(),
-            SettingValue::Words(words) => words.join(","),
-            SettingValue::Level(level) => level.to_string(),
-            SettingValue::Duration(length) => durations::hypixel(*length),
-            SettingValue::Limit(Some(most)) => most.to_string(),
-            SettingValue::Limit(None) | SettingValue::Condition(None) => "off".into(),
-            SettingValue::Condition(Some(number)) => number.to_string(),
-        }
-    }
-
-    // The value as the panel, the audit entry, and the change history show it.
-    pub fn describe(&self, key: Key) -> String {
-        let list = |parts: Vec<String>| {
-            if parts.is_empty() {
-                "none".into()
-            } else {
-                parts.join(", ")
-            }
-        };
-        match self {
-            SettingValue::Channel(None) if key == Key::NotificationChannel => {
-                "the guild chat channel".into()
-            }
-            SettingValue::Channel(None) | SettingValue::Role(None) => "none".into(),
-            SettingValue::Channel(Some(id)) => format!("<#{id}>"),
-            SettingValue::Role(Some(id)) => format!("<@&{id}>"),
-            SettingValue::Roles(ids) => list(ids.iter().map(|id| format!("<@&{id}>")).collect()),
-            SettingValue::Ranks(ranks) => list(
-                ranks
-                    .iter()
-                    .map(|(rank, role)| format!("{rank} <@&{role}>"))
-                    .collect(),
-            ),
-            SettingValue::Flag(on) => if *on { "on" } else { "off" }.into(),
-            SettingValue::Prefix(text) | SettingValue::Template(text) => format!("`{text}`"),
-            SettingValue::Links(LinkEncoder::Pridge) => "Pridge".into(),
-            SettingValue::Links(LinkEncoder::Placeholder) => "[link] and [image]".into(),
-            SettingValue::Words(ranks) if key == Key::ProtectedRanks => list(ranks.clone()),
-            SettingValue::Words(words) => format!("{} words", words.len()),
-            SettingValue::Level(0) => "none".into(),
-            SettingValue::Level(level) => level.to_string(),
-            SettingValue::Duration(length) => duration(*length),
-            SettingValue::Limit(Some(most)) => format!("{most} a day"),
-            SettingValue::Limit(None) | SettingValue::Condition(None) => "off".into(),
-            SettingValue::Condition(Some(amount)) if key == Key::PurgeExperience => {
-                thousands(u64::from(*amount))
-            }
-            SettingValue::Condition(Some(1)) => "1 day".into(),
-            SettingValue::Condition(Some(days)) => format!("{days} days"),
-        }
-    }
-}
-
-// The words of a form, one per line or separated by commas.
-pub fn words(text: &str) -> Vec<String> {
-    text.split([',', '\n'])
-        .map(str::trim)
-        .filter(|word| !word.is_empty())
-        .map(String::from)
-        .collect()
-}
-
 // A value in the store's text as the panel shows it, such as in the change history.
 pub fn describe(key: Key, text: Option<&str>) -> String {
-    key.read(text).describe(key)
+    key.read(text).describe()
 }
 
 impl Core {
@@ -399,5 +276,53 @@ impl Core {
             Source::Env { var } | Source::SecretFile { var, .. } => Some(var),
             Source::Default | Source::Discord => None,
         }
+    }
+
+    // The new value from a picker, a toggle, or a form.
+    pub(super) fn new_value(
+        &self,
+        control: &Control,
+        key: Key,
+        values: &[String],
+    ) -> Result<SettingValue, String> {
+        let first = values.first().map(String::as_str).unwrap_or_default();
+        let ids: Vec<NonZeroU64> = values.iter().filter_map(|id| id.parse().ok()).collect();
+        Ok(match (control, self.settings.get(key)) {
+            (Control::Toggle(_), SettingValue::Flag(on)) => SettingValue::Flag(!on),
+            (Control::Set(_), SettingValue::Channel(_)) => {
+                SettingValue::Channel(ids.first().copied())
+            }
+            (Control::Set(_), SettingValue::ChannelOrGuild(_)) => {
+                SettingValue::ChannelOrGuild(ids.first().copied())
+            }
+            (Control::Set(_), SettingValue::Role(_)) => SettingValue::Role(ids.first().copied()),
+            (Control::Set(_), SettingValue::Roles(_)) => SettingValue::Roles(ids),
+            (Control::Set(_), SettingValue::Links(_)) => key.parse(first)?,
+            (Control::Text(_), _) if key.spec().form.is_some() => match key.parse(first)? {
+                // The filtered words can make the welcome message longer in the game.
+                SettingValue::Template(text) => SettingValue::Template(joining::welcome_template(
+                    &text,
+                    &self.settings.filtered_words,
+                )?),
+                value => value,
+            },
+            _ => return Err("This control does not change that setting.".into()),
+        })
+    }
+
+    pub(super) fn form(&self, panel: NonZeroU64, key: Key) -> Option<PanelResponse> {
+        let form = key.spec().form?;
+        let value = self.settings.get(key);
+        Some(PanelResponse::Form {
+            id: Control::Text(key).id(panel),
+            title: form.title.into(),
+            fields: vec![FormField {
+                label: form.label.into(),
+                value: value.form_text(),
+                long: form.long,
+                max_length: form.max_length,
+                required: !matches!(value, SettingValue::Words(_)),
+            }],
+        })
     }
 }

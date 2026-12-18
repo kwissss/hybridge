@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 
 use super::commands::Level;
-use super::setting::Key;
+use super::setting::{KEYS, Key};
 use super::{Action, PanelResponse};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -20,80 +20,30 @@ pub enum Area {
     Purge,
 }
 
-// A page's name in control IDs, who can open it, and its settings.
+// A page's name in control IDs, and who can open it.
 struct Page {
     name: &'static str,
     level: Level,
-    keys: &'static [Key],
 }
 
 impl Area {
     // Officers use the guild pages, and only admins see the settings.
     fn page(self) -> Page {
-        let (name, level, keys): (_, _, &'static [Key]) = match self {
-            Area::Overview => ("overview", Level::Officer, &[]),
-            Area::Channels => (
-                "channels",
-                Level::Admin,
-                &[
-                    Key::GuildChannel,
-                    Key::OfficerChannel,
-                    Key::LogChannel,
-                    Key::NotificationChannel,
-                ],
-            ),
-            Area::Access => (
-                "access",
-                Level::Admin,
-                &[
-                    Key::OfficerRoles,
-                    Key::AdminRoles,
-                    Key::KickLimit,
-                    Key::MuteLimit,
-                    Key::BanLimit,
-                    Key::KickApproval,
-                    Key::BanApproval,
-                    Key::DemoteApproval,
-                ],
-            ),
-            Area::Roles => (
-                "roles",
-                Level::Admin,
-                &[
-                    Key::VerifiedRole,
-                    Key::GuildMemberRole,
-                    Key::RankRoles,
-                    Key::SyncNicknames,
-                    Key::AutoLink,
-                ],
-            ),
-            Area::Relay => (
-                "relay",
-                Level::Admin,
-                &[Key::Prefix, Key::LinkEncoder, Key::FilteredWords],
-            ),
-            Area::Notifications => ("notifications", Level::Admin, &[Key::Notifications]),
-            Area::Hypixel => ("hypixel", Level::Admin, &[]),
-            Area::Motd => ("motd", Level::Officer, &[]),
-            Area::Members => ("members", Level::Officer, &[Key::MaxInactivity]),
-            Area::Bans => ("bans", Level::Officer, &[]),
-            Area::Joining => (
-                "joining",
-                Level::Officer,
-                &[Key::AutoAccept, Key::MinLevel, Key::WaitlistChannel],
-            ),
-            Area::Purge => (
-                "purge",
-                Level::Admin,
-                &[
-                    Key::PurgeLastSeen,
-                    Key::PurgeExperience,
-                    Key::PurgeNewMembers,
-                    Key::ProtectedRanks,
-                ],
-            ),
+        let (name, level) = match self {
+            Area::Overview => ("overview", Level::Officer),
+            Area::Channels => ("channels", Level::Admin),
+            Area::Access => ("access", Level::Admin),
+            Area::Roles => ("roles", Level::Admin),
+            Area::Relay => ("relay", Level::Admin),
+            Area::Notifications => ("notifications", Level::Admin),
+            Area::Hypixel => ("hypixel", Level::Admin),
+            Area::Motd => ("motd", Level::Officer),
+            Area::Members => ("members", Level::Officer),
+            Area::Bans => ("bans", Level::Officer),
+            Area::Joining => ("joining", Level::Officer),
+            Area::Purge => ("purge", Level::Admin),
         };
-        Page { name, level, keys }
+        Page { name, level }
     }
 
     pub fn name(self) -> &'static str {
@@ -127,8 +77,9 @@ impl Area {
         self.page().level
     }
 
-    pub fn keys(self) -> &'static [Key] {
-        self.page().keys
+    // The settings that the page resets.
+    pub fn keys(self) -> Vec<Key> {
+        KEYS.into_iter().filter(|key| key.page() == self).collect()
     }
 }
 

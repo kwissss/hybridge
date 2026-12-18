@@ -244,7 +244,26 @@ fn errors() {
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__COMMANDS__PREFIX"),
-                expected: "a string that is not empty",
+                expected: "1 to 5 characters without spaces, such as !",
+            }],
+        ),
+        (
+            // The form refuses the same prefix.
+            "command prefix with a space",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__COMMANDS__PREFIX", "a b")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__COMMANDS__PREFIX"),
+                expected: "1 to 5 characters without spaces, such as !",
+            }],
+        ),
+        (
+            "empty welcome template",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__JOINING__WELCOME_TEMPLATE", " ")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__JOINING__WELCOME_TEMPLATE"),
+                expected: "a welcome message that fits one line of guild chat",
             }],
         ),
         (

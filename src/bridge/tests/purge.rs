@@ -177,11 +177,11 @@ pub(super) fn seen(uuid: &str, name: &str, at: u64) -> Seen {
     }
 }
 
-pub(super) fn stay(last_seen_days: Option<u32>, min_experience: Option<u32>) -> StayConditions {
-    StayConditions {
+pub(super) fn stay(last_seen_days: Option<u32>, min_experience: Option<u32>) -> Settings {
+    Settings {
         last_seen_days,
         min_experience,
-        ..StayConditions::default()
+        ..settings()
     }
 }
 
@@ -203,10 +203,7 @@ pub(super) fn listed_without_key(start: (Settings, Kept), list: Vec<Event>) -> (
 // Alex was last seen long ago and Bob a day ago. Steve is online.
 fn alex_and_bob() -> (Settings, Kept) {
     (
-        Settings {
-            stay: stay(Some(30), None),
-            ..settings()
-        },
+        stay(Some(30), None),
         Kept {
             last_seen: vec![
                 seen("a1", "Alex", LONG_AGO),
@@ -246,7 +243,8 @@ fn without_a_key_the_guild_experience_condition_does_not_apply() {
             let (settings, kept) = alex_and_bob();
             (
                 Settings {
-                    stay: stay(None, Some(1_000_000)),
+                    last_seen_days: None,
+                    min_experience: Some(1_000_000),
                     ..settings
                 },
                 kept,
@@ -271,11 +269,8 @@ fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list()
     let (mut core, later) = listed_without_key(
         (
             Settings {
-                stay: StayConditions {
-                    protected_ranks: vec!["Officer".into()],
-                    ..stay(Some(30), None)
-                },
-                ..settings()
+                protected_ranks: vec!["Officer".into()],
+                ..stay(Some(30), None)
             },
             Kept {
                 last_seen: vec![
@@ -312,13 +307,13 @@ fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list()
 
 // The page is open with a key, and both the guild and the member list came. Steve has
 // 12,345 guild experience and joined at 1700000000, and Bob has no last seen time.
-fn listed_with_key(stay: StayConditions) -> (Core, Instant) {
+fn listed_with_key(stay: Settings) -> (Core, Instant) {
     listed_with_guild(stay, HYPIXEL_GUILD)
 }
 
-fn listed_with_guild(stay: StayConditions, guild: &str) -> (Core, Instant) {
+fn listed_with_guild(stay: Settings, guild: &str) -> (Core, Instant) {
     let (mut core, now) = ready_core_with((
-        Settings { stay, ..settings() },
+        stay,
         Kept {
             last_seen: vec![seen(STEVE, "Steve", LONG_AGO)],
             ..Kept::default()
@@ -380,13 +375,13 @@ fn guild_experience_judges_a_member_whom_the_bridge_never_saw() {
 
 #[test]
 fn a_member_who_joined_fewer_days_ago_than_the_protection_is_never_on_the_list() {
-    let (mut core, later) = listed_with_key(StayConditions {
+    let (mut core, later) = listed_with_key(Settings {
         new_member_days: Some(1),
         ..stay(Some(30), Some(20_000))
     });
     assert!(review(&mut core, later).contains("No member fails the stay conditions."),);
     // Steve joined at 1700000000, so a day later the protection is over.
-    let (mut core, later) = listed_with_key(StayConditions {
+    let (mut core, later) = listed_with_key(Settings {
         new_member_days: Some(1),
         ..stay(Some(30), Some(20_000))
     });
@@ -396,10 +391,7 @@ fn a_member_who_joined_fewer_days_ago_than_the_protection_is_never_on_the_list()
 
 #[test]
 fn with_a_key_the_list_waits_for_the_guild_from_the_api() {
-    let (mut core, now) = ready_core_with(Settings {
-        stay: stay(None, Some(20_000)),
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with(stay(None, Some(20_000)));
     let opened = admin_opens(&mut core, now);
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
@@ -432,10 +424,7 @@ fn the_confirmation_shows_a_long_list_over_pages() {
     );
     let (mut core, later) = listed_without_key(
         (
-            Settings {
-                stay: stay(Some(30), None),
-                ..settings()
-            },
+            stay(Some(30), None),
             Kept {
                 last_seen: names
                     .iter()
