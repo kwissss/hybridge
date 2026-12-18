@@ -7,7 +7,7 @@ use super::commands::bans::BAN;
 use super::commands::guild;
 use super::commands::{self, failure_card};
 use super::directory::{Player, Unknown, Waiting};
-use super::officer_actions::{Officer, OfficerAction, Reply, Work};
+use super::officer_actions::{Lookup, Officer, OfficerAction, Reply, Work};
 use super::panel_pages::Area;
 use super::{Action, Card, Core, Interaction, Part, Response, durations, in_game};
 
@@ -26,16 +26,8 @@ pub struct Ban {
 #[derive(Default)]
 pub struct Bans {
     list: Vec<Ban>,
-    pub(super) finding: Waiting<BanFinding>,
-}
-
-pub(super) enum BanFinding {
-    // The ban, and the interaction whose deferred response it edits.
-    Ban(Box<OfficerAction>, Interaction),
-    Unban {
-        officer: NonZeroU64,
-        interaction: Interaction,
-    },
+    // Unbans, by the officer, and the interaction whose deferred response they edit.
+    pub(super) finding: Waiting<(NonZeroU64, Interaction)>,
 }
 
 impl Bans {
@@ -103,38 +95,18 @@ impl Core {
         }
         let action = OfficerAction {
             player: player.into(),
+            lookup: Lookup::NotLookedUp,
             reason: reason.into(),
-            ..self.asked(&BAN, arguments, officer, Work::Ban { length, uuid: None })
+            ..self.asked(&BAN, arguments, officer, Work::Ban { length })
         };
         Ok(self.pass_gates(action, Reply::New(interaction), now))
     }
 
-    // The gate of a ban that waits for the player directory.
-    pub(super) fn find_ban_uuid(
-        &mut self,
-        action: OfficerAction,
-        reply: Reply,
-        now: Instant,
-    ) -> Vec<Action> {
-        let answer = match &reply {
-            Reply::New(interaction) => Some(Action::Respond {
-                interaction: interaction.clone(),
-                response: Response::Deferred { ephemeral: true },
-            }),
-            Reply::Approved(interaction) => Some(Action::Respond {
-                interaction: interaction.clone(),
-                response: Response::UpdateCard(Card::titled(BAN.title, &action.running(), YELLOW)),
-            }),
-            _ => None,
-        };
-        let Some(interaction) = reply.interaction().cloned() else {
-            return vec![];
-        };
-        let player = action.player.clone();
-        let finding = BanFinding::Ban(Box::new(action), interaction);
-        self.bans.finding.push(&player, finding);
-        let found = self.find_uuid(&player, now);
-        answer.into_iter().chain(found).collect()
+    pub(super) fn ban_check(&self, player: &Player) -> Result<(), String> {
+        match self.bans.of(&player.uuid) {
+            Some(_) => Err(format!("{} is already banned.", player.name)),
+            None => Ok(()),
+        }
     }
 
     pub(super) fn start_unban(
@@ -148,41 +120,9 @@ impl Core {
             interaction: interaction.clone(),
             response: Response::Deferred { ephemeral: true },
         }];
-        let finding = BanFinding::Unban {
-            officer,
-            interaction,
-        };
-        self.bans.finding.push(player, finding);
+        self.bans.finding.push(player, (officer, interaction));
         actions.extend(self.find_uuid(player, now));
         actions
-    }
-
-    // The player is the name as the player directory knows it.
-    pub(super) fn ban_found(
-        &mut self,
-        mut action: OfficerAction,
-        interaction: Interaction,
-        found: Result<Player, Unknown>,
-        now: Instant,
-    ) -> Vec<Action> {
-        let edit = |text: &str| {
-            vec![Action::EditResponse {
-                token: interaction.token.clone(),
-                card: failure_card("Ban", text),
-            }]
-        };
-        let Player { uuid, name } = match found {
-            Ok(player) => player,
-            Err(unknown) => return edit(&unknown.text()),
-        };
-        if self.bans.of(&uuid).is_some() {
-            return edit(&format!("{name} is already banned."));
-        }
-        action.player = name;
-        if let Work::Ban { uuid: found, .. } = &mut action.work {
-            *found = Some(uuid);
-        }
-        self.pass_gates(action, Reply::Deferred(interaction), now)
     }
 
     pub(super) fn run_ban(
@@ -191,15 +131,21 @@ impl Core {
         reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
-        let Work::Ban {
-            length,
-            uuid: Some(uuid),
-        } = action.work
-        else {
-            unreachable!("the UUID lookup comes before the run")
+        // The kick's question edits the second officer's request, so the request says first
+        // that the ban runs.
+        let (running, reply) = match reply {
+            Reply::Approved(interaction) => {
+                let card = Card::titled(BAN.title, &action.running(), YELLOW);
+                let running = Action::Respond {
+                    interaction: interaction.clone(),
+                    response: Response::UpdateCard(card),
+                };
+                (Some(running), Reply::Deferred(interaction))
+            }
+            other => (None, other),
         };
-        let Some(interaction) = reply.interaction().cloned() else {
-            return vec![];
+        let (Work::Ban { length }, Lookup::Found(uuid)) = (action.work, action.lookup) else {
+            unreachable!("a ban runs once the player directory gave the UUID")
         };
         let at = self.wall_time(now);
         let player = action.player;
@@ -215,12 +161,10 @@ impl Core {
             .map(|until| format!(" until <t:{}:f>", unix(until)))
             .unwrap_or_default();
         let text = format!("Banned **{player}**{until}. Reason: {}", ban.reason);
+        let mut actions: Vec<Action> = running.into_iter().collect();
         // Without a member list, the player may still be in the guild.
-        let mut actions = if self.listed(&ban.uuid) == Some(false) {
-            vec![Action::EditResponse {
-                token: interaction.token,
-                card: Card::titled("Ban", &text, GREEN),
-            }]
+        if self.listed(&ban.uuid) == Some(false) {
+            actions.extend(reply.answer(Card::titled("Ban", &text, GREEN)));
         } else {
             let line = self.kick_line(&player, &ban.reason);
             let level = action.officer.level;
@@ -231,8 +175,8 @@ impl Core {
                 _ => self.approval(&guild::KICK, level),
             };
             kick.question = Some(format!("{text}\nKick {player} now?"));
-            self.pass_gates(kick, Reply::Deferred(interaction), now)
-        };
+            actions.extend(self.pass_gates(kick, reply, now));
+        }
         let audit = ban_audit(&ban, &player, action.approval);
         self.bans.list.push(ban);
         actions.extend([Action::Save(Part::Bans(self.bans.list.clone())), audit]);

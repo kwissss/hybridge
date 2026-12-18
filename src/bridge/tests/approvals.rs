@@ -1,6 +1,8 @@
 use super::auto_links::{MOJANG_STEVE, STEVE, steve_stored};
 use super::daily_limits::counted;
-use super::moderation::{KICKED, OFFICER, officer_slash, press, refused};
+use super::moderation::{
+    KICKED, OFFICER, deferred_privately, officer_slash, press, refused, result,
+};
 use super::panel::{click, input, panel_of, text};
 use super::*;
 
@@ -389,6 +391,25 @@ fn a_request_over_the_limit_is_refused_before_it_posts() {
     );
 }
 
+#[test]
+fn a_ban_of_an_unknown_player_is_refused_before_the_approval_request() {
+    let (mut core, now) = ready_core_with(with_approval());
+    core.handle(
+        officer_slash("ban", &["NoSuchPlayer123", "spam"], "t1"),
+        now,
+    );
+    let unknown = include_str!("fixtures/mojang_unknown.json");
+    let fetch = Fetch::UuidOfName("nosuchplayer123".into());
+    let reply = "No player is named NoSuchPlayer123.";
+    assert_eq!(
+        core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
+        [
+            result("t1", "Ban", reply, RED),
+            audit_of("Ban", "/ban NoSuchPlayer123 spam", reply, RED),
+        ]
+    );
+}
+
 fn kick_buttons(id: u64) -> Vec<Button> {
     vec![
         Button {
@@ -408,12 +429,33 @@ fn kick_buttons(id: u64) -> Vec<Button> {
 fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
     let (mut core, now) = ready_core_with(with_approval());
     assert_eq!(
-        untagged(core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now)),
+        core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now),
         [
-            told_to_wait("Ban"),
+            deferred_privately("t1"),
+            Action::Fetch(Fetch::UuidOfName("steve".into())),
+        ]
+    );
+    let found = fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE);
+    assert_eq!(
+        untagged(core.handle(found, now)),
+        [
+            steve_stored(),
+            result(
+                "t1",
+                "Ban",
+                "Another officer must approve this. The request is in <#43>.",
+                YELLOW
+            ),
             waits(600, "Ban", "/ban steve griefing")
         ]
     );
+    let ban = Ban {
+        uuid: STEVE.into(),
+        reason: "griefing".into(),
+        officer: OFFICER,
+        at: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_002),
+        until: None,
+    };
     assert_eq!(
         core.handle(
             press_by("approve:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
@@ -428,21 +470,6 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
                     YELLOW
                 ))
             ),
-            Action::Fetch(Fetch::UuidOfName("steve".into())),
-        ]
-    );
-    let found = fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE);
-    let ban = Ban {
-        uuid: STEVE.into(),
-        reason: "griefing".into(),
-        officer: OFFICER,
-        at: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_002),
-        until: None,
-    };
-    assert_eq!(
-        core.handle(found, now),
-        [
-            steve_stored(),
             Action::EditResponse {
                 token: "b9".into(),
                 card: Card {

@@ -3,9 +3,8 @@ use std::time::Instant;
 use super::cards::RED;
 use super::commands::guild::RankChange;
 use super::commands::{Level, failure_card};
-use super::directory::{Player, Unknown, Waiting};
 use super::member_list::ListWanted;
-use super::officer_actions::{Officer, OfficerAction, Reply, Work};
+use super::officer_actions::{Lookup, Officer, OfficerAction, Reply, Work};
 use super::{Action, Core};
 
 const NO_RANK: &str =
@@ -24,17 +23,14 @@ pub(super) struct RankAsked {
 pub(super) struct RankWaits {
     // For the member list, which gives the guild's ranks.
     listing: Vec<(OfficerAction, Reply)>,
-    // For the UUID of the member whose rank changes.
-    pub(super) finding: Waiting<(Box<OfficerAction>, Reply)>,
 }
 
 enum Blocked {
     List,
-    Member,
     Refused(String),
 }
 
-fn refused(action: &OfficerAction, reply: Reply, text: &str) -> Vec<Action> {
+pub(super) fn refused(action: &OfficerAction, reply: Reply, text: &str) -> Vec<Action> {
     let answer = reply.answer(failure_card(action.definition.title, text));
     answer
         .into_iter()
@@ -49,12 +45,11 @@ impl Core {
         &mut self,
         mut action: OfficerAction,
         reply: Reply,
-        now: Instant,
     ) -> Result<(OfficerAction, Reply), Vec<Action>> {
         let Some(asked) = action.rank.take() else {
             return Ok((action, reply));
         };
-        let for_list = match self.rank_given(&action, &asked) {
+        match self.rank_given(&action, &asked) {
             Ok(given) => {
                 if let Work::Invite { rank, .. } = &mut action.work {
                     *rank = given;
@@ -62,22 +57,13 @@ impl Core {
                 return Ok((action, reply));
             }
             Err(Blocked::Refused(text)) => return Err(refused(&action, reply, &text)),
-            Err(Blocked::List) => true,
-            Err(Blocked::Member) => false,
-        };
+            Err(Blocked::List) => {}
+        }
         action.rank = Some(asked);
         let (deferred, reply) = reply.deferred();
-        let mut actions: Vec<Action> = deferred.into_iter().collect();
-        if for_list {
-            self.want_member_list(ListWanted::Any);
-            self.rank_waits.listing.push((action, reply));
-        } else {
-            let player = action.player.clone();
-            let waiting = (Box::new(action), reply);
-            self.rank_waits.finding.push(&player, waiting);
-            actions.extend(self.find_uuid(&player, now));
-        }
-        Err(actions)
+        self.want_member_list(ListWanted::Any);
+        self.rank_waits.listing.push((action, reply));
+        Err(deferred.into_iter().collect())
     }
 
     // The guild's spelling of the rank that the action gives, for a rank that the officer
@@ -105,10 +91,9 @@ impl Core {
         let current = match asked.change {
             RankChange::OnJoining => None,
             _ => {
-                let uuid = self.uuid_of(player).ok_or(Blocked::Member)?;
-                if self.listed(uuid) != Some(true) {
-                    return Err(refuse(format!("{player} is not in the guild.")));
-                }
+                let Lookup::Found(uuid) = &action.lookup else {
+                    unreachable!("a rank change passes the player's UUID gate first")
+                };
                 let place = self
                     .listed_rank(uuid)
                     .and_then(|rank| ranks.place(rank))
@@ -203,18 +188,5 @@ impl Core {
             .into_iter()
             .flat_map(|(action, reply)| refused(&action, reply, LIST_FAILED))
             .collect()
-    }
-
-    pub(super) fn rank_member_found(
-        &mut self,
-        action: OfficerAction,
-        reply: Reply,
-        found: Result<Player, Unknown>,
-        now: Instant,
-    ) -> Vec<Action> {
-        match found {
-            Ok(_) => self.pass_gates(action, reply, now),
-            Err(unknown) => refused(&action, reply, &unknown.text()),
-        }
     }
 }

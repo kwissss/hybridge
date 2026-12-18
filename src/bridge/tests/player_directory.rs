@@ -55,7 +55,7 @@ fn mojangs_answer_is_stored_and_a_restart_asks_mojang_no_more() {
     assert_eq!(fetches(&actions), Vec::<&Fetch>::new());
     assert!(
         actions.iter().any(
-            |action| matches!(action, Action::EditResponse { card, .. } if !card.buttons.is_empty())
+            |action| matches!(action, Action::Respond { response: Response::PrivateCard(card), .. } if !card.buttons.is_empty())
         ),
         "{actions:?}"
     );
