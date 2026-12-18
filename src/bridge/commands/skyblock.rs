@@ -52,25 +52,56 @@ const fn choice(name: &'static str, description: &'static str) -> Argument {
 pub struct Skill {
     name: &'static str,
     max_level: usize,
+    // The levels above max_level that the member unlocked.
+    unlocked: fn(&serde_json::Value) -> usize,
 }
 
 // The skills of the skill average, in the order of Hypixel's skills resource. The
 // cosmetic skills, Runecrafting and Social, do not count.
 const SKILL_LIST: [Skill; 10] = [
-    skill("Farming", 60),
+    // Farming above 50 needs the Jacob's contest perk, one level for each upgrade.
+    capped("Farming", 50, |member| {
+        level_count(&member["jacobs_contest"]["perks"]["farming_level_cap"])
+    }),
     skill("Mining", 60),
     skill("Combat", 60),
-    skill("Foraging", 57),
+    // Foraging from 51 to 53 needs tier IX of the Fig, Mangrove and Helix log
+    // collections, which count as reached. Each shop upgrade in the extra level cap
+    // unlocks one level above them.
+    capped("Foraging", 53, |member| {
+        level_count(&member["player_data"]["experience"]["SKILL_FORAGING_extra_level_cap"])
+    }),
     skill("Fishing", 50),
     skill("Enchanting", 60),
     skill("Alchemy", 50),
     skill("Carpentry", 50),
-    skill("Taming", 60),
+    // Taming above 50 needs one pet type sacrificed for each level.
+    capped("Taming", 50, |member| {
+        member["pets_data"]["pet_care"]["pet_types_sacrificed"]
+            .as_array()
+            .map_or(0, Vec::len)
+    }),
     skill("Hunting", 50),
 ];
 
+fn level_count(value: &serde_json::Value) -> usize {
+    value.as_u64().unwrap_or(0) as usize
+}
+
 const fn skill(name: &'static str, max_level: usize) -> Skill {
-    Skill { name, max_level }
+    capped(name, max_level, |_| 0)
+}
+
+const fn capped(
+    name: &'static str,
+    max_level: usize,
+    unlocked: fn(&serde_json::Value) -> usize,
+) -> Skill {
+    Skill {
+        name,
+        max_level,
+        unlocked,
+    }
 }
 
 // The total experience for each level, from Hypixel's /v2/resources/skyblock/skills.
@@ -268,17 +299,16 @@ pub fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Answer {
         ));
     }
     let xp = |skill: &Skill| experience(&all[format!("SKILL_{}", skill.name.to_uppercase())]);
+    let totals = |skill: &Skill| {
+        let cap = skill.max_level + (skill.unlocked)(&profile.member);
+        &SKILL_XP[..cap.min(SKILL_XP.len())]
+    };
     if let Some(skill) = skill {
-        return level_answer(skill.name, profile, xp(skill), &SKILL_XP[..skill.max_level]);
+        return level_answer(skill.name, profile, xp(skill), totals(skill));
     }
     let levels: Vec<(&str, usize)> = SKILL_LIST
         .iter()
-        .map(|skill| {
-            (
-                skill.name,
-                level_of(xp(skill), &SKILL_XP[..skill.max_level]),
-            )
-        })
+        .map(|skill| (skill.name, level_of(xp(skill), totals(skill))))
         .collect();
     let average = levels.iter().map(|(_, level)| level).sum::<usize>() as f64 / 10.0;
     let (listed, mut fields) = level_list(&levels);
