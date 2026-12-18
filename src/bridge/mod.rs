@@ -10,6 +10,7 @@ mod cards;
 mod chat_line;
 mod closed;
 mod commands;
+mod components;
 mod connection;
 mod departures;
 mod directory;
@@ -79,6 +80,7 @@ pub use commands::approvals::PendingApproval;
 use commands::moderation::Moderation;
 use commands::online::OnlineList;
 pub use commands::{Argument, Definition, Kind, all as all_commands};
+pub use components::BUTTONS_IN_A_ROW;
 use connection::Connections;
 pub use departures::{Departure, Kick};
 use directory::{Directory, Waiting};
@@ -89,10 +91,9 @@ use embeds::{
 };
 pub use embeds::{Embed, head, unix};
 pub use events::{
-    AccountState, Action, Attachment, Autocomplete, BUTTONS_IN_A_ROW, Button, ButtonPress,
-    ChatText, DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder,
-    MemberSearch, MentionNames, ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response,
-    Side, SlashCommand,
+    AccountState, Action, Attachment, Autocomplete, Button, ButtonPress, ChatText, DiscordMessage,
+    DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames,
+    ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response, Side, SlashCommand,
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit};

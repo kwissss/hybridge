@@ -1,10 +1,11 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::components::sections;
 use super::embeds::escaped;
 use super::panel::PanelInput;
 use super::panel_pages::{Area, Control};
-use super::panel_view::{Block, SHOWN, Style, button};
+use super::panel_view::{Block, Style, button};
 use super::waitlist::waiting;
 use super::{Action, Core};
 
@@ -19,30 +20,25 @@ impl Core {
             text.push_str(&format!("\n🎟️ {offer}"));
         }
         let mut blocks = vec![Block::Divider { big: false }, Block::Text(text)];
-        blocks.extend(
-            queue
-                .iter()
-                .take(SHOWN)
-                .enumerate()
-                .map(|(index, &member)| {
-                    let player = self
-                        .links
-                        .of_discord(member)
-                        .map_or("no link", |link| self.link_name(link));
-                    Block::Section {
-                        text: format!("**{}.** <@{member}> · {}", index + 1, escaped(player)),
-                        button: button(
-                            panel,
-                            Control::Page(Area::Joining, format!("remove:{member}")),
-                            "Remove",
-                            Style::Danger,
-                        ),
-                    }
-                }),
-        );
-        if queue.len() > SHOWN {
-            blocks.push(Block::Text(format!("-# And {} more.", queue.len() - SHOWN)));
-        }
+        blocks.extend(sections(
+            queue,
+            |index, &member| {
+                let player = self
+                    .links
+                    .of_discord(member)
+                    .map_or("no link", |link| self.link_name(link));
+                Block::Section {
+                    text: format!("**{}.** <@{member}> · {}", index + 1, escaped(player)),
+                    button: button(
+                        panel,
+                        Control::Page(Area::Joining, format!("remove:{member}")),
+                        "Remove",
+                        Style::Danger,
+                    ),
+                }
+            },
+            |rest| format!("-# And {} more.", rest.len()),
+        ));
         blocks
     }
 

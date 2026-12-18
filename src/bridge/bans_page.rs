@@ -3,10 +3,11 @@ use std::time::Instant;
 
 use super::bans::Ban;
 use super::commands::Level;
+use super::components::sections;
 use super::embeds::unix;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
-use super::panel_view::{Block, SHOWN, Style, button};
+use super::panel_view::{Block, Style, button};
 use super::{Core, FormField, PanelResponse};
 
 fn ban_line(ban: &Ban) -> String {
@@ -45,25 +46,25 @@ impl Core {
         if bans.is_empty() {
             blocks.push(Block::Text("No player is banned.".into()));
         }
-        blocks.extend(bans.iter().take(SHOWN).map(|ban| Block::Section {
-            text: ban_line(ban),
-            button: button(
-                panel,
-                Control::Page(Area::Bans, format!("remove:{}", ban.uuid)),
-                "Remove",
-                Style::Danger,
-            ),
-        }));
-        if bans.len() > SHOWN {
-            let names: Vec<&str> = bans[SHOWN..]
-                .iter()
-                .map(|ban| ban.player.as_str())
-                .collect();
-            blocks.push(Block::Text(format!(
-                "-# Also banned: {}. Lift these bans with /unban.",
-                names.join(", ")
-            )));
-        }
+        blocks.extend(sections(
+            bans,
+            |_, ban| Block::Section {
+                text: ban_line(ban),
+                button: button(
+                    panel,
+                    Control::Page(Area::Bans, format!("remove:{}", ban.uuid)),
+                    "Remove",
+                    Style::Danger,
+                ),
+            },
+            |rest| {
+                let names: Vec<&str> = rest.iter().map(|ban| ban.player.as_str()).collect();
+                format!(
+                    "-# Also banned: {}. Lift these bans with /unban.",
+                    names.join(", ")
+                )
+            },
+        ));
         blocks.push(Block::Buttons(vec![button(
             panel,
             Control::Page(Area::Bans, "add".into()),

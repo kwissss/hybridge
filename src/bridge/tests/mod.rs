@@ -34,6 +34,7 @@ mod officer_actions;
 mod online;
 mod panel;
 mod panel_access;
+mod panel_lists;
 mod pending_approvals;
 mod player_directory;
 mod purge;

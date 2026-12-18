@@ -1,16 +1,15 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::Core;
 use super::answer_style::plural;
+use super::components::{BUTTONS_IN_A_ROW, Paging, turned};
 use super::connection::NOT_CONNECTED;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, PanelButton, Style, button};
 use super::purge::{PurgeRun, Review};
 use super::setting::{Key, SettingValue};
-use super::{BUTTONS_IN_A_ROW, Core};
-
-const PAGE_SIZE: usize = 25;
 
 fn page_button(panel: NonZeroU64, action: &str, label: &str, style: Style) -> PanelButton {
     button(
@@ -155,10 +154,7 @@ impl Core {
             let new = SettingValue::RankList(ranks);
             return Answer::Redraw(self.change(panel, Key::ProtectedRanks, new, input.user, now));
         }
-        if let Some(page) = action
-            .strip_prefix("page:")
-            .and_then(|page| page.parse().ok())
-        {
+        if let Some(page) = turned(action) {
             if let Some(review) = self.purge.review.as_mut() {
                 review.page = page;
             }
@@ -206,49 +202,25 @@ fn review_blocks(panel: NonZeroU64, review: &Review) -> Vec<Block> {
             Block::Buttons(vec![page_button(panel, "cancel", "Back", Style::Secondary)]),
         ];
     }
-    let pages = count.div_ceil(PAGE_SIZE);
-    let page = review.page.min(pages - 1);
+    let paging = Paging::new(count, review.page);
     let mut lines = vec![if count == 1 {
         "**1 member fails the stay conditions.** Check the list before the kicks.".to_string()
     } else {
         format!("**{count} members fail the stay conditions.** Check the list before the kicks.")
     }];
     lines.extend(
-        review
-            .members
+        paging
+            .shown(&review.members)
             .iter()
-            .skip(page * PAGE_SIZE)
-            .take(PAGE_SIZE)
             .map(|(_, row)| row.clone()),
     );
-    if pages > 1 {
-        lines.push(format!("-# Page {} of {pages}", page + 1));
-    }
+    lines.extend(paging.line());
     let mut text = lines.join("\n");
     if review.unseen > 0 {
         text.push_str(&unseen_note(review.unseen));
     }
     let mut blocks = vec![Block::Text(text)];
-    let mut row = Vec::new();
-    if page > 0 {
-        row.push(page_button(
-            panel,
-            &format!("page:{}", page - 1),
-            "Previous",
-            Style::Secondary,
-        ));
-    }
-    if page + 1 < pages {
-        row.push(page_button(
-            panel,
-            &format!("page:{}", page + 1),
-            "Next",
-            Style::Secondary,
-        ));
-    }
-    if !row.is_empty() {
-        blocks.push(Block::Buttons(row));
-    }
+    blocks.extend(paging.buttons(panel, Area::Purge));
     blocks.push(Block::Buttons(vec![
         page_button(
             panel,

@@ -9,8 +9,6 @@ use super::panel::Change;
 use super::panel_pages::{Area, Control};
 use super::setting::{Key, SettingValue, describe};
 
-// Discord allows 40 components in a message, and a section with its button takes 3.
-pub(super) const SHOWN: usize = 8;
 pub(super) const BLURPLE: u32 = 0x5865F2;
 const GREY: u32 = 0x4F545C;
 

@@ -177,55 +177,14 @@ fn a_logout_after_the_list_shows_the_time_in_place_of_online_now() {
     feed(&mut core, four_members(), later);
     core.handle(line("Guild > Steve left."), later);
     core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), later);
-    let shown = text(panel_of(&officer_clicks(&mut core, "members:0", later)));
+    let shown = text(panel_of(&officer_clicks(
+        &mut core,
+        "members:page:0",
+        later,
+    )));
     assert!(
         shown.contains("1 online now") && shown.contains("⚫ **Steve** · seen <t:1700000008:R>"),
         "{shown}"
-    );
-}
-
-#[test]
-fn a_large_guild_shows_25_members_on_each_page() {
-    let (mut core, now) = ready_core();
-    let opened = officer_opens(&mut core, now);
-    sends_over_time(&mut core, opened, now);
-    let names: Vec<String> = (1..=30).map(|n| format!("Player_{n:02}")).collect();
-    let rows: Vec<Event> = names
-        .iter()
-        .map(|name| listed(&format!("[VIP] {name} ●  "), &[false]))
-        .collect();
-    let mut list = vec![line("                             -- Member --")];
-    list.extend(rows);
-    let later = now + Duration::from_secs(6);
-    let first = edited(&feed(&mut core, list_of(list), later));
-    assert!(first.contains("**Player\\_25**"), "{first}");
-    assert!(!first.contains("Player\\_26"), "{first}");
-    assert!(first.ends_with("-# Page 1 of 2"), "{first}");
-    let next = officer_clicks(&mut core, "members:1", later);
-    let page = panel_of(&next);
-    let second = text(page);
-    assert!(
-        second.contains("**Member**\n⚫ **Player\\_26** · not seen yet"),
-        "{second}"
-    );
-    assert!(!second.contains("Player\\_25"), "{second}");
-    assert!(second.ends_with("-# Page 2 of 2"), "{second}");
-    let buttons: Vec<(&str, &str)> = page
-        .blocks
-        .iter()
-        .filter_map(|block| match block {
-            Block::Buttons(buttons) => Some(buttons),
-            _ => None,
-        })
-        .flatten()
-        .map(|button| (button.label.as_str(), button.id.as_str()))
-        .collect();
-    assert_eq!(
-        buttons,
-        [
-            ("Previous", "cfg:900:members:0"),
-            ("Back", "cfg:900:area:overview"),
-        ]
     );
 }
 
