@@ -18,6 +18,8 @@ impl Core {
                 }
                 let mut actions = self.sync_all_links();
                 actions.extend(self.show_ranks());
+                // The setup checklist names the guild and the bridge account's rank.
+                actions.extend(self.redraw_panels(|area| area == Area::Overview));
                 actions.extend(self.seen_in_list(online, now));
                 actions.extend(self.last_seen_listed());
                 actions.extend(self.guild_data_listed());

@@ -98,6 +98,7 @@ pub(super) fn audits(actions: &[Action]) -> Vec<String> {
 #[test]
 fn manage_server_or_an_admin_role_opens_the_panel() {
     let (mut core, now) = ready_core();
+    feed_online_list(&mut core, now);
     let by_manager = text(panel_of(
         &core.handle(input("open:overview", &[], &[], true, "t1"), now),
     ));
@@ -157,7 +158,7 @@ fn a_cleared_guild_channel_stops_the_relay() {
         &core.handle(click("area:overview", &[], "b2"), now),
     ));
     assert!(
-        shown.contains("⏸️ Not relaying: no guild chat channel is set"),
+        shown.contains("❌ Set the guild channel under 🗨️ Chat"),
         "{shown}"
     );
 }
@@ -450,8 +451,11 @@ fn a_rejected_hypixel_key_alerts_once_and_shows_in_the_panel() {
 #[test]
 fn the_rank_roles_page_reads_the_ranks_and_shows_them_when_they_arrive() {
     let (mut core, now) = ready_core();
-    open(&mut core, now);
-    let page = core.handle(click("area:rank_roles", &[], "b1"), now);
+    // The overview asks for the member list too.
+    let page = core.handle(
+        input("open:rank_roles", &[], &[ADMIN_ROLE], false, "b1"),
+        now,
+    );
     assert!(text(panel_of(&page)).contains("Reading the guild's ranks from its member list…"));
     let sent = sends_over_time(&mut core, page, now);
     assert!(
