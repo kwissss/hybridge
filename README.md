@@ -251,6 +251,8 @@ To back up, run `kubectl cp hybridge-backup:/config/hybridge.db hybridge.db`. To
 
 Hybridge logs each chat line from the game that it does not understand, with the target `hybridge::unhandled`. To turn these entries off, set `RUST_LOG=info,opentelemetry_sdk=warn,hybridge::unhandled=off`. To help Hybridge learn these lines, [open an issue](https://github.com/kwissss/hybridge/issues/new) with them, without the player names and chat that you do not want to share.
 
+Hybridge also logs each line that it sends to the game, as "sending a command" with the target `hybridge::minecraft`. These lines include chat from Discord.
+
 ### OpenTelemetry
 
 Hybridge can also send traces, metrics, and logs to an OpenTelemetry collector over OTLP. The export is off until you set `OTEL_EXPORTER_OTLP_ENDPOINT`, for example to `http://otel-collector:4318`. Hybridge sends OTLP only over HTTP with protobuf, so use the HTTP port of the collector, which is usually 4318. The logs on stdout and `/metrics` stay on.

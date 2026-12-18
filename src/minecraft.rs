@@ -234,7 +234,7 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                         }
                         // A command packet carries no signature, so the bridge sends unsigned chat.
                         ToMinecraft::Send(command) => {
-                            debug!(command, "sending a command");
+                            info!(command, "sending a command");
                             session.last_command = Some(Instant::now());
                             client.write_command_packet(&command);
                         }
