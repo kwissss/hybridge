@@ -193,11 +193,11 @@ impl Core {
     // invites left.
     pub(super) fn take_invite_and_give_rank(
         &mut self,
-        player: &str,
+        player: &Player,
         now: Instant,
     ) -> Option<(SentInvite, Action)> {
-        let uuid = self.uuid_of(player)?.to_string();
-        let invite = self.invites.sent.remove(&uuid)?;
+        let invite = self.invites.sent.remove(&player.uuid)?;
+        let player = player.name.as_str();
         if now >= invite.until {
             return None;
         }

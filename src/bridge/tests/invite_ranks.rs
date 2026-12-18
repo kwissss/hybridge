@@ -441,6 +441,62 @@ fn an_invite_from_before_a_restart_gives_its_rank_and_names_the_officer() {
     );
 }
 
+const STEVIE_JOINED: &str = "[VIP] Stevie joined the guild!";
+
+// Steve took the invite under a new name, which only Mojang can turn into his UUID.
+fn mojang_stevie() -> Event {
+    let body = format!(r#"{{"id":"{}","name":"Stevie"}}"#, super::auto_links::STEVE);
+    fetched(Fetch::UuidOfName("stevie".into()), &body)
+}
+
+#[test]
+fn a_player_who_renamed_after_the_invite_gets_its_rank_and_the_officer_on_the_card() {
+    let (mut core, now) = listed_core(linked_officer());
+    core.handle(Event::HeadEmojis(Some(Vec::new())), now);
+    core.handle(officer_slash("invite", &["Steve", "veteran"], "t1"), now);
+    sends_over_time(&mut core, vec![], now);
+    core.handle(line(INVITED), now + Duration::from_secs(6));
+    let joined = now + Duration::from_secs(60);
+    let actions = core.handle(line(STEVIE_JOINED), joined);
+    assert!(
+        actions.contains(&Action::Fetch(Fetch::UuidOfName("stevie".into()))),
+        "{actions:?}"
+    );
+    let mut actions = core.handle(mojang_stevie(), joined);
+    actions.extend(core.handle(Event::Tick, joined + Duration::from_secs(5)));
+    let sections: Vec<Vec<String>> = actions
+        .iter()
+        .filter_map(|action| match action {
+            Action::PostCard { card, .. } => Some(card.sections.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(sections.len(), 1, "{actions:?}");
+    assert_eq!(sections[0][1], "Invited by <@7> as Veteran");
+    assert_eq!(
+        sends_over_time(&mut core, actions, joined + Duration::from_secs(5)),
+        [Action::SendInGame("g setrank Stevie Veteran".into())]
+    );
+}
+
+#[test]
+fn a_join_whom_mojang_cannot_name_keeps_the_invite_and_gives_no_rank() {
+    let (mut core, now) = listed_core(linked_officer());
+    core.handle(officer_slash("invite", &["Steve", "veteran"], "t1"), now);
+    sends_over_time(&mut core, vec![], now);
+    core.handle(line(INVITED), now + Duration::from_secs(6));
+    let joined = now + Duration::from_secs(60);
+    core.handle(line(STEVIE_JOINED), joined);
+    let actions = core.handle(no_player("stevie"), joined);
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, Action::Save(Part::Invites(_)))),
+        "{actions:?}"
+    );
+    assert_eq!(sends_over_time(&mut core, actions, joined), []);
+}
+
 // The login gives the bridge account's UUID, so its rank needs no answer of the directory.
 #[test]
 fn the_bridge_account_rank_comes_from_the_uuid_of_its_login() {

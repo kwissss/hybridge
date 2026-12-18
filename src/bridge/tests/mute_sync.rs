@@ -147,3 +147,20 @@ fn a_mute_of_a_player_whom_the_directory_does_not_know_waits_for_it() {
     );
     assert!(blocked(&core.handle(discord("Alice", "hi"), now)));
 }
+
+#[test]
+fn a_mute_of_a_player_whom_mojang_cannot_name_blocks_nothing() {
+    let (mut core, now) = connected_core_with(Kept {
+        links: vec![link(9, "Steve")],
+        ..Kept::default()
+    });
+    core.handle(line("[MVP++] Boss has muted [VIP] Steve for 1h"), now);
+    let actions = core.handle(no_player("steve"), now);
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, Action::Save(Part::Mutes(_)))),
+        "{actions:?}"
+    );
+    assert!(!blocked(&core.handle(discord("Alice", "hi"), now)));
+}

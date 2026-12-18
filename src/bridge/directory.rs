@@ -93,6 +93,13 @@ impl<T> Waiting<T> {
         self.0.push((name.into(), entry));
     }
 
+    // An entry that still waits after find_uuid.
+    pub fn find_mut(&mut self, matches: impl Fn(&T) -> bool) -> Option<&mut T> {
+        (self.0.iter_mut())
+            .map(|(_, entry)| entry)
+            .find(|entry| matches(entry))
+    }
+
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }

@@ -20,17 +20,14 @@ impl Core {
     // Each feature takes the entries that waited for the name from its own state.
     pub(super) fn announce(&mut self, announcement: &Announcement, now: Instant) -> Vec<Action> {
         let mut actions = self.member_list_found(announcement, now);
-        // Mojang cannot always name a player, and last seen times and join dates do without them.
+        // Mojang cannot always name a player, and last seen times do without them.
         for ((at, online), found) in self.last_seen.finding.collect(announcement) {
             if let Ok(player) = found {
                 actions.extend(self.seen_found(player.uuid, at, online));
             }
         }
-        for ((at, kick, kicker), found) in self.departing.collect(announcement) {
-            if let Ok(player) = found {
-                actions.extend(self.left_found(player.uuid.clone()));
-                actions.extend(self.departed(player.uuid, at, kick, kicker, now));
-            }
+        for (line, found) in self.notifications.finding.collect(announcement) {
+            actions.extend(self.notification_found(line, found, now));
         }
         // A kicker without a UUID leaves the kick without a kicker.
         for ((uuid, at), found) in self.kicking.collect(announcement) {
@@ -43,12 +40,6 @@ impl Core {
         }
         for (number, _) in self.head_emojis.finding.collect(announcement) {
             self.head_player_found(number);
-        }
-        for ((tag, at), found) in self.login_notices.finding.collect(announcement) {
-            actions.extend(self.login_notice_found(tag, at, found));
-        }
-        for (until, found) in self.mutes.finding.collect(announcement) {
-            actions.extend(self.mute_found(found.ok(), until, now));
         }
         for (finding, found) in self.bans.finding.collect(announcement) {
             actions.extend(match finding {
@@ -67,15 +58,8 @@ impl Core {
         for ((action, reply), found) in self.rank_waits.finding.collect(announcement) {
             actions.extend(self.rank_member_found(*action, reply, found, now));
         }
-        for (finding, found) in self.joining.finding.collect(announcement) {
-            actions.extend(match (finding, found) {
-                (JoinFinding::Request, found) => self.join_request_checked(found, now),
-                (JoinFinding::Joined(at), found) => self.join_checked(found, at, now),
-                (JoinFinding::JoinDate(at), Ok(player)) => {
-                    self.joined_by_uuid(&player.uuid, at, now)
-                }
-                (JoinFinding::JoinDate(_), Err(_)) => vec![],
-            });
+        for (JoinFinding::Request, found) in self.joining.finding.collect(announcement) {
+            actions.extend(self.join_request_checked(found, now));
         }
         for (finding, found) in self.links.finding.collect(announcement) {
             actions.extend(match finding {

@@ -2,7 +2,6 @@ use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
 use super::cards::{RED, YELLOW, alert};
-use super::chat_line::Notification;
 use super::commands::guild::{ACCEPT, INVITE, KICK};
 use super::commands::level::skyblock_level;
 use super::directory::{Player, Unknown, Waiting};
@@ -44,10 +43,6 @@ pub struct Joining {
 pub(super) enum JoinFinding {
     // A join request, which a banned player makes without an Accept button.
     Request,
-    // The player joined the guild, which a banned player must leave, and which ends an offer.
-    Joined(SystemTime),
-    // The player joined the guild at this time, and the join needs no other check.
-    JoinDate(SystemTime),
 }
 
 pub(super) fn own_audit(
@@ -71,33 +66,34 @@ impl Core {
         self.find_uuid(player, now)
     }
 
-    // Hypixel lets a player in without the bridge, such as through an officer's invite.
-    pub(super) fn guild_joined(
+    // Hypixel lets a player in without the bridge, such as through an officer's invite. Without
+    // bans and offers nothing can stop the welcome, so it goes before the lookup. Returns
+    // whether the join needs no check after the lookup.
+    pub(super) fn guild_joined(&mut self, player: &str) -> bool {
+        let at_once = self.bans.all().is_empty() && self.waitlist.offers.is_empty();
+        if at_once {
+            self.welcome(player);
+        }
+        at_once
+    }
+
+    // A banned player must leave, and the join ends an offer and gives the join date.
+    pub(super) fn guild_join_found(
         &mut self,
-        kind: Notification,
-        player: &str,
+        found: Result<Player, Unknown>,
+        joined: SystemTime,
+        welcomed: bool,
         now: Instant,
     ) -> Vec<Action> {
-        if kind != Notification::JoinedGuild {
-            return vec![];
+        match (welcomed, found) {
+            (false, found) => self.join_checked(found, joined, now),
+            (true, Ok(player)) => self.joined_by_uuid(&player.uuid, joined, now),
+            (true, Err(_)) => vec![],
         }
-        let at = self.wall_time(now);
-        if self.bans.all().is_empty() && self.waitlist.offers.is_empty() {
-            self.welcome(player);
-            self.joining.finding.push(player, JoinFinding::JoinDate(at));
-            return self.find_uuid(player, now);
-        }
-        self.joining.finding.push(player, JoinFinding::Joined(at));
-        self.find_uuid(player, now)
     }
 
     // The join ends the player's offer and join request, and gives the join date.
-    pub(super) fn joined_by_uuid(
-        &mut self,
-        uuid: &str,
-        joined: SystemTime,
-        now: Instant,
-    ) -> Vec<Action> {
+    fn joined_by_uuid(&mut self, uuid: &str, joined: SystemTime, now: Instant) -> Vec<Action> {
         let mut actions = self.offer_joined(uuid, now);
         actions.extend(self.join_request_joined(uuid));
         actions.extend(self.joined_on(uuid, joined));
@@ -145,7 +141,7 @@ impl Core {
         self.join_unbanned(&name, &uuid, now)
     }
 
-    pub(super) fn join_checked(
+    fn join_checked(
         &mut self,
         found: Result<Player, Unknown>,
         joined: SystemTime,

@@ -34,7 +34,7 @@ pub struct Card {
     pub buttons: Vec<Button>,
 }
 
-// The player whose head a card shows, by name.
+// The player whose head a card shows.
 #[derive(Debug, PartialEq)]
 pub enum CardHead {
     // Large beside the first section, on a card about one player in depth.
@@ -42,6 +42,10 @@ pub enum CardHead {
     // The player's head emoji at the start of the first section. The core puts it in the text
     // before the card goes out, or leaves it out.
     Emoji(String),
+    // The head emoji of the player with this UUID.
+    Uuid(String),
+    // The card of the guild notification with this number, which waits for its player's UUID.
+    Notification(u64),
 }
 
 impl Card {

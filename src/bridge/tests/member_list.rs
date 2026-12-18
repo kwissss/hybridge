@@ -197,3 +197,23 @@ fn a_linked_member_whom_the_directory_did_not_know_gets_the_roles_once_mojang_na
         "{actions:?}"
     );
 }
+
+#[test]
+fn a_player_whom_mojang_cannot_name_shows_by_the_name_of_the_join() {
+    let (mut core, now) = steve_known();
+    let later = read_list(&mut core, four_members(), now);
+    core.handle(line("[VIP] Stevie joined the guild!"), later);
+    core.handle(no_player("stevie"), later);
+    let actions = core.handle(slash("list", 9, "t1"), later);
+    assert_eq!(
+        card_of(&actions).sections,
+        [
+            "## Guild Members\n5 members, 2 online.".to_string(),
+            "### Guild Master\n**KRISTIAAAAAAAAAN**\n\
+             ### Officer\n**Steve**\n\
+             ### Member\nAlex, Bob\n\
+             ### Rank not known yet\nStevie"
+                .to_string(),
+        ]
+    );
+}

@@ -90,3 +90,10 @@ fn a_member_who_leaves_the_guild_loses_their_row() {
         );
     }
 }
+
+#[test]
+fn a_login_of_a_player_whom_mojang_cannot_name_sets_no_time() {
+    let (mut core, now) = ready_core();
+    core.handle(line("Guild > Steve joined."), now);
+    assert_eq!(stored(core.handle(no_player("steve"), now)), []);
+}
