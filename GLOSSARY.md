@@ -325,7 +325,7 @@ A new Minecraft name of a guild member, which the bridge notices by UUID when Mo
 _Avoid_: Rename, name update
 
 **Verification**:
-The Discord roles and nickname that follow a link: the verified role for every linked member, the guild member roles while the player is in the guild, the join roles, and the rank roles.
+The Discord roles and nickname that follow a link: the verified role for every linked member, the guild member roles while the player is in the guild, the join roles, and the rank roles. Nickname sync skips a member with an exempt role, which is a role from the nickname exempt roles, and a member whom Discord refuses to rename, such as the server owner or a member above the bot. A member who loses their exempt role gets the Minecraft name again at the next sync.
 _Avoid_: Verify, for the link itself
 
 **Join role**:

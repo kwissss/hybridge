@@ -157,6 +157,7 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `discord.join_roles` | `HYBRIDGE__DISCORD__JOIN_ROLES` | none, written as `123,456` |
 | `discord.rank_roles` | `HYBRIDGE__DISCORD__RANK_ROLES` | none, written as `Officer=123,Member=456` |
 | `discord.sync_nicknames` | `HYBRIDGE__DISCORD__SYNC_NICKNAMES` | `false` |
+| `discord.nickname_exempt_roles` | `HYBRIDGE__DISCORD__NICKNAME_EXEMPT_ROLES` | none, written as `123,456`. Nickname sync leaves the nickname of a member with one of these roles alone |
 | `discord.auto_link` | `HYBRIDGE__DISCORD__AUTO_LINK` | `true`, and it needs the Hypixel API key |
 | `relay.chat_style` | `HYBRIDGE__RELAY__CHAT_STYLE` | `embed`, or `card`, `player_card`, or `player`. The last two post through a webhook and need Manage Webhooks |
 | `relay.link_encoder` | `HYBRIDGE__RELAY__LINK_ENCODER` | `pridge`, or `none` for `[link]` |

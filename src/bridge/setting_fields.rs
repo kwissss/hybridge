@@ -16,6 +16,9 @@ pub(super) struct Field {
     control: &'static str,
     // A heading and text over the settings of a group on the page.
     group: Option<&'static str>,
+    // Whether the title and note show over the control. The field above can explain a control
+    // instead, which keeps the page within Discord's component limit.
+    line: bool,
 }
 
 pub(super) const fn field(title: &'static str, note: &'static str, control: &'static str) -> Field {
@@ -24,6 +27,7 @@ pub(super) const fn field(title: &'static str, note: &'static str, control: &'st
         note,
         control,
         group: None,
+        line: true,
     }
 }
 
@@ -31,6 +35,13 @@ impl Field {
     pub(super) const fn in_group(self, group: &'static str) -> Field {
         Field {
             group: Some(group),
+            ..self
+        }
+    }
+
+    pub(super) const fn without_line(self) -> Field {
+        Field {
+            line: false,
             ..self
         }
     }
@@ -64,7 +75,10 @@ impl Core {
             ))];
         }
         let note = field.note.replace("{value}", &described);
-        let mut blocks = vec![Block::Text(format!("**{title}** · {note}"))];
+        let mut blocks = Vec::new();
+        if field.line {
+            blocks.push(Block::Text(format!("**{title}** · {note}")));
+        }
         let id = Control::Set(key).id(panel);
         let placeholder = field.control.to_string();
         let roles = |selected: Vec<NonZeroU64>, max: usize| {

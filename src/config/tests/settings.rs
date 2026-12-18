@@ -28,6 +28,7 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("discord.join_roles", "35,37"),
         ("discord.rank_roles", "Officer=11,Guild Master=13"),
         ("discord.sync_nicknames", "true"),
+        ("discord.nickname_exempt_roles", "38,39"),
         ("discord.auto_link", "false"),
         ("commands.prefix", "?"),
         ("relay.link_encoder", "none"),
@@ -93,6 +94,14 @@ fn each_kind_of_setting_comes_from_a_variable_the_store_or_its_default() {
             "none",
         ),
         ("discord.join_roles", "36, 37", "38", "36, 37", "38", "none"),
+        (
+            "discord.nickname_exempt_roles",
+            "39, 40",
+            "41",
+            "39, 40",
+            "41",
+            "none",
+        ),
         (
             "discord.rank_roles",
             "Officer=11, Member=12",

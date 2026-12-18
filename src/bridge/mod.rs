@@ -70,6 +70,7 @@ mod send_queue;
 mod setting;
 mod setting_controls;
 mod setting_fields;
+mod setting_spec;
 mod setting_value;
 mod settings_pages;
 mod suggestions;
@@ -115,9 +116,9 @@ pub use directory::PlayerName;
 use directory::{Directory, Player, Waiting};
 pub use events::{
     AccountState, Action, Attachment, Autocomplete, BridgePost, Button, ButtonPress, ChatText,
-    DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberSearch,
-    MentionNames, ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response, Side,
-    SlashCommand,
+    DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberRoles,
+    MemberSearch, MentionNames, ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response,
+    Side, SlashCommand,
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
@@ -418,7 +419,9 @@ impl Core {
                 Action::Alert { channel, .. } | Action::Audit { channel, .. } => {
                     *channel = self.settings.log_channel();
                 }
-                Action::SyncRoles { channel, .. } | Action::FindMember { channel, .. } => {
+                Action::SyncRoles { channel, .. }
+                | Action::ReadMemberRoles { channel, .. }
+                | Action::FindMember { channel, .. } => {
                     *channel = self.settings.guild_channel();
                 }
                 _ => {}
@@ -482,6 +485,11 @@ impl Core {
             Event::DiscordMessage(message) => self.discord_message(*message, now),
             Event::MemberFound { username, search } => self.member_found(&username, search, now),
             Event::DirectMessageFailed(link) => self.link_notice_failed(link),
+            Event::MemberRoles { member, roles } => self.member_roles_read(member, roles),
+            Event::NicknameRefused(member) => {
+                self.nickname_refused(member);
+                vec![]
+            }
             Event::Posted { tag, message } => self.posted(tag, message, now),
             Event::WebhookRefused(tag) => self.post_refused(tag, now),
             Event::Written(result) => self.written(result),
