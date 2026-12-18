@@ -21,6 +21,7 @@ use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
+use tokio::time::MissedTickBehavior;
 use tracing::{Instrument, Span, error, info, info_span, warn};
 
 use crate::api::Api;
@@ -221,6 +222,8 @@ fn log_config(config: &Config) {
 
 async fn run_core(mut core: Core, mut events: mpsc::UnboundedReceiver<Event>, effects: Effects) {
     let mut ticks = tokio::time::interval(Duration::from_millis(100));
+    // The core reads the time from each event, so a missed tick needs no catch-up burst.
+    ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
     loop {
         let event = tokio::select! {
             event = events.recv() => match event {
