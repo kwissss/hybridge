@@ -213,10 +213,8 @@ impl Core {
                 })
             }
             "save" => {
-                if let Some(rank) = self.needs_condition(&self.auto_ranks.draft) {
-                    return Answer::Refusal(format!(
-                        "{rank} needs a condition. Pick {rank} in the menu to set one."
-                    ));
+                if let Some(refusal) = self.ladder_refusal() {
+                    return refusal;
                 }
                 let start = self
                     .ladder(&self.auto_ranks.draft)
@@ -239,6 +237,8 @@ impl Core {
                 Answer::Redraw(vec![])
             }
             "confirm" if self.auto_ranks.preview.is_none() => Answer::Redraw(vec![]),
+            // Before the member list, Save could not place the ranks on the ladder.
+            "confirm" if let Some(refusal) = self.ladder_refusal() => refusal,
             "confirm" if !self.judge(&self.auto_ranks.draft, now).complete() => Answer::Refusal(
                 "The preview isn't done yet. Confirm once it shows every member.".into(),
             ),
@@ -253,6 +253,13 @@ impl Core {
             }
             _ => Answer::Redraw(vec![]),
         }
+    }
+
+    fn ladder_refusal(&self) -> Option<Answer> {
+        let rank = self.needs_condition(&self.auto_ranks.draft)?;
+        Some(Answer::Refusal(format!(
+            "{rank} needs a condition. Pick {rank} in the menu to set one."
+        )))
     }
 
     fn set_conditions(&mut self, rank: &str, values: &[String]) -> Answer {
