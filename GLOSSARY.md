@@ -96,6 +96,10 @@ _Avoid_: Restored state, persisted state, saved data
 One screen of the `/config` panel, such as Channels or MOTD. The first page, the overview, shows the bridge's status and a section for each of three topic pages: Members, Chat, and Bridge. A topic page holds a section for each of its sub-pages, and a sub-page can have sub-pages of its own, such as Staff under Members with Access, Command permissions, and Limits. Each page other than the overview has a Back button to the page above it. Only admins use the settings pages. Officers use the guild pages, such as the MOTD page, and see only the topics and sections of the pages that they can use. In the code, a page is an `Area`, its `Page` describes it, and `pages!` names the page above each one.
 _Avoid_: Tab, screen
 
+**Setup checklist**:
+The steps of a first run at the top of the overview, each done or not done. Three are required: the bridge account logged in, the bridge account in a guild, with the guild's name and the account's rank from the member list, and the guild channel set. The log channel, the officer roles, the admin roles, and the Hypixel API key show as optional. While the bridge account is not logged in, admins see the Microsoft login link and its code there. Once the required steps are done, the overview shows only the bridge's status.
+_Avoid_: Wizard, onboarding, setup guide
+
 **Rank picker**:
 The guild's ranks on a page, for an admin to choose from: the protected ranks, the rank roles, a rank ceiling, or the ranks of the rank rules. It lists the guild's ranks in the member list's order, then each chosen rank that the guild does not have. It matches a rank in any case, as Hypixel does, and shows the guild's spelling. Until the bridge reads the member list, a note says that the ranks are on their way, or, while the bridge is not connected to Hypixel, that they show once it is.
 _Avoid_: Rank selector, rank menu
@@ -201,6 +205,10 @@ _Avoid_: Sender, speaker
 **Post tag**:
 A number that the bridge gives a post whose message ID it needs later, such as a join request, an approval request, the sign-up message, or the DM about an offer. Discord's answer carries the tag back, so the ID reaches the feature that made the post, even when one player has two join requests.
 _Avoid_: Post ID, nonce
+
+**Status card**:
+The alert that the bridge posts once in a log channel that an admin just set: the connections to Hypixel and Discord, the bridge account, its guild, and any current problem.
+_Avoid_: Status message, welcome card
 
 **Alert**:
 A message in the log channel that tells staff about the state of the bridge, such as a connect, a kick, or a login prompt.

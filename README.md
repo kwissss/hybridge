@@ -83,7 +83,9 @@ The bridge account is the Minecraft account that Hybridge logs in with.
 > [!WARNING]
 > Hypixel can ban a bridge account.
 
-On the first start, Hybridge posts a Microsoft login link in the log and the log channel. Open it and log in with the bridge account.
+On the first start, Hybridge shows a Microsoft login link and its code to admins on the first page of `/config`, and posts the link in the log and the log channel. Open it and log in with the bridge account.
+
+Until the bridge account is logged in and in a guild and the guild channel is set, the first page of `/config` shows a setup checklist. When an admin sets the log channel, Hybridge posts a status card there.
 
 Hypixel can mute an account for spam, advertising, or numbers that look like an IP address. Hybridge cuts a Discord message to four lines in the game, and writes `192.168.0.1` as `192,168,0,1`.
 

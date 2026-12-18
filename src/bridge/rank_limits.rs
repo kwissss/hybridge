@@ -161,7 +161,7 @@ impl Core {
             .map(|limit| limit.max(below_account))
     }
 
-    fn account_place(&self) -> Option<usize> {
+    pub(super) fn account_place(&self) -> Option<usize> {
         let rank = self.listed_rank(self.bridge_account.uuid()?)?;
         self.guild_ranks().place(rank)
     }
