@@ -24,6 +24,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | An adapter result keeps a failed call apart from an empty answer | judgment |
 | Code uses the terms of `GLOSSARY.md` | judgment |
 | A player is identified by UUID; a name is only shown or parsed | judgment |
+| A stored row holds a player's UUID and no name; the shown name comes from the player directory | judgment |
 | A time shown on Discord uses a Discord timestamp (`<t:…>`) | judgment |
 | A comment states a constraint, not what the code does | judgment |
 | Tests drive only `Core::handle` and `config::resolve` | judgment |

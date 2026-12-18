@@ -38,18 +38,13 @@ const MIGRATIONS: &[&str] = &["
         old TEXT,
         new TEXT
     );
-    CREATE TABLE links (discord INTEGER PRIMARY KEY, uuid TEXT NOT NULL, minecraft TEXT NOT NULL);
-    CREATE TABLE link_notices (
-        discord INTEGER PRIMARY KEY,
-        uuid TEXT NOT NULL,
-        minecraft TEXT NOT NULL
-    );
+    CREATE TABLE links (discord INTEGER PRIMARY KEY, uuid TEXT NOT NULL);
+    CREATE TABLE link_notices (discord INTEGER PRIMARY KEY, uuid TEXT NOT NULL);
     CREATE TABLE link_refusals (uuid TEXT PRIMARY KEY, discord INTEGER NOT NULL, named TEXT);
     CREATE TABLE mutes (uuid TEXT PRIMARY KEY, until INTEGER NOT NULL);
-    CREATE TABLE last_seen (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL);
+    CREATE TABLE last_seen (uuid TEXT PRIMARY KEY, at INTEGER NOT NULL);
     CREATE TABLE bans (
         uuid TEXT PRIMARY KEY,
-        player TEXT NOT NULL,
         reason TEXT NOT NULL,
         officer INTEGER NOT NULL,
         at INTEGER NOT NULL,
@@ -63,7 +58,6 @@ const MIGRATIONS: &[&str] = &["
     );
     CREATE TABLE offers (
         member INTEGER PRIMARY KEY,
-        player TEXT NOT NULL,
         uuid TEXT NOT NULL,
         until INTEGER NOT NULL,
         dm_channel INTEGER,
@@ -86,7 +80,6 @@ const MIGRATIONS: &[&str] = &["
     CREATE TABLE join_dates (uuid TEXT PRIMARY KEY, joined INTEGER NOT NULL, celebrated INTEGER);
     CREATE TABLE departures (
         uuid TEXT NOT NULL,
-        name TEXT NOT NULL,
         at INTEGER NOT NULL,
         officer INTEGER,
         kicker TEXT,
@@ -254,13 +247,12 @@ impl Store {
     fn last_seen(&self) -> Vec<Seen> {
         self.rows(
             "the last seen times",
-            "SELECT uuid, name, at FROM last_seen ORDER BY rowid",
+            "SELECT uuid, at FROM last_seen ORDER BY rowid",
             [],
             |row| {
                 Ok(Some(Seen {
                     uuid: row.get(0)?,
-                    name: row.get(1)?,
-                    at: time(row.get(2)?),
+                    at: time(row.get(1)?),
                 }))
             },
         )
@@ -270,9 +262,9 @@ impl Store {
         self.write("the last seen times", |transaction| {
             transaction.execute("DELETE FROM last_seen", [])?;
             let mut insert = transaction
-                .prepare("INSERT OR REPLACE INTO last_seen (uuid, name, at) VALUES (?1, ?2, ?3)")?;
+                .prepare("INSERT OR REPLACE INTO last_seen (uuid, at) VALUES (?1, ?2)")?;
             for seen in rows {
-                insert.execute(params![seen.uuid, seen.name, unix(seen.at)])?;
+                insert.execute(params![seen.uuid, unix(seen.at)])?;
             }
             Ok(())
         });

@@ -29,15 +29,18 @@ fn page_open_with(inactivity_notices: Vec<InactivityNotice>) -> (Core, Instant) 
                     name: "Bob".into(),
                     at: wall(0),
                 },
+                PlayerName {
+                    uuid: "0123456789abcdef0123456789abcdef".into(),
+                    name: "Alex".into(),
+                    at: wall(0),
+                },
             ],
             last_seen: vec![Seen {
                 uuid: "0123456789abcdef0123456789abcdef".into(),
-                name: "Alex".into(),
                 at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
             }],
             bans: vec![Ban {
                 uuid: "fedcba9876543210fedcba9876543210".into(),
-                player: "Bob".into(),
                 reason: "griefing".into(),
                 officer: NonZeroU64::new(8).unwrap(),
                 at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),

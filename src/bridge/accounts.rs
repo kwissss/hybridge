@@ -20,9 +20,6 @@ const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 pub struct Link {
     pub discord: NonZeroU64,
     pub uuid: String,
-    // The name at the time of the link, shown only while the directory knows no name for the
-    // UUID. It never identifies the player.
-    pub minecraft: String,
 }
 
 #[derive(Default)]
@@ -111,7 +108,7 @@ impl Core {
     }
 
     pub(super) fn link_name<'a>(&'a self, link: &'a Link) -> &'a str {
-        self.name_of(&link.uuid).unwrap_or(&link.minecraft)
+        self.shown_name(&link.uuid)
     }
 
     pub(super) fn start_link(
@@ -204,7 +201,6 @@ impl Core {
         let link = Link {
             discord: member,
             uuid,
-            minecraft: player.clone(),
         };
         let replaced = self.links.set(link.clone());
         let mut actions =
@@ -327,7 +323,6 @@ impl Core {
         let link = Link {
             discord: member,
             uuid,
-            minecraft: player.clone(),
         };
         let replaced = self.links.set(link.clone());
         let mut text = format!("<@{member}> is linked to {player}.");
@@ -457,7 +452,6 @@ impl Core {
         let link = Link {
             discord: member,
             uuid,
-            minecraft: ask.player.clone(),
         };
         let replaced = self.links.set(link.clone());
         let mut actions = vec![

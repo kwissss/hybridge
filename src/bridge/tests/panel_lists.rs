@@ -1,6 +1,6 @@
 use super::members_page::{feed, list_of, listed, officer_opens};
 use super::panel::{click, input, panel_of, text};
-use super::purge::{LONG_AGO, listed_without_key, seen, stay};
+use super::purge::{LONG_AGO, listed_without_key, stay};
 use super::*;
 use crate::bridge::bans::Ban;
 use crate::bridge::waitlist::WaitlistState;
@@ -60,13 +60,14 @@ fn members_list() -> (Core, Instant, Panel) {
 }
 
 fn purge_list() -> (Core, Instant, Panel) {
-    let kept = Kept {
-        last_seen: names()
-            .iter()
-            .map(|name| seen(&name.to_lowercase(), name, LONG_AGO))
-            .collect(),
-        ..Kept::default()
-    };
+    let names = names();
+    let uuids: Vec<String> = names.iter().map(|name| name.to_lowercase()).collect();
+    let seen: Vec<(&str, &str, u64)> = uuids
+        .iter()
+        .zip(&names)
+        .map(|(uuid, name)| (uuid.as_str(), name.as_str(), LONG_AGO))
+        .collect();
+    let kept = seen_members(&seen);
     let (mut core, later) = listed_without_key((stay(Some(30), None), kept), rows());
     let first = panel_in(&core.handle(click("purge:review", &[], "b1"), later));
     (core, later, first)
@@ -106,15 +107,22 @@ fn a_list_of_sections_names_the_rest_below_the_eighth() {
     let bans = (1..=9)
         .map(|n| Ban {
             uuid: format!("{n:032x}"),
-            player: format!("Player{n}"),
             reason: "griefing".into(),
             officer: NonZeroU64::new(7).unwrap(),
             at: wall(0),
             until: None,
         })
         .collect();
+    let player_names = (1..=9)
+        .map(|n| PlayerName {
+            uuid: format!("{n:032x}"),
+            name: format!("Player{n}"),
+            at: wall(0),
+        })
+        .collect();
     let (mut core, now) = ready_core_with(Kept {
         bans,
+        player_names,
         ..Kept::default()
     });
     let page =

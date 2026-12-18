@@ -54,11 +54,10 @@ pub(super) fn mojang(player: &str) -> Event {
     fetched(Fetch::UuidOfName(player.to_ascii_lowercase()), &body)
 }
 
-pub(super) fn link(discord: u64, minecraft: &str) -> Link {
+pub(super) fn link(discord: u64, player: &str) -> Link {
     Link {
         discord: id(discord),
-        uuid: uuid_for(minecraft),
-        minecraft: minecraft.into(),
+        uuid: uuid_for(player),
     }
 }
 

@@ -4,11 +4,10 @@ use crate::bridge::{Link, Refusal};
 
 const STEVE: &str = "5fe2d4a1b8a54e4f9d7c6b5a4f3e2d1c";
 
-fn link(discord: u64, minecraft: &str) -> Link {
+fn link(discord: u64) -> Link {
     Link {
         discord: NonZeroU64::new(discord).unwrap(),
         uuid: format!("{discord:032x}"),
-        minecraft: minecraft.into(),
     }
 }
 
@@ -20,31 +19,21 @@ fn links_survive_a_restart() {
     // A Discord ID above the range of a JavaScript number keeps every digit.
     save(
         &store,
-        Part::Links(vec![
-            link(1_234_567_890_123_456_789, "Steve"),
-            link(7, "Alex"),
-        ]),
+        Part::Links(vec![link(1_234_567_890_123_456_789), link(7)]),
     );
-    save(
-        &store,
-        Part::Links(vec![link(1_234_567_890_123_456_789, "Steve")]),
-    );
+    save(&store, Part::Links(vec![link(1_234_567_890_123_456_789)]));
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(
-        kept(&store).links,
-        [link(1_234_567_890_123_456_789, "Steve")]
-    );
+    assert_eq!(kept(&store).links, [link(1_234_567_890_123_456_789)]);
 }
 
 #[test]
-fn a_link_keeps_its_uuid_and_name_across_a_restart() {
+fn a_link_keeps_its_uuid_across_a_restart() {
     let folder = Folder::new("link-uuid");
     let store = Store::open(&folder.database()).unwrap();
     let steve = Link {
         discord: member(7),
         uuid: STEVE.into(),
-        minecraft: "Steve".into(),
     };
     save(&store, Part::Links(vec![steve.clone()]));
     save(&store, Part::LinkNotices(vec![steve.clone()]));
@@ -59,14 +48,11 @@ fn link_notices_survive_a_restart() {
     let folder = Folder::new("link-notices");
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).link_notices, []);
-    save(
-        &store,
-        Part::LinkNotices(vec![link(7, "Steve"), link(8, "Alex")]),
-    );
-    save(&store, Part::LinkNotices(vec![link(8, "Alex")]));
+    save(&store, Part::LinkNotices(vec![link(7), link(8)]));
+    save(&store, Part::LinkNotices(vec![link(8)]));
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(kept(&store).link_notices, [link(8, "Alex")]);
+    assert_eq!(kept(&store).link_notices, [link(8)]);
 }
 
 #[test]

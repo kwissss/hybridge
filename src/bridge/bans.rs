@@ -16,8 +16,6 @@ use super::{Action, Core, Interaction, Part, Response, durations, in_game};
 pub struct Ban {
     // Lowercase, without dashes.
     pub uuid: String,
-    // The name when the ban was set.
-    pub player: String,
     pub reason: String,
     pub officer: NonZeroU64,
     pub at: SystemTime,
@@ -64,10 +62,10 @@ fn ends(ban: &Ban) -> String {
     }
 }
 
-fn ban_audit(ban: &Ban, approval: Approval) -> Action {
+fn ban_audit(ban: &Ban, player: &str, approval: Approval) -> Action {
     let mut fields = vec![
         ("Member".into(), format!("<@{}>", ban.officer)),
-        ("Player".into(), ban.player.clone()),
+        ("Player".into(), player.into()),
         ("Reason".into(), ban.reason.clone()),
         ("Ends".into(), ends(ban)),
     ];
@@ -209,9 +207,9 @@ impl Core {
             return vec![];
         };
         let at = self.wall_time(now);
+        let player = action.player;
         let ban = Ban {
             uuid,
-            player: action.player,
             reason: action.reason,
             officer: action.officer.id,
             at,
@@ -221,7 +219,7 @@ impl Core {
             .until
             .map(|until| format!(" until <t:{}:f>", unix(until)))
             .unwrap_or_default();
-        let text = format!("Banned **{}**{until}. Reason: {}", ban.player, ban.reason);
+        let text = format!("Banned **{player}**{until}. Reason: {}", ban.reason);
         // Without a member list, the player may still be in the guild.
         let mut actions = if self.roster_lists(&ban.uuid) == Some(false) {
             vec![Action::EditResponse {
@@ -229,18 +227,18 @@ impl Core {
                 embed: result_embed("Ban", &text, GREEN),
             }]
         } else {
-            let line = self.kick_line(&ban.player, &ban.reason);
+            let line = self.kick_line(&player, &ban.reason);
             let level = action.officer.level;
-            let mut kick = OfficerAction::kick(&ban.player, &ban.reason, line, action.officer);
+            let mut kick = OfficerAction::kick(&player, &ban.reason, line, action.officer);
             // An approved ban brings its kick along.
             kick.approval = match action.approval {
                 Approval::By(approver) => Approval::By(approver),
                 _ => self.approval(&guild::KICK, level),
             };
-            kick.question = Some(format!("{text}\nKick {} now?", ban.player));
+            kick.question = Some(format!("{text}\nKick {player} now?"));
             self.pass_gates(kick, Reply::Deferred(interaction), now)
         };
-        let audit = ban_audit(&ban, action.approval);
+        let audit = ban_audit(&ban, &player, action.approval);
         self.bans.list.push(ban);
         actions.extend([Action::Save(Part::Bans(self.bans.list.clone())), audit]);
         actions.extend(self.redraw_panels(|area| area == Area::Bans));
@@ -270,7 +268,8 @@ impl Core {
                 }];
             }
         };
-        let text = format!("Lifted the ban of **{}**.", self.bans.list[index].player);
+        let uuid = &self.bans.list[index].uuid;
+        let text = format!("Lifted the ban of **{}**.", self.shown_name(uuid));
         let mut actions = vec![Action::EditResponse {
             token,
             embed: result_embed("Unban", &text, GREEN),
@@ -282,12 +281,13 @@ impl Core {
 
     pub(super) fn lift_ban(&mut self, index: usize, officer: NonZeroU64) -> Vec<Action> {
         let ban = self.bans.list.remove(index);
+        let player = self.shown_name(&ban.uuid).to_string();
         vec![
             Action::Save(Part::Bans(self.bans.list.clone())),
             Action::audit(Embed {
                 fields: vec![
                     ("Member".into(), format!("<@{officer}>")),
-                    ("Player".into(), ban.player),
+                    ("Player".into(), player),
                 ],
                 ..result_embed("Unban", "", GREEN)
             }),
@@ -306,7 +306,7 @@ impl Core {
         }
         let mut actions = vec![Action::Save(Part::Bans(self.bans.list.clone()))];
         actions.extend(ended.iter().map(|ban| {
-            let text = format!("The ban of {} ended.", ban.player);
+            let text = format!("The ban of {} ended.", self.shown_name(&ban.uuid));
             Action::audit(result_embed("Ban", &text, YELLOW))
         }));
         actions.extend(self.redraw_panels(|area| area == Area::Bans));

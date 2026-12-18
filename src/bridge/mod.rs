@@ -294,6 +294,9 @@ impl Core {
         self.started.get_or_insert(now);
         // Old answers of the player directory go before the event can read them.
         self.directory_tick(now);
+        if first {
+            self.forget_unused_names();
+        }
         let mut actions = self.fetch_tick(now);
         actions.extend(self.apply(event, now));
         if first {

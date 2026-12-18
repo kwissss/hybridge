@@ -101,7 +101,7 @@ The last time that a guild member was in the game, as the bridge saw it: in guil
 _Avoid_: Last online, last active, activity
 
 **Player directory**:
-The one place in the bridge that turns a player's name into a UUID, and a UUID into a name. Everything else in the bridge keeps, matches, and stores a player by UUID only: a name from a chat line, the member list, or a command goes through the player directory first, and the bridge shows the name that the directory gives. A command for a player whom the directory does not know waits for its answer. It asks the last seen times first, then the answers that it stored from Mojang, and Mojang last. It keeps each Mojang answer for 14 days, also across a restart, and sends Mojang no more than 5 requests in 5 seconds.
+The one place in the bridge that turns a player's name into a UUID, and a UUID into a name. Everything else in the bridge keeps, matches, and stores a player by UUID only: a name from a chat line, the member list, or a command goes through the player directory first, and the bridge shows the name that the directory gives. A command for a player whom the directory does not know waits for its answer. The directory keeps the latest name that Mojang gave for each UUID, also across a restart, so a page or card shows a stored player at once with the newest known name. For a name to UUID, it trusts a Mojang answer for 14 days, and a guild member's name for as long as the member has a last seen time. A UUID without a known name shows as the UUID until Mojang names it. It sends Mojang no more than 5 requests in 5 seconds.
 _Avoid_: Name cache, UUID cache, resolver
 
 **Guild experience**:
@@ -121,7 +121,7 @@ The day, in UTC, each full year after a guild member joined the guild. The bridg
 _Avoid_: Birthday, milestone, jubilee
 
 **Departure**:
-A leave or a kick of a guild member, as the bridge saw it in the guild notification. The bridge keeps every departure by UUID with the time and the name, and for a kick who kicked and, from Discord, the reason. The join request of a returning player shows them. The bridge knows no departure from before it started to keep them.
+A leave or a kick of a guild member, as the bridge saw it in the guild notification. The bridge keeps every departure by UUID with the time, and for a kick who kicked and, from Discord, the reason. The join request of a returning player shows them. The bridge knows no departure from before it started to keep them.
 _Avoid_: Exit, leave record, kick log
 
 **Change history**:
@@ -257,7 +257,7 @@ A link that the bridge makes without the member, because the player is in the gu
 _Avoid_: Auto-verify
 
 **Name change**:
-A new Minecraft name of a guild member, which the bridge notices by UUID in the member list or in chat. A linked member keeps the link, because it follows the UUID, and the officer channel gets a post such as "Steve is now Alex".
+A new Minecraft name of a guild member, which the bridge notices by UUID when Mojang gives the player directory a new name, such as after the member list or a chat line shows a name that the directory does not know. A linked member keeps the link, because it follows the UUID, and the officer channel gets a post such as "Steve is now Alex".
 _Avoid_: Rename, name update
 
 **Verification**:

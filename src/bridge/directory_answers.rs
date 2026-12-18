@@ -10,7 +10,7 @@ use super::{Action, Core};
 impl Core {
     // A UUID now has a name, which the pages that name members show.
     pub(super) fn name_announced(&mut self) -> Vec<Action> {
-        self.redraw_panels(|area| matches!(area, Area::Members | Area::Purge))
+        self.redraw_panels(|area| matches!(area, Area::Members | Area::Purge | Area::Bans))
     }
 
     // Each feature takes the entries that waited for the name from its own state.
@@ -20,13 +20,13 @@ impl Core {
         // Mojang cannot always name a player, and last seen times and join dates do without them.
         for ((at, online), found) in self.last_seen.finding.collect(announcement) {
             if let Ok(player) = found {
-                actions.extend(self.seen_found(player, at, online));
+                actions.extend(self.seen_found(player.uuid, at, online));
             }
         }
         for ((at, kick), found) in self.departing.collect(announcement) {
             if let Ok(player) = found {
                 actions.extend(self.left_found(player.uuid.clone()));
-                actions.extend(self.departed(player, at, kick));
+                actions.extend(self.departed(player.uuid, at, kick));
             }
         }
         for ((), found) in self.roster.finding.collect(announcement) {

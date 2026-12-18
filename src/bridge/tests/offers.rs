@@ -70,7 +70,6 @@ fn offer_card(text: &str, color: u32, buttons: Vec<Button>) -> Card {
 fn offer(left: Duration, dm: Option<MessageRef>) -> Offer {
     Offer {
         member: id(8),
-        player: "Steve".into(),
         uuid: STEVE.into(),
         left,
         dm,
@@ -505,10 +504,11 @@ fn the_offer_follows_its_holder_to_a_new_name() {
         "the holder skips the queue under the new name"
     );
     let actions = core.handle(line("[VIP] Stevie joined the guild!"), later);
-    assert!(
-        actions.contains(&ended("they joined the guild")),
-        "{actions:?}"
+    let ended = audit(
+        "The offer of <@8> (Stevie) ended, because they joined the guild.",
+        YELLOW,
     );
+    assert!(actions.contains(&ended), "{actions:?}");
 }
 
 // Alex (9) holds an offer, and nobody else waits.
@@ -524,7 +524,6 @@ fn alex_holds_an_offer() -> (Settings, Kept) {
             waitlist: WaitlistState {
                 offers: vec![Offer {
                     member: id(9),
-                    player: "Alex".into(),
                     uuid: uuid_for("Alex"),
                     left: DAY,
                     dm: None,

@@ -61,16 +61,10 @@ fn mojangs_answer_is_stored_and_a_restart_asks_mojang_no_more() {
     );
 }
 
+// The member list shows a new name, so a guild member's name needs no fresh answer.
 #[test]
-fn a_name_in_a_last_seen_row_needs_no_mojang_request() {
-    let (mut core, now) = ready_core_with(Kept {
-        last_seen: vec![Seen {
-            uuid: STEVE.into(),
-            name: "Steve".into(),
-            at: wall(0),
-        }],
-        ..Kept::default()
-    });
+fn a_guild_members_name_needs_no_mojang_request_however_old() {
+    let (mut core, now) = ready_core_with(seen_members(&[(STEVE, "Steve", 1_600_000_000)]));
     assert_eq!(fetches(&ban_steve(&mut core, now)), Vec::<&Fetch>::new());
 }
 
@@ -194,14 +188,7 @@ fn mojang_requests_go_out_five_at_a_time_and_a_waiting_member_goes_first() {
 
 #[test]
 fn a_card_carries_the_uuid_that_the_bridge_knows() {
-    let (mut core, now) = ready_core_with(Kept {
-        last_seen: vec![Seen {
-            uuid: STEVE.into(),
-            name: "Steve".into(),
-            at: wall(0),
-        }],
-        ..Kept::default()
-    });
+    let (mut core, now) = ready_core_with(seen_members(&[(STEVE, "Steve", 1_700_000_000)]));
     let actions = core.handle(
         super::panel::input("open:members", &[], &[OFFICER_ROLE], false, "t1"),
         now,
@@ -249,4 +236,91 @@ fn two_features_waiting_on_one_name_cause_one_mojang_request() {
             .any(|action| matches!(action, Action::EditButtons { .. })),
         "{answered:?}"
     );
+}
+
+fn ban_of(uuid: &str) -> Ban {
+    Ban {
+        uuid: uuid.into(),
+        reason: "griefing".into(),
+        officer: NonZeroU64::new(8).unwrap(),
+        at: wall(0),
+        until: None,
+    }
+}
+
+// Without the Hypixel key, opening a page sends no key check.
+fn without_key(kept: Kept) -> (Settings, Kept) {
+    (
+        Settings {
+            lookups: false,
+            ..settings()
+        },
+        kept,
+    )
+}
+
+fn bans_page(core: &mut Core, now: Instant) -> Vec<Action> {
+    core.handle(
+        super::panel::input("open:bans", &[], &[OFFICER_ROLE], false, "t1"),
+        now,
+    )
+}
+
+// The name only finds no UUID after 14 days. It still shows.
+#[test]
+fn a_name_older_than_14_days_still_shows() {
+    let (mut core, now) = ready_core_with(without_key(Kept {
+        bans: vec![ban_of(BOB)],
+        player_names: vec![PlayerName {
+            uuid: BOB.into(),
+            name: "Bob".into(),
+            at: wall(0) - Duration::from_secs(100 * DAY),
+        }],
+        ..Kept::default()
+    }));
+    let page = bans_page(&mut core, now);
+    assert!(fetches(&page).is_empty(), "{page:?}");
+    let shown = super::panel::text(super::panel::panel_of(&page));
+    assert!(shown.contains("**Bob** · no end"), "{shown}");
+}
+
+#[test]
+fn a_ban_without_a_known_name_shows_the_uuid_until_mojang_names_it() {
+    let (mut core, now) = ready_core_with(without_key(Kept {
+        bans: vec![ban_of(BOB)],
+        ..Kept::default()
+    }));
+    let page = bans_page(&mut core, now);
+    let shown = super::panel::text(super::panel::panel_of(&page));
+    assert!(shown.contains(&format!("**{BOB}** · no end")), "{shown}");
+    assert_eq!(fetches(&page), [&Fetch::NameOfUuid(BOB.into())]);
+    let named = core.handle(fetched(Fetch::NameOfUuid(BOB.into()), MOJANG_BOB), now);
+    assert!(edited(&named).contains("**Bob** · no end"), "{named:?}");
+}
+
+// At the start, a stale name goes unless a link, a ban, or a last seen time shows it.
+#[test]
+fn a_stale_name_that_nothing_shows_goes_at_the_start() {
+    let old = wall(0) - Duration::from_secs(100 * DAY);
+    let named = |uuid: &str, name: &str| PlayerName {
+        uuid: uuid.into(),
+        name: name.into(),
+        at: old,
+    };
+    let banned = "ba11ba11ba11ba11ba11ba11ba11ba11";
+    let (mut core, now) = ready_core_with(without_key(Kept {
+        bans: vec![ban_of(banned)],
+        player_names: vec![named(BOB, "Bob"), named(banned, "Banned")],
+        ..Kept::default()
+    }));
+    ban_steve(&mut core, now);
+    let answered = core.handle(
+        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+        now,
+    );
+    let saved = Action::Save(Part::PlayerNames(vec![
+        steve_named(wall(2)),
+        named(banned, "Banned"),
+    ]));
+    assert!(answered.contains(&saved), "{answered:?}");
 }

@@ -457,7 +457,6 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
     let found = fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE);
     let ban = Ban {
         uuid: STEVE.into(),
-        player: "Steve".into(),
         reason: "griefing".into(),
         officer: OFFICER,
         at: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_002),

@@ -22,7 +22,6 @@ fn mojang_steve() -> Event {
 fn steve_left(at: u64, kick: Option<Kick>) -> Departure {
     Departure {
         uuid: STEVE.into(),
-        name: "Steve".into(),
         at: std::time::UNIX_EPOCH + Duration::from_secs(at),
         kick,
     }
@@ -162,7 +161,6 @@ fn a_long_history_shows_the_latest_five_departures() {
 fn a_player_without_departures_gets_no_history() {
     let alex = Departure {
         uuid: "ec561538f3fd461daff5086b22154bce".into(),
-        name: "Alex".into(),
         ..steve_left(1_600_000_000, None)
     };
     let (mut core, now) = connected_core_with((
@@ -182,6 +180,7 @@ fn a_player_without_departures_gets_no_history() {
     );
 }
 
+// The departure holds only the UUID, so it shows under the newest name without a rewrite.
 #[test]
 fn a_new_name_after_the_leave_keeps_the_history() {
     let (mut core, now) = ready_core_with(without_key());
@@ -190,9 +189,16 @@ fn a_new_name_after_the_leave_keeps_the_history() {
     core.handle(line(REQUEST), now);
     let mut card = request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true);
     card.sections
-        .push("🚪 Left the guild on <t:1700000002:f> as **OldSteve**.".into());
+        .push("🚪 Left the guild on <t:1700000002:f>.".into());
+    let actions = core.handle(mojang("Steve"), now);
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, Action::Save(Part::Departures(_)))),
+        "{actions:?}"
+    );
     assert_eq!(
-        untagged(without_saves(core.handle(mojang("Steve"), now))),
+        untagged(without_saves(actions)),
         [known(
             untagged_post(Post::Card {
                 channel: OFFICER_CHANNEL,

@@ -138,7 +138,7 @@ impl Core {
 
     // The listed member under the player's name in the directory, if the directory gives that
     // listed name the same UUID. A name change that the directory missed shows up in the full
-    // member list, whose check renames the last seen row and syncs the link again.
+    // member list, whose check asks Mojang, and the new name syncs the link again.
     fn roster_entry(&self, uuid: &str) -> Option<&(String, Option<String>)> {
         let name = self.name_of(uuid)?;
         let entry = self.roster.members.get(&name.to_ascii_lowercase())?;

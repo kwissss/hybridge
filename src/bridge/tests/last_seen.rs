@@ -2,10 +2,9 @@ use super::auto_links::{MOJANG_STEVE, STEVE};
 use super::moderation::KICKED;
 use super::*;
 
-fn steve_seen(name: &str, at: u64) -> Seen {
+fn steve_seen(at: u64) -> Seen {
     Seen {
         uuid: STEVE.into(),
-        name: name.into(),
         at: std::time::UNIX_EPOCH + Duration::from_secs(at),
     }
 }
@@ -42,7 +41,6 @@ fn chat_and_logins_set_the_last_seen_time_by_uuid() {
         assert_eq!(
             stored(answered),
             [Action::Save(Part::LastSeen(vec![steve_seen(
-                "Steve",
                 1_700_000_002
             )]))],
             "{name}"
@@ -52,15 +50,11 @@ fn chat_and_logins_set_the_last_seen_time_by_uuid() {
 
 #[test]
 fn a_known_uuid_keeps_its_row_under_a_new_name() {
-    let (mut core, now) = connected_core_with(Kept {
-        last_seen: vec![steve_seen("OldSteve", 1_600_000_000)],
-        ..Kept::default()
-    });
+    let (mut core, now) = connected_core_with(seen_members(&[(STEVE, "OldSteve", 1_600_000_000)]));
     core.handle(line("Guild > [VIP] Steve [Member]: hi"), now);
     assert_eq!(
         stored(core.handle(mojang_steve(), now)),
         [Action::Save(Part::LastSeen(vec![steve_seen(
-            "Steve",
             1_700_000_002
         )]))]
     );
@@ -82,11 +76,8 @@ fn the_bridge_account_needs_no_last_seen_time() {
 fn a_member_who_leaves_the_guild_loses_their_row() {
     let cases = [("left", "[VIP] Steve left the guild!"), ("kicked", KICKED)];
     for (name, text) in cases {
-        let (mut core, now) = connected_core_with(Kept {
-            last_seen: vec![steve_seen("Steve", 1_600_000_000)],
-            ..Kept::default()
-        });
-        // The row names Steve, so the leave needs no Mojang request.
+        let (mut core, now) = connected_core_with(seen_members(&[(STEVE, "Steve", 1_600_000_000)]));
+        // The directory names Steve, so the leave needs no Mojang request.
         let actions = core.handle(line(text), now);
         assert!(
             !actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),

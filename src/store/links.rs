@@ -9,15 +9,11 @@ impl Store {
     pub(super) fn links(&self) -> Vec<Link> {
         self.rows(
             "links",
-            "SELECT discord, uuid, minecraft FROM links ORDER BY rowid",
+            "SELECT discord, uuid FROM links ORDER BY rowid",
             [],
             |row| {
-                let (uuid, minecraft) = (row.get(1)?, row.get(2)?);
-                Ok(discord_id(row.get(0)?).map(|discord| Link {
-                    discord,
-                    uuid,
-                    minecraft,
-                }))
+                let uuid = row.get(1)?;
+                Ok(discord_id(row.get(0)?).map(|discord| Link { discord, uuid }))
             },
         )
     }
@@ -25,11 +21,10 @@ impl Store {
     pub(super) fn save_links(&self, links: &[Link]) {
         self.write("links", |transaction| {
             transaction.execute("DELETE FROM links", [])?;
-            let mut insert = transaction.prepare(
-                "INSERT OR REPLACE INTO links (discord, uuid, minecraft) VALUES (?1, ?2, ?3)",
-            )?;
+            let mut insert = transaction
+                .prepare("INSERT OR REPLACE INTO links (discord, uuid) VALUES (?1, ?2)")?;
             for link in links {
-                insert.execute(params![sql_id(link.discord), link.uuid, link.minecraft])?;
+                insert.execute(params![sql_id(link.discord), link.uuid])?;
             }
             Ok(())
         });
@@ -38,15 +33,11 @@ impl Store {
     pub(super) fn link_notices(&self) -> Vec<Link> {
         self.rows(
             "link notices",
-            "SELECT discord, uuid, minecraft FROM link_notices ORDER BY rowid",
+            "SELECT discord, uuid FROM link_notices ORDER BY rowid",
             [],
             |row| {
-                let (uuid, minecraft) = (row.get(1)?, row.get(2)?);
-                Ok(discord_id(row.get(0)?).map(|discord| Link {
-                    discord,
-                    uuid,
-                    minecraft,
-                }))
+                let uuid = row.get(1)?;
+                Ok(discord_id(row.get(0)?).map(|discord| Link { discord, uuid }))
             },
         )
     }
@@ -54,12 +45,10 @@ impl Store {
     pub(super) fn save_link_notices(&self, notices: &[Link]) {
         self.write("link notices", |transaction| {
             transaction.execute("DELETE FROM link_notices", [])?;
-            let mut insert = transaction.prepare(
-                "INSERT OR REPLACE INTO link_notices (discord, uuid, minecraft) \
-                 VALUES (?1, ?2, ?3)",
-            )?;
+            let mut insert = transaction
+                .prepare("INSERT OR REPLACE INTO link_notices (discord, uuid) VALUES (?1, ?2)")?;
             for link in notices {
-                insert.execute(params![sql_id(link.discord), link.uuid, link.minecraft])?;
+                insert.execute(params![sql_id(link.discord), link.uuid])?;
             }
             Ok(())
         });

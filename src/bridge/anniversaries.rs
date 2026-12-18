@@ -42,7 +42,7 @@ impl Core {
                 continue;
             }
             // A member with a last seen row or in the last guild data is still in the guild.
-            let in_guild = self.last_seen.name_of(&joined.uuid).is_some()
+            let in_guild = self.last_seen.has(&joined.uuid)
                 || matches!(self.api_guild(), Some(Ok(guild)) if guild.members.contains_key(&joined.uuid));
             let (Some(years), Some(name), true) = (
                 years_today(joined.joined, today),

@@ -162,7 +162,6 @@ fn one_rank_too_long_for_an_embed_goes_over_several() {
         .map(|(n, name)| Link {
             discord: NonZeroU64::new(100_000_000_000_000_000 + n as u64).unwrap(),
             uuid: super::auto_links::uuid_for(name),
-            minecraft: name.clone(),
         })
         .collect();
     let known: Vec<&str> = names.iter().map(String::as_str).collect();
