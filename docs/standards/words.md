@@ -15,6 +15,7 @@ These rules cover every text that someone reads on Discord or in the game: panel
    - A list of three where one or two words say it.
 6. An error says what went wrong and what to do next, in one or two short sentences.
 7. The same thing has the same name everywhere, and the name comes from `GLOSSARY.md`.
+8. A setting whose value fits on a button shows its name and value on the button, such as "Kicks: 10 a day". A click changes it. Such buttons share a row, with no label line above each.
 
 ## Examples
 
@@ -23,5 +24,5 @@ These rules cover every text that someone reads on Discord or in the game: panel
 | Members with these roles use officer or admin commands. | Who can use officer and admin commands. |
 | Officer roles · officer chat and moderation | Officer roles: can moderate and see officer chat. |
 | Each officer can kick, mute, and ban this often in 24 hours. Admins have no limit. | How many times one officer can do each per day. |
-| Kicks · 10 a day · with /kick | Kicks: 10 |
+| Kicks · 10 a day · with /kick, then a "Change kicks" button | A "Kicks: 10 a day" button |
 | An officer's action waits in the officer channel until another officer or an admin approves it. Admins need no approval. | Needs a second officer's OK |
