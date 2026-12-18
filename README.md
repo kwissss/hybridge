@@ -154,6 +154,7 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `relay.link_encoder` | `HYBRIDGE__RELAY__LINK_ENCODER` | `pridge`, or `none` for `[link]` |
 | `relay.filtered_words` | `HYBRIDGE__RELAY__FILTERED_WORDS` | none, written as `word,two words` |
 | `guild_notifications.enabled` | `HYBRIDGE__GUILD_NOTIFICATIONS__ENABLED` | `true` |
+| `guild_notifications.logins` | `HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS` | `latest`, which deletes a player's login notice from the last hour when the next comes, or `on` or `off` |
 | `guild_notifications.channel` | `HYBRIDGE__GUILD_NOTIFICATIONS__CHANNEL` | the guild channel |
 | `joining.auto_accept` | `HYBRIDGE__JOINING__AUTO_ACCEPT` | `false` |
 | `joining.min_level` | `HYBRIDGE__JOINING__MIN_LEVEL` | `0`, so auto-accept checks no SkyBlock level |

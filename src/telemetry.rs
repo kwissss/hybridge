@@ -411,6 +411,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::DirectMessage { .. } => "direct_message",
         Action::EditMessage { .. } => "edit_message",
         Action::EditPost { .. } => "edit_post",
+        Action::DeleteMessage { .. } => "delete_message",
         Action::SetAccountState(_) => "set_account_state",
         Action::RelayedToGame(_) => "relayed_to_game",
         Action::LogUnhandled { .. } => "log_unhandled",

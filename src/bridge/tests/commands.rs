@@ -304,6 +304,7 @@ fn help_on_discord_lists_every_command_by_level_privately() {
              `/catacombs <player> [class]` · Show a player's Catacombs level, or one class level\n\
              `/slayer <player> [slayer]` · Show a player's slayer levels, or one slayer\n\
              `/online [rank] [count]` · List the guild members who are online\n\
+             `/list` · List every guild member by rank\n\
              `/boop <player>` · Make the bridge account boop a player\n\
              `/status` · Show whether the bridge is connected to Hypixel and Discord\n\
              `/help` · List the commands\n"
