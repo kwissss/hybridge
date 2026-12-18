@@ -152,9 +152,12 @@ fn online_dots_in_the_member_list_set_the_last_seen_time() {
         .filter(|action| matches!(action, Action::Fetch(_)))
         .collect();
     // The bridge account needs no time, and Alex and Bob are offline.
-    assert_eq!(fetches, [Action::Fetch(Fetch::Uuid("steve".into()))]);
+    assert_eq!(fetches, [Action::Fetch(Fetch::UuidOfName("steve".into()))]);
     let saved: Vec<Action> = core
-        .handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), later)
+        .handle(
+            fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+            later,
+        )
         .into_iter()
         .filter(|action| matches!(action, Action::Save(Part::LastSeen(_))))
         .collect();
@@ -176,7 +179,10 @@ fn a_logout_after_the_list_shows_the_time_in_place_of_online_now() {
     let later = now + Duration::from_secs(6);
     feed(&mut core, four_members(), later);
     core.handle(line("Guild > Steve left."), later);
-    core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), later);
+    core.handle(
+        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+        later,
+    );
     let shown = text(panel_of(&officer_clicks(
         &mut core,
         "members:page:0",
@@ -219,10 +225,13 @@ fn a_member_who_changed_their_name_keeps_their_time() {
     }]);
     let actions = feed(&mut core, steve_offline(), later);
     assert!(
-        actions.contains(&Action::Fetch(Fetch::Uuid("steve".into()))),
+        actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
         "{actions:?}"
     );
-    let actions = core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), later);
+    let actions = core.handle(
+        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+        later,
+    );
     let shown = edited(&actions);
     assert!(
         shown.contains("⚫ **Steve** · seen <t:1690000000:R>"),
@@ -243,7 +252,10 @@ fn a_member_list_drops_the_rows_of_members_who_left() {
         !actions.contains(&Action::Save(Part::LastSeen(Vec::new()))),
         "Steve may be Gone under a new name: {actions:?}"
     );
-    let actions = core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), later);
+    let actions = core.handle(
+        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+        later,
+    );
     assert!(
         actions.contains(&Action::Save(Part::LastSeen(Vec::new()))),
         "{actions:?}"
@@ -290,13 +302,16 @@ pub(super) fn opened_with_key() -> (Core, Instant) {
     let opened = officer_opens(&mut core, now);
     assert_eq!(
         fetches(&opened),
-        [&Fetch::KeyCheck, &Fetch::Uuid("kristiaaaaaaaaan".into())],
+        [
+            &Fetch::KeyCheck,
+            &Fetch::UuidOfName("kristiaaaaaaaaan".into())
+        ],
         "{opened:?}"
     );
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
     let answer = core.handle(
         fetched(
-            Fetch::Uuid("kristiaaaaaaaaan".into()),
+            Fetch::UuidOfName("kristiaaaaaaaaan".into()),
             MOJANG_BRIDGE_ACCOUNT,
         ),
         now,

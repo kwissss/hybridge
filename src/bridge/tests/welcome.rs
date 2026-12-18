@@ -44,7 +44,7 @@ fn banned(uuid: &str, player: &str) -> Ban {
 
 #[test]
 fn only_a_player_who_is_not_banned_gets_the_welcome_message() {
-    let steve = || fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE);
+    let steve = || fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE);
     let (mut core, now) = connected_core_with((
         welcome_on(),
         Kept {

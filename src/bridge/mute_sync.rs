@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::chat_line::Notification;
-use super::directory::Waiting;
+use super::directory::{Player, Waiting};
 use super::embeds::{Embed, RED};
 use super::{Action, Core, Part};
 
@@ -88,11 +88,11 @@ impl Core {
     // None for an unmute.
     pub(super) fn mute_found(
         &mut self,
-        uuid: Result<String, String>,
+        player: Option<Player>,
         until: Option<Instant>,
         now: Instant,
     ) -> Vec<Action> {
-        let Ok(uuid) = uuid else {
+        let Some(Player { uuid, .. }) = player else {
             return vec![];
         };
         match until {

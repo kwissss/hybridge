@@ -424,7 +424,7 @@ fn a_submitted_form_runs_the_command_with_its_answers() {
         ),
         [
             deferred(submit_interaction()),
-            Action::Fetch(Fetch::Uuid("steve".into()))
+            Action::Fetch(Fetch::UuidOfName("steve".into()))
         ]
     );
 }

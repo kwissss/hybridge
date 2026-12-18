@@ -5,9 +5,9 @@ use std::time::{Duration, Instant};
 
 use super::chat_line::Chat;
 use super::commands::{self, Level, result_embed};
-use super::directory::Waiting;
+use super::directory::{Player, Unknown, Waiting};
 use super::embeds::{Embed, GREEN, YELLOW};
-use super::lookups::{LinkCheck, Purpose, Waiter};
+use super::lookups::{Ask, LinkCheck, Purpose};
 use super::{Action, Button, Core, Interaction, Part, Requester, Response};
 
 // A link code works once, and only for this long.
@@ -186,13 +186,13 @@ impl Core {
         member: NonZeroU64,
         token: String,
         chat: Chat,
-        player: &str,
-        uuid: Result<String, String>,
+        found: Result<Player, Unknown>,
         now: Instant,
     ) -> Vec<Action> {
-        let uuid = match uuid {
-            Ok(uuid) => uuid,
-            Err(text) => {
+        let Player { uuid, name: player } = match found {
+            Ok(player) => player,
+            Err(unknown) => {
+                let text = unknown.text();
                 let mut actions = self.reply_in_game(chat, text.clone(), now);
                 actions.push(Action::EditResponse {
                     token,
@@ -204,7 +204,7 @@ impl Core {
         let link = Link {
             discord: member,
             uuid,
-            minecraft: player.to_string(),
+            minecraft: player.clone(),
         };
         let replaced = self.links.set(link.clone());
         let mut actions =
@@ -311,16 +311,15 @@ impl Core {
         admin: NonZeroU64,
         member: NonZeroU64,
         token: String,
-        player: &str,
-        uuid: Result<String, String>,
+        found: Result<Player, Unknown>,
     ) -> Vec<Action> {
         let title = commands::link::FORCELINK.title;
-        let uuid = match uuid {
-            Ok(uuid) => uuid,
-            Err(text) => {
+        let Player { uuid, name: player } = match found {
+            Ok(player) => player,
+            Err(unknown) => {
                 return vec![Action::EditResponse {
                     token,
-                    embed: commands::failure_embed(title, &text),
+                    embed: commands::failure_embed(title, &unknown.text()),
                 }];
             }
         };
@@ -328,7 +327,7 @@ impl Core {
         let link = Link {
             discord: member,
             uuid,
-            minecraft: player.to_string(),
+            minecraft: player.clone(),
         };
         let replaced = self.links.set(link.clone());
         let mut text = format!("<@{member}> is linked to {player}.");
@@ -447,18 +446,18 @@ impl Core {
     }
 
     // The UUID is the one that the Hypixel profile was fetched by.
-    pub(super) fn linked_by_profile(&mut self, waiter: Waiter, uuid: String) -> Vec<Action> {
+    pub(super) fn linked_by_profile(&mut self, ask: Ask, uuid: String) -> Vec<Action> {
         let (
             Purpose::Link(LinkCheck::Member { member, .. }),
             Some(Requester::Slash(interaction, _)),
-        ) = (waiter.purpose, waiter.requester)
+        ) = (ask.purpose, ask.requester)
         else {
             return vec![];
         };
         let link = Link {
             discord: member,
             uuid,
-            minecraft: waiter.player.clone(),
+            minecraft: ask.player.clone(),
         };
         let replaced = self.links.set(link.clone());
         let mut actions = vec![
@@ -466,7 +465,7 @@ impl Core {
                 token: interaction.token,
                 embed: result_embed(
                     commands::link::LINK.title,
-                    &format!("You are linked to {}.", waiter.player),
+                    &format!("You are linked to {}.", ask.player),
                     GREEN,
                 ),
             },
@@ -495,15 +494,18 @@ impl Core {
     pub(super) fn unlink_found(
         &mut self,
         requester: Requester,
-        player: &str,
-        uuid: Result<String, String>,
+        found: Result<Player, Unknown>,
         now: Instant,
     ) -> Vec<Action> {
-        let link = uuid
-            .as_deref()
+        let link = found
+            .as_ref()
             .ok()
-            .and_then(|uuid| self.link_of_uuid(uuid))
+            .and_then(|player| self.link_of_uuid(&player.uuid))
             .cloned();
+        let player = match &found {
+            Ok(player) => player.name.clone(),
+            Err(unknown) => unknown.name.clone(),
+        };
         match (requester, link) {
             (Requester::Game(chat), None) => {
                 self.reply_in_game(chat, format!("{player} is not linked to Discord."), now)
@@ -518,9 +520,9 @@ impl Core {
                 actions
             }
             (Requester::Slash(interaction, _), None) => {
-                let text = uuid
+                let text = found
                     .err()
-                    .unwrap_or_else(|| "There is no such link.".into());
+                    .map_or_else(|| "There is no such link.".into(), |unknown| unknown.text());
                 vec![Action::EditResponse {
                     token: interaction.token,
                     embed: result_embed(commands::link::UNLINK.title, &text, super::embeds::RED),

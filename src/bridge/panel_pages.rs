@@ -95,20 +95,12 @@ pages! {
 }
 
 impl Area {
-    pub fn name(self) -> &'static str {
-        self.page().name
-    }
-
     fn find(name: &str) -> Option<Area> {
-        AREAS.into_iter().find(|area| area.name() == name)
+        AREAS.into_iter().find(|area| area.page().name == name)
     }
 
     pub(super) fn from_name(name: &str) -> Area {
         Area::find(name).unwrap_or(Area::Overview)
-    }
-
-    pub(super) fn level(self) -> Level {
-        self.page().level
     }
 
     // The settings that the page shows and resets.
@@ -134,14 +126,14 @@ pub(super) enum Control {
 impl Control {
     pub(super) fn id(&self, panel: NonZeroU64) -> String {
         let (verb, argument) = match self {
-            Control::Area(area) => ("area", area.name()),
-            Control::Reset(area) => ("reset", area.name()),
+            Control::Area(area) => ("area", area.page().name),
+            Control::Reset(area) => ("reset", area.page().name),
             Control::Form(key) => ("form", key.name()),
             Control::Text(key) => ("text", key.name()),
             Control::Set(key) => ("set", key.name()),
             Control::Toggle(key) => ("toggle", key.name()),
             Control::Rank(rank) => ("rank", rank.as_str()),
-            Control::Page(area, argument) => (area.name(), argument.as_str()),
+            Control::Page(area, argument) => (area.page().name, argument.as_str()),
         };
         format!("cfg:{panel}:{verb}:{argument}")
     }
@@ -166,7 +158,7 @@ impl Control {
     // A page's own controls need the page's level, and a setting needs an admin.
     pub(super) fn level(&self) -> Level {
         match self {
-            Control::Area(area) | Control::Page(area, _) => area.level(),
+            Control::Area(area) | Control::Page(area, _) => area.page().level,
             _ => Level::Admin,
         }
     }

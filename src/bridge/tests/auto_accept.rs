@@ -37,9 +37,9 @@ pub(super) fn accept_audit(player: &str, reason: &str, reply: &str, color: u32) 
 fn steve_requests(core: &mut Core, now: Instant) -> Vec<Action> {
     assert_eq!(
         core.handle(line(REQUEST), now),
-        [Action::Fetch(Fetch::Uuid("steve".into()))]
+        [Action::Fetch(Fetch::UuidOfName("steve".into()))]
     );
-    let mojang = fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE);
+    let mojang = fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE);
     without_saves(core.handle(mojang, now))
 }
 
@@ -141,12 +141,12 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
         let (mut core, now) = connected_core_with(auto_accept(min_level));
         assert_eq!(
             core.handle(polarblunk_request(), now),
-            [Action::Fetch(Fetch::Uuid("polarblunk".into()))],
+            [Action::Fetch(Fetch::UuidOfName("polarblunk".into()))],
             "{label}"
         );
         assert_eq!(
             without_saves(core.handle(
-                fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
+                fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
                 now
             )),
             [Action::Fetch(Fetch::Profiles(POLARBLUNK.into()))],
@@ -159,7 +159,7 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
     core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
     core.handle(polarblunk_request(), now);
     core.handle(
-        fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
+        fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
         now,
     );
     core.handle(
@@ -205,7 +205,7 @@ fn a_level_that_cannot_be_checked_leaves_the_request_to_the_officers() {
     let (mut core, now) = connected_core_with(auto_accept(100));
     core.handle(line(REQUEST), now);
     let unknown = Event::Fetched(Fetched {
-        fetch: Fetch::Uuid("steve".into()),
+        fetch: Fetch::UuidOfName("steve".into()),
         result: Err("timed out".into()),
     });
     // Without the UUID, the link cannot be found either.
@@ -241,12 +241,13 @@ fn auto_accept_never_takes_a_banned_player() {
     });
     assert_eq!(
         core.handle(line(REQUEST), now),
-        [Action::Fetch(Fetch::Uuid("steve".into()))]
+        [Action::Fetch(Fetch::UuidOfName("steve".into()))]
     );
     assert_eq!(
-        untagged(without_saves(
-            core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now)
-        )),
+        untagged(without_saves(core.handle(
+            fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+            now
+        ))),
         [known(
             request_post(
                 "Steve",
@@ -272,7 +273,10 @@ fn auto_accept_never_takes_a_banned_player() {
     });
     core.handle(line(REQUEST), now);
     assert_eq!(
-        without_saves(core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now)),
+        without_saves(core.handle(
+            fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+            now
+        )),
         [Action::SendInGame("g accept Steve".into())],
         "another player's ban"
     );

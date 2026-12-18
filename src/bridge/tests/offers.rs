@@ -497,10 +497,10 @@ fn the_offer_follows_its_holder_to_a_new_name() {
     let request = line(&REQUEST.replace("Steve", "Stevie"));
     assert_eq!(
         core.handle(request, later),
-        [Action::Fetch(Fetch::Uuid("stevie".into()))]
+        [Action::Fetch(Fetch::UuidOfName("stevie".into()))]
     );
     assert_eq!(
-        without_saves(core.handle(fetched(Fetch::Uuid("stevie".into()), mojang), later)),
+        without_saves(core.handle(fetched(Fetch::UuidOfName("stevie".into()), mojang), later)),
         [Action::SendInGame("g accept Stevie".into())],
         "the holder skips the queue under the new name"
     );

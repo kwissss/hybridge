@@ -3,6 +3,7 @@
 ## Seams
 
 - Tests drive three seams only: `Core::handle` for the bridge core, `config::resolve` for configuration, and the public methods of `Store` for the database. A test checks the actions, the configuration, or the stored values that come back, and never a private function or internal state.
+- A save of kept state is an action like any other. A test of what members see drops the saves with the one helper `without_saves`, and a test of kept state checks the `Action::Save` that comes back. No test filters saves in another way.
 - Time is passed in. A test builds its times as an `Instant` plus a `Duration` and never sleeps.
 - The other adapters and the HTTP server have no test seam. A live run against real Hypixel and Discord checks them.
 

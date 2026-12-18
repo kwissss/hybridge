@@ -187,11 +187,11 @@ fn a_join_line_stores_the_join_date_by_uuid() {
     let (mut core, now) = ready_core();
     let actions = core.handle(line("[VIP] Steve joined the guild!"), now);
     assert!(
-        actions.contains(&Action::Fetch(Fetch::Uuid("steve".into()))),
+        actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
         "{actions:?}"
     );
     let found = core.handle(
-        fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE),
+        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
         now + Duration::from_secs(1),
     );
     // The settings start the wall clock at 1,700,000,000, 2 seconds before the line.
@@ -242,7 +242,7 @@ fn a_member_whom_the_bridge_never_saw_gets_a_post_once_the_guild_data_shows_them
     let opened = officer_opens(&mut core, now);
     assert_eq!(cards(&opened), Vec::<&Card>::new());
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
-    let account = Fetch::Uuid("kristiaaaaaaaaan".into());
+    let account = Fetch::UuidOfName("kristiaaaaaaaaan".into());
     core.handle(fetched(account, MOJANG_BRIDGE_ACCOUNT), now);
     let guild = guild_with(&[(BRIDGE_ACCOUNT, 0), (BOB, 500)]);
     let actions = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), &guild), now);

@@ -16,7 +16,7 @@ fn departures(actions: Vec<Action>) -> Vec<Departure> {
 }
 
 fn mojang_steve() -> Event {
-    fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE)
+    fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE)
 }
 
 fn steve_left(at: u64, kick: Option<Kick>) -> Departure {
@@ -79,7 +79,7 @@ fn without_key() -> Settings {
 
 fn mojang(name: &str) -> Event {
     let body = format!(r#"{{"id":"{STEVE}","name":"{name}"}}"#);
-    fetched(Fetch::Uuid(name.to_ascii_lowercase()), &body)
+    fetched(Fetch::UuidOfName(name.to_ascii_lowercase()), &body)
 }
 
 #[test]
@@ -101,7 +101,7 @@ fn a_join_request_shows_the_leaves_and_kicks_of_the_player() {
     ));
     assert_eq!(
         core.handle(line(REQUEST), now),
-        [Action::Fetch(Fetch::Uuid("steve".into()))]
+        [Action::Fetch(Fetch::UuidOfName("steve".into()))]
     );
     let history = [
         "🚪 Left the guild on <t:1600000000:f>.",

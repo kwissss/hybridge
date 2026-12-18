@@ -8,7 +8,7 @@ use crate::bridge::commands::{self, Definition, Level, audit_embed};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::alert;
 use crate::bridge::embeds::{RED, YELLOW};
-use crate::bridge::officer_actions::{OfficerAction, Reply, Work};
+use crate::bridge::officer_actions::{Officer, OfficerAction, Reply, Work};
 use crate::bridge::{
     Action, ButtonPress, Core, Interaction, Kick, MessageRef, ONLINE_LINE, Response, in_game,
 };
@@ -43,20 +43,15 @@ impl Moderation {
 }
 
 impl Core {
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the parts of one moderation command, which its only caller has apart"
-    )]
     pub(in crate::bridge) fn start_moderation(
         &mut self,
         definition: &'static Definition,
         arguments: Vec<String>,
-        officer: NonZeroU64,
-        officer_name: String,
-        level: Level,
+        officer: Officer,
         interaction: Interaction,
         now: Instant,
     ) -> Vec<Action> {
+        let officer_id = officer.id;
         let command = commands::written(definition, &arguments);
         let refuse = |text: &str| {
             vec![
@@ -67,7 +62,13 @@ impl Core {
                         ephemeral: true,
                     },
                 },
-                Action::audit(audit_embed(definition.title, officer, &command, text, RED)),
+                Action::audit(audit_embed(
+                    definition.title,
+                    officer_id,
+                    &command,
+                    text,
+                    RED,
+                )),
             ]
         };
         let guild = guild::of(definition);
@@ -90,18 +91,15 @@ impl Core {
             return refuse("The reason is too long.");
         }
         let question = guild.question.map(|question| question(&player, &second));
+        let reason = match definition.name == guild::KICK.name {
+            true => second,
+            false => String::new(),
+        };
         let action = OfficerAction {
             player,
-            second,
+            reason,
             question,
-            ..self.asked(
-                definition,
-                &arguments,
-                officer,
-                officer_name,
-                level,
-                Work::InGame(line),
-            )
+            ..self.asked(definition, &arguments, officer, Work::InGame(line))
         };
         if definition.name == LEAVE.name && action.player.is_empty() {
             self.look_up_guild_then_leave(action, interaction.clone());
@@ -170,14 +168,12 @@ impl Core {
         }
         let arguments = [player.clone()];
         let work = Work::InGame(format!("g accept {player}"));
-        let action = self.asked(
-            definition,
-            &arguments,
-            user,
-            author.display_name,
+        let officer = Officer {
+            id: user,
+            name: author.display_name,
             level,
-            work,
-        );
+        };
+        let action = self.asked(definition, &arguments, officer, work);
         // The card is in Discord's layout components, which take no embed, so the officer
         // gets the reply on their own.
         self.pass_gates(action, Reply::New(interaction), now)

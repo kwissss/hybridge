@@ -4,10 +4,10 @@ use std::time::{Instant, SystemTime};
 use super::commands::approvals::Approval;
 use super::commands::bans::BAN;
 use super::commands::guild;
-use super::commands::{self, Level, failure_embed, result_embed};
-use super::directory::Waiting;
+use super::commands::{self, failure_embed, result_embed};
+use super::directory::{Player, Unknown, Waiting};
 use super::embeds::{Embed, GREEN, YELLOW, unix};
-use super::officer_actions::{OfficerAction, Reply, Work};
+use super::officer_actions::{Officer, OfficerAction, Reply, Work};
 use super::panel_pages::Area;
 use super::{Action, Core, Interaction, Part, Response, durations, in_game};
 
@@ -86,9 +86,7 @@ impl Core {
     pub(super) fn start_ban(
         &mut self,
         arguments: &[String],
-        officer: NonZeroU64,
-        officer_name: String,
-        level: Level,
+        officer: Officer,
         interaction: Interaction,
         now: Instant,
     ) -> Result<Vec<Action>, String> {
@@ -110,15 +108,8 @@ impl Core {
         }
         let action = OfficerAction {
             player: player.into(),
-            second: reason.into(),
-            ..self.asked(
-                &BAN,
-                arguments,
-                officer,
-                officer_name,
-                level,
-                Work::Ban { length, uuid: None },
-            )
+            reason: reason.into(),
+            ..self.asked(&BAN, arguments, officer, Work::Ban { length, uuid: None })
         };
         Ok(self.pass_gates(action, Reply::New(interaction), now))
     }
@@ -178,8 +169,7 @@ impl Core {
         &mut self,
         mut action: OfficerAction,
         interaction: Interaction,
-        player: &str,
-        uuid: Result<String, String>,
+        found: Result<Player, Unknown>,
         now: Instant,
     ) -> Vec<Action> {
         let edit = |text: &str| {
@@ -188,14 +178,14 @@ impl Core {
                 embed: failure_embed("Ban", text),
             }]
         };
-        let uuid = match uuid {
-            Ok(uuid) => uuid,
-            Err(text) => return edit(&text),
+        let Player { uuid, name } = match found {
+            Ok(player) => player,
+            Err(unknown) => return edit(&unknown.text()),
         };
         if self.bans.of(&uuid).is_some() {
-            return edit(&format!("{player} is already banned."));
+            return edit(&format!("{name} is already banned."));
         }
-        action.player = player.into();
+        action.player = name;
         if let Work::Ban { uuid: found, .. } = &mut action.work {
             *found = Some(uuid);
         }
@@ -222,8 +212,8 @@ impl Core {
         let ban = Ban {
             uuid,
             player: action.player,
-            reason: action.second,
-            officer: action.officer,
+            reason: action.reason,
+            officer: action.officer.id,
             at,
             until: length.map(|length| at + length),
         };
@@ -240,18 +230,12 @@ impl Core {
             }]
         } else {
             let line = self.kick_line(&ban.player, &ban.reason);
-            let mut kick = OfficerAction::kick(
-                &ban.player,
-                &ban.reason,
-                line,
-                action.officer,
-                action.officer_name,
-                action.level,
-            );
+            let level = action.officer.level;
+            let mut kick = OfficerAction::kick(&ban.player, &ban.reason, line, action.officer);
             // An approved ban brings its kick along.
             kick.approval = match action.approval {
                 Approval::By(approver) => Approval::By(approver),
-                _ => self.approval(&guild::KICK, action.level),
+                _ => self.approval(&guild::KICK, level),
             };
             kick.question = Some(format!("{text}\nKick {} now?", ban.player));
             self.pass_gates(kick, Reply::Deferred(interaction), now)
@@ -267,12 +251,15 @@ impl Core {
         &mut self,
         officer: NonZeroU64,
         token: String,
-        player: &str,
-        uuid: Result<String, String>,
+        found: Result<Player, Unknown>,
     ) -> Vec<Action> {
-        let found = uuid.and_then(|uuid| {
-            let index = self.bans.list.iter().position(|ban| ban.uuid == uuid);
-            index.ok_or_else(|| format!("{player} is not banned."))
+        let found = found.map_err(|unknown| unknown.text()).and_then(|player| {
+            let index = self
+                .bans
+                .list
+                .iter()
+                .position(|ban| ban.uuid == player.uuid);
+            index.ok_or_else(|| format!("{} is not banned.", player.name))
         });
         let index = match found {
             Ok(index) => index,

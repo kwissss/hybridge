@@ -34,7 +34,7 @@ fn three_in_flight() -> (Core, Instant) {
     core.handle(line(JOINED), now);
     actions.extend(core.handle(steve(), now));
     core.handle(polarblunk_request(), now);
-    let mojang = fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK);
+    let mojang = fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK);
     actions.extend(core.handle(mojang, now));
     assert_eq!(
         sends_over_time(&mut core, actions, now),

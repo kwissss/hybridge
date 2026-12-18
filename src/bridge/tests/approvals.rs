@@ -451,10 +451,10 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
                     ),
                 }
             ),
-            Action::Fetch(Fetch::Uuid("steve".into())),
+            Action::Fetch(Fetch::UuidOfName("steve".into())),
         ]
     );
-    let found = fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE);
+    let found = fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE);
     let ban = Ban {
         uuid: STEVE.into(),
         player: "Steve".into(),
@@ -516,7 +516,10 @@ fn the_kick_after_a_ban_without_approval_needs_its_own() {
         ..with_approval()
     });
     core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now);
-    core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
+    core.handle(
+        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+        now,
+    );
     core.handle(press("confirm:600", "b1"), now);
     let submitted = core.handle(name_check(600, 800, "m1", "Steve"), now);
     assert_eq!(

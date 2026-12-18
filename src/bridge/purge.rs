@@ -6,7 +6,7 @@ use super::answer_style::thousands;
 use super::commands::Level;
 use super::embeds::{escaped, unix};
 use super::last_seen::Presence;
-use super::officer_actions::{OfficerAction, Reply};
+use super::officer_actions::{Officer, OfficerAction, Reply};
 use super::panel_pages::Area;
 use super::runner::Outcome;
 use super::{Action, Core};
@@ -184,9 +184,13 @@ impl Core {
             return vec![];
         };
         run.current = Some(player.clone());
-        let (admin, admin_name) = (run.admin, run.admin_name.clone());
+        let admin = Officer {
+            id: run.admin,
+            name: run.admin_name.clone(),
+            level: Level::Admin,
+        };
         let line = self.kick_line(&player, REASON);
-        let kick = OfficerAction::kick(&player, REASON, line, admin, admin_name, Level::Admin);
+        let kick = OfficerAction::kick(&player, REASON, line, admin);
         self.pass_gates(kick, Reply::Purge, now)
     }
 

@@ -280,7 +280,7 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
             Err(_) => {
                 self.errors.push(ConfigError::Invalid {
                     source: raw.source,
-                    expected: key.default_value().expected(),
+                    expected: key.kind().expected(),
                 });
                 default
             }

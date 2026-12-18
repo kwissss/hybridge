@@ -18,7 +18,7 @@ fn stored(actions: Vec<Action>) -> Vec<Action> {
 }
 
 fn mojang_steve() -> Event {
-    fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE)
+    fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE)
 }
 
 #[test]
@@ -34,7 +34,7 @@ fn chat_and_logins_set_the_last_seen_time_by_uuid() {
         let (mut core, now) = ready_core();
         let actions = core.handle(line(text), now);
         assert!(
-            actions.contains(&Action::Fetch(Fetch::Uuid("steve".into()))),
+            actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
             "{name}: {actions:?}"
         );
         // The time is the one of the line, not of Mojang's answer.
@@ -89,7 +89,7 @@ fn a_member_who_leaves_the_guild_loses_their_row() {
         // The row names Steve, so the leave needs no Mojang request.
         let actions = core.handle(line(text), now);
         assert!(
-            !actions.contains(&Action::Fetch(Fetch::Uuid("steve".into()))),
+            !actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
             "{name}"
         );
         assert_eq!(

@@ -25,7 +25,7 @@ fn level_slash(player: &str, token: &str) -> Event {
 }
 
 fn uuid(name: &str) -> Fetch {
-    Fetch::Uuid(name.into())
+    Fetch::UuidOfName(name.into())
 }
 
 fn profiles(uuid: &str) -> Fetch {

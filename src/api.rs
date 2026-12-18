@@ -34,12 +34,12 @@ impl Api {
         // The core checks the name and the UUID, so both are safe in a URL path. The template
         // leaves the player out, so the metric has few series.
         let (host, template, path) = match &fetch {
-            Fetch::Uuid(name) => (
+            Fetch::UuidOfName(name) => (
                 MOJANG,
                 "/minecraft/profile/lookup/name/{name}",
                 format!("/minecraft/profile/lookup/name/{name}"),
             ),
-            Fetch::Name(uuid) => (
+            Fetch::NameOfUuid(uuid) => (
                 MOJANG,
                 "/minecraft/profile/lookup/{uuid}",
                 format!("/minecraft/profile/lookup/{uuid}"),

@@ -385,8 +385,45 @@ fn each_page_shows_each_of_its_settings() {
             .collect(),
         ..settings()
     });
-    for key in KEYS {
-        let page = key.page().name();
+    let pages = [
+        (Key::GuildChannel, "channels"),
+        (Key::OfficerChannel, "channels"),
+        (Key::LogChannel, "channels"),
+        (Key::NotificationChannel, "channels"),
+        (Key::OfficerRoles, "access"),
+        (Key::AdminRoles, "access"),
+        (Key::KickLimit, "access"),
+        (Key::MuteLimit, "access"),
+        (Key::BanLimit, "access"),
+        (Key::KickApproval, "access"),
+        (Key::BanApproval, "access"),
+        (Key::DemoteApproval, "access"),
+        (Key::VerifiedRole, "roles"),
+        (Key::GuildMemberRole, "roles"),
+        (Key::RankRoles, "roles"),
+        (Key::SyncNicknames, "roles"),
+        (Key::AutoLink, "roles"),
+        (Key::Prefix, "relay"),
+        (Key::LinkEncoder, "relay"),
+        (Key::FilteredWords, "relay"),
+        (Key::Notifications, "notifications"),
+        (Key::AutoAccept, "joining"),
+        (Key::MinLevel, "joining"),
+        (Key::WaitlistChannel, "joining"),
+        (Key::Welcome, "joining"),
+        (Key::WelcomeTemplate, "joining"),
+        (Key::MaxInactivity, "members"),
+        (Key::PurgeLastSeen, "purge"),
+        (Key::PurgeExperience, "purge"),
+        (Key::PurgeNewMembers, "purge"),
+        (Key::ProtectedRanks, "purge"),
+    ];
+    let listed: Vec<Key> = pages.iter().map(|(key, _)| *key).collect();
+    assert!(
+        KEYS.iter().all(|key| listed.contains(key)),
+        "a key has no page here"
+    );
+    for (key, page) in pages {
         let opened = core.handle(
             input(&format!("open:{page}"), &[], &[ADMIN_ROLE], false, "t1"),
             now,

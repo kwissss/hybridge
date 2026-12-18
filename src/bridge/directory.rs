@@ -19,6 +19,7 @@ pub struct PlayerName {
 }
 
 // A player's UUID with the name that the player directory knows.
+#[derive(Clone)]
 pub(super) struct Player {
     pub uuid: String,
     pub name: String,
@@ -43,22 +44,32 @@ impl Missing {
         match self {
             Missing::Invalid => "That is not a valid player name.".into(),
             Missing::NoPlayer => format!("No player is named {asked}."),
-            Missing::Unavailable => unavailable(&Fetch::Uuid(asked.into())),
+            Missing::Unavailable => unavailable(&Fetch::UuidOfName(asked.into())),
         }
     }
+}
 
-    // Mojang says that no player has the name, or the name cannot be one.
-    pub fn no_player(self) -> bool {
-        self != Missing::Unavailable
+// A name that the player directory found no UUID for.
+pub(super) struct Unknown {
+    // As asked.
+    pub name: String,
+    pub missing: Missing,
+}
+
+impl Unknown {
+    pub fn text(&self) -> String {
+        self.missing.text(&self.name)
     }
 }
 
 impl Announcement {
-    // The name as the directory knows it, with the UUID. Without a UUID, the name as asked.
-    pub fn answer_for(&self, asked: String) -> (String, Result<String, Missing>) {
+    pub fn answer_for(&self, asked: String) -> Result<Player, Unknown> {
         match &self.answer {
-            Ok(player) => (player.name.clone(), Ok(player.uuid.clone())),
-            Err(missing) => (asked, Err(*missing)),
+            Ok(player) => Ok(player.clone()),
+            Err(missing) => Err(Unknown {
+                name: asked,
+                missing: *missing,
+            }),
         }
     }
 
@@ -82,17 +93,10 @@ impl<T> Waiting<T> {
         self.0.push((name.into(), entry));
     }
 
-    // Takes the entries that waited for the announced name, in the order they came.
-    pub fn collect(
-        &mut self,
-        announcement: &Announcement,
-    ) -> Vec<(T, String, Result<String, Missing>)> {
+    pub fn collect(&mut self, announcement: &Announcement) -> Vec<(T, Result<Player, Unknown>)> {
         self.0
             .extract_if(.., |(name, _)| announcement.names(name))
-            .map(|(name, entry)| {
-                let (player, uuid) = announcement.answer_for(name);
-                (entry, player, uuid)
-            })
+            .map(|(name, entry)| (entry, announcement.answer_for(name)))
             .collect()
     }
 }
@@ -171,7 +175,7 @@ impl Core {
                 name: name.into(),
             }),
             None if !valid_player_name(player) => Err(Missing::Invalid),
-            None => return self.fetch(Fetch::Uuid(name), now),
+            None => return self.fetch(Fetch::UuidOfName(name), now),
         };
         self.announce(&Announcement { name, answer }, now)
     }
@@ -181,7 +185,7 @@ impl Core {
         if self.name_of(uuid).is_some() || !valid_uuid(uuid) {
             return vec![];
         }
-        self.fetch(Fetch::Name(uuid.into()), now)
+        self.fetch(Fetch::NameOfUuid(uuid.into()), now)
     }
 
     pub(super) fn directory_tick(&mut self, now: Instant) {
@@ -219,7 +223,7 @@ impl Core {
             None => Err(Missing::Unavailable),
         };
         actions.extend(match (fetch, answer) {
-            (Fetch::Uuid(name), answer) => self.announce(&Announcement { name, answer }, now),
+            (Fetch::UuidOfName(name), answer) => self.announce(&Announcement { name, answer }, now),
             (_, Ok(_)) => self.name_announced(),
             (_, Err(_)) => vec![],
         });

@@ -16,14 +16,12 @@ use super::{Action, Core, Interaction, Kick, Response};
 // to `pass_gates` and goes on at the next gate.
 pub(super) struct OfficerAction {
     pub(super) definition: &'static Definition,
-    pub(super) officer: NonZeroU64,
-    pub(super) officer_name: String,
-    pub(super) level: Level,
+    pub(super) officer: Officer,
     // As the officer wrote it, for the audit entry.
     pub(super) command: String,
     pub(super) player: String,
-    // The second argument, such as the reason of a kick or a ban.
-    pub(super) second: String,
+    // Empty for an action other than a kick or a ban.
+    pub(super) reason: String,
     // The daily limit that the officer uses up when the action runs. None for an admin, for an
     // action without a limit, and for an action that belongs to another, such as the kick
     // after a ban.
@@ -45,6 +43,14 @@ pub(super) enum Work {
         length: Option<Duration>,
         uuid: Option<String>,
     },
+}
+
+// The officer or admin who asks for an action, at their level when they ask.
+#[derive(Clone)]
+pub(super) struct Officer {
+    pub(super) id: NonZeroU64,
+    pub(super) name: String,
+    pub(super) level: Level,
 }
 
 // Where the officer hears how one pass through the gates ended.
@@ -77,20 +83,15 @@ impl OfficerAction {
     fn new(
         definition: &'static Definition,
         arguments: &[String],
-        officer: NonZeroU64,
-        officer_name: String,
-        level: Level,
+        officer: Officer,
         work: Work,
     ) -> Self {
-        let argument = |index: usize| arguments.get(index).cloned().unwrap_or_default();
         Self {
             definition,
             officer,
-            officer_name,
-            level,
             command: commands::written(definition, arguments),
-            player: argument(0),
-            second: argument(1),
+            player: arguments.first().cloned().unwrap_or_default(),
+            reason: String::new(),
             limit: None,
             approval: Approval::NotNeeded,
             question: None,
@@ -100,17 +101,12 @@ impl OfficerAction {
     }
 
     // A kick that belongs to another action, the purge or a ban, so it counts against no limit.
-    pub(super) fn kick(
-        player: &str,
-        reason: &str,
-        line: String,
-        officer: NonZeroU64,
-        officer_name: String,
-        level: Level,
-    ) -> Self {
+    pub(super) fn kick(player: &str, reason: &str, line: String, officer: Officer) -> Self {
         let arguments = [player.to_string(), reason.to_string()];
-        let work = Work::InGame(line);
-        Self::new(&guild::KICK, &arguments, officer, officer_name, level, work)
+        Self {
+            reason: reason.into(),
+            ..Self::new(&guild::KICK, &arguments, officer, Work::InGame(line))
+        }
     }
 
     pub(super) fn reader(&self) -> Reader {
@@ -119,10 +115,10 @@ impl OfficerAction {
 
     pub(super) fn credit(&self) -> Option<Credit> {
         guild::of(self.definition).credit.then(|| Credit {
-            label: format!("{} (Discord)", self.officer_name),
+            label: format!("{} (Discord)", self.officer.name),
             kick: (self.definition.name == guild::KICK.name).then(|| Kick::Discord {
-                officer: self.officer,
-                reason: self.second.clone(),
+                officer: self.officer.id,
+                reason: self.reason.clone(),
             }),
         })
     }
@@ -141,7 +137,7 @@ impl OfficerAction {
 
     pub(super) fn audit(&self, reply: &str, color: u32) -> Action {
         let title = self.definition.title;
-        let mut embed = audit_embed(title, self.officer, &self.command, reply, color);
+        let mut embed = audit_embed(title, self.officer.id, &self.command, reply, color);
         if let Approval::By(approver) = self.approval {
             embed
                 .fields
@@ -167,15 +163,14 @@ impl Core {
         &self,
         definition: &'static Definition,
         arguments: &[String],
-        officer: NonZeroU64,
-        officer_name: String,
-        level: Level,
+        officer: Officer,
         work: Work,
     ) -> OfficerAction {
+        let level = officer.level;
         OfficerAction {
             limit: DailyLimit::of(definition).filter(|_| level < Level::Admin),
             approval: self.approval(definition, level),
-            ..OfficerAction::new(definition, arguments, officer, officer_name, level, work)
+            ..OfficerAction::new(definition, arguments, officer, work)
         }
     }
 
@@ -187,15 +182,16 @@ impl Core {
         reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
-        if action.level < action.definition.level {
+        if action.officer.level < action.definition.level {
             let Some(interaction) = reply.interaction() else {
                 return vec![];
             };
-            let (definition, officer) = (action.definition, action.officer);
+            let (definition, officer) = (action.definition, action.officer.id);
             return level_refusal(definition, officer, &action.command, interaction.clone());
         }
         let limit = action.limit;
-        if let Some((text, alert)) = self.over_limit(action.officer, limit, &action.command, now) {
+        if let Some((text, alert)) = self.over_limit(action.officer.id, limit, &action.command, now)
+        {
             let mut actions = over_limit(&action, reply, &text);
             actions.push(alert);
             return actions;
@@ -209,7 +205,7 @@ impl Core {
         if let Work::Ban { uuid: None, .. } = action.work {
             return self.find_ban_uuid(action, reply, now);
         }
-        let counted = self.count_use(action.officer, action.limit, now);
+        let counted = self.count_use(action.officer.id, action.limit, now);
         let mut actions = match action.work {
             Work::InGame(_) => self.run_guild_command(action, reply),
             Work::Ban { .. } => self.run_ban(action, reply, now),
@@ -271,7 +267,7 @@ fn over_limit(action: &OfficerAction, reply: Reply, text: &str) -> Vec<Action> {
         }),
         // The second officer did not ask, so the answer names the officer who did.
         Reply::Approved(interaction) => {
-            let text = format!("<@{}> reached their daily limit.", action.officer);
+            let text = format!("<@{}> reached their daily limit.", action.officer.id);
             Some(Action::Respond {
                 interaction,
                 response: Response::Update {
@@ -286,6 +282,6 @@ fn over_limit(action: &OfficerAction, reply: Reply, text: &str) -> Vec<Action> {
         Reply::Purge => None,
     };
     // The action did not run, so the audit entry names no second officer.
-    let audit = audit_embed(title, action.officer, &action.command, text, RED);
+    let audit = audit_embed(title, action.officer.id, &action.command, text, RED);
     answer.into_iter().chain([Action::audit(audit)]).collect()
 }

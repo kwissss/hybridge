@@ -32,6 +32,27 @@ pub enum SettingValue {
     Experience(Option<u32>),
 }
 
+// The kind of a setting's value, which says how its text reads.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SettingKind {
+    Channel,
+    ChannelOrGuild,
+    Role,
+    Roles,
+    Ranks,
+    Flag,
+    Prefix,
+    Links,
+    Words,
+    RankList,
+    Level,
+    Template,
+    Duration,
+    Limit,
+    Condition,
+    Experience,
+}
+
 const PREFIX: &str = "Write the prefix as 1 to 5 characters without spaces.";
 const LEVEL: &str = "Write the level as a whole number, such as 100.";
 const LIMIT: &str = "Write the limit as a whole number, such as 10, or off.";
@@ -61,25 +82,25 @@ fn above_zero(text: &str) -> Option<u32> {
     text.parse().ok().filter(|number| *number > 0)
 }
 
-impl SettingValue {
-    // A value of this value's kind from the text of a variable, the store, or a form, or
-    // what the form says about text that it cannot read.
-    pub fn parse(&self, text: &str) -> Result<SettingValue, String> {
+impl SettingKind {
+    // A value of this kind from the text of a variable, the store, or a form, or what the form
+    // says about text that it cannot read.
+    pub fn parse(self, text: &str) -> Result<SettingValue, String> {
         let text = text.trim();
         let value = match self {
-            SettingValue::Channel(_) => id(text).map(|id| SettingValue::Channel(Some(id))),
-            SettingValue::ChannelOrGuild(_) => {
+            SettingKind::Channel => id(text).map(|id| SettingValue::Channel(Some(id))),
+            SettingKind::ChannelOrGuild => {
                 id(text).map(|id| SettingValue::ChannelOrGuild(Some(id)))
             }
-            SettingValue::Role(_) => id(text).map(|id| SettingValue::Role(Some(id))),
-            SettingValue::Roles(_) => text
+            SettingKind::Role => id(text).map(|id| SettingValue::Role(Some(id))),
+            SettingKind::Roles => text
                 .split(',')
                 .map(str::trim)
                 .filter(|id| !id.is_empty())
                 .map(id)
                 .collect::<Option<_>>()
                 .map(SettingValue::Roles),
-            SettingValue::Ranks(_) => list(text)
+            SettingKind::Ranks => list(text)
                 .into_iter()
                 .map(|pair| {
                     let (rank, role) = pair.split_once('=')?;
@@ -87,45 +108,45 @@ impl SettingValue {
                 })
                 .collect::<Option<_>>()
                 .map(SettingValue::Ranks),
-            SettingValue::Flag(_) => text.parse().ok().map(SettingValue::Flag),
-            SettingValue::Prefix(_) => {
+            SettingKind::Flag => text.parse().ok().map(SettingValue::Flag),
+            SettingKind::Prefix => {
                 if text.is_empty() || text.len() > 5 || text.contains(char::is_whitespace) {
                     return Err(PREFIX.into());
                 }
                 Some(SettingValue::Prefix(text.into()))
             }
-            SettingValue::Links(_) => match text {
+            SettingKind::Links => match text {
                 "pridge" => Some(SettingValue::Links(LinkEncoder::Pridge)),
                 "none" => Some(SettingValue::Links(LinkEncoder::Placeholder)),
                 _ => None,
             },
-            SettingValue::Words(_) => Some(SettingValue::Words(list(text))),
-            SettingValue::RankList(_) => Some(SettingValue::RankList(list(text))),
-            SettingValue::Level(_) => {
+            SettingKind::Words => Some(SettingValue::Words(list(text))),
+            SettingKind::RankList => Some(SettingValue::RankList(list(text))),
+            SettingKind::Level => {
                 return text
                     .parse()
                     .map(SettingValue::Level)
                     .map_err(|_| LEVEL.into());
             }
-            SettingValue::Template(_) => {
+            SettingKind::Template => {
                 return joining::welcome_template(text, &[]).map(SettingValue::Template);
             }
-            SettingValue::Duration(_) => {
+            SettingKind::Duration => {
                 return durations::parse(text)
                     .map(SettingValue::Duration)
                     .ok_or_else(|| durations::UNREADABLE.into());
             }
-            SettingValue::Limit(_) => {
+            SettingKind::Limit => {
                 return off_or(text, |number| number.parse().ok())
                     .map(SettingValue::Limit)
                     .ok_or_else(|| LIMIT.into());
             }
-            SettingValue::Condition(_) => {
+            SettingKind::Condition => {
                 return off_or(text, above_zero)
                     .map(SettingValue::Condition)
                     .ok_or_else(|| CONDITION.into());
             }
-            SettingValue::Experience(_) => {
+            SettingKind::Experience => {
                 return off_or(text, above_zero)
                     .map(SettingValue::Experience)
                     .ok_or_else(|| CONDITION.into());
@@ -135,26 +156,28 @@ impl SettingValue {
     }
 
     // What a variable of this kind must hold, for the error at start.
-    pub fn expected(&self) -> &'static str {
+    pub fn expected(self) -> &'static str {
         match self {
-            SettingValue::Channel(_) | SettingValue::ChannelOrGuild(_) => "a Discord channel ID",
-            SettingValue::Role(_) => "a Discord role ID",
-            SettingValue::Roles(_) => "a list of Discord role IDs",
-            SettingValue::Ranks(_) => "rank names with role IDs, such as Officer=123,Member=456",
-            SettingValue::Flag(_) => "true or false",
-            SettingValue::Prefix(_) => "1 to 5 characters without spaces, such as !",
-            SettingValue::Links(_) => "pridge or none",
-            SettingValue::Words(_) | SettingValue::RankList(_) => "a list of words",
-            SettingValue::Level(_) => "a SkyBlock level, such as 100, or 0 for none",
-            SettingValue::Template(_) => "a welcome message that fits one line of guild chat",
-            SettingValue::Duration(_) => "a duration, such as 30d or 2 weeks",
-            SettingValue::Limit(_) => "a number a day, such as 10, or off",
-            SettingValue::Condition(_) | SettingValue::Experience(_) => {
+            SettingKind::Channel | SettingKind::ChannelOrGuild => "a Discord channel ID",
+            SettingKind::Role => "a Discord role ID",
+            SettingKind::Roles => "a list of Discord role IDs",
+            SettingKind::Ranks => "rank names with role IDs, such as Officer=123,Member=456",
+            SettingKind::Flag => "true or false",
+            SettingKind::Prefix => "1 to 5 characters without spaces, such as !",
+            SettingKind::Links => "pridge or none",
+            SettingKind::Words | SettingKind::RankList => "a list of words",
+            SettingKind::Level => "a SkyBlock level, such as 100, or 0 for none",
+            SettingKind::Template => "a welcome message that fits one line of guild chat",
+            SettingKind::Duration => "a duration, such as 30d or 2 weeks",
+            SettingKind::Limit => "a number a day, such as 10, or off",
+            SettingKind::Condition | SettingKind::Experience => {
                 "a whole number above 0, such as 30, or off"
             }
         }
     }
+}
 
+impl SettingValue {
     // The text in the store, which parse reads back.
     pub(super) fn encode(&self) -> String {
         let join = |parts: Vec<String>| parts.join(",");

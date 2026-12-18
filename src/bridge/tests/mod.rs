@@ -204,7 +204,7 @@ fn relay(core: &mut Core, event: Event) -> Vec<Action> {
 fn without_last_seen(actions: Vec<Action>) -> Vec<Action> {
     without_saves(actions)
         .into_iter()
-        .filter(|action| !matches!(action, Action::Fetch(Fetch::Uuid(_))))
+        .filter(|action| !matches!(action, Action::Fetch(Fetch::UuidOfName(_))))
         .collect()
 }
 

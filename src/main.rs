@@ -51,6 +51,8 @@ async fn main() -> ExitCode {
         return ExitCode::from(2);
     }
 
+    // The store reads at the start run once, before the bridge has work for the runtime, so
+    // they need no spawn_blocking.
     let store = match Store::open(Path::new(store::DATABASE)) {
         Ok(store) => store,
         Err(err) => {
@@ -86,8 +88,11 @@ async fn main() -> ExitCode {
 
     let readiness = Arc::new(AtomicBool::new(false));
     // Hypixel answers a command such as /g online with a burst of lines, and the queue holds
-    // many bursts while the core waits on Discord. The parts outside the core wait for room.
+    // many bursts while the core is behind. See docs/standards/code.md for who waits for room.
     let (events, events_rx) = mpsc::channel(1024);
+    // The core drains this queue first, and each event on it belongs to something in flight,
+    // so it stays small without a bound.
+    let (priority, priority_rx) = mpsc::unbounded_channel();
     // The core sends at most one line a second, and the client takes the lines on each game
     // tick, so only a long disconnect fills the queue.
     let (to_minecraft, to_minecraft_rx) = mpsc::channel(64);
@@ -120,8 +125,12 @@ async fn main() -> ExitCode {
     let core = Core::new(settings, store.kept(wall_start));
     let (store_jobs, mut store_worker) = store::spawn(store.clone());
     let shutdown = events.clone();
-    let fetched = events.clone();
-    let gateway = tokio::spawn(discord::run_gateway(token, discord, events.clone()));
+    let gateway = tokio::spawn(discord::run_gateway(
+        token,
+        discord,
+        events.clone(),
+        priority.clone(),
+    ));
     let token_refresh = tokio::spawn(minecraft::refresh_token_cache(
         events.clone(),
         store.clone(),
@@ -142,7 +151,7 @@ async fn main() -> ExitCode {
         poster,
         posts,
         api,
-        fetched,
+        priority,
         readiness: readiness.clone(),
         panel_poster,
         member_finder,
@@ -150,9 +159,10 @@ async fn main() -> ExitCode {
         store_jobs,
         logout,
         instruments: Instruments::new(),
+        stopping: false,
     };
     let _ = shutdown.send(Event::CheckKey).await;
-    let mut core_task = tokio::spawn(run_core(core, events_rx, effects));
+    let mut core_task = tokio::spawn(run_core(core, events_rx, priority_rx, effects));
 
     let (stop_serving, serving) = watch::channel(());
     let health = serve(
@@ -226,7 +236,8 @@ async fn stop(
     role_worker: JoinHandle<()>,
     store_worker: JoinHandle<()>,
 ) {
-    // The offline notice must not hold up the stop for long.
+    // The offline notice must not hold up the stop for long. The core posts it and the
+    // stopping alert itself, and the queued posts get what is left of the time.
     let _ = tokio::time::timeout(Duration::from_secs(5), async {
         if !core_task.is_finished() {
             let _ = shutdown.send(Event::ShuttingDown).await;
@@ -254,19 +265,27 @@ fn log_config(config: &Config) {
     }
 }
 
-async fn run_core(mut core: Core, mut events: mpsc::Receiver<Event>, effects: Effects) {
+async fn run_core(
+    mut core: Core,
+    mut events: mpsc::Receiver<Event>,
+    mut priority: mpsc::UnboundedReceiver<Event>,
+    mut effects: Effects,
+) {
     let mut ticks = tokio::time::interval(Duration::from_millis(100));
     // The core reads the time from each event, so a missed tick needs no catch-up burst.
     ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
     loop {
         let event = tokio::select! {
+            biased;
+            Some(event) = priority.recv() => event,
+            _ = ticks.tick() => Event::Tick,
             event = events.recv() => match event {
                 Some(event) => event,
                 None => return,
             },
-            _ = ticks.tick() => Event::Tick,
         };
         let stop = event == Event::ShuttingDown;
+        effects.stopping = stop;
         match event {
             Event::Connected(side) => effects.instruments.connection(side, true),
             Event::Disconnected(side) => effects.instruments.connection(side, false),

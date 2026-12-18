@@ -291,7 +291,6 @@ impl Core {
             }
             ListLine::Total(total) => list.total = total,
             ListLine::Online(online) => list.online = online,
-            // The online list's owner answers.
             ListLine::End => {}
         }
     }

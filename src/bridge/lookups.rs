@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use super::Requester;
-use super::directory::Waiting;
+use super::directory::{Player, Unknown, Waiting};
 use super::fetch_queue::{ApiResponse, Fetch, Fetched, unavailable};
 use super::guild_api::{ApiGuild, members_of};
 use super::join_cards::JoinCheck;
@@ -18,7 +18,7 @@ const PROFILES_TTL: Duration = Duration::from_secs(3600);
 // for the same player an hour.
 const GUILD_TTL: Duration = Duration::from_secs(3600);
 
-pub struct Waiter {
+pub struct Ask {
     // Nobody waits for an auto-link.
     pub requester: Option<Requester>,
     pub player: String,
@@ -38,9 +38,9 @@ pub enum Purpose {
     Guild,
 }
 
-impl Waiter {
+impl Ask {
     fn failed(self, text: String) -> Outcome {
-        let Waiter {
+        let Ask {
             requester,
             player,
             purpose,
@@ -48,7 +48,7 @@ impl Waiter {
         match purpose {
             Purpose::Guild => Outcome::Guild(Err(text)),
             purpose => Outcome::Answer(
-                Waiter {
+                Ask {
                     requester,
                     player,
                     purpose,
@@ -81,11 +81,11 @@ pub struct MemberProfile {
 pub enum Outcome {
     // For the fetch queue, which sends it once Hypixel's rate policy lets it go.
     Fetch(Fetch),
-    Answer(Waiter, Result<MemberProfile, String>),
+    Answer(Ask, Result<MemberProfile, String>),
     // The Hypixel profile of the UUID names the member's Discord account.
-    Linked(Waiter, String),
+    Linked(Ask, String),
     // The Discord name on the Hypixel profile of the UUID, for an auto-link.
-    Named(Waiter, String, Option<String>),
+    Named(Ask, String, Option<String>),
     Alert(String),
     Guild(Result<ApiGuild, String>),
 }
@@ -103,9 +103,9 @@ pub enum KeyState {
 pub struct Lookups {
     pub key: KeyState,
     // A Hypixel fetch goes by UUID, which the player directory finds first.
-    pub finding: Waiting<Waiter>,
+    pub finding: Waiting<Ask>,
     cache: HashMap<Fetch, (Instant, String)>,
-    waiting: HashMap<Fetch, Vec<Waiter>>,
+    waiting: HashMap<Fetch, Vec<Ask>>,
 }
 
 enum Profiles {
@@ -115,25 +115,26 @@ enum Profiles {
 }
 
 impl Lookups {
-    // The player is the name as the player directory knows it.
     pub fn uuid_found(
         &mut self,
-        waiter: Waiter,
-        player: String,
-        uuid: Result<String, String>,
+        ask: Ask,
+        found: Result<Player, Unknown>,
         now: Instant,
     ) -> Vec<Outcome> {
-        let uuid = match uuid {
-            Ok(uuid) => uuid,
-            Err(text) => return vec![waiter.failed(text)],
+        let Player { uuid, name } = match found {
+            Ok(player) => player,
+            Err(unknown) => return vec![ask.failed(unknown.text())],
         };
-        let next = match waiter.purpose {
+        let next = match ask.purpose {
             Purpose::Link(_) => Fetch::Player(uuid),
             Purpose::Guild => Fetch::Guild(uuid),
             _ => Fetch::Profiles(uuid),
         };
-        let waiter = Waiter { player, ..waiter };
-        self.need(next, waiter, now)
+        let ask = Ask {
+            player: name,
+            ..ask
+        };
+        self.need(next, ask, now)
     }
 
     // A check while one waits for its answer changes nothing.
@@ -147,20 +148,20 @@ impl Lookups {
 
     pub fn fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Outcome> {
         let Fetched { fetch, result } = fetched;
-        let waiters = self.waiting.remove(&fetch).unwrap_or_default();
-        self.answer(fetch, result, waiters, now)
+        let asks = self.waiting.remove(&fetch).unwrap_or_default();
+        self.answer(fetch, result, asks, now)
     }
 
     fn answer(
         &mut self,
         fetch: Fetch,
         result: Result<ApiResponse, String>,
-        waiters: Vec<Waiter>,
+        asks: Vec<Ask>,
         now: Instant,
     ) -> Vec<Outcome> {
         let response = match result {
             Ok(response) => response,
-            Err(_) => return fail(waiters, unavailable(&fetch)),
+            Err(_) => return fail(asks, unavailable(&fetch)),
         };
         match response.status {
             200 => {
@@ -175,17 +176,17 @@ impl Lookups {
                     Fetch::Guild(_) => (GUILD_TTL, members_of(&response.body).is_some()),
                     // A member may have just set their Discord name in the game.
                     // The player directory takes Mojang's answers.
-                    Fetch::Player(_) | Fetch::KeyCheck | Fetch::Uuid(_) | Fetch::Name(_) => {
-                        (Duration::ZERO, false)
-                    }
+                    Fetch::Player(_)
+                    | Fetch::KeyCheck
+                    | Fetch::UuidOfName(_)
+                    | Fetch::NameOfUuid(_) => (Duration::ZERO, false),
                 };
                 if usable {
                     self.cache
                         .insert(fetch.clone(), (now + ttl, response.body.clone()));
                 }
-                waiters
-                    .into_iter()
-                    .flat_map(|waiter| self.use_body(&fetch, &response.body, waiter))
+                asks.into_iter()
+                    .flat_map(|ask| self.use_body(&fetch, &response.body, ask))
                     .collect()
             }
             // One alert for each time the key stops working, not one for each lookup.
@@ -198,27 +199,27 @@ impl Lookups {
                     )));
                 }
                 self.key = KeyState::Rejected;
-                outcomes.extend(fail(waiters, unavailable(&fetch)));
+                outcomes.extend(fail(asks, unavailable(&fetch)));
                 outcomes
             }
-            _ => fail(waiters, unavailable(&fetch)),
+            _ => fail(asks, unavailable(&fetch)),
         }
     }
 
-    fn need(&mut self, fetch: Fetch, waiter: Waiter, now: Instant) -> Vec<Outcome> {
+    fn need(&mut self, fetch: Fetch, ask: Ask, now: Instant) -> Vec<Outcome> {
         if let Some((expires, body)) = self.cache.get(&fetch)
             && now < *expires
         {
             let body = body.clone();
-            return self.use_body(&fetch, &body, waiter);
+            return self.use_body(&fetch, &body, ask);
         }
-        self.waiting.entry(fetch.clone()).or_default().push(waiter);
+        self.waiting.entry(fetch.clone()).or_default().push(ask);
         vec![Outcome::Fetch(fetch)]
     }
 
-    fn use_body(&self, fetch: &Fetch, body: &str, waiter: Waiter) -> Vec<Outcome> {
+    fn use_body(&self, fetch: &Fetch, body: &str, ask: Ask) -> Vec<Outcome> {
         match fetch {
-            Fetch::Uuid(_) | Fetch::Name(_) => vec![],
+            Fetch::UuidOfName(_) | Fetch::NameOfUuid(_) => vec![],
             // Nobody waits for a key check, so it has no body to use.
             Fetch::KeyCheck => vec![],
             Fetch::Guild(account) => vec![Outcome::Guild(
@@ -232,13 +233,13 @@ impl Lookups {
             Fetch::Player(uuid) => {
                 let json: Value = serde_json::from_str(body).unwrap_or_default();
                 if json["success"] != Value::Bool(true) {
-                    return vec![Outcome::Answer(waiter, Err(unavailable(fetch)))];
+                    return vec![Outcome::Answer(ask, Err(unavailable(fetch)))];
                 }
                 let named = json["player"]["socialMedia"]["links"]["DISCORD"].as_str();
-                let username = match &waiter.purpose {
+                let username = match &ask.purpose {
                     Purpose::Link(LinkCheck::Auto) => {
                         let named = named.map(String::from);
-                        return vec![Outcome::Named(waiter, uuid.clone(), named)];
+                        return vec![Outcome::Named(ask, uuid.clone(), named)];
                     }
                     Purpose::Link(LinkCheck::Member { username, .. }) => Some(username.as_str()),
                     _ => None,
@@ -247,46 +248,43 @@ impl Lookups {
                     Some(named)
                         if username.is_some_and(|name| named.eq_ignore_ascii_case(name)) =>
                     {
-                        vec![Outcome::Linked(waiter, uuid.clone())]
+                        vec![Outcome::Linked(ask, uuid.clone())]
                     }
                     Some(_) => {
                         let text = format!(
                             "{}'s Hypixel profile names another Discord account.",
-                            waiter.player
+                            ask.player
                         );
-                        vec![Outcome::Answer(waiter, Err(text))]
+                        vec![Outcome::Answer(ask, Err(text))]
                     }
                     None => {
                         let text = format!(
                             "{}'s Hypixel profile names no Discord account. Set it in the game in the profile menu under Social Media, then try again.",
-                            waiter.player
+                            ask.player
                         );
-                        vec![Outcome::Answer(waiter, Err(text))]
+                        vec![Outcome::Answer(ask, Err(text))]
                     }
                 }
             }
             Fetch::Profiles(uuid) => {
                 let answer = match profiles_of(body, uuid) {
                     Profiles::NotAList => Err(unavailable(fetch)),
-                    Profiles::NoProfile => {
-                        Err(format!("{} has no SkyBlock profile.", waiter.player))
-                    }
+                    Profiles::NoProfile => Err(format!("{} has no SkyBlock profile.", ask.player)),
                     Profiles::Found { member, profile } => Ok(MemberProfile {
-                        player: waiter.player.clone(),
+                        player: ask.player.clone(),
                         profile,
                         member,
                     }),
                 };
-                vec![Outcome::Answer(waiter, answer)]
+                vec![Outcome::Answer(ask, answer)]
             }
         }
     }
 }
 
-fn fail(waiters: Vec<Waiter>, text: String) -> Vec<Outcome> {
-    waiters
-        .into_iter()
-        .map(|waiter| waiter.failed(text.clone()))
+fn fail(asks: Vec<Ask>, text: String) -> Vec<Outcome> {
+    asks.into_iter()
+        .map(|ask| ask.failed(text.clone()))
         .collect()
 }
 

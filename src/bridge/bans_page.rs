@@ -6,6 +6,7 @@ use super::bans::Ban;
 use super::commands::Level;
 use super::components::sections;
 use super::embeds::unix;
+use super::officer_actions::Officer;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
@@ -127,14 +128,13 @@ impl Core {
                 ],
             }),
             "save" => {
-                let started = self.start_ban(
-                    &input.values,
-                    input.user,
-                    input.name.clone(),
+                let officer = Officer {
+                    id: input.user,
+                    name: input.name.clone(),
                     level,
-                    input.interaction.clone(),
-                    now,
-                );
+                };
+                let started =
+                    self.start_ban(&input.values, officer, input.interaction.clone(), now);
                 started.map_or_else(Answer::Refusal, Answer::Reply)
             }
             _ => Answer::Redraw(vec![]),

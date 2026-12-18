@@ -5,7 +5,7 @@ use super::chat_line::Notification;
 use super::commands::guild::{ACCEPT, INVITE, KICK};
 use super::commands::level::skyblock_level;
 use super::commands::result_embed;
-use super::directory::Waiting;
+use super::directory::{Player, Unknown, Waiting};
 use super::embeds::{Embed, RED, YELLOW, alert};
 use super::join_cards::JoinCheck;
 use super::lookups::{MemberProfile, Purpose};
@@ -118,14 +118,14 @@ impl Core {
     // A failed check leaves the decision to the officers, with the reason.
     pub(super) fn join_request_checked(
         &mut self,
-        player: &str,
-        uuid: Result<String, String>,
+        found: Result<Player, Unknown>,
         now: Instant,
     ) -> Vec<Action> {
         // Without the UUID, the ban, link, offer, and level cannot be checked.
-        let uuid = match uuid {
-            Ok(uuid) => uuid,
-            Err(text) => {
+        let Player { uuid, name } = match found {
+            Ok(player) => player,
+            Err(unknown) => {
+                let text = unknown.text();
                 let ban = match self.bans.all().is_empty() {
                     true => Ok(None),
                     false => Err(text.clone()),
@@ -135,7 +135,7 @@ impl Core {
                     note: String::new(),
                 };
                 let level = self.settings.lookups.then_some(Err(text));
-                return self.join_request(player, check, level, now);
+                return self.join_request(&unknown.name, check, level, now);
             }
         };
         if let Some(ban) = self.bans.of(&uuid) {
@@ -143,32 +143,34 @@ impl Core {
                 ban: Ok(Some(ban.reason.clone())),
                 note: String::new(),
             };
-            return self.join_request(player, check, None, now);
+            return self.join_request(&name, check, None, now);
         }
-        self.join_unbanned(player, &uuid, now)
+        self.join_unbanned(&name, &uuid, now)
     }
 
     pub(super) fn join_checked(
         &mut self,
-        player: &str,
-        uuid: Result<String, String>,
+        found: Result<Player, Unknown>,
         joined: SystemTime,
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
-        if let Ok(uuid) = &uuid {
-            actions.extend(self.joined_by_uuid(uuid, joined, now));
+        if let Ok(player) = &found {
+            actions.extend(self.joined_by_uuid(&player.uuid, joined, now));
         }
-        let ban = match uuid {
-            Ok(uuid) => self.bans.of(&uuid).cloned(),
+        let (player, ban) = match found {
+            Ok(Player { uuid, name }) => (name, self.bans.of(&uuid).cloned()),
             // Only the offer needed the UUID.
-            Err(_) if self.bans.all().is_empty() => None,
-            Err(text) => {
+            Err(unknown) if self.bans.all().is_empty() => (unknown.name, None),
+            Err(unknown) => {
+                let player = &unknown.name;
+                let text = unknown.text();
                 let text = format!("Hybridge could not check whether {player} is banned. {text}");
                 actions.push(Action::alert(alert(text, YELLOW)));
-                None
+                (unknown.name, None)
             }
         };
+        let player = player.as_str();
         let Some(ban) = ban else {
             self.welcome(player);
             return actions;
