@@ -4,7 +4,6 @@ use std::time::{Instant, SystemTime};
 use super::answer_style::duration;
 use super::cards::{GREEN, YELLOW, notification, unix};
 use super::commands::Level;
-use super::directory::{Player, Unknown};
 use super::panel_pages::Area;
 use super::{Action, Card, Chat, Core, Link, Part, durations};
 
@@ -26,49 +25,7 @@ pub(super) struct NoticeChange {
     pub(super) actions: Vec<Action>,
 }
 
-// An in-game !inactivity or !back, which waits for the UUID of the line's author.
-pub(super) enum NoticeRequest {
-    Set { length: String, reason: String },
-    End { player: Option<String> },
-}
-
 impl Core {
-    pub(super) fn notice_from_game(
-        &mut self,
-        author: &str,
-        request: NoticeRequest,
-        chat: Chat,
-        now: Instant,
-    ) -> Vec<Action> {
-        self.inactivity_finding.push(author, (request, chat));
-        self.find_uuid(author, now)
-    }
-
-    pub(super) fn notice_author_found(
-        &mut self,
-        request: NoticeRequest,
-        chat: Chat,
-        found: Result<Player, Unknown>,
-        now: Instant,
-    ) -> Vec<Action> {
-        let changed = match found {
-            Ok(author) => {
-                let link = self.link_of_uuid(author.uuid).cloned();
-                match request {
-                    NoticeRequest::Set { length, reason } => {
-                        self.set_inactivity(link, &length, &reason, now)
-                    }
-                    // A command from the game runs at the Everyone level.
-                    NoticeRequest::End { player } => {
-                        self.end_inactivity(link, player, Level::Everyone, "")
-                    }
-                }
-            }
-            Err(unknown) => Err(unknown.text()),
-        };
-        self.notice_answer_in_game(chat, changed, now)
-    }
-
     pub(super) fn notice_answer_in_game(
         &mut self,
         chat: Chat,

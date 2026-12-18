@@ -115,15 +115,15 @@ impl Core {
         }
     }
 
-    // The lookup of a guild notification gives its held card the head and the sections that
-    // needed the UUID. A card that went out after the 5 seconds goes without them.
-    pub(super) fn notification_card_found(
+    // The lookup of a guild notification or a chat line gives its held card the head and the
+    // sections that needed the UUID. A card that went out after the 5 seconds goes without them.
+    pub(super) fn held_card_found(
         &mut self,
-        notification: u64,
+        waits: CardHead,
         head: Option<CardHead>,
         sections: Vec<String>,
     ) {
-        let waits = Some(CardHead::Notification(notification));
+        let waits = Some(waits);
         let mut held = self.head_emojis.held.iter_mut();
         let card =
             held.find_map(|held| card_of(&mut held.action).filter(|card| card.head == waits));
@@ -224,6 +224,7 @@ impl Core {
             return Ready::Without;
         }
         let uuid = match &card.head {
+            Some(CardHead::ChatLine(_)) => return Ready::Waiting,
             Some(CardHead::Emoji(player)) => match self.uuid_of(player) {
                 Some(uuid) => uuid,
                 None if found => return Ready::Without,

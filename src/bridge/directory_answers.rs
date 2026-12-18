@@ -34,8 +34,8 @@ impl Core {
                 actions.extend(self.kicker_found(uuid, at, kicker.uuid));
             }
         }
-        for (message, found) in self.chat_posts.finding.collect(announcement) {
-            self.chat_player_found(message, found);
+        for (line, found) in self.chat_authors.finding.collect(announcement) {
+            actions.extend(self.author_found(line, found, now));
         }
         for (number, _) in self.head_emojis.finding.collect(announcement) {
             self.head_player_found(number);
@@ -51,11 +51,6 @@ impl Core {
         }
         for (finding, found) in self.links.finding.collect(announcement) {
             actions.extend(match finding {
-                LinkFinding::Code {
-                    member,
-                    token,
-                    chat,
-                } => self.link_code_found(member, token, chat, found, now),
                 LinkFinding::Force {
                     admin,
                     member,
@@ -63,9 +58,6 @@ impl Core {
                 } => self.force_link_found(admin, member, token, found),
                 LinkFinding::Unlink(requester) => self.unlink_found(requester, found, now),
             });
-        }
-        for ((request, chat), found) in self.inactivity_finding.collect(announcement) {
-            actions.extend(self.notice_author_found(request, chat, found, now));
         }
         for (ask, found) in self.lookups.finding.collect(announcement) {
             let outcomes = self.lookups.uuid_found(ask, found, now);

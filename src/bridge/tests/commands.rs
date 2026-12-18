@@ -183,7 +183,7 @@ fn slash_cooldown_answers_only_the_user() {
 
 #[test]
 fn game_commands_reply_in_the_same_chat_and_on_discord() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(knows_steve());
     let mut actions =
         without_last_seen(core.handle(line("Officer > [VIP] Steve [Officer]: !status"), now));
     actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
@@ -219,7 +219,7 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
 
 #[test]
 fn game_online_lists_names_in_one_line() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(knows_steve());
     let sent = sends(core.handle(line("Guild > [VIP] Steve [Member]: !online"), now));
     assert_eq!(sent, [Action::SendInGame("g online".into())]);
     feed_online_list(&mut core, now);
@@ -268,7 +268,7 @@ fn game_answers_hold_no_colon_with_a_space() {
 
 #[test]
 fn a_reply_that_hypixel_calls_a_repeat_goes_again_once_with_a_mark() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(knows_steve());
     let at = |s| now + Duration::from_secs(s);
     let repeat = "You cannot say the same message twice!";
     core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);

@@ -190,6 +190,10 @@ _Avoid_: Avatar, skin icon, face
 How the bridge shows lines from the game in a bridge channel. `embed` puts the player's head and name over the lines in the rank color. `card` puts the name in bold over the lines in a card. `player_card` and `player` post through a webhook of the bot with the player's name and head, as a card or as plain text. No style shows the Hypixel rank. A reply to a post in any style names its player in the game: the `embed` and `card` styles read the player's name from the post, and the player styles find the player's UUID by the post's message ID.
 _Avoid_: Chat format, message style
 
+**Author**:
+The player who wrote a line in guild chat or officer chat. The player directory looks up the author's UUID once for each line. The relay posts the line at once, and the author's last seen time, the head emoji of a post in the `card` style, the player of a reply to a post in a player style, and a command on the line all take that one answer. A command waits for the answer, keeps its cooldown by the UUID, and answers with the directory's text when Mojang cannot name the author.
+_Avoid_: Sender, speaker
+
 **Post tag**:
 A number that the bridge gives a post whose message ID it needs later, such as a join request, an approval request, the sign-up message, or the DM about an offer. Discord's answer carries the tag back, so the ID reaches the feature that made the post, even when one player has two join requests.
 _Avoid_: Post ID, nonce

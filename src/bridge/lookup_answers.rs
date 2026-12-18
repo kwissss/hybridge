@@ -51,8 +51,10 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         // Only a prefix command from Discord can name no player, as a slash command requires one.
+        // In the game, the author's lookup already found the author.
         let player = match (argument, caller) {
-            (Some(player), _) | (None, Caller::Game(player)) => player,
+            (Some(player), _) => Err(player),
+            (None, Caller::Game(author)) => Ok(author),
             (None, Caller::Discord(_)) => {
                 let text = format!(
                     "Name a player, for example {}{} PolarBlunk.",
@@ -73,7 +75,19 @@ impl Core {
                 response: Response::Deferred { ephemeral: false },
             });
         }
-        actions.extend(self.look_up(player, Some(requester), Purpose::Lookup(lookup), now));
+        let purpose = Purpose::Lookup(lookup);
+        actions.extend(match player {
+            Ok(author) => {
+                let ask = Ask {
+                    requester: Some(requester),
+                    player: author.name.clone(),
+                    purpose,
+                };
+                let outcomes = self.lookups.uuid_found(ask, Ok(author), now);
+                self.lookup_outcomes(outcomes, now)
+            }
+            Err(player) => self.look_up(player, Some(requester), purpose, now),
+        });
         actions
     }
 

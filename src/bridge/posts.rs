@@ -54,6 +54,16 @@ impl Posts {
     pub(super) fn ended(&mut self, tag: PostTag, card: Card) {
         self.waiting.insert(tag, Waiting::Ended(card));
     }
+
+    // The chat posts that wait for their message ID.
+    pub(super) fn chat_batches(&mut self) -> impl Iterator<Item = &mut Batch> {
+        self.waiting
+            .values_mut()
+            .filter_map(|waiting| match waiting {
+                Waiting::Owner(Owner::Chat(batch)) => Some(batch),
+                _ => None,
+            })
+    }
 }
 
 impl Core {
@@ -87,7 +97,10 @@ impl Core {
                 self.offer_dm_sent(member, message, now)
             }
             (Waiting::Owner(Owner::LoginNotice), message) => self.login_notice_posted(tag, message),
-            (Waiting::Owner(Owner::Chat(batch)), message) => self.chat_posted(batch, message, now),
+            (Waiting::Owner(Owner::Chat(batch)), message) => {
+                self.chat_posted(batch, message);
+                vec![]
+            }
         }
     }
 

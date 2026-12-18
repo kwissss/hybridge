@@ -207,7 +207,7 @@ fn the_game_gets_the_same_online_facts_as_discord() {
 #[test]
 fn names_that_do_not_fit_the_game_line_become_a_count() {
     let names: Vec<String> = (0..40).map(|n| format!("Player_{n:02}")).collect();
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(knows_steve());
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);
     actions.extend(feed_lines(
         &mut core,
@@ -228,7 +228,7 @@ fn names_that_do_not_fit_the_game_line_become_a_count() {
 fn a_line_that_the_filter_guard_lengthens_still_fits() {
     // Twelve digits are a valid name, and the guard writes them with commas.
     let names: Vec<String> = (0..60).map(|n| format!("1234567890{n:02}")).collect();
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(knows_steve());
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);
     actions.extend(feed_lines(
         &mut core,

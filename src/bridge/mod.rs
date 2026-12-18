@@ -10,6 +10,7 @@ mod bans_page;
 mod bridge_account;
 mod calendar;
 mod cards;
+mod chat_authors;
 mod chat_line;
 mod chat_posts;
 mod closed;
@@ -94,6 +95,7 @@ use bridge_account::BridgeAccount;
 pub use cards::{Card, CardHead};
 use cards::{GREEN, RED, YELLOW, alert, login_prompt, notice, notification};
 pub use cards::{head, unix};
+use chat_authors::ChatAuthors;
 pub use chat_line::Chat;
 use chat_line::{ChatLine, Rejection};
 pub use chat_posts::{AsPlayer, ChatEmbed, ChatPost, ChatStyle, RelayedLines};
@@ -107,7 +109,7 @@ pub use commands::{Argument, Definition, Kind, all as all_commands};
 pub use components::BUTTONS_IN_A_ROW;
 use connection::Connections;
 pub use departures::{Departure, Kick};
-use directory::{Directory, Waiting};
+use directory::{Directory, Player, Waiting};
 pub use directory::{PlayerName, player_of};
 pub use events::{
     AccountState, Action, Attachment, Autocomplete, BridgePost, Button, ButtonPress, ChatText,
@@ -157,9 +159,9 @@ use unhandled::Unhandled;
 use waitlist::Waitlist;
 pub use waitlist::WaitlistState;
 
-#[derive(Debug, Clone, PartialEq)]
 enum Caller {
-    Game(String),
+    // After the player directory named the author of the chat line.
+    Game(Player),
     Discord(NonZeroU64),
 }
 
@@ -232,6 +234,7 @@ pub struct Core {
     send_queue: SendQueue,
     batches: Vec<Batch>,
     chat_posts: ChatPosts,
+    chat_authors: ChatAuthors,
     // By the command's name.
     cooldowns: HashMap<(CooldownOwner, &'static str), Instant>,
     online_request: Option<OnlineRequest>,
@@ -262,7 +265,6 @@ pub struct Core {
     login_notices: LoginNoticeState,
     waitlist: Waitlist,
     inactivity_notices: Vec<InactivityNotice>,
-    inactivity_finding: Waiting<(inactivity::NoticeRequest, Chat)>,
     limit_uses: LimitUses,
     permissions: Permissions,
     rank_waits: RankWaits,
@@ -315,7 +317,6 @@ impl Core {
             bans: Bans::new(bans),
             waitlist: Waitlist::new(waitlist),
             inactivity_notices,
-            inactivity_finding: Waiting::default(),
             motd: Motd::new(motd_schedule),
             limit_uses: LimitUses::new(limit_uses),
             permissions: Permissions::new(role_permissions),
@@ -334,6 +335,7 @@ impl Core {
             send_queue: SendQueue::default(),
             batches: Vec::new(),
             chat_posts: ChatPosts::default(),
+            chat_authors: ChatAuthors::default(),
             cooldowns: HashMap::new(),
             online_request: None,
             runner: Runner::default(),

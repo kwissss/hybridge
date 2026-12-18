@@ -3,7 +3,8 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::cards::{RED, alert, escaped, head};
-use super::directory::{Player, Unknown, Waiting, valid_player_name};
+use super::chat_authors::Author;
+use super::directory::valid_player_name;
 use super::head_emojis::{HEAD_GAP, HEAD_ROOM};
 use super::posts::Owner;
 use super::{Action, Card, Chat, Core, MessageRef, PlayerUuid, Post, Relayed};
@@ -75,6 +76,7 @@ pub struct RelayLine {
     pub name: String,
     pub color: u32,
     pub text: String,
+    pub author: Author,
 }
 
 // Reads the player name back from an embed of the embed style. Only a chat embed has the head
@@ -103,6 +105,8 @@ pub struct Batch {
     pub opened: Instant,
     style: ChatStyle,
     name: String,
+    // A post holds one player, so its first line names the author.
+    author: Author,
     color: u32,
     parts: Vec<String>,
     relayed: Vec<Relayed>,
@@ -115,6 +119,7 @@ impl Batch {
             opened,
             style,
             name: line.name.clone(),
+            author: line.author,
             color: line.color,
             parts: Vec::new(),
             relayed: Vec::new(),
@@ -188,8 +193,8 @@ impl Batch {
         format!("**{}**", escaped(&self.name))
     }
 
-    fn card(&self, head: Option<&str>, sections: Vec<String>) -> Card {
-        Card::new(self.color, head, sections, Vec::new())
+    fn card(&self, sections: Vec<String>) -> Card {
+        Card::new(self.color, None, sections, Vec::new())
     }
 
     fn as_player(&self, avatar: String) -> AsPlayer {
@@ -216,11 +221,15 @@ impl Batch {
             ),
             ChatStyle::Card => {
                 let section = format!("{}\n{text}", self.title());
-                RelayedLines::Card(self.card(Some(&self.name), vec![section]))
+                let card = Card {
+                    head: self.author.head(),
+                    ..self.card(vec![section])
+                };
+                RelayedLines::Card(card)
             }
             ChatStyle::PlayerCard => RelayedLines::PlayerCard {
                 player: self.as_player(avatar),
-                card: self.card(None, vec![text]),
+                card: self.card(vec![text]),
             },
             ChatStyle::Player => RelayedLines::Player {
                 player: self.as_player(avatar),
@@ -232,10 +241,8 @@ impl Batch {
 
 #[derive(Default)]
 pub(super) struct ChatPosts {
-    // By the message ID of a post in a player style, the UUID of its player.
-    players: VecDeque<(NonZeroU64, PlayerUuid)>,
-    // A post waits for the UUID of its player.
-    pub(super) finding: Waiting<NonZeroU64>,
+    // By the message ID of a post in a player style, its author.
+    players: VecDeque<(NonZeroU64, Author)>,
     // When Discord last refused the webhook of each channel.
     refused: HashMap<NonZeroU64, Instant>,
 }
@@ -245,7 +252,10 @@ impl ChatPosts {
         self.players
             .iter()
             .find(|(post, _)| *post == message)
-            .map(|(_, uuid)| uuid)
+            .and_then(|(_, author)| match author {
+                Author::Found(uuid) => Some(uuid),
+                Author::Finding(_) | Author::Unknown => None,
+            })
     }
 
     fn refused(&self, channel: NonZeroU64, now: Instant) -> bool {
@@ -348,32 +358,28 @@ impl Core {
         actions
     }
 
-    pub(super) fn chat_posted(
-        &mut self,
-        batch: Batch,
-        message: Option<MessageRef>,
-        now: Instant,
-    ) -> Vec<Action> {
+    // The lookup of the author can answer before or after Discord names the message.
+    pub(super) fn chat_posted(&mut self, batch: Batch, message: Option<MessageRef>) {
         let Some(message) = message else {
-            return vec![];
-        };
-        self.chat_posts.finding.push(&batch.name, message.message);
-        self.find_uuid(&batch.name, now)
-    }
-
-    pub(super) fn chat_player_found(
-        &mut self,
-        message: NonZeroU64,
-        found: Result<Player, Unknown>,
-    ) {
-        let Ok(player) = found else {
             return;
         };
         let players = &mut self.chat_posts.players;
         if players.len() == REMEMBERED_POSTS {
             players.pop_front();
         }
-        players.push_back((message, player.uuid));
+        players.push_back((message.message, batch.author));
+    }
+
+    pub(super) fn chat_post_author_found(&mut self, line: u64, author: Author) {
+        let finding = Author::Finding(line);
+        let batches = self.batches.iter_mut().chain(self.posts.chat_batches());
+        let authors = batches.map(|batch| &mut batch.author);
+        let posted = self.chat_posts.players.iter_mut().map(|(_, author)| author);
+        for waiting in authors.chain(posted) {
+            if *waiting == finding {
+                *waiting = author;
+            }
+        }
     }
 
     // Without Manage Webhooks, the lines go as embeds, and the alert says once how to fix it.

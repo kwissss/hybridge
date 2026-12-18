@@ -1,9 +1,10 @@
 use std::time::Instant;
 
-use super::commands::{Level, works_in_game};
+use super::chat_authors::Author;
+use super::commands::works_in_game;
 use super::{
-    Action, Caller, Chat, ChatLine, Core, NO_RANK_COLOR, ONLINE_LINE, Rejection, RelayLine,
-    Requester, YELLOW, alert, chat_line, commands::moderation::Credit,
+    Action, Chat, ChatLine, Core, NO_RANK_COLOR, ONLINE_LINE, Rejection, RelayLine, YELLOW, alert,
+    chat_line, commands::moderation::Credit,
 };
 
 impl Core {
@@ -62,55 +63,37 @@ impl Core {
                 name,
                 message,
             }) => {
-                let seen = self.seen_in_chat(&name, now);
                 let command = self.prefix_command(&message, works_in_game);
-                let mut actions = self.relay_line(chat, rank, &name, message, colors, now);
-                // A muted account cannot answer, and Discord must not show a reply the game never saw.
-                if let Some((definition, arguments)) = command
-                    && self.bridge_account.can_speak()
-                {
-                    actions.extend(self.run_command(
-                        definition,
-                        arguments,
-                        Caller::Game(name),
-                        Requester::Game(chat),
-                        Level::Everyone,
-                        now,
-                    ));
-                }
-                actions.extend(seen);
+                let number = self.next_chat_line();
+                let line = RelayLine {
+                    name: name.clone(),
+                    color: rank_color(rank, colors),
+                    text: message,
+                    author: Author::Finding(number),
+                };
+                let mut actions = self.relay_line(chat, line, now);
+                actions.extend(self.find_author(&name, number, chat, command, now));
                 actions
             }
             None => vec![],
         }
     }
 
-    pub(super) fn relay_line(
-        &mut self,
-        chat: Chat,
-        rank: Option<(String, usize)>,
-        name: &str,
-        message: String,
-        colors: &[(usize, u32)],
-        now: Instant,
-    ) -> Vec<Action> {
+    pub(super) fn relay_line(&mut self, chat: Chat, line: RelayLine, now: Instant) -> Vec<Action> {
         let Some(channel) = self.bridge_channel(chat) else {
             return vec![];
         };
-        let color = rank
-            .and_then(|(_, offset)| {
-                colors
-                    .iter()
-                    .rev()
-                    .find(|&&(start, _)| start <= offset)
-                    .map(|&(_, color)| color)
-            })
-            .unwrap_or(NO_RANK_COLOR);
-        let line = RelayLine {
-            name: name.into(),
-            color,
-            text: message,
-        };
         self.add_to_batch(channel, line, Some(chat), now)
     }
+}
+
+fn rank_color(rank: Option<(String, usize)>, colors: &[(usize, u32)]) -> u32 {
+    rank.and_then(|(_, offset)| {
+        colors
+            .iter()
+            .rev()
+            .find(|&&(start, _)| start <= offset)
+            .map(|&(_, color)| color)
+    })
+    .unwrap_or(NO_RANK_COLOR)
 }

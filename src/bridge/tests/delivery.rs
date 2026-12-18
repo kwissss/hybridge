@@ -345,7 +345,7 @@ fn a_muted_bridge_account_raises_one_alert() {
 
 #[test]
 fn a_muted_bridge_account_checks_again_every_five_minutes() {
-    let mut core = core_from(settings());
+    let mut core = core_from(knows_steve());
     let start = Instant::now();
     let at = |s| start + Duration::from_secs(s);
     let mute = "Your mute will expire in 6d 23h 59m";

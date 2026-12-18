@@ -27,7 +27,7 @@ fn matches(pattern: &str, answer: &str) -> bool {
 // The answer in the game to a command from Steve in guild chat, with the profiles in
 // this body.
 fn game_answer(command: &str, profiles: &str) -> String {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(knows_steve());
     let mut actions = core.handle(
         line(&format!("Guild > [VIP] Steve [Member]: {command}")),
         now,

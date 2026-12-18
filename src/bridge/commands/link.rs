@@ -52,8 +52,8 @@ pub(super) const COMMANDS: &[Definition] = &[LINK, UNLINK, FORCELINK];
 fn link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let player = invocation.argument();
     match (invocation.requester, invocation.caller) {
-        (Requester::Game(chat), Caller::Game(name)) => {
-            core.redeem_link_code(&name, &player.unwrap_or_default(), chat, now)
+        (Requester::Game(chat), Caller::Game(author)) => {
+            core.redeem_link_code(author, &player.unwrap_or_default(), chat, now)
         }
         (Requester::Slash(interaction, _), Caller::Discord(member)) => match player {
             Some(player) => {
@@ -65,11 +65,13 @@ fn link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     }
 }
 
-// From the game, !unlink removes the link of whoever wrote it.
+// From the game, !unlink removes the link of whoever wrote it, who owns the Minecraft account.
 fn unlink(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let player = invocation.argument();
     match (invocation.requester, invocation.caller) {
-        (Requester::Game(chat), Caller::Game(name)) => core.unlink_in_game(&name, chat, now),
+        (Requester::Game(chat), Caller::Game(author)) => {
+            core.unlink_found(Requester::Game(chat), Ok(author), now)
+        }
         (Requester::Slash(interaction, _), Caller::Discord(member)) => {
             core.unlink(member, invocation.level, player, interaction, now)
         }

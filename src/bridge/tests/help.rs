@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn help_in_the_game_lists_the_game_commands_in_one_line() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(knows_steve());
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
         [Action::SendInGame(

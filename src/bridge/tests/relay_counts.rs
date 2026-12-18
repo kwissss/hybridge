@@ -107,7 +107,7 @@ fn one_channel_for_both_chats_counts_each_chat() {
 
 #[test]
 fn bridge_answers_do_not_count() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(knows_steve());
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !help"), now);
     actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
     let posts = actions
