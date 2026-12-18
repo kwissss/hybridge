@@ -97,7 +97,7 @@ The last time that a guild member was in the game, as the bridge saw it: in guil
 _Avoid_: Last online, last active, activity
 
 **Player directory**:
-The one place in the bridge that knows players by UUID. It answers a player's UUID for a name, and a name for a UUID. It asks the last seen times first, then the answers that it stored from Mojang, and Mojang last. It keeps each Mojang answer for 14 days, also across a restart, and sends Mojang no more than 5 requests in 5 seconds.
+The one place in the bridge that turns a player's name into a UUID, and a UUID into a name. Everything else in the bridge keeps, matches, and stores a player by UUID only: a name from a chat line, the member list, or a command goes through the player directory first, and the bridge shows the name that the directory gives. A command for a player whom the directory does not know waits for its answer. It asks the last seen times first, then the answers that it stored from Mojang, and Mojang last. It keeps each Mojang answer for 14 days, also across a restart, and sends Mojang no more than 5 requests in 5 seconds.
 _Avoid_: Name cache, UUID cache, resolver
 
 **Guild experience**:
@@ -233,7 +233,7 @@ A free slot that the waitlist holds for 24 hours for the first player in the que
 _Avoid_: Invite (the guild invite is only one part of an offer), reservation
 
 **Link**:
-The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile. An admin can also set one with /forcelink, and the bridge makes auto-links. The bridge keeps each link by the player's UUID and shows the name from the player directory.
+The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile. An admin can also set one with /forcelink, and the bridge makes auto-links. The bridge keeps each link by the player's UUID and shows the name from the player directory. A link from before links held the UUID gets it at start. When Mojang knows no player of its name, the bridge drops it and alerts the admins.
 _Avoid_: Connection
 
 **Auto-link**:
