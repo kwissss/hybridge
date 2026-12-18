@@ -184,6 +184,10 @@ _Avoid_: Unknown message, unparsed line
 An action that a member invokes by name, either in guild chat or in the Discord server, with the same meaning on both sides. In the game, it is also called a chat command.
 _Avoid_: Bot command
 
+**Alias**:
+A short name of a command that works with the prefix, in the game and in a bridge channel, such as `!slayers` for `!slayer`. A slash command has only its name. Help shows the aliases next to each command, and no alias equals another command's name or alias.
+_Avoid_: Shortcut, nickname
+
 **Moderation command**:
 A command that staff run on Discord. The bridge account then carries out a guild action, such as a mute, kick, invite, or leaving the guild. A mute or a kick is also called a punishment.
 _Avoid_: Staff command

@@ -6,7 +6,7 @@ fn help_in_the_game_lists_the_game_commands_in_one_line() {
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
         [Action::SendInGame(
-            "gc The commands are !level, !skills, !catacombs, !slayer, !online, !boop, !status, !help, !link, !unlink, !inactivity and !back.".into()
+            "gc The commands are !level (!lvl), !skills (!skill, !sa), !catacombs (!cata, !dungeons), !slayer (!slayers), !online, !boop (!bp), !status, !help, !link, !unlink, !inactivity and !back.".into()
         )]
     );
 }
@@ -32,13 +32,13 @@ fn help_on_discord_lists_every_command_by_level_privately() {
     assert!(
         text.starts_with(
             "**For members**\n\
-             `/level <player>` · Show a player's SkyBlock level\n\
-             `/skills <player> [skill]` · Show a player's skill average, or one skill\n\
-             `/catacombs <player> [class]` · Show a player's Catacombs level, or one class level\n\
-             `/slayer <player> [slayer]` · Show a player's slayer levels, or one slayer\n\
+             `/level <player>` (`!lvl`) · Show a player's SkyBlock level\n\
+             `/skills <player> [skill]` (`!skill`, `!sa`) · Show a player's skill average, or one skill\n\
+             `/catacombs <player> [class]` (`!cata`, `!dungeons`) · Show a player's Catacombs level, or one class level\n\
+             `/slayer <player> [slayer]` (`!slayers`) · Show a player's slayer levels, or one slayer\n\
              `/online [rank] [count]` · List the guild members who are online\n\
              `/list` · List every guild member by rank\n\
-             `/boop <player>` · Make the bridge account boop a player\n\
+             `/boop <player>` (`!bp`) · Make the bridge account boop a player\n\
              `/status` · Show whether the bridge is connected to Hypixel and Discord\n\
              `/help` · List the commands\n"
         ),
@@ -58,4 +58,37 @@ fn help_on_discord_lists_every_command_by_level_privately() {
             .contains("`/logout` · Log the bridge account out and start a new Microsoft login"),
         "{text}"
     );
+}
+
+// Help lists every command with its aliases, one command per line, so a name or an alias on
+// two lines would run only one of the two commands.
+#[test]
+fn no_two_commands_share_a_name_or_an_alias() {
+    let (mut core, now) = ready_core();
+    let actions = core.handle(slash("help", 7, "t1"), now);
+    let [
+        Action::Respond {
+            response: Response::Embed { embed, .. },
+            ..
+        },
+    ] = actions.as_slice()
+    else {
+        panic!("{actions:?}");
+    };
+    let mut seen = std::collections::HashMap::new();
+    for (line, text) in embed.description.lines().enumerate() {
+        let names: std::collections::HashSet<String> = text
+            .split('`')
+            .skip(1)
+            .step_by(2)
+            .filter_map(|written| written.split(' ').next())
+            .map(|name| name.trim_start_matches(['/', '!']).to_lowercase())
+            .collect();
+        for name in names {
+            if let Some(first) = seen.insert(name.clone(), line) {
+                panic!("{name} is on line {first} and line {line} of help");
+            }
+        }
+    }
+    assert!(seen.contains_key("sa"), "{seen:?}");
 }

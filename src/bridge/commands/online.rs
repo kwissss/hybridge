@@ -12,6 +12,7 @@ use crate::bridge::{
 
 pub const ONLINE: Definition = Definition {
     name: "online",
+    aliases: &[],
     title: "Online Members",
     description: "List the guild members who are online",
     level: Level::Everyone,

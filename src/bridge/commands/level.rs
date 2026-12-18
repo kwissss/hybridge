@@ -9,6 +9,7 @@ use crate::bridge::{Action, Core};
 
 pub const LEVEL: Definition = Definition {
     name: "level",
+    aliases: &["lvl"],
     title: "SkyBlock Level",
     description: "Show a player's SkyBlock level",
     level: Level::Everyone,

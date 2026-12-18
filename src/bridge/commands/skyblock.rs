@@ -9,6 +9,7 @@ use crate::bridge::{Action, Core};
 
 pub const SKILLS: Definition = Definition {
     name: "skills",
+    aliases: &["skill", "sa"],
     title: "Skills",
     description: "Show a player's skill average, or one skill",
     level: Level::Everyone,
@@ -19,6 +20,7 @@ pub const SKILLS: Definition = Definition {
 
 pub const CATACOMBS: Definition = Definition {
     name: "catacombs",
+    aliases: &["cata", "dungeons"],
     title: "Catacombs",
     description: "Show a player's Catacombs level, or one class level",
     level: Level::Everyone,
@@ -29,6 +31,7 @@ pub const CATACOMBS: Definition = Definition {
 
 pub const SLAYER: Definition = Definition {
     name: "slayer",
+    aliases: &["slayers"],
     title: "Slayers",
     description: "Show a player's slayer levels, or one slayer",
     level: Level::Everyone,

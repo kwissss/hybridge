@@ -5,6 +5,7 @@ use crate::bridge::{Action, Caller, Core, Requester};
 
 pub const LINK: Definition = Definition {
     name: "link",
+    aliases: &[],
     title: "Link",
     description: "Link your Discord account to your Minecraft account",
     level: Level::Everyone,
@@ -15,6 +16,7 @@ pub const LINK: Definition = Definition {
 
 pub const UNLINK: Definition = Definition {
     name: "unlink",
+    aliases: &[],
     title: "Unlink",
     description: "Remove your link, or as an admin a player's link",
     level: Level::Everyone,
@@ -25,6 +27,7 @@ pub const UNLINK: Definition = Definition {
 
 pub const FORCELINK: Definition = Definition {
     name: "forcelink",
+    aliases: &[],
     title: "Force link",
     description: "Link a Discord member to a Minecraft account, without proof",
     level: Level::Admin,

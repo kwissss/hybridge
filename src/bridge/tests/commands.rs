@@ -494,6 +494,36 @@ fn prefix_level_from_discord_needs_a_player_name() {
     );
 }
 
+// Other bots use the prefix too, so a name that the bridge does not know gets no answer.
+#[test]
+fn short_names_from_a_bridge_channel_run_their_commands() {
+    let cases = [
+        ("!lvl", Some("!level")),
+        ("!skill", Some("!skills")),
+        ("!sa", Some("!skills")),
+        ("!CATA", Some("!catacombs")),
+        ("!dungeons", Some("!catacombs")),
+        ("!slayers", Some("!slayer")),
+        ("!bp", Some("!boop")),
+        ("!slayerz", None),
+    ];
+    for (command, runs) in cases {
+        let (mut core, now) = ready_core();
+        let actions = core.handle(discord("Alice", command), now);
+        let mut expected = vec![gc(&format!("Alice: {command}"))];
+        if let Some(runs) = runs {
+            expected.push(gc(&format!(
+                "Name a player, for example {runs} PolarBlunk."
+            )));
+        }
+        assert_eq!(
+            sends_over_time(&mut core, actions, now),
+            expected,
+            "{command}"
+        );
+    }
+}
+
 #[test]
 fn prefix_commands_from_discord_respect_the_cooldown_and_a_mute() {
     let (mut core, now) = ready_core();

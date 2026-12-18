@@ -19,6 +19,7 @@ const fn query(
 ) -> Definition {
     Definition {
         name,
+        aliases: &[],
         title,
         description,
         level,

@@ -7,6 +7,7 @@ use crate::bridge::{Action, Core, Requester, Response};
 
 pub const BOOP: Definition = Definition {
     name: "boop",
+    aliases: &["bp"],
     title: "Boop",
     description: "Make the bridge account boop a player",
     level: Level::Everyone,
