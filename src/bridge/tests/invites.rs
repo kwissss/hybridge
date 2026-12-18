@@ -1,4 +1,5 @@
 use super::auto_links::STEVE;
+use super::bans::{ban, steve};
 use super::members_page::BRIDGE_ACCOUNT;
 use super::moderation::{audit, deferred_privately, officer_slash, result};
 use super::*;
@@ -128,4 +129,70 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
             "{label}"
         );
     }
+}
+
+#[test]
+fn inviting_a_member_or_a_banned_player_sends_nothing_and_says_why() {
+    let member = seen_members(&[(STEVE, "Steve", 1_700_000_000)]);
+    let banned_until = Kept {
+        bans: vec![ban("griefing", Some(wall(3600)))],
+        ..named()
+    };
+    let banned = Kept {
+        bans: vec![ban("griefing", None)],
+        ..named()
+    };
+    let cases = [
+        ("member", member, "Steve is already in the guild."),
+        (
+            "ban with an end",
+            banned_until,
+            "Steve is banned until <t:1700003600:f>. Lift the ban with /unban to invite them. Reason: griefing",
+        ),
+        (
+            "ban without an end",
+            banned,
+            "Steve is banned without an end. Lift the ban with /unban to invite them. Reason: griefing",
+        ),
+    ];
+    for (label, kept, reply) in cases {
+        let (mut core, now) = ready_core_with(kept);
+        assert_eq!(
+            without_saves(invite(&mut core, "steve", now)),
+            [
+                deferred_privately("t1"),
+                result("t1", "Invite", reply, RED),
+                audit("Invite", "/invite steve", reply, RED),
+            ],
+            "{label}"
+        );
+    }
+}
+
+#[test]
+fn an_invite_waits_for_the_uuid_and_an_unknown_name_sends_nothing() {
+    let (mut core, now) = ready_core();
+    assert_eq!(
+        invite(&mut core, "steve", now),
+        [
+            deferred_privately("t1"),
+            Action::Fetch(Fetch::UuidOfName("steve".into())),
+        ]
+    );
+    assert_eq!(
+        sends(core.handle(steve(), now)),
+        [Action::SendInGame("g invite Steve".into())]
+    );
+    let (mut core, now) = ready_core();
+    invite(&mut core, "NoSuchPlayer123", now);
+    let unknown = include_str!("fixtures/mojang_unknown.json");
+    let fetch = Fetch::UuidOfName("nosuchplayer123".into());
+    let reply = "No player is named NoSuchPlayer123.";
+    assert_eq!(
+        core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
+        [
+            result("t1", "Invite", reply, RED),
+            audit("Invite", "/invite NoSuchPlayer123", reply, RED),
+        ]
+    );
 }

@@ -22,6 +22,7 @@ mod fetch_queue;
 mod guild_api;
 mod in_game;
 mod inactivity;
+mod invites;
 mod join_cards;
 mod joining;
 mod joining_page;
@@ -100,6 +101,7 @@ pub use events::{
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit};
 pub use inactivity::InactivityNotice;
+use invites::Invites;
 use join_cards::JoinCards;
 use joining::Joining;
 pub use kept::{Kept, Part};
@@ -216,6 +218,7 @@ pub struct Core {
     purge: purge::Purge,
     bans: Bans,
     joining: Joining,
+    invites: Invites,
     join_cards: JoinCards,
     posts: Posts,
     waitlist: Waitlist,
@@ -287,6 +290,7 @@ impl Core {
             members: Members::default(),
             purge: purge::Purge::default(),
             joining: Joining::default(),
+            invites: Invites::default(),
             join_cards: JoinCards::default(),
             posts: Posts::default(),
             unhandled: Unhandled::default(),

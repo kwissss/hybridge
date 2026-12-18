@@ -52,6 +52,9 @@ impl Core {
                 } => self.unban_found(officer, interaction.token, found),
             });
         }
+        for ((action, interaction), found) in self.invites.finding.collect(announcement) {
+            actions.extend(self.invite_found(*action, interaction, found, now));
+        }
         for (finding, found) in self.joining.finding.collect(announcement) {
             actions.extend(match (finding, found) {
                 (JoinFinding::Request, found) => self.join_request_checked(found, now),
