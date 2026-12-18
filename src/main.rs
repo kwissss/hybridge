@@ -1,5 +1,3 @@
-#![cfg_attr(test, feature(macro_metavar_expr_concat))]
-
 mod api;
 mod bridge;
 mod config;
