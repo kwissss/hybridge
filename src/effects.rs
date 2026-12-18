@@ -22,8 +22,9 @@ pub type PostJob = Pin<Box<dyn Future<Output = ()> + Send>>;
 // Discord needs an interaction reply within 3 seconds, so the replies go out from the core
 // loop, and the posts, which can wait for a rate limit, go out in their own task in order.
 // The task ends once the sender is gone and the queue is empty, so a stop can wait for it.
-pub fn spawn_posts() -> (mpsc::UnboundedSender<PostJob>, JoinHandle<()>) {
-    let (jobs, mut queue) = mpsc::unbounded_channel::<PostJob>();
+// The task sends its answers to the core without waiting, so the core can wait for room here.
+pub fn spawn_posts() -> (mpsc::Sender<PostJob>, JoinHandle<()>) {
+    let (jobs, mut queue) = mpsc::channel::<PostJob>(256);
     let worker = tokio::spawn(async move {
         while let Some(job) = queue.recv().await {
             job.await;
@@ -35,7 +36,7 @@ pub fn spawn_posts() -> (mpsc::UnboundedSender<PostJob>, JoinHandle<()>) {
 pub struct Effects {
     pub to_minecraft: mpsc::Sender<ToMinecraft>,
     pub poster: Arc<Poster>,
-    pub posts: mpsc::UnboundedSender<PostJob>,
+    pub posts: mpsc::Sender<PostJob>,
     pub api: Api,
     pub fetched: mpsc::Sender<Event>,
     pub readiness: Arc<AtomicBool>,
@@ -48,8 +49,8 @@ pub struct Effects {
 }
 
 impl Effects {
-    fn post(&self, job: impl Future<Output = ()> + Send + 'static) {
-        let _ = self.posts.send(Box::pin(job.in_current_span()));
+    async fn post(&self, job: impl Future<Output = ()> + Send + 'static) {
+        let _ = self.posts.send(Box::pin(job.in_current_span())).await;
     }
 
     pub async fn apply(&self, action: Action) {
@@ -74,13 +75,15 @@ impl Effects {
                             instruments.relayed(Side::Discord, chat, messages);
                         }
                     }
-                });
+                })
+                .await;
             }
             Action::PostCard { channel, card } => {
                 let poster = self.poster.clone();
                 self.post(async move {
                     poster.post_card(channel, &card).await;
-                });
+                })
+                .await;
             }
             Action::Reply {
                 channel,
@@ -93,7 +96,8 @@ impl Effects {
                     poster
                         .post(channel, &[embed], &buttons, Some(message))
                         .await;
-                });
+                })
+                .await;
             }
             Action::SendInGame(text) => self.to_game(ToMinecraft::Send(text)),
             // A full queue holds a /logout already, so a second adds nothing.
@@ -117,7 +121,8 @@ impl Effects {
                 emoji,
             } => {
                 let poster = self.poster.clone();
-                self.post(async move { poster.add_reaction(channel, message, emoji).await });
+                self.post(async move { poster.add_reaction(channel, message, emoji).await })
+                    .await;
             }
             Action::RemoveReaction {
                 channel,
@@ -125,7 +130,8 @@ impl Effects {
                 emoji,
             } => {
                 let poster = self.poster.clone();
-                self.post(async move { poster.remove_reaction(channel, message, emoji).await });
+                self.post(async move { poster.remove_reaction(channel, message, emoji).await })
+                    .await;
             }
             Action::Alert { channel, embed } => {
                 warn!(alert = embed.description, title = embed.author, "alert");
@@ -133,7 +139,8 @@ impl Effects {
                     let poster = self.poster.clone();
                     self.post(async move {
                         poster.post(channel, &[embed], &[], None).await;
-                    });
+                    })
+                    .await;
                 }
             }
             Action::Post { tag, post } => {
@@ -155,17 +162,20 @@ impl Effects {
                         Post::Dm { member, card } => poster.direct_message(member, &card).await,
                     };
                     answer(&fetched, Event::Posted { tag, message });
-                });
+                })
+                .await;
             }
             Action::EditPost { message, embed } => {
                 let poster = self.poster.clone();
-                self.post(async move { poster.edit_post(message, &embed).await });
+                self.post(async move { poster.edit_post(message, &embed).await })
+                    .await;
             }
             Action::DirectMessage { member, card } => {
                 let poster = self.poster.clone();
                 self.post(async move {
                     poster.direct_message(member, &card).await;
-                });
+                })
+                .await;
             }
             Action::EditMessage {
                 message,
@@ -173,7 +183,8 @@ impl Effects {
                 enabled,
             } => {
                 let poster = self.poster.clone();
-                self.post(async move { poster.edit_card(message, &card, enabled).await });
+                self.post(async move { poster.edit_card(message, &card, enabled).await })
+                    .await;
             }
             Action::FollowUp { token, embed } => self.poster.follow_up(&token, embed).await,
             Action::Save(part) => {
@@ -194,7 +205,8 @@ impl Effects {
                     if !sent && !panel_poster.reply(channel, message, &panel).await {
                         answer(&fetched, Event::DirectMessageFailed(link));
                     }
-                });
+                })
+                .await;
             }
             Action::FindMember { channel, username } => {
                 let (finder, events) = (self.member_finder.clone(), self.fetched.clone());
@@ -233,7 +245,8 @@ impl Effects {
                     let poster = self.poster.clone();
                     self.post(async move {
                         poster.post(channel, &[embed], &[], None).await;
-                    });
+                    })
+                    .await;
                 }
             }
             Action::SetAccountState(state) => self.instruments.account_state(state),
