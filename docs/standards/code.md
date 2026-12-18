@@ -11,6 +11,17 @@
 - A request to Discord goes through `discord::http::send`, and a request to Hypixel or Mojang goes through `Api`, which records it with `telemetry::HttpRequest`. So each request gets a span and a metric. The login requests to Microsoft and Minecraft are outside this rule. azalea sends the Microsoft requests with the client that Hybridge gives it, and it sends the Minecraft login with a client of its own, which Hybridge limits to 30 seconds.
 - The core asks Mojang and Hypixel through the fetch queue in `src/bridge/fetch_queue.rs`, which holds the rate policy of each API.
 
+## Queues
+
+Every queue between the parts has a size and a defined behavior when it is full. The rule is: an event that carries state is never lost, and nothing that must keep a deadline waits for a queue.
+
+- The core loop never waits for Discord. Interaction replies, deferrals, and panel edits go out from the core loop itself. Posts, edits, reactions, and DMs go into the post queue (256) and out from its task in order. When the post queue is full, the post is lost with a warning, a tagged post answers `Posted` with no message, and a link notice answers `DirectMessageFailed`, so the owner acts as on a failed post.
+- The answers to the core's own actions (`Posted`, `DirectMessageFailed`, `Fetched`, `MemberFound`) and the Discord connection changes go into the priority queue, which the core drains before anything else. It has no bound, because each event on it belongs to something in flight, and that is bounded: the post queue, the fetch queue's rate policy with one answer for each fetch, one member search at a time, and one connection change for each gateway connect or close.
+- The Discord shard loop never waits, because twilight's shard sends its heartbeats only while it is polled. When the core's queue (1024) is full, the gateway loses the message or interaction with a warning, and the member can send it again.
+- The Minecraft handler, the token refresh, and the stop wait for room in the core's queue. The core waits for room in the store writes (64) and the role sync (256), because a lost write or role removal stays wrong.
+- The lines to Minecraft (64) are lost with a warning when full, because only a long disconnect fills the queue. A second `/logout` while one waits adds nothing.
+- On a stop, the core posts the stopping alert, the last relayed lines, and the offline notice itself, ahead of the post queue. The post queue gets what is left of the 5 seconds.
+
 ## Players
 
 - The bridge identifies a player by UUID only. No state, store table, or comparison keys or matches a player by Minecraft name, and no code falls back to the name when the UUID is missing.

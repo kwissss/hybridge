@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
-use tokio::sync::{OnceCell, mpsc};
+use tokio::sync::OnceCell;
 use tracing::warn;
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_http::Client;
@@ -47,18 +47,6 @@ pub fn is_panel(interaction: &DiscordInteraction) -> bool {
     }
 }
 
-// The bot's access goes first, so the panel's warnings are current.
-pub async fn forward(
-    interaction: &DiscordInteraction,
-    cache: &DefaultInMemoryCache,
-    own_id: Option<Id<UserMarker>>,
-    events: &mpsc::Sender<Event>,
-) {
-    for event in panel_events(interaction, cache, own_id) {
-        let _ = events.send(event).await;
-    }
-}
-
 fn typed(component: &ModalInteractionComponent) -> Option<String> {
     match component {
         ModalInteractionComponent::TextInput(input) => Some(input.value.clone()),
@@ -68,7 +56,8 @@ fn typed(component: &ModalInteractionComponent) -> Option<String> {
     }
 }
 
-fn panel_events(
+// The bot's access goes first, so the panel's warnings are current.
+pub fn events(
     interaction: &DiscordInteraction,
     cache: &DefaultInMemoryCache,
     own_id: Option<Id<UserMarker>>,

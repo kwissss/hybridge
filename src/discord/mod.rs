@@ -10,6 +10,7 @@ use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use tokio::sync::mpsc;
+use tokio::sync::mpsc::error::TrySendError;
 use tracing::{error, info, warn};
 use twilight_cache_inmemory::DefaultInMemoryCache;
 use twilight_gateway::{
@@ -31,7 +32,12 @@ use crate::bridge::{
 };
 use slash_commands::{arguments, focused, register_commands};
 
-pub async fn run_gateway(token: String, client: Arc<Client>, events: mpsc::Sender<Event>) {
+pub async fn run_gateway(
+    token: String,
+    client: Arc<Client>,
+    events: mpsc::Sender<Event>,
+    priority: mpsc::UnboundedSender<Event>,
+) {
     let intents = Intents::GUILDS | Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
     let mut shard = Shard::new(ShardId::ONE, token, intents);
     let cache = DefaultInMemoryCache::builder()
@@ -63,7 +69,8 @@ pub async fn run_gateway(token: String, client: Arc<Client>, events: mpsc::Sende
             Ok(GatewayEvent::Ready(ready)) => {
                 own_id = Some(ready.user.id);
                 application_id = Some(ready.application.id);
-                Event::Connected(Side::Discord)
+                let _ = priority.send(Event::Connected(Side::Discord));
+                continue;
             }
             // Commands for one server appear at once, unlike global commands. The shard must
             // keep polling to hold its connection, so the call runs in its own task.
@@ -77,7 +84,9 @@ pub async fn run_gateway(token: String, client: Arc<Client>, events: mpsc::Sende
                 continue;
             }
             Ok(GatewayEvent::InteractionCreate(interaction)) if panel::is_panel(&interaction) => {
-                panel::forward(&interaction, &cache, own_id, &events).await;
+                for event in panel::events(&interaction, &cache, own_id) {
+                    forward(&events, event);
+                }
                 continue;
             }
             Ok(GatewayEvent::InteractionCreate(interaction))
@@ -166,11 +175,15 @@ pub async fn run_gateway(token: String, client: Arc<Client>, events: mpsc::Sende
                     roles: guild_member_roles(interaction.member.as_ref()),
                 })
             }
-            Ok(GatewayEvent::Resumed) => Event::Connected(Side::Discord),
+            Ok(GatewayEvent::Resumed) => {
+                let _ = priority.send(Event::Connected(Side::Discord));
+                continue;
+            }
             Ok(GatewayEvent::GatewayClose(frame)) => {
                 let (code, reason) = frame.map_or((None, None), |f| (Some(f.code), Some(f.reason)));
                 info!(?code, ?reason, "Discord closed the gateway connection");
-                Event::Disconnected(Side::Discord)
+                let _ = priority.send(Event::Disconnected(Side::Discord));
+                continue;
             }
             Ok(GatewayEvent::MessageCreate(message))
                 if matches!(message.kind, MessageType::Regular | MessageType::Reply) =>
@@ -183,12 +196,22 @@ pub async fn run_gateway(token: String, client: Arc<Client>, events: mpsc::Sende
                 continue;
             }
         };
-        if events.send(event).await.is_err() {
-            return;
-        }
+        forward(&events, event);
     }
     error!("the Discord gateway closed for good, check the Discord token");
-    let _ = events.send(Event::Disconnected(Side::Discord)).await;
+    let _ = priority.send(Event::Disconnected(Side::Discord));
+}
+
+// twilight's shard sends its heartbeats only while it is polled, so the shard loop never
+// waits for room. A member can send a lost message or interaction again.
+fn forward(events: &mpsc::Sender<Event>, event: Event) {
+    if let Err(TrySendError::Full(event)) = events.try_send(event) {
+        let event = crate::telemetry::event_name(&event);
+        warn!(
+            event,
+            "the core's queue is full, so a Discord event is lost"
+        );
+    }
 }
 
 fn discord_message(
