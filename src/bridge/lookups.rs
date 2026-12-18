@@ -32,7 +32,7 @@ pub enum Purpose {
     // A link check instead of a lookup.
     Link(LinkCheck),
     // The SkyBlock level of a join request, which auto-accept checks.
-    AutoAccept,
+    AutoAccept(PlayerUuid),
     // The SkyBlock level for the card of a join request.
     JoinCard(JoinCheck),
     // The guild of the bridge account.

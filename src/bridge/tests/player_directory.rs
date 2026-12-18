@@ -190,7 +190,7 @@ fn a_card_carries_the_uuid_that_the_bridge_knows() {
     let picked = core.handle(
         super::panel::input(
             "cfg:900:members:card",
-            &["Steve"],
+            &[STEVE.as_str()],
             &[OFFICER_ROLE],
             false,
             "b1",

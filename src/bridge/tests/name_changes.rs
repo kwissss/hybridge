@@ -241,7 +241,7 @@ fn a_renamed_players_ban_shows_the_new_name() {
     let picked = core.handle(
         input(
             "cfg:900:members:card",
-            &["Steve"],
+            &[STEVE.as_str()],
             &[OFFICER_ROLE],
             false,
             "s1",

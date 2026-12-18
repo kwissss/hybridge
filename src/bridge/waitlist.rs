@@ -5,7 +5,9 @@ use super::cards::{GREEN, RED, YELLOW, alert};
 use super::offers::{Held, Offer};
 use super::panel_pages::Area;
 use super::posts::Owner;
-use super::{Action, Button, ButtonPress, Card, Core, MessageRef, Part, Post, Response};
+use super::{
+    Action, Button, ButtonPress, Card, Core, MessageRef, Part, PlayerUuid, Post, Response,
+};
 
 // Each player in line fills one cell, so a longer queue shows a full bar.
 const BAR_CELLS: usize = 10;
@@ -106,8 +108,8 @@ impl Core {
     }
 
     // The place of a player in the queue, counted from 1, through their link.
-    pub(super) fn queue_place(&self, player: &str) -> Option<usize> {
-        let member = self.link_of_player(player)?.discord;
+    pub(super) fn queue_place(&self, uuid: PlayerUuid) -> Option<usize> {
+        let member = self.link_of_uuid(uuid)?.discord;
         Some(self.waitlist.queue_index(member)? + 1)
     }
 

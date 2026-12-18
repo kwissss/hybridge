@@ -11,7 +11,7 @@ use super::member_list::Member;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, button};
-use super::{Action, Core};
+use super::{Action, Core, PlayerUuid};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
@@ -49,9 +49,15 @@ impl Core {
         input: &PanelInput,
     ) -> Answer {
         if action == "card" {
-            return match input.values.first().filter(|name| valid_player_name(name)) {
-                Some(player) => {
-                    Answer::Reply(self.member_picked(player, input.interaction.clone()))
+            let value = input.values.first().map(String::as_str).unwrap_or_default();
+            let interaction = input.interaction.clone();
+            return match PlayerUuid::parse(value) {
+                Some(uuid) => {
+                    let player = self.shown_name(&uuid).to_string();
+                    Answer::Reply(self.member_picked(Some(uuid), &player, interaction))
+                }
+                None if valid_player_name(value) => {
+                    Answer::Reply(self.member_picked(None, value, interaction))
                 }
                 None => Answer::Redraw(vec![]),
             };
@@ -141,7 +147,12 @@ impl Core {
                 placeholder: "Pick a member".into(),
                 options: shown
                     .iter()
-                    .map(|member| (member.name.to_string(), member.name.to_string()))
+                    .map(|member| {
+                        let value = member
+                            .uuid
+                            .map_or(member.name.to_string(), |uuid| uuid.to_string());
+                        (member.name.to_string(), value)
+                    })
                     .collect(),
                 selected: String::new(),
             }));
