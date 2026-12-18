@@ -12,4 +12,7 @@ steps {
   ["file-size"] = new Step {
     check = "mise run file-size HEAD"
   }
+  ["docs-names"] = new Step {
+    check = "mise run docs-names"
+  }
 }
