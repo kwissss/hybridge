@@ -219,3 +219,29 @@ fn off_in_any_case_turns_a_limit_or_a_condition_off() {
         assert_eq!(config.setting(key).1, &Source::Discord, "{name}");
     }
 }
+
+#[test]
+fn each_option_of_a_pick_one_setting_reads_from_its_word() {
+    let rows = [
+        ("relay.chat_style", "embed"),
+        ("relay.chat_style", "card"),
+        ("relay.chat_style", "player_card"),
+        ("relay.chat_style", "player"),
+        ("relay.link_encoder", "pridge"),
+        ("relay.link_encoder", "none"),
+        ("guild_notifications.logins", "on"),
+        ("guild_notifications.logins", "latest"),
+        ("guild_notifications.logins", "off"),
+    ];
+    for (name, word) in rows {
+        let key = Key::from_name(name).unwrap();
+        let var = format!("HYBRIDGE__{}", name.replace('.', "__").to_uppercase());
+        let config = with_stored(&[TOKEN, (&var, word)], &[]);
+        let (value, source) = config.setting(key);
+        assert_eq!(
+            (value.show(), source),
+            (word.into(), &env_source(&var)),
+            "{name}"
+        );
+    }
+}

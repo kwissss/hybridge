@@ -4,6 +4,7 @@ use super::Core;
 use super::components::MENU_OPTIONS;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Select, Style, button};
+use super::rank_picker::same_rank;
 use super::setting::{Key, SettingValue};
 
 // How a page shows a setting: a title, a note after it, and the word on its control, which is
@@ -90,36 +91,14 @@ impl Core {
                 &format!("{}: {}", field.control, described),
                 if on { Style::Success } else { Style::Secondary },
             )]),
-            SettingValue::Links(_) => Block::Select(Select::Choice {
-                id,
-                placeholder,
-                options: vec![
-                    ("Pridge links".into(), "pridge".into()),
-                    ("[link] and [image]".into(), "none".into()),
-                ],
-                selected: value.encode(),
-            }),
-            SettingValue::Logins(_) => Block::Select(Select::Choice {
-                id,
-                placeholder,
-                options: vec![
-                    ("All logins and logouts".into(), "on".into()),
-                    ("Only each player's latest".into(), "latest".into()),
-                    ("Off".into(), "off".into()),
-                ],
-                selected: value.encode(),
-            }),
-            SettingValue::Style(_) => Block::Select(Select::Choice {
-                id,
-                placeholder,
-                options: vec![
-                    ("Embed with head and name".into(), "embed".into()),
-                    ("Card with name".into(), "card".into()),
-                    ("Card as the player".into(), "player_card".into()),
-                    ("Text as the player".into(), "player".into()),
-                ],
-                selected: value.encode(),
-            }),
+            SettingValue::Links(_) | SettingValue::Logins(_) | SettingValue::Style(_) => {
+                Block::Select(Select::Choice {
+                    id,
+                    placeholder,
+                    options: key.kind().menu(),
+                    selected: value.encode(),
+                })
+            }
             SettingValue::Ranks(ranks) => {
                 blocks.extend(self.rank_roles(panel, &ranks));
                 return blocks;
@@ -137,32 +116,21 @@ impl Core {
     }
 
     fn rank_roles(&self, panel: NonZeroU64, set: &[(String, NonZeroU64)]) -> Vec<Block> {
-        let mut blocks = Vec::new();
-        let mut ranks = self.guild_ranks().names().to_vec();
-        for (rank, _) in set {
-            if !ranks.contains(rank) {
-                ranks.push(rank.clone());
-            }
-        }
-        if !self.member_list_known() {
-            blocks.push(Block::Text(
-                if self.connections.minecraft() {
-                    "-# Reading the guild's ranks from its member list…"
-                } else {
-                    "-# The guild's ranks show once the bridge is connected to Hypixel."
-                }
-                .into(),
-            ));
-        }
-        for rank in ranks {
+        let picker = self.rank_picker(set.iter().map(|(rank, _)| rank.as_str()));
+        let mut blocks: Vec<Block> = picker
+            .note
+            .map(|note| Block::Text(note.into()))
+            .into_iter()
+            .collect();
+        for rank in picker.ranks {
             let selected = set
                 .iter()
-                .filter(|(name, _)| *name == rank)
+                .filter(|(name, _)| same_rank(name, &rank.name))
                 .map(|(_, role)| *role)
                 .collect();
             blocks.push(Block::Select(Select::Roles {
-                id: Control::Rank(rank.clone()).id(panel),
-                placeholder: format!("Role for {rank}"),
+                id: Control::Rank(rank.name.clone()).id(panel),
+                placeholder: format!("Role for {}", rank.name),
                 selected,
                 max: 1,
             }));

@@ -102,29 +102,28 @@ impl Core {
         for row in toggles.chunks(BUTTONS_IN_A_ROW) {
             blocks.push(Block::Buttons(row.to_vec()));
         }
-        let ceiling = row.and_then(|row| row.rank_ceiling.clone());
+        let ceiling = row.and_then(|row| row.rank_ceiling.as_deref());
+        let picker = self.rank_picker(ceiling);
         let mut text = format!("**Highest rank that <@&{role}> may give**");
-        if !self.member_list_known() {
-            text.push_str("\n-# Reading the guild's ranks from its member list…");
+        if let Some(note) = picker.note {
+            text.push('\n');
+            text.push_str(note);
         }
         blocks.push(Block::Text(text));
-        let mut ranks = self.guild_ranks().names().to_vec();
-        if let Some(rank) = &ceiling
-            && !ranks.contains(rank)
-        {
-            ranks.push(rank.clone());
-        }
         let mut options = vec![("No rank ceiling".to_string(), NO_CEILING.to_string())];
-        options.extend(
-            ranks
-                .into_iter()
-                .map(|rank| (rank.clone(), format!("rank:{rank}"))),
-        );
+        let mut selected = NO_CEILING.to_string();
+        for rank in picker.ranks {
+            let value = format!("rank:{}", rank.name);
+            if rank.chosen {
+                selected.clone_from(&value);
+            }
+            options.push((rank.name, value));
+        }
         blocks.push(Block::Select(Select::Choice {
             id: Control::Page(Area::Permissions, "rank".into()).id(panel),
             placeholder: "Highest rank".into(),
             options,
-            selected: ceiling.map_or(NO_CEILING.into(), |rank| format!("rank:{rank}")),
+            selected,
         }));
         blocks
     }

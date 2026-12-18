@@ -58,6 +58,7 @@ mod posts;
 mod purge;
 mod purge_page;
 mod rank_limits;
+mod rank_picker;
 mod roles;
 mod routes;
 mod runner;

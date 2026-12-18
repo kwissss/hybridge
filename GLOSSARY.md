@@ -84,6 +84,10 @@ _Avoid_: Configuration file, preferences
 One choice in the config, such as a bridge channel, an officer role, or the command prefix. An environment variable can lock a setting, so it cannot change on Discord.
 _Avoid_: Option
 
+**Pick-one setting**:
+A setting that takes one of a fixed list of choices: the chat style, the link format, and login notices. Each choice has a word for a variable and the store, which must match exactly, a short name for the panel, the audit entry, and the change history, and a label in the panel's menu. In the code, a choice is a `Choice`, one row in its setting's table.
+_Avoid_: Enum setting, option
+
 **Kept state**:
 What the bridge keeps in its database across a restart, other than the config: for example links, bans, last seen times, and pending approvals. It has one part for each table. The bridge loads all of it at the start, and after a change it writes the changed part whole.
 _Avoid_: Restored state, persisted state, saved data
@@ -91,6 +95,10 @@ _Avoid_: Restored state, persisted state, saved data
 **Page**:
 One screen of the `/config` panel, such as Channels or MOTD. Only admins use the settings pages. Officers use the guild pages, such as the MOTD page. In the code, a page is an `Area`, and its `Page` describes it.
 _Avoid_: Tab, screen
+
+**Rank picker**:
+The guild's ranks on a page, for an admin to choose from: the protected ranks, the rank roles, a rank ceiling, or the ranks of the rank rules. It lists the guild's ranks in the member list's order, then each chosen rank that the guild does not have. It matches a rank in any case, as Hypixel does, and shows the guild's spelling. Until the bridge reads the member list, a note says that the ranks are on their way.
+_Avoid_: Rank selector, rank menu
 
 **MOTD**:
 The guild's message of the day: up to 9 lines that Hypixel shows to guild members when they log in. Officers edit it on the MOTD page.

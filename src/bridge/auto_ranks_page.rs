@@ -4,10 +4,11 @@ use std::time::Instant;
 use super::auto_ranks::{Judgement, Preview, RankRule};
 use super::cards::escaped;
 use super::commands::Level;
-use super::components::{BUTTONS_IN_A_ROW, Paging, turned};
+use super::components::{Paging, turned};
 use super::panel::{PanelInput, settings_audit};
 use super::panel_pages::{Answer, Area, Blocks, Control, Page};
 use super::panel_view::{Block, Select, Style, page_button};
+use super::rank_picker::same_rank;
 use super::{Action, Core, FormField, PanelResponse};
 
 // Admins reach the page from the Members page.
@@ -100,51 +101,33 @@ impl Core {
 
     fn draft_blocks(&self, panel: NonZeroU64) -> Vec<Block> {
         let draft = &self.auto_ranks.draft;
-        let mut ranks = self.guild_ranks().names().to_vec();
-        for rule in draft {
-            if !ranks.contains(&rule.rank) {
-                ranks.push(rule.rank.clone());
-            }
-        }
-        let chosen = |rank: &str| draft.iter().find(|rule| rule.rank == rank);
+        let picker = self.rank_picker(draft.iter().map(|rule| rule.rank.as_str()));
+        let chosen = |rank: &str| draft.iter().find(|rule| same_rank(&rule.rank, rank));
         let mut lines = vec![
             "### Rules\nPress a rank to choose it, then pick a chosen rank to set the conditions to reach it.".to_string(),
         ];
-        lines.extend(ranks.iter().filter_map(|rank| chosen(rank)).map(rule_line));
-        if !self.member_list_known() {
-            lines.push("-# Reading the guild's ranks from its member list…".into());
-        }
+        lines.extend(
+            picker
+                .ranks
+                .iter()
+                .filter_map(|rank| chosen(&rank.name))
+                .map(rule_line),
+        );
+        lines.extend(picker.note.map(String::from));
         if *draft != self.auto_ranks.rules {
             lines.push("-# The changes take effect after Save and Confirm.".into());
         }
         let mut blocks = vec![Block::Text(lines.join("\n"))];
-        for row in ranks.chunks(BUTTONS_IN_A_ROW) {
-            blocks.push(Block::Buttons(
-                row.iter()
-                    .map(|rank| {
-                        let style = match chosen(rank) {
-                            Some(_) => Style::Success,
-                            None => Style::Secondary,
-                        };
-                        page_button(
-                            panel,
-                            Area::AutoRanks,
-                            &format!("choose:{rank}"),
-                            rank,
-                            style,
-                        )
-                    })
-                    .collect(),
-            ));
-        }
+        blocks.extend(picker.buttons(panel, Area::AutoRanks, "choose"));
         if !draft.is_empty() {
             blocks.push(Block::Select(Select::Choice {
                 id: Control::Page(Area::AutoRanks, "edit".into()).id(panel),
                 placeholder: "Set the conditions of a rank".into(),
-                options: ranks
+                options: picker
+                    .ranks
                     .iter()
-                    .filter(|rank| chosen(rank).is_some())
-                    .map(|rank| (rank.clone(), rank.clone()))
+                    .filter(|rank| rank.chosen)
+                    .map(|rank| (rank.name.clone(), rank.name.clone()))
                     .collect(),
                 selected: String::new(),
             }));
@@ -173,15 +156,17 @@ impl Core {
             return Answer::Redraw(vec![]);
         }
         if let Some(rank) = action.strip_prefix("choose:") {
-            let draft = &mut self.auto_ranks.draft;
-            if draft.iter().any(|rule| rule.rank == rank) {
-                draft.retain(|rule| rule.rank != rank);
-            } else {
-                draft.push(RankRule {
-                    rank: rank.into(),
+            let mut draft = std::mem::take(&mut self.auto_ranks.draft);
+            self.toggle_rank(
+                &mut draft,
+                rank,
+                |rule| rule.rank.as_str(),
+                |rank| RankRule {
+                    rank,
                     ..RankRule::default()
-                });
-            }
+                },
+            );
+            self.auto_ranks.draft = draft;
             return Answer::Redraw(vec![]);
         }
         if let Some(rank) = action.strip_prefix("conditions:") {
@@ -189,10 +174,10 @@ impl Core {
         }
         match action {
             "edit" => {
-                let rule = input
-                    .values
-                    .first()
-                    .and_then(|rank| self.auto_ranks.draft.iter().find(|rule| rule.rank == *rank));
+                let rule = input.values.first().and_then(|rank| {
+                    let draft = &self.auto_ranks.draft;
+                    draft.iter().find(|rule| same_rank(&rule.rank, rank))
+                });
                 let Some(rule) = rule else {
                     return Answer::Redraw(vec![]);
                 };

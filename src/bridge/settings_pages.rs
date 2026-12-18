@@ -3,6 +3,7 @@ use super::commands::Level;
 use super::member_list::ListWanted;
 use super::panel_pages::{Blocks, Page, Summary};
 use super::panel_view::Block;
+use super::rank_picker::same_rank;
 use super::setting::Key;
 
 const EDIT: &str = "Edit";
@@ -112,7 +113,7 @@ fn roles_summary(core: &Core) -> String {
     } else {
         let count = ranks
             .iter()
-            .filter(|rank| set.iter().any(|(name, _)| name == *rank))
+            .filter(|rank| set.iter().any(|(name, _)| same_rank(name, rank)))
             .count();
         format!("{count} of {}", ranks.len())
     };
