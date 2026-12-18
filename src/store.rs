@@ -145,10 +145,6 @@ pub struct Store {
 
 impl Store {
     pub fn open(path: &Path) -> Result<Self, OpenError> {
-        Self::open_with(path, MIGRATIONS)
-    }
-
-    fn open_with(path: &Path, migrations: &[&str]) -> Result<Self, OpenError> {
         // The database holds a refresh token, so only the bridge user may read it. SQLite
         // gives its journal the same mode.
         OpenOptions::new()
@@ -158,7 +154,7 @@ impl Store {
             .open(path)
             .map_err(OpenError::File)?;
         let mut connection = Connection::open(path)?;
-        migrate(&mut connection, path, migrations)?;
+        migrate(&mut connection, path)?;
         Ok(Self {
             connection: Arc::new(Mutex::new(connection)),
         })
@@ -369,20 +365,20 @@ impl Store {
     }
 }
 
-fn migrate(connection: &mut Connection, path: &Path, migrations: &[&str]) -> Result<(), OpenError> {
+fn migrate(connection: &mut Connection, path: &Path) -> Result<(), OpenError> {
     let found: usize = connection
         .query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))
         .map(|version| usize::try_from(version).unwrap_or(usize::MAX))?;
-    if found > migrations.len() {
+    if found > MIGRATIONS.len() {
         return Err(OpenError::Newer {
             found,
-            known: migrations.len(),
+            known: MIGRATIONS.len(),
         });
     }
-    if found > 0 && found < migrations.len() {
+    if found > 0 && found < MIGRATIONS.len() {
         back_up(connection, path, found)?;
     }
-    for (applied, migration) in migrations.iter().enumerate().skip(found) {
+    for (applied, migration) in MIGRATIONS.iter().enumerate().skip(found) {
         let transaction = connection.transaction()?;
         transaction.execute_batch(migration)?;
         transaction.pragma_update(
