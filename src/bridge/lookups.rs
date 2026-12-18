@@ -76,6 +76,7 @@ pub enum LinkCheck {
 pub struct MemberProfile {
     // As Mojang writes the name.
     pub player: String,
+    pub uuid: PlayerUuid,
     pub profile: String,
     // The member's object in Hypixel's profile, which each lookup reads its fields from.
     pub member: Value,
@@ -278,6 +279,7 @@ impl Lookups {
                     Profiles::NoProfile if matches!(ask.purpose, Purpose::AutoRank(_)) => {
                         Ok(MemberProfile {
                             player: ask.player.clone(),
+                            uuid: *uuid,
                             profile: String::new(),
                             member: Value::Null,
                         })
@@ -285,6 +287,7 @@ impl Lookups {
                     Profiles::NoProfile => Err(format!("{} has no SkyBlock profile.", ask.player)),
                     Profiles::Found { member, profile } => Ok(MemberProfile {
                         player: ask.player.clone(),
+                        uuid: *uuid,
                         profile,
                         member,
                     }),

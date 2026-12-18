@@ -183,7 +183,7 @@ A post in a bridge channel about the bridge itself, such as that it is online, o
 _Avoid_: Announcement, status message
 
 **Card**:
-A message of the bot in Discord's layout components: a box in a color, with sections and buttons. A card that names a player shows the player's head emoji before the bold name, and a card about one player in depth, such as the member card, a lookup answer, or a join request, shows the head large beside its first section instead. Every post, answer, alert, and audit entry of the bridge is a card, such as the join request, the answer to a slash command, and the post about a player who joined the guild. A card holds at most 4,000 characters of text.
+A message of the bot in Discord's layout components: a box in a color, with sections and buttons. A card that names a player shows the player's head emoji before the bold name, and a card about one player in depth, such as the member card, a lookup answer, or a join request, shows the head large beside its first section instead. A card names its player by UUID for the head, and a card whose player has no UUID goes without a head. Every post, answer, alert, and audit entry of the bridge is a card, such as the join request, the answer to a slash command, and the post about a player who joined the guild. A card holds at most 4,000 characters of text.
 _Avoid_: Embed (only the `embed` chat style uses one), panel (the `/config` screen)
 
 **Head emoji**:

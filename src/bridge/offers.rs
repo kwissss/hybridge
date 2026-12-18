@@ -71,7 +71,7 @@ fn offer_buttons() -> Vec<Button> {
 }
 
 // The offer DM once the player pressed a button or the offer ended.
-fn offer_card(player: &str, text: &str, color: u32, buttons: Vec<Button>) -> Card {
+fn offer_card(player: PlayerUuid, text: &str, color: u32, buttons: Vec<Button>) -> Card {
     let section = format!("## 🎟️ Waitlist offer\n{text}");
     Card::new(color, Some(player), vec![section], buttons)
 }
@@ -183,7 +183,7 @@ impl Core {
                 .into(),
         ];
         let audit = format!("Offered <@{member}> ({player}) a slot until {ends}.");
-        let card = Card::new(GREEN, Some(&player), sections, offer_buttons());
+        let card = Card::new(GREEN, Some(uuid), sections, offer_buttons());
         self.waitlist.offers.push(held);
         let (_, dm) = self
             .posts
@@ -253,12 +253,11 @@ impl Core {
         let Some(index) = self.waitlist.offer_index(member) else {
             return vec![reply("You have no offer now.", RED)];
         };
-        let player = self
-            .shown_name(&self.waitlist.offers[index].uuid)
-            .to_string();
+        let uuid = self.waitlist.offers[index].uuid;
+        let player = self.shown_name(&uuid).to_string();
         let update = |text: &str| {
             respond(Response::UpdateCard(offer_card(
-                &player,
+                uuid,
                 text,
                 GREEN,
                 Vec::new(),
@@ -322,7 +321,7 @@ impl Core {
                 actions.push(Action::EditMessage {
                     message,
                     card: offer_card(
-                        self.shown_name(&offer.uuid),
+                        offer.uuid,
                         "The offer ended, because 24 hours passed. Press Join on the sign-up message to wait for a slot again.",
                         RED,
                         offer_buttons(),

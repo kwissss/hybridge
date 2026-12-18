@@ -110,8 +110,8 @@ pub use commands::{Argument, Definition, Kind, all as all_commands};
 pub use components::BUTTONS_IN_A_ROW;
 use connection::Connections;
 pub use departures::{Departure, Kick};
+pub use directory::PlayerName;
 use directory::{Directory, Player, Waiting};
-pub use directory::{PlayerName, player_of};
 pub use events::{
     AccountState, Action, Attachment, Autocomplete, BridgePost, Button, ButtonPress, ChatText,
     DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberSearch,
@@ -407,7 +407,6 @@ impl Core {
         actions.extend(self.send_next(now));
         actions.extend(self.send_queue.waiting());
         self.address(&mut actions);
-        self.head_uuids(&mut actions);
         self.place_head_emojis(actions, stopping, now)
     }
 

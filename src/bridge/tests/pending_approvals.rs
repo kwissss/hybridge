@@ -1,4 +1,8 @@
-use super::approvals::{SECOND_OFFICER, audit_of, press_by, told, with_approval};
+use super::approvals::{
+    SECOND_OFFICER, audit_of, kick_with_name_check, press_by, told, with_approval,
+};
+use super::auto_links::STEVE;
+use super::head_emojis::{head, listed};
 use super::moderation::{OFFICER, officer_slash};
 use super::*;
 
@@ -14,7 +18,7 @@ fn pending() -> PendingApproval {
         post: post(),
         officer: OFFICER,
         command: "/demote Steve".into(),
-        player: "Steve".into(),
+        player: Some(STEVE),
     }
 }
 
@@ -71,6 +75,63 @@ fn a_restart_ends_each_kept_request() {
                  Run the command again if it is still needed."
             ),
             Action::Save(Part::PendingApprovals(vec![])),
+        ]
+    );
+}
+
+// The player directory knows Steve but not Bob at the request.
+#[test]
+fn a_request_keeps_the_players_uuid_only_when_the_directory_knows_the_name() {
+    let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
+    let asked = kick_with_name_check(&mut core, "Bob", 600, now);
+    assert_eq!(
+        core.handle(posted(&asked, Some(post())), now),
+        [Action::Save(Part::PendingApprovals(vec![
+            PendingApproval {
+                post: post(),
+                officer: OFFICER,
+                command: "/kick Bob spam".into(),
+                player: None,
+            }
+        ]))]
+    );
+}
+
+#[test]
+fn the_restart_dm_shows_the_head_of_a_kept_uuid_and_none_without_one() {
+    let without = PendingApproval {
+        post: MessageRef {
+            channel: OFFICER_CHANNEL,
+            message: NonZeroU64::new(5001).unwrap(),
+        },
+        command: "/kick Bob spam".into(),
+        player: None,
+        ..pending()
+    };
+    let mut core = core_from((
+        with_approval(),
+        Kept {
+            pending_approvals: vec![pending(), without],
+            ..Kept::default()
+        },
+    ));
+    let actions = core.handle(listed(&[(STEVE.as_str(), 77)]), Instant::now());
+    let dms: Vec<&Action> = actions
+        .iter()
+        .filter(|action| matches!(action, Action::DirectMessage { .. }))
+        .collect();
+    assert_eq!(
+        dms,
+        [
+            &told(&format!(
+                "{}The bridge restarted, so your request for /demote Steve ended and did not \
+                 run. Run the command again if it is still needed.",
+                head(STEVE, 77)
+            )),
+            &told(
+                "The bridge restarted, so your request for /kick Bob spam ended and did not run. \
+                 Run the command again if it is still needed."
+            ),
         ]
     );
 }

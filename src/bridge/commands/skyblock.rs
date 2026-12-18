@@ -241,7 +241,7 @@ fn level_list(levels: &[(&str, usize)]) -> (String, Vec<(String, String)>) {
 fn profile_card(profile: &MemberProfile, mut facts: Vec<(String, String)>) -> Card {
     facts.push(("Profile".into(), profile.profile.clone()));
     let title = format!("**{}**", escaped(&profile.player));
-    Card::in_depth(GREEN, &profile.player, vec![title], Vec::new()).with_facts(facts)
+    Card::in_depth(GREEN, Some(profile.uuid), vec![title], Vec::new()).with_facts(facts)
 }
 
 fn level_answer(name: &str, profile: &MemberProfile, experience: u64, totals: &[u64]) -> Answer {

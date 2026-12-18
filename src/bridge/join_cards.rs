@@ -72,7 +72,7 @@ fn ended_card(posted: &Posted, end: End) -> Card {
     };
     let mut sections = vec![header];
     sections.extend(posted.facts.iter().cloned());
-    Card::in_depth(color, &posted.player, sections, Vec::new())
+    Card::in_depth(color, posted.uuid, sections, Vec::new())
 }
 
 fn edit(posted: &Posted, message: MessageRef, end: End) -> Action {
@@ -122,7 +122,7 @@ impl Core {
             .into_iter()
             .collect();
         let uuid = self.uuid_of(player);
-        let card = Card::in_depth(YELLOW, player, sections, buttons);
+        let card = Card::in_depth(YELLOW, uuid, sections, buttons);
         let (tag, post) = self
             .posts
             .post(Owner::JoinCard, Post::Card { channel, card });

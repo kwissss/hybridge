@@ -158,17 +158,22 @@ fn pending_approval_requests_survive_a_restart() {
     let folder = Folder::new("approvals");
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).pending_approvals, []);
-    let pending = |message: u64, command: &str, player: &str| PendingApproval {
+    let pending = |message: u64, command: &str, player| PendingApproval {
         post: MessageRef {
             channel: member(1_234_567_890_123_456_789),
             message: member(message),
         },
         officer: member(7),
         command: command.into(),
-        player: player.into(),
+        player,
     };
-    let kick = pending(1, "/kick Steve spam", "Steve");
-    let ban = pending(2, "/ban Alex griefing 7d", "Alex");
+    let kick = pending(
+        1,
+        "/kick Steve spam",
+        Some(uuid("0123456789abcdef0123456789abcdef")),
+    );
+    // The player directory did not know the name at the request.
+    let ban = pending(2, "/ban Alex griefing 7d", None);
     save(&store, Part::PendingApprovals(vec![kick.clone()]));
     save(
         &store,

@@ -25,6 +25,9 @@ pub(super) struct OfficerAction {
     pub(super) command: String,
     // As the officer wrote it, until the player directory gives its spelling.
     pub(super) player: String,
+    // For the head on the DMs about an approval request: the player's UUID if the player
+    // directory knew the name at the request.
+    pub(super) head: Option<PlayerUuid>,
     pub(super) lookup: Lookup,
     // Empty for an action other than a kick or a ban.
     pub(super) reason: String,
@@ -186,6 +189,7 @@ impl OfficerAction {
             officer,
             command: commands::written(definition, arguments),
             player: arguments.first().cloned().unwrap_or_default(),
+            head: None,
             lookup: Lookup::NotNeeded,
             reason: String::new(),
             limit: None,

@@ -124,7 +124,7 @@ impl Core {
             .collect();
         let card = Card::in_depth(
             if ban.is_some() { RED } else { BLURPLE },
-            player,
+            uuid,
             vec![
                 format!("## {}\nRank **{rank}**\n{seen}\n{link}", escaped(player)),
                 ban_line,

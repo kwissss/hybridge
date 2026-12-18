@@ -80,7 +80,7 @@ impl Core {
         }
         let player = self.link_name(&link);
         let text = format!("{player} is away");
-        let post = notification(&text, Some(player), YELLOW).with_facts(fields);
+        let post = notification(&text, Some(link.uuid), YELLOW).with_facts(fields);
         Ok(NoticeChange {
             line: format!("Inactivity notice set for {}.", duration(length)),
             text: format!(
@@ -120,7 +120,8 @@ impl Core {
                 let name = self.link_name(&target).to_string();
                 let text = format!("Removed the inactivity notice of {name}.");
                 let post = format!("{officer} removed the inactivity notice of {name}");
-                (target, text, notification(&post, Some(&name), YELLOW))
+                let post = notification(&post, Some(target.uuid), YELLOW);
+                (target, text, post)
             }
             None => {
                 let link = link.ok_or(LINK_FIRST)?;
@@ -132,7 +133,7 @@ impl Core {
                     );
                 }
                 let name = self.link_name(&link);
-                let post = notification(&format!("{name} is back"), Some(name), GREEN);
+                let post = notification(&format!("{name} is back"), Some(link.uuid), GREEN);
                 (link, "Your inactivity notice ended.".into(), post)
             }
         };

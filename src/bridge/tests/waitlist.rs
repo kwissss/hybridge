@@ -23,7 +23,6 @@ fn sign_up(bar: &str, waiting: &str) -> Card {
     Card {
         color: GREEN,
         head: None,
-        head_uuid: None,
         sections: vec![
             "## ⏳ Waitlist\nThe guild is full. Press **Join** to wait in line for a free slot. Hybridge sends you a DM when a slot is yours.".into(),
             format!("{bar}\n**{waiting}**"),
@@ -121,7 +120,6 @@ fn an_admin_opens_the_waitlist_with_a_sign_up_channel() {
             card: Card {
                 color: RED,
                 head: None,
-                head_uuid: None,
                 sections: vec!["## ⏳ Waitlist\nThe waitlist is closed.".into()],
                 buttons: sign_up_buttons(),
             },

@@ -176,14 +176,10 @@ impl Poster {
 
     async fn head(&self, card: &Card) -> Head {
         match &card.head {
-            Some(CardHead::Thumbnail(player)) => self.heads.of(player, card.head_uuid).await,
-            Some(
-                CardHead::Emoji(_)
-                | CardHead::Uuid(_)
-                | CardHead::Notification(_)
-                | CardHead::ChatLine(_),
-            )
-            | None => Head::Missing,
+            Some(CardHead::Thumbnail(uuid)) => self.heads.of(*uuid).await,
+            Some(CardHead::Emoji(_) | CardHead::Notification(_) | CardHead::ChatLine(_)) | None => {
+                Head::Missing
+            }
         }
     }
 

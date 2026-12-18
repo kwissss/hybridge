@@ -122,7 +122,7 @@ impl Core {
         // The notice names the officer, so the bridge account's head would mislead.
         let head = player
             .filter(|player| line.officer.is_none() || !self.bridge_account.is(player.uuid))
-            .map(|player| CardHead::Uuid(player.uuid));
+            .map(|player| CardHead::Emoji(player.uuid));
         let notice = match line.held {
             true => {
                 let invited = invite.as_ref().map(invited_by).into_iter().collect();

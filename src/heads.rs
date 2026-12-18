@@ -4,8 +4,7 @@ use std::time::Duration;
 use reqwest::Client;
 use tracing::{Instrument, warn};
 
-use crate::api::Api;
-use crate::bridge::{Fetch, PlayerUuid, head, player_of};
+use crate::bridge::{PlayerUuid, head};
 use crate::telemetry::{HttpRequest, Outcome};
 
 const HOST: &str = "mc-heads.net";
@@ -25,14 +24,13 @@ pub enum Head {
 
 pub struct Heads {
     client: Client,
-    api: Api,
     // None when the temp directory cannot be written, such as under a read-only root
     // filesystem without a /tmp mount.
     dir: Option<PathBuf>,
 }
 
 impl Heads {
-    pub fn new(api: Api) -> Self {
+    pub fn new() -> Self {
         let dir = std::env::temp_dir().join("hybridge-heads");
         let writable = std::fs::create_dir_all(&dir)
             .and_then(|()| std::fs::write(dir.join("probe"), []))
@@ -43,37 +41,20 @@ impl Heads {
                 .timeout(WAIT)
                 .build()
                 .expect("the HTTP client has a valid configuration"),
-            api,
             dir: writable.then_some(dir),
         }
     }
 
-    // The core checked the name and the UUID, so both are safe in a URL path.
-    pub async fn of(&self, player: &str, uuid: Option<PlayerUuid>) -> Head {
+    pub async fn of(&self, uuid: PlayerUuid) -> Head {
         let Some(dir) = &self.dir else {
-            return Head::Url(head(player));
+            return Head::Url(head(uuid.as_str()));
         };
-        tokio::time::timeout(WAIT, self.cached(dir, player, uuid))
+        tokio::time::timeout(WAIT, self.cached(dir, uuid))
             .await
             .unwrap_or(Head::Missing)
     }
 
-    // The cache goes by UUID, so a player who takes a free name does not get the old head.
-    async fn cached(&self, dir: &Path, player: &str, uuid: Option<PlayerUuid>) -> Head {
-        let uuid = match uuid {
-            Some(uuid) => Some(uuid),
-            None => {
-                let fetched = self
-                    .api
-                    .fetch(Fetch::UuidOfName(player.to_ascii_lowercase()))
-                    .await;
-                let found = fetched.result.ok();
-                found.and_then(|response| player_of(&response.body).map(|(uuid, _)| uuid))
-            }
-        };
-        let Some(uuid) = uuid else {
-            return Head::Url(head(player));
-        };
+    async fn cached(&self, dir: &Path, uuid: PlayerUuid) -> Head {
         let file = dir.join(format!("{uuid}.png"));
         let fresh = tokio::fs::metadata(&file)
             .await

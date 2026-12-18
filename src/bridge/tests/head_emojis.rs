@@ -6,11 +6,11 @@ use super::*;
 const UPLOADED: u64 = 5001;
 
 // A head emoji, an en space, and then the bold name.
-fn head(uuid: PlayerUuid, id: u64) -> String {
+pub(super) fn head(uuid: PlayerUuid, id: u64) -> String {
     format!("<:{uuid}:{id}>\u{2002}")
 }
 
-fn listed(heads: &[(&str, u64)]) -> Event {
+pub(super) fn listed(heads: &[(&str, u64)]) -> Event {
     let emojis = heads.iter().map(|(name, id)| HeadEmoji {
         name: (*name).into(),
         id: NonZeroU64::new(*id).unwrap(),

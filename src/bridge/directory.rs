@@ -4,7 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 use serde_json::Value;
 
 use super::fetch_queue::{Fetch, Fetched, unavailable};
-use super::{Action, CardHead, Core, Part, PlayerUuid, Post, Response};
+use super::{Action, Core, Part, PlayerUuid};
 
 // Mojang lets another player take a changed name only after 37 days, so a stored answer
 // never points at the wrong player.
@@ -294,36 +294,9 @@ impl Core {
         });
         actions
     }
-
-    // The adapter downloads a head by UUID, so a known UUID spares it a Mojang request.
-    pub(super) fn head_uuids(&self, actions: &mut [Action]) {
-        for action in actions {
-            let card = match action {
-                Action::PostCard { card, .. }
-                | Action::Post {
-                    post: Post::Card { card, .. } | Post::Dm { card, .. },
-                    ..
-                }
-                | Action::DirectMessage { card, .. }
-                | Action::EditMessage { card, .. }
-                | Action::EditResponse { card, .. }
-                | Action::Reply { card, .. }
-                | Action::Respond {
-                    response:
-                        Response::Card(card) | Response::UpdateCard(card) | Response::PrivateCard(card),
-                    ..
-                } => card,
-                _ => continue,
-            };
-            card.head_uuid = match &card.head {
-                Some(CardHead::Thumbnail(player)) => self.uuid_of(player),
-                _ => None,
-            };
-        }
-    }
 }
 
-pub fn player_of(body: &str) -> Option<(PlayerUuid, String)> {
+fn player_of(body: &str) -> Option<(PlayerUuid, String)> {
     let json: Value = serde_json::from_str(body).ok()?;
     let uuid = PlayerUuid::parse(&json["id"].as_str()?.to_ascii_lowercase())?;
     Some((uuid, json["name"].as_str()?.to_string()))

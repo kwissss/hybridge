@@ -286,8 +286,7 @@ fn slash_skills_answers_with_a_card() {
             token: "t1".into(),
             card: Card {
                 color: GREEN,
-                head: Some(CardHead::Thumbnail("PolarBlunk".into())),
-                head_uuid: Some(POLARBLUNK),
+                head: Some(CardHead::Thumbnail(POLARBLUNK)),
                 sections: vec!["**PolarBlunk**".into(), facts],
                 buttons: Vec::new(),
             },

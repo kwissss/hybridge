@@ -212,7 +212,6 @@ fn a_join_after_an_invite_from_the_bridge_names_the_officer() {
         card: Card {
             color: GREEN,
             head: None,
-            head_uuid: None,
             sections: vec![
                 "### 👋 [VIP] Steve joined the guild!".into(),
                 "Invited by <@7>".into(),

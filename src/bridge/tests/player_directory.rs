@@ -206,8 +206,8 @@ fn a_card_carries_the_uuid_that_the_bridge_knows() {
         _ => None,
     });
     assert_eq!(
-        card.and_then(|card| card.head_uuid),
-        Some(STEVE),
+        card.and_then(|card| card.head.as_ref()),
+        Some(&CardHead::Thumbnail(STEVE)),
         "{picked:?}"
     );
 }

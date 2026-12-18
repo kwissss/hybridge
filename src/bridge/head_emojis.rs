@@ -2,7 +2,6 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::directory::Waiting;
 use super::{Action, Card, CardHead, ChatPost, Core, PlayerUuid, Post, RelayedLines, Response};
 
 // Between a head emoji and the bold name after it.
@@ -29,9 +28,6 @@ pub(super) struct HeadEmojis {
     listed: Option<Listed>,
     // Posts that wait for a head, in order. A later post to the same place waits behind them.
     held: VecDeque<Held>,
-    next: u64,
-    // A held post waits for the UUID of its player, by the post's number.
-    pub(super) finding: Waiting<u64>,
 }
 
 #[derive(Default)]
@@ -52,12 +48,9 @@ struct Emoji {
 }
 
 struct Held {
-    number: u64,
     place: Place,
     action: Action,
     until: Instant,
-    // The player directory answered, with or without a UUID.
-    found: bool,
 }
 
 // Where a post goes, so posts to one place keep their order.
@@ -108,13 +101,6 @@ impl Core {
         }
     }
 
-    pub(super) fn head_player_found(&mut self, number: u64) {
-        let mut held = self.head_emojis.held.iter_mut();
-        if let Some(held) = held.find(|held| held.number == number) {
-            held.found = true;
-        }
-    }
-
     // The lookup of a guild notification or a chat line gives its held card the head and the
     // sections that needed the UUID. A card that went out after the 5 seconds goes without them.
     pub(super) fn held_card_found(
@@ -146,9 +132,7 @@ impl Core {
         let mut blocked = Vec::new();
         for mut held in std::mem::take(&mut self.head_emojis.held) {
             let late = stopping || now >= held.until;
-            if !blocked.contains(&held.place)
-                && self.ready(&mut held.action, held.found, late, now, &mut out)
-            {
+            if !blocked.contains(&held.place) && self.ready(&mut held.action, late, now, &mut out) {
                 out.push(held.action);
                 continue;
             }
@@ -158,32 +142,19 @@ impl Core {
         for mut action in actions {
             let Some(place) = place_of(&action) else {
                 // Without a place, the action has a deadline or edits a post that went out.
-                self.ready(&mut action, true, true, now, &mut out);
+                self.ready(&mut action, true, now, &mut out);
                 out.push(action);
                 continue;
             };
-            if !blocked.contains(&place) && self.ready(&mut action, false, stopping, now, &mut out)
-            {
+            if !blocked.contains(&place) && self.ready(&mut action, stopping, now, &mut out) {
                 out.push(action);
                 continue;
             }
             blocked.push(place);
-            let number = self.head_emojis.next;
-            self.head_emojis.next += 1;
-            if let Some(CardHead::Emoji(player)) =
-                card_of(&mut action).and_then(|card| card.head.as_ref())
-                && self.uuid_of(player).is_none()
-            {
-                let player = player.clone();
-                self.head_emojis.finding.push(&player, number);
-                out.extend(self.find_uuid(&player, now));
-            }
             self.head_emojis.held.push_back(Held {
-                number,
                 place,
                 action,
                 until: now + WAIT,
-                found: false,
             });
         }
         out
@@ -194,7 +165,6 @@ impl Core {
     fn ready(
         &mut self,
         action: &mut Action,
-        found: bool,
         late: bool,
         now: Instant,
         out: &mut Vec<Action>,
@@ -202,7 +172,7 @@ impl Core {
         let Some(card) = card_of(action) else {
             return true;
         };
-        match self.head_for(card, found, now, out) {
+        match self.head_for(card, now, out) {
             Ready::Head(uuid, id) => put_head(card, uuid, id),
             Ready::Waiting if !late => return false,
             Ready::Without | Ready::Waiting => {
@@ -214,7 +184,7 @@ impl Core {
         true
     }
 
-    fn head_for(&mut self, card: &Card, found: bool, now: Instant, out: &mut Vec<Action>) -> Ready {
+    fn head_for(&mut self, card: &Card, now: Instant, out: &mut Vec<Action>) -> Ready {
         // A notification card waits for its lookup, which also gives sections such as
         // "Invited by", with or without the list of emojis.
         if let Some(CardHead::Notification(_)) = card.head {
@@ -225,12 +195,7 @@ impl Core {
         }
         let uuid = match &card.head {
             Some(CardHead::ChatLine(_)) => return Ready::Waiting,
-            Some(CardHead::Emoji(player)) => match self.uuid_of(player) {
-                Some(uuid) => uuid,
-                None if found => return Ready::Without,
-                None => return Ready::Waiting,
-            },
-            Some(CardHead::Uuid(uuid)) => *uuid,
+            Some(CardHead::Emoji(uuid)) => *uuid,
             Some(CardHead::Thumbnail(_) | CardHead::Notification(_)) | None => {
                 return Ready::Without;
             }

@@ -67,14 +67,14 @@ impl Core {
         if !due.is_empty() {
             actions.push(self.save_join_dates());
         }
-        for (_, name, years) in due {
+        for (joined, name, years) in due {
             let text = format!(
                 "{name} joined the guild {} ago today.",
                 plural(years, "year")
             );
             if let Some(channel) = self.settings.guild_channel() {
                 let section = format!("### 🎉 {}", escaped(&text));
-                let card = Card::new(GREEN, Some(&name), vec![section], Vec::new());
+                let card = Card::new(GREEN, Some(joined.uuid), vec![section], Vec::new());
                 actions
                     .extend(self.post_after_batches(channel, Action::PostCard { channel, card }));
             }
