@@ -20,7 +20,6 @@ pub enum Post {
         embed: Embed,
         buttons: Vec<Button>,
     },
-    // A DM with a card.
     Dm {
         member: NonZeroU64,
         card: Card,

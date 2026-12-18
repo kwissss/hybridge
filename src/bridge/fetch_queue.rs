@@ -82,7 +82,6 @@ struct Hypixel {
 }
 
 impl FetchQueue {
-    // Returns the fetches that go now.
     pub fn ask(&mut self, fetch: Fetch, now: Instant) -> Vec<Fetch> {
         if !self.asked.insert(fetch.clone()) {
             return vec![];
@@ -131,7 +130,6 @@ impl FetchQueue {
         Some(fetched)
     }
 
-    // Returns the fetches that go now.
     pub fn tick(&mut self, now: Instant) -> Vec<Fetch> {
         let mojang = &mut self.mojang;
         while mojang
