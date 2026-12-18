@@ -124,7 +124,7 @@ fn mute_runs_in_game_and_answers_with_hypixels_reply() {
             Action::Fetch(Fetch::UuidOfName("steve".into())),
             card_to(
                 GUILD_CHANNEL,
-                notification("Alice (Discord) has muted [VIP] Steve for 1h", "Steve", RED)
+                notification("Alice (Discord) has muted [VIP] Steve for 1h", RED)
             ),
         ]
     );
@@ -171,13 +171,9 @@ fn promotions_name_the_officer_at_the_end() {
         actions.last(),
         Some(&card_to(
             GUILD_CHANNEL,
-            with_uuid(
-                notification(
-                    "[VIP] Steve was promoted from Member to Officer by Alice (Discord)",
-                    "Steve",
-                    GREEN
-                ),
-                auto_links::STEVE
+            notification(
+                "[VIP] Steve was promoted from Member to Officer by Alice (Discord)",
+                GREEN
             )
         ))
     );
@@ -407,13 +403,9 @@ fn setrank_runs_and_names_the_officer() {
             audit("Set Rank", "/setrank Steve Officer", PROMOTED, GREEN),
             card_to(
                 GUILD_CHANNEL,
-                with_uuid(
-                    notification(
-                        "[VIP] Steve was promoted from Member to Officer by Alice (Discord)",
-                        "Steve",
-                        GREEN
-                    ),
-                    auto_links::STEVE
+                notification(
+                    "[VIP] Steve was promoted from Member to Officer by Alice (Discord)",
+                    GREEN
                 )
             ),
         ]
@@ -462,7 +454,7 @@ fn everyone_mutes_and_unmutes_the_whole_guild_chat() {
         );
         assert_eq!(
             actions.last(),
-            Some(&card_to(GUILD_CHANNEL, notification(notice, "", color))),
+            Some(&card_to(GUILD_CHANNEL, notification(notice, color))),
             "{command}"
         );
     }

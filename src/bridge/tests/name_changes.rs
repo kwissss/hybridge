@@ -45,10 +45,7 @@ fn name_changed_settings(linked: bool) -> (Settings, Kept) {
 fn name_change_notice() -> Action {
     card_to(
         OFFICER_CHANNEL,
-        with_uuid(
-            notification("OldSteve is now Steve", "Steve", YELLOW),
-            STEVE,
-        ),
+        notification("OldSteve is now Steve", YELLOW),
     )
 }
 

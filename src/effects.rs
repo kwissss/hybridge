@@ -187,6 +187,17 @@ impl Effects {
                     let _ = self.priority.send(Event::Posted { tag, message: None });
                 }
             }
+            // A post waits for the head, so the upload does not wait behind the post queue.
+            Action::UploadHeadEmoji { uuid, replaces } => {
+                let (poster, priority) = (self.poster.clone(), self.priority.clone());
+                tokio::spawn(
+                    async move {
+                        let emoji = poster.upload_head_emoji(&uuid, replaces).await;
+                        let _ = priority.send(Event::HeadEmojiUploaded { uuid, emoji });
+                    }
+                    .in_current_span(),
+                );
+            }
             Action::DeleteMessage { message } => {
                 self.post(|poster| async move { poster.delete_message(message).await })
                     .await;

@@ -390,6 +390,8 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::Posted { .. } => "posted",
         Event::WebhookRefused(_) => "webhook_refused",
         Event::Written(_) => "written",
+        Event::HeadEmojis(_) => "head_emojis",
+        Event::HeadEmojiUploaded { .. } => "head_emoji_uploaded",
     }
 }
 
@@ -410,6 +412,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::SyncRoles { .. } => "sync_roles",
         Action::Post { .. } => "post",
         Action::DirectMessage { .. } => "direct_message",
+        Action::UploadHeadEmoji { .. } => "upload_head_emoji",
         Action::EditMessage { .. } => "edit_message",
         Action::DeleteMessage { .. } => "delete_message",
         Action::SetAccountState(_) => "set_account_state",

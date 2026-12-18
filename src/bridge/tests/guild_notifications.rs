@@ -5,55 +5,43 @@ fn guild_notifications_become_compact_cards() {
     let cases = [
         (
             "Guild > Steve joined.",
-            notification("Steve joined.", "Steve", GREEN),
+            notification("Steve joined.", GREEN),
         ),
-        (
-            "Guild > Steve left.",
-            notification("Steve left.", "Steve", RED),
-        ),
+        ("Guild > Steve left.", notification("Steve left.", RED)),
         (
             "[MVP+] Alex left the guild!",
-            notification("[MVP+] Alex left the guild!", "Alex", RED),
+            notification("[MVP+] Alex left the guild!", RED),
         ),
         (
             "[VIP] Steve was kicked from the guild by [MVP++] Boss!",
             notification(
                 "[VIP] Steve was kicked from the guild by [MVP++] Boss!",
-                "Steve",
                 RED,
             ),
         ),
         (
             "[VIP] Steve was promoted from Member to Officer",
-            notification(
-                "[VIP] Steve was promoted from Member to Officer",
-                "Steve",
-                GREEN,
-            ),
+            notification("[VIP] Steve was promoted from Member to Officer", GREEN),
         ),
         (
             "[VIP] Steve was demoted from Officer to Member",
-            notification(
-                "[VIP] Steve was demoted from Officer to Member",
-                "Steve",
-                RED,
-            ),
+            notification("[VIP] Steve was demoted from Officer to Member", RED),
         ),
         (
             "[MVP++] Boss has muted [VIP] Steve for 1h",
-            notification("[MVP++] Boss has muted [VIP] Steve for 1h", "Steve", RED),
+            notification("[MVP++] Boss has muted [VIP] Steve for 1h", RED),
         ),
         (
             "[MVP++] Boss has unmuted [VIP] Steve",
-            notification("[MVP++] Boss has unmuted [VIP] Steve", "Steve", GREEN),
+            notification("[MVP++] Boss has unmuted [VIP] Steve", GREEN),
         ),
         (
             "[MVP++] Boss has muted the guild chat for 30m",
-            notification("[MVP++] Boss has muted the guild chat for 30m", "Boss", RED),
+            notification("[MVP++] Boss has muted the guild chat for 30m", RED),
         ),
         (
             "[MVP++] Boss has unmuted the guild chat!",
-            notification("[MVP++] Boss has unmuted the guild chat!", "Boss", GREEN),
+            notification("[MVP++] Boss has unmuted the guild chat!", GREEN),
         ),
         // From research of Hypixel's guild news lines, not captured.
         (
@@ -66,19 +54,11 @@ fn guild_notifications_become_compact_cards() {
         ),
         (
             "Guild > [MVP++] Boss gifted the MVP+ rank to Steve!",
-            notification(
-                "[MVP++] Boss gifted the MVP+ rank to Steve!",
-                "Steve",
-                GREEN,
-            ),
+            notification("[MVP++] Boss gifted the MVP+ rank to Steve!", GREEN),
         ),
         (
             "[MVP++] Boss gifted 30 Days of MVP++ to Steve!",
-            notification(
-                "[MVP++] Boss gifted 30 Days of MVP++ to Steve!",
-                "Steve",
-                GREEN,
-            ),
+            notification("[MVP++] Boss gifted 30 Days of MVP++ to Steve!", GREEN),
         ),
     ];
     for (text, expected) in cases {
@@ -98,10 +78,7 @@ fn guild_notifications_go_to_their_own_channel() {
     let mut core = core_from(settings().with_notification_channel(Some(notification_channel)));
     assert_eq!(
         without_last_seen(core.handle(line(promoted), Instant::now())),
-        [card_to(
-            notification_channel,
-            notification(promoted, "Steve", GREEN)
-        )]
+        [card_to(notification_channel, notification(promoted, GREEN))]
     );
 }
 
@@ -119,34 +96,32 @@ fn guild_notifications_comes_after_waiting_lines() {
                 Chat::Guild,
                 1
             ),
-            card_to(GUILD_CHANNEL, notification("Steve left.", "Steve", RED)),
+            card_to(GUILD_CHANNEL, notification("Steve left.", RED)),
         ]
     );
 }
 
 fn guild_news(text: &str) -> Card {
-    notification(text, "", GREEN)
+    notification(text, GREEN)
 }
 
 #[test]
-fn a_player_who_joins_the_guild_gets_a_card_with_their_head() {
+fn a_player_who_joins_the_guild_gets_a_card() {
     let cases = [
         (
             "[VIP] Steve joined the guild!",
             "### 👋 [VIP] Steve joined the guild!",
-            "Steve",
         ),
         (
             "Alex_2 joined the guild!",
             "### 👋 Alex\\_2 joined the guild!",
-            "Alex_2",
         ),
     ];
-    for (text, section, player) in cases {
+    for (text, section) in cases {
         let mut core = core_from(settings());
         assert_eq!(
             without_last_seen(core.handle(line(text), Instant::now())),
-            [join_card(section, player)],
+            [join_card(section)],
             "{text}"
         );
     }

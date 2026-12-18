@@ -42,8 +42,8 @@ fn offer_dm() -> Action {
         member: id(8),
         card: Card {
             color: GREEN,
-            head: Some("Steve".into()),
-            head_uuid: Some(STEVE.into()),
+            head: None,
+            head_uuid: None,
             sections: vec![
                 format!(
                     "## 🎟️ A slot is yours\nA slot in **TEST Guild Pls Ignore** is free for you until {OFFER_END}."
@@ -60,8 +60,8 @@ fn offer_dm() -> Action {
 fn offer_card(text: &str, color: u32, buttons: Vec<Button>) -> Card {
     Card {
         color,
-        head: Some("Steve".into()),
-        head_uuid: Some(STEVE.into()),
+        head: None,
+        head_uuid: None,
         sections: vec![format!("## 🎟️ Waitlist offer\n{text}")],
         buttons,
     }
@@ -262,7 +262,7 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
                 joined: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_004),
                 celebrated: None,
             }])),
-            known(steve_joined(), STEVE),
+            steve_joined(),
         ]
     );
 }

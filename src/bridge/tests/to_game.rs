@@ -167,6 +167,11 @@ fn replies_name_the_target() {
             "Alice [to] Steve_99: hi",
         ),
         (
+            "reply to a relayed line in the card style with the player's head",
+            bridge_card("<:8667ba71b85a4004af54457a9734eed7:77>\u{2002}**Steve**\nhi all"),
+            "Alice [to] Steve: hi",
+        ),
+        (
             "reply to a notice card of the bridge",
             bridge_card("**Hybridge is online.**"),
             "Alice: hi",

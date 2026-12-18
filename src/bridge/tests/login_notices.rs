@@ -22,20 +22,11 @@ fn members() -> Kept {
     ])
 }
 
-fn login_post(text: &str, player: &str, color: u32) -> Action {
+fn login_post(text: &str, color: u32) -> Action {
     untagged_post(Post::Card {
         channel: GUILD_CHANNEL,
-        card: seen(text, player, color),
+        card: notification(text, color),
     })
-}
-
-// The player directory knows both members, so their cards carry the UUID for the head.
-fn seen(text: &str, player: &str, color: u32) -> Card {
-    let uuid = if player == "Steve" { STEVE } else { ALEX };
-    Card {
-        head_uuid: Some(uuid.into()),
-        ..notification(text, player, color)
-    }
 }
 
 fn deleted(message: MessageRef) -> Action {
@@ -48,15 +39,12 @@ fn latest_deletes_the_players_previous_notice_from_the_last_hour() {
     let now = Instant::now();
     let login = without_saves(core.handle(line("Guild > Steve joined."), now));
     let answer = posted(&login, Some(FIRST));
-    assert_eq!(
-        untagged(login),
-        [login_post("Steve joined.", "Steve", GREEN)]
-    );
+    assert_eq!(untagged(login), [login_post("Steve joined.", GREEN)]);
     assert_eq!(core.handle(answer, now), []);
     let logout = without_saves(core.handle(line("Guild > Steve left."), now + 59 * MINUTE));
     assert_eq!(
         untagged(logout),
-        [login_post("Steve left.", "Steve", RED), deleted(FIRST)]
+        [login_post("Steve left.", RED), deleted(FIRST)]
     );
 }
 
@@ -67,9 +55,9 @@ fn latest_keeps_a_notice_from_an_hour_ago_and_other_players_notices() {
     let login = without_saves(core.handle(line("Guild > Steve joined."), now));
     core.handle(posted(&login, Some(FIRST)), now);
     let alex = without_saves(core.handle(line("Guild > Alex joined."), now));
-    assert_eq!(untagged(alex), [login_post("Alex joined.", "Alex", GREEN)]);
+    assert_eq!(untagged(alex), [login_post("Alex joined.", GREEN)]);
     let logout = without_saves(core.handle(line("Guild > Steve left."), now + 60 * MINUTE));
-    assert_eq!(untagged(logout), [login_post("Steve left.", "Steve", RED)]);
+    assert_eq!(untagged(logout), [login_post("Steve left.", RED)]);
 }
 
 #[test]
@@ -96,7 +84,7 @@ fn latest_waits_for_the_uuid_of_an_unknown_player() {
         untagged(logout),
         [untagged_post(Post::Card {
             channel: GUILD_CHANNEL,
-            card: notification("Steve left.", "Steve", RED),
+            card: notification("Steve left.", RED),
         })]
     );
     let answer = fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE);
@@ -113,7 +101,7 @@ fn on_keeps_every_notice() {
     for (text, color) in [("Steve joined.", GREEN), ("Steve left.", RED)] {
         assert_eq!(
             without_saves(core.handle(line(&format!("Guild > {text}")), now)),
-            [card_to(GUILD_CHANNEL, seen(text, "Steve", color))],
+            [card_to(GUILD_CHANNEL, notification(text, color))],
             "{text}"
         );
     }
@@ -129,6 +117,6 @@ fn off_posts_no_login_notices_and_other_guild_notifications_still_post() {
     let promoted = "[VIP] Steve was promoted from Member to Officer";
     assert_eq!(
         without_saves(core.handle(line(promoted), now)),
-        [card_to(GUILD_CHANNEL, seen(promoted, "Steve", GREEN))]
+        [card_to(GUILD_CHANNEL, notification(promoted, GREEN))]
     );
 }

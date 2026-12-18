@@ -72,7 +72,7 @@ fn polarblunk_level() -> Card {
     ]);
     Card {
         color: GREEN,
-        head: Some("PolarBlunk".into()),
+        head: Some(CardHead::Thumbnail("PolarBlunk".into())),
         head_uuid: Some(POLARBLUNK.into()),
         sections: vec!["**PolarBlunk**".into(), facts],
         buttons: Vec::new(),

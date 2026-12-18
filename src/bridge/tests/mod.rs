@@ -18,6 +18,7 @@ mod durations;
 mod expected_cards;
 mod guild_notifications;
 mod guild_settings;
+mod head_emojis;
 mod help;
 mod hypixel_filters;
 mod hypixel_news;
@@ -71,7 +72,6 @@ use super::*;
 use crate::config::Source;
 use expected_cards::{
     alert, audited, card_text, card_to, facts_of, facts_section, notice, notification, titled,
-    with_uuid,
 };
 
 const GUILD_CHANNEL: NonZeroU64 = NonZeroU64::new(42).unwrap();
@@ -202,12 +202,12 @@ fn without_saves(actions: Vec<Action>) -> Vec<Action> {
         .collect()
 }
 
-fn join_card(section: &str, player: &str) -> Action {
+fn join_card(section: &str) -> Action {
     Action::PostCard {
         channel: GUILD_CHANNEL,
         card: Card {
             color: GREEN,
-            head: Some(player.into()),
+            head: None,
             head_uuid: None,
             sections: vec![section.into()],
             buttons: Vec::new(),
@@ -272,7 +272,7 @@ fn posted(actions: &[Action], message: Option<MessageRef>) -> Event {
 
 // The card for the line "[VIP] Steve joined the guild!".
 fn steve_joined() -> Action {
-    join_card("### 👋 [VIP] Steve joined the guild!", "Steve")
+    join_card("### 👋 [VIP] Steve joined the guild!")
 }
 
 // Captured from the bridge account's /g online in the test guild.

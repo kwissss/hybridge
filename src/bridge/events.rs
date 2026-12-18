@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 
 use super::{
-    BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, Link, MessageRef, Panel, PanelInput,
-    Part, Post, PostTag,
+    BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, Link, MessageRef, Panel,
+    PanelInput, Part, Post, PostTag,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -52,6 +52,13 @@ pub enum Event {
     WebhookRefused(PostTag),
     // The outcome of a write to the database: each failure, and the first success after one.
     Written(Result<(), String>),
+    // The application's emojis at the start, or None when Discord did not list them.
+    HeadEmojis(Option<Vec<HeadEmoji>>),
+    // The new emoji of a player's head, or None when the upload failed.
+    HeadEmojiUploaded {
+        uuid: String,
+        emoji: Option<NonZeroU64>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -298,6 +305,12 @@ pub enum Action {
     Post {
         tag: PostTag,
         post: Post,
+    },
+    // Uploads the head of the player with this UUID as an application emoji, after it deletes
+    // the emoji that it replaces. Event::HeadEmojiUploaded answers.
+    UploadHeadEmoji {
+        uuid: String,
+        replaces: Option<NonZeroU64>,
     },
     // A DM with a card, whose message ID nobody needs.
     DirectMessage {

@@ -24,6 +24,7 @@ mod events;
 mod fetch_queue;
 mod guild_api;
 mod guild_ranks;
+mod head_emojis;
 mod hypixel_news;
 mod in_game;
 mod inactivity;
@@ -85,7 +86,7 @@ pub use auto_ranks::RankRule;
 pub use bans::Ban;
 use bans::Bans;
 use bridge_account::BridgeAccount;
-pub use cards::Card;
+pub use cards::{Card, CardHead};
 use cards::{GREEN, RED, YELLOW, alert, login_prompt, notice, notification};
 pub use cards::{head, unix};
 pub use chat_line::Chat;
@@ -111,6 +112,8 @@ pub use events::{
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
+pub use head_emojis::HeadEmoji;
+use head_emojis::HeadEmojis;
 use hypixel_news::HypixelNews;
 pub use inactivity::InactivityNotice;
 pub use invites::Invite;
@@ -254,6 +257,7 @@ pub struct Core {
     kicking: Waiting<(String, SystemTime)>,
     unhandled: Unhandled,
     news: HypixelNews,
+    head_emojis: HeadEmojis,
     // The last write to the database failed.
     writes_failing: bool,
 }
@@ -329,11 +333,13 @@ impl Core {
             login_notices: LoginNoticeState::default(),
             unhandled: Unhandled::default(),
             news: HypixelNews::new(skyblock_version),
+            head_emojis: HeadEmojis::default(),
             writes_failing: false,
         }
     }
 
     pub fn handle(&mut self, event: Event, now: Instant) -> Vec<Action> {
+        let stopping = event == Event::ShuttingDown;
         let first = self.started.is_none();
         if first {
             self.start_mutes(now);
@@ -380,7 +386,7 @@ impl Core {
         actions.extend(self.send_queue.waiting());
         self.address(&mut actions);
         self.head_uuids(&mut actions);
-        actions
+        self.place_head_emojis(actions, stopping, now)
     }
 
     // The core knows the channels, so it addresses what the adapter posts for it.
@@ -457,6 +463,14 @@ impl Core {
             Event::Posted { tag, message } => self.posted(tag, message, now),
             Event::WebhookRefused(tag) => self.post_refused(tag, now),
             Event::Written(result) => self.written(result),
+            Event::HeadEmojis(emojis) => {
+                self.head_emojis_listed(emojis);
+                vec![]
+            }
+            Event::HeadEmojiUploaded { uuid, emoji } => {
+                self.head_emoji_uploaded(uuid, emoji);
+                vec![]
+            }
         }
     }
 

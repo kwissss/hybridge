@@ -167,8 +167,12 @@ A post in a bridge channel about the bridge itself, such as that it is online, o
 _Avoid_: Announcement, status message
 
 **Card**:
-A message of the bot in Discord's layout components: a box in a color, with a player's head, sections, and buttons. Every post, answer, alert, and audit entry of the bridge is a card, such as the join request, the answer to a slash command, and the post about a player who joined the guild. A card holds at most 4,000 characters of text.
+A message of the bot in Discord's layout components: a box in a color, with sections and buttons. A card that names a player shows the player's head emoji before the bold name, and a card about one player in depth, such as the member card, a lookup answer, or a join request, shows the head large beside its first section instead. Every post, answer, alert, and audit entry of the bridge is a card, such as the join request, the answer to a slash command, and the post about a player who joined the guild. A card holds at most 4,000 characters of text.
 _Avoid_: Embed (only the `embed` chat style uses one), panel (the `/config` screen)
+
+**Head emoji**:
+A player's head as an emoji of the bot's Discord application, named by the player's UUID without dashes, which any server can show. The bridge lists the emojis at the start and uploads a head the first time a card needs it. The card waits a few hundred milliseconds for the upload, and goes without the head after 5 seconds or when the upload failed, which the bridge does not try again until the next start. Near Discord's limit of 2000 emojis, the least recently used head makes room.
+_Avoid_: Avatar, skin icon, face
 
 **Chat style**:
 How the bridge shows lines from the game in a bridge channel. `embed` puts the player's head and name over the lines in the rank color. `card` puts the name in bold over the lines in a card. `player_card` and `player` post through a webhook of the bot with the player's name and head, as a card or as plain text. No style shows the Hypixel rank. A reply to a post in any style names its player in the game: the `embed` and `card` styles read the player's name from the post, and the player styles find the player's UUID by the post's message ID.

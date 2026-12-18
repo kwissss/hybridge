@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::cards::{RED, alert, escaped, head};
 use super::directory::{Player, Unknown, Waiting, valid_player_name};
+use super::head_emojis::{HEAD_GAP, HEAD_ROOM};
 use super::posts::Owner;
 use super::{Action, Card, Chat, Core, MessageRef, Post, Relayed};
 
@@ -83,9 +84,13 @@ pub fn relayed_player<'a>(author_line: &'a str, icon_url: Option<&str>) -> Optio
 }
 
 // Reads the player name back from a card of the card style, whose first line is only the name
-// in bold, over the lines.
+// in bold, after the player's head emoji if it has one, over the lines.
 pub fn carded_player(text: &str) -> Option<String> {
     let (first, _) = text.split_once('\n')?;
+    let first = match first.split_once(HEAD_GAP) {
+        Some((head, name)) if head.starts_with("<:") && head.ends_with('>') => name,
+        _ => first,
+    };
     let name = first
         .strip_prefix("**")?
         .strip_suffix("**")?
@@ -171,7 +176,9 @@ impl Batch {
                     && parts.iter().all(|part| length(part) <= 4096)
                     && text + name * parts.len() <= 6000
             }
-            ChatStyle::Card => parts.len() == 1 && length(&self.title()) + 1 + text <= 4000,
+            ChatStyle::Card => {
+                parts.len() == 1 && HEAD_ROOM + length(&self.title()) + 1 + text <= 4000
+            }
             ChatStyle::PlayerCard => parts.len() == 1 && text <= 4000,
             ChatStyle::Player => parts.len() == 1 && text <= 2000,
         }
@@ -181,14 +188,8 @@ impl Batch {
         format!("**{}**", escaped(&self.name))
     }
 
-    fn card(&self, sections: Vec<String>) -> Card {
-        Card {
-            color: self.color,
-            head: None,
-            head_uuid: None,
-            sections,
-            buttons: Vec::new(),
-        }
+    fn card(&self, head: Option<&str>, sections: Vec<String>) -> Card {
+        Card::new(self.color, head, sections, Vec::new())
     }
 
     fn as_player(&self, avatar: String) -> AsPlayer {
@@ -214,11 +215,12 @@ impl Batch {
                     .collect(),
             ),
             ChatStyle::Card => {
-                RelayedLines::Card(self.card(vec![format!("{}\n{text}", self.title())]))
+                let section = format!("{}\n{text}", self.title());
+                RelayedLines::Card(self.card(Some(&self.name), vec![section]))
             }
             ChatStyle::PlayerCard => RelayedLines::PlayerCard {
                 player: self.as_player(avatar),
-                card: self.card(vec![text]),
+                card: self.card(None, vec![text]),
             },
             ChatStyle::Player => RelayedLines::Player {
                 player: self.as_player(avatar),

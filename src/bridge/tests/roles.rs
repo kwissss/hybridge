@@ -81,14 +81,7 @@ fn rank_changes_and_leaves_update_the_roles() {
             sync(&[VERIFIED, MEMBER, PLAIN], &[OFFICER]),
             card_to(
                 GUILD_CHANNEL,
-                with_uuid(
-                    notification(
-                        "[VIP] Steve was demoted from Officer to Member",
-                        "Steve",
-                        RED
-                    ),
-                    auto_links::STEVE
-                )
+                notification("[VIP] Steve was demoted from Officer to Member", RED)
             ),
         ]
     );

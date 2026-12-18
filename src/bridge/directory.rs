@@ -4,7 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 use serde_json::Value;
 
 use super::fetch_queue::{Fetch, Fetched, unavailable};
-use super::{Action, Core, Part, Post, Response};
+use super::{Action, CardHead, Core, Part, Post, Response};
 
 // Mojang lets another player take a changed name only after 37 days, so a stored answer
 // never points at the wrong player.
@@ -295,11 +295,10 @@ impl Core {
                 } => card,
                 _ => continue,
             };
-            card.head_uuid = card
-                .head
-                .as_deref()
-                .and_then(|player| self.uuid_of(player))
-                .map(String::from);
+            card.head_uuid = match &card.head {
+                Some(CardHead::Thumbnail(player)) => self.uuid_of(player).map(String::from),
+                _ => None,
+            };
         }
     }
 }
