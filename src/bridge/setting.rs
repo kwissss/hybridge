@@ -3,23 +3,15 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::panel_pages::Area;
 use super::setting_controls::{Form, short_form};
-use super::setting_fields::{Field, field};
+use super::setting_fields::field;
+use super::setting_spec::Spec;
+pub use super::setting_spec::describe;
 use super::setting_value::SettingKind;
 pub use super::setting_value::SettingValue;
 use super::{Chat, ChatStyle, LinkEncoder, LoginNotices, in_game};
 use crate::config::Source;
 
 pub const DEFAULT_PREFIX: &str = "!";
-
-// What a setting is apart from its value: its name in the variables and the store, its label
-// in the audit entries, the page that shows and resets it, and its field there.
-struct Spec {
-    name: &'static str,
-    label: &'static str,
-    page: Area,
-    form: Option<Form>,
-    field: Field,
-}
 
 // One entry gives a setting its key, its member and kind in Settings, the name of its test
 // builder, the view that its getter gives of a list or a text, its default, and its spec.
@@ -88,7 +80,7 @@ macro_rules! settings {
                 }
             }
 
-            fn spec(self) -> Spec {
+            pub(super) fn spec(self) -> Spec {
                 match self {
                     $(Key::$key => Spec {
                         name: $name,
@@ -410,61 +402,4 @@ impl Settings {
         self.wall_start = wall_start;
         self
     }
-}
-
-impl Key {
-    pub fn name(self) -> &'static str {
-        self.spec().name
-    }
-
-    pub fn from_name(name: &str) -> Option<Key> {
-        KEYS.into_iter().find(|key| key.name() == name)
-    }
-
-    pub fn label(self) -> &'static str {
-        self.spec().label
-    }
-
-    pub(super) fn page(self) -> Area {
-        self.spec().page
-    }
-
-    pub(super) fn field(self) -> Field {
-        self.spec().field
-    }
-
-    pub(super) fn form(self) -> Option<Form> {
-        self.spec().form
-    }
-
-    pub fn parse(self, text: &str) -> Result<SettingValue, String> {
-        self.kind().parse(text)
-    }
-
-    // The value of the store's text, or the default when the text is missing or unreadable.
-    pub fn read(self, text: Option<&str>) -> SettingValue {
-        text.and_then(|text| self.parse(text).ok())
-            .unwrap_or_else(|| self.default_value())
-    }
-
-    // The value as the store keeps it, or None for the default.
-    pub fn stored(self, value: &SettingValue) -> Option<String> {
-        (*value != self.default_value()).then(|| value.encode())
-    }
-
-    pub fn role_sync(self) -> bool {
-        matches!(
-            self,
-            Key::VerifiedRole
-                | Key::GuildMemberRoles
-                | Key::JoinRoles
-                | Key::RankRoles
-                | Key::SyncNicknames
-        )
-    }
-}
-
-// A value in the store's text as the panel shows it, such as in the change history.
-pub fn describe(key: Key, text: Option<&str>) -> String {
-    key.read(text).describe()
 }
