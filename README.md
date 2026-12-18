@@ -201,7 +201,7 @@ Each event that Hybridge handles, such as a chat line or a slash command, starts
 | `hybridge_messages_relayed_total` | counter | the messages that reached the other side, for each `to` side and `chat`: `guild` or `officer`. A message to the game counts when the game shows it, and a message to Discord counts when Discord takes the post. |
 | `hybridge_bridge_account_muted` | gauge | 1 while Hypixel reports the bridge account as muted |
 | `hybridge_bridge_account_in_guild` | gauge | 0 while Hypixel reports the bridge account outside a guild |
-| `hybridge_event_duration_seconds` | histogram | the time to handle an event and apply its actions, for each `event` |
+| `hybridge_event_duration_seconds` | histogram | the time to handle an event and apply its actions, without the Discord posts, for each `event` |
 | `http_client_request_duration_seconds` | histogram | the requests to Discord, Hypixel, and Mojang, for each host, method, path, and status or `error_type` |
 | `hybridge_hypixel_rate_limit_remaining` | gauge | the requests left for the Hypixel API key until its limit resets |
 

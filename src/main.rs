@@ -96,9 +96,10 @@ async fn main() -> ExitCode {
     let api = Api::new(api_key.clone());
     // One client holds one rate limiter, so calls to the same route wait for each other.
     let discord = Arc::new(twilight_http::Client::new(token.clone()));
-    let poster = Poster::new(discord.clone(), Heads::new(api.clone()));
+    let poster = Arc::new(Poster::new(discord.clone(), Heads::new(api.clone())));
+    let (posts, mut post_worker) = effects::spawn_posts();
     let (role_jobs, mut role_worker) = discord::role_sync::spawn(discord.clone());
-    let panel_poster = PanelPoster::new(discord.clone());
+    let panel_poster = Arc::new(PanelPoster::new(discord.clone()));
     let member_finder = Arc::new(MemberFinder::new(discord.clone()));
     let wall_start = SystemTime::now();
     let mut settings = Settings {
@@ -133,6 +134,7 @@ async fn main() -> ExitCode {
     let effects = Effects {
         to_minecraft,
         poster,
+        posts,
         api,
         fetched,
         readiness: readiness.clone(),
@@ -174,17 +176,18 @@ async fn main() -> ExitCode {
                 _ = gateway => "the Discord gateway",
                 _ = minecraft_stopped => "the Minecraft thread",
                 _ = token_refresh => "the token refresh",
+                _ = &mut post_worker => "the Discord posts",
                 _ = &mut role_worker => "the role sync",
                 _ = &mut store_worker => "the database writer",
             }
         } => {
             error!(part, "a part of the bridge stopped, so the process exits");
-            stop(&shutdown, core_task, role_worker, store_worker).await;
+            stop(&shutdown, core_task, post_worker, role_worker, store_worker).await;
             ExitCode::FAILURE
         }
         () = shutdown_signal() => {
             info!("shutting down");
-            stop(&shutdown, core_task, role_worker, store_worker).await;
+            stop(&shutdown, core_task, post_worker, role_worker, store_worker).await;
             ExitCode::SUCCESS
         }
     };
@@ -196,14 +199,21 @@ async fn main() -> ExitCode {
 async fn stop(
     shutdown: &mpsc::UnboundedSender<Event>,
     core_task: JoinHandle<()>,
+    post_worker: JoinHandle<()>,
     role_worker: JoinHandle<()>,
     store_worker: JoinHandle<()>,
 ) {
     let _ = shutdown.send(Event::ShuttingDown);
     // The offline notice must not hold up the stop for long.
-    if !core_task.is_finished() {
-        let _ = tokio::time::timeout(Duration::from_secs(5), core_task).await;
-    }
+    let _ = tokio::time::timeout(Duration::from_secs(5), async {
+        if !core_task.is_finished() {
+            let _ = core_task.await;
+        }
+        if !post_worker.is_finished() {
+            let _ = post_worker.await;
+        }
+    })
+    .await;
     // A role removal after /unlink is saved nowhere else, so the queue empties first.
     // With the telemetry flush, a stop can take 31 seconds, so the grace period of the
     // container runtime must be longer.
