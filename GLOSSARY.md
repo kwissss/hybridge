@@ -97,7 +97,7 @@ One screen of the `/config` panel, such as Channels or MOTD. Only admins use the
 _Avoid_: Tab, screen
 
 **Rank picker**:
-The guild's ranks on a page, for an admin to choose from: the protected ranks, the rank roles, a rank ceiling, or the ranks of the rank rules. It lists the guild's ranks in the member list's order, then each chosen rank that the guild does not have. It matches a rank in any case, as Hypixel does, and shows the guild's spelling. Until the bridge reads the member list, a note says that the ranks are on their way.
+The guild's ranks on a page, for an admin to choose from: the protected ranks, the rank roles, a rank ceiling, or the ranks of the rank rules. It lists the guild's ranks in the member list's order, then each chosen rank that the guild does not have. It matches a rank in any case, as Hypixel does, and shows the guild's spelling. Until the bridge reads the member list, a note says that the ranks are on their way, or, while the bridge is not connected to Hypixel, that they show once it is.
 _Avoid_: Rank selector, rank menu
 
 **MOTD**:
@@ -109,7 +109,7 @@ A MOTD that the bridge writes at a start time that an officer sets on the MOTD p
 _Avoid_: Timed MOTD, MOTD event
 
 **Member list**:
-The guild's members and their ranks, which the bridge reads in the game with `/g members`. The bridge holds each member by UUID: a listed name that the player directory does not know yet waits as pending until the directory answers. It reads the list after a login, when a feature needs a fresh one, and every 6 hours while role sync or auto-link is on. Joins, leaves, kicks, and rank changes update it between reads.
+The guild's members and their ranks, which the bridge reads in the game with `/g members`. The bridge holds each member by UUID: a listed name that the player directory does not know yet waits as pending until the directory answers, or until the next list when the directory finds no UUID for the name. While role sync or auto-link is on, the bridge reads the list after a login and every 6 hours. It also reads the list when a feature waits for the first one or needs a fresh one. Joins, leaves, kicks, and rank changes update it between reads.
 _Avoid_: Roster
 
 **Last seen**:
@@ -257,7 +257,7 @@ The highest guild rank that the members of a Discord role may give, which admins
 _Avoid_: Max rank, rank cap
 
 **Officer action**:
-One run of a moderation command or a ban, from a slash command, a command with the prefix in a bridge channel, the member card, the Bans page, or the purge. It passes its gates in a fixed order: the officer's level, the daily limit, the player's UUID for an invite, a ban, or a rank change, the rank limit, the name check, the approval request, the count against the daily limit, and the run. The first gate works out the officer's level once, and the action keeps it across every wait. After each wait, the action goes on at the next gate, and it checks the daily limit again. In the code, it is an `OfficerAction`.
+One run of a moderation command or a ban, from a slash command, a command with the prefix in a bridge channel, the member card, the Bans page, or the purge. It passes its gates in a fixed order: the officer's level, the daily limit, the player's UUID for an invite, a ban, or a rank change, the rank limit, the name check, the approval request, the count against the daily limit, and the run. An entry that shows a form first, such as a button of the member card, checks the level with the same rule before the form. The first gate then works out the action's level once, and the action keeps it across every wait. After each wait, the action goes on at the next gate, and it checks the daily limit again. In the code, it is an `OfficerAction`.
 _Avoid_: Moderation request, ban request
 
 **Invite**:
