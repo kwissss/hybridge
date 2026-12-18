@@ -20,7 +20,8 @@ use super::{Action, Card, Core, Interaction, Kick, MessageRef, Response};
 pub(super) struct OfficerAction {
     pub(super) definition: &'static Definition,
     pub(super) officer: Officer,
-    // As the officer wrote it, for the audit entry.
+    // As the officer wrote it, for the audit entry, with the player as the player directory
+    // spells them once found.
     pub(super) command: String,
     // As the officer wrote it, until the player directory gives its spelling.
     pub(super) player: String,
@@ -203,6 +204,15 @@ impl OfficerAction {
             reason: reason.into(),
             ..Self::new(&guild::KICK, &arguments, officer, Work::InGame(line))
         }
+    }
+
+    // The command starts with the player as the first argument.
+    fn spell_player(&mut self, name: String) {
+        let typed = format!("/{} {}", self.definition.name, self.player);
+        if let Some(rest) = self.command.strip_prefix(&typed) {
+            self.command = format!("/{} {name}{rest}", self.definition.name);
+        }
+        self.player = name;
     }
 
     pub(super) fn reader(&self) -> Reader {
@@ -400,7 +410,7 @@ impl Core {
                     let second = action.rank.as_ref().map_or("", |asked| &asked.named);
                     *line = self.guild_line(action.definition, &name, second);
                 }
-                action.player = name;
+                action.spell_player(name);
                 action.lookup = Lookup::Found(uuid);
             }
             Err(Unknown {

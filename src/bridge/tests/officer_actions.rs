@@ -251,8 +251,9 @@ fn the_kick_after_a_ban_leaves_the_kick_limit_to_the_next_kick() {
 }
 
 // Steve is banned and outside the guild, and the bridge account is a member. Each row is a
-// command, Mojang's answer for a name that the directory does not know, and the refusal, or
-// none for the invite that goes out without its checks.
+// command, Mojang's answer for a name that the directory does not know, the refusal, or none
+// for the invite that goes out without its checks, and the command in the audit entry, which
+// spells a found player as the directory does.
 #[test]
 fn ban_invite_and_promote_refuse_a_player_with_an_audit_entry() {
     let fetch = || Fetch::UuidOfName("nosuchplayer123".into());
@@ -262,59 +263,83 @@ fn ban_invite_and_promote_refuse_a_player_with_an_audit_entry() {
     let no_player = "No player is named NoSuchPlayer123.";
     let mojang_down = "The Mojang API is not available. Try again later.";
     let member = "KRISTIAAAAAAAAAN is already in the guild.";
-    type Row<'a> = (&'a str, &'a [&'a str], Option<Event>, Option<&'a str>);
+    type Row<'a> = (
+        &'a str,
+        &'a [&'a str],
+        Option<Event>,
+        Option<&'a str>,
+        &'a str,
+    );
     let rows: [Row; 9] = [
         (
             "ban",
             &["NoSuchPlayer123", "spam"],
             Some(unknown()),
             Some(no_player),
+            "/ban NoSuchPlayer123 spam",
         ),
         (
             "invite",
             &["NoSuchPlayer123"],
             Some(unknown()),
             Some(no_player),
+            "/invite NoSuchPlayer123",
         ),
         (
             "promote",
             &["NoSuchPlayer123"],
             Some(unknown()),
             Some(no_player),
+            "/promote NoSuchPlayer123",
         ),
         (
             "ban",
             &["NoSuchPlayer123", "spam"],
             Some(down()),
             Some(mojang_down),
+            "/ban NoSuchPlayer123 spam",
         ),
-        ("invite", &["NoSuchPlayer123"], Some(down()), None),
+        (
+            "invite",
+            &["NoSuchPlayer123"],
+            Some(down()),
+            None,
+            "/invite NoSuchPlayer123",
+        ),
         (
             "promote",
             &["NoSuchPlayer123"],
             Some(down()),
             Some(mojang_down),
+            "/promote NoSuchPlayer123",
         ),
         (
             "ban",
             &["steve", "spam"],
             None,
             Some("Steve is already banned."),
+            "/ban Steve spam",
         ),
-        ("invite", &["kristiaaaaaaaaan"], None, Some(member)),
+        (
+            "invite",
+            &["kristiaaaaaaaaan"],
+            None,
+            Some(member),
+            "/invite KRISTIAAAAAAAAAN",
+        ),
         (
             "promote",
             &["steve"],
             None,
             Some("Steve is not in the guild."),
+            "/promote Steve",
         ),
     ];
-    for (name, arguments, answer, refusal) in rows {
+    for (name, arguments, answer, refusal, command) in rows {
         let (mut core, now) = listed_core(Kept {
             bans: vec![ban("griefing", None)],
             ..linked_officer()
         });
-        let command = format!("/{name} {}", arguments.join(" "));
         let title = match name {
             "ban" => "Ban",
             "invite" => "Invite",
@@ -332,7 +357,7 @@ fn ban_invite_and_promote_refuse_a_player_with_an_audit_entry() {
         match refusal {
             Some(text) => assert_eq!(
                 without_saves(actions),
-                [reply(text), audit(title, &command, text, RED)],
+                [reply(text), audit(title, command, text, RED)],
                 "{command}"
             ),
             None => assert_eq!(
