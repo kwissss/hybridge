@@ -54,6 +54,7 @@ impl Core {
                     level,
                     username: String::new(),
                     display_name: String::new(),
+                    roles: Vec::new(),
                 },
                 now,
             ),
@@ -101,12 +102,18 @@ impl Core {
             ));
         }
         // Only text arguments can be written in chat, and the first other kind ends them.
-        let arguments = words
-            .filter(|word| !word.is_empty())
-            .zip(definition.arguments)
-            .take_while(|(_, argument)| argument.kind == commands::Kind::Text)
-            .map(|(word, _)| word.to_string())
-            .collect();
+        let mut words = words.filter(|word| !word.is_empty());
+        let mut arguments = Vec::new();
+        for argument in definition.arguments {
+            let word = match argument.kind {
+                commands::Kind::Text => words.next().map(String::from),
+                commands::Kind::Rank => Some(words.by_ref().collect::<Vec<_>>().join(" "))
+                    .filter(|rank| !rank.is_empty()),
+                _ => None,
+            };
+            let Some(word) = word else { break };
+            arguments.push(word);
+        }
         Some((definition, arguments))
     }
 
@@ -133,7 +140,8 @@ impl Core {
             name: message.author.display_name.clone(),
             level,
         };
-        self.start_moderation(definition, arguments, officer, reply, now)
+        let roles = &message.roles;
+        self.start_moderation(definition, arguments, officer, roles, reply, now)
     }
 
     // Discord's Administrator permission counts for nothing; only the configured roles do.
@@ -175,7 +183,8 @@ impl Core {
                     level: invocation.level,
                 };
                 let reply = Reply::New(interaction);
-                self.start_moderation(definition, invocation.arguments, officer, reply, now)
+                let (arguments, roles) = (invocation.arguments, &invocation.roles);
+                self.start_moderation(definition, arguments, officer, roles, reply, now)
             }
             Run::Answer(_) | Run::Discord(_) | Run::Query(_) => vec![],
         }
@@ -216,7 +225,8 @@ impl Core {
             return level_refusal(definition, user, &command, Reply::New(interaction));
         }
         if matches!(definition.run, Run::Private(_) | Run::Guild(_)) {
-            let invocation = Invocation::on_discord(arguments, user, &author, level, interaction);
+            let invocation =
+                Invocation::on_discord(arguments, user, &author, &roles, level, interaction);
             return self.run_privately(definition, invocation, now);
         }
         let caller = Caller::Discord(user);

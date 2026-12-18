@@ -16,6 +16,7 @@ mod guild_notifications;
 mod guild_settings;
 mod hypixel_filters;
 mod inactivity;
+mod invite_ranks;
 mod invites;
 mod join_requests;
 mod joining_page;

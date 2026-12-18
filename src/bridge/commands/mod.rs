@@ -50,6 +50,8 @@ pub struct Invocation {
     pub(in crate::bridge) username: String,
     // On Discord, the member's name as the server shows it, for a guild notification notice.
     pub(in crate::bridge) display_name: String,
+    // On Discord, the member's roles, for the rank that an invite may give.
+    pub(in crate::bridge) roles: Vec<NonZeroU64>,
 }
 
 impl Invocation {
@@ -58,6 +60,7 @@ impl Invocation {
         arguments: Vec<String>,
         user: NonZeroU64,
         author: &DiscordUser,
+        roles: &[NonZeroU64],
         level: Level,
         interaction: Interaction,
     ) -> Self {
@@ -68,6 +71,7 @@ impl Invocation {
             level,
             username: author.username.clone(),
             display_name: author.display_name.clone(),
+            roles: roles.to_vec(),
         }
     }
 
@@ -127,6 +131,9 @@ pub enum Kind {
     Member,
     // A player's name as text, for which Discord suggests guild members.
     GuildMember,
+    // A guild rank as text, for which Discord suggests the ranks below the bridge account's. It
+    // can hold spaces, so with the prefix it takes the rest of the message.
+    Rank,
 }
 
 // Minecraft names have at most 16 characters.

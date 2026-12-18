@@ -141,7 +141,16 @@ pub const INVITE: Definition = officer(
     "invite",
     "Invite",
     "Invite a player to the guild",
-    &[PLAYER],
+    &[
+        PLAYER,
+        Argument {
+            name: "rank",
+            description: "The guild rank that the player gets when they join",
+            max_length: 32,
+            required: false,
+            kind: Kind::Rank,
+        },
+    ],
     Guild {
         explain: invite_explained,
         credit: false,

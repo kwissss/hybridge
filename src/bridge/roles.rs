@@ -253,6 +253,11 @@ impl Core {
         members
     }
 
+    // The guild rank of a listed member, if known.
+    pub(super) fn roster_rank(&self, uuid: &str) -> Option<&str> {
+        self.roster_entry(uuid)?.1.as_deref()
+    }
+
     // None until the first full member list.
     pub(super) fn roster_lists(&self, uuid: &str) -> Option<bool> {
         self.roster.known.then(|| self.roster_entry(uuid).is_some())

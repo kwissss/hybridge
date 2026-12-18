@@ -6,23 +6,33 @@ const MAX_SUGGESTIONS: usize = 25;
 
 impl Core {
     pub(super) fn suggest(&mut self, request: Autocomplete) -> Vec<Action> {
-        let guild_member = commands::find(&request.command)
+        let kind = commands::find(&request.command)
             .and_then(|definition| {
                 definition
                     .arguments
                     .iter()
                     .find(|argument| argument.name == request.option)
             })
-            .is_some_and(|argument| argument.kind == Kind::GuildMember);
-        let names = if guild_member {
-            self.want_roster();
-            let names = self
-                .member_names()
-                .into_iter()
-                .filter(|name| !self.bridge_account.is(name));
-            matching(names, &request.typed)
-        } else {
-            Vec::new()
+            .map(|argument| argument.kind);
+        let names = match kind {
+            Some(Kind::GuildMember) => {
+                self.want_roster();
+                let names = self
+                    .member_names()
+                    .into_iter()
+                    .filter(|name| !self.bridge_account.is(name));
+                matching(names, &request.typed)
+            }
+            Some(Kind::Rank) => {
+                self.want_roster();
+                let typed = request.typed.to_ascii_lowercase();
+                self.ranks_to_give()
+                    .into_iter()
+                    .filter(|rank| rank.to_ascii_lowercase().contains(&typed))
+                    .take(MAX_SUGGESTIONS)
+                    .collect()
+            }
+            _ => Vec::new(),
         };
         vec![Action::Respond {
             interaction: request.interaction,

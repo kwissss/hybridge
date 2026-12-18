@@ -111,14 +111,14 @@ fn arguments_of(definition: &Definition) -> Vec<CommandOption> {
         .iter()
         .map(|argument: &Argument| {
             let kind = match argument.kind {
-                Kind::Text | Kind::GuildMember => CommandOptionType::String,
+                Kind::Text | Kind::GuildMember | Kind::Rank => CommandOptionType::String,
                 Kind::Flag => CommandOptionType::Boolean,
                 Kind::Member => CommandOptionType::User,
             };
-            let text = matches!(argument.kind, Kind::Text | Kind::GuildMember);
+            let text = matches!(argument.kind, Kind::Text | Kind::GuildMember | Kind::Rank);
             CommandOption {
                 // Suggestions leave the option open, so it still takes a name outside the guild.
-                autocomplete: Some(argument.kind == Kind::GuildMember),
+                autocomplete: Some(matches!(argument.kind, Kind::GuildMember | Kind::Rank)),
                 max_length: text.then_some(argument.max_length),
                 required: Some(argument.required),
                 ..option(argument.name, argument.description, kind)
