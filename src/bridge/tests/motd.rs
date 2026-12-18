@@ -365,6 +365,26 @@ fn one_audit_entry_shows_the_motd_before_and_after() {
 }
 
 #[test]
+fn a_step_without_an_answer_stops_the_save() {
+    let (mut core, now) = ready_core();
+    submit(&mut core, &["Welcome!"], "Welcome!\nBe nice", now);
+    feed(&mut core, &motd_list(&["Welcome!"]), after(now, 1));
+    assert_eq!(
+        sends(core.handle(Event::Tick, after(now, 2))),
+        [Action::SendInGame("g motd add Be nice".into())]
+    );
+    let actions = core.handle(Event::Tick, after(now, 12));
+    let shown = page_text(edited(&actions));
+    assert!(
+        shown.contains(
+            "⚠️ These lines did not save. Hypixel said: Hypixel did not answer.\n- Line 2: Be nice"
+        ),
+        "{shown}"
+    );
+    assert_eq!(audit_fields(&actions).0, YELLOW);
+}
+
+#[test]
 fn a_refusal_partway_lists_the_lines_that_did_not_save() {
     let (mut core, now) = ready_core();
     submit(

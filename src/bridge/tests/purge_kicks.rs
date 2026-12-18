@@ -5,7 +5,8 @@ use super::panel::{click, panel_of, text};
 use super::purge::{LONG_AGO, admin_opens, buttons, listed_without_key, seen, stay};
 use super::*;
 
-const ALEX_KICKED: &str = "[MVP+] Alex was kicked from the guild by [VIP+] KRISTIAAAAAAAAAN!";
+pub(super) const ALEX_KICKED: &str =
+    "[MVP+] Alex was kicked from the guild by [VIP+] KRISTIAAAAAAAAAN!";
 const BOB_KICKED: &str = "Bob was kicked from the guild by [VIP+] KRISTIAAAAAAAAAN!";
 
 // Alex and Bob were last seen long ago, so both are on the list.
@@ -32,7 +33,7 @@ fn edited_panel(actions: &[Action]) -> &Panel {
     }
 }
 
-fn kick_audit(player: &str, reply: &str, color: u32) -> Action {
+pub(super) fn kick_audit(player: &str, reply: &str, color: u32) -> Action {
     audit(
         "Kick",
         &format!("/kick {player} Did not meet the stay conditions"),
