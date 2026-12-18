@@ -64,15 +64,7 @@ pub async fn run(
     mut logout: mpsc::UnboundedReceiver<()>,
     store: Store,
 ) {
-    let http = reqwest::Client::builder()
-        .timeout(LOGIN_TIMEOUT)
-        .build()
-        .expect("the HTTP client has a valid configuration");
-    tokio::spawn(refresh_token_cache(
-        http.clone(),
-        events.clone(),
-        store.clone(),
-    ));
+    let http = login_client();
     let to_minecraft = Arc::new(Mutex::new(to_minecraft));
     loop {
         let mut failures = 0;
@@ -131,6 +123,13 @@ pub async fn run(
     }
 }
 
+fn login_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .timeout(LOGIN_TIMEOUT)
+        .build()
+        .expect("the HTTP client has a valid configuration")
+}
+
 async fn login(
     http: &reqwest::Client,
     events: &mpsc::UnboundedSender<Event>,
@@ -146,11 +145,8 @@ async fn login(
         .map_err(|err| format!("The Minecraft login failed: {err}"))
 }
 
-async fn refresh_token_cache(
-    http: reqwest::Client,
-    events: mpsc::UnboundedSender<Event>,
-    store: Store,
-) {
+pub async fn refresh_token_cache(events: mpsc::UnboundedSender<Event>, store: Store) {
+    let http = login_client();
     loop {
         tokio::time::sleep(TOKEN_REFRESH_INTERVAL).await;
         let Some(stored) = store.microsoft_token() else {

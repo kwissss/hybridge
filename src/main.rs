@@ -128,6 +128,10 @@ async fn main() -> ExitCode {
     let shutdown = events.clone();
     let fetched = events.clone();
     let gateway = tokio::spawn(discord::run_gateway(token, events.clone()));
+    let token_refresh = tokio::spawn(minecraft::refresh_token_cache(
+        events.clone(),
+        store.clone(),
+    ));
     let (minecraft_alive, minecraft_stopped) = oneshot::channel::<()>();
     // azalea's client future is not Send, so it gets its own thread and runtime.
     std::thread::spawn(move || {
@@ -182,6 +186,7 @@ async fn main() -> ExitCode {
                 _ = &mut core_task => "the core",
                 _ = gateway => "the Discord gateway",
                 _ = minecraft_stopped => "the Minecraft thread",
+                _ = token_refresh => "the token refresh",
                 _ = &mut role_worker => "the role sync",
                 _ = &mut store_worker => "the database writer",
             }
