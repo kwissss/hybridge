@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use super::chat_line::Chat;
 use super::commands::{self, Level, result_embed};
-use super::directory::UuidUse;
+use super::directory::Waiting;
 use super::embeds::{Embed, GREEN, YELLOW};
 use super::lookups::{LinkCheck, Purpose, Waiter};
 use super::{Action, Button, Core, Interaction, Requester, Response};
@@ -30,6 +30,24 @@ pub struct Links {
     pub(super) links: Vec<Link>,
     // A code waits for !link in guild chat, with the member and their /link reply.
     codes: HashMap<String, (NonZeroU64, String, Instant)>,
+    pub(super) finding: Waiting<LinkFinding>,
+}
+
+pub(super) enum LinkFinding {
+    // The sender of a link code, whose /link reply waits for the link.
+    Code {
+        member: NonZeroU64,
+        token: String,
+        chat: Chat,
+    },
+    // A /forcelink, whose reply was deferred.
+    Force {
+        admin: NonZeroU64,
+        member: NonZeroU64,
+        token: String,
+    },
+    // An unlink by player name.
+    Unlink(Requester),
 }
 
 impl Links {
@@ -37,6 +55,7 @@ impl Links {
         Self {
             links,
             codes: HashMap::new(),
+            finding: Waiting::default(),
         }
     }
 
@@ -148,12 +167,13 @@ impl Core {
             };
             return self.reply_in_game(chat, text, now);
         };
-        let purpose = UuidUse::LinkCode {
+        let finding = LinkFinding::Code {
             member,
             token,
             chat,
         };
-        self.find_uuid(player, purpose, now)
+        self.links.finding.push(player, finding);
+        self.find_uuid(player, now)
     }
 
     // The player is the name as the player directory knows it.
@@ -271,12 +291,13 @@ impl Core {
             interaction: interaction.clone(),
             response: Response::Deferred { ephemeral: true },
         }];
-        let purpose = UuidUse::ForceLink {
+        let finding = LinkFinding::Force {
             admin,
             member,
             token: interaction.token,
         };
-        actions.extend(self.find_uuid(&player, purpose, now));
+        self.links.finding.push(&player, finding);
+        actions.extend(self.find_uuid(&player, now));
         actions
     }
 
@@ -367,8 +388,9 @@ impl Core {
                     interaction: interaction.clone(),
                     response: Response::Deferred { ephemeral: true },
                 }];
-                let purpose = UuidUse::Unlink(Requester::Slash(interaction, None));
-                actions.extend(self.find_uuid(&player, purpose, now));
+                let finding = LinkFinding::Unlink(Requester::Slash(interaction, None));
+                self.links.finding.push(&player, finding);
+                actions.extend(self.find_uuid(&player, now));
                 return actions;
             }
             None => self.links.of_discord(member).cloned(),
@@ -460,7 +482,9 @@ impl Core {
 
     // The sender of the guild chat line owns the Minecraft account, so they can remove its link.
     pub(super) fn unlink_in_game(&mut self, player: &str, chat: Chat, now: Instant) -> Vec<Action> {
-        self.find_uuid(player, UuidUse::Unlink(Requester::Game(chat)), now)
+        let finding = LinkFinding::Unlink(Requester::Game(chat));
+        self.links.finding.push(player, finding);
+        self.find_uuid(player, now)
     }
 
     // The player is the name as the player directory knows it. A slash reply was deferred.

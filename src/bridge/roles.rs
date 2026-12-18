@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::chat_line::{self, ChatLine, ListLine, Notification};
-use super::directory::UuidUse;
+use super::directory::Waiting;
 use super::{Action, Core, Link};
 
 // A full look at the member list catches changes that guild notifications missed.
@@ -47,6 +47,9 @@ pub struct Roster {
     // A settings panel waits for the ranks.
     wanted: bool,
     next_refresh: Option<Instant>,
+    // A guild notification about a member whom the directory did not know, so their link's
+    // roles wait for the UUID.
+    pub(super) finding: Waiting<()>,
 }
 
 impl Core {
@@ -186,7 +189,8 @@ impl Core {
             if !self.settings.roles.enabled() {
                 return vec![];
             }
-            return self.find_uuid(player, UuidUse::Rostered, now);
+            self.roster.finding.push(player, ());
+            return self.find_uuid(player, now);
         }
         let link = self.link_of_player(player).cloned();
         link.and_then(|link| self.sync_link(&link))

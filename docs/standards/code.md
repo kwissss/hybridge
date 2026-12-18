@@ -9,11 +9,12 @@
 - A change that contradicts an ADR in `docs/adr/` names the ADR and says why.
 - A metric about a decision of the core comes from an action, as `Action::RelayedToGame` and `Action::SetAccountState` do. The effects record it.
 - A request to Discord goes through `discord::http::send`, and a request to Hypixel or Mojang goes through `Api`, which records it with `telemetry::HttpRequest`. So each request gets a span and a metric. The login requests to Microsoft and Minecraft are outside this rule. azalea sends the Microsoft requests with the client that Hybridge gives it, and it sends the Minecraft login with a client of its own, which Hybridge limits to 30 seconds.
+- The core asks Mojang and Hypixel through the fetch queue in `src/bridge/fetch_queue.rs`, which holds the rate policy of each API.
 
 ## Players
 
 - The bridge identifies a player by UUID only. No state, store table, or comparison keys or matches a player by Minecraft name, and no code falls back to the name when the UUID is missing.
-- A name is only shown, or parsed from input: a chat line, the member list, or a command argument. At that boundary, the player directory in `src/bridge/directory.rs` turns the name into a UUID. Code that needs the UUID of an unknown name waits for the directory, as `/ban` does through `find_uuid`.
+- A name is only shown, or parsed from input: a chat line, the member list, or a command argument. At that boundary, the player directory in `src/bridge/directory.rs` turns the name into a UUID. Code that needs the UUID of an unknown name waits for the directory, as `/ban` does: it keeps its entry in a `Waiting` in its own state, calls `find_uuid`, and takes the entry back from the announcement in `src/bridge/directory_answers.rs`. The directory names none of its callers.
 - A row may keep a name next to the UUID for display, such as the name at the time of a ban. Nothing matches that name.
 
 ## Commands

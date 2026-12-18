@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::directory::{Missing, UuidUse};
+use super::directory::Missing;
 use super::embeds::{RED, YELLOW, alert};
 use super::{Action, Core, Link, Refusal};
 
@@ -45,7 +45,7 @@ impl Core {
         names.dedup();
         names
             .into_iter()
-            .flat_map(|name| self.find_uuid(&name, UuidUse::Stored, now))
+            .flat_map(|name| self.find_uuid(&name, now))
             .collect()
     }
 
@@ -65,10 +65,10 @@ impl Core {
             Ok(uuid) => return self.convert(rows, &uuid, player, now),
             Err(missing) => missing,
         };
-        if !missing.no_player {
+        if !missing.no_player() {
             let text = format!(
                 "Hybridge could not find the UUID of {player}, so the links and mutes that it kept under that name do nothing until the next start tries again. {}",
-                missing.text
+                missing.text(player)
             );
             return vec![Action::alert(alert(text, YELLOW))];
         }

@@ -1,21 +1,14 @@
-use std::collections::{HashMap, VecDeque};
-use std::num::NonZeroU64;
+use std::collections::HashMap;
 use std::time::{Duration, Instant, SystemTime};
 
-use super::bans::BanRequest;
-use super::chat_line::Chat;
-use super::commands::valid_player_name;
-use super::lookups::{Waiter, player_of, unavailable};
-use super::panel_pages::Area;
-use super::{Action, Core, Fetch, Fetched, Interaction, Kick, Requester, Response};
+use serde_json::Value;
+
+use super::fetch_queue::{Fetch, Fetched, unavailable};
+use super::{Action, Core, Response};
 
 // Mojang lets another player take a changed name only after 37 days, so a stored answer
 // never points at the wrong player.
 const FRESH: Duration = Duration::from_secs(14 * 24 * 3600);
-// Mojang publishes no rate limit, and its responses show none. Community documentation gives
-// 200 requests in 2 minutes, so the directory sends at most 5 in 5 seconds: 120 in 2 minutes.
-const BURST: usize = 5;
-const WINDOW: Duration = Duration::from_secs(5);
 
 // A player's name and UUID as Mojang last gave them.
 #[derive(Debug, Clone, PartialEq)]
@@ -25,72 +18,89 @@ pub struct PlayerName {
     pub at: SystemTime,
 }
 
-// What the bridge does with a player's UUID once the player directory finds it.
-pub enum UuidUse {
-    // The player was in the game at this time, and is in it now or not.
-    Seen {
-        at: SystemTime,
-        online: bool,
-    },
-    // The player left the guild at this time.
-    Left {
-        at: SystemTime,
-        kick: Option<Kick>,
-    },
-    // A member in a full member list, who may have a last seen row under an old name.
-    Listed,
-    // A guild notification about a member whom the directory did not know, so their link's
-    // roles wait for the UUID.
-    Rostered,
-    Ban(BanRequest),
-    Unban {
-        officer: NonZeroU64,
-        interaction: Interaction,
-    },
-    // A join request, which a banned player makes without an Accept button.
-    JoinRequest,
-    // The player joined the guild, which a banned player must leave, and which ends an offer.
-    Joined(SystemTime),
-    // The player joined the guild at this time, and the join needs no other check.
-    JoinDate(SystemTime),
-    // A Hypixel fetch, which goes by UUID.
-    Hypixel(Waiter),
-    // The sender of a link code, whose /link reply waits for the link.
-    LinkCode {
-        member: NonZeroU64,
-        token: String,
-        chat: Chat,
-    },
-    // A /forcelink, whose reply was deferred.
-    ForceLink {
-        admin: NonZeroU64,
-        member: NonZeroU64,
-        token: String,
-    },
-    // An unlink by player name.
-    Unlink(Requester),
-    // A game mute until this time, or None for an unmute.
-    Mute(Option<Instant>),
-    // A row from before it held the UUID.
-    Stored,
+// A player's UUID with the name that the player directory knows.
+pub(super) struct Player {
+    pub uuid: String,
+    pub name: String,
 }
 
-// Why the player directory has no UUID for a name.
-pub(super) struct Missing {
-    pub text: String,
+// What the player directory tells the features once a name has a UUID, or has none.
+pub(super) struct Announcement {
+    // In lowercase.
+    pub name: String,
+    pub answer: Result<Player, Missing>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Missing {
+    Invalid,
+    NoPlayer,
+    Unavailable,
+}
+
+impl Missing {
+    pub fn text(self, asked: &str) -> String {
+        match self {
+            Missing::Invalid => "That is not a valid player name.".into(),
+            Missing::NoPlayer => format!("No player is named {asked}."),
+            Missing::Unavailable => unavailable(&Fetch::Uuid(asked.into())),
+        }
+    }
+
     // Mojang says that no player has the name, or the name cannot be one.
-    pub no_player: bool,
+    pub fn no_player(self) -> bool {
+        self != Missing::Unavailable
+    }
+}
+
+impl Announcement {
+    // The name as the directory knows it, with the UUID. Without a UUID, the name as asked.
+    pub fn answer_for(&self, asked: String) -> (String, Result<String, Missing>) {
+        match &self.answer {
+            Ok(player) => (player.name.clone(), Ok(player.uuid.clone())),
+            Err(missing) => (asked, Err(*missing)),
+        }
+    }
+
+    pub fn names(&self, asked: &str) -> bool {
+        self.name.eq_ignore_ascii_case(asked)
+    }
+}
+
+// A feature's entries that wait for the UUID of a name.
+pub(super) struct Waiting<T>(Vec<(String, T)>);
+
+impl<T> Default for Waiting<T> {
+    fn default() -> Self {
+        Self(Vec::new())
+    }
+}
+
+impl<T> Waiting<T> {
+    // Before find_uuid, which announces a known name at once.
+    pub fn push(&mut self, name: &str, entry: T) {
+        self.0.push((name.into(), entry));
+    }
+
+    // Takes the entries that waited for the announced name, in the order they came.
+    pub fn collect(
+        &mut self,
+        announcement: &Announcement,
+    ) -> Vec<(T, String, Result<String, Missing>)> {
+        self.0
+            .extract_if(.., |(name, _)| announcement.names(name))
+            .map(|(name, entry)| {
+                let (player, uuid) = announcement.answer_for(name);
+                (entry, player, uuid)
+            })
+            .collect()
+    }
 }
 
 #[derive(Default)]
 pub(super) struct Directory {
     // Mojang's fresh answers, by UUID.
     answers: HashMap<String, PlayerName>,
-    // Each Mojang request on its way or held, with who waits for it under the name they asked.
-    waiting: HashMap<Fetch, Vec<(String, UuidUse)>>,
-    // A member may wait for a UUID, so the UUIDs go before the names, which nobody waits for.
-    held: VecDeque<Fetch>,
-    sent: VecDeque<Instant>,
 }
 
 impl Directory {
@@ -100,9 +110,16 @@ impl Directory {
                 .into_iter()
                 .map(|answer| (answer.uuid.clone(), answer))
                 .collect(),
-            ..Self::default()
         }
     }
+}
+
+// Only such a name goes into a URL or a guild command.
+pub fn valid_player_name(name: &str) -> bool {
+    (1..=16).contains(&name.len())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
 
 pub(super) fn valid_uuid(uuid: &str) -> bool {
@@ -145,25 +162,18 @@ impl Core {
         })
     }
 
-    pub(super) fn find_uuid(
-        &mut self,
-        player: &str,
-        purpose: UuidUse,
-        now: Instant,
-    ) -> Vec<Action> {
-        if let Some((uuid, name)) = self.known_player(player) {
-            let (uuid, name) = (uuid.to_string(), name.to_string());
-            return self.uuid_found(purpose, name, Ok(uuid), now);
-        }
-        if !valid_player_name(player) {
-            let missing = Missing {
-                text: "That is not a valid player name.".into(),
-                no_player: true,
-            };
-            return self.uuid_found(purpose, player.into(), Err(missing), now);
-        }
-        let fetch = Fetch::Uuid(player.to_ascii_lowercase());
-        self.ask_mojang(fetch, Some((player.into(), purpose)), now)
+    // The answer comes as an announcement, at once when the directory knows the name.
+    pub(super) fn find_uuid(&mut self, player: &str, now: Instant) -> Vec<Action> {
+        let name = player.to_ascii_lowercase();
+        let answer = match self.known_player(player) {
+            Some((uuid, name)) => Ok(Player {
+                uuid: uuid.into(),
+                name: name.into(),
+            }),
+            None if !valid_player_name(player) => Err(Missing::Invalid),
+            None => return self.fetch(Fetch::Uuid(name), now),
+        };
+        self.announce(&Announcement { name, answer }, now)
     }
 
     // Nobody waits for the answer. It shows on the pages that name members.
@@ -171,62 +181,18 @@ impl Core {
         if self.name_of(uuid).is_some() || !valid_uuid(uuid) {
             return vec![];
         }
-        self.ask_mojang(Fetch::Name(uuid.into()), None, now)
+        self.fetch(Fetch::Name(uuid.into()), now)
     }
 
-    fn ask_mojang(
-        &mut self,
-        fetch: Fetch,
-        waiter: Option<(String, UuidUse)>,
-        now: Instant,
-    ) -> Vec<Action> {
-        let directory = &mut self.directory;
-        let asked = directory.waiting.contains_key(&fetch);
-        directory
-            .waiting
-            .entry(fetch.clone())
-            .or_default()
-            .extend(waiter);
-        if !asked {
-            let at = match fetch {
-                Fetch::Name(_) => directory.held.len(),
-                _ => directory
-                    .held
-                    .iter()
-                    .position(|held| matches!(held, Fetch::Name(_)))
-                    .unwrap_or(directory.held.len()),
-            };
-            directory.held.insert(at, fetch);
-        }
-        self.directory_tick(now)
-    }
-
-    pub(super) fn directory_tick(&mut self, now: Instant) -> Vec<Action> {
+    pub(super) fn directory_tick(&mut self, now: Instant) {
         let wall = self.wall_time(now);
-        let directory = &mut self.directory;
-        directory
+        self.directory
             .answers
             .retain(|_, answer| wall.duration_since(answer.at).unwrap_or_default() < FRESH);
-        while directory
-            .sent
-            .front()
-            .is_some_and(|at| now.duration_since(*at) >= WINDOW)
-        {
-            directory.sent.pop_front();
-        }
-        let mut actions = Vec::new();
-        while directory.sent.len() < BURST
-            && let Some(fetch) = directory.held.pop_front()
-        {
-            directory.sent.push_back(now);
-            actions.push(Action::Fetch(fetch));
-        }
-        actions
     }
 
     pub(super) fn directory_fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Action> {
         let Fetched { fetch, result } = fetched;
-        let waiters = self.directory.waiting.remove(&fetch).unwrap_or_default();
         // None when Mojang did not answer, and Some(None) when no player has the name.
         let answer = result.ok().and_then(|response| match response.status {
             200 => player_of(&response.body).map(Some),
@@ -244,99 +210,18 @@ impl Core {
             answers.retain(|_, other| !other.name.eq_ignore_ascii_case(name));
             answers.insert(uuid.clone(), answer.clone());
             actions.push(Action::SavePlayerName(answer));
-            if matches!(fetch, Fetch::Name(_)) {
-                actions
-                    .extend(self.redraw_panels(|area| matches!(area, Area::Members | Area::Purge)));
-            }
         }
-        for (player, purpose) in waiters {
-            let (player, uuid) = match &answer {
-                Some(Some((uuid, name))) => (name.clone(), Ok(uuid.clone())),
-                Some(None) => {
-                    let text = format!("No player is named {player}.");
-                    (
-                        player,
-                        Err(Missing {
-                            text,
-                            no_player: true,
-                        }),
-                    )
-                }
-                None => {
-                    let text = unavailable(&fetch);
-                    (
-                        player,
-                        Err(Missing {
-                            text,
-                            no_player: false,
-                        }),
-                    )
-                }
-            };
-            actions.extend(self.uuid_found(purpose, player, uuid, now));
-        }
-        actions.extend(self.directory_tick(now));
+        let answer = match answer {
+            Some(Some((uuid, name))) => Ok(Player { uuid, name }),
+            Some(None) => Err(Missing::NoPlayer),
+            None => Err(Missing::Unavailable),
+        };
+        actions.extend(match (fetch, answer) {
+            (Fetch::Uuid(name), answer) => self.announce(&Announcement { name, answer }, now),
+            (_, Ok(_)) => self.name_announced(),
+            (_, Err(_)) => vec![],
+        });
         actions
-    }
-
-    // On success, the player is the name as the directory knows it.
-    fn uuid_found(
-        &mut self,
-        purpose: UuidUse,
-        player: String,
-        uuid: Result<String, Missing>,
-        now: Instant,
-    ) -> Vec<Action> {
-        if matches!(purpose, UuidUse::Stored) {
-            return self.stored_found(&player, uuid, now);
-        }
-        let uuid = uuid.map_err(|missing| missing.text);
-        match (purpose, uuid) {
-            (UuidUse::Seen { at, online }, Ok(uuid)) => self.seen_found(player, uuid, at, online),
-            (UuidUse::Left { at, kick }, Ok(uuid)) => {
-                let mut actions = self.left_found(uuid.clone());
-                actions.extend(self.departed(uuid, player, at, kick));
-                actions
-            }
-            (UuidUse::Listed, uuid) => self.listed_found(player, uuid),
-            (UuidUse::Rostered, uuid) => self.rostered_found(uuid),
-            // Mojang cannot always name a player, and last seen times and join dates do without them.
-            (UuidUse::Seen { .. } | UuidUse::Left { .. } | UuidUse::JoinDate(_), Err(_)) => vec![],
-            (UuidUse::JoinDate(at), Ok(uuid)) => self.joined_by_uuid(&uuid, at, now),
-            (UuidUse::Ban(request), uuid) => self.ban_found(request, &player, uuid, now),
-            (
-                UuidUse::Unban {
-                    officer,
-                    interaction,
-                },
-                uuid,
-            ) => self.unban_found(officer, interaction.token, &player, uuid),
-            (UuidUse::JoinRequest, uuid) => self.join_request_checked(&player, uuid, now),
-            (UuidUse::Joined(at), uuid) => self.join_checked(&player, uuid, at, now),
-            (
-                UuidUse::LinkCode {
-                    member,
-                    token,
-                    chat,
-                },
-                uuid,
-            ) => self.link_code_found(member, token, chat, &player, uuid, now),
-            (
-                UuidUse::ForceLink {
-                    admin,
-                    member,
-                    token,
-                },
-                uuid,
-            ) => self.force_link_found(admin, member, token, &player, uuid),
-            (UuidUse::Mute(until), uuid) => self.mute_found(uuid, until, now),
-            (UuidUse::Unlink(requester), uuid) => self.unlink_found(requester, &player, uuid, now),
-            (UuidUse::Stored, _) => vec![],
-            (UuidUse::Hypixel(waiter), uuid) => {
-                let outcomes = self.lookups.uuid_found(waiter, player, uuid, now);
-                self.lookup_outcomes(outcomes, now)
-            }
-        }
     }
 
     // The adapter downloads a head by UUID, so a known UUID spares it a Mojang request.
@@ -361,4 +246,12 @@ impl Core {
                 .map(String::from);
         }
     }
+}
+
+pub fn player_of(body: &str) -> Option<(String, String)> {
+    let json: Value = serde_json::from_str(body).ok()?;
+    let uuid = json["id"].as_str()?;
+    let name = json["name"].as_str()?;
+    (uuid.len() == 32 && uuid.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        .then(|| (uuid.to_ascii_lowercase(), name.to_string()))
 }

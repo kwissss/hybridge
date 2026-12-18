@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::chat_line::Notification;
-use super::directory::UuidUse;
+use super::directory::Waiting;
 use super::embeds::{Embed, RED};
 use super::{Action, Core};
 
@@ -13,6 +13,8 @@ pub struct Mutes {
     pub(super) until: HashMap<String, Instant>,
     // As the store held them at start, with the time left, until the first event gives a time.
     pending: Vec<(String, Duration)>,
+    // A game mute until this time, or None for an unmute.
+    pub(super) finding: Waiting<Option<Instant>>,
 }
 
 impl Mutes {
@@ -20,6 +22,7 @@ impl Mutes {
         Self {
             until: HashMap::new(),
             pending,
+            finding: Waiting::default(),
         }
     }
 }
@@ -78,7 +81,8 @@ impl Core {
             Notification::Unmuted => None,
             _ => return vec![],
         };
-        self.find_uuid(player, UuidUse::Mute(until), now)
+        self.mutes.finding.push(player, until);
+        self.find_uuid(player, now)
     }
 
     // None for an unmute.
