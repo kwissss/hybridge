@@ -61,6 +61,7 @@ impl Key {
                 | Key::JoinRoles
                 | Key::RankRoles
                 | Key::SyncNicknames
+                | Key::NicknameExemptRoles
         )
     }
 }

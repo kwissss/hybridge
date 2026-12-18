@@ -109,7 +109,7 @@ async fn main() -> ExitCode {
     let discord = Arc::new(twilight_http::Client::new(token.clone()));
     let poster = Arc::new(Poster::new(discord.clone(), Heads::new()));
     let (posts, mut post_worker) = effects::spawn_posts();
-    let (role_jobs, mut role_worker) = discord::role_sync::spawn(discord.clone());
+    let (role_jobs, mut role_worker) = discord::role_sync::spawn(discord.clone(), priority.clone());
     let panel_poster = Arc::new(PanelPoster::new(discord.clone()));
     let member_finder = Arc::new(MemberFinder::new(discord.clone()));
     let wall_start = SystemTime::now();

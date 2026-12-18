@@ -47,6 +47,14 @@ pub enum Event {
         username: String,
         search: MemberSearch,
     },
+    // The answer to a read of the roles that this Discord member has now.
+    MemberRoles {
+        member: NonZeroU64,
+        roles: MemberRoles,
+    },
+    // Discord refused to change this member's nickname, as it does for the server owner and
+    // for a member whose highest role is above the bot's.
+    NicknameRefused(NonZeroU64),
     // The message of the post with this tag, or None when Discord refused it.
     Posted {
         tag: PostTag,
@@ -70,6 +78,13 @@ pub enum MemberSearch {
     Member(NonZeroU64),
     NoMember,
     // Discord did not answer, so the search says nothing about the member.
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum MemberRoles {
+    Roles(Vec<NonZeroU64>),
+    // Discord did not answer, so the read says nothing about the roles.
     Failed,
 }
 
@@ -304,6 +319,12 @@ pub enum Action {
         add: Vec<NonZeroU64>,
         remove: Vec<NonZeroU64>,
         nickname: Option<String>,
+    },
+    // Reads the roles that a member has now, after the role syncs before it. Event::MemberRoles
+    // answers. The guild channel finds the Discord server.
+    ReadMemberRoles {
+        channel: Option<NonZeroU64>,
+        member: NonZeroU64,
     },
     // A post whose message ID the core needs. Event::Posted gives it back with the same tag.
     Post {

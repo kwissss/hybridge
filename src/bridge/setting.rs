@@ -181,7 +181,15 @@ settings! {
         field("Rank roles", "one role for each guild rank", "");
     SyncNicknames sync_nicknames with_sync_nicknames: Flag(bool) = false,
         "discord.sync_nicknames", "nickname sync", Roles, None,
-        field("Nickname sync", "nicknames become Minecraft names", "Nicknames");
+        field(
+            "Nickname sync",
+            "nicknames become Minecraft names, except for members with a role below",
+            "Nicknames",
+        );
+    // Nickname sync leaves the nickname of a member with one of these roles alone.
+    NicknameExemptRoles nickname_exempt_roles with_nickname_exempt_roles: Roles(Vec<NonZeroU64>) -> &[NonZeroU64] = Vec::new(),
+        "discord.nickname_exempt_roles", "nickname exempt roles", Roles, None,
+        field("Nickname exempt roles", "", "Roles that keep their nickname").without_line();
     // Links guild members whose Hypixel profile names their Discord account.
     AutoLink auto_link with_auto_link: Flag(bool) = true,
         "discord.auto_link", "auto-link", Roles, None,

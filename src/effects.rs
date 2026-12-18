@@ -259,13 +259,17 @@ impl Effects {
                 remove,
                 nickname,
             } => {
-                let job = RoleJob {
+                let job = RoleJob::Sync {
                     channel,
                     member,
                     add,
                     remove,
                     nickname,
                 };
+                let _ = self.role_jobs.send(job).await;
+            }
+            Action::ReadMemberRoles { channel, member } => {
+                let job = RoleJob::ReadRoles { channel, member };
                 let _ = self.role_jobs.send(job).await;
             }
             Action::Audit { channel, card } => {
