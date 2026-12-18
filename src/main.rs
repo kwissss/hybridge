@@ -37,6 +37,10 @@ use crate::telemetry::{Instruments, Telemetry};
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    // rustls asks for the provider before the first ClientConfig, which the OTLP exporter builds.
+    rustls::crypto::aws_lc_rs::default_provider()
+        .install_default()
+        .expect("no other crypto provider is installed");
     let args: Vec<String> = std::env::args().skip(1).collect();
     let stdout = tracing::subscriber::set_default(telemetry::stdout());
     if !args.is_empty() {
@@ -79,9 +83,6 @@ async fn main() -> ExitCode {
             "no guild channel is set, so nothing is relayed. Run /config in Discord to finish the setup"
         );
     }
-    rustls::crypto::aws_lc_rs::default_provider()
-        .install_default()
-        .expect("no other crypto provider is installed");
 
     let readiness = Arc::new(AtomicBool::new(false));
     let (events, events_rx) = mpsc::unbounded_channel();
