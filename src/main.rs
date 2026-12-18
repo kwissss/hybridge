@@ -94,10 +94,12 @@ async fn main() -> ExitCode {
         .as_ref()
         .map(|key| key.expose().to_string());
     let api = Api::new(api_key.clone());
-    let poster = Poster::new(token.clone(), Heads::new(api.clone()));
-    let (role_jobs, mut role_worker) = discord::role_sync::spawn(token.clone());
-    let panel_poster = PanelPoster::new(token.clone());
-    let member_finder = Arc::new(MemberFinder::new(token.clone()));
+    // One client holds one rate limiter, so calls to the same route wait for each other.
+    let discord = Arc::new(twilight_http::Client::new(token.clone()));
+    let poster = Poster::new(discord.clone(), Heads::new(api.clone()));
+    let (role_jobs, mut role_worker) = discord::role_sync::spawn(discord.clone());
+    let panel_poster = PanelPoster::new(discord.clone());
+    let member_finder = Arc::new(MemberFinder::new(discord.clone()));
     let wall_start = SystemTime::now();
     let mut settings = Settings {
         lookups: api_key.is_some(),
@@ -112,7 +114,7 @@ async fn main() -> ExitCode {
     let (store_jobs, mut store_worker) = store::spawn(store.clone());
     let shutdown = events.clone();
     let fetched = events.clone();
-    let gateway = tokio::spawn(discord::run_gateway(token, events.clone()));
+    let gateway = tokio::spawn(discord::run_gateway(token, discord, events.clone()));
     let token_refresh = tokio::spawn(minecraft::refresh_token_cache(
         events.clone(),
         store.clone(),

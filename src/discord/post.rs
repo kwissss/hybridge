@@ -1,4 +1,5 @@
 use std::num::NonZeroU64;
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tokio::sync::OnceCell;
@@ -148,15 +149,15 @@ fn discord_button(button: &Button, enabled: bool) -> Component {
 }
 
 pub struct Poster {
-    client: Client,
+    client: Arc<Client>,
     application_id: OnceCell<Id<ApplicationMarker>>,
     heads: Heads,
 }
 
 impl Poster {
-    pub fn new(token: String, heads: Heads) -> Self {
+    pub fn new(client: Arc<Client>, heads: Heads) -> Self {
         Self {
-            client: Client::new(token),
+            client,
             application_id: OnceCell::new(),
             heads,
         }

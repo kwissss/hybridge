@@ -1,4 +1,5 @@
 use std::num::NonZeroU64;
+use std::sync::Arc;
 
 use tokio::sync::{OnceCell, mpsc};
 use tracing::warn;
@@ -184,16 +185,16 @@ fn bot_access(
     access
 }
 
-// Panels need no embeds, so they get their own client next to the Poster.
+// Panels need no embeds, so they get a poster of their own.
 pub struct PanelPoster {
-    client: Client,
+    client: Arc<Client>,
     application_id: OnceCell<Id<ApplicationMarker>>,
 }
 
 impl PanelPoster {
-    pub fn new(token: String) -> Self {
+    pub fn new(client: Arc<Client>) -> Self {
         Self {
-            client: Client::new(token),
+            client,
             application_id: OnceCell::new(),
         }
     }

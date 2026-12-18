@@ -7,6 +7,7 @@ pub mod role_sync;
 mod slash_commands;
 
 use std::num::NonZeroU64;
+use std::sync::Arc;
 
 use tokio::sync::mpsc;
 use tracing::{error, info, warn};
@@ -30,9 +31,8 @@ use crate::bridge::{
 };
 use slash_commands::{arguments, focused, register_commands};
 
-pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
+pub async fn run_gateway(token: String, client: Arc<Client>, events: mpsc::UnboundedSender<Event>) {
     let intents = Intents::GUILDS | Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
-    let client = Client::new(token.clone());
     let mut shard = Shard::new(ShardId::ONE, token, intents);
     let cache = DefaultInMemoryCache::builder()
         .resource_types(panel::CACHED)
