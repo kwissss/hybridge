@@ -10,7 +10,7 @@ use super::{ChatStyle, LinkEncoder, LoginNotices, durations, joining};
 #[derive(Debug, Clone, PartialEq)]
 pub enum SettingValue {
     Channel(Option<NonZeroU64>),
-    // Without a channel of its own, the guild chat channel.
+    // Without a channel of its own, the guild channel.
     ChannelOrGuild(Option<NonZeroU64>),
     Role(Option<NonZeroU64>),
     Roles(Vec<NonZeroU64>),
@@ -388,7 +388,7 @@ impl SettingValue {
             }
         };
         match self {
-            SettingValue::ChannelOrGuild(None) => "the guild chat channel".into(),
+            SettingValue::ChannelOrGuild(None) => "the guild channel".into(),
             SettingValue::Channel(None) | SettingValue::Role(None) => "none".into(),
             SettingValue::Channel(Some(id)) | SettingValue::ChannelOrGuild(Some(id)) => {
                 format!("<#{id}>")

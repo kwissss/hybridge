@@ -157,7 +157,7 @@ fn a_new_officer_channel_applies_at_once_and_is_saved_and_audited() {
     );
     assert_eq!(
         audits(&actions),
-        ["<@7> changed the officer chat channel from <#43> to <#99>."]
+        ["<@7> changed the officer channel from <#43> to <#99>."]
     );
     let relayed = core.handle(line("Officer > [MVP+] Steve [Officer]: hi"), now);
     let later = core.handle(Event::Tick, now + Duration::from_secs(2));
@@ -215,7 +215,7 @@ fn a_setting_from_the_environment_is_locked() {
     let page = core.handle(click("area:channels", &[], "b2"), now);
     let shown = text(panel_of(&page));
     assert!(
-        shown.contains("**Officer chat: <#43>** 🔒\n-# Set by `HYBRIDGE__DISCORD__OFFICER_CHANNEL` on the host."),
+        shown.contains("**Officer channel: <#43>** 🔒\n-# Set by `HYBRIDGE__DISCORD__OFFICER_CHANNEL` on the host."),
         "{shown}"
     );
     let pickers = panel_of(&page)
@@ -414,7 +414,7 @@ fn the_overview_names_the_features_that_lack_a_bot_permission() {
     );
     let shown = text(&open(&mut core, now));
     for problem in [
-        "Officer chat is off until the bot can view and post in <#43>.",
+        "The officer channel is off until the bot can view and post in <#43>.",
         "Give the bot Manage Roles to turn on role sync.",
         "Move the bot's role above <@&31>.",
         "Give the bot Manage Nicknames to turn on nickname sync.",

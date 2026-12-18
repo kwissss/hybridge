@@ -231,12 +231,12 @@ impl Core {
 
     pub(super) fn not_relaying(&self) -> Option<&'static str> {
         match self.settings.guild_channel() {
-            None => Some("Not relaying: no guild chat channel is set"),
+            None => Some("Not relaying: no guild channel is set"),
             Some(_) if !self.connections.minecraft() => {
                 Some("Not relaying: not connected to Hypixel")
             }
             Some(_) if self.bridge_channel(Chat::Guild).is_none() => {
-                Some("Not relaying: the bot can't view and post in the guild chat channel")
+                Some("Not relaying: the bot can't view and post in the guild channel")
             }
             Some(_) => None,
         }

@@ -186,12 +186,12 @@ fn each_kind_of_setting_shows_its_change_in_the_audit_entry() {
         (
             "set:discord.officer_channel",
             &["99"],
-            "<@7> changed the officer chat channel from <#43> to <#99>.",
+            "<@7> changed the officer channel from <#43> to <#99>.",
         ),
         (
             "set:guild_notifications.channel",
             &[],
-            "<@7> changed the guild notifications channel from <#42> to the guild chat channel.",
+            "<@7> changed the guild notifications channel from <#42> to the guild channel.",
         ),
         (
             "set:discord.verified_role",

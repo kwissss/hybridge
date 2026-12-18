@@ -45,9 +45,9 @@ impl Core {
         let settings = &self.settings;
         let guild = settings.guild_channel();
         let channels = [
-            ("Guild chat is", Area::Channels, guild),
+            ("The guild channel is", Area::Channels, guild),
             (
-                "Officer chat is",
+                "The officer channel is",
                 Area::Channels,
                 settings.officer_channel(),
             ),
