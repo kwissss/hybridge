@@ -2,9 +2,9 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use super::commands::{failure_embed, guild};
-use super::directory::{Player, Unknown, Waiting};
+use super::directory::{Missing, Player, Unknown, Waiting};
 use super::embeds::{RED, unix};
-use super::officer_actions::{OfficerAction, Reply, Work};
+use super::officer_actions::{Invitee, OfficerAction, Reply, Work};
 use super::runner::Outcome;
 use super::{Action, Core, Interaction, Response};
 
@@ -64,6 +64,16 @@ impl Core {
         };
         let Player { uuid, name } = match found {
             Ok(player) => player,
+            Err(Unknown {
+                missing: Missing::Unavailable,
+                ..
+            }) => {
+                let Work::Invite { invitee, .. } = &mut action.work else {
+                    unreachable!("only an invite waits in invites.finding")
+                };
+                *invitee = Invitee::Unavailable;
+                return self.pass_gates(action, Reply::Deferred(interaction), now);
+            }
             Err(unknown) => return refuse(&action, &unknown.text()),
         };
         // Without a member list, a member's last seen time shows that they are in the guild.
@@ -88,7 +98,7 @@ impl Core {
         action.player = name;
         action.work = Work::Invite {
             line,
-            uuid: Some(uuid),
+            invitee: Invitee::Found(uuid),
         };
         self.pass_gates(action, Reply::Deferred(interaction), now)
     }
@@ -96,7 +106,8 @@ impl Core {
     pub(super) fn keep_invite(&mut self, action: &OfficerAction, outcome: &Outcome, now: Instant) {
         let (
             Work::Invite {
-                uuid: Some(uuid), ..
+                invitee: Invitee::Found(uuid),
+                ..
             },
             Outcome::Answered(reply),
         ) = (&action.work, outcome)

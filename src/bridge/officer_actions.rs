@@ -41,7 +41,7 @@ pub(super) enum Work {
     // player is neither a guild member nor banned.
     Invite {
         line: String,
-        uuid: Option<String>,
+        invitee: Invitee,
     },
     // A ban for its length, or without an end, which runs once the player directory gives the
     // UUID.
@@ -49,6 +49,14 @@ pub(super) enum Work {
         length: Option<Duration>,
         uuid: Option<String>,
     },
+}
+
+pub(super) enum Invitee {
+    NotLookedUp,
+    Found(String),
+    // The player directory could not reach Mojang. The invite goes out without the member and
+    // ban checks, because an outage must not stop officers from inviting.
+    Unavailable,
 }
 
 // The officer or admin who asks for an action, at their level when they ask.
@@ -211,7 +219,11 @@ impl Core {
         if let Work::Ban { uuid: None, .. } = action.work {
             return self.find_ban_uuid(action, reply, now);
         }
-        if let Work::Invite { uuid: None, .. } = action.work {
+        if let Work::Invite {
+            invitee: Invitee::NotLookedUp,
+            ..
+        } = action.work
+        {
             return self.find_invite_uuid(action, reply, now);
         }
         let counted = self.count_use(action.officer.id, action.limit, now);

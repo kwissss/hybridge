@@ -270,3 +270,37 @@ fn the_officer_is_named_once() {
     actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
     assert_eq!(the_join_card(actions), [known(steve_joined(), STEVE)]);
 }
+
+#[test]
+fn an_invite_goes_out_unchecked_when_mojang_cannot_answer() {
+    let fetch = || Fetch::UuidOfName("steve".into());
+    let cases = [
+        ("rate limited", fetched_with_limit(fetch(), 429, "", None)),
+        (
+            "no answer",
+            Event::Fetched(Fetched {
+                fetch: fetch(),
+                result: Err("timed out".into()),
+            }),
+        ),
+    ];
+    for (label, unavailable) in cases {
+        let (mut core, now) = ready_core();
+        invite(&mut core, "steve", now);
+        assert_eq!(
+            sends(core.handle(unavailable, now)),
+            [Action::SendInGame("g invite steve".into())],
+            "{label}"
+        );
+        // Without the directory, the reply names the player as the officer wrote it.
+        let reply = "Invited steve, who has 5m to accept.";
+        assert_eq!(
+            core.handle(line(INVITED), now)[..2],
+            [
+                result("t1", "Invite", reply, GREEN),
+                audit("Invite", "/invite steve", reply, GREEN),
+            ],
+            "{label}"
+        );
+    }
+}

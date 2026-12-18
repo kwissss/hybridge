@@ -8,7 +8,7 @@ use crate::bridge::commands::{self, Definition, Level, audit_embed};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::alert;
 use crate::bridge::embeds::{RED, YELLOW};
-use crate::bridge::officer_actions::{Officer, OfficerAction, Reply, Work};
+use crate::bridge::officer_actions::{Invitee, Officer, OfficerAction, Reply, Work};
 use crate::bridge::{
     Action, ButtonPress, Core, Interaction, Kick, MessageRef, ONLINE_LINE, Response, in_game,
 };
@@ -96,7 +96,10 @@ impl Core {
             false => String::new(),
         };
         let work = match definition.name == guild::INVITE.name {
-            true => Work::Invite { line, uuid: None },
+            true => Work::Invite {
+                line,
+                invitee: Invitee::NotLookedUp,
+            },
             false => Work::InGame(line),
         };
         let action = OfficerAction {
