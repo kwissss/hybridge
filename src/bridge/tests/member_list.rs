@@ -217,3 +217,15 @@ fn a_player_whom_mojang_cannot_name_shows_by_the_name_of_the_join() {
         ]
     );
 }
+
+// The page asks for a fresh list after the login, and /list for any list before it comes.
+#[test]
+fn requests_while_a_read_is_on_its_way_join_it() {
+    let (mut core, now) = steve_known();
+    let mut actions = super::members_page::officer_opens(&mut core, now);
+    actions.extend(core.handle(slash("list", 9, "t0"), now));
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [Action::SendInGame("g members".into())]
+    );
+}

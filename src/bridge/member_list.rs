@@ -88,7 +88,9 @@ impl Core {
             && list.next_refresh.is_none_or(|next| now >= next);
         if due {
             self.member_list.next_refresh = Some(now + REFRESH);
-            self.read_member_list();
+            if !self.member_list.reading {
+                self.read_member_list();
+            }
         }
     }
 
