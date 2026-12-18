@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::chat_line::{self, ChatLine, ListLine, Notification};
 use super::directory::{Player, Waiting};
+use super::guild_ranks::GuildRanks;
 use super::{Action, Core, Link, Part, Settings};
 
 // A full look at the member list catches changes that guild notifications missed.
@@ -35,8 +36,7 @@ pub struct Roster {
     members: HashMap<String, (String, Option<String>)>,
     // Until the first full list, member and rank roles stay as they are.
     known: bool,
-    // The guild's ranks in the list's order.
-    ranks: Vec<String>,
+    ranks: GuildRanks,
     // A settings panel waits for the ranks.
     wanted: bool,
     next_refresh: Option<Instant>,
@@ -114,7 +114,7 @@ impl Core {
             }
         }
         self.roster.members = members;
-        self.roster.ranks = ranks;
+        self.roster.ranks = GuildRanks::new(ranks);
         self.roster.known = true;
         self.roster.wanted = false;
         let mut actions = self.sync_all_links();
@@ -291,8 +291,8 @@ impl Core {
         Action::Save(Part::GivenJoinRoles(self.roster.given.clone()))
     }
 
-    pub(super) fn roster_ranks(&self) -> Vec<String> {
-        self.roster.ranks.clone()
+    pub(super) fn roster_ranks(&self) -> &GuildRanks {
+        &self.roster.ranks
     }
 
     // Each member's name as Hypixel writes it, and their guild rank if known.
@@ -304,13 +304,9 @@ impl Core {
     // list has no known rank, so they come last.
     pub(super) fn roster_by_rank(&self) -> Vec<&(String, Option<String>)> {
         let ranks = &self.roster.ranks;
-        let order = |rank: &Option<String>| {
-            rank.as_ref()
-                .and_then(|rank| ranks.iter().position(|known| known == rank))
-                .unwrap_or(ranks.len())
-        };
         let mut members: Vec<&(String, Option<String>)> = self.roster.members.values().collect();
-        members.sort_by_key(|(name, rank)| (order(rank), name.to_ascii_lowercase()));
+        members
+            .sort_by_key(|(name, rank)| (ranks.order(rank.as_deref()), name.to_ascii_lowercase()));
         members
     }
 

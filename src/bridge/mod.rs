@@ -23,6 +23,7 @@ mod embeds;
 mod events;
 mod fetch_queue;
 mod guild_api;
+mod guild_ranks;
 mod in_game;
 mod inactivity;
 mod invites;

@@ -147,12 +147,7 @@ impl Core {
         };
         let wall = self.wall_time(now);
         let ranks = self.roster_ranks();
-        // The member list names the highest rank first.
-        let place = |rank: &str| {
-            ranks
-                .iter()
-                .position(|known| known.eq_ignore_ascii_case(rank))
-        };
+        let place = |rank: &str| ranks.place(rank);
         for (name, rank) in self.roster_members() {
             let Some(from) = rank.as_deref().and_then(place) else {
                 continue;
@@ -189,8 +184,8 @@ impl Core {
             if let Some((to, rule)) = best {
                 judgement.promotions.push(Promotion {
                     name: name.clone(),
-                    from: ranks[from].clone(),
-                    to: ranks[to].clone(),
+                    from: ranks.name(from).into(),
+                    to: ranks.name(to).into(),
                     rule: rule.clone(),
                 });
             }

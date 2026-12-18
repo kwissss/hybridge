@@ -66,7 +66,7 @@ impl Core {
             return blocks;
         }
         let protected = self.settings.protected_ranks();
-        let mut ranks = self.roster_ranks();
+        let mut ranks = self.roster_ranks().names().to_vec();
         for rank in protected {
             if !ranks.contains(rank) {
                 ranks.push(rank.clone());

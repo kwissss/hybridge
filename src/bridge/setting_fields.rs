@@ -142,7 +142,7 @@ impl Core {
 
     fn rank_roles(&self, panel: NonZeroU64, set: &[(String, NonZeroU64)]) -> Vec<Block> {
         let mut blocks = Vec::new();
-        let mut ranks = self.roster_ranks();
+        let mut ranks = self.roster_ranks().names().to_vec();
         for (rank, _) in set {
             if !ranks.contains(rank) {
                 ranks.push(rank.clone());

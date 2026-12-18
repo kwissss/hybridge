@@ -100,7 +100,7 @@ impl Core {
 
     fn draft_blocks(&self, panel: NonZeroU64) -> Vec<Block> {
         let draft = &self.auto_ranks.draft;
-        let mut ranks = self.roster_ranks();
+        let mut ranks = self.roster_ranks().names().to_vec();
         for rule in draft {
             if !ranks.contains(&rule.rank) {
                 ranks.push(rule.rank.clone());

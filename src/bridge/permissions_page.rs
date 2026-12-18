@@ -113,7 +113,7 @@ impl Core {
             text.push_str("\n-# Reading the guild's ranks from its member list…");
         }
         blocks.push(Block::Text(text));
-        let mut ranks = self.roster_ranks();
+        let mut ranks = self.roster_ranks().names().to_vec();
         if let Some(rank) = &ceiling
             && !ranks.contains(rank)
         {

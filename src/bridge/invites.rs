@@ -171,20 +171,15 @@ impl Core {
             return Err("The guild's ranks are not known yet. Try again in a minute.".into());
         }
         let ranks = self.roster_ranks();
-        let position = |rank: &str| {
-            ranks
-                .iter()
-                .position(|known| known.eq_ignore_ascii_case(rank))
-        };
-        let Some(given) = position(rank) else {
+        let Some(given) = ranks.place(rank) else {
             return Err(format!("The guild has no rank named {rank}."));
         };
-        match self.account_rank().and_then(position) {
+        match self.account_rank().and_then(|own| ranks.place(own)) {
             Some(own) if given > own => {}
             Some(own) => {
                 return Err(format!(
                     "The bridge account can give only ranks below its own rank, {}.",
-                    ranks[own]
+                    ranks.name(own)
                 ));
             }
             None => return Err("The bridge account's guild rank is not known yet.".into()),
@@ -192,11 +187,11 @@ impl Core {
         if officer.level < Level::Admin {
             match self.highest_rank_to_give(officer.id, roles) {
                 Some(limit) if given >= limit => {}
-                Some(limit) => return Err(format!("You can give at most {}.", ranks[limit])),
+                Some(limit) => return Err(format!("You can give at most {}.", ranks.name(limit))),
                 None => return Err(NO_RANK_TO_GIVE.into()),
             }
         }
-        Ok(ranks[given].clone())
+        Ok(ranks.name(given).into())
     }
 
     // The ranks that the bridge account can give, highest first.
@@ -204,9 +199,9 @@ impl Core {
         let ranks = self.roster_ranks();
         let below = self
             .account_rank()
-            .and_then(|own| ranks.iter().position(|rank| rank == own))
-            .map_or(ranks.len(), |own| own + 1);
-        ranks[below..].to_vec()
+            .and_then(|own| ranks.place(own))
+            .map_or(ranks.names().len(), |own| own + 1);
+        ranks.names()[below..].to_vec()
     }
 
     fn account_rank(&self) -> Option<&str> {
@@ -218,14 +213,14 @@ impl Core {
     // below their own guild rank, or the rank ceiling of their roles, whichever is higher.
     fn highest_rank_to_give(&self, officer: NonZeroU64, roles: &[NonZeroU64]) -> Option<usize> {
         let ranks = self.roster_ranks();
-        let position = |rank: &str| ranks.iter().position(|known| known == rank);
+        let position = |rank: &str| ranks.place(rank);
         let own = self
             .links
             .of_discord(officer)
             .and_then(|link| self.roster_rank(&link.uuid))
             .and_then(position)
             .map(|own| own + 1)
-            .filter(|&below| below < ranks.len());
+            .filter(|&below| below < ranks.names().len());
         let ceiling = self.rank_ceiling(roles).and_then(position);
         own.into_iter().chain(ceiling).min()
     }
