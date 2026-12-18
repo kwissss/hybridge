@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 
 use super::answer_style::plural;
-use super::cards::{YELLOW, unix};
+use super::cards::{YELLOW, escaped, unix};
 use super::commands::Level;
 use super::lookups::KeyState;
 use super::member_list::ListWanted;
@@ -216,17 +216,24 @@ impl Core {
         }
     }
 
-    fn status(&self, level: Level) -> String {
-        let mut lines = self.setup_checklist(level);
-        if lines.is_empty() {
-            lines.push(self.not_relaying().unwrap_or("Relaying guild chat").into());
-        }
+    // The Hypixel connection and the relay, one line each.
+    pub(super) fn status_lines(&self) -> String {
+        let hypixel = match (self.connections.minecraft(), self.bridge_account.name()) {
+            (true, Some(name)) => format!("🟢 Connected to Hypixel as {}", escaped(name)),
+            (true, None) => "🟢 Connected to Hypixel".into(),
+            (false, _) => "🔴 Not connected to Hypixel".into(),
+        };
+        let relay = match (self.not_relaying(), self.settings.guild_channel()) {
+            (None, Some(channel)) => format!("🟢 Relaying guild chat in <#{channel}>"),
+            (reason, _) => format!("🔴 {}", reason.unwrap_or_default()),
+        };
+        format!("{hypixel}\n{relay}")
+    }
+
+    // The problems under their heading, or nothing without a problem.
+    pub(super) fn needs_attention(&self) -> Option<String> {
         let problems = self.problems();
-        if !problems.is_empty() {
-            lines.push("**Needs attention**".into());
-            lines.extend(problems);
-        }
-        lines.join("\n")
+        (!problems.is_empty()).then(|| format!("**⚠️ NEEDS ATTENTION**\n{}", problems.join("\n")))
     }
 
     pub(super) fn not_relaying(&self) -> Option<&'static str> {
@@ -267,17 +274,28 @@ impl Core {
 
     // The status, then a section for each topic that the member can open.
     fn overview(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
+        let checklist = self.setup_checklist(level);
+        let status = if checklist.is_empty() {
+            self.status_lines()
+        } else {
+            checklist.join("\n")
+        };
         let mut blocks = vec![
             Block::Header {
-                text: format!("## Hybridge settings\n{}", self.status(level)),
+                text: "## Hybridge settings".into(),
                 avatar: self
                     .panels
                     .access
                     .as_ref()
                     .and_then(|access| access.avatar.clone()),
             },
-            Block::Divider { big: true },
+            Block::Divider { big: false },
+            Block::Text(status),
+            Block::Divider { big: false },
         ];
+        if let Some(problems) = self.needs_attention() {
+            blocks.extend([Block::Text(problems), Block::Divider { big: false }]);
+        }
         blocks.extend(self.sub_page_sections(panel, Area::Overview, level));
         blocks.push(Block::Divider { big: true });
         if level == Level::Admin {

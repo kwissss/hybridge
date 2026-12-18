@@ -47,8 +47,7 @@ pub(super) static BRIDGE: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### 🌉\u{2002}Bridge\nAccount {} · API key {} · Log {}",
-                core.account_name(),
+                "### 🌉\u{2002}Bridge\nAPI key {} · Log {}",
                 core.key_status(),
                 core.shown(Key::LogChannel),
             )
