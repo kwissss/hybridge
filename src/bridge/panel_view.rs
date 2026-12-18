@@ -149,8 +149,23 @@ impl Core {
         }
     }
 
-    // Back, and Reset to defaults while the page has a changed setting.
+    // Back, and Reset to defaults while the page has a changed setting, or the question of a
+    // pressed Reset to defaults.
     fn bottom_row(&self, panel: NonZeroU64, area: Area) -> Vec<Block> {
+        if self.panels.asks_reset(panel) {
+            return vec![
+                Block::Text("Reset all settings on this page?".into()),
+                Block::Buttons(vec![
+                    button(panel, Control::ConfirmReset(area), "Reset", Style::Danger),
+                    button(
+                        panel,
+                        Control::CancelReset(area),
+                        "Cancel",
+                        Style::Secondary,
+                    ),
+                ]),
+            ];
+        }
         let mut row = vec![button(
             panel,
             Control::Area(area.parent()),

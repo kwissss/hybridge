@@ -132,7 +132,10 @@ impl Area {
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Control {
     Area(Area),
+    // Reset asks first, and only ConfirmReset changes the settings.
     Reset(Area),
+    ConfirmReset(Area),
+    CancelReset(Area),
     Form(Key),
     Text(Key),
     Set(Key),
@@ -147,6 +150,8 @@ impl Control {
         let (verb, argument) = match self {
             Control::Area(area) => ("area", area.page().name),
             Control::Reset(area) => ("reset", area.page().name),
+            Control::ConfirmReset(area) => ("confirm_reset", area.page().name),
+            Control::CancelReset(area) => ("cancel_reset", area.page().name),
             Control::Form(key) => ("form", key.name()),
             Control::Text(key) => ("text", key.name()),
             Control::Set(key) => ("set", key.name()),
@@ -164,6 +169,8 @@ impl Control {
         let control = match verb {
             "area" => Control::Area(Area::from_name(argument)),
             "reset" => Control::Reset(Area::from_name(argument)),
+            "confirm_reset" => Control::ConfirmReset(Area::from_name(argument)),
+            "cancel_reset" => Control::CancelReset(Area::from_name(argument)),
             "form" => Control::Form(key()?),
             "text" => Control::Text(key()?),
             "set" => Control::Set(key()?),

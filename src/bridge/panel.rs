@@ -68,6 +68,8 @@ struct OpenPanel {
     // The level of the member who opened it, which decides the pages that it shows.
     level: Level,
     changes: Vec<String>,
+    // Reset to defaults was pressed, and the page asks before it resets.
+    asks_reset: bool,
 }
 
 #[derive(Default)]
@@ -85,6 +87,10 @@ impl Panels {
             history,
             ..Self::default()
         }
+    }
+
+    pub(super) fn asks_reset(&self, panel: NonZeroU64) -> bool {
+        self.open.get(&panel).is_some_and(|open| open.asks_reset)
     }
 }
 
@@ -134,6 +140,7 @@ impl Core {
                     area,
                     level,
                     changes: Vec::new(),
+                    asks_reset: false,
                 },
             );
             let panel = self.panel_view(id, area, level);
@@ -191,7 +198,8 @@ impl Core {
                     }];
                 }
             }
-            Control::Reset(area) => {
+            Control::Reset(_) | Control::CancelReset(_) => {}
+            Control::ConfirmReset(area) => {
                 for key in area.keys() {
                     actions.extend(self.change(id, key, key.default_value(), input.user, now));
                 }
@@ -220,6 +228,7 @@ impl Core {
             Some(open) => {
                 open.token = input.interaction.token.clone();
                 open.used = now;
+                open.asks_reset = matches!(control, Control::Reset(_));
                 (open.area, open.level)
             }
             None => (Area::Overview, level),

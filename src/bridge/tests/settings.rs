@@ -352,16 +352,44 @@ fn text_that_a_setting_cannot_read_is_refused_privately() {
     }
 }
 
+fn panel_button(id: &str, label: &str, style: Style) -> PanelButton {
+    PanelButton {
+        id: format!("cfg:{PANEL}:{id}"),
+        label: label.into(),
+        style,
+    }
+}
+
+fn last_blocks(actions: &[Action], count: usize) -> Vec<Block> {
+    let blocks = &panel_of(actions).blocks;
+    blocks[blocks.len() - count..].to_vec()
+}
+
+fn joining_changed() -> Settings {
+    settings()
+        .with_auto_accept(true)
+        .with_welcome(true)
+        .with_welcome_template("Hi {player}".into())
+}
+
 #[test]
-fn reset_to_defaults_resets_every_setting_of_its_page() {
-    let (mut core, now) = ready_core_with(
-        settings()
-            .with_auto_accept(true)
-            .with_welcome(true)
-            .with_welcome_template("Hi {player}".into()),
-    );
+fn reset_to_defaults_asks_first_and_resets_every_setting_of_its_page_on_reset() {
+    let (mut core, now) = ready_core_with(joining_changed());
     open(&mut core, now);
-    let actions = core.handle(click("reset:joining", &[], "b1"), now);
+    core.handle(click("area:joining", &[], "b0"), now);
+    let asked = core.handle(click("reset:joining", &[], "b1"), now);
+    assert_eq!(audits(&asked), Vec::<String>::new());
+    assert_eq!(
+        last_blocks(&asked, 2),
+        [
+            Block::Text("Reset all settings on this page?".into()),
+            Block::Buttons(vec![
+                panel_button("confirm_reset:joining", "Reset", Style::Danger),
+                panel_button("cancel_reset:joining", "Cancel", Style::Secondary),
+            ]),
+        ]
+    );
+    let actions = core.handle(click("confirm_reset:joining", &[], "b2"), now);
     assert_eq!(
         audits(&actions),
         [
@@ -369,6 +397,23 @@ fn reset_to_defaults_resets_every_setting_of_its_page() {
             "<@7> changed the welcome message from on to off.",
             "<@7> changed the welcome template from `Hi {player}` to `Welcome to the guild, {player}!`.",
         ]
+    );
+}
+
+#[test]
+fn cancel_returns_the_reset_row_and_changes_nothing() {
+    let (mut core, now) = ready_core_with(joining_changed());
+    open(&mut core, now);
+    core.handle(click("area:joining", &[], "b0"), now);
+    core.handle(click("reset:joining", &[], "b1"), now);
+    let cancelled = core.handle(click("cancel_reset:joining", &[], "b2"), now);
+    assert_eq!(audits(&cancelled), Vec::<String>::new());
+    assert_eq!(
+        last_blocks(&cancelled, 1),
+        [Block::Buttons(vec![
+            panel_button("area:members_topic", "Back", Style::Secondary),
+            panel_button("reset:joining", "Reset to defaults", Style::Danger),
+        ])]
     );
 }
 
