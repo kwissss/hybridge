@@ -1,7 +1,9 @@
 use super::approvals::{SECOND_OFFICER, press_by, waits, with_approval};
-use super::bans::steve;
+use super::auto_links::uuid_for;
+use super::bans::{ban, steve};
 use super::daily_limits::counted;
-use super::moderation::{OFFICER, audit, officer_slash, press, submit};
+use super::invite_ranks::{linked_officer, listed_core};
+use super::moderation::{OFFICER, audit, officer_slash, press, refused, result, submit};
 use super::panel::{PANEL, input};
 use super::*;
 
@@ -185,21 +187,23 @@ fn each_entry_point_posts_the_same_approval_request() {
 }
 
 // Other bans of the officer may run while the request waits, so the approval checks the limit
-// before the lookup.
+// again.
 #[test]
 fn a_ban_over_the_limit_is_refused_when_a_second_officer_approves_it() {
     let (mut core, now) = ready_core_with(with_approval().with_ban_limit(Some(1)));
     core.handle(officer_slash("ban", &["Steve", "spam"], "t1"), now);
+    core.handle(steve(), now);
     let mut second = officer_slash("ban", &["Alex", "spam"], "t2");
     if let Event::SlashCommand(slash) = &mut second {
         slash.interaction.id = NonZeroU64::new(601).unwrap();
     }
     core.handle(second, now);
+    let alex = format!(r#"{{"id":"{}","name":"Alex"}}"#, uuid_for("Alex"));
+    core.handle(fetched(Fetch::UuidOfName("alex".into()), &alex), now);
     core.handle(
         press_by("approve:600", SECOND_OFFICER, ADMIN_ROLE, "b1"),
         now,
     );
-    core.handle(steve(), now);
     let text = "You reached your daily limit of 1 ban. You can ban again <t:1700086402:R>.";
     let actions = core.handle(
         press_by("approve:601", SECOND_OFFICER, OFFICER_ROLE, "b2"),
@@ -244,4 +248,98 @@ fn the_kick_after_a_ban_leaves_the_kick_limit_to_the_next_kick() {
             counted(DailyLimit::Kick, 2)
         ]))
     );
+}
+
+// Steve is banned and outside the guild, and the bridge account is a member. Each row is a
+// command, Mojang's answer for a name that the directory does not know, and the refusal, or
+// none for the invite that goes out without its checks.
+#[test]
+fn ban_invite_and_promote_refuse_a_player_with_an_audit_entry() {
+    let fetch = || Fetch::UuidOfName("nosuchplayer123".into());
+    let mojang_unknown = include_str!("fixtures/mojang_unknown.json");
+    let unknown = || fetched_with_limit(fetch(), 404, mojang_unknown, None);
+    let down = || fetched_with_limit(fetch(), 429, "", None);
+    let no_player = "No player is named NoSuchPlayer123.";
+    let mojang_down = "The Mojang API is not available. Try again later.";
+    let member = "KRISTIAAAAAAAAAN is already in the guild.";
+    type Row<'a> = (&'a str, &'a [&'a str], Option<Event>, Option<&'a str>);
+    let rows: [Row; 9] = [
+        (
+            "ban",
+            &["NoSuchPlayer123", "spam"],
+            Some(unknown()),
+            Some(no_player),
+        ),
+        (
+            "invite",
+            &["NoSuchPlayer123"],
+            Some(unknown()),
+            Some(no_player),
+        ),
+        (
+            "promote",
+            &["NoSuchPlayer123"],
+            Some(unknown()),
+            Some(no_player),
+        ),
+        (
+            "ban",
+            &["NoSuchPlayer123", "spam"],
+            Some(down()),
+            Some(mojang_down),
+        ),
+        ("invite", &["NoSuchPlayer123"], Some(down()), None),
+        (
+            "promote",
+            &["NoSuchPlayer123"],
+            Some(down()),
+            Some(mojang_down),
+        ),
+        (
+            "ban",
+            &["steve", "spam"],
+            None,
+            Some("Steve is already banned."),
+        ),
+        ("invite", &["kristiaaaaaaaaan"], None, Some(member)),
+        (
+            "promote",
+            &["steve"],
+            None,
+            Some("Steve is not in the guild."),
+        ),
+    ];
+    for (name, arguments, answer, refusal) in rows {
+        let (mut core, now) = listed_core(Kept {
+            bans: vec![ban("griefing", None)],
+            ..linked_officer()
+        });
+        let command = format!("/{name} {}", arguments.join(" "));
+        let title = match name {
+            "ban" => "Ban",
+            "invite" => "Invite",
+            _ => "Promote",
+        };
+        let mut actions = core.handle(officer_slash(name, arguments, "t1"), now);
+        let waited = answer.is_some();
+        if let Some(answer) = answer {
+            actions = core.handle(answer, now);
+        }
+        let reply = |text: &str| match waited {
+            true => result("t1", title, text, RED),
+            false => refused(title, text),
+        };
+        match refusal {
+            Some(text) => assert_eq!(
+                without_saves(actions),
+                [reply(text), audit(title, &command, text, RED)],
+                "{command}"
+            ),
+            None => assert_eq!(
+                sends_over_time(&mut core, actions, now),
+                [Action::SendInGame("g invite NoSuchPlayer123".into())],
+                "{command}"
+            ),
+        }
+    }
 }

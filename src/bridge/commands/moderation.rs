@@ -8,7 +8,7 @@ use crate::bridge::cards::alert;
 use crate::bridge::cards::{RED, YELLOW};
 use crate::bridge::commands::{self, Definition, Level, audit_entry};
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::officer_actions::{Invitee, Officer, OfficerAction, Reply, Work};
+use crate::bridge::officer_actions::{Lookup, Officer, OfficerAction, Reply, Work};
 use crate::bridge::rank_limits::RankAsked;
 use crate::bridge::{Action, ButtonPress, Core, Kick, MessageRef, ONLINE_LINE, Response, in_game};
 
@@ -28,6 +28,8 @@ pub struct Moderation {
     pub(in crate::bridge) approvals: HashMap<NonZeroU64, Waiting>,
     // Requests from before a restart, which the start ends.
     pub(in crate::bridge) kept_approvals: Vec<PendingApproval>,
+    // Actions that wait for the player directory to give the player's UUID.
+    pub(in crate::bridge) finding: crate::bridge::directory::Waiting<(Box<OfficerAction>, Reply)>,
 }
 
 pub(in crate::bridge) type Waiting = (OfficerAction, Instant, Option<MessageRef>);
@@ -78,12 +80,12 @@ impl Core {
         }
         let question = guild.question.map(|question| question(&player, &second));
         let work = match definition.name == guild::INVITE.name {
-            true => Work::Invite {
-                line,
-                invitee: Invitee::NotLookedUp,
-                rank: None,
-            },
+            true => Work::Invite { line, rank: None },
             false => Work::InGame(line),
+        };
+        let lookup = match guild.player_check {
+            Some(_) => Lookup::NotLookedUp,
+            None => Lookup::NotNeeded,
         };
         let rank = guild.rank.as_ref().map(|change| RankAsked {
             change,
@@ -95,6 +97,7 @@ impl Core {
         };
         let action = OfficerAction {
             player,
+            lookup,
             reason,
             question,
             rank,

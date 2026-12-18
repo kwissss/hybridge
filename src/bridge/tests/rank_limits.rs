@@ -51,7 +51,7 @@ fn every_command_that_gives_a_rank_keeps_to_the_officers_rank_limit() {
     let above = "You can change only members at Veteran or below, and Notch is Guild Master.";
     let account = "The bridge account can give only ranks below its own rank, Staff.";
     let no_rank = "You can give no guild rank, because you have no guild rank and no role with a rank ceiling.";
-    let cases: [Case; 12] = [
+    let cases: [Case; 13] = [
         (
             "setrank",
             &["Bob", "senior member"],
@@ -90,6 +90,13 @@ fn every_command_that_gives_a_rank_keeps_to_the_officers_rank_limit() {
         (
             "promote",
             &["Dave"],
+            OFFICER_ONLY,
+            named_members(),
+            Ok("g promote Dave"),
+        ),
+        (
+            "promote",
+            &["dave"],
             OFFICER_ONLY,
             named_members(),
             Ok("g promote Dave"),

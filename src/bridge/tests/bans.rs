@@ -2,8 +2,8 @@ use super::auto_links::{MOJANG_STEVE, STEVE, steve_stored};
 use super::daily_limits::counted;
 use super::join_requests::{JOINED, NOT_BANNED, NOT_LINKED, REQUEST, request_post};
 use super::moderation::{
-    KICKED, OFFICER, deferred_privately, modal_interaction, officer_slash, press, refused, result,
-    submit,
+    KICKED, OFFICER, audit, deferred_privately, modal_interaction, officer_slash, press, refused,
+    result, submit,
 };
 use super::panel::{PANEL, input, panel_of};
 use super::*;
@@ -271,14 +271,13 @@ fn a_ban_needs_a_known_player_and_a_valid_duration() {
     );
     let unknown = include_str!("fixtures/mojang_unknown.json");
     let fetch = Fetch::UuidOfName("nosuchplayer123".into());
+    let reply = "No player is named NoSuchPlayer123.";
     assert_eq!(
         core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
-        [result(
-            "t2",
-            "Ban",
-            "No player is named NoSuchPlayer123.",
-            RED
-        )]
+        [
+            result("t2", "Ban", reply, RED),
+            audit("Ban", "/ban NoSuchPlayer123 spam", reply, RED),
+        ]
     );
     // A banned member is kicked with the reason, which must fit into the kick.
     let long = "a".repeat(250);

@@ -1,7 +1,6 @@
 use std::time::Instant;
 
 use super::accounts::LinkFinding;
-use super::bans::BanFinding;
 use super::directory::{Announcement, Player};
 use super::joining::JoinFinding;
 use super::panel_pages::Area;
@@ -41,22 +40,11 @@ impl Core {
         for (number, _) in self.head_emojis.finding.collect(announcement) {
             self.head_player_found(number);
         }
-        for (finding, found) in self.bans.finding.collect(announcement) {
-            actions.extend(match finding {
-                BanFinding::Ban(action, interaction) => {
-                    self.ban_found(*action, interaction, found, now)
-                }
-                BanFinding::Unban {
-                    officer,
-                    interaction,
-                } => self.unban_found(officer, interaction.token, found),
-            });
+        for ((officer, interaction), found) in self.bans.finding.collect(announcement) {
+            actions.extend(self.unban_found(officer, interaction.token, found));
         }
-        for ((action, reply), found) in self.invites.finding.collect(announcement) {
-            actions.extend(self.invite_found(*action, reply, found, now));
-        }
-        for ((action, reply), found) in self.rank_waits.finding.collect(announcement) {
-            actions.extend(self.rank_member_found(*action, reply, found, now));
+        for ((action, reply), found) in self.moderation.finding.collect(announcement) {
+            actions.extend(self.officer_player_found(*action, reply, found, now));
         }
         for (JoinFinding::Request, found) in self.joining.finding.collect(announcement) {
             actions.extend(self.join_request_checked(found, now));

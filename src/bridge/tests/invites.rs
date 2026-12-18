@@ -2,7 +2,7 @@ use super::auto_links::STEVE;
 use super::bans::{ban, steve};
 use super::join_requests::JOINED;
 use super::members_page::BRIDGE_ACCOUNT;
-use super::moderation::{OFFICER, audit, deferred_privately, officer_slash, result};
+use super::moderation::{OFFICER, audit, deferred_privately, officer_slash, refused, result};
 use super::*;
 
 // From research of Hypixel's replies to /g invite, not captured, because the test guild has no
@@ -169,8 +169,7 @@ fn inviting_a_member_or_a_banned_player_sends_nothing_and_says_why() {
         assert_eq!(
             without_saves(invite(&mut core, "steve", now)),
             [
-                deferred_privately("t1"),
-                result("t1", "Invite", reply, RED),
+                refused("Invite", reply),
                 audit("Invite", "/invite steve", reply, RED),
             ],
             "{label}"

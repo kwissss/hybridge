@@ -5,8 +5,9 @@ use super::{
     Argument, Definition, GUILD_MEMBER, Kind, Level, PLAYER, PLAYER_OR_EVERYONE, Run,
     valid_player_name,
 };
-use crate::bridge::directory::Missing;
-use crate::bridge::{answer_style, durations, in_game};
+use crate::bridge::cards::unix;
+use crate::bridge::directory::{Missing, Player};
+use crate::bridge::{Core, answer_style, durations, in_game};
 
 // What a guild command reads to build its game line.
 pub struct GuildInput<'a> {
@@ -68,7 +69,12 @@ pub struct Guild {
     pub(in crate::bridge) prefix: bool,
     // The rank change, which passes the officer's rank limit before it runs.
     pub(in crate::bridge) rank: Option<RankChange>,
+    pub(in crate::bridge) player_check: Option<PlayerCheck>,
 }
+
+// What the player must be for the command to run, checked once the player directory gives the
+// UUID, or why not.
+type PlayerCheck = fn(&Core, &Player) -> Result<(), String>;
 
 const fn plain(
     line: fn(&mut GuildInput) -> Result<String, &'static str>,
@@ -84,6 +90,7 @@ const fn plain(
         offline: false,
         prefix: false,
         rank: None,
+        player_check: None,
     }
 }
 
@@ -174,6 +181,7 @@ pub const INVITE: Definition = officer(
         credit: false,
         prefix: true,
         rank: Some(RankChange::OnJoining),
+        player_check: Some(invitable),
         ..plain(invite_line, invited)
     },
 );
@@ -212,6 +220,7 @@ pub const PROMOTE: Definition = officer(
     &[GUILD_MEMBER],
     Guild {
         rank: Some(RankChange::Up),
+        player_check: Some(in_guild),
         ..plain(promote_line, promoted)
     },
 );
@@ -223,6 +232,7 @@ pub const DEMOTE: Definition = officer(
     &[GUILD_MEMBER],
     Guild {
         rank: Some(RankChange::Down),
+        player_check: Some(in_guild),
         ..plain(demote_line, demoted)
     },
 );
@@ -243,6 +253,7 @@ pub const SETRANK: Definition = officer(
     ],
     Guild {
         rank: Some(RankChange::Named),
+        player_check: Some(in_guild),
         ..plain(setrank_line, rank_set)
     },
 );
@@ -315,6 +326,37 @@ pub(in crate::bridge) fn of(definition: &Definition) -> &Guild {
     match &definition.run {
         Run::Guild(guild) => guild,
         _ => unreachable!("/{} is not a guild command", definition.name),
+    }
+}
+
+// A member or a banned player would only waste the invite.
+fn invitable(core: &Core, player: &Player) -> Result<(), String> {
+    let Player { uuid, name } = player;
+    // Without a member list, a member's last seen time shows that they are in the guild.
+    let member = core
+        .listed(uuid)
+        .unwrap_or_else(|| core.last_seen.has(uuid));
+    if member {
+        return Err(already_member(name));
+    }
+    let Some(ban) = core.bans.of(uuid) else {
+        return Ok(());
+    };
+    let ends = match ban.until {
+        Some(until) => format!("until <t:{}:f>", unix(until)),
+        None => "without an end".into(),
+    };
+    Err(format!(
+        "{name} is banned {ends}. Lift the ban with /unban to invite them. Reason: {}",
+        ban.reason
+    ))
+}
+
+// Before the first member list, the rank limit waits for it, and this check runs again then.
+fn in_guild(core: &Core, player: &Player) -> Result<(), String> {
+    match core.listed(&player.uuid) {
+        Some(false) => Err(format!("{} is not in the guild.", player.name)),
+        _ => Ok(()),
     }
 }
 

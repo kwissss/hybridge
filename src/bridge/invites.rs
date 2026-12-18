@@ -2,10 +2,9 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::cards::{RED, unix};
-use super::commands::{failure_card, guild};
-use super::directory::{Missing, Player, Unknown, Waiting};
-use super::officer_actions::{Invitee, OfficerAction, Reply, Work};
+use super::commands::guild;
+use super::directory::Player;
+use super::officer_actions::{Lookup, OfficerAction, Work};
 use super::runner::{Outcome, Owner};
 use super::{Action, Card, Core, Part};
 
@@ -20,8 +19,6 @@ pub struct Invites {
     sent: HashMap<String, SentInvite>,
     // As the store held them at start, with the time left, until the first event gives a time.
     pending: Vec<Invite>,
-    // An invite, and where its answer goes.
-    pub(super) finding: Waiting<(Box<OfficerAction>, Reply)>,
 }
 
 impl Invites {
@@ -80,97 +77,14 @@ impl Core {
         Action::Save(Part::Invites(invites))
     }
 
-    // The gate of an invite that waits for the player directory.
-    pub(super) fn find_invite_uuid(
-        &mut self,
-        action: OfficerAction,
-        reply: Reply,
-        now: Instant,
-    ) -> Vec<Action> {
-        let (deferred, reply) = reply.deferred();
-        let player = action.player.clone();
-        self.invites
-            .finding
-            .push(&player, (Box::new(action), reply));
-        deferred
-            .into_iter()
-            .chain(self.find_uuid(&player, now))
-            .collect()
-    }
-
-    // A member or a banned player would only waste the invite, so it does not go out.
-    pub(super) fn invite_found(
-        &mut self,
-        mut action: OfficerAction,
-        reply: Reply,
-        found: Result<Player, Unknown>,
-        now: Instant,
-    ) -> Vec<Action> {
-        let refuse = |action: &OfficerAction, reply: Reply, text: &str| {
-            let answer = reply.answer(failure_card(action.definition.title, text));
-            answer
-                .into_iter()
-                .chain([action.audit(text, RED)])
-                .collect()
-        };
-        let Player { uuid, name } = match found {
-            Ok(player) => player,
-            Err(Unknown {
-                missing: Missing::Unavailable,
-                ..
-            }) => {
-                let Work::Invite { invitee, .. } = &mut action.work else {
-                    unreachable!("only an invite waits in invites.finding")
-                };
-                *invitee = Invitee::Unavailable;
-                return self.pass_gates(action, reply, now);
-            }
-            Err(unknown) => return refuse(&action, reply, &unknown.text()),
-        };
-        // Without a member list, a member's last seen time shows that they are in the guild.
-        let member = self
-            .listed(&uuid)
-            .unwrap_or_else(|| self.last_seen.has(&uuid));
-        if member {
-            return refuse(&action, reply, &guild::already_member(&name));
-        }
-        if let Some(ban) = self.bans.of(&uuid) {
-            let ends = match ban.until {
-                Some(until) => format!("until <t:{}:f>", unix(until)),
-                None => "without an end".into(),
-            };
-            let text = format!(
-                "{name} is banned {ends}. Lift the ban with /unban to invite them. Reason: {}",
-                ban.reason
-            );
-            return refuse(&action, reply, &text);
-        }
-        let line = self.guild_line(action.definition, &name, "");
-        action.player = name;
-        if let Work::Invite {
-            line: old, invitee, ..
-        } = &mut action.work
-        {
-            *old = line;
-            *invitee = Invitee::Found(uuid);
-        }
-        self.pass_gates(action, reply, now)
-    }
-
     pub(super) fn keep_invite(
         &mut self,
         action: &OfficerAction,
         outcome: &Outcome,
         now: Instant,
     ) -> Option<Action> {
-        let (
-            Work::Invite {
-                invitee: Invitee::Found(uuid),
-                rank,
-                ..
-            },
-            Outcome::Answered(reply),
-        ) = (&action.work, outcome)
+        let (Work::Invite { rank, .. }, Lookup::Found(uuid), Outcome::Answered(reply)) =
+            (&action.work, &action.lookup, outcome)
         else {
             return None;
         };

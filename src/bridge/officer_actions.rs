@@ -6,21 +6,24 @@ use super::commands::approvals::Approval;
 use super::commands::moderation::Credit;
 use super::commands::run::level_refusal;
 use super::commands::{self, Definition, Level, audit_entry, audit_facts, failure_card, guild};
+use super::directory::{Missing, Player, Unknown};
 use super::limits::DailyLimit;
-use super::rank_limits::RankAsked;
+use super::rank_limits::{RankAsked, refused};
 use super::runner::{Outcome, Owner, Reader};
 use super::{Action, Card, Core, Interaction, Kick, MessageRef, Response};
 
 // An officer's guild command or ban, from any entry. It passes its gates in a fixed order: the
-// level, the daily limit, the rank limit, the name check, the approval request, the UUID lookup of a ban or an
-// invite, the count, and the run. A gate that it passed leaves its mark in the data, so a wait
-// comes back to `pass_gates` and goes on at the next gate.
+// level, the daily limit, the player's UUID for an invite, a ban, or a rank change, the rank
+// limit, the name check, the approval request, the count, and the run. A gate that it passed
+// leaves its mark in the data, so a wait comes back to `pass_gates` and goes on at the next gate.
 pub(super) struct OfficerAction {
     pub(super) definition: &'static Definition,
     pub(super) officer: Officer,
     // As the officer wrote it, for the audit entry.
     pub(super) command: String,
+    // As the officer wrote it, until the player directory gives its spelling.
     pub(super) player: String,
+    pub(super) lookup: Lookup,
     // Empty for an action other than a kick or a ban.
     pub(super) reason: String,
     // The daily limit that the officer uses up when the action runs. None for an admin, for an
@@ -40,26 +43,20 @@ pub(super) struct OfficerAction {
 pub(super) enum Work {
     // A guild command's game line.
     InGame(String),
-    // A guild invite's game line, which runs once the player directory gives the UUID and the
-    // player is neither a guild member nor banned, and the rank that the player gets on joining.
-    Invite {
-        line: String,
-        invitee: Invitee,
-        rank: Option<String>,
-    },
-    // A ban for its length, or without an end, which runs once the player directory gives the
-    // UUID.
-    Ban {
-        length: Option<Duration>,
-        uuid: Option<String>,
-    },
+    // A guild invite's game line, and the rank that the player gets on joining.
+    Invite { line: String, rank: Option<String> },
+    // A ban for its length, or without an end.
+    Ban { length: Option<Duration> },
 }
 
-pub(super) enum Invitee {
+// The player's UUID, which an invite, a ban, and a rank change check the player by.
+pub(super) enum Lookup {
+    // A kick or a mute runs by name, and Hypixel answers for an unknown name.
+    NotNeeded,
     NotLookedUp,
     Found(String),
-    // The player directory could not reach Mojang. The invite goes out without the member and
-    // ban checks, because an outage must not stop officers from inviting.
+    // The player directory could not reach Mojang. Only an invite gets this far, and it goes
+    // out without its checks, because an outage must not stop officers from inviting.
     Unavailable,
 }
 
@@ -146,6 +143,7 @@ impl OfficerAction {
             officer,
             command: commands::written(definition, arguments),
             player: arguments.first().cloned().unwrap_or_default(),
+            lookup: Lookup::NotNeeded,
             reason: String::new(),
             limit: None,
             approval: Approval::NotNeeded,
@@ -249,7 +247,11 @@ impl Core {
             actions.push(alert);
             return actions;
         }
-        let (action, reply) = match self.pass_rank_limit(action, reply, now) {
+        let (action, reply) = match self.pass_player_gate(action, reply, now) {
+            Ok(passed) => passed,
+            Err(actions) => return actions,
+        };
+        let (action, reply) = match self.pass_rank_limit(action, reply) {
             Ok(passed) => passed,
             Err(actions) => return actions,
         };
@@ -260,16 +262,6 @@ impl Core {
         if action.approval == Approval::Needed {
             return self.ask_approval(action, reply, now);
         }
-        if let Work::Ban { uuid: None, .. } = action.work {
-            return self.find_ban_uuid(action, reply, now);
-        }
-        if let Work::Invite {
-            invitee: Invitee::NotLookedUp,
-            ..
-        } = action.work
-        {
-            return self.find_invite_uuid(action, reply, now);
-        }
         let counted = self.count_use(action.officer.id, action.limit, now);
         let mut actions = match action.work {
             Work::InGame(_) | Work::Invite { .. } => self.run_guild_command(action, reply),
@@ -277,6 +269,76 @@ impl Core {
         };
         actions.extend(counted);
         actions
+    }
+
+    // The player's check runs on each pass, because the player may join, leave, or be banned
+    // during a wait.
+    fn pass_player_gate(
+        &mut self,
+        action: OfficerAction,
+        reply: Reply,
+        now: Instant,
+    ) -> Result<(OfficerAction, Reply), Vec<Action>> {
+        let player = match &action.lookup {
+            Lookup::NotNeeded | Lookup::Unavailable => return Ok((action, reply)),
+            Lookup::Found(uuid) => Player {
+                uuid: uuid.clone(),
+                name: action.player.clone(),
+            },
+            Lookup::NotLookedUp => {
+                let name = action.player.clone();
+                // A known name answers at once, so only a wait for Mojang needs the deferral.
+                let (deferred, reply) = match self.known_player(&name) {
+                    Some(_) => (None, reply),
+                    None => reply.deferred(),
+                };
+                let waiting = (Box::new(action), reply);
+                self.moderation.finding.push(&name, waiting);
+                let found = self.find_uuid(&name, now);
+                return Err(deferred.into_iter().chain(found).collect());
+            }
+        };
+        let checked = match action.work {
+            Work::Ban { .. } => self.ban_check(&player),
+            _ => {
+                let check = guild::of(action.definition).player_check;
+                let check = check.expect("only a command with a player check looks the player up");
+                check(self, &player)
+            }
+        };
+        match checked {
+            Ok(()) => Ok((action, reply)),
+            Err(text) => Err(refused(&action, reply, &text)),
+        }
+    }
+
+    // A ban and a rank change need the UUID, while an invite goes on without it when Mojang
+    // cannot answer.
+    pub(super) fn officer_player_found(
+        &mut self,
+        mut action: OfficerAction,
+        reply: Reply,
+        found: Result<Player, Unknown>,
+        now: Instant,
+    ) -> Vec<Action> {
+        match found {
+            Ok(Player { uuid, name }) => {
+                if let Work::InGame(line) | Work::Invite { line, .. } = &mut action.work {
+                    let second = action.rank.as_ref().map_or("", |asked| &asked.named);
+                    *line = self.guild_line(action.definition, &name, second);
+                }
+                action.player = name;
+                action.lookup = Lookup::Found(uuid);
+            }
+            Err(Unknown {
+                missing: Missing::Unavailable,
+                ..
+            }) if matches!(action.work, Work::Invite { .. }) => {
+                action.lookup = Lookup::Unavailable;
+            }
+            Err(unknown) => return refused(&action, reply, &unknown.text()),
+        }
+        self.pass_gates(action, reply, now)
     }
 
     fn run_guild_command(&mut self, mut action: OfficerAction, reply: Reply) -> Vec<Action> {
