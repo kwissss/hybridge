@@ -1,7 +1,7 @@
 use super::Core;
 use super::commands::Level;
-use super::panel_pages::{Blocks, Page, Summary};
-use super::panel_view::Block;
+use super::panel_pages::{Area, Blocks, Control, Page, Summary};
+use super::panel_view::{Block, Style, button};
 use super::setting::Key;
 
 const EDIT: &str = "Edit";
@@ -42,7 +42,22 @@ pub(super) static ACCESS: Page = Page {
     ..Page::new(
         "access",
         Level::Admin,
-        Blocks::Settings("## 🛡️ Access\nMembers with these roles use officer or admin commands."),
+        Blocks::Own(|core, panel, _| {
+            let mut blocks = vec![
+                Block::Text(
+                    "## 🛡️ Access\nMembers with these roles use officer or admin commands.".into(),
+                ),
+                Block::Divider { big: false },
+            ];
+            blocks.extend(core.setting_fields(panel, Area::Access));
+            blocks.push(Block::Buttons(vec![button(
+                panel,
+                Control::Area(Area::Permissions),
+                "Command permissions",
+                Style::Secondary,
+            )]));
+            blocks
+        }),
     )
 };
 
@@ -86,8 +101,9 @@ pub(super) static NOTIFICATIONS: Page = Page {
     summary: Some(Summary {
         text: |core| {
             format!(
-                "### 📣 Guild notifications\nPosting {}",
-                core.shown(Key::Notifications)
+                "### 📣 Guild notifications\nPosting {} · Logins {}",
+                core.shown(Key::Notifications),
+                core.shown(Key::LoginNotices)
             )
         },
         button: EDIT,
@@ -131,9 +147,10 @@ fn roles_summary(core: &Core) -> String {
         format!("{count} of {}", ranks.len())
     };
     format!(
-        "### 🎭 Role sync\nVerified {} · Guild member {} · Ranks {rank_count}\nNicknames {} · Auto-link {}",
+        "### 🎭 Role sync\nVerified {} · Guild member {} · Join {} · Ranks {rank_count}\nNicknames {} · Auto-link {}",
         core.shown(Key::VerifiedRole),
-        core.shown(Key::GuildMemberRole),
+        core.shown(Key::GuildMemberRoles),
+        core.shown(Key::JoinRoles),
         core.shown(Key::SyncNicknames),
         core.shown(Key::AutoLink),
     )

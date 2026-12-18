@@ -45,7 +45,7 @@ impl Core {
             .insert((caller.clone(), definition.name), now);
         let argument = arguments.first().cloned();
         match &definition.run {
-            Run::Answer(run) | Run::Private(run) => run(
+            Run::Answer(run) | Run::Private(run) | Run::Discord(run) => run(
                 self,
                 Invocation {
                     arguments,
@@ -123,7 +123,7 @@ impl Core {
             channel: message.channel,
             message: message.id,
         });
-        let level = self.level_of(&message.roles);
+        let level = self.level_for(&message.roles, definition);
         if level < definition.level {
             let command = commands::written(definition, &arguments);
             return level_refusal(definition, message.user, &command, reply);
@@ -177,7 +177,7 @@ impl Core {
                 let reply = Reply::New(interaction);
                 self.start_moderation(definition, invocation.arguments, officer, reply, now)
             }
-            Run::Answer(_) | Run::Query(_) => vec![],
+            Run::Answer(_) | Run::Discord(_) | Run::Query(_) => vec![],
         }
     }
 
@@ -210,7 +210,7 @@ impl Core {
                 format!("Hybridge has no /{name} command."),
             );
         };
-        let level = self.level_of(&roles);
+        let level = self.level_for(&roles, definition);
         if level < definition.level {
             let command = commands::written(definition, &arguments);
             return level_refusal(definition, user, &command, Reply::New(interaction));

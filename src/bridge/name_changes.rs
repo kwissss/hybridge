@@ -8,7 +8,7 @@ impl Core {
         let Some(link) = self.link_of_uuid(uuid).cloned() else {
             return vec![];
         };
-        let mut actions: Vec<Action> = self.sync_link(&link).into_iter().collect();
+        let mut actions = self.sync_link(&link);
         if let Some(channel) = self.settings.officer_channel() {
             let text = format!("{old} is now {new}");
             actions.extend(self.post_now(channel, notification_embed(&text, Some(new), YELLOW)));

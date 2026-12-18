@@ -171,15 +171,7 @@ impl Core {
                 "## 👥 Members\nHypixel did not show the member list. Open the page again.".into(),
             )];
         }
-        let ranks = self.roster_ranks();
-        // A member who joined after the list has no known rank, so they come last.
-        let order = |rank: &Option<String>| {
-            rank.as_ref()
-                .and_then(|rank| ranks.iter().position(|known| known == rank))
-                .unwrap_or(ranks.len())
-        };
-        let mut members: Vec<&(String, Option<String>)> = self.roster_members().collect();
-        members.sort_by_key(|(name, rank)| (order(rank), name.to_ascii_lowercase()));
+        let members = self.roster_by_rank();
         let online = members
             .iter()
             .filter(|(name, _)| matches!(self.presence(name), Presence::Online))

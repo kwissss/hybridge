@@ -7,11 +7,12 @@ use super::*;
 
 // From research of Hypixel's replies to /g invite, not captured, because the test guild has no
 // second account to invite.
-const INVITED: &str = "You invited [VIP] Steve to your guild. They have 5 minutes to accept.";
+pub(super) const INVITED: &str =
+    "You invited [VIP] Steve to your guild. They have 5 minutes to accept.";
 const INVITED_OFFLINE: &str = "You sent an offline invite to [VIP] Steve! They will have 5 minutes to accept once they come online!";
 
 // The player directory knows Steve and the bridge account, but neither has a last seen time.
-fn named() -> Kept {
+pub(super) fn named() -> Kept {
     Kept {
         player_names: [(STEVE, "Steve"), (BRIDGE_ACCOUNT, "KRISTIAAAAAAAAAN")]
             .into_iter()
@@ -305,7 +306,7 @@ fn an_invite_goes_out_unchecked_when_mojang_cannot_answer() {
     }
 }
 
-fn prefix_invite(player: &str, roles: &[u64]) -> Event {
+pub(super) fn prefix_invite(player: &str, roles: &[u64]) -> Event {
     Event::DiscordMessage(Box::new(DiscordMessage {
         user: OFFICER,
         roles: roles
@@ -316,7 +317,7 @@ fn prefix_invite(player: &str, roles: &[u64]) -> Event {
     }))
 }
 
-fn in_channel(embed: Embed) -> Action {
+pub(super) fn in_channel(embed: Embed) -> Action {
     Action::Reply {
         channel: GUILD_CHANNEL,
         message: MESSAGE_ID,

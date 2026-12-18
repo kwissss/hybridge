@@ -1,0 +1,142 @@
+use super::auto_links::directory_knows;
+use super::members_page::{feed, four_members, list_of, listed};
+use super::*;
+
+fn steve_known() -> (Core, Instant) {
+    ready_core_with((
+        settings().with_lookups(false),
+        Kept {
+            player_names: directory_knows(&["Steve"]),
+            ..Kept::default()
+        },
+    ))
+}
+
+// The first /list asks the game for the member list, which comes on the next tick. The time
+// returned is after the cooldown.
+fn read_list(core: &mut Core, list: Vec<Event>, now: Instant) -> Instant {
+    core.handle(slash("list", 9, "t0"), now);
+    sends_over_time(core, Vec::new(), now);
+    feed(core, list, now + Duration::from_secs(6));
+    now + Duration::from_secs(11)
+}
+
+fn card_of(actions: &[Action]) -> &Card {
+    match actions {
+        [
+            Action::Respond {
+                response: Response::Card(card),
+                ..
+            },
+        ] => card,
+        _ => panic!("{actions:?}"),
+    }
+}
+
+#[test]
+fn list_shows_every_member_by_rank_with_the_online_members_in_bold() {
+    let (mut core, now) = steve_known();
+    let later = read_list(&mut core, four_members(), now);
+    let actions = core.handle(slash("list", 9, "t1"), later);
+    assert_eq!(
+        card_of(&actions).sections,
+        [
+            "## Guild Members\n4 members, 2 online.".to_string(),
+            "### Guild Master\n**KRISTIAAAAAAAAAN**\n\
+             ### Officer\n**Steve**\n\
+             ### Member\nAlex, Bob"
+                .to_string(),
+        ]
+    );
+}
+
+#[test]
+fn list_before_the_first_member_list_asks_the_game_for_it() {
+    let (mut core, now) = steve_known();
+    let actions = core.handle(slash("list", 9, "t0"), now);
+    assert_eq!(
+        actions,
+        [
+            reply(
+                "t0",
+                answer(
+                    "Guild Members",
+                    "The bridge has not read the member list yet. Try again in a minute.",
+                    RED
+                ),
+                true
+            ),
+            Action::SendInGame("g members".into())
+        ]
+    );
+}
+
+// 125 members, Hypixel's largest guild, in rows of 5 as the member list writes them, all online.
+fn full_guild(name: impl Fn(usize) -> String) -> (Vec<String>, Vec<Event>) {
+    let names: Vec<String> = (0..125).map(name).collect();
+    let mut rows = vec![line("                             -- Guild Master --")];
+    rows.extend(names.chunks(5).map(|row| {
+        let text: String = row.iter().map(|name| format!("{name} ●  ")).collect();
+        listed(&text, &[true; 5])
+    }));
+    (names, list_of(rows))
+}
+
+fn full_guild_core(names: &[String], list: Vec<Event>) -> (Core, Instant) {
+    let known: Vec<&str> = names.iter().map(String::as_str).collect();
+    let (mut core, now) = ready_core_with((
+        settings().with_lookups(false),
+        Kept {
+            player_names: directory_knows(&known),
+            ..Kept::default()
+        },
+    ));
+    let later = read_list(&mut core, list, now);
+    (core, later)
+}
+
+fn text_length(card: &Card) -> usize {
+    card.sections
+        .iter()
+        .map(|section| section.chars().count())
+        .sum()
+}
+
+#[test]
+fn a_guild_of_125_members_with_the_longest_names_fits_in_one_message() {
+    let (names, list) = full_guild(|index| format!("LongestNameN{index:04}"));
+    let (mut core, later) = full_guild_core(&names, list);
+    let actions = core.handle(slash("list", 9, "t1"), later);
+    let card = card_of(&actions);
+    assert_eq!(
+        card.sections[0],
+        "## Guild Members\n125 members, 125 online."
+    );
+    for name in &names {
+        assert!(card.sections[1].contains(&format!("**{name}**")), "{name}");
+    }
+    // Discord allows 4000 characters of text in a message with layout components.
+    assert!(text_length(card) <= 4000, "{}", text_length(card));
+}
+
+#[test]
+fn names_past_the_text_limit_end_in_a_count_of_the_rest() {
+    let (names, list) = full_guild(|index| format!("{}{index:04}", "_".repeat(12)));
+    let (mut core, later) = full_guild_core(&names, list);
+    let actions = core.handle(slash("list", 9, "t1"), later);
+    let card = card_of(&actions);
+    // Each name escapes its underscores, so it takes 32 characters in bold. After the 41 of
+    // the summary, the heading, and room for the last line, 115 names fit in 4000.
+    let last = format!("**{}0114**\nand 10 more.", "\\_".repeat(12));
+    assert!(card.sections[1].ends_with(&last), "{}", card.sections[1]);
+    assert!(text_length(card) <= 4000, "{}", text_length(card));
+}
+
+#[test]
+fn list_from_a_bridge_channel_stays_out_of_the_game() {
+    let (mut core, now) = steve_known();
+    let later = read_list(&mut core, four_members(), now);
+    let actions = core.handle(slash_in(GUILD_CHANNEL, "list", None), later);
+    assert!(matches!(card_of(&actions).sections[..], [_, _]));
+    assert_eq!(sends_over_time(&mut core, actions, later), []);
+}

@@ -48,6 +48,10 @@ _Avoid_: Officer bridge channel, staff channel
 A change in the guild that Hypixel announces in chat. Examples are a member who joins, leaves, logs in, logs out, is kicked, promoted, demoted, muted, or gifted a rank. A guild level-up and a completed guild quest tier are guild notifications too.
 _Avoid_: Guild activity, guild event (events are SkyBlock events, such as the Spooky Festival), guild log
 
+**Login notice**:
+The guild notification of a member who logs in or out, as the bridge posts it on Discord. Its own setting turns it on or off, or keeps only the latest: then a member's new login notice deletes their previous one from the last hour. The bridge finds the previous one by the member's UUID, and forgets it on a restart.
+_Avoid_: Join message, leave message (a join or a leave is of the guild), online notice
+
 **Officer**:
 A guild member whose guild rank gives access to officer chat. On Discord, a member with a role from the officer roles, who can run moderation commands and use the guild pages of `/config`.
 _Avoid_: Moderator
@@ -212,6 +216,14 @@ _Avoid_: Quota, rate limit, cooldown
 An officer's kick, ban, or demotion that waits in the officer channel until another officer or an admin approves or denies it. The officer who asked cannot answer it, and it ends unanswered after 24 hours or when the bridge restarts. Admins choose on the Access page which actions need approval. An admin's action needs none.
 _Avoid_: Vote, sign-off, second approval
 
+**Command permission**:
+An admin's choice on the Permissions page that lets the members of a Discord role use one moderation command that officers use, on top of the officer roles. Such a member runs it as an officer does, with the slash command or the prefix, and with the same daily limit and approval request. Permissions go to roles only, never to single members: a role with one member covers one member.
+_Avoid_: Grant, override, whitelist
+
+**Rank ceiling**:
+The highest guild rank that the members of a Discord role may give, which admins set on the Permissions page. It covers officers who have no guild rank in this guild, such as officers of a sister guild. A member with several roles has the highest of their roles' rank ceilings.
+_Avoid_: Max rank, rank cap, rank limit
+
 **Officer action**:
 One run of a moderation command or a ban, from a slash command, a command with the prefix in a bridge channel, the member card, the Bans page, or the purge. It passes its gates in a fixed order: the officer's level, the daily limit, the name check, the approval request, the UUID lookup of a ban or an invite, the count against the daily limit, and the run. After each wait, the action goes on at the next gate, and it checks the daily limit again. In the code, it is an `OfficerAction`.
 _Avoid_: Moderation request, ban request
@@ -273,8 +285,11 @@ A new Minecraft name of a guild member, which the bridge notices by UUID when Mo
 _Avoid_: Rename, name update
 
 **Verification**:
-The Discord roles and nickname that follow a link: the verified role for every linked member, the guild member role while the player is in the guild, and the rank roles.
+The Discord roles and nickname that follow a link: the verified role for every linked member, the guild member roles while the player is in the guild, the join roles, and the rank roles.
 _Avoid_: Verify, for the link itself
+
+**Join role**:
+A Discord role that the bridge gives a linked member once: when the member joins the guild, or links while in the guild. A member who removes a join role, or whose join role an admin removes, does not get it back. The bridge keeps the join roles that it gave by the player's UUID. When that member leaves the guild or unlinks, the bridge removes all join roles and forgets them, so a return gives them again. A guild member role, by contrast, is given back when removed.
 
 **Boop**:
 Hypixel's `/boop <player>`, which sends the player a private "Boop!". The boop command makes the bridge account send one for a member.

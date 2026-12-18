@@ -381,6 +381,30 @@ fn the_overview_warns_about_missing_bot_permissions() {
 }
 
 #[test]
+fn the_overview_shows_the_join_roles_and_warns_about_one_above_the_bot() {
+    let join = NonZeroU64::new(36).unwrap();
+    let (mut core, now) = connected_core_with(settings().with_join_roles(vec![join]));
+    core.handle(
+        Event::BotAccess(BotAccess {
+            manage_roles: true,
+            manage_nicknames: true,
+            top_role: 5,
+            role_positions: [(join, 9)].into(),
+            channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, true)].into(),
+            avatar: None,
+            elsewhere: Default::default(),
+        }),
+        now,
+    );
+    let shown = text(&open(&mut core, now));
+    assert!(
+        shown.contains("⚠️ Move the bot's role above <@&36>"),
+        "{shown}"
+    );
+    assert!(shown.contains(" · Join <@&36> · "), "{shown}");
+}
+
+#[test]
 fn a_rejected_hypixel_key_alerts_once_and_shows_in_the_panel() {
     let (mut core, now) = ready_core();
     let response = |status: u16| {

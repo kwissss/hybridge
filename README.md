@@ -53,6 +53,8 @@ Daily limits protect the guild from a rogue or stolen officer account: each offi
 
 Approval requests make an officer's kick, ban, or demotion wait until another officer or an admin approves it in the officer channel. An admin turns them on for each action on the Access page.
 
+Command permissions let trusted members use single officer commands without an officer role. On the Permissions page, which the Access page leads to, an admin gives a Discord role commands such as `/invite`, and its members then use them as officers do, also with the prefix. Each role can also have the highest guild rank that its members may give. Each change posts an audit entry.
+
 A purge kicks the guild members who fail the stay conditions, such as the most days since a member was last seen. An admin sets the conditions and starts the purge on the Purge page of `/config`.
 
 Automatic ranks promote guild members once a day by rules: each rank that an admin chooses can ask for guild experience in 7 days, days in the guild, and a SkyBlock level. A member moves only up, and only from a chosen rank. A change to the rules counts only after a preview of every promotion and an admin's Confirm. An admin sets the rules and turns automatic ranks on with the Automatic ranks button on the Members page of `/config`. Guild experience and SkyBlock levels need the Hypixel API key.
@@ -147,13 +149,15 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `discord.officer_roles` | `HYBRIDGE__DISCORD__OFFICER_ROLES` | none |
 | `discord.admin_roles` | `HYBRIDGE__DISCORD__ADMIN_ROLES` | none |
 | `discord.verified_role` | `HYBRIDGE__DISCORD__VERIFIED_ROLE` | none |
-| `discord.guild_member_role` | `HYBRIDGE__DISCORD__GUILD_MEMBER_ROLE` | none |
+| `discord.guild_member_roles` | `HYBRIDGE__DISCORD__GUILD_MEMBER_ROLES` | none, written as `123,456` |
+| `discord.join_roles` | `HYBRIDGE__DISCORD__JOIN_ROLES` | none, written as `123,456` |
 | `discord.rank_roles` | `HYBRIDGE__DISCORD__RANK_ROLES` | none, written as `Officer=123,Member=456` |
 | `discord.sync_nicknames` | `HYBRIDGE__DISCORD__SYNC_NICKNAMES` | `false` |
 | `discord.auto_link` | `HYBRIDGE__DISCORD__AUTO_LINK` | `true`, and it needs the Hypixel API key |
 | `relay.link_encoder` | `HYBRIDGE__RELAY__LINK_ENCODER` | `pridge`, or `none` for `[link]` |
 | `relay.filtered_words` | `HYBRIDGE__RELAY__FILTERED_WORDS` | none, written as `word,two words` |
 | `guild_notifications.enabled` | `HYBRIDGE__GUILD_NOTIFICATIONS__ENABLED` | `true` |
+| `guild_notifications.logins` | `HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS` | `latest`, which deletes a player's login notice from the last hour when the next comes, or `on` or `off` |
 | `guild_notifications.channel` | `HYBRIDGE__GUILD_NOTIFICATIONS__CHANNEL` | the guild channel |
 | `joining.auto_accept` | `HYBRIDGE__JOINING__AUTO_ACCEPT` | `false` |
 | `joining.min_level` | `HYBRIDGE__JOINING__MIN_LEVEL` | `0`, so auto-accept checks no SkyBlock level |

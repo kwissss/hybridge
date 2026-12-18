@@ -32,6 +32,7 @@ mod kept;
 mod last_seen;
 mod limits;
 mod links;
+mod login_notices;
 mod lookup_answers;
 mod lookups;
 mod member_card;
@@ -45,6 +46,8 @@ mod officer_actions;
 mod panel;
 mod panel_pages;
 mod panel_view;
+mod permissions;
+mod permissions_page;
 mod posts;
 mod purge;
 mod purge_page;
@@ -113,6 +116,8 @@ use last_seen::LastSeen;
 pub use last_seen::Seen;
 use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
+use login_notices::LoginNoticeState;
+pub use login_notices::LoginNotices;
 use lookups::Lookups;
 use members_page::Members;
 use motd::Motd;
@@ -122,6 +127,8 @@ pub use offers::Offer;
 use panel::Panels;
 pub use panel::{BotAccess, Change, PanelInput};
 pub use panel_view::{Block, Panel, PanelButton, Select, Style};
+use permissions::Permissions;
+pub use permissions::RolePermissions;
 use posts::Posts;
 pub use posts::{Post, PostTag};
 use roles::Roster;
@@ -226,9 +233,11 @@ pub struct Core {
     invites: Invites,
     join_cards: JoinCards,
     posts: Posts,
+    login_notices: LoginNoticeState,
     waitlist: Waitlist,
     inactivity_notices: Vec<InactivityNotice>,
     limit_uses: LimitUses,
+    permissions: Permissions,
     join_dates: HashMap<String, JoinDate>,
     departures: Vec<Departure>,
     // A departure waits for the UUID with its time, kick, and the name of the kicker in the game.
@@ -257,6 +266,8 @@ impl Core {
             departures,
             pending_approvals,
             player_names,
+            role_permissions,
+            given_join_roles,
             rank_rules,
             last_rank_run,
             history,
@@ -264,7 +275,7 @@ impl Core {
         Self {
             links: Links::new(links),
             auto_links: AutoLinks::new(link_notices, link_refusals),
-            roster: Roster::default(),
+            roster: Roster::new(given_join_roles),
             mutes: Mutes::new(mutes),
             panels: Panels::new(history),
             last_seen: LastSeen::new(last_seen),
@@ -274,6 +285,7 @@ impl Core {
             inactivity_notices,
             motd: Motd::new(motd_schedule),
             limit_uses: LimitUses::new(limit_uses),
+            permissions: Permissions::new(role_permissions),
             join_dates: join_dates
                 .into_iter()
                 .map(|date| (date.uuid.clone(), date))
@@ -301,6 +313,7 @@ impl Core {
             invites: Invites::default(),
             join_cards: JoinCards::default(),
             posts: Posts::default(),
+            login_notices: LoginNoticeState::default(),
             unhandled: Unhandled::default(),
             writes_failing: false,
         }

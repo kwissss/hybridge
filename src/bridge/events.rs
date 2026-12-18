@@ -130,6 +130,8 @@ pub enum Response {
     UpdateCard(Card),
     // A card that only the member who pressed or picked sees.
     PrivateCard(Card),
+    // A card that everyone in the channel sees.
+    Card(Card),
     // A form with one text field, shown to the member who pressed a button.
     Modal {
         id: String,
@@ -315,6 +317,9 @@ pub enum Action {
         message: MessageRef,
         card: Card,
         enabled: bool,
+    },
+    DeleteMessage {
+        message: MessageRef,
     },
     // Replaces the embed of a post of the bot and removes its buttons.
     EditPost {

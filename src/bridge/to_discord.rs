@@ -4,9 +4,9 @@ use super::chat_line::Notification;
 use super::commands::{Level, works_in_game};
 use super::embeds::escaped;
 use super::{
-    Action, Caller, Card, Chat, ChatLine, Core, GREEN, ONLINE_LINE, RED, Rejection, Requester,
-    YELLOW, alert, chat_embed, chat_line, commands::moderation, commands::moderation::Credit,
-    notification_embed,
+    Action, Caller, Card, Chat, ChatLine, Core, GREEN, LoginNotices, ONLINE_LINE, RED, Rejection,
+    Requester, YELLOW, alert, chat_embed, chat_line, commands::moderation,
+    commands::moderation::Credit, notification_embed,
 };
 
 impl Core {
@@ -73,6 +73,21 @@ impl Core {
                     .settings
                     .notification_channel()
                     .or(self.settings.guild_channel());
+                if let Some(player) = player.as_deref()
+                    && matches!(kind, Notification::LoggedIn | Notification::LoggedOut)
+                {
+                    let Some(channel) = channel else {
+                        return actions;
+                    };
+                    let embed =
+                        notification_embed(&text, Some(player), if good { GREEN } else { RED });
+                    actions.extend(match self.settings.login_notices() {
+                        LoginNotices::Off => vec![],
+                        LoginNotices::On => self.post_now(channel, embed),
+                        LoginNotices::Latest => self.login_notice(channel, embed, player, now),
+                    });
+                    return actions;
+                }
                 let Some(channel) = channel.filter(|_| self.settings.notifications()) else {
                     return actions;
                 };
