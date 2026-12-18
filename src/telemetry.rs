@@ -395,7 +395,7 @@ pub fn event_name(event: &Event) -> &'static str {
 
 pub fn action_name(action: &Action) -> &'static str {
     match action {
-        Action::PostChat { .. } => "post_chat",
+        Action::PostChat(_) => "post_chat",
         Action::PostCard { .. } => "post_card",
         Action::SetReadiness(_) => "set_readiness",
         Action::SendInGame(_) => "send_in_game",

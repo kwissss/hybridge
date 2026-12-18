@@ -162,20 +162,20 @@ fn embed(name: &str, color: u32, lines: &[&str]) -> ChatEmbed {
 }
 
 fn embeds_to(channel: NonZeroU64, embeds: Vec<ChatEmbed>) -> Action {
-    Action::PostChat {
+    Action::PostChat(ChatPost {
         channel,
         lines: RelayedLines::Embeds(embeds),
         relayed: Vec::new(),
-    }
+    })
 }
 
 // A post of chat lines from the game, which count for the metric of relayed messages.
 fn chat_post(channel: NonZeroU64, embeds: Vec<ChatEmbed>, chat: Chat, messages: u32) -> Action {
-    Action::PostChat {
+    Action::PostChat(ChatPost {
         channel,
         lines: RelayedLines::Embeds(embeds),
         relayed: vec![Relayed { chat, messages }],
-    }
+    })
 }
 
 // Lines wait up to a second for more lines, so the post comes with a tick.

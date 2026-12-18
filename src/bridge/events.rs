@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 
 use super::{
-    BotAccess, Card, Change, Chat, Fetch, Fetched, Link, MessageRef, Panel, PanelInput, Part, Post,
-    PostTag, RelayedLines,
+    BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, Link, MessageRef, Panel, PanelInput,
+    Part, Post, PostTag,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -229,11 +229,7 @@ pub enum LinkEncoder {
 #[derive(Debug, PartialEq)]
 pub enum Action {
     // Relayed lines in the embed style.
-    PostChat {
-        channel: NonZeroU64,
-        lines: RelayedLines,
-        relayed: Vec<Relayed>,
-    },
+    PostChat(ChatPost),
     PostCard {
         channel: NonZeroU64,
         card: Card,

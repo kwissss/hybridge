@@ -8,7 +8,7 @@ use tokio::task::JoinHandle;
 use tracing::{Instrument, info, warn};
 
 use crate::api::Api;
-use crate::bridge::{Action, Event, MessageRef, Post, Relayed, Side};
+use crate::bridge::{Action, ChatPost, Event, MessageRef, Post, Relayed, Side};
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
 use crate::discord::post::{Poster, Sent};
@@ -80,11 +80,11 @@ impl Effects {
             Action::SaveSetting(change) => {
                 let _ = self.store_jobs.send(StoreJob::Setting(change)).await;
             }
-            Action::PostChat {
+            Action::PostChat(ChatPost {
                 channel,
                 lines,
                 relayed,
-            } => {
+            }) => {
                 let instruments = self.instruments.clone();
                 self.post(|poster| async move {
                     if let Sent::Posted(_) = poster.post_lines(channel, &lines).await {
@@ -158,11 +158,11 @@ impl Effects {
                 let queued = self
                     .post(|poster| async move {
                         let message = match post {
-                            Post::Chat {
+                            Post::Chat(ChatPost {
                                 channel,
                                 lines,
                                 relayed,
-                            } => match poster.post_lines(channel, &lines).await {
+                            }) => match poster.post_lines(channel, &lines).await {
                                 Sent::Posted(message) => {
                                     count_relayed(&instruments, relayed);
                                     Some(MessageRef { channel, message })

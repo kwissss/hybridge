@@ -35,6 +35,13 @@ fn lines_card(text: &str) -> Card {
     }
 }
 
+fn steve() -> AsPlayer {
+    AsPlayer {
+        name: "Steve".into(),
+        avatar: HEAD.into(),
+    }
+}
+
 fn styled_lines(style: ChatStyle, text: &str) -> RelayedLines {
     match style {
         ChatStyle::Embed => RelayedLines::Embeds(vec![ChatEmbed {
@@ -45,13 +52,11 @@ fn styled_lines(style: ChatStyle, text: &str) -> RelayedLines {
         }]),
         ChatStyle::Card => RelayedLines::Card(lines_card(&format!("**Steve**\n{text}"))),
         ChatStyle::PlayerCard => RelayedLines::PlayerCard {
-            name: "Steve".into(),
-            avatar: HEAD.into(),
+            player: steve(),
             card: lines_card(text),
         },
         ChatStyle::Player => RelayedLines::Player {
-            name: "Steve".into(),
-            avatar: HEAD.into(),
+            player: steve(),
             text: text.into(),
         },
     }
@@ -66,18 +71,14 @@ fn relayed(messages: u32) -> Vec<Relayed> {
 
 // Only the embed style needs no message ID, because a reply reads the player from the embed.
 fn expected_post(style: ChatStyle, text: &str, messages: u32) -> Action {
-    let lines = styled_lines(style, text);
+    let post = ChatPost {
+        channel: GUILD_CHANNEL,
+        lines: styled_lines(style, text),
+        relayed: relayed(messages),
+    };
     match style {
-        ChatStyle::Embed => Action::PostChat {
-            channel: GUILD_CHANNEL,
-            lines,
-            relayed: relayed(messages),
-        },
-        _ => untagged_post(Post::Chat {
-            channel: GUILD_CHANNEL,
-            lines,
-            relayed: relayed(messages),
-        }),
+        ChatStyle::Embed => Action::PostChat(post),
+        _ => untagged_post(Post::Chat(post)),
     }
 }
 
@@ -252,7 +253,7 @@ fn a_name_that_discord_refuses_for_a_webhook_posts_an_embed() {
     let actions = relay(&mut core, line("Guild > DiscordFan [Member]: hi"));
     assert_eq!(
         actions,
-        [Action::PostChat {
+        [Action::PostChat(ChatPost {
             channel: GUILD_CHANNEL,
             lines: RelayedLines::Embeds(vec![ChatEmbed {
                 name: "DiscordFan".into(),
@@ -261,7 +262,7 @@ fn a_name_that_discord_refuses_for_a_webhook_posts_an_embed() {
                 text: "hi".into(),
             }]),
             relayed: relayed(1),
-        }]
+        })]
     );
 }
 

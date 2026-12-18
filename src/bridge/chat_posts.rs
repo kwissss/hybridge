@@ -50,16 +50,23 @@ pub struct ChatEmbed {
 pub enum RelayedLines {
     Embeds(Vec<ChatEmbed>),
     Card(Card),
-    PlayerCard {
-        name: String,
-        avatar: String,
-        card: Card,
-    },
-    Player {
-        name: String,
-        avatar: String,
-        text: String,
-    },
+    PlayerCard { player: AsPlayer, card: Card },
+    Player { player: AsPlayer, text: String },
+}
+
+// The name and head that a webhook posts as.
+#[derive(Debug, PartialEq)]
+pub struct AsPlayer {
+    pub name: String,
+    pub avatar: String,
+}
+
+// One post of relayed lines, and the messages of each chat in it.
+#[derive(Debug, PartialEq)]
+pub struct ChatPost {
+    pub channel: NonZeroU64,
+    pub lines: RelayedLines,
+    pub relayed: Vec<Relayed>,
 }
 
 // A line for Discord: the player's name without the rank, and the rank color.
@@ -173,6 +180,13 @@ impl Batch {
         }
     }
 
+    fn as_player(&self, avatar: String) -> AsPlayer {
+        AsPlayer {
+            name: self.name.clone(),
+            avatar,
+        }
+    }
+
     fn lines(&self) -> RelayedLines {
         let text = self.parts.join("\n");
         let avatar = head(&self.name);
@@ -192,13 +206,11 @@ impl Batch {
                 RelayedLines::Card(self.card(vec![format!("{}\n{text}", self.title())]))
             }
             ChatStyle::PlayerCard => RelayedLines::PlayerCard {
-                name: self.name.clone(),
-                avatar,
+                player: self.as_player(avatar),
                 card: self.card(vec![text]),
             },
             ChatStyle::Player => RelayedLines::Player {
-                name: self.name.clone(),
-                avatar,
+                player: self.as_player(avatar),
                 text,
             },
         }
@@ -277,22 +289,15 @@ impl Core {
     // A post in the embed style names its player itself, and the core waits for the message ID
     // of any other.
     pub(super) fn post_batch(&mut self, batch: Batch) -> Action {
-        let channel = batch.channel;
-        let lines = batch.lines();
-        let relayed = batch.relayed.clone();
-        if batch.style == ChatStyle::Embed {
-            return Action::PostChat {
-                channel,
-                lines,
-                relayed,
-            };
-        }
-        let post = Post::Chat {
-            channel,
-            lines,
-            relayed,
+        let post = ChatPost {
+            channel: batch.channel,
+            lines: batch.lines(),
+            relayed: batch.relayed.clone(),
         };
-        self.posts.post(Owner::Chat(batch), post).1
+        if batch.style == ChatStyle::Embed {
+            return Action::PostChat(post);
+        }
+        self.posts.post(Owner::Chat(batch), Post::Chat(post)).1
     }
 
     pub(super) fn post_due_batches(&mut self, now: Instant) -> Vec<Action> {

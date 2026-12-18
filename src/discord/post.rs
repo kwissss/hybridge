@@ -27,7 +27,9 @@ use super::card;
 use super::http::send;
 pub use super::webhook::Sent;
 use super::webhook::{Body, Webhooks};
-use crate::bridge::{Button, Card, ChatEmbed, Interaction, MessageRef, RelayedLines, Response};
+use crate::bridge::{
+    AsPlayer, Button, Card, ChatEmbed, Interaction, MessageRef, RelayedLines, Response,
+};
 use crate::heads::{Head, Heads};
 
 // Discord's server errors and network errors often pass within seconds, so a request gets three
@@ -185,33 +187,25 @@ impl Poster {
                 }
             }
             RelayedLines::Card(card) => self.post_card(channel, card).await,
-            RelayedLines::PlayerCard { name, avatar, card } => {
+            RelayedLines::PlayerCard { player, card } => {
                 let components = card::components(card, &Head::Missing, true);
                 return self
-                    .as_player(channel, name, avatar, Body::Card(&components))
+                    .as_player(channel, player, Body::Card(&components))
                     .await;
             }
-            RelayedLines::Player { name, avatar, text } => {
-                return self
-                    .as_player(channel, name, avatar, Body::Text(text))
-                    .await;
+            RelayedLines::Player { player, text } => {
+                return self.as_player(channel, player, Body::Text(text)).await;
             }
         };
         posted.map_or(Sent::Failed, Sent::Posted)
     }
 
-    async fn as_player(
-        &self,
-        channel: NonZeroU64,
-        name: &str,
-        avatar: &str,
-        body: Body<'_>,
-    ) -> Sent {
+    async fn as_player(&self, channel: NonZeroU64, player: &AsPlayer, body: Body<'_>) -> Sent {
         let Some(application) = self.application_id().await else {
             return Sent::Failed;
         };
         (self.webhooks)
-            .execute(application, channel, name, avatar, body)
+            .execute(application, channel, player, body)
             .await
     }
 

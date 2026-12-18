@@ -15,6 +15,7 @@ use twilight_model::id::marker::{ApplicationMarker, WebhookMarker};
 
 use super::http::send;
 use super::post::retried;
+use crate::bridge::AsPlayer;
 
 // Discord refuses a webhook name with "discord" in it.
 const NAME: &str = "Hybridge";
@@ -62,8 +63,7 @@ impl Webhooks {
         &self,
         application: Id<ApplicationMarker>,
         channel: NonZeroU64,
-        name: &str,
-        avatar: &str,
+        player: &AsPlayer,
         body: Body<'_>,
     ) -> Sent {
         let no_pings = &AllowedMentions::default();
@@ -76,8 +76,8 @@ impl Webhooks {
                     Err(sent) => return Ok(Err(sent)),
                 };
                 let request = (self.client.execute_webhook(id, &token))
-                    .username(name)
-                    .avatar_url(avatar)
+                    .username(&player.name)
+                    .avatar_url(&player.avatar)
                     .allowed_mentions(Some(no_pings));
                 // twilight checks the components against the flags set before them.
                 let request = match body {

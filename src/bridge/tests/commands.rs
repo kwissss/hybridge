@@ -337,7 +337,7 @@ fn game_commands_get_no_reply_while_the_bridge_account_cannot_speak() {
     assert_eq!(
         actions
             .iter()
-            .filter(|action| matches!(action, Action::PostChat { .. }))
+            .filter(|action| matches!(action, Action::PostChat(_)))
             .count(),
         1,
         "only Steve's line reaches Discord: {actions:?}"
@@ -461,7 +461,7 @@ fn prefix_commands_from_discord_run_after_the_relayed_message() {
         posted.extend(
             actions
                 .iter()
-                .filter(|action| matches!(action, Action::PostChat { .. }))
+                .filter(|action| matches!(action, Action::PostChat(_)))
                 .map(|action| format!("{action:?}")),
         );
         sent.extend(sends(actions));
