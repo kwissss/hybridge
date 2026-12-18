@@ -63,7 +63,7 @@ impl Core {
             .into_iter()
             .filter_map(|(feature, area, channel)| {
                 let channel = channel?;
-                (self.usable(Some(channel)).is_none()).then(|| Disabled {
+                self.usable(Some(channel)).is_none().then(|| Disabled {
                     feature,
                     area,
                     until: format!("{VIEW_AND_POST} <#{channel}>"),
