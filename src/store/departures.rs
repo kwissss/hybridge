@@ -7,22 +7,21 @@ impl Store {
     pub(super) fn departures(&self) -> Vec<Departure> {
         self.rows(
             "the departures",
-            "SELECT uuid, name, at, officer, kicker, reason FROM departures ORDER BY rowid",
+            "SELECT uuid, at, officer, kicker, reason FROM departures ORDER BY rowid",
             [],
             |row| {
-                let officer = row.get::<_, Option<i64>>(3)?.and_then(discord_id);
-                let kick = match (officer, row.get::<_, Option<String>>(4)?) {
+                let officer = row.get::<_, Option<i64>>(2)?.and_then(discord_id);
+                let kick = match (officer, row.get::<_, Option<String>>(3)?) {
                     (Some(officer), _) => Some(Kick::Discord {
                         officer,
-                        reason: row.get::<_, Option<String>>(5)?.unwrap_or_default(),
+                        reason: row.get::<_, Option<String>>(4)?.unwrap_or_default(),
                     }),
                     (None, Some(by)) => Some(Kick::Game { by }),
                     (None, None) => None,
                 };
                 Ok(Some(Departure {
                     uuid: row.get(0)?,
-                    name: row.get(1)?,
-                    at: time(row.get(2)?),
+                    at: time(row.get(1)?),
                     kick,
                 }))
             },
@@ -33,8 +32,8 @@ impl Store {
         self.write("the departures", |transaction| {
             transaction.execute("DELETE FROM departures", [])?;
             let mut insert = transaction.prepare(
-                "INSERT INTO departures (uuid, name, at, officer, kicker, reason) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                "INSERT INTO departures (uuid, at, officer, kicker, reason) \
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
             )?;
             for departure in departures {
                 let (officer, kicker, reason) = match &departure.kick {
@@ -46,7 +45,6 @@ impl Store {
                 };
                 insert.execute(params![
                     departure.uuid,
-                    departure.name,
                     unix(departure.at),
                     officer,
                     kicker,

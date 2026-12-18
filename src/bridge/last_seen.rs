@@ -10,8 +10,6 @@ use super::{Action, Core, Part};
 #[derive(Debug, Clone, PartialEq)]
 pub struct Seen {
     pub uuid: String,
-    // The member's newest name that the bridge knows.
-    pub name: String,
     pub at: SystemTime,
 }
 
@@ -34,14 +32,13 @@ pub(super) struct LastSeen {
 }
 
 // A full member list without the name of a row, while Mojang names the UUIDs of the listed
-// members who have no row. The row's member left, or is one of them under a new name.
+// members who have no row. The row's member left, or is one of them under a new name, which
+// the player directory then knows.
 struct Check {
     // Lowercase.
     listed: HashSet<String>,
     // Lowercase.
     waiting: HashSet<String>,
-    // The name by UUID.
-    found: HashMap<String, String>,
     failed: bool,
 }
 
@@ -58,18 +55,12 @@ impl LastSeen {
         }
     }
 
-    pub fn names(&self) -> impl Iterator<Item = &str> {
-        self.rows.values().map(|row| row.name.as_str())
+    pub fn uuids(&self) -> impl Iterator<Item = &str> {
+        self.rows.keys().map(String::as_str)
     }
 
-    pub fn name_of(&self, uuid: &str) -> Option<&str> {
-        self.rows.get(uuid).map(|row| row.name.as_str())
-    }
-
-    pub fn row_of(&self, player: &str) -> Option<&Seen> {
-        self.rows
-            .values()
-            .find(|row| row.name.eq_ignore_ascii_case(player))
+    pub fn has(&self, uuid: &str) -> bool {
+        self.rows.contains_key(uuid)
     }
 
     fn saved(&self) -> Action {
@@ -134,13 +125,7 @@ impl Core {
     }
 
     // A slow answer never moves a member's time back.
-    pub(super) fn seen_found(
-        &mut self,
-        player: Player,
-        at: SystemTime,
-        online: bool,
-    ) -> Vec<Action> {
-        let Player { uuid, name: player } = player;
+    pub(super) fn seen_found(&mut self, uuid: String, at: SystemTime, online: bool) -> Vec<Action> {
         if online {
             self.last_seen.online.insert(uuid.clone());
         } else {
@@ -154,18 +139,8 @@ impl Core {
         {
             return vec![];
         }
-        let before = self.last_seen.rows.get(&uuid).map(|row| row.name.clone());
-        let row = Seen {
-            uuid: uuid.clone(),
-            name: player.clone(),
-            at,
-        };
-        self.last_seen.rows.insert(uuid.clone(), row);
-        let mut actions = vec![self.last_seen.saved()];
-        if let Some(old) = before.filter(|old| !old.eq_ignore_ascii_case(&player)) {
-            actions.extend(self.name_changed(&uuid, &old, &player));
-        }
-        actions
+        self.last_seen.rows.insert(uuid.clone(), Seen { uuid, at });
+        vec![self.last_seen.saved()]
     }
 
     // A member who left or changed their name while the bridge was offline keeps a row under
@@ -177,9 +152,9 @@ impl Core {
             .collect();
         let named: HashSet<String> = self
             .last_seen
-            .rows
-            .values()
-            .map(|row| row.name.to_ascii_lowercase())
+            .uuids()
+            .filter_map(|uuid| self.name_of(uuid))
+            .map(str::to_ascii_lowercase)
             .collect();
         if named.is_subset(&listed) {
             self.last_seen.check = None;
@@ -198,7 +173,6 @@ impl Core {
                 .iter()
                 .map(|name| name.to_ascii_lowercase())
                 .collect(),
-            found: HashMap::new(),
             failed: false,
         });
         let mut actions = Vec::new();
@@ -221,11 +195,8 @@ impl Core {
         if !check.waiting.remove(&name.to_ascii_lowercase()) {
             return vec![];
         }
-        match found {
-            Ok(Player { uuid, name }) => {
-                check.found.insert(uuid, name);
-            }
-            Err(_) => check.failed = true,
+        if found.is_err() {
+            check.failed = true;
         }
         let mut actions = self.settle_last_seen();
         if !actions.is_empty() {
@@ -243,32 +214,18 @@ impl Core {
         else {
             return vec![];
         };
-        let mut actions = Vec::new();
-        let (mut changes, mut forgotten) = (Vec::new(), false);
-        self.last_seen.rows.retain(|uuid, row| {
-            if check.listed.contains(&row.name.to_ascii_lowercase()) {
-                return true;
-            }
-            match check.found.get(uuid) {
-                Some(name) => {
-                    let old = std::mem::replace(&mut row.name, name.clone());
-                    changes.push((uuid.clone(), old, name.clone()));
-                    true
-                }
-                None if check.failed => true,
-                None => {
-                    forgotten = true;
-                    false
-                }
-            }
+        let directory = &self.directory;
+        let before = self.last_seen.rows.len();
+        self.last_seen.rows.retain(|uuid, _| {
+            check.failed
+                || directory
+                    .name_of(uuid)
+                    .is_some_and(|name| check.listed.contains(&name.to_ascii_lowercase()))
         });
-        if forgotten || !changes.is_empty() {
-            actions.push(self.last_seen.saved());
+        if self.last_seen.rows.len() == before {
+            return vec![];
         }
-        for (uuid, old, new) in changes {
-            actions.extend(self.name_changed(&uuid, &old, &new));
-        }
-        actions
+        vec![self.last_seen.saved()]
     }
 
     pub(super) fn left_found(&mut self, uuid: String) -> Vec<Action> {

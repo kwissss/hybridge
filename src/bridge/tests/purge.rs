@@ -169,14 +169,6 @@ fn admins_protect_a_rank_with_its_button() {
 
 pub(super) const LONG_AGO: u64 = 1_690_000_000;
 
-pub(super) fn seen(uuid: &str, name: &str, at: u64) -> Seen {
-    Seen {
-        uuid: uuid.into(),
-        name: name.into(),
-        at: std::time::UNIX_EPOCH + Duration::from_secs(at),
-    }
-}
-
 pub(super) fn stay(last_seen_days: Option<u32>, min_experience: Option<u32>) -> Settings {
     Settings {
         last_seen_days,
@@ -205,12 +197,11 @@ fn alex_and_bob() -> (Settings, Kept) {
     (
         stay(Some(30), None),
         Kept {
-            last_seen: vec![
-                seen("a1", "Alex", LONG_AGO),
-                seen("b2", "Bob", 1_699_900_000),
-                seen("c3", "Steve", LONG_AGO),
-            ],
-            ..Kept::default()
+            ..seen_members(&[
+                ("a1", "Alex", LONG_AGO),
+                ("b2", "Bob", 1_699_900_000),
+                ("c3", "Steve", LONG_AGO),
+            ])
         },
     )
 }
@@ -273,11 +264,6 @@ fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list()
                 ..stay(Some(30), None)
             },
             Kept {
-                last_seen: vec![
-                    seen("a1", "Alex", LONG_AGO),
-                    seen("b2", "Bob", LONG_AGO),
-                    seen("c3", "Steve", LONG_AGO),
-                ],
                 links: vec![Link {
                     uuid: "a1".into(),
                     ..super::auto_links::link(8, "Alex")
@@ -287,7 +273,11 @@ fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list()
                     reason: "vacation".into(),
                     until: std::time::UNIX_EPOCH + Duration::from_secs(1_701_000_000),
                 }],
-                ..Kept::default()
+                ..seen_members(&[
+                    ("a1", "Alex", LONG_AGO),
+                    ("b2", "Bob", LONG_AGO),
+                    ("c3", "Steve", LONG_AGO),
+                ])
             },
         ),
         list,
@@ -315,8 +305,7 @@ fn listed_with_guild(stay: Settings, guild: &str) -> (Core, Instant) {
     let (mut core, now) = ready_core_with((
         stay,
         Kept {
-            last_seen: vec![seen(STEVE, "Steve", LONG_AGO)],
-            ..Kept::default()
+            ..seen_members(&[(STEVE, "Steve", LONG_AGO)])
         },
     ));
     let opened = admin_opens(&mut core, now);

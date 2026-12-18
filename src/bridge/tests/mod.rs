@@ -46,7 +46,6 @@ mod returning_players;
 mod roles;
 mod settings;
 mod skyblock_lookups;
-mod stored_names;
 mod suggestions;
 mod to_discord;
 mod to_game;
@@ -75,6 +74,29 @@ fn unix_time(seconds: u64) -> SystemTime {
 // Seconds after the wall clock of settings(). ready_core starts 2 seconds after it.
 fn wall(seconds: u64) -> SystemTime {
     unix_time(1_700_000_000 + seconds)
+}
+
+// Guild members as (UUID, name, Unix time when the bridge last saw them). The player directory
+// knows each name since that time.
+fn seen_members(rows: &[(&str, &str, u64)]) -> Kept {
+    Kept {
+        last_seen: rows
+            .iter()
+            .map(|(uuid, _, at)| Seen {
+                uuid: (*uuid).into(),
+                at: unix_time(*at),
+            })
+            .collect(),
+        player_names: rows
+            .iter()
+            .map(|(uuid, name, at)| PlayerName {
+                uuid: (*uuid).into(),
+                name: (*name).into(),
+                at: unix_time(*at),
+            })
+            .collect(),
+        ..Kept::default()
+    }
 }
 
 fn settings() -> Settings {

@@ -225,7 +225,6 @@ impl Core {
             let link = Link {
                 discord: member,
                 uuid,
-                minecraft: player.clone(),
             };
             self.links.set(link.clone());
             actions.push(self.save_links());

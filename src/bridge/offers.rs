@@ -19,11 +19,8 @@ const CHECK_INTERVAL: Duration = Duration::from_secs(3600);
 #[derive(Debug, Clone, PartialEq)]
 pub struct Offer {
     pub member: NonZeroU64,
-    // The linked player when the offer started.
-    pub player: String,
-    // Lowercase, without dashes. None only for an offer from before offers took the UUID of the
-    // link, which nothing matches.
-    pub uuid: Option<String>,
+    // The linked player, lowercase, without dashes.
+    pub uuid: String,
     pub left: Duration,
     // The DM about the offer, once Discord took it.
     pub dm: Option<MessageRef>,
@@ -31,8 +28,7 @@ pub struct Offer {
 
 pub(super) struct Held {
     pub(super) member: NonZeroU64,
-    pub(super) player: String,
-    uuid: Option<String>,
+    uuid: String,
     pub(super) until: Instant,
     dm: Option<MessageRef>,
 }
@@ -41,7 +37,6 @@ impl Held {
     pub(super) fn stored(&self, now: Instant) -> Offer {
         Offer {
             member: self.member,
-            player: self.player.clone(),
             uuid: self.uuid.clone(),
             left: self.until.saturating_duration_since(now),
             dm: self.dm,
@@ -83,15 +78,11 @@ fn offer_card(player: &str, text: &str, color: u32, buttons: Vec<Button>) -> Car
 }
 
 impl Core {
-    // An offer without a UUID takes the one of its member's link.
     pub(super) fn start_offers(&mut self, now: Instant) {
         for offer in std::mem::take(&mut self.waitlist.pending) {
-            let linked = self.links.of_discord(offer.member);
-            let uuid = offer.uuid.or_else(|| linked.map(|link| link.uuid.clone()));
             self.waitlist.offers.push(Held {
                 member: offer.member,
-                player: offer.player,
-                uuid,
+                uuid: offer.uuid,
                 until: now + offer.left,
                 dm: offer.dm,
             });
@@ -103,7 +94,7 @@ impl Core {
         self.waitlist
             .offers
             .iter()
-            .position(|offer| offer.uuid.as_deref() == Some(uuid))
+            .position(|offer| offer.uuid == uuid)
     }
 
     fn offer_end(&self, offer: &Held) -> String {
@@ -157,17 +148,13 @@ impl Core {
         while open > 0 && !self.waitlist.queue.is_empty() {
             let member = self.waitlist.queue.remove(0);
             // A player who lost the link or joined meanwhile leaves the queue.
-            let Some((uuid, player)) = self
-                .links
-                .of_discord(member)
-                .map(|link| (link.uuid.clone(), self.link_name(link).to_string()))
-            else {
+            let Some(uuid) = self.links.of_discord(member).map(|link| link.uuid.clone()) else {
                 continue;
             };
             if self.roster_lists(&uuid) == Some(true) {
                 continue;
             }
-            actions.extend(self.offer(member, player, uuid, now));
+            actions.extend(self.offer(member, uuid, now));
             open -= 1;
         }
         if self.waitlist.queue.len() != before {
@@ -177,18 +164,12 @@ impl Core {
         actions
     }
 
-    fn offer(
-        &mut self,
-        member: NonZeroU64,
-        player: String,
-        uuid: String,
-        now: Instant,
-    ) -> Vec<Action> {
+    fn offer(&mut self, member: NonZeroU64, uuid: String, now: Instant) -> Vec<Action> {
+        let player = self.shown_name(&uuid).to_string();
         self.invite_on_own(&player, member);
         let held = Held {
             member,
-            player,
-            uuid: Some(uuid),
+            uuid,
             until: now + OFFER_TIME,
             dm: None,
         };
@@ -197,14 +178,13 @@ impl Core {
         let sections = vec![
             format!("## 🎟️ A slot is yours\nA slot in **{guild}** is free for you until {ends}."),
             format!(
-                "Hybridge invited **{}** to the guild. Accept the invite in the game within 5 minutes after you come online, or run `/guild join {guild}`.",
-                held.player
+                "Hybridge invited **{player}** to the guild. Accept the invite in the game within 5 minutes after you come online, or run `/guild join {guild}`."
             ),
             "Press **Later** to go back to the end of the waitlist, or **No thanks** to leave it."
                 .into(),
         ];
-        let audit = format!("Offered <@{member}> ({}) a slot until {ends}.", held.player);
-        let card = Card::new(GREEN, Some(&held.player), sections, offer_buttons());
+        let audit = format!("Offered <@{member}> ({player}) a slot until {ends}.");
+        let card = Card::new(GREEN, Some(&player), sections, offer_buttons());
         self.waitlist.offers.push(held);
         let (_, dm) = self
             .posts
@@ -251,7 +231,7 @@ impl Core {
         let offer = &self.waitlist.offers[index];
         let text = format!(
             "Hybridge could not send <@{member}> a DM about their waitlist offer. Tell them that {} has a slot until {}.",
-            offer.player,
+            self.shown_name(&offer.uuid),
             self.offer_end(offer)
         );
         vec![Action::alert(alert(text, RED))]
@@ -277,7 +257,9 @@ impl Core {
         let Some(index) = self.waitlist.offer_index(member) else {
             return vec![reply("You have no offer now.", RED)];
         };
-        let player = self.waitlist.offers[index].player.clone();
+        let player = self
+            .shown_name(&self.waitlist.offers[index].uuid)
+            .to_string();
         let update = |text: &str| {
             respond(Response::UpdateCard(offer_card(
                 &player,
@@ -344,7 +326,7 @@ impl Core {
                 actions.push(Action::EditMessage {
                     message,
                     card: offer_card(
-                        &offer.player,
+                        self.shown_name(&offer.uuid),
                         "The offer ended, because 24 hours passed. Press Join on the sign-up message to wait for a slot again.",
                         RED,
                         offer_buttons(),
@@ -366,7 +348,8 @@ impl Core {
         let offer = self.waitlist.offers.remove(index);
         let text = format!(
             "The offer of <@{}> ({}) ended, because {how}.",
-            offer.member, offer.player
+            offer.member,
+            self.shown_name(&offer.uuid)
         );
         Action::audit(result_embed("Waitlist", &text, YELLOW))
     }
@@ -379,7 +362,7 @@ impl Core {
                 format!(
                     "<@{}> · {} · offer ends <t:{}:R>",
                     offer.member,
-                    escaped(&offer.player),
+                    escaped(self.shown_name(&offer.uuid)),
                     unix(self.wall_time(offer.until))
                 )
             })

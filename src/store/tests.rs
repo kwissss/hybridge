@@ -34,7 +34,7 @@ pub(super) fn member(id: u64) -> NonZeroU64 {
     NonZeroU64::new(id).unwrap()
 }
 
-// Only mutes, offers, and old mutes count their time from the clock, and their tests pass it.
+// Only mutes and offers count their time from the clock, and their tests pass it.
 pub(super) fn kept(store: &Store) -> Kept {
     store.kept(UNIX_EPOCH)
 }
@@ -48,20 +48,15 @@ fn bans_survive_a_restart() {
     let folder = Folder::new("bans");
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).bans, []);
-    let ban = |uuid: &str, player: &str, until: Option<u64>| Ban {
+    let ban = |uuid: &str, until: Option<u64>| Ban {
         uuid: uuid.into(),
-        player: player.into(),
         reason: "griefing".into(),
         officer: member(1_234_567_890_123_456_789),
         at: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
         until: until.map(|seconds| UNIX_EPOCH + Duration::from_secs(seconds)),
     };
-    let steve = ban("8667ba71b85a4004af54457a9734eed7", "Steve", None);
-    let alex = ban(
-        "ec561538f3fd461daff5086b22154bce",
-        "Alex",
-        Some(1_702_592_000),
-    );
+    let steve = ban("8667ba71b85a4004af54457a9734eed7", None);
+    let alex = ban("ec561538f3fd461daff5086b22154bce", Some(1_702_592_000));
     save(&store, Part::Bans(vec![steve.clone()]));
     save(&store, Part::Bans(vec![steve.clone(), alex.clone()]));
     drop(store);
@@ -214,7 +209,7 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let folder = Folder::new("newer");
     drop(Store::open(&folder.database()).unwrap());
     let connection = Connection::open(folder.database()).unwrap();
-    connection.pragma_update(None, "user_version", 15).unwrap();
+    connection.pragma_update(None, "user_version", 2).unwrap();
     drop(connection);
     let Err(err) = Store::open(&folder.database()) else {
         panic!("a newer database opened");
@@ -222,7 +217,7 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
     assert_eq!(
         err.to_string(),
-        "/config/hybridge.db has schema version 15, but this Hybridge knows only up to 14, so \
+        "/config/hybridge.db has schema version 2, but this Hybridge knows only up to 1, so \
          start the newer Hybridge that wrote it"
     );
 }
@@ -244,9 +239,8 @@ fn last_seen_survives_a_restart() {
     let folder = Folder::new("last-seen");
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).last_seen, []);
-    let seen = |uuid: &str, name: &str, at: u64| Seen {
+    let seen = |uuid: &str, at: u64| Seen {
         uuid: uuid.into(),
-        name: name.into(),
         at: UNIX_EPOCH + Duration::from_secs(at),
     };
     let steve = "8667ba71b85a4004af54457a9734eed7";
@@ -254,20 +248,14 @@ fn last_seen_survives_a_restart() {
     save(
         &store,
         Part::LastSeen(vec![
-            seen(steve, "Steve", 1_700_000_000),
-            seen(polarblunk, "PolarBlunk", 1_700_000_100),
+            seen(steve, 1_700_000_000),
+            seen(polarblunk, 1_700_000_100),
         ]),
     );
-    save(
-        &store,
-        Part::LastSeen(vec![seen(steve, "Steve2", 1_700_000_200)]),
-    );
+    save(&store, Part::LastSeen(vec![seen(steve, 1_700_000_200)]));
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(
-        kept(&store).last_seen,
-        [seen(steve, "Steve2", 1_700_000_200)]
-    );
+    assert_eq!(kept(&store).last_seen, [seen(steve, 1_700_000_200)]);
 }
 
 #[test]
@@ -318,17 +306,16 @@ fn the_waitlist_survives_a_restart() {
         channel: member(50),
         message: member(1_234_567_890_123_456_789),
     };
-    let offer = |player: &str, left: u64, dm| Offer {
+    let offer = |left: u64, dm| Offer {
         member: member(6),
-        player: player.into(),
-        uuid: Some("8667ba71b85a4004af54457a9734eed7".into()),
+        uuid: "8667ba71b85a4004af54457a9734eed7".into(),
         left: Duration::from_secs(left),
         dm,
     };
     let waitlist = WaitlistState {
         queue: vec![member(9), member(7), member(8)],
         sign_up: Some(sign_up),
-        offers: vec![offer("Steve", 3600, Some(sign_up))],
+        offers: vec![offer(3600, Some(sign_up))],
     };
     store.save(&Part::Waitlist(waitlist.clone()), now);
     drop(store);
@@ -338,13 +325,13 @@ fn the_waitlist_survives_a_restart() {
     assert_eq!(
         store.kept(later).waitlist,
         WaitlistState {
-            offers: vec![offer("Steve", 3000, Some(sign_up))],
+            offers: vec![offer(3000, Some(sign_up))],
             ..waitlist.clone()
         }
     );
     assert_eq!(
         store.kept(now + Duration::from_secs(7200)).waitlist.offers,
-        [offer("Steve", 0, Some(sign_up))],
+        [offer(0, Some(sign_up))],
         "an offer that ended while the bridge was off"
     );
     store.save(&Part::Waitlist(WaitlistState::default()), now);
@@ -426,21 +413,15 @@ fn departures_keep_every_row_across_a_restart() {
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).departures, []);
     let steve = "8667ba71b85a4004af54457a9734eed7";
-    let departure = |name: &str, at: u64, kick: Option<Kick>| Departure {
+    let departure = |at: u64, kick: Option<Kick>| Departure {
         uuid: steve.into(),
-        name: name.into(),
         at: UNIX_EPOCH + Duration::from_secs(at),
         kick,
     };
     let rows = [
-        departure("Steve", 1_600_000_000, None),
+        departure(1_600_000_000, None),
+        departure(1_650_000_000, Some(Kick::Game { by: "Boss".into() })),
         departure(
-            "Steve",
-            1_650_000_000,
-            Some(Kick::Game { by: "Boss".into() }),
-        ),
-        departure(
-            "NewSteve",
             1_700_000_000,
             Some(Kick::Discord {
                 officer: member(1_234_567_890_123_456_789),

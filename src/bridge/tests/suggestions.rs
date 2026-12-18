@@ -3,18 +3,15 @@ use super::members_page::{feed, four_members};
 use super::*;
 
 fn stored(names: &[&str]) -> Kept {
-    Kept {
-        last_seen: names
-            .iter()
-            .enumerate()
-            .map(|(index, name)| Seen {
-                uuid: format!("uuid{index}"),
-                name: (*name).into(),
-                at: std::time::UNIX_EPOCH + Duration::from_secs(1_600_000_000),
-            })
-            .collect(),
-        ..Kept::default()
-    }
+    let uuids: Vec<String> = (0..names.len())
+        .map(|index| format!("uuid{index}"))
+        .collect();
+    let rows: Vec<(&str, &str, u64)> = uuids
+        .iter()
+        .zip(names)
+        .map(|(uuid, name)| (uuid.as_str(), *name, 1_600_000_000))
+        .collect();
+    seen_members(&rows)
 }
 
 fn typing(command: &str, option: &str, typed: &str) -> Event {

@@ -10,7 +10,7 @@ use super::officer_actions::Officer;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
-use super::{Core, FormField, PanelResponse};
+use super::{Action, Core, FormField, PanelResponse};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
@@ -20,6 +20,7 @@ pub(super) static PAGE: Page = Page {
         },
         button: "Edit",
     }),
+    opened: |core, _, now| core.name_banned(now),
     control: |core, click| {
         core.bans_control(
             click.panel,
@@ -36,14 +37,13 @@ pub(super) static PAGE: Page = Page {
     )
 };
 
-fn ban_line(ban: &Ban) -> String {
+fn ban_line(ban: &Ban, player: &str) -> String {
     let ends = match ban.until {
         Some(until) => format!("ends <t:{}:R>", unix(until)),
         None => "no end".into(),
     };
     format!(
-        "**{}** · {ends}\n-# {} · by <@{}> <t:{}:R>",
-        ban.player,
+        "**{player}** · {ends}\n-# {} · by <@{}> <t:{}:R>",
         ban.reason,
         ban.officer,
         unix(ban.at)
@@ -61,6 +61,15 @@ fn field(label: &str, max_length: u16, required: bool) -> FormField {
 }
 
 impl Core {
+    // A ban whose player the directory cannot name shows the UUID until the answer redraws it.
+    fn name_banned(&mut self, now: Instant) -> Vec<Action> {
+        let uuids: Vec<String> = self.bans.all().iter().map(|ban| ban.uuid.clone()).collect();
+        uuids
+            .iter()
+            .flat_map(|uuid| self.find_name(uuid, now))
+            .collect()
+    }
+
     fn bans_page(&self, panel: NonZeroU64) -> Vec<Block> {
         let mut blocks = vec![
             Block::Text(
@@ -75,7 +84,7 @@ impl Core {
         blocks.extend(sections(
             bans,
             |_, ban| Block::Section {
-                text: ban_line(ban),
+                text: ban_line(ban, self.shown_name(&ban.uuid)),
                 button: button(
                     panel,
                     Control::Page(Area::Bans, format!("remove:{}", ban.uuid)),
@@ -84,7 +93,7 @@ impl Core {
                 ),
             },
             |rest| {
-                let names: Vec<&str> = rest.iter().map(|ban| ban.player.as_str()).collect();
+                let names: Vec<&str> = rest.iter().map(|ban| self.shown_name(&ban.uuid)).collect();
                 format!(
                     "-# Also banned: {}. Lift these bans with /unban.",
                     names.join(", ")

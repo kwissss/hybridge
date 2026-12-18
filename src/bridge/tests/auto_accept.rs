@@ -285,7 +285,6 @@ fn auto_accept_never_takes_a_banned_player() {
 fn ban_of(uuid: &str) -> Ban {
     Ban {
         uuid: uuid.into(),
-        player: "Steve".into(),
         reason: "griefing".into(),
         officer: OFFICER,
         at: std::time::UNIX_EPOCH,

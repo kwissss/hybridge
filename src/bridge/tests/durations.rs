@@ -100,7 +100,6 @@ fn ban_takes_plain_durations_without_a_limit() {
         let at = std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_002);
         let saved = Action::Save(Part::Bans(vec![Ban {
             uuid: STEVE.into(),
-            player: "Steve".into(),
             reason: "spam".into(),
             officer: OFFICER,
             at,

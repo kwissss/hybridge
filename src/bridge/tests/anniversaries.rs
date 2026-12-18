@@ -28,13 +28,8 @@ fn start_on(wall: u64, join_dates: Vec<JoinDate>, filtered_words: Vec<String>) -
             ..settings()
         },
         Kept {
-            last_seen: vec![Seen {
-                uuid: STEVE.into(),
-                name: "Steve".into(),
-                at: unix_time(STEVE_JOINED),
-            }],
             join_dates,
-            ..Kept::default()
+            ..seen_members(&[(STEVE, "Steve", STEVE_JOINED)])
         },
     ));
     let actions = core.handle(Event::Connected(Side::Discord), now);

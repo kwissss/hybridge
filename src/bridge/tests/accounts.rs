@@ -59,7 +59,6 @@ fn a_code_in_guild_chat_links_the_accounts() {
     let saved = Action::Save(Part::Links(vec![Link {
         discord: NonZeroU64::new(7).unwrap(),
         uuid: STEVE.into(),
-        minecraft: "Steve".into(),
     }]));
     assert!(actions.contains(&saved), "{actions:?}");
     assert_eq!(
@@ -335,6 +334,7 @@ fn the_button_under_the_link_hint_gives_the_presser_a_code() {
 fn a_linked_member_hears_about_their_link() {
     let settings = Kept {
         links: vec![link(9, "PolarBlunk")],
+        player_names: super::auto_links::directory_knows(&["PolarBlunk"]),
         ..Kept::default()
     };
     let (mut core, now) = connected_core_with(settings);
@@ -444,6 +444,7 @@ pub(super) fn forcelink(user: u64, roles: &[u64], member: &str, player: &str) ->
 fn an_admin_force_links_and_replaces_both_old_links() {
     let (mut core, now) = connected_core_with(Kept {
         links: vec![link(7, "Alex"), link(8, "Steve")],
+        player_names: super::auto_links::directory_knows(&["Alex"]),
         ..Kept::default()
     });
     let text = "<@7> is linked to Steve. It replaces their link to Alex. It replaces the link of <@8> to Steve.";

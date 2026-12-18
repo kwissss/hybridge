@@ -1,4 +1,6 @@
 use super::auto_links::{MOJANG_STEVE, STEVE, link};
+use super::members_page::officer_opens;
+use super::panel::{input, panel_of, text};
 use super::*;
 
 const MEMBER: u64 = 7;
@@ -38,12 +40,7 @@ fn name_changed_settings(linked: bool) -> (Settings, Kept) {
             } else {
                 Vec::new()
             },
-            last_seen: vec![Seen {
-                uuid: STEVE.into(),
-                name: "OldSteve".into(),
-                at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
-            }],
-            ..Kept::default()
+            ..seen_members(&[(STEVE, "OldSteve", 1_690_000_000)])
         },
     )
 }
@@ -141,7 +138,7 @@ fn an_unlinked_members_name_change_has_no_notice() {
     let actions = list_then_mojang(&mut core, now);
     assert!(
         actions.iter().any(
-            |action| matches!(action, Action::Save(Part::LastSeen(rows)) if rows[0].name == "Steve")
+            |action| matches!(action, Action::Save(Part::PlayerNames(names)) if names[0].name == "Steve")
         ),
         "{actions:?}"
     );
@@ -224,4 +221,52 @@ fn a_name_change_replaces_no_other_link() {
         _ => None,
     });
     assert_eq!(saved, Some(vec![other]), "{unlink:?}");
+}
+
+// A ban holds only the UUID, so the new name shows on the Bans page and the member card without
+// a rewrite of the ban.
+#[test]
+fn a_renamed_players_ban_shows_the_new_name() {
+    let (settings, kept) = name_changed_settings(true);
+    let (mut core, now) = connected_core_with((
+        settings,
+        Kept {
+            bans: vec![super::bans::ban("griefing", None)],
+            ..kept
+        },
+    ));
+    let actions = list_then_mojang(&mut core, now);
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, Action::Save(Part::Bans(_)))),
+        "{actions:?}"
+    );
+    core.handle(Event::Connected(Side::Discord), now);
+    let page = core.handle(input("open:bans", &[], &[OFFICER_ROLE], false, "t1"), now);
+    let shown = text(panel_of(&page));
+    assert!(shown.contains("**Steve** · no end"), "{shown}");
+    assert!(!shown.contains("OldSteve"), "{shown}");
+    officer_opens(&mut core, now);
+    let picked = core.handle(
+        input(
+            "cfg:900:members:card",
+            &["Steve"],
+            &[OFFICER_ROLE],
+            false,
+            "s1",
+        ),
+        now,
+    );
+    let [
+        Action::Respond {
+            response: Response::PrivateCard(card),
+            ..
+        },
+    ] = picked.as_slice()
+    else {
+        panic!("{picked:?}");
+    };
+    assert!(card.sections[0].starts_with("## Steve\n"), "{card:?}");
+    assert!(card.sections[1].starts_with("🚫 **Banned**"), "{card:?}");
 }

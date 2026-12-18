@@ -1,4 +1,4 @@
-use super::auto_links::{STEVE, id, press};
+use super::auto_links::{STEVE, id, press, uuid_for};
 use super::join_requests::{JOINED, NOT_BANNED, REQUEST, request_post};
 use super::queries::INFO;
 use super::waitlist::{ONE, TWO, edited, open_waitlist, private, refused, sign_up_ref, state};
@@ -70,8 +70,7 @@ fn offer_card(text: &str, color: u32, buttons: Vec<Button>) -> Card {
 fn offer(left: Duration, dm: Option<MessageRef>) -> Offer {
     Offer {
         member: id(8),
-        player: "Steve".into(),
-        uuid: Some(STEVE.into()),
+        uuid: STEVE.into(),
         left,
         dm,
     }
@@ -505,13 +504,14 @@ fn the_offer_follows_its_holder_to_a_new_name() {
         "the holder skips the queue under the new name"
     );
     let actions = core.handle(line("[VIP] Stevie joined the guild!"), later);
-    assert!(
-        actions.contains(&ended("they joined the guild")),
-        "{actions:?}"
+    let ended = audit(
+        "The offer of <@8> (Stevie) ended, because they joined the guild.",
+        YELLOW,
     );
+    assert!(actions.contains(&ended), "{actions:?}");
 }
 
-// Alex (9) holds an offer from before offers took the UUID of the link, and nobody else waits.
+// Alex (9) holds an offer, and nobody else waits.
 fn alex_holds_an_offer() -> (Settings, Kept) {
     let (settings, kept) = open_waitlist();
     (
@@ -524,8 +524,7 @@ fn alex_holds_an_offer() -> (Settings, Kept) {
             waitlist: WaitlistState {
                 offers: vec![Offer {
                     member: id(9),
-                    player: "Alex".into(),
-                    uuid: None,
+                    uuid: uuid_for("Alex"),
                     left: DAY,
                     dm: None,
                 }],
@@ -534,15 +533,6 @@ fn alex_holds_an_offer() -> (Settings, Kept) {
             ..kept
         },
     )
-}
-
-#[test]
-fn an_offer_without_a_uuid_takes_the_one_of_the_link() {
-    let (mut core, now) = connected_core_with(alex_holds_an_offer());
-    assert_eq!(
-        core.handle(line(&REQUEST.replace("Steve", "Alex")), now),
-        [Action::SendInGame("g accept Alex".into())]
-    );
 }
 
 #[test]

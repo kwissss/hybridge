@@ -3,7 +3,6 @@ use std::time::{Instant, SystemTime};
 
 use super::answer_style::plural;
 use super::chat_line::Notification;
-use super::directory::Player;
 use super::embeds::{escaped, unix};
 use super::{Action, Core, Part};
 
@@ -11,8 +10,6 @@ use super::{Action, Core, Part};
 #[derive(Debug, Clone, PartialEq)]
 pub struct Departure {
     pub uuid: String,
-    // The name that the member left under.
-    pub name: String,
     pub at: SystemTime,
     pub kick: Option<Kick>,
 }
@@ -54,20 +51,13 @@ impl Core {
         self.find_uuid(player, now)
     }
 
-    // The player is the name as the player directory knows it.
     pub(super) fn departed(
         &mut self,
-        player: Player,
+        uuid: String,
         at: SystemTime,
         kick: Option<Kick>,
     ) -> Vec<Action> {
-        let Player { uuid, name } = player;
-        let departure = Departure {
-            uuid,
-            name,
-            at,
-            kick,
-        };
+        let departure = Departure { uuid, at, kick };
         self.departures.push(departure);
         vec![Action::Save(Part::Departures(self.departures.clone()))]
     }
@@ -85,19 +75,14 @@ impl Core {
             .iter()
             .map(|departure| {
                 let when = format!("on <t:{}:f>", unix(departure.at));
-                let name = if departure.name.eq_ignore_ascii_case(player) {
-                    String::new()
-                } else {
-                    format!(" as **{}**", escaped(&departure.name))
-                };
                 match &departure.kick {
-                    None => format!("🚪 Left the guild {when}{name}."),
+                    None => format!("🚪 Left the guild {when}."),
                     Some(Kick::Game { by }) => format!(
-                        "👢 Kicked {when}{name} by **{}** in the game, which shows no reason.",
+                        "👢 Kicked {when} by **{}** in the game, which shows no reason.",
                         escaped(by)
                     ),
                     Some(Kick::Discord { officer, reason }) => {
-                        format!("👢 Kicked {when}{name} by <@{officer}>. Reason: {reason}")
+                        format!("👢 Kicked {when} by <@{officer}>. Reason: {reason}")
                     }
                 }
             })

@@ -15,7 +15,6 @@ pub(super) fn steve() -> Event {
 pub(super) fn ban(reason: &str, until: Option<SystemTime>) -> Ban {
     Ban {
         uuid: STEVE.into(),
-        player: "Steve".into(),
         reason: reason.into(),
         officer: OFFICER,
         at: wall(2),
@@ -338,7 +337,6 @@ fn a_banned_players_join_request_comes_without_an_accept_button() {
     // Another player's ban changes nothing for Steve.
     let (mut core, now) = core_with_ban(Ban {
         uuid: "02dc5178f7ec425484011a57a7442a2f".into(),
-        player: "PolarBlunk".into(),
         ..ban("griefing", None)
     });
     core.handle(line(REQUEST), now);
@@ -430,6 +428,11 @@ fn a_timed_ban_ends_with_one_audit_entry() {
     // A ban that ended while the bridge was off ends at the start.
     let mut core = core_from(Kept {
         bans: vec![ban("spam", Some(wall(0) - Duration::from_secs(1)))],
+        player_names: vec![PlayerName {
+            uuid: STEVE.into(),
+            name: "Steve".into(),
+            at: wall(0),
+        }],
         ..Kept::default()
     });
     assert_eq!(core.handle(Event::Tick, Instant::now()), ended);

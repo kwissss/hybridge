@@ -2,7 +2,7 @@ use super::joining_page::private_text;
 use super::members_page::{four_members, list_of, listed};
 use super::moderation::audit;
 use super::panel::{click, panel_of, text};
-use super::purge::{LONG_AGO, admin_opens, buttons, listed_without_key, seen, stay};
+use super::purge::{LONG_AGO, admin_opens, buttons, listed_without_key, stay};
 use super::*;
 
 pub(super) const ALEX_KICKED: &str =
@@ -15,8 +15,7 @@ fn reviewed() -> (Core, Instant) {
         (
             stay(Some(30), None),
             Kept {
-                last_seen: vec![seen("a1", "Alex", LONG_AGO), seen("b2", "Bob", LONG_AGO)],
-                ..Kept::default()
+                ..seen_members(&[("a1", "Alex", LONG_AGO), ("b2", "Bob", LONG_AGO)])
             },
         ),
         four_members(),
@@ -173,12 +172,11 @@ fn the_kicks_stop_when_their_panel_closes() {
         (
             stay(Some(30), None),
             Kept {
-                last_seen: vec![
-                    seen("a1", "Alex", LONG_AGO),
-                    seen("b2", "Bob", LONG_AGO),
-                    seen("c3", "Carl", LONG_AGO),
-                ],
-                ..Kept::default()
+                ..seen_members(&[
+                    ("a1", "Alex", LONG_AGO),
+                    ("b2", "Bob", LONG_AGO),
+                    ("c3", "Carl", LONG_AGO),
+                ])
             },
         ),
         list,

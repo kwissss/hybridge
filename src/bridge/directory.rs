@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::Value;
@@ -103,18 +103,35 @@ impl<T> Waiting<T> {
 
 #[derive(Default)]
 pub(super) struct Directory {
-    // Mojang's fresh answers, by UUID.
-    answers: HashMap<String, PlayerName>,
+    // The last name that Mojang gave for each UUID, which shows however old it is.
+    names: HashMap<String, PlayerName>,
+    // An answer from before this time names the UUID but finds no UUID for the name.
+    fresh_since: Option<SystemTime>,
 }
 
 impl Directory {
-    pub fn new(answers: Vec<PlayerName>) -> Self {
+    pub fn new(names: Vec<PlayerName>) -> Self {
         Self {
-            answers: answers
+            names: names
                 .into_iter()
                 .map(|answer| (answer.uuid.clone(), answer))
                 .collect(),
+            fresh_since: None,
         }
+    }
+
+    pub fn name_of(&self, uuid: &str) -> Option<&str> {
+        self.names.get(uuid).map(|answer| answer.name.as_str())
+    }
+
+    fn fresh(&self, answer: &PlayerName) -> bool {
+        self.fresh_since.is_none_or(|since| answer.at >= since)
+    }
+
+    fn saved(&self) -> Action {
+        let mut names: Vec<PlayerName> = self.names.values().cloned().collect();
+        names.sort_by(|a, b| a.uuid.cmp(&b.uuid));
+        Action::Save(Part::PlayerNames(names))
     }
 }
 
@@ -131,16 +148,16 @@ pub(super) fn valid_uuid(uuid: &str) -> bool {
 }
 
 impl Core {
-    // The names that the bridge knows come before Mojang's answers. Returns the UUID and the
-    // name as the source writes it.
+    // The newest answer for the name decides. A guild member's name finds the UUID however old
+    // the answer is, because the member list shows a new name, whose check asks Mojang again.
+    // Returns the UUID and the name as Mojang writes it.
     pub(super) fn known_player(&self, player: &str) -> Option<(&str, &str)> {
-        if let Some(row) = self.last_seen.row_of(player) {
-            return Some((&row.uuid, &row.name));
-        }
         self.directory
-            .answers
+            .names
             .values()
-            .find(|answer| answer.name.eq_ignore_ascii_case(player))
+            .filter(|answer| answer.name.eq_ignore_ascii_case(player))
+            .max_by_key(|answer| answer.at)
+            .filter(|answer| self.directory.fresh(answer) || self.last_seen.has(&answer.uuid))
             .map(|answer| (answer.uuid.as_str(), answer.name.as_str()))
     }
 
@@ -151,7 +168,10 @@ impl Core {
                 .map(|(name, _)| name.as_str())
                 .collect()
         } else {
-            self.last_seen.names().collect()
+            self.last_seen
+                .uuids()
+                .filter_map(|uuid| self.directory.name_of(uuid))
+                .collect()
         }
     }
 
@@ -160,10 +180,12 @@ impl Core {
     }
 
     pub(super) fn name_of(&self, uuid: &str) -> Option<&str> {
-        self.last_seen.name_of(uuid).or_else(|| {
-            let answer = self.directory.answers.get(uuid)?;
-            Some(answer.name.as_str())
-        })
+        self.directory.name_of(uuid)
+    }
+
+    // A UUID that the directory cannot name yet shows as itself, until find_name names it.
+    pub(super) fn shown_name<'a>(&'a self, uuid: &'a str) -> &'a str {
+        self.name_of(uuid).unwrap_or(uuid)
     }
 
     // The answer comes as an announcement, at once when the directory knows the name.
@@ -190,11 +212,26 @@ impl Core {
 
     pub(super) fn directory_tick(&mut self, now: Instant) {
         let wall = self.wall_time(now);
-        self.directory
-            .answers
-            .retain(|_, answer| wall.duration_since(answer.at).unwrap_or_default() < FRESH);
+        self.directory.fresh_since = wall.checked_sub(FRESH);
     }
 
+    // At the start, a stale name that no link, ban, or last seen time shows goes, so the names
+    // do not grow without end. A page that still needs a name gets it back through find_name.
+    pub(super) fn forget_unused_names(&mut self) {
+        let shown: HashSet<String> = (self.links.links.iter())
+            .chain(&self.auto_links.notices)
+            .map(|link| link.uuid.clone())
+            .chain(self.bans.all().iter().map(|ban| ban.uuid.clone()))
+            .chain(self.last_seen.uuids().map(String::from))
+            .collect();
+        let directory = &mut self.directory;
+        let fresh_since = directory.fresh_since;
+        directory.names.retain(|uuid, answer| {
+            shown.contains(uuid) || fresh_since.is_none_or(|since| answer.at >= since)
+        });
+    }
+
+    // A new name for the UUID of a guild member is a name change, wherever Mojang gave it.
     pub(super) fn directory_fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Action> {
         let Fetched { fetch, result } = fetched;
         // None when Mojang did not answer, and Some(None) when no player has the name.
@@ -210,12 +247,14 @@ impl Core {
                 name: name.clone(),
                 at: self.wall_time(now),
             };
-            let answers = &mut self.directory.answers;
-            answers.retain(|_, other| !other.name.eq_ignore_ascii_case(name));
-            answers.insert(uuid.clone(), answer);
-            let mut answers: Vec<PlayerName> = answers.values().cloned().collect();
-            answers.sort_by(|a, b| a.uuid.cmp(&b.uuid));
-            actions.push(Action::Save(Part::PlayerNames(answers)));
+            let before = self.directory.names.insert(uuid.clone(), answer);
+            actions.push(self.directory.saved());
+            if let Some(before) = before.filter(|before| !before.name.eq_ignore_ascii_case(name)) {
+                if self.last_seen.has(uuid) {
+                    actions.extend(self.name_changed(uuid, &before.name, name));
+                }
+                actions.extend(self.name_announced());
+            }
         }
         let answer = match answer {
             Some(Some((uuid, name))) => Ok(Player { uuid, name }),

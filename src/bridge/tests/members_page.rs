@@ -99,15 +99,18 @@ fn an_officer_opens_the_page_and_it_lists_the_members_by_rank() {
             lookups: false,
             ..settings()
         },
-        Kept {
-            links: vec![link(7, "Steve")],
-            player_names: super::auto_links::directory_knows(&["Steve"]),
-            last_seen: vec![Seen {
-                uuid: "0123456789abcdef0123456789abcdef".into(),
-                name: "Alex".into(),
-                at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
-            }],
-            ..Kept::default()
+        {
+            let alex = seen_members(&[("0123456789abcdef0123456789abcdef", "Alex", 1_690_000_000)]);
+            Kept {
+                links: vec![link(7, "Steve")],
+                player_names: [
+                    super::auto_links::directory_knows(&["Steve"]),
+                    alex.player_names,
+                ]
+                .concat(),
+                last_seen: alex.last_seen,
+                ..Kept::default()
+            }
         },
     ));
     core.handle(Event::Connected(Side::Discord), now);
@@ -165,7 +168,6 @@ fn online_dots_in_the_member_list_set_the_last_seen_time() {
         saved,
         [Action::Save(Part::LastSeen(vec![Seen {
             uuid: STEVE.into(),
-            name: "Steve".into(),
             at: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_008),
         }]))]
     );
@@ -194,11 +196,8 @@ fn a_logout_after_the_list_shows_the_time_in_place_of_online_now() {
     );
 }
 
-fn core_with_rows(rows: Vec<Seen>) -> (Core, Instant) {
-    let (mut core, now) = connected_core_with(Kept {
-        last_seen: rows,
-        ..Kept::default()
-    });
+fn core_with_rows(rows: &[(&str, &str, u64)]) -> (Core, Instant) {
+    let (mut core, now) = connected_core_with(seen_members(rows));
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
     let opened = officer_opens(&mut core, now);
@@ -218,11 +217,7 @@ fn steve_offline() -> Vec<Event> {
 
 #[test]
 fn a_member_who_changed_their_name_keeps_their_time() {
-    let (mut core, later) = core_with_rows(vec![Seen {
-        uuid: STEVE.into(),
-        name: "OldSteve".into(),
-        at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
-    }]);
+    let (mut core, later) = core_with_rows(&[(STEVE, "OldSteve", 1_690_000_000)]);
     let actions = feed(&mut core, steve_offline(), later);
     assert!(
         actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
@@ -242,11 +237,7 @@ fn a_member_who_changed_their_name_keeps_their_time() {
 #[test]
 fn a_member_list_drops_the_rows_of_members_who_left() {
     let gone = "0123456789abcdef0123456789abcdef";
-    let (mut core, later) = core_with_rows(vec![Seen {
-        uuid: gone.into(),
-        name: "Gone".into(),
-        at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
-    }]);
+    let (mut core, later) = core_with_rows(&[(gone, "Gone", 1_690_000_000)]);
     let actions = feed(&mut core, steve_offline(), later);
     assert!(
         !actions.contains(&Action::Save(Part::LastSeen(Vec::new()))),
@@ -291,14 +282,7 @@ fn steve_and_bob_offline() -> Vec<Event> {
 
 // The page is open, the guild answer is on its way, and the member list came.
 pub(super) fn opened_with_key() -> (Core, Instant) {
-    let (mut core, now) = ready_core_with(Kept {
-        last_seen: vec![Seen {
-            uuid: STEVE.into(),
-            name: "Steve".into(),
-            at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
-        }],
-        ..Kept::default()
-    });
+    let (mut core, now) = ready_core_with(seen_members(&[(STEVE, "Steve", 1_690_000_000)]));
     let opened = officer_opens(&mut core, now);
     assert_eq!(
         fetches(&opened),

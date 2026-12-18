@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use super::{
-    Ban, Change, Departure, InactivityNotice, JoinDate, LimitUse, Link, MotdSchedule, OldRow,
+    Ban, Change, Departure, InactivityNotice, JoinDate, LimitUse, Link, MotdSchedule,
     PendingApproval, PlayerName, Refusal, Seen, WaitlistState,
 };
 
@@ -40,8 +40,6 @@ kept_state! {
     LinkNotices link_notices: Vec<Link>,
     // Removed links that auto-link does not make again.
     LinkRefusals link_refusals: Vec<Refusal>,
-    // Links, link notices, link refusals, and mutes from before they held the UUID.
-    OldRows old_rows: Vec<OldRow>,
     // Game mutes of guild members by UUID, with the time left.
     Mutes mutes: Vec<(String, Duration)>,
     LastSeen last_seen: Vec<Seen>,

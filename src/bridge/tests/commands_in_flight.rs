@@ -5,7 +5,7 @@ use super::join_requests::{JOINED, polarblunk_request};
 use super::members_page::four_members;
 use super::moderation::KICKED;
 use super::panel::click;
-use super::purge::{LONG_AGO, listed_without_key, seen, stay};
+use super::purge::{LONG_AGO, listed_without_key, stay};
 use super::purge_kicks::{ALEX_KICKED, kick_audit};
 use super::*;
 
@@ -21,10 +21,9 @@ fn three_in_flight() -> (Core, Instant) {
                 ..stay(Some(30), None)
             },
             Kept {
-                last_seen: vec![seen("a1", "Alex", LONG_AGO)],
                 bans: vec![ban("griefing", None)],
                 links: vec![link(9, "PolarBlunk")],
-                ..Kept::default()
+                ..seen_members(&[("a1", "Alex", LONG_AGO)])
             },
         ),
         four_members(),

@@ -27,10 +27,7 @@ pub const DATABASE: &str = "/config/hybridge.db";
 
 // Each entry moves the schema one version up. An entry never changes after a release, and
 // SQLite's user_version holds the number of entries applied.
-const MIGRATIONS: &[&str] = &[
-    "
-    CREATE TABLE links (discord INTEGER PRIMARY KEY, minecraft TEXT NOT NULL);
-    CREATE TABLE mutes (player TEXT PRIMARY KEY, until INTEGER NOT NULL);
+const MIGRATIONS: &[&str] = &["
     CREATE TABLE microsoft_token (id INTEGER PRIMARY KEY CHECK (id = 1), token TEXT NOT NULL);
     CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE history (
@@ -41,29 +38,18 @@ const MIGRATIONS: &[&str] = &[
         old TEXT,
         new TEXT
     );
-",
-    "
-    CREATE TABLE link_notices (discord INTEGER PRIMARY KEY, minecraft TEXT NOT NULL);
-    CREATE TABLE link_refusals (
-        minecraft TEXT PRIMARY KEY COLLATE NOCASE,
-        discord INTEGER NOT NULL,
-        named TEXT
-    );
-",
-    "
-    CREATE TABLE last_seen (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL);
-",
-    "
+    CREATE TABLE links (discord INTEGER PRIMARY KEY, uuid TEXT NOT NULL);
+    CREATE TABLE link_notices (discord INTEGER PRIMARY KEY, uuid TEXT NOT NULL);
+    CREATE TABLE link_refusals (uuid TEXT PRIMARY KEY, discord INTEGER NOT NULL, named TEXT);
+    CREATE TABLE mutes (uuid TEXT PRIMARY KEY, until INTEGER NOT NULL);
+    CREATE TABLE last_seen (uuid TEXT PRIMARY KEY, at INTEGER NOT NULL);
     CREATE TABLE bans (
         uuid TEXT PRIMARY KEY,
-        player TEXT NOT NULL,
         reason TEXT NOT NULL,
         officer INTEGER NOT NULL,
         at INTEGER NOT NULL,
         until INTEGER
     );
-",
-    "
     CREATE TABLE waitlist (place INTEGER PRIMARY KEY, member INTEGER NOT NULL);
     CREATE TABLE sign_up (
         id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -72,14 +58,11 @@ const MIGRATIONS: &[&str] = &[
     );
     CREATE TABLE offers (
         member INTEGER PRIMARY KEY,
-        player TEXT NOT NULL,
-        uuid TEXT,
+        uuid TEXT NOT NULL,
         until INTEGER NOT NULL,
         dm_channel INTEGER,
         dm_message INTEGER
     );
-",
-    "
     CREATE TABLE motd_schedule (
         id INTEGER PRIMARY KEY CHECK (id = 1),
         lines TEXT NOT NULL,
@@ -88,31 +71,20 @@ const MIGRATIONS: &[&str] = &[
         officer INTEGER NOT NULL,
         previous TEXT
     );
-",
-    "
     CREATE TABLE inactivity (
         member INTEGER PRIMARY KEY,
         reason TEXT NOT NULL,
         until INTEGER NOT NULL
     );
-",
-    "
     CREATE TABLE limit_uses (officer INTEGER NOT NULL, action TEXT NOT NULL, at INTEGER NOT NULL);
-",
-    "
     CREATE TABLE join_dates (uuid TEXT PRIMARY KEY, joined INTEGER NOT NULL, celebrated INTEGER);
-",
-    "
     CREATE TABLE departures (
         uuid TEXT NOT NULL,
-        name TEXT NOT NULL,
         at INTEGER NOT NULL,
         officer INTEGER,
         kicker TEXT,
         reason TEXT
     );
-",
-    "
     CREATE TABLE approvals (
         channel INTEGER NOT NULL,
         message INTEGER NOT NULL,
@@ -120,46 +92,8 @@ const MIGRATIONS: &[&str] = &[
         command TEXT NOT NULL,
         player TEXT NOT NULL
     );
-",
-    "
     CREATE TABLE player_names (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL);
-",
-    // The core gives the older rows their UUID at start, through the player directory.
-    "
-    ALTER TABLE links ADD COLUMN uuid TEXT;
-    ALTER TABLE link_notices ADD COLUMN uuid TEXT;
-",
-    // A row without a UUID moves to old_rows, and the core converts it at start through the
-    // player directory. A mute held a UUID or a name in one column.
-    "
-    CREATE TABLE old_rows (
-        name TEXT NOT NULL,
-        kind TEXT NOT NULL,
-        discord INTEGER,
-        until INTEGER,
-        named TEXT
-    );
-    INSERT INTO old_rows (name, kind, discord)
-        SELECT minecraft, 'link', discord FROM links WHERE uuid IS NULL ORDER BY rowid;
-    DELETE FROM links WHERE uuid IS NULL;
-    INSERT INTO old_rows (name, kind, discord)
-        SELECT minecraft, 'link notice', discord FROM link_notices WHERE uuid IS NULL
-        ORDER BY rowid;
-    DELETE FROM link_notices WHERE uuid IS NULL;
-    INSERT INTO old_rows (name, kind, discord, named)
-        SELECT minecraft, 'refusal', discord, named FROM link_refusals ORDER BY rowid;
-    DROP TABLE link_refusals;
-    CREATE TABLE link_refusals (uuid TEXT PRIMARY KEY, discord INTEGER NOT NULL, named TEXT);
-    ALTER TABLE mutes RENAME TO name_mutes;
-    CREATE TABLE mutes (uuid TEXT PRIMARY KEY, until INTEGER NOT NULL);
-    INSERT INTO mutes SELECT player, until FROM name_mutes
-        WHERE length(player) = 32 AND player NOT GLOB '*[^0-9a-f]*';
-    INSERT INTO old_rows (name, kind, until)
-        SELECT player, 'mute', until FROM name_mutes
-        WHERE NOT (length(player) = 32 AND player NOT GLOB '*[^0-9a-f]*') ORDER BY rowid;
-    DROP TABLE name_mutes;
-",
-];
+"];
 
 #[derive(Debug)]
 pub enum OpenError {
@@ -313,13 +247,12 @@ impl Store {
     fn last_seen(&self) -> Vec<Seen> {
         self.rows(
             "the last seen times",
-            "SELECT uuid, name, at FROM last_seen ORDER BY rowid",
+            "SELECT uuid, at FROM last_seen ORDER BY rowid",
             [],
             |row| {
                 Ok(Some(Seen {
                     uuid: row.get(0)?,
-                    name: row.get(1)?,
-                    at: time(row.get(2)?),
+                    at: time(row.get(1)?),
                 }))
             },
         )
@@ -329,9 +262,9 @@ impl Store {
         self.write("the last seen times", |transaction| {
             transaction.execute("DELETE FROM last_seen", [])?;
             let mut insert = transaction
-                .prepare("INSERT OR REPLACE INTO last_seen (uuid, name, at) VALUES (?1, ?2, ?3)")?;
+                .prepare("INSERT OR REPLACE INTO last_seen (uuid, at) VALUES (?1, ?2)")?;
             for seen in rows {
-                insert.execute(params![seen.uuid, seen.name, unix(seen.at)])?;
+                insert.execute(params![seen.uuid, unix(seen.at)])?;
             }
             Ok(())
         });
@@ -343,7 +276,6 @@ impl Store {
             links: self.links(),
             link_notices: self.link_notices(),
             link_refusals: self.link_refusals(),
-            old_rows: self.old_rows(now),
             mutes: self.mutes(now),
             last_seen: self.last_seen(),
             bans: self.bans(),
@@ -364,7 +296,6 @@ impl Store {
             Part::Links(links) => self.save_links(links),
             Part::LinkNotices(notices) => self.save_link_notices(notices),
             Part::LinkRefusals(refusals) => self.save_link_refusals(refusals),
-            Part::OldRows(rows) => self.save_old_rows(rows, now),
             Part::Mutes(mutes) => self.save_mutes(mutes, now),
             Part::LastSeen(rows) => self.save_last_seen(rows),
             Part::Bans(bans) => self.save_bans(bans),
