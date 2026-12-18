@@ -157,10 +157,17 @@ use unhandled::Unhandled;
 use waitlist::Waitlist;
 pub use waitlist::WaitlistState;
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq)]
 enum Caller {
     Game(String),
     Discord(NonZeroU64),
+}
+
+// Whose cooldown a command starts. A player's is kept by UUID, so a name change keeps it.
+#[derive(PartialEq, Eq, Hash)]
+enum CooldownOwner {
+    Member(NonZeroU64),
+    Player(PlayerUuid),
 }
 
 enum Requester {
@@ -226,7 +233,7 @@ pub struct Core {
     batches: Vec<Batch>,
     chat_posts: ChatPosts,
     // By the command's name.
-    cooldowns: HashMap<(Caller, &'static str), Instant>,
+    cooldowns: HashMap<(CooldownOwner, &'static str), Instant>,
     online_request: Option<OnlineRequest>,
     runner: Runner,
     started: Option<Instant>,
@@ -255,6 +262,7 @@ pub struct Core {
     login_notices: LoginNoticeState,
     waitlist: Waitlist,
     inactivity_notices: Vec<InactivityNotice>,
+    inactivity_finding: Waiting<(inactivity::NoticeRequest, Chat)>,
     limit_uses: LimitUses,
     permissions: Permissions,
     rank_waits: RankWaits,
@@ -307,6 +315,7 @@ impl Core {
             bans: Bans::new(bans),
             waitlist: Waitlist::new(waitlist),
             inactivity_notices,
+            inactivity_finding: Waiting::default(),
             motd: Motd::new(motd_schedule),
             limit_uses: LimitUses::new(limit_uses),
             permissions: Permissions::new(role_permissions),

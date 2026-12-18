@@ -64,6 +64,9 @@ impl Core {
                 LinkFinding::Unlink(requester) => self.unlink_found(requester, found, now),
             });
         }
+        for ((request, chat), found) in self.inactivity_finding.collect(announcement) {
+            actions.extend(self.notice_author_found(request, chat, found, now));
+        }
         for (ask, found) in self.lookups.finding.collect(announcement) {
             let outcomes = self.lookups.uuid_found(ask, found, now);
             actions.extend(self.lookup_outcomes(outcomes, now));

@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 use super::{Invocation, Run};
 use crate::bridge::officer_actions::{Asker, Reply};
 use crate::bridge::{
-    Action, Caller, Core, DiscordMessage, Interaction, Level, MentionNames, MessageRef, Requester,
-    Response, SlashCommand, commands, in_game,
+    Action, Caller, CooldownOwner, Core, DiscordMessage, Interaction, Level, MentionNames,
+    MessageRef, Requester, Response, SlashCommand, commands, in_game,
 };
 
 impl Core {
@@ -38,8 +38,9 @@ impl Core {
             let cooldown = commands::find(name).map_or(Duration::ZERO, |found| found.cooldown);
             now.duration_since(*last) < cooldown
         });
-        self.cooldowns
-            .insert((caller.clone(), definition.name), now);
+        if let Some(owner) = self.cooldown_owner(&caller) {
+            self.cooldowns.insert((owner, definition.name), now);
+        }
         let argument = arguments.first().cloned();
         match &definition.run {
             Run::Answer(run) | Run::Private(run) | Run::Discord(run) => run(
@@ -72,9 +73,18 @@ impl Core {
         definition: &commands::Definition,
         now: Instant,
     ) -> bool {
-        self.cooldowns
-            .get(&(caller.clone(), definition.name))
+        self.cooldown_owner(caller)
+            .and_then(|owner| self.cooldowns.get(&(owner, definition.name)))
             .is_some_and(|last| now.duration_since(*last) < definition.cooldown)
+    }
+
+    // A player is keyed only by UUID, so an author whom the player directory cannot name yet
+    // starts and meets no cooldown until it can.
+    fn cooldown_owner(&self, caller: &Caller) -> Option<CooldownOwner> {
+        match caller {
+            Caller::Discord(member) => Some(CooldownOwner::Member(*member)),
+            Caller::Game(name) => self.uuid_of(name).map(CooldownOwner::Player),
+        }
     }
 
     pub(in crate::bridge) fn prefix_command(

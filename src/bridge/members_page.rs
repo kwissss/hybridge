@@ -116,6 +116,13 @@ impl Core {
         Some(guild.as_ref().map_err(String::as_str))
     }
 
+    // The guild data stays until the next read, so a leave or kick since then removes the member.
+    pub(super) fn api_member_left(&mut self, uuid: PlayerUuid) {
+        if let Some(Ok(guild)) = &mut self.members.guild {
+            guild.members.remove(&uuid);
+        }
+    }
+
     pub(super) fn api_member(&self, uuid: PlayerUuid) -> Option<&ApiMember> {
         let Some(Ok(guild)) = self.api_guild() else {
             return None;
