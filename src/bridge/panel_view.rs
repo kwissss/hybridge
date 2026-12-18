@@ -217,7 +217,7 @@ impl Core {
             },
             Block::Divider { big: true },
         ];
-        let sections = AREAS.into_iter().filter(|area| level >= area.level());
+        let sections = AREAS.into_iter().filter(|area| level >= area.page().level);
         for (index, (area, summary)) in sections
             .filter_map(|area| Some((area, area.page().summary.as_ref()?)))
             .enumerate()

@@ -117,8 +117,8 @@ impl Core {
         let id = input.interaction.id;
         if let Some(area) = input.control.strip_prefix("open:") {
             let area = Area::from_name(area);
-            if level < area.level() {
-                return private(input.interaction, refusal(area.level()));
+            if level < area.page().level {
+                return private(input.interaction, refusal(area.page().level));
             }
             let opened = self.area_opened(id, area, now);
             // A key that failed to answer before gets another check when someone looks.
