@@ -104,14 +104,11 @@ impl Core {
         match requester {
             Requester::Game(chat) => self.reply_in_game(chat, text, now),
             Requester::Slash(interaction, chat) => {
-                let embed = commands::failure_embed(definition.title, &text);
+                let embed = commands::failure_card(definition.title, &text);
                 self.answer_in_game(chat, text);
                 vec![Action::Respond {
                     interaction,
-                    response: Response::Embed {
-                        embed,
-                        ephemeral: false,
-                    },
+                    response: Response::Card(embed),
                 }]
             }
         }
@@ -138,7 +135,7 @@ impl Core {
                         Some(Requester::Slash(interaction, _)) => {
                             actions.push(Action::EditResponse {
                                 token: interaction.token,
-                                embed: commands::failure_embed(commands::link::LINK.title, &text),
+                                card: commands::failure_card(commands::link::LINK.title, &text),
                             });
                         }
                         Some(Requester::Game(_)) => {}
@@ -177,7 +174,7 @@ impl Core {
                     let (text, embed) = match profile.and_then(|profile| lookup.answer(&profile)) {
                         Ok(answer) => answer,
                         Err(text) => {
-                            let embed = commands::failure_embed(lookup.definition().title, &text);
+                            let embed = commands::failure_card(lookup.definition().title, &text);
                             (text, embed)
                         }
                     };
@@ -187,7 +184,7 @@ impl Core {
                             self.answer_in_game(chat, text);
                             vec![Action::EditResponse {
                                 token: interaction.token,
-                                embed,
+                                card: embed,
                             }]
                         }
                     })

@@ -4,7 +4,7 @@ use std::time::{Instant, SystemTime};
 use super::commands::approvals::Approval;
 use super::commands::bans::BAN;
 use super::commands::guild;
-use super::commands::{self, failure_embed, result_embed};
+use super::commands::{self, failure_card};
 use super::directory::{Player, Unknown, Waiting};
 use super::embeds::{GREEN, YELLOW, unix};
 use super::officer_actions::{Officer, OfficerAction, Reply, Work};
@@ -123,9 +123,7 @@ impl Core {
             }),
             Reply::Approved(interaction) => Some(Action::Respond {
                 interaction: interaction.clone(),
-                response: Response::Update {
-                    embed: result_embed(BAN.title, &action.running(), YELLOW),
-                },
+                response: Response::UpdateCard(Card::titled(BAN.title, &action.running(), YELLOW)),
             }),
             _ => None,
         };
@@ -170,7 +168,7 @@ impl Core {
         let edit = |text: &str| {
             vec![Action::EditResponse {
                 token: interaction.token.clone(),
-                embed: failure_embed("Ban", text),
+                card: failure_card("Ban", text),
             }]
         };
         let Player { uuid, name } = match found {
@@ -221,7 +219,7 @@ impl Core {
         let mut actions = if self.roster_lists(&ban.uuid) == Some(false) {
             vec![Action::EditResponse {
                 token: interaction.token,
-                embed: result_embed("Ban", &text, GREEN),
+                card: Card::titled("Ban", &text, GREEN),
             }]
         } else {
             let line = self.kick_line(&player, &ban.reason);
@@ -261,7 +259,7 @@ impl Core {
             Err(text) => {
                 return vec![Action::EditResponse {
                     token,
-                    embed: failure_embed("Unban", &text),
+                    card: failure_card("Unban", &text),
                 }];
             }
         };
@@ -269,7 +267,7 @@ impl Core {
         let text = format!("Lifted the ban of **{}**.", self.shown_name(uuid));
         let mut actions = vec![Action::EditResponse {
             token,
-            embed: result_embed("Unban", &text, GREEN),
+            card: Card::titled("Unban", &text, GREEN),
         }];
         actions.extend(self.lift_ban(index, officer));
         actions.extend(self.redraw_panels(|area| area == Area::Bans));

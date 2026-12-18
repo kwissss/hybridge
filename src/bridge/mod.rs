@@ -171,12 +171,11 @@ pub struct MessageRef {
 }
 
 impl MessageRef {
-    fn reply(self, embed: Embed, buttons: Vec<Button>) -> Action {
+    fn reply(self, card: Card) -> Action {
         Action::Reply {
             channel: self.channel,
             message: self.message,
-            embed,
-            buttons,
+            card,
         }
     }
 
@@ -432,7 +431,7 @@ impl Core {
                     let text = format!("Open {link} and log in with the bridge account.");
                     actions.push(Action::EditResponse {
                         token,
-                        embed: commands::result_embed(commands::guild::LOGOUT.title, &text, YELLOW),
+                        card: Card::titled(commands::guild::LOGOUT.title, &text, YELLOW),
                     });
                 }
                 actions

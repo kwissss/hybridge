@@ -87,7 +87,7 @@ impl Effects {
             } => {
                 let instruments = self.instruments.clone();
                 self.post(|poster| async move {
-                    if poster.post(channel, &embeds, &[], None).await {
+                    if poster.post(channel, &embeds).await {
                         for Relayed { chat, messages } in relayed {
                             instruments.relayed(Side::Discord, chat, messages);
                         }
@@ -104,15 +104,10 @@ impl Effects {
             Action::Reply {
                 channel,
                 message,
-                embed,
-                buttons,
+                card,
             } => {
-                self.post(|poster| async move {
-                    poster
-                        .post(channel, &[embed], &buttons, Some(message))
-                        .await;
-                })
-                .await;
+                self.post(|poster| async move { poster.reply(channel, message, &card).await })
+                    .await;
             }
             Action::SendInGame(text) => self.to_game(ToMinecraft::Send(text)),
             // A full queue holds a /logout already, so a second adds nothing.
@@ -168,14 +163,6 @@ impl Effects {
                                 .post_card(channel, &card)
                                 .await
                                 .map(|message| MessageRef { channel, message }),
-                            Post::Embed {
-                                channel,
-                                embed,
-                                buttons,
-                            } => poster
-                                .post_buttons(channel, &embed, &buttons)
-                                .await
-                                .map(|message| MessageRef { channel, message }),
                             Post::Dm { member, card } => poster.direct_message(member, &card).await,
                         };
                         let _ = priority.send(Event::Posted { tag, message });
@@ -185,10 +172,6 @@ impl Effects {
                 if !queued {
                     let _ = self.priority.send(Event::Posted { tag, message: None });
                 }
-            }
-            Action::EditPost { message, embed } => {
-                self.post(|poster| async move { poster.edit_post(message, &embed).await })
-                    .await;
             }
             Action::DeleteMessage { message } => {
                 self.post(|poster| async move { poster.delete_message(message).await })
@@ -208,7 +191,6 @@ impl Effects {
                 self.post(|poster| async move { poster.edit_card(message, &card, enabled).await })
                     .await;
             }
-            Action::FollowUp { token, embed } => self.poster.follow_up(&token, embed).await,
             Action::Save(part) => {
                 let _ = self.store_jobs.send(StoreJob::Save(part)).await;
             }
@@ -279,14 +261,7 @@ impl Effects {
                 interaction,
                 response,
             } => self.poster.respond(interaction, response).await,
-            Action::EditResponse { token, embed } => {
-                self.poster.edit_response(&token, embed, &[]).await
-            }
-            Action::EditButtons {
-                token,
-                embed,
-                buttons,
-            } => self.poster.edit_response(&token, embed, &buttons).await,
+            Action::EditResponse { token, card } => self.poster.edit_response(&token, &card).await,
             Action::SetReadiness(ready) => {
                 self.readiness.store(ready, Ordering::Relaxed);
                 info!(ready, "readiness changed");

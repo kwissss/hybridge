@@ -73,27 +73,24 @@ pub(super) fn deferred_privately(token: &str) -> Action {
 pub(super) fn refused(title: &str, text: &str) -> Action {
     Action::Respond {
         interaction: slash_interaction("t1"),
-        response: Response::Embed {
-            embed: answer(title, text, RED),
-            ephemeral: true,
-        },
+        response: Response::PrivateCard(answer(title, text, RED)),
     }
 }
 
-pub(super) fn updated(embed: Embed) -> Action {
+pub(super) fn updated(card: Card) -> Action {
     Action::Respond {
         interaction: Interaction {
             id: NonZeroU64::new(700).unwrap(),
             token: "b1".into(),
         },
-        response: Response::Update { embed },
+        response: Response::UpdateCard(card),
     }
 }
 
 pub(super) fn result(token: &str, title: &str, reply: &str, color: u32) -> Action {
     Action::EditResponse {
         token: token.into(),
-        embed: answer(title, reply, color),
+        card: answer(title, reply, color),
     }
 }
 
@@ -289,10 +286,11 @@ fn members_cannot_moderate_and_nothing_runs_without_hypixel() {
         [
             Action::Respond {
                 interaction: slash_interaction("t1"),
-                response: Response::Embed {
-                    embed: answer("Not allowed", "Only officers can use /mute.", RED),
-                    ephemeral: true,
-                },
+                response: Response::PrivateCard(answer(
+                    "Not allowed",
+                    "Only officers can use /mute.",
+                    RED
+                )),
             },
             audit(
                 "Mute",
@@ -364,7 +362,7 @@ fn hypixels_refusals_come_back_to_the_officer() {
             actions.first(),
             Some(&Action::EditResponse {
                 token: "t1".into(),
-                embed: answer(&title(command), refusal.trim_end_matches('-'), RED),
+                card: answer(&title(command), refusal.trim_end_matches('-'), RED)
             }),
             "{label}"
         );

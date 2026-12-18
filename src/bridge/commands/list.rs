@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use super::{Definition, Invocation, Level, Run, failure_embed};
+use super::{Definition, Invocation, Level, Run, failure_card};
 use crate::bridge::components::grouped;
 use crate::bridge::embeds::{GREEN, escaped};
 use crate::bridge::last_seen::Presence;
@@ -27,13 +27,10 @@ fn list(core: &mut Core, invocation: Invocation, _now: Instant) -> Vec<Action> {
         core.want_roster();
         return vec![Action::Respond {
             interaction,
-            response: Response::Embed {
-                embed: failure_embed(
-                    LIST.title,
-                    "The bridge has not read the member list yet. Try again in a minute.",
-                ),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(failure_card(
+                LIST.title,
+                "The bridge has not read the member list yet. Try again in a minute.",
+            )),
         }];
     }
     let mut groups: Vec<(String, Vec<String>)> = Vec::new();

@@ -4,10 +4,8 @@ use std::time::{Duration, Instant};
 use super::commands::approvals::Approval;
 use super::commands::moderation::Credit;
 use super::commands::run::level_refusal;
-use super::commands::{
-    self, Definition, Level, audit_entry, audit_facts, failure_embed, guild, result_embed,
-};
-use super::embeds::{Embed, RED, YELLOW};
+use super::commands::{self, Definition, Level, audit_entry, audit_facts, failure_card, guild};
+use super::embeds::{RED, YELLOW};
 use super::limits::DailyLimit;
 use super::rank_limits::RankAsked;
 use super::runner::{Outcome, Owner, Reader};
@@ -116,24 +114,21 @@ impl Reply {
         }
     }
 
-    pub(super) fn answer(self, embed: Embed) -> Option<Action> {
+    pub(super) fn answer(self, card: Card) -> Option<Action> {
         match self {
             Reply::New(interaction) | Reply::NameCheck(interaction) => Some(Action::Respond {
                 interaction,
-                response: Response::Embed {
-                    embed,
-                    ephemeral: true,
-                },
+                response: Response::PrivateCard(card),
             }),
             Reply::Approved(interaction) => Some(Action::Respond {
                 interaction,
-                response: Response::Update { embed },
+                response: Response::UpdateCard(card),
             }),
             Reply::Deferred(interaction) => Some(Action::EditResponse {
                 token: interaction.token,
-                embed,
+                card,
             }),
-            Reply::Message(origin) => Some(origin.reply(embed, Vec::new())),
+            Reply::Message(origin) => Some(origin.reply(card)),
             Reply::Purge => None,
         }
     }
@@ -187,7 +182,7 @@ impl OfficerAction {
     pub(super) fn answered(self, outcome: Outcome) -> Vec<Action> {
         let (reply, color) = outcome.reply();
         let audit = self.audit(&reply, color);
-        let embed = result_embed(self.definition.title, &reply, color);
+        let embed = Card::titled(self.definition.title, &reply, color);
         let answer = self.reply.and_then(|to| to.answer(embed));
         answer.into_iter().chain([audit]).collect()
     }
@@ -288,9 +283,7 @@ impl Core {
         let title = action.definition.title;
         let update = |interaction: &Interaction, text: &str| Action::Respond {
             interaction: interaction.clone(),
-            response: Response::Update {
-                embed: result_embed(title, text, YELLOW),
-            },
+            response: Response::UpdateCard(Card::titled(title, text, YELLOW)),
         };
         let answer = match &reply {
             Reply::New(interaction) => Some(Action::Respond {
@@ -335,9 +328,9 @@ fn over_limit(action: &OfficerAction, reply: Reply, text: &str) -> Vec<Action> {
         // The second officer did not ask, so the answer names the officer who did.
         Reply::Approved(_) => {
             let text = format!("<@{}> reached their daily limit.", action.officer.id);
-            reply.answer(failure_embed(title, &text))
+            reply.answer(failure_card(title, &text))
         }
-        _ => reply.answer(failure_embed(title, text)),
+        _ => reply.answer(failure_card(title, text)),
     };
     // The action did not run, so the audit entry names no second officer.
     let audit = audit_entry(title, action.officer.id, &action.command, text, RED);

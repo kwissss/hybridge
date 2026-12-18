@@ -54,9 +54,9 @@ fn mojangs_answer_is_stored_and_a_restart_asks_mojang_no_more() {
     let actions = ban_steve(&mut core, now);
     assert_eq!(fetches(&actions), Vec::<&Fetch>::new());
     assert!(
-        actions
-            .iter()
-            .any(|action| matches!(action, Action::EditButtons { .. })),
+        actions.iter().any(
+            |action| matches!(action, Action::EditResponse { card, .. } if !card.buttons.is_empty())
+        ),
         "{actions:?}"
     );
 }
@@ -231,9 +231,9 @@ fn two_features_waiting_on_one_name_cause_one_mojang_request() {
         "{answered:?}"
     );
     assert!(
-        answered
-            .iter()
-            .any(|action| matches!(action, Action::EditButtons { .. })),
+        answered.iter().any(
+            |action| matches!(action, Action::EditResponse { card, .. } if !card.buttons.is_empty())
+        ),
         "{answered:?}"
     );
 }

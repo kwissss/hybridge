@@ -74,18 +74,14 @@ pub(super) fn edited(actions: &[Action]) -> &Panel {
         .unwrap_or_else(|| panic!("no edited panel: {actions:?}"))
 }
 
-pub(super) fn refusal(actions: &[Action]) -> &str {
+pub(super) fn refusal(actions: &[Action]) -> String {
     match actions {
         [
             Action::Respond {
-                response:
-                    Response::Embed {
-                        embed,
-                        ephemeral: true,
-                    },
+                response: Response::PrivateCard(embed),
                 ..
             },
-        ] => &embed.description,
+        ] => card_text(embed),
         other => panic!("no private refusal: {other:?}"),
     }
 }

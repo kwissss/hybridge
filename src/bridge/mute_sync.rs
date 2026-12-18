@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 
 use super::chat_line::Notification;
 use super::directory::{Player, Waiting};
-use super::embeds::{Embed, RED};
-use super::{Action, Core, Part};
+use super::embeds::RED;
+use super::{Action, Card, Core, Part};
 
 #[derive(Default)]
 pub struct Mutes {
@@ -112,17 +112,12 @@ impl Core {
         (now < *until).then(|| (self.link_name(link).to_string(), *until - now))
     }
 
-    pub(super) fn muted_notice(name: &str, display: &str, left_for: Duration) -> Embed {
-        Embed {
-            author: None,
-            icon_url: None,
-            color: RED,
-            description: format!(
-                "{display}, {name} is muted in guild chat for {} more, so this message did not reach the game.",
-                left(left_for)
-            ),
-            fields: Vec::new(),
-        }
+    pub(super) fn muted_notice(name: &str, display: &str, left_for: Duration) -> Card {
+        let text = format!(
+            "{display}, {name} is muted in guild chat for {} more, so this message did not reach the game.",
+            left(left_for)
+        );
+        Card::new(RED, None, vec![text], Vec::new())
     }
 
     pub(super) fn save_mutes(&mut self, now: Instant) -> Action {

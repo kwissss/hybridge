@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::{Action, Button, Card, Core, Embed, MessageRef};
+use super::{Action, Card, Core, MessageRef};
 
 // The core makes it, and Event::Posted carries it back with the message ID.
 // The default tag is never a real one, so tests can leave the tag out.
@@ -11,19 +11,8 @@ pub struct PostTag(u64);
 
 #[derive(Debug, PartialEq)]
 pub enum Post {
-    Card {
-        channel: NonZeroU64,
-        card: Card,
-    },
-    Embed {
-        channel: NonZeroU64,
-        embed: Embed,
-        buttons: Vec<Button>,
-    },
-    Dm {
-        member: NonZeroU64,
-        card: Card,
-    },
+    Card { channel: NonZeroU64, card: Card },
+    Dm { member: NonZeroU64, card: Card },
 }
 
 // The feature that gets the message ID of its post, by its own key.

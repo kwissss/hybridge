@@ -334,15 +334,12 @@ impl Core {
         if member != press.user.to_string() {
             return vec![Action::Respond {
                 interaction: press.interaction,
-                response: Response::Embed {
-                    embed: commands::failure_embed(
-                        commands::link::UNLINK.title,
-                        &format!(
-                            "This button is for <@{member}>. Run /unlink to remove your own link."
-                        ),
+                response: Response::PrivateCard(commands::failure_card(
+                    commands::link::UNLINK.title,
+                    &format!(
+                        "This button is for <@{member}>. Run /unlink to remove your own link."
                     ),
-                    ephemeral: true,
-                },
+                )),
             }];
         }
         self.unlink(press.user, Level::Everyone, None, press.interaction, now)

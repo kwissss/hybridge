@@ -2,11 +2,11 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::guild::{self, LOGOUT};
-use crate::bridge::commands::{self, result_embed};
+use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::{GREEN, RED, YELLOW};
 use crate::bridge::officer_actions::{OfficerAction, Reply};
-use crate::bridge::{Action, Button, ButtonPress, Core, Interaction, ModalSubmit, Response};
+use crate::bridge::{Action, Button, ButtonPress, Card, Core, Interaction, ModalSubmit, Response};
 
 // An officer who does not confirm a kick in this time runs /kick again.
 const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
@@ -40,7 +40,7 @@ impl Core {
             return vec![];
         };
         let id = interaction.id;
-        let embed = result_embed(action.definition.title, question, YELLOW);
+        let embed = Card::titled(action.definition.title, question, YELLOW);
         let buttons = vec![
             Button {
                 id: format!("{CONFIRM}{id}"),
@@ -59,12 +59,11 @@ impl Core {
         vec![match reply {
             Reply::New(_) => Action::Respond {
                 interaction,
-                response: Response::Buttons { embed, buttons },
+                response: Response::PrivateCard(Card { buttons, ..embed }),
             },
-            _ => Action::EditButtons {
+            _ => Action::EditResponse {
                 token: interaction.token,
-                embed,
-                buttons,
+                card: Card { buttons, ..embed },
             },
         }]
     }
@@ -80,7 +79,7 @@ impl Core {
         let update = |embed| {
             vec![Action::Respond {
                 interaction: interaction.clone(),
-                response: Response::Update { embed },
+                response: Response::UpdateCard(embed),
             }]
         };
         let confirmation = id
@@ -88,7 +87,7 @@ impl Core {
             .ok()
             .and_then(|id| self.moderation.confirmations.remove(&id));
         let Some((request, expires)) = confirmation else {
-            return update(commands::failure_embed(
+            return update(commands::failure_card(
                 "Expired",
                 "This confirmation expired. Run the command again.",
             ));
@@ -99,12 +98,12 @@ impl Core {
                 "This confirmation expired. Run /{} again.",
                 request.definition.name
             );
-            let mut actions = update(commands::failure_embed(title, &text));
+            let mut actions = update(commands::failure_card(title, &text));
             actions.push(request.audit(EXPIRED, YELLOW));
             return actions;
         }
         if !confirmed {
-            let mut actions = update(result_embed(title, "Cancelled.", YELLOW));
+            let mut actions = update(Card::titled(title, "Cancelled.", YELLOW));
             actions.push(request.audit("Cancelled before it ran.", YELLOW));
             return actions;
         }
@@ -143,21 +142,16 @@ impl Core {
         let Some((request, expires)) = self.moderation.confirmations.remove(&id) else {
             return vec![Action::Respond {
                 interaction,
-                response: Response::Update {
-                    embed: commands::failure_embed(
-                        "Expired",
-                        "This confirmation expired. Run the command again.",
-                    ),
-                },
+                response: Response::UpdateCard(commands::failure_card(
+                    "Expired",
+                    "This confirmation expired. Run the command again.",
+                )),
             }];
         };
         let title = request.definition.title;
         let refuse = |text: &str, interaction: Interaction| Action::Respond {
             interaction,
-            response: Response::Embed {
-                embed: commands::failure_embed(title, text),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(commands::failure_card(title, text)),
         };
         if now >= expires {
             let text = format!(
@@ -199,11 +193,11 @@ impl Core {
             "Logging out **{}**. The login link follows here and in the log channel.",
             request.player
         );
-        let embed = result_embed(request.definition.title, &text, YELLOW);
+        let embed = Card::titled(request.definition.title, &text, YELLOW);
         vec![
             Action::Respond {
                 interaction,
-                response: Response::Update { embed },
+                response: Response::UpdateCard(embed),
             },
             request.audit("Logged out. A new login starts.", GREEN),
             Action::Logout,

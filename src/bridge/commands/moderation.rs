@@ -53,7 +53,7 @@ impl Core {
         let officer_id = officer.id;
         let command = commands::written(definition, &arguments);
         let refuse = |reply: Reply, text: &str| {
-            let answer = reply.answer(commands::failure_embed(definition.title, text));
+            let answer = reply.answer(commands::failure_card(definition.title, text));
             let audit = audit_entry(definition.title, officer_id, &command, text, RED);
             answer.into_iter().chain([Action::audit(audit)]).collect()
         };
@@ -150,10 +150,7 @@ impl Core {
             vec![
                 Action::Respond {
                     interaction: interaction.clone(),
-                    response: Response::Embed {
-                        embed: commands::failure_embed(definition.title, text),
-                        ephemeral: true,
-                    },
+                    response: Response::PrivateCard(commands::failure_card(definition.title, text)),
                 },
                 Action::audit(audit_entry(definition.title, user, &command, text, RED)),
             ]

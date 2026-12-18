@@ -19,7 +19,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 pub use super::directory::valid_player_name;
-use super::embeds::{Embed, RED};
+use super::embeds::RED;
 use super::{Action, Caller, Card, Core, DiscordUser, Interaction, Requester};
 use guild::Guild;
 
@@ -202,18 +202,8 @@ pub fn officer_prefix(definition: &Definition) -> bool {
     matches!(&definition.run, Run::Guild(guild) if guild.prefix)
 }
 
-pub fn failure_embed(title: &str, text: &str) -> Embed {
-    result_embed(title, text, RED)
-}
-
-pub fn result_embed(title: &str, text: &str, color: u32) -> Embed {
-    Embed {
-        author: Some(title.into()),
-        icon_url: None,
-        color,
-        description: text.into(),
-        fields: Vec::new(),
-    }
+pub fn failure_card(title: &str, text: &str) -> Card {
+    Card::titled(title, text, RED)
 }
 
 pub fn audit_entry(

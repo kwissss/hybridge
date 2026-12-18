@@ -32,13 +32,7 @@ fn feed(core: &mut Core, now: Instant) -> Vec<Action> {
 fn edited(description: &str) -> Action {
     Action::EditResponse {
         token: "t1".into(),
-        embed: Embed {
-            author: Some("Online Members: 2 of 2".into()),
-            icon_url: None,
-            color: GREEN,
-            description: description.into(),
-            fields: Vec::new(),
-        },
+        card: answer("Online Members: 2 of 2", description, GREEN),
     }
 }
 
@@ -48,9 +42,9 @@ fn online_filters_by_rank_and_counts() {
         (
             "",
             "",
-            "**Guild Master**: `[VIP+] KRISTIAAAAAAAAAN`\n**Officer**: `[MVP] Steve`",
+            "**Guild Master**\n`[VIP+] KRISTIAAAAAAAAAN`\n**Officer**\n`[MVP] Steve`",
         ),
-        ("officer", "", "**Officer**: `[MVP] Steve`"),
+        ("officer", "", "**Officer**\n`[MVP] Steve`"),
         ("Member", "", "Nobody with the rank Member is online."),
         ("", "true", "2 of 2 online."),
         ("Officer", "true", "1 with the rank Officer online."),
@@ -71,7 +65,7 @@ fn online_filters_by_rank_and_counts() {
 }
 
 #[test]
-fn a_long_online_list_goes_over_several_embeds() {
+fn a_long_online_list_ends_with_the_number_left_out() {
     let (mut core, now) = ready_core();
     core.handle(online_slash("", ""), now);
     let names: Vec<String> = (0..125)
@@ -94,22 +88,7 @@ fn a_long_online_list_goes_over_several_embeds() {
     for text in &lines {
         actions.extend(core.handle(line(text), now + Duration::from_secs(1)));
     }
-    let descriptions: Vec<&str> = actions
-        .iter()
-        .filter_map(|action| match action {
-            Action::EditResponse { embed, .. } | Action::FollowUp { embed, .. } => {
-                Some(embed.description.as_str())
-            }
-            _ => None,
-        })
-        .collect();
-    assert!(descriptions.len() >= 2, "{}", descriptions.len());
-    assert!(descriptions.iter().all(|text| text.len() <= 4096));
-    let shown: usize = descriptions
-        .iter()
-        .map(|text| text.matches("_with_a_long_name").count())
-        .sum();
-    assert_eq!(shown, 125);
+    assert_eq!(left_out(&actions, "_with_a_long_name"), 125);
 }
 
 #[test]
@@ -123,9 +102,32 @@ fn linked_members_show_their_discord_name() {
     core.handle(online_slash("officer", ""), now);
     let actions = feed(&mut core, now + Duration::from_secs(1));
     assert!(
-        actions.contains(&edited("**Officer**: `[MVP] Steve` <@77>")),
+        actions.contains(&edited("**Officer**\n`[MVP] Steve` <@77>")),
         "{actions:?}"
     );
+}
+
+// The one card of the answer stays within Discord's 4000 characters of text, and the shown
+// names and the number that it leaves out add up to every member.
+fn left_out(actions: &[Action], marker: &str) -> usize {
+    let cards: Vec<&Card> = actions
+        .iter()
+        .filter_map(|action| match action {
+            Action::EditResponse { card, .. } => Some(card),
+            _ => None,
+        })
+        .collect();
+    let [card] = cards.as_slice() else {
+        panic!("not one card: {actions:?}");
+    };
+    let text = card.sections.join("\n");
+    assert!(text.chars().count() <= 4000, "{}", text.chars().count());
+    let more: usize = text
+        .rsplit_once("\nand ")
+        .and_then(|(_, rest)| rest.strip_suffix(" more.")?.parse().ok())
+        .expect("a line about the rest");
+    assert!(more > 0);
+    text.matches(marker).count() + more
 }
 
 fn feed_lines(core: &mut Core, lines: &[String], now: Instant) -> Vec<Action> {
@@ -154,7 +156,7 @@ fn big_list(names: &[String], rank: &str) -> Vec<String> {
 }
 
 #[test]
-fn one_rank_too_long_for_an_embed_goes_over_several() {
+fn one_rank_too_long_for_a_card_ends_with_the_number_left_out() {
     let names: Vec<String> = (0..125).map(|n| format!("Linked_Player_{n:02}")).collect();
     let links = names
         .iter()
@@ -177,23 +179,7 @@ fn one_rank_too_long_for_an_embed_goes_over_several() {
         &big_list(&names, "Member"),
         now + Duration::from_secs(1),
     );
-    let descriptions: Vec<&str> = actions
-        .iter()
-        .filter_map(|action| match action {
-            Action::EditResponse { embed, .. } | Action::FollowUp { embed, .. } => {
-                Some(embed.description.as_str())
-            }
-            _ => None,
-        })
-        .collect();
-    assert!(descriptions.len() >= 2, "{}", descriptions.len());
-    assert!(descriptions.iter().all(|text| text.len() <= 4096));
-    assert!(descriptions[1].starts_with("**Member** (continued):"));
-    let shown: usize = descriptions
-        .iter()
-        .map(|text| text.matches("Linked_Player_").count())
-        .sum();
-    assert_eq!(shown, 125);
+    assert_eq!(left_out(&actions, "Linked_Player_"), 125);
 }
 
 #[test]

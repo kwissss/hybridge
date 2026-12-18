@@ -99,11 +99,11 @@ fn slash_online_waits_for_the_guild_list() {
         feed_online_list(&mut core, now),
         [Action::EditResponse {
             token: "t1".into(),
-            embed: answer(
+            card: answer(
                 "Online Members: 1 of 1",
-                "**Guild Master**: `[VIP+] KRISTIAAAAAAAAAN`",
+                "**Guild Master**\n`[VIP+] KRISTIAAAAAAAAAN`",
                 GREEN
-            ),
+            )
         }]
     );
 }
@@ -120,7 +120,7 @@ fn slash_online_without_an_answer() {
         core.handle(Event::Tick, now + Duration::from_secs(10)),
         [Action::EditResponse {
             token: "t1".into(),
-            embed: answer("Online Members", "Hypixel did not answer.", RED),
+            card: answer("Online Members", "Hypixel did not answer.", RED)
         }]
     );
 }
@@ -284,18 +284,14 @@ fn help_on_discord_lists_every_command_by_level_privately() {
     let actions = core.handle(slash("help", 7, "t1"), now);
     let [
         Action::Respond {
-            response:
-                Response::Embed {
-                    embed,
-                    ephemeral: true,
-                },
+            response: Response::PrivateCard(embed),
             ..
         },
     ] = actions.as_slice()
     else {
         panic!("{actions:?}");
     };
-    let text = &embed.description;
+    let text = &card_text(embed);
     assert!(
         text.starts_with(
             "**For members**\n\
@@ -324,7 +320,8 @@ fn help_on_discord_lists_every_command_by_level_privately() {
         text[admins..]
             .contains("`/logout` · Log the bridge account out and start a new Microsoft login"),
         "{text}"
-    );
+    ); // Discord allows 4000 characters of text in a card.
+    assert!(embed.sections.concat().chars().count() <= 4000, "{text}");
 }
 
 #[test]

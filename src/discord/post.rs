@@ -111,10 +111,6 @@ fn text_input() -> Component {
     })
 }
 
-fn button_row(buttons: &[Button]) -> Component {
-    row_of(buttons, true)
-}
-
 pub(super) fn row_of(buttons: &[Button], enabled: bool) -> Component {
     Component::ActionRow(ActionRow {
         components: buttons
@@ -123,14 +119,6 @@ pub(super) fn row_of(buttons: &[Button], enabled: bool) -> Component {
             .collect(),
         id: None,
     })
-}
-
-fn embed_data(embed: &Embed) -> InteractionResponseData {
-    InteractionResponseData {
-        allowed_mentions: Some(AllowedMentions::default()),
-        embeds: Some(vec![discord_embed(embed)]),
-        ..InteractionResponseData::default()
-    }
 }
 
 fn discord_button(button: &Button, enabled: bool) -> Component {
@@ -172,53 +160,11 @@ impl Poster {
         }
     }
 
-    pub async fn post(
-        &self,
-        channel: NonZeroU64,
-        embeds: &[Embed],
-        buttons: &[Button],
-        reply: Option<NonZeroU64>,
-    ) -> bool {
+    pub async fn post(&self, channel: NonZeroU64, embeds: &[Embed]) -> bool {
         let embeds: Vec<DiscordEmbed> = embeds.iter().map(discord_embed).collect();
-        let components = (!buttons.is_empty()).then(|| [button_row(buttons)]);
-        let components = components.as_ref().map(|row| row.as_slice());
-        create_message(&self.client, channel, &embeds, components, None, reply)
+        create_message(&self.client, channel, &embeds, None, None, None)
             .await
             .is_some()
-    }
-
-    // None when Discord refused the post.
-    pub async fn post_buttons(
-        &self,
-        channel: NonZeroU64,
-        embed: &Embed,
-        buttons: &[Button],
-    ) -> Option<NonZeroU64> {
-        let embeds = [discord_embed(embed)];
-        // Discord refuses an empty row of buttons.
-        let components = (!buttons.is_empty()).then(|| [button_row(buttons)]);
-        let posted = create_message(
-            &self.client,
-            channel,
-            &embeds,
-            components.as_ref().map(|row| row.as_slice()),
-            None,
-            None,
-        )
-        .await?;
-        message_id(posted).await
-    }
-
-    pub async fn edit_post(&self, message: MessageRef, embed: &Embed) {
-        let embeds = [discord_embed(embed)];
-        let request = self
-            .client
-            .update_message(Id::from(message.channel), Id::from(message.message))
-            .embeds(Some(&embeds))
-            .components(Some(&[]));
-        if let Err(err) = send(&self.client, request).await {
-            warn!(error = %err, "cannot edit a message");
-        }
     }
 
     pub async fn delete_message(&self, message: MessageRef) {
@@ -230,6 +176,20 @@ impl Poster {
     }
 
     pub async fn post_card(&self, channel: NonZeroU64, card: &Card) -> Option<NonZeroU64> {
+        self.send_card(channel, card, None).await
+    }
+
+    // A Discord reply to the message, which the bridge does not need to find again.
+    pub async fn reply(&self, channel: NonZeroU64, message: NonZeroU64, card: &Card) {
+        self.send_card(channel, card, Some(message)).await;
+    }
+
+    async fn send_card(
+        &self,
+        channel: NonZeroU64,
+        card: &Card,
+        reply: Option<NonZeroU64>,
+    ) -> Option<NonZeroU64> {
         let head = self.head(card).await;
         let components = card::components(card, &head, true);
         let attachments = card::attachments(head);
@@ -239,7 +199,7 @@ impl Poster {
             &[],
             Some(&components),
             Some(&attachments),
-            None,
+            reply,
         )
         .await?;
         message_id(posted).await
@@ -295,14 +255,6 @@ impl Poster {
                     ..InteractionResponseData::default()
                 }),
             },
-            Response::Buttons { embed, buttons } => InteractionResponse {
-                kind: InteractionResponseType::ChannelMessageWithSource,
-                data: Some(InteractionResponseData {
-                    components: Some(vec![button_row(&buttons)]),
-                    flags: Some(MessageFlags::EPHEMERAL),
-                    ..embed_data(&embed)
-                }),
-            },
             Response::Modal {
                 id,
                 title,
@@ -337,20 +289,6 @@ impl Poster {
                 kind: InteractionResponseType::ChannelMessageWithSource,
                 data: Some(card::response_data(&card, self.head(&card).await)),
             },
-            Response::Update { embed } => InteractionResponse {
-                kind: InteractionResponseType::UpdateMessage,
-                data: Some(InteractionResponseData {
-                    components: Some(Vec::new()),
-                    ..embed_data(&embed)
-                }),
-            },
-            Response::Embed { embed, ephemeral } => InteractionResponse {
-                kind: InteractionResponseType::ChannelMessageWithSource,
-                data: Some(InteractionResponseData {
-                    flags: ephemeral.then_some(MessageFlags::EPHEMERAL),
-                    ..embed_data(&embed)
-                }),
-            },
             Response::Suggestions(names) => InteractionResponse {
                 kind: InteractionResponseType::ApplicationCommandAutocompleteResult,
                 data: Some(InteractionResponseData {
@@ -382,39 +320,23 @@ impl Poster {
         }
     }
 
-    pub async fn follow_up(&self, token: &str, embed: Embed) {
+    pub async fn edit_response(&self, token: &str, card: &Card) {
         let Some(application_id) = self.application_id().await else {
             return;
         };
-        let embeds = [discord_embed(&embed)];
-        let result = send(
-            &self.client,
-            self.client
-                .interaction(application_id)
-                .create_followup(token)
-                .embeds(&embeds)
-                .allowed_mentions(Some(&AllowedMentions::default())),
-        )
-        .await;
-        if let Err(err) = result {
-            warn!(error = %err, "cannot answer a slash command");
-        }
-    }
-
-    // Without buttons, the reply keeps the components it has.
-    pub async fn edit_response(&self, token: &str, embed: Embed, buttons: &[Button]) {
-        let Some(application_id) = self.application_id().await else {
-            return;
-        };
-        let embeds = [discord_embed(&embed)];
-        let row = [button_row(buttons)];
+        let head = self.head(card).await;
+        let components = card::components(card, &head, true);
+        let attachments = card::attachments(head);
+        // twilight checks the components against the flags set before them.
         let result = send(
             &self.client,
             self.client
                 .interaction(application_id)
                 .update_response(token)
-                .embeds(Some(&embeds))
-                .components((!buttons.is_empty()).then_some(&row[..])),
+                .flags(MessageFlags::IS_COMPONENTS_V2)
+                .allowed_mentions(Some(&AllowedMentions::default()))
+                .components(Some(&components))
+                .attachments(&attachments),
         )
         .await;
         if let Err(err) = result {

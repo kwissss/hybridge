@@ -35,10 +35,7 @@ fn notice(reason: &str, until: SystemTime) -> InactivityNotice {
 fn answered(title: &str, text: &str) -> Action {
     Action::Respond {
         interaction: slash_interaction("t1"),
-        response: Response::Embed {
-            embed: answer(title, text, GREEN),
-            ephemeral: true,
-        },
+        response: Response::PrivateCard(answer(title, text, GREEN)),
     }
 }
 

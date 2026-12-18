@@ -3,12 +3,12 @@ use std::time::{Duration, Instant};
 use super::online::ONLINE;
 use super::{Definition, GUILD_MEMBER, Level, Run, guild};
 use crate::bridge::chat_line::{self, ChatLine};
-use crate::bridge::commands::{self, result_embed};
+use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::{GREEN, RED, YELLOW};
 use crate::bridge::officer_actions::{OfficerAction, Reply};
 use crate::bridge::runner::{NO_ANSWER, Outcome, Owner, Read, Reader};
-use crate::bridge::{Action, Core, Interaction, Response, commands::replies};
+use crate::bridge::{Action, Card, Core, Interaction, Response, commands::replies};
 
 const fn query(
     name: &'static str,
@@ -219,10 +219,7 @@ impl Core {
         let refuse = |text: &str| {
             vec![Action::Respond {
                 interaction: interaction.clone(),
-                response: Response::Embed {
-                    embed: commands::failure_embed(definition.title, text),
-                    ephemeral: true,
-                },
+                response: Response::PrivateCard(commands::failure_card(definition.title, text)),
             }]
         };
         if !self.connections.minecraft() {
@@ -336,7 +333,7 @@ impl Core {
         }
         vec![Action::EditResponse {
             token: request.reply_token,
-            embed: result_embed(request.definition.title, &text, GREEN),
+            card: Card::titled(request.definition.title, &text, GREEN),
         }]
     }
 
@@ -358,7 +355,7 @@ impl Core {
             Some(Then::Leave(leave, interaction)) => no_guild_name(&leave, interaction),
             None => vec![Action::EditResponse {
                 token: request.reply_token,
-                embed: result_embed(request.definition.title, NO_ANSWER, YELLOW),
+                card: Card::titled(request.definition.title, NO_ANSWER, YELLOW),
             }],
         }
     }
@@ -369,7 +366,7 @@ fn no_guild_name(leave: &OfficerAction, interaction: Interaction) -> Vec<Action>
     vec![
         Action::EditResponse {
             token: interaction.token,
-            embed: commands::failure_embed(leave.definition.title, text),
+            card: commands::failure_card(leave.definition.title, text),
         },
         leave.audit(text, RED),
     ]

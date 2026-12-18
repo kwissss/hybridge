@@ -31,11 +31,11 @@ fn slow_chat_answers_and_names_the_officer_in_the_notice() {
             actions[0],
             Action::EditResponse {
                 token: "t1".into(),
-                embed: answer(
+                card: answer(
                     "Slow Chat",
                     reply.strip_prefix("Guild > ").unwrap_or(reply),
                     GREEN
-                ),
+                )
             },
             "{reply}"
         );

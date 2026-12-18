@@ -334,10 +334,7 @@ fn only_officers_can_accept() {
                     id: NonZeroU64::new(700).unwrap(),
                     token: "b1".into(),
                 },
-                response: Response::Embed {
-                    embed: answer("Accept", text, RED),
-                    ephemeral: true,
-                },
+                response: Response::PrivateCard(answer("Accept", text, RED)),
             },
             audit("Accept", "/accept Steve", text, RED),
         ]

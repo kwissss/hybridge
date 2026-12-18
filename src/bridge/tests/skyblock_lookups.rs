@@ -274,22 +274,22 @@ fn slash_skills_answers_with_an_embed() {
         fetched(Fetch::Profiles(POLARBLUNK.into()), HYPIXEL_MEMBER_PROFILES),
         now,
     );
-    let field = |name: &str, value: &str| (name.to_string(), value.to_string());
+    let facts = facts_section(&[
+        ("Mining Level", "60"),
+        ("Total XP", "551,061,854"),
+        ("Overflow XP", "439,389,429"),
+        ("Profile", "Apple"),
+    ]);
     assert_eq!(
         actions,
         [Action::EditResponse {
             token: "t1".into(),
-            embed: Embed {
-                author: Some("PolarBlunk".into()),
-                icon_url: Some("https://mc-heads.net/avatar/PolarBlunk".into()),
+            card: Card {
                 color: GREEN,
-                description: String::new(),
-                fields: vec![
-                    field("Mining Level", "60"),
-                    field("Total XP", "551,061,854"),
-                    field("Overflow XP", "439,389,429"),
-                    field("Profile", "Apple"),
-                ],
+                head: Some("PolarBlunk".into()),
+                head_uuid: Some(POLARBLUNK.into()),
+                sections: vec!["**PolarBlunk**".into(), facts],
+                buttons: Vec::new(),
             },
         }]
     );

@@ -2,7 +2,6 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::chat_line::{self, Notification};
-use super::commands::result_embed;
 use super::embeds::{GREEN, RED, YELLOW, alert, escaped, unix};
 use super::panel_pages::Area;
 use super::posts::Owner;
@@ -249,10 +248,7 @@ impl Core {
             response,
         };
         let reply = |text: &str, color| {
-            respond(Response::Embed {
-                embed: result_embed("Waitlist", text, color),
-                ephemeral: true,
-            })
+            respond(Response::PrivateCard(Card::titled("Waitlist", text, color)))
         };
         let Some(index) = self.waitlist.offer_index(member) else {
             return vec![reply("You have no offer now.", RED)];

@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use super::commands::guild::RankChange;
-use super::commands::{Level, failure_embed};
+use super::commands::{Level, failure_card};
 use super::directory::{Player, Unknown, Waiting};
 use super::embeds::RED;
 use super::officer_actions::{Officer, OfficerAction, Reply, Work};
@@ -34,7 +34,7 @@ enum Blocked {
 }
 
 fn refused(action: &OfficerAction, reply: Reply, text: &str) -> Vec<Action> {
-    let answer = reply.answer(failure_embed(action.definition.title, text));
+    let answer = reply.answer(failure_card(action.definition.title, text));
     answer
         .into_iter()
         .chain([action.audit(text, RED)])

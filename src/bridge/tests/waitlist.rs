@@ -57,20 +57,14 @@ pub(super) fn edited(bar: &str, waiting: &str) -> Action {
 pub(super) fn private(text: &str) -> Action {
     Action::Respond {
         interaction: interaction("b1"),
-        response: Response::Embed {
-            embed: answer("Waitlist", text, GREEN),
-            ephemeral: true,
-        },
+        response: Response::PrivateCard(answer("Waitlist", text, GREEN)),
     }
 }
 
 pub(super) fn refused(text: &str) -> Action {
     Action::Respond {
         interaction: interaction("b1"),
-        response: Response::Embed {
-            embed: answer("Waitlist", text, RED),
-            ephemeral: true,
-        },
+        response: Response::PrivateCard(answer("Waitlist", text, RED)),
     }
 }
 

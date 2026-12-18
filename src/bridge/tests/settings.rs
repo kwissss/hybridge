@@ -341,18 +341,14 @@ fn text_that_a_setting_cannot_read_is_refused_privately() {
         let actions = core.handle(click(control, &[value], "b1"), now);
         let [
             Action::Respond {
-                response:
-                    Response::Embed {
-                        embed,
-                        ephemeral: true,
-                    },
+                response: Response::PrivateCard(embed),
                 ..
             },
         ] = actions.as_slice()
         else {
             panic!("{control}: {actions:?}");
         };
-        assert_eq!(embed.description, expected, "{control}");
+        assert_eq!(card_text(embed), expected, "{control}");
     }
 }
 

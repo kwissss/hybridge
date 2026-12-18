@@ -113,19 +113,6 @@ pub enum Response {
     Deferred {
         ephemeral: bool,
     },
-    Embed {
-        embed: Embed,
-        ephemeral: bool,
-    },
-    // Only the member who ran the command sees the buttons.
-    Buttons {
-        embed: Embed,
-        buttons: Vec<Button>,
-    },
-    // Replaces the message of a pressed button, and removes its buttons.
-    Update {
-        embed: Embed,
-    },
     // Replaces the card of a pressed button.
     UpdateCard(Card),
     // A card that only the member who pressed or picked sees.
@@ -249,12 +236,11 @@ pub enum Action {
     },
     SetReadiness(bool),
     SendInGame(String),
-    // An embed that answers one Discord message, as a Discord reply to it.
+    // A card that answers one Discord message, as a Discord reply to it.
     Reply {
         channel: NonZeroU64,
         message: NonZeroU64,
-        embed: Embed,
-        buttons: Vec<Button>,
+        card: Card,
     },
     AddReaction {
         channel: NonZeroU64,
@@ -321,11 +307,6 @@ pub enum Action {
     DeleteMessage {
         message: MessageRef,
     },
-    // Replaces the embed of a post of the bot and removes its buttons.
-    EditPost {
-        message: MessageRef,
-        embed: Embed,
-    },
     SetAccountState(AccountState),
     // The game showed a message from Discord, which counts for the metric of relayed messages.
     RelayedToGame(Chat),
@@ -338,20 +319,10 @@ pub enum Action {
         interaction: Interaction,
         response: Response,
     },
+    // Replaces a deferred reply with a card.
     EditResponse {
         token: String,
-        embed: Embed,
-    },
-    // Replaces a deferred reply with an embed and buttons.
-    EditButtons {
-        token: String,
-        embed: Embed,
-        buttons: Vec<Button>,
-    },
-    // Another message after the reply to a slash command, as public as the reply.
-    FollowUp {
-        token: String,
-        embed: Embed,
+        card: Card,
     },
     PanelRespond {
         interaction: Interaction,

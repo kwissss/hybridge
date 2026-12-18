@@ -440,8 +440,7 @@ fn a_kick_from_the_card_asks_for_the_confirmation_and_the_name() {
         asked,
         [Action::Respond {
             interaction: submit_interaction(),
-            response: Response::Buttons {
-                embed: answer("Kick", "Kick Steve? Reason: spam", YELLOW),
+            response: Response::PrivateCard(Card {
                 buttons: vec![
                     Button {
                         id: "confirm:800".into(),
@@ -454,7 +453,8 @@ fn a_kick_from_the_card_asks_for_the_confirmation_and_the_name() {
                         danger: false,
                     },
                 ],
-            },
+                ..answer("Kick", "Kick Steve? Reason: spam", YELLOW)
+            }),
         }]
     );
     let checked = core.handle(press("confirm:800", "b1"), now);
@@ -479,10 +479,7 @@ fn a_kick_from_the_card_asks_for_the_confirmation_and_the_name() {
 fn refusal(interaction: Interaction, text: &str) -> Action {
     Action::Respond {
         interaction,
-        response: Response::Embed {
-            embed: answer("Not allowed", text, RED),
-            ephemeral: true,
-        },
+        response: Response::PrivateCard(answer("Not allowed", text, RED)),
     }
 }
 
@@ -526,10 +523,7 @@ fn a_form_answer_that_the_command_refuses_gets_its_refusal() {
         [
             Action::Respond {
                 interaction: submit_interaction(),
-                response: Response::Embed {
-                    embed: answer("Mute", text, RED),
-                    ephemeral: true,
-                },
+                response: Response::PrivateCard(answer("Mute", text, RED)),
             },
             audit("Mute", "/mute Steve 45 days", text, RED)
         ]
@@ -554,10 +548,7 @@ fn a_kick_from_the_card_over_the_daily_limit_is_refused() {
         [
             Action::Respond {
                 interaction: submit_interaction(),
-                response: Response::Embed {
-                    embed: answer("Kick", text, RED),
-                    ephemeral: true,
-                },
+                response: Response::PrivateCard(answer("Kick", text, RED)),
             },
             audit("Kick", "/kick Steve spam", text, RED),
             alert(

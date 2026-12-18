@@ -313,21 +313,19 @@ fn slash_with_roles(name: &str, user: u64, token: &str, roles: &[u64]) -> Event 
     })
 }
 
-fn reply(token: &str, embed: Embed, ephemeral: bool) -> Action {
+fn reply(token: &str, card: Card, ephemeral: bool) -> Action {
     Action::Respond {
         interaction: interaction(token),
-        response: Response::Embed { embed, ephemeral },
+        response: if ephemeral {
+            Response::PrivateCard(card)
+        } else {
+            Response::Card(card)
+        },
     }
 }
 
-fn answer(author: &str, description: &str, color: u32) -> Embed {
-    Embed {
-        author: Some(author.into()),
-        icon_url: None,
-        color,
-        description: description.into(),
-        fields: Vec::new(),
-    }
+fn answer(title: &str, text: &str, color: u32) -> Card {
+    titled(title, text, color, &[])
 }
 
 // What a test core starts from: its settings, the state kept from an earlier run, or both.

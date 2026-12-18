@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
-use super::commands::{Level, failure_embed};
+use super::commands::{Level, failure_card};
 use super::embeds::YELLOW;
 use super::lookups::KeyState;
 use super::panel_pages::{AREAS, Answer, Area, Click, Control};
@@ -97,10 +97,7 @@ fn refusal(level: Level) -> &'static str {
 fn private(interaction: Interaction, text: &str) -> Vec<Action> {
     vec![Action::Respond {
         interaction,
-        response: Response::Embed {
-            embed: failure_embed("Settings", text),
-            ephemeral: true,
-        },
+        response: Response::PrivateCard(failure_card("Settings", text)),
     }]
 }
 

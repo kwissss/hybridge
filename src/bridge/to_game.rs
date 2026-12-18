@@ -29,7 +29,7 @@ impl Core {
                 if let Some((name, left)) = self.muted_for(message.user, now) {
                     let notice = Self::muted_notice(&name, &message.author.display_name, left);
                     let mut actions = vec![origin.react(REJECTED)];
-                    actions.push(origin.reply(notice, Vec::new()));
+                    actions.push(origin.reply(notice));
                     // The mute can belong to an auto-link that the member has not heard about.
                     actions.extend(self.link_notice(message.user, message.server, origin));
                     return actions;
@@ -57,8 +57,7 @@ impl Core {
                 if let Some((definition, _)) = &command
                     && [LINK.name, UNLINK.name].contains(&definition.name)
                 {
-                    let (hint, buttons) = self.link_hint(message.user);
-                    actions.push(origin.reply(hint, buttons));
+                    actions.push(origin.reply(self.link_hint(message.user)));
                 } else if let Some((definition, arguments)) = command
                     && self.bridge_account.can_speak()
                 {

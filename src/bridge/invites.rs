@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::commands::{failure_embed, guild};
+use super::commands::{failure_card, guild};
 use super::directory::{Missing, Player, Unknown, Waiting};
 use super::embeds::{RED, unix};
 use super::officer_actions::{Invitee, OfficerAction, Reply, Work};
@@ -107,7 +107,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let refuse = |action: &OfficerAction, reply: Reply, text: &str| {
-            let answer = reply.answer(failure_embed(action.definition.title, text));
+            let answer = reply.answer(failure_card(action.definition.title, text));
             answer
                 .into_iter()
                 .chain([action.audit(text, RED)])

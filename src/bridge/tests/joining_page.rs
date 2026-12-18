@@ -3,18 +3,14 @@ use super::join_requests::REQUEST;
 use super::panel::{PANEL, click, input, panel_of, text};
 use super::*;
 
-pub(super) fn private_text(actions: &[Action]) -> &str {
+pub(super) fn private_text(actions: &[Action]) -> String {
     match actions {
         [
             Action::Respond {
-                response:
-                    Response::Embed {
-                        embed,
-                        ephemeral: true,
-                    },
+                response: Response::PrivateCard(embed),
                 ..
             },
-        ] => &embed.description,
+        ] => card_text(embed),
         other => panic!("no private reply: {other:?}"),
     }
 }

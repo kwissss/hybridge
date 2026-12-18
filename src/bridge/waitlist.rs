@@ -1,7 +1,6 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::commands::result_embed;
 use super::embeds::{GREEN, RED, YELLOW, alert};
 use super::offers::{Held, Offer};
 use super::panel_pages::Area;
@@ -175,10 +174,7 @@ impl Core {
     ) -> Vec<Action> {
         let reply = |text: &str, color| Action::Respond {
             interaction: press.interaction.clone(),
-            response: Response::Embed {
-                embed: result_embed("Waitlist", text, color),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(Card::titled("Waitlist", text, color)),
         };
         let member = press.user;
         let place = self.waitlist.queue_index(member);
