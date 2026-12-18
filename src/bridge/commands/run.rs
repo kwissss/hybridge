@@ -186,7 +186,8 @@ impl Core {
         };
         let level = self.level_of(&roles);
         if level < definition.level {
-            return level_refusal(definition, user, &arguments, interaction);
+            let command = commands::written(definition, &arguments);
+            return level_refusal(definition, user, &command, interaction);
         }
         if matches!(definition.run, Run::Private(_) | Run::Guild(_)) {
             let invocation = Invocation::on_discord(arguments, user, &author, level, interaction);
@@ -248,7 +249,7 @@ impl Core {
 pub(in crate::bridge) fn level_refusal(
     definition: &commands::Definition,
     user: NonZeroU64,
-    arguments: &[String],
+    command: &str,
     interaction: Interaction,
 ) -> Vec<Action> {
     let text = format!(
@@ -267,7 +268,7 @@ pub(in crate::bridge) fn level_refusal(
         actions.push(Action::audit(commands::audit_embed(
             definition.title,
             user,
-            &commands::written(definition, arguments),
+            command,
             &text,
             RED,
         )));

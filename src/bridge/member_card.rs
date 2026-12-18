@@ -3,7 +3,7 @@ use std::time::Instant;
 use super::bans::Ban;
 use super::commands::Invocation;
 use super::commands::run::level_refusal;
-use super::commands::{Definition, bans, guild};
+use super::commands::{self, Definition, bans, guild};
 use super::embeds::{RED, escaped, unix};
 use super::last_seen::Presence;
 use super::panel_view::BLURPLE;
@@ -154,7 +154,8 @@ impl Core {
         let arguments = vec![player.to_string()];
         let level = self.level_of(&press.roles);
         if level < action.definition.level {
-            return level_refusal(action.definition, press.user, &arguments, press.interaction);
+            let command = commands::written(action.definition, &arguments);
+            return level_refusal(action.definition, press.user, &command, press.interaction);
         }
         if action.fields.is_empty() {
             let invocation = Invocation::on_discord(
@@ -199,15 +200,8 @@ impl Core {
         };
         let mut arguments = vec![player.to_string()];
         arguments.extend(submit.values);
+        // The gates of the command check the level.
         let level = self.level_of(&submit.roles);
-        if level < action.definition.level {
-            return level_refusal(
-                action.definition,
-                submit.user,
-                &arguments,
-                submit.interaction,
-            );
-        }
         let invocation = Invocation::on_discord(
             arguments,
             submit.user,

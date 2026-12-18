@@ -40,7 +40,7 @@ fn pressed(token: &str, response: Response) -> Action {
     }
 }
 
-fn waits(id: u64, title: &str, command: &str) -> Action {
+pub(super) fn waits(id: u64, title: &str, command: &str) -> Action {
     untagged_post(Post::Embed {
         channel: OFFICER_CHANNEL,
         embed: answer(
@@ -401,6 +401,7 @@ fn a_request_over_the_limit_is_refused_before_it_posts() {
         core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now),
         [
             refused("Ban", text),
+            audit_of("Ban", "/ban steve griefing", text, RED),
             alert(
                 "<@7> reached the daily limit of 0 bans, so /ban steve griefing did not run.",
                 RED

@@ -25,7 +25,7 @@ impl Core {
             return self.notice_unlink_pressed(press, member, now);
         }
         if let Some(player) = accept_button(&id) {
-            return self.accept_pressed(press, player.into());
+            return self.accept_pressed(press, player.into(), now);
         }
         if let Some(action) = sign_up_button(&id) {
             return self.waitlist_pressed(press, action, now);
