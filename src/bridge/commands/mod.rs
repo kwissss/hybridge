@@ -16,6 +16,7 @@ pub(super) mod skyblock;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+pub use super::directory::valid_player_name;
 use super::embeds::{Embed, RED};
 use super::{Action, Caller, Core, DiscordUser, Interaction, Requester};
 use guild::Guild;
@@ -172,14 +173,6 @@ pub fn written(definition: &Definition, arguments: &[String]) -> String {
         .chain(arguments.iter().cloned())
         .collect::<Vec<_>>()
         .join(" ")
-}
-
-// Only such a name goes into a URL or a guild command.
-pub fn valid_player_name(name: &str) -> bool {
-    (1..=16).contains(&name.len())
-        && name
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
 
 pub fn find(name: &str) -> Option<&'static Definition> {

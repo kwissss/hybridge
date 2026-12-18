@@ -6,7 +6,6 @@ use super::commands::skyblock::{
     slayer_answer,
 };
 use super::commands::{self, Definition};
-use super::directory::UuidUse;
 use super::embeds::{RED, alert};
 use super::lookups::{MemberProfile, Outcome, Purpose, Waiter};
 use super::{Action, Caller, Core, Requester, Response};
@@ -91,7 +90,8 @@ impl Core {
             player: player.clone(),
             purpose,
         };
-        self.find_uuid(&player, UuidUse::Hypixel(waiter), now)
+        self.lookups.finding.push(&player, waiter);
+        self.find_uuid(&player, now)
     }
 
     pub(super) fn lookup_failure(

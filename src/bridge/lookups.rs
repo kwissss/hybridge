@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use super::Requester;
+use super::directory::Waiting;
 use super::fetch_queue::{ApiResponse, Fetch, Fetched, unavailable};
 use super::guild_api::{ApiGuild, members_of};
 use super::join_cards::JoinCheck;
@@ -101,6 +102,8 @@ pub enum KeyState {
 #[derive(Default)]
 pub struct Lookups {
     pub key: KeyState,
+    // A Hypixel fetch goes by UUID, which the player directory finds first.
+    pub finding: Waiting<Waiter>,
     cache: HashMap<Fetch, (Instant, String)>,
     waiting: HashMap<Fetch, Vec<Waiter>>,
 }

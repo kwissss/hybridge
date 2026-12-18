@@ -14,6 +14,7 @@ mod commands;
 mod connection;
 mod departures;
 mod directory;
+mod directory_answers;
 mod durations;
 mod embeds;
 mod events;
@@ -80,7 +81,7 @@ use commands::queries::Queries;
 pub use commands::{Argument, Definition, Kind, all as all_commands};
 use connection::Connections;
 pub use departures::{Departure, Kick};
-use directory::Directory;
+use directory::{Directory, Waiting};
 pub use directory::{PlayerName, player_of};
 use embeds::{
     BATCH_WINDOW, Batch, GREEN, RED, YELLOW, alert, chat_embed, login_prompt, notice,
@@ -289,6 +290,8 @@ pub struct Core {
     limit_uses: LimitUses,
     join_dates: HashMap<String, JoinDate>,
     departures: Vec<Departure>,
+    // A departure waits for the UUID with its time and kick.
+    departing: Waiting<(SystemTime, Option<Kick>)>,
     old_rows: Vec<OldRow>,
     unhandled: Unhandled,
 }
@@ -316,6 +319,7 @@ impl Core {
                 .map(|date| (date.uuid.clone(), date))
                 .collect(),
             departures: std::mem::take(&mut settings.departures),
+            departing: Waiting::default(),
             old_rows: std::mem::take(&mut settings.old_rows),
             moderation: Moderation::new(std::mem::take(&mut settings.pending_approvals)),
             settings,

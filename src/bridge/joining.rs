@@ -8,7 +8,7 @@ use super::commands::Definition;
 use super::commands::guild::{self, ACCEPT, INVITE};
 use super::commands::level::skyblock_level;
 use super::commands::{replies, result_embed};
-use super::directory::UuidUse;
+use super::directory::Waiting;
 use super::embeds::{Embed, GREEN, RED, YELLOW, alert};
 use super::join_cards::JoinCheck;
 use super::lookups::{MemberProfile, Purpose};
@@ -65,6 +65,16 @@ impl Step {
 #[derive(Default)]
 pub struct Joining {
     steps: VecDeque<Step>,
+    pub(super) finding: Waiting<JoinFinding>,
+}
+
+pub(super) enum JoinFinding {
+    // A join request, which a banned player makes without an Accept button.
+    Request,
+    // The player joined the guild, which a banned player must leave, and which ends an offer.
+    Joined(SystemTime),
+    // The player joined the guild at this time, and the join needs no other check.
+    JoinDate(SystemTime),
 }
 
 fn accept_audit(player: String, reason: String, reply: &str, color: u32) -> Action {
@@ -81,7 +91,8 @@ fn accept_audit(player: String, reason: String, reply: &str, color: u32) -> Acti
 impl Core {
     // Bans, offers, links, and departures go by UUID.
     pub(super) fn join_requested(&mut self, player: &str, now: Instant) -> Vec<Action> {
-        self.find_uuid(player, UuidUse::JoinRequest, now)
+        self.joining.finding.push(player, JoinFinding::Request);
+        self.find_uuid(player, now)
     }
 
     // Hypixel lets a player in without the bridge, such as through an officer's invite.
@@ -97,9 +108,11 @@ impl Core {
         let at = self.wall_time(now);
         if self.bans.all().is_empty() && self.waitlist.offers.is_empty() {
             self.welcome(player);
-            return self.find_uuid(player, UuidUse::JoinDate(at), now);
+            self.joining.finding.push(player, JoinFinding::JoinDate(at));
+            return self.find_uuid(player, now);
         }
-        self.find_uuid(player, UuidUse::Joined(at), now)
+        self.joining.finding.push(player, JoinFinding::Joined(at));
+        self.find_uuid(player, now)
     }
 
     // The join ends the player's offer and join request, and gives the join date.
