@@ -139,9 +139,9 @@ impl Core {
             id: message.user,
             name: message.author.display_name.clone(),
             level,
+            roles: message.roles.clone(),
         };
-        let roles = &message.roles;
-        self.start_moderation(definition, arguments, officer, roles, reply, now)
+        self.start_moderation(definition, arguments, officer, reply, now)
     }
 
     // Discord's Administrator permission counts for nothing; only the configured roles do.
@@ -181,10 +181,10 @@ impl Core {
                     id: officer,
                     name: invocation.display_name,
                     level: invocation.level,
+                    roles: invocation.roles,
                 };
                 let reply = Reply::New(interaction);
-                let (arguments, roles) = (invocation.arguments, &invocation.roles);
-                self.start_moderation(definition, arguments, officer, roles, reply, now)
+                self.start_moderation(definition, invocation.arguments, officer, reply, now)
             }
             Run::Answer(_) | Run::Discord(_) | Run::Query(_) => vec![],
         }

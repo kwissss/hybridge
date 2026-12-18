@@ -6,8 +6,8 @@ use super::panel::PanelInput;
 use super::panel_view::Block;
 use super::setting::{KEYS, Key};
 use super::{
-    Action, Core, PanelResponse, auto_ranks_page, bans_page, joining_page, members_page, motd,
-    panel_view, permissions_page, purge_page, settings_pages,
+    Action, Core, PanelResponse, access_page, auto_ranks_page, bans_page, joining_page,
+    members_page, motd, panel_view, permissions_page, purge_page, settings_pages,
 };
 
 // A page of the panel: its name in control IDs, who can open it, its section on the overview,
@@ -82,7 +82,7 @@ macro_rules! pages {
 pages! {
     Overview => panel_view::OVERVIEW,
     Channels => settings_pages::CHANNELS,
-    Access => settings_pages::ACCESS,
+    Access => access_page::PAGE,
     Permissions => permissions_page::PAGE,
     Roles => settings_pages::ROLES,
     Relay => settings_pages::RELAY,

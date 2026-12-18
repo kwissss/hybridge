@@ -4,7 +4,7 @@ use super::commands::{self, Definition, Level};
 use super::components::BUTTONS_IN_A_ROW;
 use super::embeds::{Embed, YELLOW};
 use super::panel_pages::{Answer, Area, Blocks, Click, Control, Page};
-use super::panel_view::{Block, PanelButton, Select, Style, button};
+use super::panel_view::{Block, PanelButton, Select, Style, page_button};
 use super::permissions::RolePermissions;
 use super::{Action, Core};
 
@@ -30,15 +30,6 @@ const NO_CEILING: &str = "none";
 
 fn moderation_commands() -> impl Iterator<Item = &'static Definition> {
     commands::all().filter(|definition| definition.level == Level::Officer)
-}
-
-fn page_button(panel: NonZeroU64, action: &str, label: &str, style: Style) -> PanelButton {
-    button(
-        panel,
-        Control::Page(Area::Permissions, action.into()),
-        label,
-        style,
-    )
 }
 
 fn role_line(row: &RolePermissions, ceiling: Option<&str>) -> String {
@@ -104,7 +95,13 @@ impl Core {
                     Style::Secondary
                 };
                 let action = format!("command:{}", definition.name);
-                page_button(panel, &action, &format!("/{}", definition.name), style)
+                page_button(
+                    panel,
+                    Area::Permissions,
+                    &action,
+                    &format!("/{}", definition.name),
+                    style,
+                )
             })
             .collect();
         for row in toggles.chunks(BUTTONS_IN_A_ROW) {
@@ -116,7 +113,7 @@ impl Core {
             text.push_str("\n-# Reading the guild's ranks from its member list…");
         }
         blocks.push(Block::Text(text));
-        let mut ranks = self.roster_ranks();
+        let mut ranks = self.roster_ranks().names().to_vec();
         if let Some(rank) = &ceiling
             && !ranks.contains(rank)
         {

@@ -71,6 +71,10 @@ pub(super) fn rule(
 
 // The page is open, and the member list and the guild came. The actions are those of the list.
 fn opened(start: (Settings, Kept)) -> (Core, Instant, Vec<Action>) {
+    opened_with(start, ranked_list())
+}
+
+fn opened_with(start: (Settings, Kept), list: Vec<Event>) -> (Core, Instant, Vec<Action>) {
     let (mut core, now) = ready_core_with(start);
     let opened = core.handle(
         input("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
@@ -81,7 +85,7 @@ fn opened(start: (Settings, Kept)) -> (Core, Instant, Vec<Action>) {
     core.handle(fetched(uuid, MOJANG_BRIDGE_ACCOUNT), now);
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
-    let listed = feed(&mut core, ranked_list(), later);
+    let listed = feed(&mut core, list, later);
     core.handle(
         fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), &guild()),
         later,
@@ -283,6 +287,58 @@ fn the_preview_fills_in_as_levels_arrive_and_confirm_waits_for_every_level() {
         now,
     );
     assert!(edited(&bob).ends_with("**Alex** · Member → Elite"));
+    let confirmed = core.handle(click("auto_ranks:confirm", &[], "b2"), now);
+    assert_eq!(audit_texts(&confirmed).len(), 1);
+}
+
+pub(super) const MOJANG_DAVE: &str = r#"{"id":"da7eda7eda7eda7eda7eda7eda7eda7e","name":"Dave"}"#;
+
+// Dave joined after the guild data, so the directory and the join dates do not know him yet.
+pub(super) fn list_with_dave() -> Vec<Event> {
+    list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        line("                             -- Officer --"),
+        listed("[VIP] Steve ●  ", &[false]),
+        line("                             -- Elite --"),
+        listed("[MVP] Carl ●  ", &[false]),
+        line("                             -- Member --"),
+        listed("[MVP+] Alex ●  Bob ●  Dave ●  ", &[false, false, false]),
+    ])
+}
+
+#[test]
+fn a_member_whom_the_directory_does_not_know_keeps_the_preview_from_complete() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", None, Some(200), None),
+    ];
+    let (mut core, now, _) = opened_with((settings(), members(rules)), list_with_dave());
+    let saved = core.handle(click("auto_ranks:save", &[], "b1"), now);
+    let panel = panel_of(&saved);
+    assert!(
+        text(panel).ends_with(
+            "**Alex** · Member → Elite\n\
+             **Bob** · Member → Elite\n\
+             -# Mojang has not given the UUID of 1 member yet."
+        ),
+        "{}",
+        text(panel)
+    );
+    assert!(
+        !buttons(panel)
+            .iter()
+            .any(|(label, _, _)| *label == "Confirm")
+    );
+    let found = core.handle(fetched(Fetch::UuidOfName("dave".into()), MOJANG_DAVE), now);
+    let shown = edited(&found);
+    assert!(
+        shown.ends_with(
+            "**Bob** · Member → Elite\n\
+             -# 1 member has no join date yet, so the days in the guild cannot move them."
+        ),
+        "{shown}"
+    );
     let confirmed = core.handle(click("auto_ranks:confirm", &[], "b2"), now);
     assert_eq!(audit_texts(&confirmed).len(), 1);
 }

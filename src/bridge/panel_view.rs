@@ -112,6 +112,17 @@ pub(super) fn button(
     }
 }
 
+// A button of the page's own controls.
+pub(super) fn page_button(
+    panel: NonZeroU64,
+    area: Area,
+    action: &str,
+    label: &str,
+    style: Style,
+) -> PanelButton {
+    button(panel, Control::Page(area, action.into()), label, style)
+}
+
 impl Core {
     pub(super) fn panel_view(&self, panel: NonZeroU64, area: Area, level: Level) -> Panel {
         let mut blocks = match area.page().blocks {

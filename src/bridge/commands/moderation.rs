@@ -9,6 +9,7 @@ use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::alert;
 use crate::bridge::embeds::{RED, YELLOW};
 use crate::bridge::officer_actions::{Invitee, Officer, OfficerAction, Reply, Work};
+use crate::bridge::rank_limits::RankAsked;
 use crate::bridge::{Action, ButtonPress, Core, Kick, MessageRef, ONLINE_LINE, Response, in_game};
 
 // The officer that the guild notification of a guild command names instead of the bridge
@@ -46,7 +47,6 @@ impl Core {
         definition: &'static Definition,
         arguments: Vec<String>,
         officer: Officer,
-        roles: &[NonZeroU64],
         reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
@@ -78,22 +78,17 @@ impl Core {
         }
         let question = guild.question.map(|question| question(&player, &second));
         let work = match definition.name == guild::INVITE.name {
-            true => {
-                let rank = match second.is_empty() {
-                    true => None,
-                    false => match self.invite_rank(&second, &officer, roles) {
-                        Ok(rank) => Some(rank),
-                        Err(problem) => return refuse(reply, &problem),
-                    },
-                };
-                Work::Invite {
-                    line,
-                    invitee: Invitee::NotLookedUp,
-                    rank,
-                }
-            }
+            true => Work::Invite {
+                line,
+                invitee: Invitee::NotLookedUp,
+                rank: None,
+            },
             false => Work::InGame(line),
         };
+        let rank = guild.rank.as_ref().map(|change| RankAsked {
+            change,
+            named: second.clone(),
+        });
         let reason = match definition.name == guild::KICK.name {
             true => second,
             false => String::new(),
@@ -102,6 +97,7 @@ impl Core {
             player,
             reason,
             question,
+            rank,
             ..self.asked(definition, &arguments, officer, work)
         };
         if definition.name == LEAVE.name
@@ -178,6 +174,7 @@ impl Core {
             id: user,
             name: author.display_name,
             level,
+            roles,
         };
         let action = self.asked(definition, &arguments, officer, work);
         // The card is in Discord's layout components, which take no embed, so the officer

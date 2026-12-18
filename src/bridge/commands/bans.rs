@@ -54,6 +54,7 @@ fn ban(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
         id: officer,
         name: invocation.display_name,
         level: invocation.level,
+        roles: invocation.roles,
     };
     let started = core.start_ban(&invocation.arguments, officer, interaction.clone(), now);
     started.unwrap_or_else(|text| {

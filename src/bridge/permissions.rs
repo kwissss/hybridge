@@ -86,11 +86,6 @@ impl Core {
         roles
             .iter()
             .filter_map(|&role| self.permissions.of(role)?.rank_ceiling.as_deref())
-            .min_by_key(|ceiling| {
-                ranks
-                    .iter()
-                    .position(|rank| rank == ceiling)
-                    .unwrap_or(ranks.len())
-            })
+            .min_by_key(|&ceiling| ranks.order(Some(ceiling)))
     }
 }

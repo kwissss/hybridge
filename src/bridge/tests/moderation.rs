@@ -176,7 +176,7 @@ fn a_late_refusal_answers_the_command_sent_before_a_query() {
 
 #[test]
 fn promotions_name_the_officer_at_the_end() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ranked_core_with(ranked_kept());
     core.handle(officer_slash("promote", &["Steve"], "t1"), now);
     let actions = core.handle(line(PROMOTED), now);
     assert_eq!(
@@ -263,7 +263,7 @@ fn moderation_commands_check_their_input() {
         ),
     ];
     for (label, command, arguments, refusal) in cases {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = ranked_core_with(ranked_kept());
         let actions = core.handle(officer_slash(command, &arguments, "t1"), now);
         match refusal {
             Some((title, text)) => {
@@ -340,22 +340,11 @@ fn hypixels_refusals_come_back_to_the_officer() {
             vec!["NoSuchPlayer123"],
             "Can't find a player by the name of 'NoSuchPlayer123'",
         ),
-        (
-            "captured: promote the guild master",
-            "promote",
-            vec!["KRISTIAAAAAAAAAN"],
-            "[VIP+] KRISTIAAAAAAAAAN is the guild master so can't be promoted anymore!",
-        ),
-        (
-            "captured: demote the guild master",
-            "demote",
-            vec!["KRISTIAAAAAAAAAN"],
-            "[VIP+] KRISTIAAAAAAAAAN is the guild master so can't be demoted!",
-        ),
+        // The bridge's member list is older than Hypixel's ranks.
         (
             "rank limit on a demotion",
             "demote",
-            vec!["Boss"],
+            vec!["Steve"],
             "You can only demote up to your own rank!",
         ),
         (
@@ -367,12 +356,12 @@ fn hypixels_refusals_come_back_to_the_officer() {
         (
             "captured: own rank, with the dashes glued on",
             "setrank",
-            vec!["KRISTIAAAAAAAAAN", "Member"],
+            vec!["Steve", "Member"],
             "You can only demote up to your own rank!----------------------------------------------------",
         ),
     ];
     for (label, command, arguments, refusal) in cases {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = ranked_core_with(ranked_kept());
         core.handle(officer_slash(command, &arguments, "t1"), now);
         // Hypixel frames most refusals with dashed lines, each its own chat line.
         assert_eq!(core.handle(line(dashes), now), [], "{label}");
@@ -413,7 +402,7 @@ fn a_line_that_rejects_any_send_also_rejects_the_command() {
 
 #[test]
 fn setrank_runs_and_names_the_officer() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ranked_core_with(ranked_kept());
     let actions = core.handle(officer_slash("setrank", &["Steve", "Officer"], "t1"), now);
     assert_eq!(
         sends(actions),

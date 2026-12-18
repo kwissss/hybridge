@@ -1,7 +1,7 @@
 use super::Core;
 use super::commands::Level;
-use super::panel_pages::{Area, Blocks, Control, Page, Summary};
-use super::panel_view::{Block, Style, button};
+use super::panel_pages::{Blocks, Page, Summary};
+use super::panel_view::Block;
 use super::setting::Key;
 
 const EDIT: &str = "Edit";
@@ -25,39 +25,6 @@ pub(super) static CHANNELS: Page = Page {
         Blocks::Settings(
             "## 💬 Channels\nPick a channel, or clear the menu for none. Changes apply at once.",
         ),
-    )
-};
-
-pub(super) static ACCESS: Page = Page {
-    summary: Some(Summary {
-        text: |core| {
-            format!(
-                "### 🛡️ Access\nOfficers {} · Admins {}",
-                core.shown(Key::OfficerRoles),
-                core.shown(Key::AdminRoles),
-            )
-        },
-        button: EDIT,
-    }),
-    ..Page::new(
-        "access",
-        Level::Admin,
-        Blocks::Own(|core, panel, _| {
-            let mut blocks = vec![
-                Block::Text(
-                    "## 🛡️ Access\nMembers with these roles use officer or admin commands.".into(),
-                ),
-                Block::Divider { big: false },
-            ];
-            blocks.extend(core.setting_fields(panel, Area::Access));
-            blocks.push(Block::Buttons(vec![button(
-                panel,
-                Control::Area(Area::Permissions),
-                "Command permissions",
-                Style::Secondary,
-            )]));
-            blocks
-        }),
     )
 };
 
@@ -135,7 +102,7 @@ pub(super) static HYPIXEL: Page = Page {
 };
 
 fn roles_summary(core: &Core) -> String {
-    let ranks = core.roster_ranks();
+    let ranks = core.roster_ranks().names();
     let set = core.settings.rank_roles();
     let rank_count = if ranks.is_empty() {
         format!("{} set", set.len())

@@ -4,11 +4,11 @@ use std::time::Instant;
 use super::auto_ranks::{Judgement, Preview, RankRule};
 use super::commands::Level;
 use super::components::{BUTTONS_IN_A_ROW, Paging, turned};
-use super::embeds::{YELLOW, escaped};
-use super::panel::PanelInput;
+use super::embeds::escaped;
+use super::panel::{PanelInput, settings_audit};
 use super::panel_pages::{Answer, Area, Blocks, Control, Page};
-use super::panel_view::{Block, PanelButton, Select, Style, button};
-use super::{Action, Core, Embed, FormField, PanelResponse};
+use super::panel_view::{Block, Select, Style, page_button};
+use super::{Action, Core, FormField, PanelResponse};
 
 // Admins reach the page from the Members page.
 pub(super) static PAGE: Page = Page {
@@ -24,15 +24,6 @@ pub(super) static PAGE: Page = Page {
 };
 
 const OFF: &str = "Write a whole number above 0, such as 30, or off.";
-
-fn page_button(panel: NonZeroU64, action: &str, label: &str, style: Style) -> PanelButton {
-    button(
-        panel,
-        Control::Page(Area::AutoRanks, action.into()),
-        label,
-        style,
-    )
-}
 
 fn condition_field(label: &str, value: Option<u32>) -> FormField {
     FormField {
@@ -109,7 +100,7 @@ impl Core {
 
     fn draft_blocks(&self, panel: NonZeroU64) -> Vec<Block> {
         let draft = &self.auto_ranks.draft;
-        let mut ranks = self.roster_ranks();
+        let mut ranks = self.roster_ranks().names().to_vec();
         for rule in draft {
             if !ranks.contains(&rule.rank) {
                 ranks.push(rule.rank.clone());
@@ -135,7 +126,13 @@ impl Core {
                             Some(_) => Style::Success,
                             None => Style::Secondary,
                         };
-                        page_button(panel, &format!("choose:{rank}"), rank, style)
+                        page_button(
+                            panel,
+                            Area::AutoRanks,
+                            &format!("choose:{rank}"),
+                            rank,
+                            style,
+                        )
                     })
                     .collect(),
             ));
@@ -154,6 +151,7 @@ impl Core {
         }
         blocks.push(Block::Buttons(vec![page_button(
             panel,
+            Area::AutoRanks,
             "save",
             "Save",
             Style::Success,
@@ -232,16 +230,7 @@ impl Core {
                     rules_text(&self.auto_ranks.rules),
                     rules_text(&self.auto_ranks.draft)
                 );
-                Answer::Redraw(vec![
-                    self.confirm_rules(),
-                    Action::audit(Embed {
-                        author: Some("Settings".into()),
-                        icon_url: None,
-                        color: YELLOW,
-                        description: audit,
-                        fields: Vec::new(),
-                    }),
-                ])
+                Answer::Redraw(vec![self.confirm_rules(), settings_audit(audit)])
             }
             _ => Answer::Redraw(vec![]),
         }
@@ -291,6 +280,23 @@ fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, page: usize) -> Vec<
     if let Some(waiting) = judgement.waiting {
         lines.push(format!("-# {waiting}"));
     }
+    match judgement.unknown.len() {
+        0 => {}
+        1 => lines.push("-# Mojang has not given the UUID of 1 member yet.".into()),
+        count => lines.push(format!(
+            "-# Mojang has not given the UUIDs of {count} members yet."
+        )),
+    }
+    match judgement.no_join_date {
+        0 => {}
+        1 => lines.push(
+            "-# 1 member has no join date yet, so the days in the guild cannot move them.".into(),
+        ),
+        count => lines.push(format!(
+            "-# {count} members have no join date yet, so the days in the guild cannot move \
+             them."
+        )),
+    }
     if judgement.known < judgement.wanted.len() {
         lines.push(format!(
             "-# SkyBlock levels known for {} of {}. The list fills in as they arrive.",
@@ -302,9 +308,21 @@ fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, page: usize) -> Vec<
     blocks.extend(paging.buttons(panel, Area::AutoRanks));
     let mut row = Vec::new();
     if judgement.complete() {
-        row.push(page_button(panel, "confirm", "Confirm", Style::Success));
+        row.push(page_button(
+            panel,
+            Area::AutoRanks,
+            "confirm",
+            "Confirm",
+            Style::Success,
+        ));
     }
-    row.push(page_button(panel, "cancel", "Cancel", Style::Secondary));
+    row.push(page_button(
+        panel,
+        Area::AutoRanks,
+        "cancel",
+        "Cancel",
+        Style::Secondary,
+    ));
     blocks.push(Block::Buttons(row));
     blocks
 }

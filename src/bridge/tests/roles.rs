@@ -423,19 +423,15 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
         line(&format!("Guild > [VIP] Steve [Officer]: !link {code}")),
         now,
     );
-    let syncs: Vec<&Action> = actions
-        .iter()
-        .filter(|action| {
-            matches!(
-                action,
-                Action::SyncRoles { .. } | Action::Save(Part::GivenJoinRoles(_))
-            )
-        })
+    assert!(actions.contains(&given(&[EVENTS, JOIN])), "{actions:?}");
+    let syncs: Vec<Action> = without_saves(actions)
+        .into_iter()
+        .filter(|action| matches!(action, Action::SyncRoles { .. }))
         .collect();
     assert_eq!(
         syncs,
         [
-            &Action::SyncRoles {
+            Action::SyncRoles {
                 channel: Some(GUILD_CHANNEL),
                 member: role(7),
                 add: Vec::new(),
@@ -444,15 +440,13 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
                     .to_vec(),
                 nickname: None,
             },
-            &given(&[]),
-            &Action::SyncRoles {
+            Action::SyncRoles {
                 channel: Some(GUILD_CHANNEL),
                 member: role(8),
                 add: [VERIFIED, MEMBER, OFFICER, EVENTS, JOIN].map(role).to_vec(),
                 remove: vec![role(PLAIN)],
                 nickname: Some("Steve".into()),
             },
-            &given(&[EVENTS, JOIN]),
         ]
     );
 }

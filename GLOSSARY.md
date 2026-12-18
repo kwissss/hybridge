@@ -220,16 +220,20 @@ _Avoid_: Vote, sign-off, second approval
 An admin's choice on the Permissions page that lets the members of a Discord role use one moderation command that officers use, on top of the officer roles. Such a member runs it as an officer does, with the slash command or the prefix, and with the same daily limit and approval request. Permissions go to roles only, never to single members: a role with one member covers one member.
 _Avoid_: Grant, override, whitelist
 
+**Rank limit**:
+The highest guild rank that an officer may give with /invite, /setrank, /promote, or /demote. For /setrank, /promote, and /demote, the member's current rank must be within it too. An officer's rank limit is the rank below their own guild rank, which the bridge reads through their link and the member list, or the highest rank ceiling of their roles, whichever is higher. Admins have no rank limit, and every rank that the bridge gives is below the bridge account's rank. A command that gives a rank before the bridge has the member list waits for it. Automatic ranks keep to the rank rules instead.
+_Avoid_: Rank cap, max rank
+
 **Rank ceiling**:
 The highest guild rank that the members of a Discord role may give, which admins set on the Permissions page. It covers officers who have no guild rank in this guild, such as officers of a sister guild. A member with several roles has the highest of their roles' rank ceilings.
-_Avoid_: Max rank, rank cap, rank limit
+_Avoid_: Max rank, rank cap
 
 **Officer action**:
-One run of a moderation command or a ban, from a slash command, a command with the prefix in a bridge channel, the member card, the Bans page, or the purge. It passes its gates in a fixed order: the officer's level, the daily limit, the name check, the approval request, the UUID lookup of a ban or an invite, the count against the daily limit, and the run. After each wait, the action goes on at the next gate, and it checks the daily limit again. In the code, it is an `OfficerAction`.
+One run of a moderation command or a ban, from a slash command, a command with the prefix in a bridge channel, the member card, the Bans page, or the purge. It passes its gates in a fixed order: the officer's level, the daily limit, the rank limit, the name check, the approval request, the UUID lookup of a ban or an invite, the count against the daily limit, and the run. After each wait, the action goes on at the next gate, and it checks the daily limit again. In the code, it is an `OfficerAction`.
 _Avoid_: Moderation request, ban request
 
 **Invite**:
-A guild invite that an officer sends with /invite, or with `!invite` in a bridge channel. The bridge first finds the player's UUID, and it sends no invite to a guild member or a banned player. It keeps each invite that Hypixel took by the UUID for as long as Hypixel's invite lasts: 5 minutes, or 24 hours for an offline player, whose 5 minutes start when they come online. A player who joins in that time gets a join notice that names the officer. An invite can give a rank, which the bridge gives the player with `/g setrank` once they join. The rank is below the bridge account's rank. An officer gives at most the rank below their own guild rank, which the bridge reads through their link and the member list, or the highest rank ceiling of their roles, whichever is higher. An officer with neither invites with the guild's default rank only, and admins give any rank. An invite that an officer sends in the game is not the bridge's.
+A guild invite that an officer sends with /invite, or with `!invite` in a bridge channel. The bridge first finds the player's UUID, and it sends no invite to a guild member or a banned player. It keeps each invite that Hypixel took by the UUID for as long as Hypixel's invite lasts: 5 minutes, or 24 hours for an offline player, whose 5 minutes start when they come online. A player who joins in that time gets a join notice that names the officer. An invite can give a rank within the rank limit, which the bridge gives the player with `/g setrank` once they join. The bridge keeps its invites, with the officer and the rank, across a restart. An invite that an officer sends in the game is not the bridge's.
 _Avoid_: Invitation (Hypixel's invitation of the bridge account to a guild), offer (a waitlist offer holds a slot and includes an invite)
 
 **Purge**:
@@ -245,11 +249,11 @@ A guild rank whose members are never on the purge list. Admins pick the protecte
 _Avoid_: Exempt rank, immune rank
 
 **Automatic ranks**:
-The bridge's own promotions of guild members by the rank rules, once a day while an admin has turned them on. A member moves only up, and only from a chosen rank, so officers demote by hand. Each promotion has an audit entry and counts against no daily limit. The run reads the guild data and the member list, and while a rank rule asks for a SkyBlock level, it refreshes the levels that are a day old. If any is missing, it skips the day with an alert.
+The bridge's own promotions of guild members by the rank rules, once a day while an admin has turned them on. A member moves only up, and only from a chosen rank, so officers demote by hand. Each promotion has an audit entry and counts against no daily limit. The run uses guild data that the bridge read in the last hour, or else reads the guild data and the member list. It waits for the UUID of each member of a chosen rank, and while a rank rule asks for a SkyBlock level, it refreshes the levels that are a day old. If a UUID or a level is missing, it skips the day with an alert.
 _Avoid_: Auto-promote, rank sync
 
 **Rank rule**:
-A guild rank that an admin chose for automatic ranks, with the conditions to reach it: at least an amount of guild experience in 7 days, a number of days in the guild, or a SkyBlock level. A rule without conditions only lets its members move up. A change to the rules counts only after the preview, which lists every member that the rules would promote with the current and new rank, and an admin's Confirm. Confirm works only once the preview knows every level it needs.
+A guild rank that an admin chose for automatic ranks, with the conditions to reach it: at least an amount of guild experience in 7 days, a number of days in the guild, or a SkyBlock level. A rule without conditions only lets its members move up. A change to the rules counts only after the preview, which lists every member that the rules would promote with the current and new rank, and an admin's Confirm. Confirm works only once the preview knows the UUID of every member of a chosen rank and every level it needs. The preview also counts the members without a join date, whom a days rule cannot move.
 _Avoid_: Rank requirement, promotion condition
 
 **Auto-accept**:
@@ -289,7 +293,8 @@ The Discord roles and nickname that follow a link: the verified role for every l
 _Avoid_: Verify, for the link itself
 
 **Join role**:
-A Discord role that the bridge gives a linked member once: when the member joins the guild, or links while in the guild. A member who removes a join role, or whose join role an admin removes, does not get it back. The bridge keeps the join roles that it gave by the player's UUID. When that member leaves the guild or unlinks, the bridge removes all join roles and forgets them, so a return gives them again. A guild member role, by contrast, is given back when removed.
+A Discord role that the bridge gives a linked member once: when the member joins the guild, or links while in the guild. A member who removes a join role, or whose join role an admin removes, does not get it back. The bridge keeps the join roles that it gave by the player's UUID. When that member leaves the guild or unlinks, the bridge removes all join roles and forgets them, so a return gives them again. A join role that an admin adds goes at once to every linked member in the guild who has not had it. A guild member role, by contrast, is given back when removed.
+_Avoid_: Welcome role, starter role, one-time role
 
 **Boop**:
 Hypixel's `/boop <player>`, which sends the player a private "Boop!". The boop command makes the bridge account send one for a member.

@@ -32,7 +32,8 @@ fn demote_approval() -> Settings {
 fn a_ban_a_link_and_a_pending_approval_survive_a_restart() {
     let folder = Folder::new();
     let database = folder.0.join("hybridge.db");
-    let (mut core, now) = ready_core_with(demote_approval());
+    let (mut core, now) = ready_core_with((demote_approval(), ranked_kept()));
+    read_ranks(&mut core, now);
     let mut actions = core.handle(forcelink(3, &[ADMIN_ROLE], "7", "Steve"), now);
     actions.extend(core.handle(mojang("Steve"), now));
     actions.extend(core.handle(officer_slash("ban", &["Steve", "spam"], "t1"), now));

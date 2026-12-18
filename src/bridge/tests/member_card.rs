@@ -307,7 +307,7 @@ fn a_button_without_more_arguments_runs_its_command_at_once() {
         ),
     ];
     for (button, game_line, title, command, reply) in rows {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = ranked_core_with(ranked_kept());
         assert_eq!(
             core.handle(press(button, "b1"), now),
             [
@@ -396,7 +396,7 @@ fn a_button_with_more_arguments_asks_for_them_in_a_form() {
 #[test]
 fn a_submitted_form_runs_the_command_with_its_answers() {
     let officer = [OFFICER_ROLE];
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ranked_core_with(ranked_kept());
     assert_eq!(
         core.handle(
             card_submit("member:setrank:Steve", &["Officer"], &officer),

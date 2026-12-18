@@ -30,7 +30,7 @@ Every queue between the parts has a size and a defined behavior when it is full.
 
 ## Commands
 
-- A command is one `Definition` in the file of its family in `src/bridge/commands/`, listed in that file's `COMMANDS`. Its `run` says how it runs: the core answers, a guild command, or a query. A guild command keeps its game line, how it reads Hypixel's reply, and what it asks the officer first in its entry in `guild.rs`.
+- A command is one `Definition` in the file of its family in `src/bridge/commands/`, listed in that file's `COMMANDS`. Its `run` says how it runs: the core answers, the core answers without showing it in the game, the core answers on Discord only, a guild command, or a query. A guild command keeps its game line, how it reads Hypixel's reply, and what it asks the officer first in its entry in `guild.rs`.
 - A new family is a new file in `src/bridge/commands/`, and its `COMMANDS` join the chain in `all()` in `mod.rs`.
 
 ## Panel pages
@@ -43,6 +43,7 @@ Every queue between the parts has a size and a defined behavior when it is full.
 ## Command replies
 
 - A command answers in two forms that show the same facts: one line in the game, and for a slash command an embed. Only the layout differs.
+- A command whose answer does not fit in one line, such as /list, runs on Discord only, as `Run::Discord`. It answers only the slash command, with no line in the game.
 - The bridge channel shows the answer to an in-game command as the game shows it, as one line.
 - The in-game line follows the style in `docs/standards/answers.md`.
 

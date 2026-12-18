@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime};
 use rusqlite::params;
 
 use super::{Store, discord_id, sql_id, unix};
-use crate::bridge::{Link, Refusal};
+use crate::bridge::{Invite, Link, Refusal};
 
 impl Store {
     pub(super) fn links(&self) -> Vec<Link> {
@@ -143,6 +143,49 @@ impl Store {
                 .prepare("INSERT OR REPLACE INTO given_join_roles (uuid, role) VALUES (?1, ?2)")?;
             for (uuid, role) in given {
                 insert.execute(params![uuid, sql_id(*role)])?;
+            }
+            Ok(())
+        })
+    }
+}
+
+impl Store {
+    // An invite that ended while the bridge was off is gone at start.
+    pub(super) fn invites(&self, now: SystemTime) -> Vec<Invite> {
+        let now = unix(now);
+        self.rows(
+            "invites",
+            "SELECT uuid, officer, rank, until FROM invites WHERE until > ?1 ORDER BY rowid",
+            [now],
+            |row| {
+                let until: i64 = row.get(3)?;
+                let uuid = row.get(0)?;
+                let rank = row.get(2)?;
+                Ok(discord_id(row.get(1)?).map(|officer| Invite {
+                    uuid,
+                    officer,
+                    rank,
+                    left: Duration::from_secs(until.saturating_sub(now).unsigned_abs()),
+                }))
+            },
+        )
+    }
+
+    pub(super) fn save_invites(&self, invites: &[Invite], now: SystemTime) -> rusqlite::Result<()> {
+        let now = unix(now);
+        self.write("invites", |transaction| {
+            transaction.execute("DELETE FROM invites", [])?;
+            let mut insert = transaction.prepare(
+                "INSERT OR REPLACE INTO invites (uuid, officer, rank, until) VALUES (?1, ?2, ?3, ?4)",
+            )?;
+            for invite in invites {
+                let left = i64::try_from(invite.left.as_secs()).unwrap_or(i64::MAX);
+                insert.execute(params![
+                    invite.uuid,
+                    sql_id(invite.officer),
+                    invite.rank,
+                    now.saturating_add(left)
+                ])?;
             }
             Ok(())
         })

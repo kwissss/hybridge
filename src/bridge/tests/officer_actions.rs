@@ -167,7 +167,8 @@ fn each_entry_point_posts_the_same_approval_request() {
         ),
     ];
     for (label, event, id, title, command) in rows {
-        let (mut core, now) = ready_core_with(with_approval());
+        let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
+        read_ranks(&mut core, now);
         open_bans_page(&mut core, now);
         let actions = untagged(core.handle(event, now));
         assert_eq!(actions[1..], [waits(id, title, command)], "{label}");

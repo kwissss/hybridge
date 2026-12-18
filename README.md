@@ -14,6 +14,7 @@ Hybridge is in early development. The [spec](https://github.com/kwissss/hybridge
 - Long Discord messages split into parts that the [Pridge](https://modrinth.com/mod/pridge) mod joins again.
 - Guild notifications, such as joins, promotions, and level-ups, show on Discord.
 - Members link their Discord and Minecraft accounts, and Discord roles and nicknames can follow the guild.
+- Join roles go once to a linked member who joins the guild or links while in it, and a member who removes one keeps it off. A join role that an admin adds goes at once to every linked member in the guild.
 - With the Hypixel API key, Hybridge links guild members whose Hypixel profile names their Discord account. The next time the member speaks in a bridge channel, the bot sends them a silent DM about the link, or replies in the channel if they take no DMs. Unlinked members are not linked again until their profile names another Discord account.
 - Guild management configures everything on Discord with `/config`.
 
@@ -49,7 +50,7 @@ Officers can also invite with the prefix in a bridge channel, for example `!invi
 
 `/invite` sends no invite to a guild member or a banned player, and says why. When Mojang cannot answer, it sends the invite without these checks. When the invited player joins, the join notice names the officer who invited them.
 
-An invite can give a rank, for example `/invite Steve Veteran` or `!invite Steve Veteran`. When the player joins, Hybridge runs `/g setrank` once, and the join notice and the audit entry name the rank. The option suggests the guild's ranks below the bridge account's rank, because Hypixel refuses the others. An officer can give the rank below their own guild rank, which Hybridge reads through their link, or the highest rank ceiling of their roles, whichever is higher. An officer with neither invites with the default rank only. Admins have no limit.
+An invite can give a rank, for example `/invite Steve Veteran` or `!invite Steve Veteran`. When the player joins, Hybridge runs `/g setrank` once, and the join notice and the audit entry name the rank. The option suggests the guild's ranks below the bridge account's rank, because Hypixel refuses the others. An officer can give the rank below their own guild rank, which Hybridge reads through their link, or the highest rank ceiling of their roles, whichever is higher. The same limit holds for `/setrank`, `/promote`, and `/demote`, also for the member's current rank. An officer with neither gives no rank, so they invite with the default rank only. Admins have no limit. When Hybridge has not read the member list yet, the command waits for it. An invite keeps its officer and rank across a restart of Hybridge.
 
 Daily limits protect the guild from a rogue or stolen officer account: each officer can kick, mute, and ban only a set number of times in 24 hours. An admin changes or turns off each limit on the Access page of `/config`.
 

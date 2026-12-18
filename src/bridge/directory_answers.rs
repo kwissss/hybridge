@@ -38,6 +38,9 @@ impl Core {
         for ((tag, at), found) in self.login_notices.finding.collect(announcement) {
             actions.extend(self.login_notice_found(tag, at, found));
         }
+        if !self.auto_ranks.finding.collect(announcement).is_empty() {
+            actions.extend(self.redraw_panels(|area| area == Area::AutoRanks));
+        }
         for ((), found) in self.roster.finding.collect(announcement) {
             actions.extend(self.rostered_found(found.ok()));
         }
@@ -57,6 +60,9 @@ impl Core {
         }
         for ((action, reply), found) in self.invites.finding.collect(announcement) {
             actions.extend(self.invite_found(*action, reply, found, now));
+        }
+        for ((action, reply), found) in self.rank_waits.finding.collect(announcement) {
+            actions.extend(self.rank_member_found(*action, reply, found, now));
         }
         for (finding, found) in self.joining.finding.collect(announcement) {
             actions.extend(match (finding, found) {

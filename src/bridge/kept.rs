@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, SystemTime};
 
 use super::{
-    Ban, Change, Departure, InactivityNotice, JoinDate, LimitUse, Link, MotdSchedule,
+    Ban, Change, Departure, InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule,
     PendingApproval, PlayerName, RankRule, Refusal, RolePermissions, Seen, WaitlistState,
 };
 
@@ -61,4 +61,6 @@ kept_state! {
     RankRules rank_rules: Vec<RankRule>,
     // The start of the last daily run of automatic ranks.
     LastRankRun last_rank_run: Option<SystemTime>,
+    // The officers' invites that Hypixel took, with the time left.
+    Invites invites: Vec<Invite>,
 }

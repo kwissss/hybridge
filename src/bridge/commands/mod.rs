@@ -50,7 +50,7 @@ pub struct Invocation {
     pub(in crate::bridge) username: String,
     // On Discord, the member's name as the server shows it, for a guild notification notice.
     pub(in crate::bridge) display_name: String,
-    // On Discord, the member's roles, for the rank that an invite may give.
+    // On Discord, the member's roles, for the rank limit of an officer.
     pub(in crate::bridge) roles: Vec<NonZeroU64>,
 }
 

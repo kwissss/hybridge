@@ -9,7 +9,7 @@ use super::*;
 
 // The bridge account is Staff, so it can give Officer, Veteran, Senior Member, and Member. The officer's
 // account, Alex, is an Officer.
-fn ranked_guild() -> Vec<Event> {
+pub(super) fn ranked_guild() -> Vec<Event> {
     list_of(vec![
         line("                             -- Guild Master --"),
         listed("[MVP++] Notch ●  ", &[false]),
@@ -32,7 +32,7 @@ fn ranked_guild() -> Vec<Event> {
 }
 
 // The officer is linked to Alex.
-fn linked_officer() -> Kept {
+pub(super) fn linked_officer() -> Kept {
     let mut kept = named();
     kept.player_names.push(PlayerName {
         uuid: uuid_for("Alex"),
@@ -47,7 +47,7 @@ fn linked_officer() -> Kept {
 }
 
 // The core after the member list came, and a time after it.
-fn listed_core(kept: Kept) -> (Core, Instant) {
+pub(super) fn listed_core(kept: Kept) -> (Core, Instant) {
     let (mut core, now) = ready_core_with(kept);
     let later = read_list(&mut core, ranked_guild(), now);
     (core, later)
@@ -236,8 +236,7 @@ fn an_officer_gives_ranks_up_to_the_higher_of_their_guild_rank_and_rank_ceiling(
         role_permissions: ceilings(),
         ..linked_officer()
     };
-    let no_rank = "You can invite only with the guild's default rank, because you have no guild rank and \
-         no role with a rank ceiling.";
+    let no_rank = "You can give no guild rank, because you have no guild rank and no role with a rank ceiling.";
     let below_veteran = "You can give at most Veteran.";
     let cases = [
         (
@@ -347,21 +346,6 @@ fn an_officer_gives_ranks_up_to_the_higher_of_their_guild_rank_and_rank_ceiling(
     }
 }
 
-#[test]
-fn a_rank_before_the_member_list_is_refused_and_asks_for_the_list() {
-    let (mut core, now) = ready_core_with(named());
-    let text = "The guild's ranks are not known yet. Try again in a minute.";
-    let actions = core.handle(invite_as(&[ADMIN_ROLE], "Veteran"), now);
-    assert_eq!(
-        actions,
-        [
-            refused("Invite", text),
-            audit("Invite", "/invite Steve Veteran", text, RED),
-            Action::SendInGame("g members".into()),
-        ]
-    );
-}
-
 fn rank_suggestions(core: &mut Core, typed: &str, now: Instant) -> Vec<Action> {
     let event = Event::Autocomplete(Autocomplete {
         interaction: interaction("a1"),
@@ -411,5 +395,57 @@ fn a_rank_with_the_prefix_takes_the_rest_of_the_message() {
     assert_eq!(
         steve_joins(&mut core, now + Duration::from_secs(60)),
         [Action::SendInGame("g setrank Steve Senior Member".into())]
+    );
+}
+
+#[test]
+fn an_invite_and_its_rank_are_kept_until_the_player_takes_it() {
+    let (mut core, now) = listed_core(linked_officer());
+    core.handle(officer_slash("invite", &["Steve", "veteran"], "t1"), now);
+    sends_over_time(&mut core, vec![], now);
+    let invite = |left: u64| Invite {
+        uuid: super::auto_links::STEVE.into(),
+        officer: OFFICER,
+        rank: Some("Veteran".into()),
+        left: Duration::from_secs(left),
+    };
+    let taken = core.handle(line(INVITED), now + Duration::from_secs(6));
+    assert!(
+        taken.contains(&Action::Save(Part::Invites(vec![invite(300)]))),
+        "{taken:?}"
+    );
+    let joined = core.handle(line(JOINED), now + Duration::from_secs(60));
+    assert!(
+        joined.contains(&Action::Save(Part::Invites(Vec::new()))),
+        "{joined:?}"
+    );
+}
+
+#[test]
+fn an_invite_from_before_a_restart_gives_its_rank_and_names_the_officer() {
+    let kept = Kept {
+        invites: vec![Invite {
+            uuid: super::auto_links::STEVE.into(),
+            officer: OFFICER,
+            rank: Some("Veteran".into()),
+            left: Duration::from_secs(120),
+        }],
+        ..linked_officer()
+    };
+    let (mut core, now) = listed_core(kept);
+    let mut actions = core.handle(line(JOINED), now);
+    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+    let sections: Vec<Vec<String>> = actions
+        .iter()
+        .filter_map(|action| match action {
+            Action::PostCard { card, .. } => Some(card.sections.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(sections.len(), 1, "{actions:?}");
+    assert_eq!(sections[0][1], "Invited by <@7> as Veteran");
+    assert_eq!(
+        sends_over_time(&mut core, actions, now + Duration::from_secs(1)),
+        [Action::SendInGame("g setrank Steve Veteran".into())]
     );
 }

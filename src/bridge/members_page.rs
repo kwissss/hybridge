@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::num::NonZeroU64;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::answer_style::thousands;
 use super::commands::{Level, valid_player_name};
@@ -27,6 +27,9 @@ pub(super) static PAGE: Page = Page {
     ..Page::new("members", Level::Officer, Blocks::Own(Core::members_page))
 };
 
+// As long as the lookups keep the guild data, so a fresh read would ask Hypixel nothing new.
+const GUILD_FRESH: Duration = Duration::from_secs(3600);
+
 #[derive(Default)]
 pub(super) struct Members {
     // The page that each panel shows, counted from 0.
@@ -35,6 +38,8 @@ pub(super) struct Members {
     reading: bool,
     // The guild as the Hypixel API last showed it. None without a key.
     guild: Option<Result<ApiGuild, String>>,
+    // When the guild data came.
+    guild_at: Option<Instant>,
     // A new read of the guild is on its way.
     guild_reading: bool,
 }
@@ -76,6 +81,7 @@ impl Core {
             }
         }
         self.members.guild = Some(guild);
+        self.members.guild_at = Some(now);
         self.members.guild_reading = false;
         if !self.members.reading {
             actions.extend(self.redraw_panels(|area| {
@@ -87,6 +93,12 @@ impl Core {
 
     pub(super) fn guild_reading(&self) -> bool {
         self.members.reading || self.members.guild_reading
+    }
+
+    // Guild data that the daily run of automatic ranks uses without a new read.
+    pub(super) fn guild_fresh(&self, now: Instant) -> bool {
+        let read = matches!(self.members.guild, Some(Ok(_)));
+        read && (self.members.guild_at).is_some_and(|at| now.duration_since(at) < GUILD_FRESH)
     }
 
     // None before the first read of the guild, and without a key.
