@@ -567,6 +567,11 @@ fn fetched(fetch: Fetch, body: &str) -> Event {
     fetched_with_limit(fetch, 200, body, None)
 }
 
+// Mojang's answer that no player has the name, which is in lowercase.
+fn no_player(name: &str) -> Event {
+    fetched_with_limit(Fetch::UuidOfName(name.into()), 404, "", None)
+}
+
 fn fetched_with_limit(
     fetch: Fetch,
     status: u16,

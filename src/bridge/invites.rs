@@ -3,6 +3,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::commands::guild;
+use super::directory::Player;
 use super::officer_actions::{Lookup, OfficerAction, Work};
 use super::runner::{Outcome, Owner};
 use super::{Action, Card, Core, Part};
@@ -106,11 +107,11 @@ impl Core {
     // invites left.
     pub(super) fn take_invite_and_give_rank(
         &mut self,
-        player: &str,
+        player: &Player,
         now: Instant,
     ) -> Option<(SentInvite, Action)> {
-        let uuid = self.uuid_of(player)?.to_string();
-        let invite = self.invites.sent.remove(&uuid)?;
+        let invite = self.invites.sent.remove(&player.uuid)?;
+        let player = player.name.as_str();
         if now >= invite.until {
             return None;
         }

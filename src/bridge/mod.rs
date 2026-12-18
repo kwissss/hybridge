@@ -23,6 +23,7 @@ mod durations;
 mod events;
 mod fetch_queue;
 mod guild_api;
+mod guild_notifications;
 mod guild_ranks;
 mod head_emojis;
 mod hypixel_news;
@@ -115,6 +116,7 @@ pub use events::{
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
+use guild_notifications::GuildNotifications;
 pub use head_emojis::HeadEmoji;
 use head_emojis::HeadEmojis;
 use hypixel_news::HypixelNews;
@@ -256,8 +258,7 @@ pub struct Core {
     rank_waits: RankWaits,
     join_dates: HashMap<String, JoinDate>,
     departures: Vec<Departure>,
-    // A departure waits for the UUID with its time, kick, and the name of the kicker in the game.
-    departing: Waiting<(SystemTime, Option<Kick>, Option<String>)>,
+    notifications: GuildNotifications,
     // A saved departure, by UUID and time, waits for the UUID of the kicker in the game.
     kicking: Waiting<(String, SystemTime)>,
     unhandled: Unhandled,
@@ -313,7 +314,7 @@ impl Core {
                 .map(|date| (date.uuid.clone(), date))
                 .collect(),
             departures,
-            departing: Waiting::default(),
+            notifications: GuildNotifications::default(),
             kicking: Waiting::default(),
             moderation: Moderation::new(pending_approvals),
             settings,

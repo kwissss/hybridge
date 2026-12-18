@@ -1,0 +1,203 @@
+use std::num::NonZeroU64;
+use std::time::{Instant, SystemTime};
+
+use super::cards::escaped;
+use super::chat_line::Notification;
+use super::commands::moderation::{self, Credit};
+use super::directory::{Player, Unknown, Waiting};
+use super::invites::SentInvite;
+use super::{Action, Card, CardHead, Core, GREEN, LoginNotices, PostTag, RED, notification};
+
+// The guild notifications that wait for the UUID of their player, one lookup for each line.
+#[derive(Default)]
+pub(super) struct GuildNotifications {
+    pub(super) finding: Waiting<Line>,
+    next: u64,
+}
+
+pub(super) struct Line {
+    number: u64,
+    // As the line names them, empty for news about the whole guild.
+    player: String,
+    kind: Notification,
+    text: String,
+    good: bool,
+    officer: Option<Credit>,
+    // The time of the line.
+    now: Instant,
+    at: SystemTime,
+    // The join needs no check, and the welcome went before the lookup.
+    welcomed: bool,
+    // The card went out before the lookup to keep its place, and waits for it in the head
+    // emoji step.
+    held: bool,
+    // The login notice of the card, which keeps only the latest.
+    notice: Option<PostTag>,
+}
+
+impl Core {
+    pub(super) fn guild_notification(
+        &mut self,
+        kind: Notification,
+        text: String,
+        player: Option<String>,
+        good: bool,
+        officer: Option<Credit>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let number = self.notifications.next;
+        self.notifications.next += 1;
+        let mut line = Line {
+            number,
+            player: player.clone().unwrap_or_default(),
+            kind,
+            text,
+            good,
+            officer,
+            now,
+            at: self.wall_time(now),
+            welcomed: false,
+            held: false,
+            notice: None,
+        };
+        let Some(player) = player else {
+            let card = self.notification_card(&line, None, None);
+            return self.post_notification(kind, card, now).1;
+        };
+        line.welcomed = kind == Notification::JoinedGuild && self.guild_joined(&player);
+        self.slot_freed(kind, now);
+        // Made before the lookup, and posted only while it waits.
+        let held = self.notification_card(&line, Some(CardHead::Notification(number)), None);
+        self.notifications.finding.push(&player, line);
+        let mut actions = self.find_uuid(&player, now);
+        let waiting = |line: &Line| line.number == number;
+        if self.notifications.finding.find_mut(waiting).is_some() {
+            let (notice, posted) = self.post_notification(kind, held, now);
+            actions.extend(posted);
+            if let Some(line) = self.notifications.finding.find_mut(waiting) {
+                line.held = true;
+                line.notice = notice;
+            }
+        }
+        actions
+    }
+
+    // Each feature keeps its own rule for a player whom the player directory found no UUID for.
+    pub(super) fn notification_found(
+        &mut self,
+        line: Line,
+        found: Result<Player, Unknown>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let mut actions = Vec::new();
+        let player = found.as_ref().ok().cloned();
+        let player = player.as_ref();
+        let kind = line.kind;
+        let invite = match player {
+            Some(player) if kind == Notification::JoinedGuild => {
+                self.take_invite_and_give_rank(player, now)
+            }
+            _ => None,
+        };
+        let invite = invite.map(|(invite, saved)| {
+            actions.push(saved);
+            invite
+        });
+        let text = &line.text;
+        actions.extend(self.member_list_notification(kind, text, &line.player, player, now));
+        actions.extend(self.mute_notification(kind, text, player, line.now, now));
+        actions.extend(self.seen_notification(kind, player, line.at));
+        let kick = line
+            .officer
+            .as_ref()
+            .and_then(|officer| officer.kick.clone());
+        actions.extend(self.leave_notification(kind, text, player, kick, line.at, now));
+        let found = match kind {
+            Notification::JoinedGuild => {
+                actions.extend(self.guild_join_found(found, line.at, line.welcomed, now));
+                None
+            }
+            _ => Some(found),
+        };
+        // The notice names the officer, so the bridge account's head would mislead.
+        let head = player
+            .filter(|player| line.officer.is_none() || !self.bridge_account.is(&player.uuid))
+            .map(|player| CardHead::Uuid(player.uuid.clone()));
+        let notice = match line.held {
+            true => {
+                let invited = invite.as_ref().map(invited_by).into_iter().collect();
+                self.notification_card_found(line.number, head, invited);
+                line.notice
+            }
+            false => {
+                let card = self.notification_card(&line, head, invite.as_ref());
+                let (notice, posted) = self.post_notification(kind, card, now);
+                actions.extend(posted);
+                notice
+            }
+        };
+        if let (Some(tag), Some(found)) = (notice, found) {
+            actions.extend(self.login_notice_found(tag, line.now, found));
+        }
+        actions
+    }
+
+    // The tag of a login notice that keeps only the latest, and the post.
+    fn post_notification(
+        &mut self,
+        kind: Notification,
+        card: Card,
+        now: Instant,
+    ) -> (Option<PostTag>, Vec<Action>) {
+        let Some(channel) = self.notification_channel() else {
+            return (None, vec![]);
+        };
+        if !matches!(kind, Notification::LoggedIn | Notification::LoggedOut) {
+            return (None, self.post_now(channel, card));
+        }
+        match self.settings.login_notices() {
+            LoginNotices::Off => (None, vec![]),
+            LoginNotices::On => (None, self.post_now(channel, card)),
+            LoginNotices::Latest => {
+                let (tag, actions) = self.login_notice(channel, card, now);
+                (Some(tag), actions)
+            }
+        }
+    }
+
+    fn notification_channel(&self) -> Option<NonZeroU64> {
+        self.settings
+            .notification_channel()
+            .or(self.settings.guild_channel())
+    }
+
+    fn notification_card(
+        &self,
+        line: &Line,
+        head: Option<CardHead>,
+        invite: Option<&SentInvite>,
+    ) -> Card {
+        let text = match &line.officer {
+            Some(officer) => {
+                moderation::credit(&line.text, self.bridge_account.name(), &officer.label)
+            }
+            None => line.text.clone(),
+        };
+        let card = match line.kind {
+            Notification::JoinedGuild => {
+                let mut sections = vec![format!("### 👋 {}", escaped(&text))];
+                sections.extend(invite.map(invited_by));
+                Card::new(GREEN, None, sections, Vec::new())
+            }
+            _ => notification(&text, None, if line.good { GREEN } else { RED }),
+        };
+        Card { head, ..card }
+    }
+}
+
+fn invited_by(invite: &SentInvite) -> String {
+    match &invite.rank {
+        Some(rank) => format!("Invited by <@{}> as {rank}", invite.officer),
+        None => format!("Invited by <@{}>", invite.officer),
+    }
+}

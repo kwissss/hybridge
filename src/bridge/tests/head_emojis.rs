@@ -220,3 +220,30 @@ fn the_card_chat_style_shows_the_head_before_the_name() {
         })]
     );
 }
+
+#[test]
+fn a_notice_of_a_player_whom_mojang_cannot_name_goes_without_the_head() {
+    let (mut core, now) = ready_core_with(settings().with_login_notices(LoginNotices::On));
+    core.handle(listed(&[]), now);
+    assert_eq!(handle(&mut core, joined("Steve"), now), []);
+    assert_eq!(
+        handle(&mut core, no_player("steve"), now),
+        [joined_card("", "Steve")]
+    );
+}
+
+#[test]
+fn a_notice_goes_without_the_head_when_mojang_takes_5_seconds() {
+    let (mut core, now) = ready_core_with(settings().with_login_notices(LoginNotices::On));
+    core.handle(listed(&[]), now);
+    handle(&mut core, joined("Steve"), now);
+    let early = now + Duration::from_millis(4900);
+    assert_eq!(handle(&mut core, Event::Tick, early), []);
+    let late = now + Duration::from_secs(5);
+    assert_eq!(
+        handle(&mut core, Event::Tick, late),
+        [joined_card("", "Steve")]
+    );
+    let found = fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE);
+    assert_eq!(handle(&mut core, found, late), []);
+}

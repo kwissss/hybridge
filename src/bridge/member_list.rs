@@ -55,8 +55,6 @@ pub(super) struct MemberList {
     pending: HashMap<String, (String, Option<String>)>,
     // The pending names whose lookup has not answered yet.
     finding: Waiting<()>,
-    // Members who left while the player directory did not know their name.
-    leaving: Waiting<()>,
     // Until the first full list, member and rank roles stay as they are.
     known: bool,
     ranks: GuildRanks,
@@ -177,12 +175,14 @@ impl Core {
         actions
     }
 
-    // Joins, leaves, kicks, and rank changes come as guild notifications, between full lists.
+    // Joins, leaves, kicks, and rank changes come as guild notifications, between full lists,
+    // after the lookup of the notification's player. A name without a UUID stays pending.
     pub(super) fn member_list_notification(
         &mut self,
         kind: Notification,
         text: &str,
-        player: &str,
+        asked: &str,
+        player: Option<&Player>,
         now: Instant,
     ) -> Vec<Action> {
         let rank = match kind {
@@ -195,38 +195,32 @@ impl Core {
                     .to_string(),
             ),
             Notification::LeftGuild | Notification::Kicked => {
-                return self.member_left(player, now);
+                return self.member_left(asked, player, now);
             }
             _ => return vec![],
         };
         let mut actions = Vec::new();
         if kind == Notification::JoinedGuild {
-            actions.extend(self.list_announced(ListAnnouncement::Joined(player.into()), now));
+            actions.extend(self.list_announced(ListAnnouncement::Joined(asked.into()), now));
         }
-        let Some(uuid) = self.uuid_of(player).map(String::from) else {
-            let key = player.to_ascii_lowercase();
-            self.member_list
-                .pending
-                .insert(key, (player.to_string(), rank));
-            self.member_list.finding.push(player, ());
-            actions.extend(self.find_uuid(player, now));
+        let Some(player) = player else {
+            let key = asked.to_ascii_lowercase();
+            self.member_list.pending.insert(key, (asked.into(), rank));
             return actions;
         };
+        let uuid = player.uuid.clone();
         self.member_list.members.insert(uuid.clone(), rank);
         actions.extend(self.list_announced(ListAnnouncement::Changed(uuid), now));
         actions
     }
 
-    fn member_left(&mut self, player: &str, now: Instant) -> Vec<Action> {
-        self.member_list
-            .pending
-            .remove(&player.to_ascii_lowercase());
-        let Some(uuid) = self.uuid_of(player).map(String::from) else {
-            self.member_list.leaving.push(player, ());
-            return self.find_uuid(player, now);
+    fn member_left(&mut self, asked: &str, player: Option<&Player>, now: Instant) -> Vec<Action> {
+        self.member_list.pending.remove(&asked.to_ascii_lowercase());
+        let Some(player) = player else {
+            return vec![];
         };
-        self.member_list.members.remove(&uuid);
-        self.list_announced(ListAnnouncement::Changed(uuid), now)
+        self.member_list.members.remove(&player.uuid);
+        self.list_announced(ListAnnouncement::Changed(player.uuid.clone()), now)
     }
 
     // A pending name moves to its UUID, whichever feature asked the player directory.
@@ -237,13 +231,6 @@ impl Core {
     ) -> Vec<Action> {
         let answered = !self.member_list.finding.collect(announcement).is_empty();
         let mut actions = Vec::new();
-        for ((), found) in self.member_list.leaving.collect(announcement) {
-            if let Ok(player) = found
-                && self.member_list.members.remove(&player.uuid).is_some()
-            {
-                actions.extend(self.list_announced(ListAnnouncement::Changed(player.uuid), now));
-            }
-        }
         if let Ok(player) = &announcement.answer {
             actions.extend(self.member_list_named(player, now));
         }
