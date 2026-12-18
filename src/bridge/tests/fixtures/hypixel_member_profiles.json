@@ -40,6 +40,27 @@
               "SKILL_FORAGING_extra_level_cap": 3
             }
           },
+          "jacobs_contest": {
+            "perks": {
+              "farming_level_cap": 10
+            }
+          },
+          "pets_data": {
+            "pet_care": {
+              "pet_types_sacrificed": [
+                "ENDERMAN",
+                "BLACK_CAT",
+                "BABY_YETI",
+                "FROST_WISP",
+                "RIFT_FERRET",
+                "GIRAFFE",
+                "SPIRIT",
+                "JELLYFISH",
+                "SLUG",
+                "BAL"
+              ]
+            }
+          },
           "dungeons": {
             "dungeon_types": {
               "catacombs": {

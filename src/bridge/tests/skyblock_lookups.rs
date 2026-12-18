@@ -50,8 +50,8 @@ fn skills_show_the_skill_average_and_each_skill_level() {
     let answer = game_answer("!skills PolarBlunk", HYPIXEL_MEMBER_PROFILES);
     assert_eq!(
         answer,
-        "Skill average for PolarBlunk (Apple) is 55.7, with Farming 60, Mining 60, Combat 60, \
-         Foraging 57, Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 60 and Hunting 50."
+        "Skill average for PolarBlunk (Apple) is 55.6, with Farming 60, Mining 60, Combat 60, \
+         Foraging 56, Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 60 and Hunting 50."
     );
     assert!(!answer.contains(": "), "{answer}");
 }
@@ -78,7 +78,12 @@ fn level_answers_take_the_shape_of_pridge_level_rules() {
         (
             "!skills PolarBlunk FORAGING",
             HYPIXEL_MEMBER_PROFILES,
-            "Foraging level for PolarBlunk (Apple): 57 | Total XP: 143,473,324 | Overflow XP: 51,900,899",
+            "Foraging level for PolarBlunk (Apple): 56 | Total XP: 143,473,324 | Overflow XP: 58,000,899",
+        ),
+        (
+            "!skills PolarBlunk taming",
+            HYPIXEL_MEMBER_PROFILES,
+            "Taming level for PolarBlunk (Apple): 60 | Total XP: 1,500,997,547 | Overflow XP: 1,389,325,122",
         ),
         (
             "!skills PolarBlunk alchemy",
@@ -153,6 +158,68 @@ fn slayer_answers_show_each_level_or_one_slayer_in_pridge_shape() {
         let answer = game_answer(command, profiles);
         assert_eq!(answer, expected, "{command}");
         assert!(matches(PRIDGE_SLAYER, &answer), "{command}: {answer}");
+    }
+}
+
+// PolarBlunk's recorded Apple profile with its cap unlocks changed.
+fn apple_with(change: impl FnOnce(&mut serde_json::Value)) -> String {
+    let mut body: serde_json::Value = serde_json::from_str(HYPIXEL_MEMBER_PROFILES).unwrap();
+    change(&mut body["profiles"][1]["members"][POLARBLUNK]);
+    body.to_string()
+}
+
+#[test]
+fn skills_above_50_need_the_players_cap_unlocks() {
+    let without = apple_with(|member| {
+        let member = member.as_object_mut().unwrap();
+        member.remove("jacobs_contest");
+        member.remove("pets_data");
+        member["player_data"]["experience"]
+            .as_object_mut()
+            .unwrap()
+            .remove("SKILL_FORAGING_extra_level_cap");
+    });
+    assert_eq!(
+        game_answer("!skills PolarBlunk", &without),
+        "Skill average for PolarBlunk (Apple) is 53.3, with Farming 50, Mining 60, Combat 60, \
+         Foraging 53, Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 50 and Hunting 50."
+    );
+    let fewer = apple_with(|member| {
+        member["jacobs_contest"]["perks"]["farming_level_cap"] = 5.into();
+        member["pets_data"]["pet_care"]["pet_types_sacrificed"] =
+            serde_json::json!(["ENDERMAN", "BLACK_CAT", "BABY_YETI", "FROST_WISP"]);
+    });
+    let cases = [
+        (
+            "!skills PolarBlunk farming",
+            &without,
+            "Farming level for PolarBlunk (Apple): 50 | Total XP: 637,484,361 | Overflow XP: 582,311,936",
+        ),
+        (
+            "!skills PolarBlunk taming",
+            &without,
+            "Taming level for PolarBlunk (Apple): 50 | Total XP: 1,500,997,547 | Overflow XP: 1,445,825,122",
+        ),
+        (
+            "!skills PolarBlunk foraging",
+            &without,
+            "Foraging level for PolarBlunk (Apple): 53 | Total XP: 143,473,324 | Overflow XP: 74,500,899",
+        ),
+        (
+            "!skills PolarBlunk farming",
+            &fewer,
+            "Farming level for PolarBlunk (Apple): 55 | Total XP: 637,484,361 | Overflow XP: 557,811,936",
+        ),
+        (
+            "!skills PolarBlunk taming",
+            &fewer,
+            "Taming level for PolarBlunk (Apple): 54 | Total XP: 1,500,997,547 | Overflow XP: 1,426,825,122",
+        ),
+    ];
+    for (command, profiles, expected) in cases {
+        let answer = game_answer(command, profiles);
+        assert_eq!(answer, expected, "{command}");
+        assert!(matches(PRIDGE_MAX_LEVEL, &answer), "{command}: {answer}");
     }
 }
 
