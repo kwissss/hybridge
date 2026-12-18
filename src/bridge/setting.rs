@@ -3,6 +3,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::panel_pages::{Area, Control};
 use super::setting_fields::{Field, field};
+use super::setting_value::SettingKind;
 pub use super::setting_value::SettingValue;
 use super::{Chat, Core, FormField, LinkEncoder, PanelResponse, in_game, joining};
 use crate::config::Source;
@@ -82,6 +83,12 @@ macro_rules! settings {
             pub fn default_value(self) -> SettingValue {
                 match self {
                     $(Key::$key => SettingValue::$kind($default),)*
+                }
+            }
+
+            pub fn kind(self) -> SettingKind {
+                match self {
+                    $(Key::$key => SettingKind::$kind,)*
                 }
             }
 
@@ -323,7 +330,7 @@ impl Key {
     }
 
     pub fn parse(self, text: &str) -> Result<SettingValue, String> {
-        self.default_value().parse(text)
+        self.kind().parse(text)
     }
 
     // The value of the store's text, or the default when the text is missing or unreadable.
