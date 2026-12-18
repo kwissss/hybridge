@@ -280,6 +280,23 @@ fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, page: usize) -> Vec<
     if let Some(waiting) = judgement.waiting {
         lines.push(format!("-# {waiting}"));
     }
+    match judgement.unknown.len() {
+        0 => {}
+        1 => lines.push("-# Mojang has not given the UUID of 1 member yet.".into()),
+        count => lines.push(format!(
+            "-# Mojang has not given the UUIDs of {count} members yet."
+        )),
+    }
+    match judgement.no_join_date {
+        0 => {}
+        1 => lines.push(
+            "-# 1 member has no join date yet, so the days in the guild cannot move them.".into(),
+        ),
+        count => lines.push(format!(
+            "-# {count} members have no join date yet, so the days in the guild cannot move \
+             them."
+        )),
+    }
     if judgement.known < judgement.wanted.len() {
         lines.push(format!(
             "-# SkyBlock levels known for {} of {}. The list fills in as they arrive.",

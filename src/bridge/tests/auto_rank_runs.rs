@@ -1,4 +1,6 @@
-use super::auto_ranks::{ALEX, guild, members, profile, ranked_list, rule};
+use super::auto_ranks::{
+    ALEX, MOJANG_DAVE, guild, list_with_dave, members, profile, ranked_list, rule,
+};
 use super::members_page::{BRIDGE_ACCOUNT, MOJANG_BRIDGE_ACCOUNT, feed, fetches};
 use super::player_directory::BOB;
 use super::*;
@@ -20,6 +22,15 @@ fn logged_in(start: (Settings, Kept)) -> (Core, Instant, Vec<Action>) {
 
 // The run read the guild from the API and the member list in the game.
 fn read(core: &mut Core, started: Vec<Action>, now: Instant) -> (Instant, Vec<Action>) {
+    read_list(core, started, now, ranked_list())
+}
+
+fn read_list(
+    core: &mut Core,
+    started: Vec<Action>,
+    now: Instant,
+    list: Vec<Event>,
+) -> (Instant, Vec<Action>) {
     let uuid = Fetch::UuidOfName("kristiaaaaaaaaan".into());
     core.handle(fetched(uuid, MOJANG_BRIDGE_ACCOUNT), now);
     core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), &guild()), now);
@@ -29,7 +40,7 @@ fn read(core: &mut Core, started: Vec<Action>, now: Instant) -> (Instant, Vec<Ac
         "{sent:?}"
     );
     let later = now + Duration::from_secs(6);
-    (later, feed(core, ranked_list(), later))
+    (later, feed(core, list, later))
 }
 
 fn promotion_audit(actions: &[Action]) -> Vec<Vec<(String, String)>> {
@@ -159,4 +170,31 @@ fn a_new_member_gets_a_level_only_while_a_level_rule_runs() {
     assert!(joins(settings().with_auto_ranks(true), level.clone()));
     assert!(!joins(settings().with_auto_ranks(true), experience));
     assert!(!joins(settings(), level));
+}
+
+#[test]
+fn the_run_waits_for_the_uuid_of_each_member_and_skips_the_day_without_one() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", Some(50_000), None, None),
+    ];
+    let dave = Fetch::UuidOfName("dave".into());
+    let found = fetched(dave.clone(), MOJANG_DAVE);
+    let no_player = fetched_with_limit(dave, 404, "", None);
+    let skipped = alert(
+        "Automatic ranks skipped today's run. Mojang did not give the UUID of every member.",
+        YELLOW,
+    );
+    for (answer, promoted) in [(found, true), (no_player, false)] {
+        let (mut core, now, started) = logged_in(on(rules.clone()));
+        let (later, listed) = read_list(&mut core, started, now, list_with_dave());
+        assert_eq!(sends_over_time(&mut core, listed, later), []);
+        let answered = core.handle(answer, later + Duration::from_secs(6));
+        assert_eq!(answered.contains(&skipped), !promoted, "{answered:?}");
+        let sent = sends_over_time(&mut core, answered, later + Duration::from_secs(6));
+        match promoted {
+            true => assert_eq!(sent, [Action::SendInGame("g setrank Alex Elite".into())]),
+            false => assert_eq!(sent, []),
+        }
+    }
 }

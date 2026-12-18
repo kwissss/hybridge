@@ -93,6 +93,10 @@ impl<T> Waiting<T> {
         self.0.push((name.into(), entry));
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     pub fn collect(&mut self, announcement: &Announcement) -> Vec<(T, Result<Player, Unknown>)> {
         self.0
             .extract_if(.., |(name, _)| announcement.names(name))

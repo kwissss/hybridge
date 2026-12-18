@@ -3,7 +3,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::answer_style::thousands;
 use super::commands::guild::SETRANK;
-use super::directory::Player;
+use super::directory::{Player, Waiting};
 use super::embeds::{YELLOW, alert};
 use super::lookups::{Ask, Purpose};
 use super::panel_pages::Area;
@@ -66,11 +66,15 @@ pub(super) struct Judgement {
     pub(super) wanted: Vec<Player>,
     pub(super) known: usize,
     pub(super) waiting: Option<&'static str>,
+    // The members of chosen ranks whose UUID the player directory does not know.
+    pub(super) unknown: Vec<String>,
+    // The members whom a days rule could move but who have no join date.
+    pub(super) no_join_date: usize,
 }
 
 impl Judgement {
     pub(super) fn complete(&self) -> bool {
-        self.waiting.is_none() && self.known == self.wanted.len()
+        self.waiting.is_none() && self.unknown.is_empty() && self.known == self.wanted.len()
     }
 }
 
@@ -93,6 +97,10 @@ pub(super) struct AutoRanks {
     fetching: HashSet<String>,
     // Asked since the page opened or the run started, so a failed fetch waits for the next one.
     tried: HashSet<String>,
+    // The members whose UUID the player directory looks for, and the lowercase names asked
+    // since the page opened or the run started.
+    pub(super) finding: Waiting<()>,
+    asked: HashSet<String>,
     running: bool,
 }
 
@@ -112,6 +120,7 @@ impl AutoRanks {
 
     pub(super) fn retry_levels(&mut self) {
         self.tried.clear();
+        self.asked.clear();
     }
 }
 
@@ -153,8 +162,11 @@ impl Core {
                 continue;
             };
             let chosen = rules.iter().any(|rule| place(&rule.rank) == Some(from));
-            let uuid = self.uuid_of(name);
-            let (Some(uuid), true, false) = (uuid, chosen, self.bridge_account.is(name)) else {
+            if !chosen || self.bridge_account.is(name) {
+                continue;
+            }
+            let Some(uuid) = self.uuid_of(name) else {
+                judgement.unknown.push(name.clone());
                 continue;
             };
             let higher: Vec<(usize, &RankRule)> = rules
@@ -180,6 +192,9 @@ impl Core {
                     .as_secs()
                     / DAY.as_secs()
             });
+            if days.is_none() && higher.iter().any(|(_, rule)| rule.days.is_some()) {
+                judgement.no_join_date += 1;
+            }
             let best = higher
                 .into_iter()
                 .filter(|(_, rule)| rule.meets(experience, days, level))
@@ -234,15 +249,19 @@ impl Core {
             return actions;
         }
         actions.extend(self.fetch_levels(&rules, now));
-        if !self.auto_ranks.fetching.is_empty() {
+        if !self.auto_ranks.fetching.is_empty() || !self.auto_ranks.finding.is_empty() {
             return actions;
         }
         self.auto_ranks.running = false;
         let judgement = self.judge(&rules, now);
         if !judgement.complete() {
-            let why = judgement
-                .waiting
-                .unwrap_or("Hypixel did not answer for every SkyBlock level.");
+            let why = match judgement.waiting {
+                Some(why) => why,
+                None if !judgement.unknown.is_empty() => {
+                    "Mojang did not give the UUID of every member."
+                }
+                None => "Hypixel did not answer for every SkyBlock level.",
+            };
             let text = format!("Automatic ranks skipped today's run. {why}");
             actions.push(Action::alert(alert(text, YELLOW)));
             return actions;
@@ -274,10 +293,19 @@ impl Core {
         Action::Save(Part::RankRules(self.auto_ranks.rules.clone()))
     }
 
+    // The UUIDs and the SkyBlock levels that the rules need and nobody asked for yet.
     fn fetch_levels(&mut self, rules: &[RankRule], now: Instant) -> Vec<Action> {
         let wall = self.wall_time(now);
-        let wanted = self.judge(rules, now).wanted;
+        let Judgement {
+            wanted, unknown, ..
+        } = self.judge(rules, now);
         let mut actions = Vec::new();
+        for name in unknown {
+            if self.auto_ranks.asked.insert(name.to_ascii_lowercase()) {
+                self.auto_ranks.finding.push(&name, ());
+                actions.extend(self.find_uuid(&name, now));
+            }
+        }
         for Player { uuid, name } in wanted {
             let ranks = &self.auto_ranks;
             let fresh = ranks

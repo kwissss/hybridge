@@ -38,6 +38,9 @@ impl Core {
         for ((tag, at), found) in self.login_notices.finding.collect(announcement) {
             actions.extend(self.login_notice_found(tag, at, found));
         }
+        if !self.auto_ranks.finding.collect(announcement).is_empty() {
+            actions.extend(self.redraw_panels(|area| area == Area::AutoRanks));
+        }
         for ((), found) in self.roster.finding.collect(announcement) {
             actions.extend(self.rostered_found(found.ok()));
         }
