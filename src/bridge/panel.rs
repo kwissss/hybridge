@@ -279,13 +279,7 @@ impl Core {
         };
         self.set_source(key, source);
         let mut actions = vec![Action::SaveSetting(change)];
-        actions.push(Action::audit(Embed {
-            author: Some("Settings".into()),
-            icon_url: None,
-            color: YELLOW,
-            description: audit,
-            fields: Vec::new(),
-        }));
+        actions.push(settings_audit(audit));
         if key == Key::WaitlistChannel {
             actions.extend(self.waitlist_moved(now));
             self.read_slots(now);
@@ -332,11 +326,11 @@ impl Core {
         self.redraw_panels(|area| area == Area::Roles)
     }
 
-    // Open panels show news, such as a checked API key, without a click.
     pub(super) fn panel_shows(&self, area: Area) -> bool {
         self.panels.open.values().any(|open| open.area == area)
     }
 
+    // Open panels show news, such as a checked API key, without a click.
     pub(super) fn redraw_panels(&self, shows: impl Fn(Area) -> bool) -> Vec<Action> {
         self.panels
             .open
@@ -389,4 +383,15 @@ fn change_texts(
             key.label()
         ),
     )
+}
+
+// The audit entry of an admin's change on the panel.
+pub(super) fn settings_audit(text: String) -> Action {
+    Action::audit(Embed {
+        author: Some("Settings".into()),
+        icon_url: None,
+        color: YELLOW,
+        description: text,
+        fields: Vec::new(),
+    })
 }

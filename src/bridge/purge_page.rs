@@ -7,8 +7,8 @@ use super::commands::Level;
 use super::components::{BUTTONS_IN_A_ROW, Paging, turned};
 use super::connection::NOT_CONNECTED;
 use super::panel::PanelInput;
-use super::panel_pages::{Answer, Area, Blocks, Control, Page};
-use super::panel_view::{Block, PanelButton, Style, button};
+use super::panel_pages::{Answer, Area, Blocks, Page};
+use super::panel_view::{Block, Style, page_button};
 use super::purge::{PurgeRun, Review};
 use super::setting::{Key, SettingValue};
 
@@ -23,15 +23,6 @@ pub(super) static PAGE: Page = Page {
         Blocks::Own(|core, panel, _| core.purge_page(panel)),
     )
 };
-
-fn page_button(panel: NonZeroU64, action: &str, label: &str, style: Style) -> PanelButton {
-    button(
-        panel,
-        Control::Page(Area::Purge, action.into()),
-        label,
-        style,
-    )
-}
 
 impl Core {
     fn purge_page(&self, panel: NonZeroU64) -> Vec<Block> {
@@ -60,6 +51,7 @@ impl Core {
         blocks.push(Block::Divider { big: false });
         blocks.push(Block::Buttons(vec![page_button(
             panel,
+            Area::Purge,
             "review",
             "Find members to purge",
             Style::Secondary,
@@ -94,7 +86,7 @@ impl Core {
                         } else {
                             Style::Secondary
                         };
-                        page_button(panel, &format!("protect:{rank}"), rank, style)
+                        page_button(panel, Area::Purge, &format!("protect:{rank}"), rank, style)
                     })
                     .collect(),
             ));
@@ -164,7 +156,13 @@ fn review_blocks(panel: NonZeroU64, review: &Review) -> Vec<Block> {
         }
         return vec![
             Block::Text(text),
-            Block::Buttons(vec![page_button(panel, "cancel", "Back", Style::Secondary)]),
+            Block::Buttons(vec![page_button(
+                panel,
+                Area::Purge,
+                "cancel",
+                "Back",
+                Style::Secondary,
+            )]),
         ];
     }
     let paging = Paging::new(count, review.page);
@@ -189,11 +187,12 @@ fn review_blocks(panel: NonZeroU64, review: &Review) -> Vec<Block> {
     blocks.push(Block::Buttons(vec![
         page_button(
             panel,
+            Area::Purge,
             "kick",
             &format!("Kick {}", plural(count as u64, "member")),
             Style::Danger,
         ),
-        page_button(panel, "cancel", "Cancel", Style::Secondary),
+        page_button(panel, Area::Purge, "cancel", "Cancel", Style::Secondary),
     ]));
     blocks
 }
@@ -217,6 +216,7 @@ fn run_blocks(panel: NonZeroU64, run: &PurgeRun) -> Vec<Block> {
         if run.stopped.is_none() {
             blocks.push(Block::Buttons(vec![page_button(
                 panel,
+                Area::Purge,
                 "stop",
                 "Stop",
                 Style::Danger,
@@ -240,6 +240,12 @@ fn run_blocks(panel: NonZeroU64, run: &PurgeRun) -> Vec<Block> {
     }
     vec![
         Block::Text(text),
-        Block::Buttons(vec![page_button(panel, "done", "Done", Style::Secondary)]),
+        Block::Buttons(vec![page_button(
+            panel,
+            Area::Purge,
+            "done",
+            "Done",
+            Style::Secondary,
+        )]),
     ]
 }

@@ -205,10 +205,7 @@ impl Core {
         let replaced = self.links.set(link.clone());
         let mut actions =
             self.reply_in_game(chat, format!("{player} is now linked to Discord."), now);
-        for old in &replaced {
-            actions.extend(self.unsync(old));
-        }
-        actions.extend(self.sync_link(&link));
+        actions.extend(self.relinked(&replaced, &link));
         actions.push(Action::EditResponse {
             token,
             embed: result_embed(
@@ -355,10 +352,7 @@ impl Core {
                 GREEN,
             )),
         ];
-        for old in &replaced {
-            actions.extend(self.unsync(old));
-        }
-        actions.extend(self.sync_link(&link));
+        actions.extend(self.relinked(&replaced, &link));
         actions
     }
 
@@ -469,10 +463,13 @@ impl Core {
             },
             self.save_links(),
         ];
-        for old in &replaced {
-            actions.extend(self.unsync(old));
-        }
-        actions.extend(self.sync_link(&link));
+        actions.extend(self.relinked(&replaced, &link));
+        actions
+    }
+
+    fn relinked(&mut self, replaced: &[Link], link: &Link) -> Vec<Action> {
+        let mut actions: Vec<Action> = replaced.iter().flat_map(|old| self.unsync(old)).collect();
+        actions.extend(self.sync_link(link));
         actions
     }
 
