@@ -19,7 +19,8 @@ use axum::http::{StatusCode, header};
 use axum::routing::get;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
+use tokio::task::JoinHandle;
 use tracing::{Instrument, Span, error, info, info_span, warn};
 
 use crate::api::Api;
@@ -94,7 +95,7 @@ async fn main() -> ExitCode {
         .map(|key| key.expose().to_string());
     let api = Api::new(api_key.clone());
     let poster = Poster::new(token.clone(), Heads::new(api.clone()));
-    let (role_jobs, role_worker) = discord::role_sync::spawn(token.clone());
+    let (role_jobs, mut role_worker) = discord::role_sync::spawn(token.clone());
     let panel_poster = PanelPoster::new(token.clone());
     let member_finder = Arc::new(MemberFinder::new(token.clone()));
     let mut settings = Settings {
@@ -123,12 +124,15 @@ async fn main() -> ExitCode {
         settings.sources.push((*key, source.clone()));
     }
     let core = Core::new(settings);
-    let (store_jobs, store_worker) = store::spawn(store.clone());
+    let (store_jobs, mut store_worker) = store::spawn(store.clone());
     let shutdown = events.clone();
     let fetched = events.clone();
-    tokio::spawn(discord::run_gateway(token, events.clone()));
+    let gateway = tokio::spawn(discord::run_gateway(token, events.clone()));
+    let (minecraft_alive, minecraft_stopped) = oneshot::channel::<()>();
     // azalea's client future is not Send, so it gets its own thread and runtime.
     std::thread::spawn(move || {
+        // The sender drops when the thread ends, also by a panic, and so wakes main.
+        let _alive = minecraft_alive;
         tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()
@@ -149,7 +153,7 @@ async fn main() -> ExitCode {
         instruments: Instruments::new(),
     };
     let _ = shutdown.send(Event::CheckKey);
-    let core_task = tokio::spawn(run_core(core, events_rx, effects));
+    let mut core_task = tokio::spawn(run_core(core, events_rx, effects));
 
     let servers = async {
         let health = serve("health", HEALTH_PORT, health_router(readiness));
@@ -164,27 +168,57 @@ async fn main() -> ExitCode {
             health.await
         }
     };
-    let result = tokio::select! {
-        result = servers => result,
+    // The health checks cannot see a lost part, so the process exits and the container restarts.
+    let code = tokio::select! {
+        result = servers => match result {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                error!(error = %err, "server failed");
+                ExitCode::FAILURE
+            }
+        },
+        part = async {
+            tokio::select! {
+                _ = &mut core_task => "the core",
+                _ = gateway => "the Discord gateway",
+                _ = minecraft_stopped => "the Minecraft thread",
+                _ = &mut role_worker => "the role sync",
+                _ = &mut store_worker => "the database writer",
+            }
+        } => {
+            error!(part, "a part of the bridge stopped, so the process exits");
+            stop(&shutdown, core_task, role_worker, store_worker).await;
+            ExitCode::FAILURE
+        }
         () = shutdown_signal() => {
             info!("shutting down");
-            let _ = shutdown.send(Event::ShuttingDown);
-            // The offline notice must not hold up the stop for long.
-            let _ = tokio::time::timeout(Duration::from_secs(5), core_task).await;
-            // A role removal after /unlink is saved nowhere else, so the queue empties first.
-            // Docker and Kubernetes wait 30 seconds before they kill the process.
-            let _ = tokio::time::timeout(Duration::from_secs(10), role_worker).await;
-            let _ = tokio::time::timeout(Duration::from_secs(5), store_worker).await;
-            Ok(())
+            stop(&shutdown, core_task, role_worker, store_worker).await;
+            ExitCode::SUCCESS
         }
     };
     telemetry.shutdown();
-    match result {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(err) => {
-            error!(error = %err, "server failed");
-            ExitCode::FAILURE
-        }
+    code
+}
+
+// A finished task is skipped, because a JoinHandle panics when it is awaited a second time.
+async fn stop(
+    shutdown: &mpsc::UnboundedSender<Event>,
+    core_task: JoinHandle<()>,
+    role_worker: JoinHandle<()>,
+    store_worker: JoinHandle<()>,
+) {
+    let _ = shutdown.send(Event::ShuttingDown);
+    // The offline notice must not hold up the stop for long.
+    if !core_task.is_finished() {
+        let _ = tokio::time::timeout(Duration::from_secs(5), core_task).await;
+    }
+    // A role removal after /unlink is saved nowhere else, so the queue empties first.
+    // Docker and Kubernetes wait 30 seconds before they kill the process.
+    if !role_worker.is_finished() {
+        let _ = tokio::time::timeout(Duration::from_secs(10), role_worker).await;
+    }
+    if !store_worker.is_finished() {
+        let _ = tokio::time::timeout(Duration::from_secs(5), store_worker).await;
     }
 }
 
