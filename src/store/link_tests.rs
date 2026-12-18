@@ -89,13 +89,15 @@ fn mutes_keep_their_end_across_a_restart() {
     let folder = Folder::new("mutes");
     let start = UNIX_EPOCH + Duration::from_secs(1_000_000);
     let store = Store::open(&folder.database()).unwrap();
-    store.save(
-        &Part::Mutes(vec![
-            (STEVE.into(), Duration::from_secs(3600)),
-            ("a1ex".into(), Duration::from_secs(60)),
-        ]),
-        start,
-    );
+    store
+        .save(
+            &Part::Mutes(vec![
+                (STEVE.into(), Duration::from_secs(3600)),
+                ("a1ex".into(), Duration::from_secs(60)),
+            ]),
+            start,
+        )
+        .unwrap();
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     let later = start + Duration::from_secs(600);

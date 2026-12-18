@@ -51,6 +51,13 @@ static HYPIXEL_RATE_LIMIT: LazyLock<Gauge<u64>> = LazyLock::new(|| {
         .build()
 });
 
+static FAILED_WRITES: LazyLock<Counter<u64>> = LazyLock::new(|| {
+    meter()
+        .u64_counter("hybridge.database.failed_writes")
+        .with_description("Writes to the database that failed, so their change is not kept")
+        .build()
+});
+
 fn meter() -> Meter {
     global::meter("hybridge")
 }
@@ -262,6 +269,11 @@ pub fn hypixel_rate_limit(remaining: u32) {
     HYPIXEL_RATE_LIMIT.record(u64::from(remaining), &[]);
 }
 
+// The data that each write names is one of a few fixed phrases, so the metric has few series.
+pub fn failed_write(what: &'static str) {
+    FAILED_WRITES.add(1, &[KeyValue::new("what", what)]);
+}
+
 #[derive(Clone)]
 pub struct Instruments {
     account_muted: Gauge<u64>,
@@ -376,6 +388,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::DirectMessageFailed(_) => "direct_message_failed",
         Event::MemberFound { .. } => "member_found",
         Event::Posted { .. } => "posted",
+        Event::Written(_) => "written",
     }
 }
 

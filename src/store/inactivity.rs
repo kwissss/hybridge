@@ -20,7 +20,10 @@ impl Store {
         )
     }
 
-    pub(super) fn save_inactivity_notices(&self, notices: &[InactivityNotice]) {
+    pub(super) fn save_inactivity_notices(
+        &self,
+        notices: &[InactivityNotice],
+    ) -> rusqlite::Result<()> {
         self.write("inactivity notices", |transaction| {
             transaction.execute("DELETE FROM inactivity", [])?;
             let mut insert = transaction.prepare(
@@ -34,6 +37,6 @@ impl Store {
                 ])?;
             }
             Ok(())
-        });
+        })
     }
 }

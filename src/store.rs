@@ -10,7 +10,8 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::warn;
 
-use crate::bridge::{self, Change, Kept, Part, Seen};
+use crate::bridge::{self, Change, Event, Kept, Part, Seen};
+use crate::telemetry;
 
 mod approvals;
 mod bans;
@@ -163,7 +164,7 @@ impl Store {
     }
 
     pub fn save_microsoft_token(&self, token: &str) {
-        self.write("the Microsoft token", |transaction| {
+        let _ = self.write("the Microsoft token", |transaction| {
             transaction.execute(
                 "INSERT OR REPLACE INTO microsoft_token (id, token) VALUES (1, ?1)",
                 [token],
@@ -175,7 +176,7 @@ impl Store {
     // A refresh that started before /logout must not bring the old account back, so the
     // refreshed token replaces only the token that it came from.
     pub fn replace_microsoft_token(&self, old: &str, new: &str) {
-        self.write("the Microsoft token", |transaction| {
+        let _ = self.write("the Microsoft token", |transaction| {
             transaction.execute(
                 "UPDATE microsoft_token SET token = ?2 WHERE id = 1 AND token = ?1",
                 [old, new],
@@ -185,7 +186,7 @@ impl Store {
     }
 
     pub fn clear_microsoft_token(&self) {
-        self.write("the Microsoft token", |transaction| {
+        let _ = self.write("the Microsoft token", |transaction| {
             transaction.execute("DELETE FROM microsoft_token", [])?;
             Ok(())
         });
@@ -201,7 +202,7 @@ impl Store {
     }
 
     // The setting and its history row change together, so the history never misses a change.
-    pub fn change_setting(&self, change: &Change) {
+    pub fn change_setting(&self, change: &Change) -> rusqlite::Result<()> {
         self.write("a setting", |transaction| {
             match &change.new {
                 Some(value) => transaction.execute(
@@ -223,7 +224,7 @@ impl Store {
                 ],
             )?;
             Ok(())
-        });
+        })
     }
 
     fn history(&self, limit: usize) -> Vec<Change> {
@@ -259,7 +260,7 @@ impl Store {
         )
     }
 
-    fn save_last_seen(&self, rows: &[Seen]) {
+    fn save_last_seen(&self, rows: &[Seen]) -> rusqlite::Result<()> {
         self.write("the last seen times", |transaction| {
             transaction.execute("DELETE FROM last_seen", [])?;
             let mut insert = transaction
@@ -268,7 +269,7 @@ impl Store {
                 insert.execute(params![seen.uuid, unix(seen.at)])?;
             }
             Ok(())
-        });
+        })
     }
 
     // Mutes and waitlist offers count their time left from now.
@@ -292,7 +293,7 @@ impl Store {
         }
     }
 
-    pub fn save(&self, part: &Part, now: SystemTime) {
+    pub fn save(&self, part: &Part, now: SystemTime) -> rusqlite::Result<()> {
         match part {
             Part::Links(links) => self.save_links(links),
             Part::LinkNotices(notices) => self.save_link_notices(notices),
@@ -335,17 +336,20 @@ impl Store {
     // A failed write keeps the old state whole, because each write is one transaction.
     fn write(
         &self,
-        what: &str,
+        what: &'static str,
         change: impl FnOnce(&rusqlite::Transaction<'_>) -> rusqlite::Result<()>,
-    ) {
+    ) -> rusqlite::Result<()> {
         let mut connection = self.connection();
-        let written = connection.transaction().and_then(|transaction| {
-            change(&transaction)?;
-            transaction.commit()
-        });
-        if let Err(err) = written {
-            warn!(error = %err, what, "cannot write to the database");
-        }
+        connection
+            .transaction()
+            .and_then(|transaction| {
+                change(&transaction)?;
+                transaction.commit()
+            })
+            .inspect_err(|err| {
+                warn!(error = %err, what, "cannot write to the database");
+                telemetry::failed_write(what);
+            })
     }
 }
 
@@ -397,16 +401,29 @@ pub enum StoreJob {
 // SQLite blocks, so the writes leave the core's task, one at a time and in order. A write takes
 // milliseconds, so a full queue means a stalled disk, and the core then waits instead of losing
 // a write.
-pub fn spawn(store: Store) -> (mpsc::Sender<StoreJob>, JoinHandle<()>) {
+// Each failed write goes back to the core with its error, and so does the first write that works
+// after one. The core's priority queue takes them, because one comes for each write at most.
+pub fn spawn(
+    store: Store,
+    priority: mpsc::UnboundedSender<Event>,
+) -> (mpsc::Sender<StoreJob>, JoinHandle<()>) {
     let (jobs, mut queue) = mpsc::channel(64);
     let worker = tokio::spawn(async move {
+        let mut failing = false;
         while let Some(job) = queue.recv().await {
             let store = store.clone();
-            let _ = tokio::task::spawn_blocking(move || match job {
+            let Ok(written) = tokio::task::spawn_blocking(move || match job {
                 StoreJob::Setting(change) => store.change_setting(&change),
                 StoreJob::Save(part) => store.save(&part, SystemTime::now()),
             })
-            .await;
+            .await
+            else {
+                continue;
+            };
+            if written.is_err() || failing {
+                failing = written.is_err();
+                let _ = priority.send(Event::Written(written.map_err(|err| err.to_string())));
+            }
         }
     });
     (jobs, worker)

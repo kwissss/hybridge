@@ -23,7 +23,7 @@ impl Store {
         )
     }
 
-    pub(super) fn save_bans(&self, bans: &[Ban]) {
+    pub(super) fn save_bans(&self, bans: &[Ban]) -> rusqlite::Result<()> {
         self.write("bans", |transaction| {
             transaction.execute("DELETE FROM bans", [])?;
             let mut insert = transaction.prepare(
@@ -40,6 +40,6 @@ impl Store {
                 ])?;
             }
             Ok(())
-        });
+        })
     }
 }

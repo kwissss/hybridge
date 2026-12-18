@@ -48,6 +48,8 @@ pub enum Event {
         tag: PostTag,
         message: Option<MessageRef>,
     },
+    // The outcome of a write to the database: each failure, and the first success after one.
+    Written(Result<(), String>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

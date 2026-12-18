@@ -19,7 +19,7 @@ impl Store {
         )
     }
 
-    pub(super) fn save_join_dates(&self, dates: &[JoinDate]) {
+    pub(super) fn save_join_dates(&self, dates: &[JoinDate]) -> rusqlite::Result<()> {
         self.write("the join dates", |transaction| {
             transaction.execute("DELETE FROM join_dates", [])?;
             let mut insert = transaction.prepare(
@@ -34,6 +34,6 @@ impl Store {
                 ])?;
             }
             Ok(())
-        });
+        })
     }
 }

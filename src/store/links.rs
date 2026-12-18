@@ -18,7 +18,7 @@ impl Store {
         )
     }
 
-    pub(super) fn save_links(&self, links: &[Link]) {
+    pub(super) fn save_links(&self, links: &[Link]) -> rusqlite::Result<()> {
         self.write("links", |transaction| {
             transaction.execute("DELETE FROM links", [])?;
             let mut insert = transaction
@@ -27,7 +27,7 @@ impl Store {
                 insert.execute(params![sql_id(link.discord), link.uuid])?;
             }
             Ok(())
-        });
+        })
     }
 
     pub(super) fn link_notices(&self) -> Vec<Link> {
@@ -42,7 +42,7 @@ impl Store {
         )
     }
 
-    pub(super) fn save_link_notices(&self, notices: &[Link]) {
+    pub(super) fn save_link_notices(&self, notices: &[Link]) -> rusqlite::Result<()> {
         self.write("link notices", |transaction| {
             transaction.execute("DELETE FROM link_notices", [])?;
             let mut insert = transaction
@@ -51,7 +51,7 @@ impl Store {
                 insert.execute(params![sql_id(link.discord), link.uuid])?;
             }
             Ok(())
-        });
+        })
     }
 
     pub(super) fn link_refusals(&self) -> Vec<Refusal> {
@@ -70,7 +70,7 @@ impl Store {
         )
     }
 
-    pub(super) fn save_link_refusals(&self, refusals: &[Refusal]) {
+    pub(super) fn save_link_refusals(&self, refusals: &[Refusal]) -> rusqlite::Result<()> {
         self.write("link refusals", |transaction| {
             transaction.execute("DELETE FROM link_refusals", [])?;
             let mut insert = transaction.prepare(
@@ -81,7 +81,7 @@ impl Store {
                 insert.execute(params![refusal.uuid, sql_id(refusal.member), refusal.named])?;
             }
             Ok(())
-        });
+        })
     }
 
     // The core has no clock of its own, so the store keeps each mute's end as Unix time and
@@ -102,7 +102,11 @@ impl Store {
         )
     }
 
-    pub(super) fn save_mutes(&self, mutes: &[(String, Duration)], now: SystemTime) {
+    pub(super) fn save_mutes(
+        &self,
+        mutes: &[(String, Duration)],
+        now: SystemTime,
+    ) -> rusqlite::Result<()> {
         let now = unix(now);
         self.write("mutes", |transaction| {
             transaction.execute("DELETE FROM mutes", [])?;
@@ -113,6 +117,6 @@ impl Store {
                 insert.execute(params![uuid, now.saturating_add(left)])?;
             }
             Ok(())
-        });
+        })
     }
 }

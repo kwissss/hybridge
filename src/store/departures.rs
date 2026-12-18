@@ -28,7 +28,7 @@ impl Store {
         )
     }
 
-    pub(super) fn save_departures(&self, departures: &[Departure]) {
+    pub(super) fn save_departures(&self, departures: &[Departure]) -> rusqlite::Result<()> {
         self.write("the departures", |transaction| {
             transaction.execute("DELETE FROM departures", [])?;
             let mut insert = transaction.prepare(
@@ -53,6 +53,6 @@ impl Store {
                 ])?;
             }
             Ok(())
-        });
+        })
     }
 }

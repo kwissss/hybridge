@@ -58,6 +58,7 @@ mod to_discord;
 mod to_game;
 mod unhandled;
 mod waitlist;
+mod writes;
 
 use std::collections::HashMap;
 use std::num::NonZeroU64;
@@ -226,6 +227,8 @@ pub struct Core {
     // A saved departure, by UUID and time, waits for the UUID of the kicker in the game.
     kicking: Waiting<(String, SystemTime)>,
     unhandled: Unhandled,
+    // The last write to the database failed.
+    writes_failing: bool,
 }
 
 impl Core {
@@ -286,6 +289,7 @@ impl Core {
             join_cards: JoinCards::default(),
             posts: Posts::default(),
             unhandled: Unhandled::default(),
+            writes_failing: false,
         }
     }
 
@@ -412,6 +416,7 @@ impl Core {
             Event::MemberFound { username, search } => self.member_found(&username, search, now),
             Event::DirectMessageFailed(link) => self.link_notice_failed(link),
             Event::Posted { tag, message } => self.posted(tag, message, now),
+            Event::Written(result) => self.written(result),
         }
     }
 
