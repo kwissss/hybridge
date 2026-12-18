@@ -65,10 +65,14 @@ pub async fn run_gateway(token: String, client: Arc<Client>, events: mpsc::Unbou
                 application_id = Some(ready.application.id);
                 Event::Connected(Side::Discord)
             }
-            // Commands for one server appear at once, unlike global commands.
+            // Commands for one server appear at once, unlike global commands. The shard must
+            // keep polling to hold its connection, so the call runs in its own task.
             Ok(GatewayEvent::GuildCreate(guild)) => {
                 if let Some(application_id) = application_id {
-                    register_commands(&client, application_id, guild.id()).await;
+                    let (client, guild) = (client.clone(), guild.id());
+                    tokio::spawn(async move {
+                        register_commands(&client, application_id, guild).await;
+                    });
                 }
                 continue;
             }
