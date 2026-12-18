@@ -283,7 +283,11 @@ fn a_rank_that_becomes_the_start_drops_its_conditions_on_save() {
     ];
     let (mut core, now, _) = opened((settings(), members(rules)));
     core.handle(click("auto_ranks:choose:Member", &[], "b1"), now);
-    core.handle(click("auto_ranks:save", &[], "b2"), now);
+    let saved = preview(&mut core, now);
+    assert!(
+        saved.contains("### Preview\n-# Elite is now the start, so its conditions were removed.\n"),
+        "{saved}"
+    );
     let confirmed = core.handle(click("auto_ranks:confirm", &[], "b3"), now);
     let rules = vec![
         rule("Elite", None, None, None),
