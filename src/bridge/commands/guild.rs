@@ -119,7 +119,7 @@ pub const LOGOUT: Definition = Definition {
     ..officer(
         "logout",
         "Log out",
-        "Log the bridge account out and start a new Microsoft login",
+        "Log the bridge account out and get a new login link",
         &[],
         Guild {
             question: Some(logout_question),
@@ -170,7 +170,7 @@ pub const INVITE: Definition = officer(
         PLAYER,
         Argument {
             name: "rank",
-            description: "The guild rank that the player gets when they join",
+            description: "Their rank once they join",
             max_length: 32,
             required: false,
             kind: Kind::Rank,
@@ -194,7 +194,7 @@ pub const KICK: Definition = officer(
         GUILD_MEMBER,
         Argument {
             name: "reason",
-            description: "Why the member is kicked",
+            description: "The reason",
             max_length: 100,
             required: true,
             kind: Kind::Text,
@@ -245,7 +245,7 @@ pub const SETRANK: Definition = officer(
         GUILD_MEMBER,
         Argument {
             name: "rank",
-            description: "The name of the guild rank",
+            description: "The guild rank",
             max_length: 32,
             required: true,
             kind: Kind::Text,
@@ -312,7 +312,7 @@ pub const JOIN: Definition = Definition {
 pub const SLOW: Definition = officer(
     "slow",
     "Slow Chat",
-    "Turn slow chat on or off, so members wait 10 seconds between messages",
+    "Turn slow chat on or off, with 10 seconds between messages",
     &[],
     plain(slow_line, slowed),
 );
@@ -398,7 +398,7 @@ fn mute_line(input: &mut GuildInput) -> Result<String, &'static str> {
     let player = player(input)?;
     let duration = durations::parse(&input.second).ok_or(durations::UNREADABLE)?;
     if duration > LONGEST_MUTE {
-        return Err("Write a duration of at most 30 days, the longest mute on Hypixel.");
+        return Err("Hypixel mutes for 30 days at most. Write a shorter duration.");
     }
     Ok(format!("g mute {player} {}", durations::hypixel(duration)))
 }
@@ -538,7 +538,7 @@ pub(in crate::bridge) const INVITE_LASTS: Duration = Duration::from_secs(5 * 60)
 
 pub(in crate::bridge) fn offline_invite(player: &str) -> String {
     let lasts = answer_style::duration(INVITE_LASTS);
-    format!("Invited {player}, who is offline and has {lasts} to accept after they come online.")
+    format!("Invited {player}. They're offline, and have {lasts} to accept once they're on.")
 }
 
 pub(in crate::bridge) fn already_member(player: &str) -> String {
@@ -553,15 +553,15 @@ fn invite_explained(player: &str, reply: String) -> String {
     } else if has("You sent an offline invite to ") {
         offline_invite(player)
     } else if has(" is already in another guild!") {
-        format!("{player} is in another guild and must leave it before they can join.")
+        format!("{player} is in another guild. They must leave it first.")
     } else if has(" is already in your guild!") {
         already_member(player)
     } else if has("You've already invited ") {
         format!("{player} already has an invite. Wait for them to accept it.")
     } else if has("You cannot invite this player to your guild!") {
         format!(
-            "{player} does not take guild invites. Ask them to allow guild invites in their \
-             Hypixel social settings."
+            "{player} blocks guild invites. Ask them to allow them in their Hypixel social \
+             settings."
         )
     } else if has("Can't find a player by the name of") {
         Missing::NoPlayer.text(player)
@@ -571,19 +571,14 @@ fn invite_explained(player: &str, reply: String) -> String {
         || has("You do not have permission to use this command!")
         || has("Your guild rank does not have permission to use this!")
     {
-        "The bridge account's guild rank cannot invite players. Give the rank that permission in \
-         the game."
-            .into()
+        "The bridge account's guild rank can't invite. Give it that permission in the game.".into()
     } else {
         reply
     }
 }
 
 fn logout_question(account: &str, _: &str) -> String {
-    format!(
-        "Log out **{account}**? Nothing is relayed until someone logs in again with the link that \
-         follows."
-    )
+    format!("Log out **{account}**? The relay stops until someone logs in with the new link.")
 }
 
 fn kick_question(player: &str, reason: &str) -> String {
@@ -591,5 +586,5 @@ fn kick_question(player: &str, reason: &str) -> String {
 }
 
 pub(in crate::bridge) fn leave_question(guild: &str, _: &str) -> String {
-    format!("Leave **{guild}**? Nothing is relayed until the bridge account joins a guild again.")
+    format!("Leave **{guild}**? The relay stops until the bridge account joins a guild again.")
 }

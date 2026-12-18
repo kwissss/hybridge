@@ -141,7 +141,7 @@ pub enum Kind {
 // Minecraft names have at most 16 characters.
 const PLAYER: Argument = Argument {
     name: "player",
-    description: "The Minecraft name of the player",
+    description: "Minecraft name",
     max_length: 16,
     required: true,
     kind: Kind::Text,
@@ -150,7 +150,7 @@ const PLAYER: Argument = Argument {
 // Hypixel reads everyone as the whole guild chat.
 const PLAYER_OR_EVERYONE: Argument = Argument {
     name: "player",
-    description: "The Minecraft name of the player, or everyone for the whole guild chat",
+    description: "Minecraft name, or everyone for all of guild chat",
     max_length: 16,
     required: true,
     kind: Kind::GuildMember,

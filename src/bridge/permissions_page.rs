@@ -65,7 +65,7 @@ impl Core {
     fn permissions_page(&self, panel: NonZeroU64) -> Vec<Block> {
         let mut blocks = vec![
             Block::Text(
-                "## 🔑 Permissions\nOfficer roles use every moderation command. Here another role gets single moderation commands, and any role gets the highest guild rank that its members may give.".into(),
+                "## 🔑 Permissions\nGive a role single moderation commands, or limit the highest rank it can give.".into(),
             ),
             Block::Divider { big: false },
         ];

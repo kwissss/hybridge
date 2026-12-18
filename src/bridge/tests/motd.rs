@@ -236,25 +236,25 @@ fn the_form_refuses_more_than_9_lines_and_lines_too_long_after_the_filter() {
     let cases = [
         (
             ten,
-            Some("The MOTD can have at most 9 lines, and this one has 10."),
+            Some("The MOTD can have at most 9 lines. This one has 10."),
         ),
         (
             format!("Hi\n{}", "a".repeat(243)),
             Some(
-                "These lines are too long after the filter: 2. A line can have at most 242 characters. Some letters and symbols, such as é, count as more than one.",
+                "These lines are too long after the filter: 2. A line fits 242 characters, and letters such as é count as more than one.",
             ),
         ),
         (
             filtered,
             Some(
-                "These lines are too long after the filter: 1. A line can have at most 242 characters. Some letters and symbols, such as é, count as more than one.",
+                "These lines are too long after the filter: 1. A line fits 242 characters, and letters such as é count as more than one.",
             ),
         ),
         // "é" takes 2 bytes, so 122 of them are 244 bytes.
         (
             "é".repeat(122),
             Some(
-                "These lines are too long after the filter: 1. A line can have at most 242 characters. Some letters and symbols, such as é, count as more than one.",
+                "These lines are too long after the filter: 1. A line fits 242 characters, and letters such as é count as more than one.",
             ),
         ),
         ("a".repeat(242), None),
@@ -290,9 +290,7 @@ fn a_save_stops_when_the_motd_changed_in_the_game() {
         "{shown}"
     );
     assert!(
-        shown.contains(
-            "Someone changed the MOTD in the game after the form opened, so nothing was saved."
-        ),
+        shown.contains("Someone changed the MOTD in the game meanwhile, so nothing was saved."),
         "{shown}"
     );
     assert_eq!(sends_over_time(&mut core, read, after(now, 1)), []);
@@ -390,7 +388,7 @@ fn a_step_without_an_answer_stops_the_save() {
     let shown = page_text(edited(&actions));
     assert!(
         shown.contains(
-            "⚠️ These lines did not save. Hypixel said: Hypixel did not answer.\n- Line 2: Be nice"
+            "⚠️ These lines didn't save. Hypixel said: Hypixel did not answer.\n- Line 2: Be nice"
         ),
         "{shown}"
     );
@@ -417,7 +415,7 @@ fn a_refusal_partway_lists_the_lines_that_did_not_save() {
     let shown = page_text(edited(&actions));
     assert!(
         shown.contains(&format!(
-            "⚠️ These lines did not save. Hypixel said: {refused}\n- Line 3: Event at 8"
+            "⚠️ These lines didn't save. Hypixel said: {refused}\n- Line 3: Event at 8"
         )),
         "{shown}"
     );

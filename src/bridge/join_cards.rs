@@ -154,16 +154,14 @@ impl Core {
         lines.push(match ban {
             Ok(None) => "✅ Not banned.".into(),
             Ok(Some(reason)) => {
-                format!("⛔ Banned, so the request has no Accept button. Reason: {reason}")
+                format!("⛔ Banned: {reason}")
             }
-            Err(text) => format!("⚠️ Hybridge could not check the bans. {text}"),
+            Err(text) => format!("⚠️ Couldn't check the bans. {text}"),
         });
         match level {
             Some(Ok(level)) => lines.push(format!("📈 SkyBlock level {level}.")),
             Some(Err(text)) => {
-                lines.push(format!(
-                    "📈 Hybridge could not check the SkyBlock level. {text}"
-                ));
+                lines.push(format!("📈 Couldn't check the SkyBlock level. {text}"));
             }
             None => {}
         }
@@ -173,7 +171,7 @@ impl Core {
                 Some(place) => format!("⏳ Number {place} on the waitlist."),
                 None if queue > 0 => format!("⏳ Not on the waitlist, and {}", waiting(queue)),
                 None if !self.waitlist.offers.is_empty() => {
-                    "⏳ Not on the waitlist, and waitlist offers hold the free slots.".into()
+                    "⏳ Not on the waitlist. Offers hold the free slots.".into()
                 }
                 None => "⏳ Not on the waitlist.".into(),
             });

@@ -69,7 +69,7 @@ const ACTIONS: [CardAction; 7] = [
         definition: &bans::BAN,
         label: "Ban",
         danger: true,
-        fields: &["Reason", "Duration, such as 30d. Empty for no end"],
+        fields: &["Reason", "Duration, such as 30d. Empty for forever"],
     },
 ];
 
@@ -103,7 +103,7 @@ impl Core {
         let linked = uuid.and_then(|uuid| self.link_of_uuid(uuid));
         let mut link = match linked {
             Some(link) => format!("Linked to <@{}>", link.discord),
-            None => "No linked Discord user".into(),
+            None => "Not linked".into(),
         };
         if let Some(notice) = linked.and_then(|link| self.inactivity_notice(link.discord)) {
             link.push_str(&format!("\nAway until <t:{}:f>", unix(notice.until)));
@@ -113,9 +113,7 @@ impl Core {
         }
         let ban = uuid.and_then(|uuid| self.bans.of(uuid));
         let ban_line = match (uuid, ban) {
-            (None, _) => {
-                "Hybridge cannot check the bans yet, because the player directory does not know this player's UUID.".into()
-            }
+            (None, _) => "Can't check the bans yet, because this player's UUID isn't known.".into(),
             (Some(_), Some(ban)) => ban_text(ban),
             (Some(_), None) => "Not banned".into(),
         };

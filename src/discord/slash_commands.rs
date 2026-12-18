@@ -15,21 +15,15 @@ use crate::bridge::{Argument, Definition, Kind, all_commands};
 
 // A command with subcommands cannot run alone, so /config takes its area as a choice.
 const CONFIG_AREAS: [(&str, &str); 10] = [
-    (
-        "channels",
-        "Channels: guild chat, officer chat, guild notifications",
-    ),
+    ("channels", "Channels"),
     ("access", "Access: officer and admin roles"),
-    (
-        "roles",
-        "Role sync: verified, guild member, and join roles, auto-link",
-    ),
+    ("roles", "Role sync: roles and nicknames from links"),
     ("relay", "Relay: command prefix, links, filtered words"),
     ("notifications", "Guild notifications"),
     ("hypixel", "Hypixel API key"),
     ("motd", "MOTD: the guild's message of the day"),
-    ("members", "Members: last seen times and links"),
-    ("bans", "Bans: players who cannot join the guild"),
+    ("members", "Member list"),
+    ("bans", "Bans"),
     ("joining", "Joining: auto-accept and the waitlist"),
 ];
 

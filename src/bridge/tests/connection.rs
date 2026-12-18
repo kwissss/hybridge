@@ -23,10 +23,7 @@ fn a_forced_reconnect_tells_members() {
     assert_eq!(
         core.handle(Event::Disconnected(Side::Minecraft), now),
         [
-            alert(
-                "Reconnecting to Hypixel, as requested with /reconnect.",
-                YELLOW
-            ),
+            alert("Reconnecting to Hypixel after /reconnect.", YELLOW),
             Action::SetReadiness(false),
             notice("The bridge is reconnecting.", YELLOW),
         ]
@@ -445,8 +442,7 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
                 ],
                 ..answer(
                     "Log out",
-                    "Log out **Bridgy**? Nothing is relayed until someone logs in again with \
-                     the link that follows.",
+                    "Log out **Bridgy**? The relay stops until someone logs in with the new link.",
                     YELLOW
                 )
             }),
@@ -502,7 +498,7 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
     let logged_out = core.handle(Event::Disconnected(Side::Minecraft), now);
     assert_eq!(
         logged_out[0],
-        alert("Logging out of Hypixel, as requested with /logout.", YELLOW)
+        alert("Logging out of Hypixel after /logout.", YELLOW)
     );
     let link = "https://www.microsoft.com/link?otc=ABCD1234";
     let prompted = core.handle(Event::LoginPrompt(link.into()), now);

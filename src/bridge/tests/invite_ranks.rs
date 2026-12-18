@@ -227,7 +227,7 @@ fn an_officer_gives_ranks_up_to_the_higher_of_their_guild_rank_and_rank_ceiling(
         role_permissions: ceilings(),
         ..linked_officer()
     };
-    let no_rank = "You can give no guild rank, because you have no guild rank and no role with a rank ceiling.";
+    let no_rank = "You can't give ranks without a guild rank or a role with a rank ceiling.";
     let below_veteran = "You can give at most Veteran.";
     let cases = [
         (
@@ -306,7 +306,7 @@ fn an_officer_gives_ranks_up_to_the_higher_of_their_guild_rank_and_rank_ceiling(
             unlinked(),
             &[ADMIN_ROLE],
             "Staff",
-            Some("The bridge account can give only ranks below its own rank, Staff."),
+            Some("The bridge account can only give ranks below its own, Staff."),
         ),
         (
             "unknown rank",

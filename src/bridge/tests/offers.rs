@@ -53,7 +53,7 @@ fn offer_dm_with(head: &str) -> Action {
                 format!(
                     "## {head}🎟️ A slot is yours\nA slot in **TEST Guild Pls Ignore** is free for you until {OFFER_END}."
                 ),
-                "Hybridge invited **Steve** to the guild. Accept the invite in the game within 5 minutes after you come online, or run `/guild join TEST Guild Pls Ignore`.".into(),
+                "Hybridge invited **Steve**. Accept it in the game within 5 minutes of logging in, or run `/guild join TEST Guild Pls Ignore`.".into(),
                 "Press **Later** to go back to the end of the waitlist, or **No thanks** to leave it.".into(),
             ],
             buttons: offer_buttons(),
@@ -204,7 +204,7 @@ fn an_invite_without_an_answer_alerts_the_officers() {
         core.handle(Event::Tick, now + Duration::from_secs(11)),
         [alert(
             &format!(
-                "Hybridge could not invite Steve for their waitlist offer. Hypixel did not answer. The offer still holds the slot until {OFFER_END}."
+                "Hybridge couldn't invite Steve for their waitlist offer. Hypixel did not answer. The slot stays theirs until {OFFER_END}."
             ),
             YELLOW
         )]
@@ -248,7 +248,7 @@ fn a_refused_invite_and_a_failed_dm_alert_the_officers() {
         core.handle(line("Your guild is full!"), later),
         [alert(
             &format!(
-                "Hybridge could not invite Steve for their waitlist offer. The guild is full. Make room before the next invite. The offer still holds the slot until {OFFER_END}."
+                "Hybridge couldn't invite Steve for their waitlist offer. The guild is full. Make room before the next invite. The slot stays theirs until {OFFER_END}."
             ),
             RED
         )]
@@ -257,7 +257,7 @@ fn a_refused_invite_and_a_failed_dm_alert_the_officers() {
         core.handle(posted(&dm, None), later),
         [alert(
             &format!(
-                "Hybridge could not send <@8> a DM about their waitlist offer. Tell them that Steve has a slot until {OFFER_END}."
+                "Hybridge couldn't DM <@8> about their waitlist offer. Tell them Steve has a slot until {OFFER_END}."
             ),
             RED
         )]
@@ -364,7 +364,7 @@ fn the_offer_ends_after_24_hours_and_its_dm_buttons_turn_off() {
             Action::EditMessage {
                 message: dm_ref(),
                 card: offer_card(
-                    "The offer ended, because 24 hours passed. Press Join on the sign-up message to wait for a slot again.",
+                    "The offer ended after 24 hours. Press Join on the sign-up message to wait again.",
                     RED,
                     offer_buttons()
                 ),
@@ -410,7 +410,7 @@ fn the_offer_holder_can_ask_for_the_invite_again() {
         core.handle(press("offer:invite", 8), later),
         [
             private(
-                "Hybridge invited Steve again. Accept the invite in the game within 5 minutes after you come online."
+                "Hybridge invited Steve again. Accept it in the game within 5 minutes of logging in."
             ),
             Action::SendInGame("g invite Steve".into()),
         ]
@@ -559,7 +559,7 @@ fn an_open_offer_keeps_its_slot_from_a_player_outside_the_waitlist() {
                 &[
                     "🔗 Linked to <@8>.",
                     NOT_BANNED,
-                    "⏳ Not on the waitlist, and waitlist offers hold the free slots.",
+                    "⏳ Not on the waitlist. Offers hold the free slots.",
                 ],
                 "",
                 true

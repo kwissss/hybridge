@@ -60,7 +60,7 @@ fn rule_line(rule: &RankRule) -> String {
     let conditions = rule.conditions();
     let rank = escaped(&rule.rank);
     if conditions.is_empty() {
-        format!("**{rank}** · no conditions, so its members only move up")
+        format!("**{rank}** · no conditions")
     } else {
         format!("**{rank}** · {}", conditions.join(" · "))
     }
@@ -92,7 +92,7 @@ impl Core {
     fn auto_ranks_page(&self, panel: NonZeroU64) -> Vec<Block> {
         let mut blocks = vec![
             Block::Text(
-                "## 📈 Automatic ranks\nOnce a day, the bridge promotes each member of a chosen rank to the highest chosen rank whose conditions they meet. Ranks only go up, so officers demote by hand.".into(),
+                "## 📈 Automatic ranks\nOnce a day, members of a chosen rank move up to the highest chosen rank whose conditions they meet. Nobody moves down.".into(),
             ),
             Block::Divider { big: false },
         ];
@@ -113,7 +113,8 @@ impl Core {
         let picker = self.rank_picker(draft.iter().map(|rule| rule.rank.as_str()));
         let chosen = |rank: &str| draft.iter().find(|rule| same_rank(&rule.rank, rank));
         let mut lines = vec![
-            "### Rules\nPress a rank to choose it, then pick a chosen rank to set the conditions to reach it.".to_string(),
+            "### Rules\nPress a rank to choose it, then pick it below to set its conditions."
+                .to_string(),
         ];
         lines.extend(
             picker
@@ -124,7 +125,7 @@ impl Core {
         );
         lines.extend(picker.note.map(String::from));
         if *draft != self.auto_ranks.rules {
-            lines.push("-# The changes take effect after Save and Confirm.".into());
+            lines.push("-# Save and confirm to apply the changes.".into());
         }
         let mut blocks = vec![Block::Text(lines.join("\n"))];
         blocks.extend(picker.buttons(panel, Area::AutoRanks, "choose"));
@@ -215,7 +216,7 @@ impl Core {
             }
             "confirm" if self.auto_ranks.preview.is_none() => Answer::Redraw(vec![]),
             "confirm" if !self.judge(&self.auto_ranks.draft, now).complete() => Answer::Refusal(
-                "The preview is not complete yet. Confirm once it shows every member.".into(),
+                "The preview isn't done yet. Confirm once it shows every member.".into(),
             ),
             "confirm" => {
                 let audit = format!(
@@ -255,11 +256,9 @@ fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, page: usize) -> Vec<
     let count = promotions.len();
     let mut lines = vec!["### Preview".to_string()];
     lines.push(match count {
-        0 => "**No member would be promoted now.**".into(),
-        1 => "**1 member would be promoted now.** Check the list, then confirm the rules.".into(),
-        _ => format!(
-            "**{count} members would be promoted now.** Check the list, then confirm the rules."
-        ),
+        0 => "**Nobody would move up now.**".into(),
+        1 => "**1 member would move up now.** Check the list, then confirm.".into(),
+        _ => format!("**{count} members would move up now.** Check the list, then confirm."),
     });
     let paging = Paging::new(count, page);
     lines.extend(paging.shown(promotions).iter().map(|promotion| {
@@ -284,16 +283,16 @@ fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, page: usize) -> Vec<
     match judgement.no_join_date {
         0 => {}
         1 => lines.push(
-            "-# 1 member has no join date yet, so the days in the guild cannot move them.".into(),
+            "-# 1 member has no join date yet, so days in the guild can't count for them.".into(),
         ),
         count => lines.push(format!(
-            "-# {count} members have no join date yet, so the days in the guild cannot move \
+            "-# {count} members have no join date yet, so days in the guild can't count for \
              them."
         )),
     }
     if judgement.known < judgement.wanted.len() {
         lines.push(format!(
-            "-# SkyBlock levels known for {} of {}. The list fills in as they arrive.",
+            "-# SkyBlock levels known for {} of {}. The list fills in as they come.",
             judgement.known,
             judgement.wanted.len()
         ));

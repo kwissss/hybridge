@@ -7,9 +7,8 @@ use super::member_list::ListWanted;
 use super::officer_actions::{Lookup, Officer, OfficerAction, Reply, Work};
 use super::{Action, Core};
 
-const NO_RANK: &str =
-    "You can give no guild rank, because you have no guild rank and no role with a rank ceiling.";
-const LIST_FAILED: &str = "The bridge could not read the member list. Try again in a minute.";
+const NO_RANK: &str = "You can't give ranks without a guild rank or a role with a rank ceiling.";
+const LIST_FAILED: &str = "The bridge couldn't read the member list. Try again in a minute.";
 
 // The rank change that an officer asked for, until it passes the rank limit.
 pub(super) struct RankAsked {
@@ -104,7 +103,7 @@ impl Core {
                     })?;
                 if place < limit {
                     return Err(refuse(format!(
-                        "You can change only members at {} or below, and {player} is {}.",
+                        "You can only change members at {} or below. {player} is {}.",
                         ranks.name(limit),
                         ranks.name(place)
                     )));
@@ -121,7 +120,7 @@ impl Core {
         };
         if given <= account {
             return Err(refuse(format!(
-                "The bridge account can give only ranks below its own rank, {}.",
+                "The bridge account can only give ranks below its own, {}.",
                 ranks.name(account)
             )));
         }

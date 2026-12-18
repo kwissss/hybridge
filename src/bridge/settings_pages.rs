@@ -20,13 +20,7 @@ pub(super) static CHANNELS: Page = Page {
         },
         button: EDIT,
     }),
-    ..Page::new(
-        "channels",
-        Level::Admin,
-        Blocks::Settings(
-            "## 💬 Channels\nPick a channel, or clear the menu for none. Changes apply at once.",
-        ),
-    )
+    ..Page::new("channels", Level::Admin, Blocks::Settings("## 💬 Channels"))
 };
 
 pub(super) static ROLES: Page = Page {
@@ -40,7 +34,7 @@ pub(super) static ROLES: Page = Page {
         Blocks::Own(|core, panel, _| {
             let mut blocks = vec![
                 Block::Text(
-                    "## 🎭 Role sync\nRoles and nicknames follow the linked accounts.".into(),
+                    "## 🎭 Role sync\nRoles follow linked accounts. Auto-link links members whose Hypixel profile names their Discord account.".into(),
                 ),
                 Block::Divider { big: false },
             ];
@@ -82,14 +76,16 @@ pub(super) static RANK_ROLES: Page = Page {
 pub(super) static NICKNAMES: Page = Page::new(
     "nicknames",
     Level::Admin,
-    Blocks::Settings("## 🏷️ Nicknames\nNicknames follow the linked accounts."),
+    Blocks::Settings(
+        "## 🏷️ Nicknames\nNicknames become Minecraft names, except for the roles below.",
+    ),
 );
 
 pub(super) static LIMITS: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### ⏱️ Limits\nKicks {} · Mutes {} · Bans {}\nApproval of kicks {} · bans {} · demotions {}",
+                "### ⏱️ Limits\nKicks {} · Mutes {} · Bans {}\nApproval for kicks {} · bans {} · demotions {}",
                 core.shown(Key::KickLimit),
                 core.shown(Key::MuteLimit),
                 core.shown(Key::BanLimit),
@@ -100,11 +96,7 @@ pub(super) static LIMITS: Page = Page {
         },
         button: EDIT,
     }),
-    ..Page::new(
-        "limits",
-        Level::Admin,
-        Blocks::Settings("## ⏱️ Limits\nWhat officers do alone, and what waits for approval."),
-    )
+    ..Page::new("limits", Level::Admin, Blocks::Settings("## ⏱️ Limits"))
 };
 
 pub(super) static RELAY: Page = Page {
@@ -123,7 +115,7 @@ pub(super) static RELAY: Page = Page {
     ..Page::new(
         "relay",
         Level::Admin,
-        Blocks::Settings("## 📨 Relay\nHow messages cross between the game and Discord."),
+        Blocks::Settings("## 📨 Relay\nHow chat goes between the game and Discord."),
     )
 };
 
@@ -141,7 +133,7 @@ pub(super) static NOTIFICATIONS: Page = Page {
         "notifications",
         Level::Admin,
         Blocks::Settings(
-            "## 📣 Guild notifications\nJoins, leaves, promotions, and other guild notifications on Discord.",
+            "## 📣 Guild notifications\nJoins, leaves, and rank changes from the game.",
         ),
     )
 };
@@ -174,7 +166,7 @@ pub(super) static HYPIXEL: Page = Page {
         Level::Admin,
         Blocks::Own(|core, _, _| {
             vec![Block::Text(format!(
-                "## 🔑 Hypixel\nAPI key: **{}**\n-# The key stays on the host and never passes through Discord. To set or change it, set `HYBRIDGE__HYPIXEL__API_KEY` and restart Hybridge.",
+                "## 🔑 Hypixel\nAPI key: **{}**\n-# Set it with `HYBRIDGE__HYPIXEL__API_KEY` on the host, then restart. It never goes through Discord.",
                 core.key_status()
             ))]
         }),

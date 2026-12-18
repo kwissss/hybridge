@@ -174,7 +174,7 @@ fn a_ban_from_the_page_of_a_player_outside_the_guild_asks_nothing() {
                 fields: vec![
                     form_field("Player", 16, true),
                     form_field("Reason", 100, true),
-                    form_field("Duration, such as 30d. Empty for no end", 32, false),
+                    form_field("Duration, such as 30d. Empty for forever", 32, false),
                 ],
             },
         }]
@@ -327,15 +327,7 @@ fn a_banned_players_join_request_comes_without_an_accept_button() {
     assert_eq!(
         untagged(without_saves(core.handle(steve(), now))),
         [known(
-            request_post(
-                "Steve",
-                &[
-                    NOT_LINKED,
-                    "⛔ Banned, so the request has no Accept button. Reason: griefing"
-                ],
-                "",
-                false
-            ),
+            request_post("Steve", &[NOT_LINKED, "⛔ Banned: griefing"], "", false),
             STEVE
         )]
     );

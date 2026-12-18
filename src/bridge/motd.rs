@@ -191,7 +191,7 @@ impl Core {
 
     pub(super) fn motd_page(&self, panel: NonZeroU64) -> Vec<Block> {
         let mut blocks = vec![
-            Block::Text("## 📝 MOTD\nThe guild's message of the day, as Hypixel lists it.".into()),
+            Block::Text("## 📝 MOTD\nThe guild's message of the day.".into()),
             Block::Divider { big: false },
         ];
         match &self.motd.lines {
@@ -199,11 +199,11 @@ impl Core {
                 blocks.push(Block::Text("-# Reading the MOTD from Hypixel…".into()));
             }
             None => blocks.push(Block::Text(
-                "-# The MOTD shows once the bridge is connected to Hypixel.".into(),
+                "-# The MOTD shows once the bridge connects to Hypixel.".into(),
             )),
             Some(Err(reply)) => {
                 blocks.push(Block::Text(format!(
-                    "Hypixel did not list the MOTD: {reply}"
+                    "Hypixel didn't list the MOTD: {reply}"
                 )));
             }
             Some(Ok(lines)) => {
@@ -259,10 +259,10 @@ impl Core {
                     return refuse(NOT_CONNECTED);
                 }
                 if self.motd.save.is_some() {
-                    return refuse("Another MOTD change is saving. Try again when it is done.");
+                    return refuse("Another MOTD change is saving. Try again in a moment.");
                 }
                 let Some(before) = self.motd.forms.remove(&panel) else {
-                    return refuse("This form is out of date. Press Edit MOTD to open it again.");
+                    return refuse("This form is out of date. Press Edit MOTD again.");
                 };
                 let text = input.values.first().map(String::as_str).unwrap_or_default();
                 let wanted = match self.form_lines(text) {
@@ -272,7 +272,7 @@ impl Core {
                 if wanted == before {
                     self.motd
                         .notes
-                        .insert(panel, "-# The MOTD did not change.".into());
+                        .insert(panel, "-# The MOTD didn't change.".into());
                     return Answer::Redraw(vec![]);
                 }
                 self.motd.notes.insert(
@@ -296,7 +296,7 @@ impl Core {
             .collect();
         if lines.len() > MAX_LINES {
             return Err(format!(
-                "The MOTD can have at most {MAX_LINES} lines, and this one has {}.",
+                "The MOTD can have at most {MAX_LINES} lines. This one has {}.",
                 lines.len()
             ));
         }
@@ -306,7 +306,7 @@ impl Core {
             .collect();
         if !long.is_empty() {
             return Err(format!(
-                "These lines are too long after the filter: {}. A line can have at most {MAX_LINE} characters. Some letters and symbols, such as é, count as more than one.",
+                "These lines are too long after the filter: {}. A line fits {MAX_LINE} characters, and letters such as é count as more than one.",
                 long.join(", ")
             ));
         }
@@ -371,9 +371,9 @@ impl Core {
                     self.motd.save = None;
                     let note = match stopped {
                         Err(reply) => format!(
-                            "Hypixel did not list the MOTD, so nothing was saved. Hypixel said: {reply}"
+                            "Hypixel didn't list the MOTD, so nothing was saved. Hypixel said: {reply}"
                         ),
-                        Ok(()) => "Someone changed the MOTD in the game after the form opened, so nothing was saved. The page shows the new MOTD.".into(),
+                        Ok(()) => "Someone changed the MOTD in the game meanwhile, so nothing was saved. The page shows the new MOTD.".into(),
                     };
                     self.motd.notes.insert(panel, note);
                 }
@@ -438,7 +438,7 @@ impl Core {
                     })
                     .collect();
                 format!(
-                    "⚠️ These lines did not save. Hypixel said: {reply}\n{}",
+                    "⚠️ These lines didn't save. Hypixel said: {reply}\n{}",
                     lost.join("\n")
                 )
             }

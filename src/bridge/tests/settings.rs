@@ -22,7 +22,7 @@ fn each_setting_with_text_opens_its_own_form() {
             "commands.prefix",
             form(
                 "Command prefix",
-                "Prefix for commands in the game",
+                "1 to 5 characters, no spaces",
                 "!",
                 false,
                 5,

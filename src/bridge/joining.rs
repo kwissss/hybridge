@@ -29,7 +29,7 @@ pub(super) fn welcome_template(text: &str, filtered_words: &[String]) -> Result<
     let room = in_game::line_room(Chat::Guild);
     if length > room {
         return Err(format!(
-            "The welcome message is too long for one line of guild chat. With a 16-character name and after the filtered words, it can have at most {room} characters, and this one has {length}. Some letters and symbols, such as é, count as more than one."
+            "The welcome message is too long for one line of guild chat. It fits {room} characters with a 16-character name, and this one has {length}. Letters such as é count as more than one."
         ));
     }
     Ok(text.into())
@@ -210,7 +210,7 @@ impl Core {
             return self.not_taken(
                 player,
                 uuid,
-                "lookups are not configured, so Hybridge cannot check the SkyBlock level",
+                "there's no Hypixel API key to check the SkyBlock level",
                 None,
                 now,
             );
@@ -228,7 +228,7 @@ impl Core {
         match profile {
             Ok(profile) => self.auto_accept(player, uuid, Some(skyblock_level(&profile)), now),
             Err(text) => {
-                let why = "Hybridge could not check the SkyBlock level";
+                let why = "Hybridge couldn't check the SkyBlock level";
                 self.not_taken(player, uuid, why, Some(Err(text)), now)
             }
         }
@@ -286,7 +286,7 @@ impl Core {
         level: Option<Result<u64, String>>,
         now: Instant,
     ) -> Vec<Action> {
-        let note = format!("Auto-accept did not take this player, because {why}.");
+        let note = format!("Auto-accept didn't take this player, because {why}.");
         self.join_request(player, JoinCheck::unbanned(uuid, note), level, now)
     }
 }

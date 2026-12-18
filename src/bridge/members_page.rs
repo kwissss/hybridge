@@ -16,8 +16,7 @@ use super::{Action, Core, PlayerUuid};
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
         text: |_, _| {
-            "### 📋 Member list\nThe guild's members, when each was last seen, and their links"
-                .into()
+            "### 📋 Member list\nEach member, when they were last seen, and their link".into()
         },
         button: "Open",
     }),
@@ -86,7 +85,7 @@ impl Core {
         }
         if !self.member_list_known() {
             return vec![Block::Text(
-                "## 👥 Members\nHypixel did not show the member list. Open the page again.".into(),
+                "## 👥 Members\nHypixel didn't send the member list. Open the page again.".into(),
             )];
         }
         let members = self.members_by_rank();
@@ -121,7 +120,7 @@ impl Core {
                 lines.push("-# Reading guild experience from the Hypixel API…".into())
             }
             Some(Err(_)) => lines.push(
-                "-# The Hypixel API did not answer, so guild experience and join dates are missing."
+                "-# The Hypixel API didn't answer, so guild experience and join dates are missing."
                     .into(),
             ),
             None => {}

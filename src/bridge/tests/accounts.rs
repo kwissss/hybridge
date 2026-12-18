@@ -287,7 +287,7 @@ fn the_hypixel_profile_refuses_another_or_no_discord_account() {
     let (mut core, now) = connected_core_with(settings().with_lookups(false));
     let actions = core.handle(profile_link("kwis."), now);
     assert!(
-        matches!(actions.as_slice(), [Action::Respond { response: Response::Card(card) | Response::PrivateCard(card), .. }] if card_text(card).starts_with("Linking through the Hypixel profile needs the Hypixel API key.")),
+        matches!(actions.as_slice(), [Action::Respond { response: Response::Card(card) | Response::PrivateCard(card), .. }] if card_text(card).starts_with("Linking by Hypixel profile needs a Hypixel API key.")),
         "{actions:?}"
     );
 }
@@ -303,7 +303,7 @@ fn a_link_attempt_without_a_code_or_from_discord_explains_the_way() {
                 danger: false,
             }], ..answer(
                 "Link",
-                "To link, run /link here on Discord. It gives a code that you type as `!link <code>` in guild chat in the game. Not in the guild? Run /link with your Minecraft name instead. It checks the Discord name on your Hypixel profile.",
+                "To link, run /link here, then type `!link <code>` in guild chat. Not in the guild? Run /link with your Minecraft name. It checks your Hypixel profile for your Discord name.",
                 YELLOW
             ) } }),
         "{actions:?}"
@@ -376,8 +376,12 @@ fn a_linked_member_hears_about_their_link() {
     else {
         panic!("{reply:?}");
     };
-    assert!(card_text(card).starts_with("You are linked to PolarBlunk. Type `!link "));
-    assert!(card_text(card).ends_with("to link another account instead."));
+    assert!(
+        card_text(card).starts_with(
+            "You're linked to PolarBlunk. To link another account instead, type `!link "
+        )
+    );
+    assert!(card_text(card).ends_with("in guild chat within 10 minutes."));
 }
 
 #[test]

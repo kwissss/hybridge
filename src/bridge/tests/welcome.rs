@@ -148,7 +148,7 @@ fn config_refuses_a_welcome_message_that_does_not_fit_in_one_line() {
     let refused = core.handle(set(format!("{{player}}{}", "a".repeat(237))), now);
     assert_eq!(
         private_text(&refused),
-        "The welcome message is too long for one line of guild chat. With a 16-character name and after the filtered words, it can have at most 252 characters, and this one has 253. Some letters and symbols, such as é, count as more than one."
+        "The welcome message is too long for one line of guild chat. It fits 252 characters with a 16-character name, and this one has 253. Letters such as é count as more than one."
     );
     // 16 + 1 + 226 + 2 = 245 bytes, but [censored] for x makes it 254.
     let censored = format!("{{player}} {} x", "a".repeat(226));

@@ -1,6 +1,6 @@
 use super::auto_links::{MOJANG_STEVE, link};
 use super::joining_page::{audit_texts, private_text};
-use super::panel::{PANEL, click, input, panel_of, text};
+use super::panel::{PANEL, click, input, labels, panel_of, text};
 use super::*;
 
 const LIST_START: [&str; 3] = [
@@ -362,7 +362,7 @@ fn a_failed_guild_answer_shows_the_game_data_with_a_note() {
          **Member**\n\
          ⚫ **Bob** · not seen yet\n\
          ⚫ **Steve** · seen <t:1690000000:R>\n\
-         -# The Hypixel API did not answer, so guild experience and join dates are missing."
+         -# The Hypixel API didn't answer, so guild experience and join dates are missing."
     );
 }
 
@@ -398,12 +398,11 @@ fn a_member_with_an_inactivity_notice_shows_as_away_until_its_end() {
 fn admins_change_the_longest_inactivity_notice_on_the_members_page() {
     let (mut core, now) = ready_core();
     let opened = officer_opens(&mut core, now);
-    assert!(!text(panel_of(&opened)).contains("inactivity"));
+    assert_eq!(labels(panel_of(&opened)), ["Back"]);
     let opened = core.handle(input("open:members", &[], &[ADMIN_ROLE], false, "t2"), now);
-    let shown = text(panel_of(&opened));
-    assert!(
-        shown.contains("**Longest inactivity notice · 30d**"),
-        "{shown}"
+    assert_eq!(
+        labels(panel_of(&opened)),
+        ["Longest inactivity notice: 30d", "Back"]
     );
     let form = core.handle(click("form:inactivity.max_duration", &[], "b1"), now);
     assert_eq!(

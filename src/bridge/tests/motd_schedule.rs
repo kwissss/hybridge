@@ -207,7 +207,7 @@ fn the_form_refuses_times_it_cannot_read_and_an_end_before_the_start() {
     let actions = fill(&mut core, &[&ten, "2023-11-14 23:00", ""], now);
     assert_eq!(
         refusal(&actions),
-        "The MOTD can have at most 9 lines, and this one has 10."
+        "The MOTD can have at most 9 lines. This one has 10."
     );
 }
 
@@ -286,7 +286,7 @@ fn a_motd_changed_in_the_game_during_the_schedule_stays_and_officers_hear_why() 
     assert_eq!(
         officer_posts(&actions),
         [
-            "The scheduled MOTD ended, but someone changed the MOTD in the game during the schedule. The bridge left it as it is."
+            "The scheduled MOTD ended, but someone changed the MOTD in the game meanwhile, so the bridge left it."
         ]
     );
     assert_eq!(sends_over_time(&mut core, actions, end), []);
@@ -321,7 +321,7 @@ fn after_downtime_a_schedule_starts_late_or_is_skipped_when_its_end_passed() {
     assert_eq!(
         officer_posts(&actions),
         [
-            "The scheduled MOTD from <t:1700002800:f> to <t:1700006400:f> did not start, because the bridge was not connected to Hypixel between its start and its end."
+            "The scheduled MOTD from <t:1700002800:f> to <t:1700006400:f> didn't start, because the bridge was offline the whole time."
         ]
     );
     let sent = sends_over_time(&mut core, actions, start);
