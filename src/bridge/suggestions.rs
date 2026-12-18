@@ -5,8 +5,7 @@ use super::{Action, Autocomplete, Core, Response};
 const MAX_SUGGESTIONS: usize = 25;
 
 impl Core {
-    // The names come from the last seen rows, which hold the guild members that the bridge knows.
-    pub(super) fn suggest(&self, request: Autocomplete) -> Vec<Action> {
+    pub(super) fn suggest(&mut self, request: Autocomplete) -> Vec<Action> {
         let guild_member = commands::find(&request.command)
             .and_then(|definition| {
                 definition
@@ -16,7 +15,12 @@ impl Core {
             })
             .is_some_and(|argument| argument.kind == Kind::GuildMember);
         let names = if guild_member {
-            matching(self.last_seen.names(), &request.typed)
+            self.want_roster();
+            let names = self
+                .member_names()
+                .into_iter()
+                .filter(|name| !self.bridge_account.is(name));
+            matching(names, &request.typed)
         } else {
             Vec::new()
         };

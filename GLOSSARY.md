@@ -177,7 +177,7 @@ A command that only admins can run, such as /reconnect, /logout, /join, and /lea
 _Avoid_: Operator command
 
 **Suggestion**:
-A guild member's name that Discord offers under a player option of a slash command while the member types, such as in /kick or /ban. The names come from the last seen times that the bridge keeps. The option still takes any name.
+A guild member's name that Discord offers under a player option of a slash command while the member types, such as in /kick or /ban. The names come from the in-game member list, which also holds the offline members. Before the first full member list after a start, they come from the last seen times that the bridge keeps. The option still takes any name.
 _Avoid_: Completion, hint
 
 **Audit entry**:
