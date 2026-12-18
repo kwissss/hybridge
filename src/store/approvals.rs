@@ -26,7 +26,10 @@ impl Store {
         )
     }
 
-    pub(super) fn save_pending_approvals(&self, pending: &[PendingApproval]) {
+    pub(super) fn save_pending_approvals(
+        &self,
+        pending: &[PendingApproval],
+    ) -> rusqlite::Result<()> {
         self.write("the approval requests", |transaction| {
             transaction.execute("DELETE FROM approvals", [])?;
             let mut insert = transaction.prepare(
@@ -43,6 +46,6 @@ impl Store {
                 ])?;
             }
             Ok(())
-        });
+        })
     }
 }

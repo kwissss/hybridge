@@ -49,7 +49,7 @@ fn a_ban_a_link_and_a_pending_approval_survive_a_restart() {
     let store = Store::open(&database).unwrap();
     for action in actions {
         if let Action::Save(part) = action {
-            store.save(&part, wall(2));
+            store.save(&part, wall(2)).unwrap();
         }
     }
     drop(store);

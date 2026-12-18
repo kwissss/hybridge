@@ -52,6 +52,7 @@ mod to_game;
 mod unhandled_lines;
 mod waitlist;
 mod welcome;
+mod writes;
 
 use super::*;
 use crate::config::Source;

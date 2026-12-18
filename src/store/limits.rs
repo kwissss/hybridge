@@ -19,7 +19,7 @@ impl Store {
         )
     }
 
-    pub(super) fn save_limit_uses(&self, uses: &[LimitUse]) {
+    pub(super) fn save_limit_uses(&self, uses: &[LimitUse]) -> rusqlite::Result<()> {
         self.write("limit uses", |transaction| {
             transaction.execute("DELETE FROM limit_uses", [])?;
             let mut insert = transaction
@@ -32,6 +32,6 @@ impl Store {
                 ])?;
             }
             Ok(())
-        });
+        })
     }
 }

@@ -123,7 +123,7 @@ async fn main() -> ExitCode {
         settings.sources.push((*key, source.clone()));
     }
     let core = Core::new(settings, store.kept(wall_start));
-    let (store_jobs, mut store_worker) = store::spawn(store.clone());
+    let (store_jobs, mut store_worker) = store::spawn(store.clone(), priority.clone());
     let shutdown = events.clone();
     let gateway = tokio::spawn(discord::run_gateway(
         token,

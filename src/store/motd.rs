@@ -35,7 +35,10 @@ impl Store {
             .flatten()
     }
 
-    pub(super) fn save_motd_schedule(&self, schedule: Option<&MotdSchedule>) {
+    pub(super) fn save_motd_schedule(
+        &self,
+        schedule: Option<&MotdSchedule>,
+    ) -> rusqlite::Result<()> {
         self.write("the MOTD schedule", |transaction| {
             transaction.execute("DELETE FROM motd_schedule", [])?;
             if let Some(schedule) = schedule {
@@ -52,6 +55,6 @@ impl Store {
                 )?;
             }
             Ok(())
-        });
+        })
     }
 }

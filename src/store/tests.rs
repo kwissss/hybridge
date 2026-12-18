@@ -40,7 +40,7 @@ pub(super) fn kept(store: &Store) -> Kept {
 }
 
 pub(super) fn save(store: &Store, part: Part) {
-    store.save(&part, UNIX_EPOCH);
+    store.save(&part, UNIX_EPOCH).unwrap();
 }
 
 #[test]
@@ -172,8 +172,8 @@ fn a_setting_change_keeps_the_value_and_a_history_row() {
         new: Some("?".into()),
         ..set.clone()
     };
-    store.change_setting(&set);
-    store.change_setting(&prefix);
+    store.change_setting(&set).unwrap();
+    store.change_setting(&prefix).unwrap();
     assert_eq!(
         store.settings(),
         [
@@ -181,7 +181,7 @@ fn a_setting_change_keeps_the_value_and_a_history_row() {
             ("discord.officer_channel".to_string(), "55".to_string()),
         ]
     );
-    store.change_setting(&reset);
+    store.change_setting(&reset).unwrap();
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(
@@ -385,7 +385,7 @@ fn the_waitlist_survives_a_restart() {
         sign_up: Some(sign_up),
         offers: vec![offer(3600, Some(sign_up))],
     };
-    store.save(&Part::Waitlist(waitlist.clone()), now);
+    store.save(&Part::Waitlist(waitlist.clone()), now).unwrap();
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     // A restart 10 minutes later leaves 50 minutes of the offer.
@@ -402,7 +402,9 @@ fn the_waitlist_survives_a_restart() {
         [offer(0, Some(sign_up))],
         "an offer that ended while the bridge was off"
     );
-    store.save(&Part::Waitlist(WaitlistState::default()), now);
+    store
+        .save(&Part::Waitlist(WaitlistState::default()), now)
+        .unwrap();
     assert_eq!(store.kept(now).waitlist, WaitlistState::default());
 }
 
@@ -508,4 +510,28 @@ fn departures_keep_every_row_across_a_restart() {
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).departures, rows);
+}
+
+#[test]
+fn a_failed_write_reports_its_error_and_keeps_nothing() {
+    let folder = Folder::new("no-journal");
+    let store = Store::open(&folder.database()).unwrap();
+    let ban = Ban {
+        uuid: "8667ba71b85a4004af54457a9734eed7".into(),
+        reason: "griefing".into(),
+        officer: member(1),
+        at: UNIX_EPOCH,
+        until: None,
+    };
+    // SQLite cannot create its journal where a folder has the journal's name.
+    let journal = folder.0.join("hybridge.db-journal");
+    std::fs::create_dir(&journal).unwrap();
+    let Err(err) = store.save(&Part::Bans(vec![ban.clone()]), UNIX_EPOCH) else {
+        panic!("a write went through without a journal");
+    };
+    assert_eq!(err.to_string(), "disk I/O error");
+    std::fs::remove_dir(&journal).unwrap();
+    assert_eq!(kept(&store).bans, []);
+    save(&store, Part::Bans(vec![ban.clone()]));
+    assert_eq!(kept(&store).bans, [ban]);
 }

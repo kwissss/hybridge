@@ -19,7 +19,7 @@ impl Store {
         )
     }
 
-    pub(super) fn save_player_names(&self, answers: &[PlayerName]) {
+    pub(super) fn save_player_names(&self, answers: &[PlayerName]) -> rusqlite::Result<()> {
         self.write("the player names", |transaction| {
             transaction.execute("DELETE FROM player_names", [])?;
             let mut insert = transaction.prepare(
@@ -29,6 +29,6 @@ impl Store {
                 insert.execute(params![answer.uuid, answer.name, unix(answer.at)])?;
             }
             Ok(())
-        });
+        })
     }
 }

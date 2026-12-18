@@ -58,7 +58,11 @@ impl Store {
         }
     }
 
-    pub(super) fn save_waitlist(&self, waitlist: &WaitlistState, now: SystemTime) {
+    pub(super) fn save_waitlist(
+        &self,
+        waitlist: &WaitlistState,
+        now: SystemTime,
+    ) -> rusqlite::Result<()> {
         let now = unix(now);
         self.write("the waitlist", |transaction| {
             transaction.execute("DELETE FROM waitlist", [])?;
@@ -90,6 +94,6 @@ impl Store {
                 ])?;
             }
             Ok(())
-        });
+        })
     }
 }
