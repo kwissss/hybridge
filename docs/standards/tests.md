@@ -17,4 +17,4 @@
 
 - The core tests live in `src/bridge/tests/`, one file for each topic, with the shared helpers in `src/bridge/tests/mod.rs`. A new test goes into the file of its topic.
 - The configuration tests live in `src/config/tests.rs`.
-- The database tests live in `src/store/tests.rs`. Each test opens its own database in a temporary folder.
+- The database tests live in `src/store/tests.rs`, and the tests of the link tables in `src/store/link_tests.rs`. Each test opens its own database in a temporary folder.

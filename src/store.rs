@@ -473,4 +473,6 @@ pub fn spawn(store: Store) -> (mpsc::UnboundedSender<StoreJob>, JoinHandle<()>) 
 }
 
 #[cfg(test)]
+mod link_tests;
+#[cfg(test)]
 mod tests;
