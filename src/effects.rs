@@ -190,6 +190,10 @@ impl Effects {
                 self.post(|poster| async move { poster.edit_post(message, &embed).await })
                     .await;
             }
+            Action::DeleteMessage { message } => {
+                self.post(|poster| async move { poster.delete_message(message).await })
+                    .await;
+            }
             Action::DirectMessage { member, card } => {
                 self.post(|poster| async move {
                     poster.direct_message(member, &card).await;

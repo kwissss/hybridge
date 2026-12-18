@@ -399,7 +399,11 @@ fn rows_show_values_and_sources_without_secrets() {
     assert_eq!(row("inactivity.max_duration"), Some(("30d", "default")));
     assert_eq!(row("limits.kicks"), Some(("10", "default")));
     assert_eq!(row("approval.kick"), Some(("false", "default")));
-    assert_eq!(rows.len(), 42);
+    assert_eq!(
+        row("guild_notifications.logins"),
+        Some(("latest", "default"))
+    );
+    assert_eq!(rows.len(), 43);
     assert!(!format!("{rows:?}").contains("t0ken"));
 }
 

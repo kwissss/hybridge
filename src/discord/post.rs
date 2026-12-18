@@ -195,12 +195,13 @@ impl Poster {
         buttons: &[Button],
     ) -> Option<NonZeroU64> {
         let embeds = [discord_embed(embed)];
-        let components = [button_row(buttons)];
+        // Discord refuses an empty row of buttons.
+        let components = (!buttons.is_empty()).then(|| [button_row(buttons)]);
         let posted = create_message(
             &self.client,
             channel,
             &embeds,
-            Some(&components),
+            components.as_ref().map(|row| row.as_slice()),
             None,
             None,
         )
@@ -217,6 +218,14 @@ impl Poster {
             .components(Some(&[]));
         if let Err(err) = send(&self.client, request).await {
             warn!(error = %err, "cannot edit a message");
+        }
+    }
+
+    pub async fn delete_message(&self, message: MessageRef) {
+        let request =
+            (self.client).delete_message(Id::from(message.channel), Id::from(message.message));
+        if let Err(err) = send(&self.client, request).await {
+            warn!(error = %err, "cannot delete a message");
         }
     }
 
@@ -323,6 +332,10 @@ impl Poster {
                     flags: Some(MessageFlags::IS_COMPONENTS_V2 | MessageFlags::EPHEMERAL),
                     ..card::response_data(&card, self.head(&card).await)
                 }),
+            },
+            Response::Card(card) => InteractionResponse {
+                kind: InteractionResponseType::ChannelMessageWithSource,
+                data: Some(card::response_data(&card, self.head(&card).await)),
             },
             Response::Update { embed } => InteractionResponse {
                 kind: InteractionResponseType::UpdateMessage,

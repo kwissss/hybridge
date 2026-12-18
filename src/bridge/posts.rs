@@ -34,6 +34,7 @@ pub(super) enum Owner {
     Approval(NonZeroU64),
     // By the member who has the offer.
     Offer(NonZeroU64),
+    LoginNotice,
 }
 
 enum Waiting {
@@ -91,6 +92,7 @@ impl Core {
             (Waiting::Owner(Owner::Offer(member)), message) => {
                 self.offer_dm_sent(member, message, now)
             }
+            (Waiting::Owner(Owner::LoginNotice), message) => self.login_notice_posted(tag, message),
         }
     }
 }

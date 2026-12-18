@@ -9,6 +9,9 @@ pub const BUTTONS_IN_A_ROW: usize = 5;
 pub(super) const MENU_OPTIONS: usize = 25;
 // Discord allows 40 components in a message, and a section with its button takes 3.
 const SECTIONS: usize = 8;
+// Discord allows 4000 characters of text in a message with layout components. A byte count is
+// never below the character count.
+const TEXT: usize = 4000;
 
 // A list over pages as long as a select menu, so a page can offer its rows in one menu.
 pub(super) struct Paging {
@@ -77,4 +80,34 @@ pub(super) fn sections<T>(
         blocks.push(Block::Text(rest(&rows[SECTIONS..])));
     }
     blocks
+}
+
+// Each group's items under its heading, as many as fit in one message after the `used`
+// characters of text, and a line about the rest.
+pub(super) fn grouped(groups: &[(String, Vec<String>)], used: usize) -> String {
+    let total: usize = groups.iter().map(|(_, items)| items.len()).sum();
+    let room = TEXT.saturating_sub(used + format!("\nand {total} more.").len());
+    let mut text = String::new();
+    let mut shown = 0;
+    'groups: for (heading, items) in groups {
+        let start = if text.is_empty() { "" } else { "\n" };
+        if text.len() + start.len() + heading.len() > room {
+            break;
+        }
+        text.push_str(start);
+        text.push_str(heading);
+        for (index, item) in items.iter().enumerate() {
+            let before = if index == 0 { "\n" } else { ", " };
+            if text.len() + before.len() + item.len() > room {
+                break 'groups;
+            }
+            text.push_str(before);
+            text.push_str(item);
+            shown += 1;
+        }
+    }
+    if shown < total {
+        text.push_str(&format!("\nand {} more.", total - shown));
+    }
+    text
 }

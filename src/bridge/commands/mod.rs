@@ -6,6 +6,7 @@ pub(super) mod guild;
 pub(super) mod inactivity;
 pub(super) mod level;
 pub(super) mod link;
+pub(super) mod list;
 pub(super) mod member;
 pub(super) mod moderation;
 pub(super) mod online;
@@ -30,6 +31,8 @@ pub enum Run {
     // The core answers, but on Discord the command never shows in the game, such as a link or
     // a ban.
     Private(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
+    // The core answers on Discord only, because the answer does not fit in the game.
+    Discord(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
     // The bridge account runs a guild command, and the reply goes into an audit entry.
     Guild(Guild),
     // The bridge account runs a guild command that only shows something, and the member sees
@@ -160,6 +163,7 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .iter()
         .chain(skyblock::COMMANDS)
         .chain(online::COMMANDS)
+        .chain(list::COMMANDS)
         .chain(boop::COMMANDS)
         .chain(member::COMMANDS)
         .chain(guild::COMMANDS)

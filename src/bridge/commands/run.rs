@@ -45,7 +45,7 @@ impl Core {
             .insert((caller.clone(), definition.name), now);
         let argument = arguments.first().cloned();
         match &definition.run {
-            Run::Answer(run) | Run::Private(run) => run(
+            Run::Answer(run) | Run::Private(run) | Run::Discord(run) => run(
                 self,
                 Invocation {
                     arguments,
@@ -177,7 +177,7 @@ impl Core {
                 let reply = Reply::New(interaction);
                 self.start_moderation(definition, invocation.arguments, officer, reply, now)
             }
-            Run::Answer(_) | Run::Query(_) => vec![],
+            Run::Answer(_) | Run::Discord(_) | Run::Query(_) => vec![],
         }
     }
 

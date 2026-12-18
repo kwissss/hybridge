@@ -114,6 +114,16 @@ impl Core {
                 ],
                 selected: value.encode(),
             }),
+            SettingValue::Logins(_) => Block::Select(Select::Choice {
+                id,
+                placeholder,
+                options: vec![
+                    ("All logins and logouts".into(), "on".into()),
+                    ("Only each player's latest".into(), "latest".into()),
+                    ("Off".into(), "off".into()),
+                ],
+                selected: value.encode(),
+            }),
             SettingValue::Ranks(ranks) => {
                 blocks.extend(self.rank_roles(panel, &ranks));
                 return blocks;
