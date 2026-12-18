@@ -82,7 +82,7 @@ impl Core {
     // The highest of the rank ceilings of the member's roles, by the order of the guild's
     // ranks. None when no role has one.
     pub(super) fn rank_ceiling(&self, roles: &[NonZeroU64]) -> Option<&str> {
-        let ranks = self.roster_ranks();
+        let ranks = self.guild_ranks();
         roles
             .iter()
             .filter_map(|&role| self.permissions.of(role)?.rank_ceiling.as_deref())

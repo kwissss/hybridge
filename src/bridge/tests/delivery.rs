@@ -152,7 +152,7 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
     let two = NonZeroU64::new(2).unwrap();
     let repeat = "You cannot say the same message twice!";
     let steps = [
-        (Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), 0, vec![]),
+        (account_login("KRISTIAAAAAAAAAN"), 0, vec![]),
         (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
         (line(repeat), 0, vec![]),
         (Event::Tick, 1, vec![online_line()]),
@@ -279,7 +279,7 @@ fn a_muted_bridge_account_raises_one_alert() {
     let [one, two] = [1, 2].map(|id| NonZeroU64::new(id).unwrap());
     let mute = "Your mute will expire in 6d 23h 59m";
     let steps = [
-        (Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), 0, vec![]),
+        (account_login("KRISTIAAAAAAAAAN"), 0, vec![]),
         (
             Event::Connected(Side::Minecraft),
             0,
@@ -349,7 +349,7 @@ fn a_muted_bridge_account_checks_again_every_five_minutes() {
     let start = Instant::now();
     let at = |s| start + Duration::from_secs(s);
     let mute = "Your mute will expire in 6d 23h 59m";
-    core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), at(0));
+    core.handle(account_login("KRISTIAAAAAAAAAN"), at(0));
     core.handle(Event::Connected(Side::Minecraft), at(0));
     core.handle(Event::Tick, at(1));
     core.handle(line(mute), at(1));

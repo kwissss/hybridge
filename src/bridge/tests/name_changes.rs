@@ -67,7 +67,7 @@ fn saves_links(actions: &[Action]) -> bool {
 
 // The member list lacks OldSteve, so Mojang names the UUID of the unknown Steve.
 fn list_then_mojang(core: &mut Core, now: Instant) -> Vec<Action> {
-    let sent = sends(core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now));
+    let sent = sends(core.handle(account_login("KRISTIAAAAAAAAAN"), now));
     assert_eq!(sent, [Action::SendInGame("g members".into())]);
     let listed: Vec<Action> = MEMBERS
         .iter()

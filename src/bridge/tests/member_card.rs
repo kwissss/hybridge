@@ -225,11 +225,12 @@ fn the_card_of_a_banned_member_shows_the_ban() {
     );
 }
 
-// A ban follows the UUID, so a name alone cannot show whether the player is banned.
+// A ban follows the UUID, so a name alone cannot show whether the player is banned. The login
+// names the bridge account, so the pick is a name that the directory never heard.
 #[test]
 fn the_card_of_a_member_whom_the_directory_does_not_know_says_so() {
     let (mut core, later) = page_open();
-    let actions = picks(&mut core, "KRISTIAAAAAAAAAN", later);
+    let actions = picks(&mut core, "Notch", later);
     let [
         Action::Respond {
             response: Response::PrivateCard(card),

@@ -1,7 +1,7 @@
 use super::auto_ranks::{
     ALEX, MOJANG_DAVE, guild, list_with_dave, members, profile, ranked_list, rule,
 };
-use super::members_page::{BRIDGE_ACCOUNT, MOJANG_BRIDGE_ACCOUNT, feed, fetches};
+use super::members_page::{BRIDGE_ACCOUNT, feed, fetches};
 use super::panel::input;
 use super::player_directory::BOB;
 use super::*;
@@ -17,7 +17,7 @@ fn on(rules: Vec<RankRule>) -> (Settings, Kept) {
 fn logged_in(start: (Settings, Kept)) -> (Core, Instant, Vec<Action>) {
     let (mut core, now) = connected_core_with(start);
     core.handle(Event::Connected(Side::Discord), now);
-    let actions = core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
+    let actions = core.handle(account_login("KRISTIAAAAAAAAAN"), now);
     (core, now, actions)
 }
 
@@ -32,8 +32,6 @@ fn read_list(
     now: Instant,
     list: Vec<Event>,
 ) -> (Instant, Vec<Action>) {
-    let uuid = Fetch::UuidOfName("kristiaaaaaaaaan".into());
-    core.handle(fetched(uuid, MOJANG_BRIDGE_ACCOUNT), now);
     core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), &guild()), now);
     let sent = sends_over_time(core, started, now);
     assert!(
@@ -66,10 +64,7 @@ fn the_daily_run_promotes_with_setrank_and_audits_each_promotion() {
     ];
     let (mut core, now, started) = logged_in(on(rules));
     assert!(started.contains(&Action::Save(Part::LastRankRun(Some(wall(2))))));
-    assert_eq!(
-        fetches(&started),
-        [&Fetch::UuidOfName("kristiaaaaaaaaan".into())]
-    );
+    assert_eq!(fetches(&started), [&Fetch::Guild(BRIDGE_ACCOUNT.into())]);
     let (later, listed) = read(&mut core, started, now);
     assert_eq!(
         sends_over_time(&mut core, listed, later),

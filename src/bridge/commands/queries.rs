@@ -115,8 +115,8 @@ pub(in crate::bridge) struct QueryRequest {
     reply_token: String,
     line: String,
     then: Option<Then>,
-    // The member list for the role sync, which no member asked for.
-    roster: bool,
+    // The member list, which no member asked for.
+    member_list: bool,
 }
 
 impl QueryRequest {
@@ -126,7 +126,7 @@ impl QueryRequest {
             reply_token: String::new(),
             line,
             then,
-            roster: false,
+            member_list: false,
         }
     }
 }
@@ -257,10 +257,10 @@ impl Core {
         self.push_query(QueryRequest::new(&MOTD_LIST, line, Some(Then::ShowMotd)));
     }
 
-    pub(in crate::bridge) fn query_roster(&mut self) {
+    pub(in crate::bridge) fn query_member_list(&mut self) {
         let line = "g members".to_string();
         self.push_query(QueryRequest {
-            roster: true,
+            member_list: true,
             ..QueryRequest::new(&ONLINE, line, None)
         });
     }
@@ -293,8 +293,8 @@ impl Core {
             .map(|line| line.trim())
             .filter(|line| !line.is_empty())
             .collect();
-        if request.roster {
-            return self.roster_received(&lines, output.online, now);
+        if request.member_list {
+            return self.member_list_read(&lines, output.online, now);
         }
         if let Some(Then::ShowMotd) = request.then {
             return self.motd_listed(Ok(&lines));
@@ -347,8 +347,8 @@ impl Core {
         if let Outcome::Output(output) = outcome {
             return self.finish_query(request, output, now);
         }
-        if request.roster {
-            return self.roster_failed(now);
+        if request.member_list {
+            return self.member_list_failed(now);
         }
         match request.then {
             Some(Then::ShowMotd) => self.motd_listed(Err(NO_ANSWER)),

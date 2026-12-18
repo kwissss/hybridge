@@ -4,7 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 use super::answer_style::thousands;
 use super::cards::{YELLOW, alert};
 use super::commands::guild::SETRANK;
-use super::directory::{Player, Waiting};
+use super::directory::Player;
 use super::lookups::{Ask, Purpose};
 use super::panel_pages::Area;
 use super::runner::Owner;
@@ -66,7 +66,7 @@ pub(super) struct Judgement {
     pub(super) wanted: Vec<Player>,
     pub(super) known: usize,
     pub(super) waiting: Option<&'static str>,
-    // The members of chosen ranks whose UUID the player directory does not know.
+    // The members of chosen ranks whose listed name is pending.
     pub(super) unknown: Vec<String>,
     // The members whom a days rule could move but who have no join date.
     pub(super) no_join_date: usize,
@@ -97,10 +97,6 @@ pub(super) struct AutoRanks {
     fetching: HashSet<String>,
     // Asked since the page opened or the run started, so a failed fetch waits for the next one.
     tried: HashSet<String>,
-    // The members whose UUID the player directory looks for, and the lowercase names asked
-    // since the page opened or the run started.
-    pub(super) finding: Waiting<()>,
-    asked: HashSet<String>,
     running: bool,
 }
 
@@ -120,7 +116,6 @@ impl AutoRanks {
 
     pub(super) fn retry_levels(&mut self) {
         self.tried.clear();
-        self.asked.clear();
     }
 }
 
@@ -138,7 +133,7 @@ impl Core {
             judgement.waiting = Some(NO_KEY);
             return judgement;
         }
-        if !self.roster_known() {
+        if !self.member_list_known() {
             judgement.waiting = Some(READING_LIST);
             return judgement;
         }
@@ -155,20 +150,23 @@ impl Core {
             }
         };
         let wall = self.wall_time(now);
-        let ranks = self.roster_ranks();
+        let ranks = self.guild_ranks();
         let place = |rank: &str| ranks.place(rank);
-        for (name, rank) in self.roster_members() {
-            let Some(from) = rank.as_deref().and_then(place) else {
+        for member in self.listed_members() {
+            let Some(from) = member.rank.and_then(place) else {
                 continue;
             };
             let chosen = rules.iter().any(|rule| place(&rule.rank) == Some(from));
-            if !chosen || self.bridge_account.is(name) {
-                continue;
-            }
-            let Some(uuid) = self.uuid_of(name) else {
-                judgement.unknown.push(name.clone());
+            let name = member.name.to_string();
+            let Some(uuid) = member.uuid else {
+                if chosen {
+                    judgement.unknown.push(name);
+                }
                 continue;
             };
+            if !chosen || self.bridge_account.is(uuid) {
+                continue;
+            }
             let higher: Vec<(usize, &RankRule)> = rules
                 .iter()
                 .filter_map(|rule| Some((place(&rule.rank)?, rule)))
@@ -201,7 +199,7 @@ impl Core {
                 .min_by_key(|&(to, _)| to);
             if let Some((to, rule)) = best {
                 judgement.promotions.push(Promotion {
-                    name: name.clone(),
+                    name,
                     from: ranks.name(from).into(),
                     to: ranks.name(to).into(),
                     rule: rule.clone(),
@@ -251,7 +249,7 @@ impl Core {
             return actions;
         }
         actions.extend(self.fetch_levels(&rules, now));
-        if !self.auto_ranks.fetching.is_empty() || !self.auto_ranks.finding.is_empty() {
+        if !self.auto_ranks.fetching.is_empty() || self.member_list_finding() {
             return actions;
         }
         self.auto_ranks.running = false;
@@ -298,16 +296,8 @@ impl Core {
     // The UUIDs and the SkyBlock levels that the rules need and nobody asked for yet.
     fn fetch_levels(&mut self, rules: &[RankRule], now: Instant) -> Vec<Action> {
         let wall = self.wall_time(now);
-        let Judgement {
-            wanted, unknown, ..
-        } = self.judge(rules, now);
+        let Judgement { wanted, .. } = self.judge(rules, now);
         let mut actions = Vec::new();
-        for name in unknown {
-            if self.auto_ranks.asked.insert(name.to_ascii_lowercase()) {
-                self.auto_ranks.finding.push(&name, ());
-                actions.extend(self.find_uuid(&name, now));
-            }
-        }
         for Player { uuid, name } in wanted {
             let ranks = &self.auto_ranks;
             let fresh = ranks

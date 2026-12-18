@@ -3,6 +3,7 @@ use std::num::NonZeroU64;
 use super::cards::YELLOW;
 use super::commands::{self, Definition, Level};
 use super::components::BUTTONS_IN_A_ROW;
+use super::member_list::ListWanted;
 use super::panel_pages::{Answer, Area, Blocks, Click, Control, Page};
 use super::panel_view::{Block, PanelButton, Select, Style, page_button};
 use super::permissions::RolePermissions;
@@ -12,7 +13,7 @@ use super::{Action, Card, Core};
 pub(super) static PAGE: Page = Page {
     // The rank ceilings need the guild's ranks.
     opened: |core, _, _| {
-        core.want_roster();
+        core.want_member_list(ListWanted::Any);
         Vec::new()
     },
     control: |core, click| core.permissions_control(click),
@@ -103,11 +104,11 @@ impl Core {
         }
         let ceiling = row.and_then(|row| row.rank_ceiling.clone());
         let mut text = format!("**Highest rank that <@&{role}> may give**");
-        if !self.roster_known() {
+        if !self.member_list_known() {
             text.push_str("\n-# Reading the guild's ranks from its member list…");
         }
         blocks.push(Block::Text(text));
-        let mut ranks = self.roster_ranks().names().to_vec();
+        let mut ranks = self.guild_ranks().names().to_vec();
         if let Some(rank) = &ceiling
             && !ranks.contains(rank)
         {

@@ -129,13 +129,6 @@ fn a_stored_name_needs_no_mojang_request() {
         now,
     );
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
-    core.handle(
-        fetched(
-            Fetch::UuidOfName("kristiaaaaaaaaan".into()),
-            super::members_page::MOJANG_BRIDGE_ACCOUNT,
-        ),
-        now,
-    );
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
     super::members_page::feed(&mut core, bob_listed(), later);
@@ -173,8 +166,9 @@ fn mojang_requests_go_out_five_at_a_time_and_a_waiting_member_goes_first() {
     };
     let owned =
         |actions: &[Action]| -> Vec<Fetch> { fetches(actions).into_iter().cloned().collect() };
+    // Bob's lookup from the member list took the first of the 5.
     let first = owned(&answer);
-    assert_eq!(first.len(), 5, "{first:?}");
+    assert_eq!(first.len(), 4, "{first:?}");
     let ban = officer_slash("ban", &["alex", "griefing"], "t1");
     assert_eq!(fetches(&core.handle(ban, later)), Vec::<&Fetch>::new());
     let soon = core.handle(Event::Tick, later + Duration::from_secs(4));

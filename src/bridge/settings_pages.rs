@@ -1,5 +1,6 @@
 use super::Core;
 use super::commands::Level;
+use super::member_list::ListWanted;
 use super::panel_pages::{Blocks, Page, Summary};
 use super::panel_view::Block;
 use super::setting::Key;
@@ -35,7 +36,7 @@ pub(super) static ROLES: Page = Page {
     }),
     // The rank roles need the guild's ranks.
     opened: |core, _, _| {
-        core.want_roster();
+        core.want_member_list(ListWanted::Any);
         Vec::new()
     },
     ..Page::new(
@@ -104,7 +105,7 @@ pub(super) static HYPIXEL: Page = Page {
 };
 
 fn roles_summary(core: &Core) -> String {
-    let ranks = core.roster_ranks().names();
+    let ranks = core.guild_ranks().names();
     let set = core.settings.rank_roles();
     let rank_count = if ranks.is_empty() {
         format!("{} set", set.len())

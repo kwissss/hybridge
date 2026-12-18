@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::chat_line::Rejection;
-use super::{AccountState, Action, GREEN, RED, alert};
+use super::{AccountState, Action, Core, GREEN, RED, alert};
 
 // A mute can end without a line in chat, so a bridge account that cannot speak
 // writes the online line again after this long.
@@ -11,6 +11,8 @@ const SPEAK_CHECK_INTERVAL: Duration = Duration::from_secs(300);
 #[derive(Default)]
 pub(super) struct BridgeAccount {
     name: Option<String>,
+    // As the login gave it, so the player directory knows the account without Mojang.
+    uuid: Option<String>,
     // Learned from the guild's own output, such as the online list.
     guild: Option<String>,
     // None until Hypixel shows how the bridge account stands.
@@ -23,16 +25,22 @@ impl BridgeAccount {
         self.name.as_deref()
     }
 
-    pub(super) fn is(&self, player: &str) -> bool {
-        self.name.as_deref() == Some(player)
+    pub(super) fn uuid(&self) -> Option<&str> {
+        self.uuid.as_deref()
     }
 
-    pub(super) fn logged_in(&mut self, name: String) {
+    pub(super) fn is(&self, uuid: &str) -> bool {
+        self.uuid.as_deref() == Some(uuid)
+    }
+
+    pub(super) fn logged_in(&mut self, name: String, uuid: String) {
         self.name = Some(name);
+        self.uuid = Some(uuid);
     }
 
     pub(super) fn logged_out(&mut self) {
         self.name = None;
+        self.uuid = None;
     }
 
     pub(super) fn guild(&self) -> Option<&str> {
@@ -114,5 +122,14 @@ impl BridgeAccount {
             ),
         };
         vec![Action::alert(alert), Action::SetAccountState(state)]
+    }
+}
+
+impl Core {
+    // A name from a chat line is the bridge account's when the player directory gives it the
+    // account's UUID.
+    pub(super) fn bridge_account_named(&self, player: &str) -> bool {
+        self.uuid_of(player)
+            .is_some_and(|uuid| self.bridge_account.is(uuid))
     }
 }

@@ -129,7 +129,7 @@ impl Core {
         };
         // Without a member list, a member's last seen time shows that they are in the guild.
         let member = self
-            .roster_lists(&uuid)
+            .listed(&uuid)
             .unwrap_or_else(|| self.last_seen.has(&uuid));
         if member {
             return refuse(&action, reply, &guild::already_member(&name));

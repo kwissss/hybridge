@@ -138,13 +138,13 @@ impl Core {
 
     fn rank_roles(&self, panel: NonZeroU64, set: &[(String, NonZeroU64)]) -> Vec<Block> {
         let mut blocks = Vec::new();
-        let mut ranks = self.roster_ranks().names().to_vec();
+        let mut ranks = self.guild_ranks().names().to_vec();
         for (rank, _) in set {
             if !ranks.contains(rank) {
                 ranks.push(rank.clone());
             }
         }
-        if !self.roster_known() {
+        if !self.member_list_known() {
             blocks.push(Block::Text(
                 if self.connections.minecraft() {
                     "-# Reading the guild's ranks from its member list…"

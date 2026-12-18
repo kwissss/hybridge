@@ -18,7 +18,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         match chat_line::parse(&line) {
-            Some(ChatLine::Message { name, .. }) if self.bridge_account.is(&name) => {
+            Some(ChatLine::Message { name, .. }) if self.bridge_account_named(&name) => {
                 let relayed = self.send_queue.delivered().map(Action::RelayedToGame);
                 let mut actions: Vec<Action> = relayed.into_iter().collect();
                 actions.extend(self.bridge_account.spoke(now));
@@ -65,7 +65,7 @@ impl Core {
                     invite
                 });
                 if let Some(player) = player.as_deref() {
-                    actions.extend(self.roster_notification(kind, &text, player, now));
+                    actions.extend(self.member_list_notification(kind, &text, player, now));
                     actions.extend(self.mute_notification(kind, &text, player, now));
                     actions.extend(self.seen_notification(kind, player, now));
                     let kick = officer.as_ref().and_then(|officer| officer.kick.clone());
@@ -96,7 +96,7 @@ impl Core {
                         let text =
                             moderation::credit(&text, self.bridge_account.name(), &officer.label);
                         // The notice names the officer, so the bridge account's head would mislead.
-                        let player = player.filter(|player| !self.bridge_account.is(player));
+                        let player = player.filter(|player| !self.bridge_account_named(player));
                         (text, player)
                     }
                     None => (text, player),

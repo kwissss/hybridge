@@ -100,6 +100,10 @@ _Avoid_: Welcome message (the line for a player who joins), guild description
 A MOTD that the bridge writes at a start time that an officer sets on the MOTD page. At the optional end time, the bridge writes the MOTD from before again, unless someone changed the MOTD in the game in between. There is one schedule at a time.
 _Avoid_: Timed MOTD, MOTD event
 
+**Member list**:
+The guild's members and their ranks, which the bridge reads in the game with `/g list`. The bridge holds each member by UUID: a listed name that the player directory does not know yet waits as pending until the directory answers. It reads the list after a login, when a feature needs a fresh one, and every 6 hours while role sync or auto-link is on. Joins, leaves, kicks, and rank changes update it between reads.
+_Avoid_: Roster
+
 **Last seen**:
 The last time that a guild member was in the game, as the bridge saw it: in guild chat or officer chat, in a login or logout, or with an online dot in the member list. Officers see it on the Members page. The bridge keeps it by the member's UUID, so a new name keeps it.
 _Avoid_: Last online, last active, activity

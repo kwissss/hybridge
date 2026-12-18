@@ -66,13 +66,13 @@ impl Core {
             return blocks;
         }
         let protected = self.settings.protected_ranks();
-        let mut ranks = self.roster_ranks().names().to_vec();
+        let mut ranks = self.guild_ranks().names().to_vec();
         for rank in protected {
             if !ranks.contains(rank) {
                 ranks.push(rank.clone());
             }
         }
-        if !self.roster_known() {
+        if !self.member_list_known() {
             blocks.push(Block::Text(
                 "-# Reading the guild's ranks from its member list…".into(),
             ));

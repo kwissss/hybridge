@@ -440,3 +440,13 @@ fn an_invite_from_before_a_restart_gives_its_rank_and_names_the_officer() {
         [Action::SendInGame("g setrank Steve Veteran".into())]
     );
 }
+
+// The login gives the bridge account's UUID, so its rank needs no answer of the directory.
+#[test]
+fn the_bridge_account_rank_comes_from_the_uuid_of_its_login() {
+    let (mut core, now) = listed_core(Kept::default());
+    assert_eq!(
+        rank_suggestions(&mut core, "", now),
+        suggested(&["Officer", "Veteran", "Senior Member", "Member"])
+    );
+}

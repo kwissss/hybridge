@@ -91,17 +91,27 @@ impl Core {
             && self.settings.guild_channel().is_some()
     }
 
-    pub(super) fn auto_link_queue(&mut self, players: Vec<String>, now: Instant) -> Vec<Action> {
+    // Each player by UUID once the player directory knows it, and by name, which the check
+    // looks up.
+    pub(super) fn auto_link_queue(
+        &mut self,
+        players: Vec<(Option<String>, String)>,
+        now: Instant,
+    ) -> Vec<Action> {
         if !self.auto_link_on() {
             return vec![];
         }
+        // The bridge account's profile can name an admin, who is not that player.
         let unlinked: Vec<(String, bool)> = players
             .into_iter()
-            .filter(|player| self.link_of_player(player).is_none())
-            .map(|player| {
-                let recent = self
-                    .uuid_of(&player)
-                    .and_then(|uuid| self.auto_links.checked.get(uuid))
+            .filter(|(uuid, _)| {
+                uuid.as_deref().is_none_or(|uuid| {
+                    self.link_of_uuid(uuid).is_none() && !self.bridge_account.is(uuid)
+                })
+            })
+            .map(|(uuid, player)| {
+                let recent = uuid
+                    .and_then(|uuid| self.auto_links.checked.get(&uuid))
                     .is_some_and(|at| now.duration_since(*at) < RECHECK);
                 (player, recent)
             })
@@ -117,9 +127,7 @@ impl Core {
                     .current
                     .as_ref()
                     .is_some_and(|(current, _)| current.eq_ignore_ascii_case(&key));
-            // The bridge account's profile can name an admin, who is not that player.
-            let bridge = self.bridge_account.is(&player);
-            if !recent && !waiting && !bridge {
+            if !recent && !waiting {
                 auto.queue.push_back(player);
             }
         }

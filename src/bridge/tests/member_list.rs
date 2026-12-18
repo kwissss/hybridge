@@ -140,3 +140,60 @@ fn list_from_a_bridge_channel_stays_out_of_the_game() {
     assert!(matches!(card_of(&actions).sections[..], [_, _]));
     assert_eq!(sends_over_time(&mut core, actions, later), []);
 }
+
+// The directory knows Steve, and the bridge account from its login, so only Alex and Bob wait.
+#[test]
+fn each_listed_name_that_the_directory_does_not_know_is_looked_up_at_arrival() {
+    let (mut core, now) = steve_known();
+    core.handle(slash("list", 9, "t0"), now);
+    sends_over_time(&mut core, Vec::new(), now);
+    let actions = feed(&mut core, four_members(), now + Duration::from_secs(6));
+    assert_eq!(
+        super::members_page::fetches(&actions),
+        [
+            &Fetch::UuidOfName("alex".into()),
+            &Fetch::UuidOfName("bob".into())
+        ]
+    );
+}
+
+// The member list holds Alex as pending until Mojang names him, and then his link gets the
+// roles of his rank.
+#[test]
+fn a_linked_member_whom_the_directory_did_not_know_gets_the_roles_once_mojang_names_them() {
+    let member = NonZeroU64::new(32).unwrap();
+    let officer = NonZeroU64::new(33).unwrap();
+    let (mut core, now) = connected_core_with((
+        settings()
+            .with_guild_member_roles(vec![member])
+            .with_rank_roles(vec![("Officer".into(), officer)]),
+        Kept {
+            links: vec![super::auto_links::link(8, "Alex")],
+            ..Kept::default()
+        },
+    ));
+    core.handle(Event::Tick, now);
+    let listed = feed(
+        &mut core,
+        list_of(vec![
+            line("                             -- Officer --"),
+            listed("[VIP] Alex ●  ", &[true]),
+        ]),
+        now,
+    );
+    assert!(
+        listed.contains(&Action::Fetch(Fetch::UuidOfName("alex".into()))),
+        "{listed:?}"
+    );
+    let actions = core.handle(super::auto_links::mojang("Alex"), now);
+    assert!(
+        actions.contains(&Action::SyncRoles {
+            channel: Some(GUILD_CHANNEL),
+            member: super::auto_links::id(8),
+            add: vec![member, officer],
+            remove: vec![],
+            nickname: None,
+        }),
+        "{actions:?}"
+    );
+}

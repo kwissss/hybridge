@@ -108,7 +108,7 @@ fn an_officer_opens_the_page_and_it_lists_the_members_by_rank() {
         }
     }));
     core.handle(Event::Connected(Side::Discord), now);
-    core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
+    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
     let opened = officer_opens(&mut core, now);
     let shown = text(panel_of(&opened));
     assert!(
@@ -145,8 +145,12 @@ fn online_dots_in_the_member_list_set_the_last_seen_time() {
         .into_iter()
         .filter(|action| matches!(action, Action::Fetch(_)))
         .collect();
-    // The bridge account needs no time, and Alex and Bob are offline.
-    assert_eq!(fetches, [Action::Fetch(Fetch::UuidOfName("steve".into()))]);
+    // The member list asks Mojang for each name that the directory does not know, and Steve's
+    // online dot waits for the same answer. The login named the bridge account.
+    assert_eq!(
+        fetches,
+        ["alex", "bob", "steve"].map(|name| Action::Fetch(Fetch::UuidOfName(name.into())))
+    );
     let saved: Vec<Action> = core
         .handle(
             fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
@@ -190,7 +194,7 @@ fn a_logout_after_the_list_shows_the_time_in_place_of_online_now() {
 fn core_with_rows(rows: &[(&str, &str, u64)]) -> (Core, Instant) {
     let (mut core, now) = connected_core_with(seen_members(rows));
     core.handle(Event::Connected(Side::Discord), now);
-    core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
+    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
     let opened = officer_opens(&mut core, now);
     sends_over_time(&mut core, opened, now);
     (core, now + Duration::from_secs(6))
@@ -247,8 +251,6 @@ fn a_member_list_drops_the_rows_of_members_who_left() {
 // Written by hand in the shape of the guild endpoint, as Hypixel's own Java client reads it:
 // each member's UUID, join time in milliseconds, and guild experience by day for 7 days.
 pub(super) const HYPIXEL_GUILD: &str = include_str!("fixtures/hypixel_guild.json");
-pub(super) const MOJANG_BRIDGE_ACCOUNT: &str =
-    r#"{"id":"4e2d8f3a9b1c4d5e8f7a6b5c4d3e2f1a","name":"KRISTIAAAAAAAAAN"}"#;
 pub(super) const BRIDGE_ACCOUNT: &str = "4e2d8f3a9b1c4d5e8f7a6b5c4d3e2f1a";
 
 pub(super) fn fetches(actions: &[Action]) -> Vec<&Fetch> {
@@ -277,26 +279,15 @@ pub(super) fn opened_with_key() -> (Core, Instant) {
     let opened = officer_opens(&mut core, now);
     assert_eq!(
         fetches(&opened),
-        [
-            &Fetch::KeyCheck,
-            &Fetch::UuidOfName("kristiaaaaaaaaan".into())
-        ],
+        [&Fetch::KeyCheck, &Fetch::Guild(BRIDGE_ACCOUNT.into())],
         "{opened:?}"
     );
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
-    let answer = core.handle(
-        fetched(
-            Fetch::UuidOfName("kristiaaaaaaaaan".into()),
-            MOJANG_BRIDGE_ACCOUNT,
-        ),
-        now,
-    );
-    assert_eq!(fetches(&answer), [&Fetch::Guild(BRIDGE_ACCOUNT.into())]);
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
     let listed = feed(&mut core, steve_and_bob_offline(), later);
-    // The last seen rows give the UUIDs, so a large guild sends no Mojang request per member.
-    assert_eq!(fetches(&listed), Vec::<&Fetch>::new());
+    // Steve's last seen row gives his UUID, so only Bob's name asks Mojang.
+    assert_eq!(fetches(&listed), [&Fetch::UuidOfName("bob".into())]);
     (core, later)
 }
 
@@ -360,7 +351,8 @@ fn without_a_key_the_page_asks_no_api() {
     assert_eq!(fetches(&opened), Vec::<&Fetch>::new());
     sends_over_time(&mut core, opened, now);
     let listed = feed(&mut core, steve_offline(), now + Duration::from_secs(6));
-    assert_eq!(fetches(&listed), Vec::<&Fetch>::new());
+    // Only Mojang hears of Steve, whose name the directory does not know.
+    assert_eq!(fetches(&listed), [&Fetch::UuidOfName("steve".into())]);
     assert!(edited(&listed).ends_with("⚫ **Steve** · not seen yet"));
 }
 
@@ -396,7 +388,7 @@ fn a_member_with_an_inactivity_notice_shows_as_away_until_its_end() {
         ..Kept::default()
     });
     core.handle(Event::Connected(Side::Discord), now);
-    core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
+    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
     let opened = officer_opens(&mut core, now);
     sends_over_time(&mut core, opened, now);
     let shown = edited(&feed(

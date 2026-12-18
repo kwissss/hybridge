@@ -106,7 +106,7 @@ impl Core {
     }
 
     fn welcome(&mut self, player: &str) {
-        if self.settings.welcome() && !self.bridge_account.is(player) {
+        if self.settings.welcome() && !self.bridge_account_named(player) {
             let text = self.settings.welcome_template().replace(PLAYER, player);
             self.answer_in_game(Some(Chat::Guild), text);
         }

@@ -100,7 +100,7 @@ impl Core {
 
     fn draft_blocks(&self, panel: NonZeroU64) -> Vec<Block> {
         let draft = &self.auto_ranks.draft;
-        let mut ranks = self.roster_ranks().names().to_vec();
+        let mut ranks = self.guild_ranks().names().to_vec();
         for rule in draft {
             if !ranks.contains(&rule.rank) {
                 ranks.push(rule.rank.clone());
@@ -111,7 +111,7 @@ impl Core {
             "### Rules\nPress a rank to choose it, then pick a chosen rank to set the conditions to reach it.".to_string(),
         ];
         lines.extend(ranks.iter().filter_map(|rank| chosen(rank)).map(rule_line));
-        if !self.roster_known() {
+        if !self.member_list_known() {
             lines.push("-# Reading the guild's ranks from its member list…".into());
         }
         if *draft != self.auto_ranks.rules {

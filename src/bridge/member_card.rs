@@ -89,17 +89,14 @@ fn ban_text(ban: &Ban) -> String {
 impl Core {
     // The card is private, so an action never changes the shared panel for others.
     pub(super) fn member_picked(&self, player: &str, interaction: Interaction) -> Vec<Action> {
-        let rank = self
-            .roster_members()
-            .find(|(name, _)| name.eq_ignore_ascii_case(player))
-            .and_then(|(_, rank)| rank.as_deref())
-            .unwrap_or("not known yet");
-        let seen = match self.presence(player) {
-            Presence::Online => "🟢 Online now".to_string(),
-            Presence::Seen(at) => format!("⚫ Seen <t:{}:R>", unix(at)),
-            Presence::NotSeen => "⚫ Not seen yet".into(),
+        let rank = self.listed_rank_of(player).unwrap_or("not known yet");
+        let uuid = self.uuid_of(player);
+        let seen = match uuid.map(|uuid| self.presence(uuid)) {
+            Some(Presence::Online) => "🟢 Online now".to_string(),
+            Some(Presence::Seen(at)) => format!("⚫ Seen <t:{}:R>", unix(at)),
+            Some(Presence::NotSeen) | None => "⚫ Not seen yet".into(),
         };
-        let linked = self.link_of_player(player);
+        let linked = uuid.and_then(|uuid| self.link_of_uuid(uuid));
         let mut link = match linked {
             Some(link) => format!("Linked to <@{}>", link.discord),
             None => "No linked Discord user".into(),
@@ -110,7 +107,6 @@ impl Core {
                 link.push_str(&format!("\n-# {}", notice.reason));
             }
         }
-        let uuid = self.uuid_of(player);
         let ban = uuid.and_then(|uuid| self.bans.of(uuid));
         let ban_line = match (uuid, ban) {
             (None, _) => {
