@@ -94,7 +94,7 @@ impl Core {
     fn auto_ranks_page(&self, panel: NonZeroU64) -> Vec<Block> {
         let mut blocks = vec![
             Block::Text(
-                "## 📈 Automatic ranks\nOnce a day, members move up the ladder to the highest rank whose conditions they meet. Nobody moves down.".into(),
+                "## Automatic ranks\nOnce a day, members move up the ladder to the highest rank whose conditions they meet. Nobody moves down.".into(),
             ),
             Block::Divider { big: false },
         ];

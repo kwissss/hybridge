@@ -7,7 +7,7 @@ pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### 🛡️ Access\nOfficers {} · Admins {}",
+                "### Access\nOfficers {} · Admins {}",
                 core.shown(Key::OfficerRoles),
                 core.shown(Key::AdminRoles),
             )
@@ -19,7 +19,7 @@ pub(super) static PAGE: Page = Page {
         Level::Admin,
         Blocks::Own(|core, panel, _| {
             let mut blocks = vec![
-                Block::Text("## 🛡️ Access\nWho can use officer and admin commands.".into()),
+                Block::Text("## Access\nWho can use officer and admin commands.".into()),
                 Block::Divider { big: false },
             ];
             blocks.extend(core.setting_fields(panel, Area::Access));

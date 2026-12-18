@@ -80,12 +80,12 @@ impl Core {
     fn member_list(&self, panel: NonZeroU64) -> Vec<Block> {
         if self.guild_data.listing() {
             return vec![Block::Text(
-                "## 👥 Members\n-# Reading the member list from Hypixel…".into(),
+                "## Member list\n-# Reading the member list from Hypixel…".into(),
             )];
         }
         if !self.member_list_known() {
             return vec![Block::Text(
-                "## 👥 Members\nHypixel didn't send the member list. Open the page again.".into(),
+                "## Member list\nHypixel didn't send the member list. Open the page again.".into(),
             )];
         }
         let members = self.members_by_rank();
@@ -99,7 +99,7 @@ impl Core {
             self.members.pages.get(&panel).copied().unwrap_or(0),
         );
         let mut lines = vec![
-            "## 👥 Members".to_string(),
+            "## Member list".to_string(),
             format!("{} members · {online} online now", members.len()),
         ];
         let mut heading = None;

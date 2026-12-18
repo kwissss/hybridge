@@ -93,7 +93,7 @@ fn officers_open_the_joining_page_but_cannot_change_its_settings() {
         now,
     );
     let shown = text(panel_of(&opened));
-    assert!(shown.contains("## 🚪 Joining"), "{shown}");
+    assert!(shown.contains("## Joining"), "{shown}");
     assert_eq!(labels(panel_of(&opened)), ["Back"]);
     let control = format!("cfg:{PANEL}:toggle:joining.auto_accept");
     let refused = core.handle(input(&control, &[], &[OFFICER_ROLE], false, "b1"), now);
