@@ -213,7 +213,8 @@ async fn stop(
         let _ = tokio::time::timeout(Duration::from_secs(5), core_task).await;
     }
     // A role removal after /unlink is saved nowhere else, so the queue empties first.
-    // Docker and Kubernetes wait 30 seconds before they kill the process.
+    // With the telemetry flush, a stop can take 31 seconds, so the grace period of the
+    // container runtime must be longer.
     if !role_worker.is_finished() {
         let _ = tokio::time::timeout(Duration::from_secs(10), role_worker).await;
     }
