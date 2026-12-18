@@ -121,7 +121,7 @@ The day, in UTC, each full year after a guild member joined the guild. The bridg
 _Avoid_: Birthday, milestone, jubilee
 
 **Departure**:
-A leave or a kick of a guild member, as the bridge saw it in the guild notification. The bridge keeps every departure by UUID with the time, and for a kick who kicked and, from Discord, the reason. The join request of a returning player shows them. The bridge knows no departure from before it started to keep them.
+A leave or a kick of a guild member, as the bridge saw it in the guild notification. The bridge keeps every departure by UUID with the time, and for a kick who kicked and, from Discord, the reason. It keeps a kicker in the game by UUID too, and shows a kick without a kicker when the player directory finds no UUID for the kicker's name. The join request of a returning player shows them. The bridge knows no departure from before it started to keep them.
 _Avoid_: Exit, leave record, kick log
 
 **Change history**:

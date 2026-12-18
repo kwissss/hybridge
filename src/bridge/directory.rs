@@ -215,14 +215,16 @@ impl Core {
         self.directory.fresh_since = wall.checked_sub(FRESH);
     }
 
-    // At the start, a stale name that no link, ban, or last seen time shows goes, so the names
-    // do not grow without end. A page that still needs a name gets it back through find_name.
+    // At the start, a stale name that no link, ban, kick, or last seen time shows goes, so the
+    // names do not grow without end. A page that still needs a name gets it back through
+    // find_name.
     pub(super) fn forget_unused_names(&mut self) {
         let shown: HashSet<String> = (self.links.links.iter())
             .chain(&self.auto_links.notices)
             .map(|link| link.uuid.clone())
             .chain(self.bans.all().iter().map(|ban| ban.uuid.clone()))
             .chain(self.last_seen.uuids().map(String::from))
+            .chain(self.kicker_uuids().map(String::from))
             .collect();
         let directory = &mut self.directory;
         let fresh_since = directory.fresh_since;

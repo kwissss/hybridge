@@ -420,7 +420,13 @@ fn departures_keep_every_row_across_a_restart() {
     };
     let rows = [
         departure(1_600_000_000, None),
-        departure(1_650_000_000, Some(Kick::Game { by: "Boss".into() })),
+        departure(
+            1_650_000_000,
+            Some(Kick::Game {
+                by: Some("ec561538f3fd461daff5086b22154bce".into()),
+            }),
+        ),
+        departure(1_660_000_000, Some(Kick::Game { by: None })),
         departure(
             1_700_000_000,
             Some(Kick::Discord {

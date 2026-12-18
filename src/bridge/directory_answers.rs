@@ -23,10 +23,16 @@ impl Core {
                 actions.extend(self.seen_found(player.uuid, at, online));
             }
         }
-        for ((at, kick), found) in self.departing.collect(announcement) {
+        for ((at, kick, kicker), found) in self.departing.collect(announcement) {
             if let Ok(player) = found {
                 actions.extend(self.left_found(player.uuid.clone()));
-                actions.extend(self.departed(player.uuid, at, kick));
+                actions.extend(self.departed(player.uuid, at, kick, kicker, now));
+            }
+        }
+        // A kicker without a UUID leaves the kick without a kicker.
+        for ((uuid, at), found) in self.kicking.collect(announcement) {
+            if let Ok(kicker) = found {
+                actions.extend(self.kicker_found(&uuid, at, kicker.uuid));
             }
         }
         for ((), found) in self.roster.finding.collect(announcement) {

@@ -18,8 +18,9 @@ pub struct Departure {
 pub enum Kick {
     // An officer on Discord, through /kick or a ban.
     Discord { officer: NonZeroU64, reason: String },
-    // A player in the game. Hypixel's kick line shows no reason.
-    Game { by: String },
+    // A player in the game, by UUID, or None while or when the player directory finds no
+    // UUID for the name. Hypixel's kick line shows no reason.
+    Game { by: Option<String> },
 }
 
 // Discord allows 4,000 characters of text in one card, and a reason can be long.
@@ -36,30 +37,67 @@ impl Core {
         kick: Option<Kick>,
         now: Instant,
     ) -> Vec<Action> {
-        let kick = match kind {
-            Notification::LeftGuild => None,
-            Notification::Kicked => kick.or_else(|| {
-                let by = text.split(" was kicked from the guild by ").nth(1)?;
-                // The name comes after the rank, if the kicker has one.
-                let by = by.trim_end_matches('!').rsplit(' ').next()?;
-                Some(Kick::Game { by: by.into() })
-            }),
+        let (kick, kicker) = match (kind, kick) {
+            (Notification::LeftGuild, _) => (None, None),
+            (Notification::Kicked, Some(kick)) => (Some(kick), None),
+            (Notification::Kicked, None) => {
+                let kicker = text
+                    .split(" was kicked from the guild by ")
+                    .nth(1)
+                    // The name comes after the rank, if the kicker has one.
+                    .and_then(|by| by.trim_end_matches('!').rsplit(' ').next())
+                    .map(String::from);
+                (Some(Kick::Game { by: None }), kicker)
+            }
             _ => return vec![],
         };
         let at = self.wall_time(now);
-        self.departing.push(player, (at, kick));
+        self.departing.push(player, (at, kick, kicker));
         self.find_uuid(player, now)
     }
 
+    // The departure is saved before the kicker's UUID is found, so a restart keeps it.
     pub(super) fn departed(
         &mut self,
         uuid: String,
         at: SystemTime,
-        kick: Option<Kick>,
+        mut kick: Option<Kick>,
+        kicker: Option<String>,
+        now: Instant,
     ) -> Vec<Action> {
-        let departure = Departure { uuid, at, kick };
-        self.departures.push(departure);
+        let mut actions = Vec::new();
+        if let Some(kicker) = kicker {
+            let by = self.uuid_of(&kicker).map(String::from);
+            if by.is_none() {
+                self.kicking.push(&kicker, (uuid.clone(), at));
+                actions = self.find_uuid(&kicker, now);
+            }
+            kick = Some(Kick::Game { by });
+        }
+        self.departures.push(Departure { uuid, at, kick });
+        actions.push(Action::Save(Part::Departures(self.departures.clone())));
+        actions
+    }
+
+    pub(super) fn kicker_found(&mut self, uuid: &str, at: SystemTime, by: String) -> Vec<Action> {
+        let Some(departure) = self
+            .departures
+            .iter_mut()
+            .rfind(|departure| departure.uuid == uuid && departure.at == at)
+        else {
+            return vec![];
+        };
+        departure.kick = Some(Kick::Game { by: Some(by) });
         vec![Action::Save(Part::Departures(self.departures.clone()))]
+    }
+
+    pub(super) fn kicker_uuids(&self) -> impl Iterator<Item = &str> {
+        self.departures
+            .iter()
+            .filter_map(|departure| match &departure.kick {
+                Some(Kick::Game { by }) => by.as_deref(),
+                _ => None,
+            })
     }
 
     // The join request looked up the UUID just before, so the player directory knows it.
@@ -77,10 +115,13 @@ impl Core {
                 let when = format!("on <t:{}:f>", unix(departure.at));
                 match &departure.kick {
                     None => format!("🚪 Left the guild {when}."),
-                    Some(Kick::Game { by }) => format!(
+                    Some(Kick::Game { by: Some(by) }) => format!(
                         "👢 Kicked {when} by **{}** in the game, which shows no reason.",
-                        escaped(by)
+                        escaped(self.shown_name(by))
                     ),
+                    Some(Kick::Game { by: None }) => {
+                        format!("👢 Kicked {when} in the game, which shows no reason.")
+                    }
                     Some(Kick::Discord { officer, reason }) => {
                         format!("👢 Kicked {when} by <@{officer}>. Reason: {reason}")
                     }

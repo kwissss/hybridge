@@ -81,6 +81,7 @@ const MIGRATIONS: &[&str] = &["
     CREATE TABLE departures (
         uuid TEXT NOT NULL,
         at INTEGER NOT NULL,
+        kicked INTEGER NOT NULL,
         officer INTEGER,
         kicker TEXT,
         reason TEXT

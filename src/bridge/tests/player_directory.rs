@@ -298,7 +298,7 @@ fn a_ban_without_a_known_name_shows_the_uuid_until_mojang_names_it() {
     assert!(edited(&named).contains("**Bob** · no end"), "{named:?}");
 }
 
-// At the start, a stale name goes unless a link, a ban, or a last seen time shows it.
+// At the start, a stale name goes unless a link, a ban, a kick, or a last seen time shows it.
 #[test]
 fn a_stale_name_that_nothing_shows_goes_at_the_start() {
     let old = wall(0) - Duration::from_secs(100 * DAY);
@@ -308,9 +308,22 @@ fn a_stale_name_that_nothing_shows_goes_at_the_start() {
         at: old,
     };
     let banned = "ba11ba11ba11ba11ba11ba11ba11ba11";
+    let kicker = "b0551111111111111111111111111111";
+    let kick = Departure {
+        uuid: BOB.into(),
+        at: old,
+        kick: Some(Kick::Game {
+            by: Some(kicker.into()),
+        }),
+    };
     let (mut core, now) = ready_core_with(without_key(Kept {
         bans: vec![ban_of(banned)],
-        player_names: vec![named(BOB, "Bob"), named(banned, "Banned")],
+        departures: vec![kick],
+        player_names: vec![
+            named(BOB, "Bob"),
+            named(banned, "Banned"),
+            named(kicker, "Boss"),
+        ],
         ..Kept::default()
     }));
     ban_steve(&mut core, now);
@@ -320,6 +333,7 @@ fn a_stale_name_that_nothing_shows_goes_at_the_start() {
     );
     let saved = Action::Save(Part::PlayerNames(vec![
         steve_named(wall(2)),
+        named(kicker, "Boss"),
         named(banned, "Banned"),
     ]));
     assert!(answered.contains(&saved), "{answered:?}");

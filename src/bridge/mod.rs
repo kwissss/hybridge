@@ -221,8 +221,10 @@ pub struct Core {
     limit_uses: LimitUses,
     join_dates: HashMap<String, JoinDate>,
     departures: Vec<Departure>,
-    // A departure waits for the UUID with its time and kick.
-    departing: Waiting<(SystemTime, Option<Kick>)>,
+    // A departure waits for the UUID with its time, kick, and the name of the kicker in the game.
+    departing: Waiting<(SystemTime, Option<Kick>, Option<String>)>,
+    // A saved departure, by UUID and time, waits for the UUID of the kicker in the game.
+    kicking: Waiting<(String, SystemTime)>,
     unhandled: Unhandled,
 }
 
@@ -264,6 +266,7 @@ impl Core {
                 .collect(),
             departures,
             departing: Waiting::default(),
+            kicking: Waiting::default(),
             moderation: Moderation::new(pending_approvals),
             settings,
             connections: Connections::default(),

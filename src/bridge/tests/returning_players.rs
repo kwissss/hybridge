@@ -1,4 +1,4 @@
-use super::auto_links::{MOJANG_STEVE, STEVE};
+use super::auto_links::{MOJANG_STEVE, STEVE, directory_knows, uuid_for};
 use super::join_requests::{NOT_BANNED, NOT_LINKED, REQUEST, request_card, request_post};
 use super::moderation::{KICKED, OFFICER, officer_slash, press, submit};
 use super::*;
@@ -38,17 +38,100 @@ fn a_leave_writes_a_departure_by_uuid() {
     );
 }
 
+const KICKED_BY_BOSS: &str = "[VIP] Steve was kicked from the guild by [MVP++] Boss!";
+
+fn boss() -> String {
+    uuid_for("Boss")
+}
+
+fn kicked_by(by: Option<String>) -> Option<Kick> {
+    Some(Kick::Game { by })
+}
+
 #[test]
-fn a_kick_in_the_game_writes_who_kicked() {
-    let (mut core, now) = ready_core();
-    core.handle(
-        line("[VIP] Steve was kicked from the guild by [MVP++] Boss!"),
-        now,
+fn a_kick_by_a_known_member_writes_the_kicker_uuid() {
+    let (mut core, now) = ready_core_with((
+        settings(),
+        Kept {
+            player_names: directory_knows(&["Boss"]),
+            last_seen: vec![Seen {
+                uuid: boss(),
+                at: wall(0),
+            }],
+            ..Kept::default()
+        },
+    ));
+    core.handle(line(KICKED_BY_BOSS), now);
+    let actions = core.handle(mojang_steve(), now);
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, Action::Fetch(_))),
+        "{actions:?}"
     );
-    let by = Kick::Game { by: "Boss".into() };
+    assert_eq!(
+        departures(actions),
+        [steve_left(1_700_000_002, kicked_by(Some(boss())))]
+    );
+}
+
+fn mojang_boss(name: &str) -> Event {
+    let body = format!(r#"{{"id":"{}","name":"{name}"}}"#, boss());
+    fetched(Fetch::UuidOfName(name.to_ascii_lowercase()), &body)
+}
+
+// The departure does not wait for the kicker, so a restart in between keeps it.
+#[test]
+fn a_kicker_who_renames_later_shows_under_the_new_name() {
+    let (mut core, now) = ready_core_with(without_key());
+    core.handle(line(KICKED_BY_BOSS), now);
     assert_eq!(
         departures(core.handle(mojang_steve(), now)),
-        [steve_left(1_700_000_002, Some(by))]
+        [steve_left(1_700_000_002, kicked_by(None))]
+    );
+    assert_eq!(
+        departures(core.handle(mojang_boss("Boss"), now)),
+        [steve_left(1_700_000_002, kicked_by(Some(boss())))]
+    );
+    core.handle(mojang_boss("BigBoss"), now);
+    let mut card = request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true);
+    card.sections.push(
+        "👢 Kicked on <t:1700000002:f> by **BigBoss** in the game, which shows no reason.".into(),
+    );
+    assert_eq!(
+        untagged(without_saves(core.handle(line(REQUEST), now))),
+        [known(
+            untagged_post(Post::Card {
+                channel: OFFICER_CHANNEL,
+                card,
+            }),
+            STEVE
+        )]
+    );
+}
+
+#[test]
+fn a_kicker_whom_mojang_does_not_know_leaves_a_kick_without_a_kicker() {
+    let (mut core, now) = ready_core_with(without_key());
+    core.handle(line(KICKED_BY_BOSS), now);
+    assert_eq!(
+        departures(core.handle(mojang_steve(), now)),
+        [steve_left(1_700_000_002, kicked_by(None))]
+    );
+    let no_player = fetched_with_limit(Fetch::UuidOfName("boss".into()), 404, "", None);
+    assert_eq!(departures(core.handle(no_player, now)), []);
+    let mut card = request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true);
+    card.sections
+        .push("👢 Kicked on <t:1700000002:f> in the game, which shows no reason.".into());
+    assert_eq!(
+        untagged(without_saves(core.handle(line(REQUEST), now))),
+        [known(
+            untagged_post(Post::Card {
+                channel: OFFICER_CHANNEL,
+                card,
+            }),
+            STEVE
+        )]
     );
 }
 
@@ -90,9 +173,10 @@ fn a_join_request_shows_the_leaves_and_kicks_of_the_player() {
     let (mut core, now) = connected_core_with((
         without_key(),
         Kept {
+            player_names: directory_knows(&["Boss"]),
             departures: vec![
                 steve_left(1_600_000_000, None),
-                steve_left(1_650_000_000, Some(Kick::Game { by: "Boss".into() })),
+                steve_left(1_650_000_000, kicked_by(Some(boss()))),
                 steve_left(1_690_000_000, Some(kick)),
             ],
             ..Kept::default()
