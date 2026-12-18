@@ -110,7 +110,7 @@ pub use events::{
     ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response, Side, SlashCommand,
 };
 use fetch_queue::FetchQueue;
-pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit};
+pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
 use hypixel_news::HypixelNews;
 pub use inactivity::InactivityNotice;
 pub use invites::Invite;

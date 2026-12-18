@@ -30,14 +30,25 @@ pub enum Fetch {
     SkyBlockVersion,
 }
 
-impl Fetch {
-    fn mojang(&self) -> bool {
-        matches!(self, Fetch::UuidOfName(_) | Fetch::NameOfUuid(_))
-    }
-
+// Where a fetch goes, which picks its rate policy.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Source {
+    Mojang,
+    // The Hypixel API with the API key.
+    Hypixel,
     // Hypixel news needs no API key, so no rate policy holds it.
-    pub fn news(&self) -> bool {
-        matches!(self, Fetch::HypixelStatus | Fetch::SkyBlockVersion)
+    News,
+}
+
+impl Fetch {
+    pub fn source(&self) -> Source {
+        match self {
+            Fetch::UuidOfName(_) | Fetch::NameOfUuid(_) => Source::Mojang,
+            Fetch::HypixelStatus | Fetch::SkyBlockVersion => Source::News,
+            Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck | Fetch::Guild(_) => {
+                Source::Hypixel
+            }
+        }
     }
 }
 
@@ -61,7 +72,10 @@ pub struct RateLimit {
 }
 
 pub(super) fn unavailable(fetch: &Fetch) -> String {
-    let api = if fetch.mojang() { "Mojang" } else { "Hypixel" };
+    let api = match fetch.source() {
+        Source::Mojang => "Mojang",
+        Source::Hypixel | Source::News => "Hypixel",
+    };
     format!("The {api} API is not available. Try again later.")
 }
 
@@ -95,21 +109,20 @@ impl FetchQueue {
         if !self.asked.insert(fetch.clone()) {
             return vec![];
         }
-        if fetch.news() {
-            return vec![fetch];
-        }
-        if !fetch.mojang() {
-            self.hypixel.held.push_back(fetch);
-        } else {
-            let held = &mut self.mojang.held;
-            let at = match fetch {
-                Fetch::NameOfUuid(_) => held.len(),
-                _ => held
-                    .iter()
-                    .position(|held| matches!(held, Fetch::NameOfUuid(_)))
-                    .unwrap_or(held.len()),
-            };
-            held.insert(at, fetch);
+        match fetch.source() {
+            Source::News => return vec![fetch],
+            Source::Hypixel => self.hypixel.held.push_back(fetch),
+            Source::Mojang => {
+                let held = &mut self.mojang.held;
+                let at = match fetch {
+                    Fetch::NameOfUuid(_) => held.len(),
+                    _ => held
+                        .iter()
+                        .position(|held| matches!(held, Fetch::NameOfUuid(_)))
+                        .unwrap_or(held.len()),
+                };
+                held.insert(at, fetch);
+            }
         }
         self.tick(now)
     }
@@ -117,7 +130,7 @@ impl FetchQueue {
     // Counts the answer against the rate policy of its API. None when Hypixel throttled the
     // fetch: it goes again first once the pause ends.
     pub fn answered(&mut self, fetched: Fetched, now: Instant) -> Option<Fetched> {
-        if !fetched.fetch.mojang() && !fetched.fetch.news() {
+        if fetched.fetch.source() == Source::Hypixel {
             let hypixel = &mut self.hypixel;
             hypixel.in_flight = hypixel.in_flight.saturating_sub(1);
             if let Ok(ApiResponse {
@@ -196,18 +209,18 @@ impl Core {
         let Some(fetched) = self.fetches.answered(fetched, now) else {
             return vec![];
         };
-        let mut actions = if fetched.fetch.mojang() {
-            self.directory_fetched(fetched, now)
-        } else if fetched.fetch.news() {
-            self.news_fetched(fetched)
-        } else {
-            let key = self.lookups.key;
-            let outcomes = self.lookups.fetched(fetched, now);
-            let mut actions = self.lookup_outcomes(outcomes, now);
-            if self.lookups.key != key {
-                actions.extend(self.redraw_panels(|_| true));
+        let mut actions = match fetched.fetch.source() {
+            Source::Mojang => self.directory_fetched(fetched, now),
+            Source::News => self.news_fetched(fetched),
+            Source::Hypixel => {
+                let key = self.lookups.key;
+                let outcomes = self.lookups.fetched(fetched, now);
+                let mut actions = self.lookup_outcomes(outcomes, now);
+                if self.lookups.key != key {
+                    actions.extend(self.redraw_panels(|_| true));
+                }
+                actions
             }
-            actions
         };
         actions.extend(self.fetch_tick(now));
         actions
