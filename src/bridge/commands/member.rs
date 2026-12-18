@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use super::{Definition, Invocation, Level, Run, all, result_embed, works_in_game};
+use super::{Definition, Invocation, Level, Run, all, officer_prefix, result_embed, works_in_game};
 use crate::bridge::answer_style::duration;
 use crate::bridge::embeds::{Embed, GREEN, RED};
 use crate::bridge::{Action, Core, Requester, Response};
@@ -65,7 +65,7 @@ fn help(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
         Requester::Slash(interaction, _) => vec![Action::Respond {
             interaction,
             response: Response::Embed {
-                embed: help_embed(),
+                embed: help_embed(core.settings.command_prefix()),
                 ephemeral: true,
             },
         }],
@@ -101,7 +101,7 @@ fn help_line(prefix: &str) -> String {
     format!("The commands are {} and {last}.", others.join(", "))
 }
 
-fn help_embed() -> Embed {
+fn help_embed(prefix: &str) -> Embed {
     let mut text = String::new();
     for level in [Level::Everyone, Level::Officer, Level::Admin] {
         text.push_str(&format!("**For {}**\n", level.members()));
@@ -117,7 +117,11 @@ fn help_embed() -> Embed {
                             format!("{usage} [{}]", argument.name)
                         }
                     });
-            text.push_str(&format!("`/{usage}` · {}\n", definition.description));
+            let written = match officer_prefix(definition) {
+                true => format!("`/{usage}` or `{prefix}{usage}`"),
+                false => format!("`/{usage}`"),
+            };
+            text.push_str(&format!("{written} · {}\n", definition.description));
         }
     }
     result_embed(HELP.title, text.trim_end(), GREEN)

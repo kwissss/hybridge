@@ -185,6 +185,7 @@ pub struct DiscordMessage {
     pub channel: NonZeroU64,
     pub user: NonZeroU64,
     pub author: DiscordUser,
+    pub roles: Vec<NonZeroU64>,
     pub content: String,
     pub reply_to: Option<Reply>,
     pub sticker: bool,

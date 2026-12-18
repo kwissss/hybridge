@@ -29,7 +29,7 @@ Commands work as slash commands, and with the prefix in the game and the bridge 
 | `help` | lists the commands |
 | `/config [area]` | opens the panel, where officers edit the MOTD and the bans and see the members, and admins change the settings |
 | `/reconnect`, `/logout` | starts a new Minecraft session, or logs the bridge account out, for admins |
-| `/mute`, `/unmute`, `/invite`, `/kick`, `/promote`, `/demote`, `/setrank` | runs the guild command, for officers |
+| `/mute`, `/unmute`, `/invite`, `/kick`, `/promote`, `/demote`, `/setrank` | runs the guild command, for officers. `!invite <player>` also works in a bridge channel |
 | `/accept <player>` | accepts a join request, for officers |
 | `/ban <player> <reason> [duration]`, `/unban <player>` | bans a player from the guild or lifts the ban, for officers |
 | `/join <guild>`, `/leave` | joins or leaves a guild with the bridge account, for admins |
@@ -44,6 +44,8 @@ Officer commands run through the bridge account, so Hypixel's rank limits apply.
 Each join request comes to the officers as one card with the player's details and an Accept button.
 
 A ban keeps a player out of the guild, and Hybridge kicks a banned player who joins anyway.
+
+Officers can also invite with the prefix in a bridge channel, for example `!invite Steve`. It works as `/invite` does, and the reply goes to the channel. The game does not see the message. In the game, officers use `/g invite`.
 
 `/invite` sends no invite to a guild member or a banned player, and says why. When Mojang cannot answer, it sends the invite without these checks. When the invited player joins, the join notice names the officer who invited them.
 

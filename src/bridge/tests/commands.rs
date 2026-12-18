@@ -314,6 +314,11 @@ fn help_on_discord_lists_every_command_by_level_privately() {
     let admins = text.find("**For admins**").expect(text);
     assert!(officers < admins, "{text}");
     assert!(
+        text[officers..admins]
+            .contains("`/invite <player>` or `!invite <player>` · Invite a player to the guild"),
+        "{text}"
+    );
+    assert!(
         text[admins..]
             .contains("`/logout` · Log the bridge account out and start a new Microsoft login"),
         "{text}"

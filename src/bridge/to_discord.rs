@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use super::chat_line::Notification;
-use super::commands::Level;
+use super::commands::{Level, works_in_game};
 use super::embeds::escaped;
 use super::{
     Action, Caller, Card, Chat, ChatLine, Core, GREEN, ONLINE_LINE, RED, Rejection, Requester,
@@ -111,7 +111,7 @@ impl Core {
                 message,
             }) => {
                 let seen = self.seen_in_chat(&name, now);
-                let command = self.prefix_command(&message);
+                let command = self.prefix_command(&message, works_in_game);
                 let mut actions = self.relay_line(chat, rank, &name, message, colors, now);
                 // A muted account cannot answer, and Discord must not show a reply the game never saw.
                 if let Some((definition, arguments)) = command

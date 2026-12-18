@@ -275,6 +275,7 @@ fn discord_message(
             message.member.as_ref(),
             message.webhook_id.is_some(),
         ),
+        roles: guild_member_roles(message.member.as_ref()),
         content: message.content,
         reply_to,
         sticker: !message.sticker_items.is_empty(),

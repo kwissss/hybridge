@@ -50,6 +50,8 @@ pub struct Guild {
     pub(in crate::bridge) credit: bool,
     // Runs without a connection to Hypixel, because it is the way out of a broken session.
     pub(in crate::bridge) offline: bool,
+    // Also runs with the command prefix from a bridge channel on Discord, never in the game.
+    pub(in crate::bridge) prefix: bool,
 }
 
 const fn plain(
@@ -64,6 +66,7 @@ const fn plain(
         explain: as_hypixel_says,
         credit: true,
         offline: false,
+        prefix: false,
     }
 }
 
@@ -142,6 +145,7 @@ pub const INVITE: Definition = officer(
     Guild {
         explain: invite_explained,
         credit: false,
+        prefix: true,
         ..plain(invite_line, invited)
     },
 );

@@ -1,6 +1,7 @@
 use std::time::Instant;
 
 use super::commands::link::{LINK, UNLINK};
+use super::commands::{officer_prefix, works_in_game};
 use super::{
     Action, Caller, Core, DiscordMessage, Level, MessageRef, REJECTED, Requester, in_game,
 };
@@ -15,6 +16,11 @@ impl Core {
     pub(super) fn discord_message(&mut self, message: DiscordMessage, now: Instant) -> Vec<Action> {
         match self.chat_of(message.channel) {
             Some(chat) if !message.author.bot => {
+                // Like its slash command, an officer command never shows in the game.
+                let officer_command = self.prefix_command(&message.content, officer_prefix);
+                if let Some((definition, arguments)) = officer_command {
+                    return self.officer_prefix_command(definition, arguments, &message, now);
+                }
                 let origin = MessageRef {
                     channel: message.channel,
                     message: message.id,
@@ -45,7 +51,7 @@ impl Core {
                 }
                 actions.extend(self.link_notice(message.user, message.server, origin));
                 // The command runs after the relayed message, as if it came from the game.
-                let command = self.prefix_command(&message.content);
+                let command = self.prefix_command(&message.content, works_in_game);
                 // Only a line from the game proves who owns the account, so a link or
                 // unlink attempt on Discord gets a hint, whose buttons do it instead.
                 if let Some((definition, _)) = &command

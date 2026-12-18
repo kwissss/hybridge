@@ -187,6 +187,10 @@ pub fn works_in_game(definition: &Definition) -> bool {
         && matches!(definition.run, Run::Answer(_) | Run::Private(_))
 }
 
+pub fn officer_prefix(definition: &Definition) -> bool {
+    matches!(&definition.run, Run::Guild(guild) if guild.prefix)
+}
+
 pub fn failure_embed(title: &str, text: &str) -> Embed {
     result_embed(title, text, RED)
 }

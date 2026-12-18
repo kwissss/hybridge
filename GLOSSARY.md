@@ -213,11 +213,11 @@ An officer's kick, ban, or demotion that waits in the officer channel until anot
 _Avoid_: Vote, sign-off, second approval
 
 **Officer action**:
-One run of a moderation command or a ban, from a slash command, the member card, the Bans page, or the purge. It passes its gates in a fixed order: the officer's level, the daily limit, the name check, the approval request, the UUID lookup of a ban or an invite, the count against the daily limit, and the run. After each wait, the action goes on at the next gate, and it checks the daily limit again. In the code, it is an `OfficerAction`.
+One run of a moderation command or a ban, from a slash command, a command with the prefix in a bridge channel, the member card, the Bans page, or the purge. It passes its gates in a fixed order: the officer's level, the daily limit, the name check, the approval request, the UUID lookup of a ban or an invite, the count against the daily limit, and the run. After each wait, the action goes on at the next gate, and it checks the daily limit again. In the code, it is an `OfficerAction`.
 _Avoid_: Moderation request, ban request
 
 **Invite**:
-A guild invite that an officer sends with /invite. The bridge first finds the player's UUID, and it sends no invite to a guild member or a banned player. It keeps each invite that Hypixel took by the UUID for as long as Hypixel's invite lasts: 5 minutes, or 24 hours for an offline player, whose 5 minutes start when they come online. A player who joins in that time gets a join notice that names the officer. An invite that an officer sends in the game is not the bridge's.
+A guild invite that an officer sends with /invite, or with `!invite` in a bridge channel. The bridge first finds the player's UUID, and it sends no invite to a guild member or a banned player. It keeps each invite that Hypixel took by the UUID for as long as Hypixel's invite lasts: 5 minutes, or 24 hours for an offline player, whose 5 minutes start when they come online. A player who joins in that time gets a join notice that names the officer. An invite that an officer sends in the game is not the bridge's.
 _Avoid_: Invitation (Hypixel's invitation of the bridge account to a guild), offer (a waitlist offer holds a slot and includes an invite)
 
 **Purge**:

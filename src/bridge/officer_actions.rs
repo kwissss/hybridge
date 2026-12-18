@@ -5,10 +5,10 @@ use super::commands::approvals::Approval;
 use super::commands::moderation::Credit;
 use super::commands::run::level_refusal;
 use super::commands::{self, Definition, Level, audit_embed, failure_embed, guild, result_embed};
-use super::embeds::{RED, YELLOW};
+use super::embeds::{Embed, RED, YELLOW};
 use super::limits::DailyLimit;
 use super::runner::{Outcome, Owner, Reader};
-use super::{Action, Core, Interaction, Kick, Response};
+use super::{Action, Core, Interaction, Kick, MessageRef, Response};
 
 // An officer's guild command or ban, from any entry. It passes its gates in a fixed order: the
 // level, the daily limit, the name check, the approval request, the UUID lookup of a ban or an
@@ -30,8 +30,8 @@ pub(super) struct OfficerAction {
     // Asked before the name check, until the officer passes it.
     pub(super) question: Option<String>,
     pub(super) work: Work,
-    // The response that the outcome in the game edits.
-    pub(super) reply_token: String,
+    // Where the outcome in the game goes, once the action runs.
+    pub(super) reply: Option<Reply>,
 }
 
 pub(super) enum Work {
@@ -75,8 +75,10 @@ pub(super) enum Reply {
     NameCheck(Interaction),
     // A second officer's press on the approval request, whose answer replaces the request.
     Approved(Interaction),
-    // A response that was deferred during a lookup.
+    // A response that was deferred or already shown, which the answer edits.
     Deferred(Interaction),
+    // A command with the prefix in a bridge channel, which a reply in the channel answers.
+    Message(MessageRef),
     // The purge, which hears the outcome of each kick itself.
     Purge,
 }
@@ -88,6 +90,28 @@ impl Reply {
             | Reply::NameCheck(interaction)
             | Reply::Approved(interaction)
             | Reply::Deferred(interaction) => Some(interaction),
+            Reply::Message(_) | Reply::Purge => None,
+        }
+    }
+
+    pub(super) fn answer(self, embed: Embed) -> Option<Action> {
+        match self {
+            Reply::New(interaction) | Reply::NameCheck(interaction) => Some(Action::Respond {
+                interaction,
+                response: Response::Embed {
+                    embed,
+                    ephemeral: true,
+                },
+            }),
+            Reply::Approved(interaction) => Some(Action::Respond {
+                interaction,
+                response: Response::Update { embed },
+            }),
+            Reply::Deferred(interaction) => Some(Action::EditResponse {
+                token: interaction.token,
+                embed,
+            }),
+            Reply::Message(origin) => Some(origin.reply(embed, Vec::new())),
             Reply::Purge => None,
         }
     }
@@ -110,7 +134,7 @@ impl OfficerAction {
             approval: Approval::NotNeeded,
             question: None,
             work,
-            reply_token: String::new(),
+            reply: None,
         }
     }
 
@@ -140,13 +164,9 @@ impl OfficerAction {
     pub(super) fn answered(self, outcome: Outcome) -> Vec<Action> {
         let (reply, color) = outcome.reply();
         let audit = self.audit(&reply, color);
-        vec![
-            Action::EditResponse {
-                token: self.reply_token,
-                embed: result_embed(self.definition.title, &reply, color),
-            },
-            audit,
-        ]
+        let embed = result_embed(self.definition.title, &reply, color);
+        let answer = self.reply.and_then(|to| to.answer(embed));
+        answer.into_iter().chain([audit]).collect()
     }
 
     pub(super) fn audit(&self, reply: &str, color: u32) -> Action {
@@ -197,11 +217,8 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         if action.officer.level < action.definition.level {
-            let Some(interaction) = reply.interaction() else {
-                return vec![];
-            };
             let (definition, officer) = (action.definition, action.officer.id);
-            return level_refusal(definition, officer, &action.command, interaction.clone());
+            return level_refusal(definition, officer, &action.command, reply);
         }
         let limit = action.limit;
         if let Some((text, alert)) = self.over_limit(action.officer.id, limit, &action.command, now)
@@ -257,19 +274,23 @@ impl Core {
                 Some(update(interaction, &text))
             }
             Reply::Approved(interaction) => Some(update(interaction, &action.running())),
-            Reply::Deferred(_) | Reply::Purge => None,
+            Reply::Deferred(_) | Reply::Message(_) | Reply::Purge => None,
         };
-        action.reply_token = reply
-            .interaction()
-            .map(|interaction| interaction.token.clone())
-            .unwrap_or_default();
+        action.reply = match reply {
+            Reply::New(interaction)
+            | Reply::NameCheck(interaction)
+            | Reply::Approved(interaction)
+            | Reply::Deferred(interaction) => Some(Reply::Deferred(interaction)),
+            Reply::Message(origin) => Some(Reply::Message(origin)),
+            Reply::Purge => None,
+        };
         let (Work::InGame(line) | Work::Invite { line, .. }) = &action.work else {
             unreachable!("only a guild command runs in the game")
         };
         let (line, reader) = (line.clone(), action.reader());
-        let owner = match reply {
-            Reply::Purge => Owner::Purge(action),
-            _ => Owner::Officer(action),
+        let owner = match action.reply {
+            None => Owner::Purge(action),
+            Some(_) => Owner::Officer(action),
         };
         self.run_in_game(line, reader, owner);
         answer.into_iter().collect()
@@ -279,28 +300,12 @@ impl Core {
 fn over_limit(action: &OfficerAction, reply: Reply, text: &str) -> Vec<Action> {
     let title = action.definition.title;
     let answer = match reply {
-        Reply::New(interaction) | Reply::NameCheck(interaction) => Some(Action::Respond {
-            interaction,
-            response: Response::Embed {
-                embed: failure_embed(title, text),
-                ephemeral: true,
-            },
-        }),
         // The second officer did not ask, so the answer names the officer who did.
-        Reply::Approved(interaction) => {
+        Reply::Approved(_) => {
             let text = format!("<@{}> reached their daily limit.", action.officer.id);
-            Some(Action::Respond {
-                interaction,
-                response: Response::Update {
-                    embed: failure_embed(title, &text),
-                },
-            })
+            reply.answer(failure_embed(title, &text))
         }
-        Reply::Deferred(interaction) => Some(Action::EditResponse {
-            token: interaction.token,
-            embed: failure_embed(title, text),
-        }),
-        Reply::Purge => None,
+        _ => reply.answer(failure_embed(title, text)),
     };
     // The action did not run, so the audit entry names no second officer.
     let audit = audit_embed(title, action.officer.id, &action.command, text, RED);

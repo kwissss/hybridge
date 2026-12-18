@@ -2,7 +2,7 @@ use super::auto_links::STEVE;
 use super::bans::{ban, steve};
 use super::join_requests::JOINED;
 use super::members_page::BRIDGE_ACCOUNT;
-use super::moderation::{audit, deferred_privately, officer_slash, result};
+use super::moderation::{OFFICER, audit, deferred_privately, officer_slash, result};
 use super::*;
 
 // From research of Hypixel's replies to /g invite, not captured, because the test guild has no
@@ -303,4 +303,100 @@ fn an_invite_goes_out_unchecked_when_mojang_cannot_answer() {
             "{label}"
         );
     }
+}
+
+fn prefix_invite(player: &str, roles: &[u64]) -> Event {
+    Event::DiscordMessage(Box::new(DiscordMessage {
+        user: OFFICER,
+        roles: roles
+            .iter()
+            .map(|&role| NonZeroU64::new(role).unwrap())
+            .collect(),
+        ..message(&format!("!invite {player}"))
+    }))
+}
+
+fn in_channel(embed: Embed) -> Action {
+    Action::Reply {
+        channel: GUILD_CHANNEL,
+        message: MESSAGE_ID,
+        embed,
+        buttons: Vec::new(),
+    }
+}
+
+#[test]
+fn an_officer_invites_with_the_prefix_and_hears_the_outcome_in_the_channel() {
+    let (mut core, now) = ready_core_with(named());
+    let actions = core.handle(prefix_invite("Steve", &[OFFICER_ROLE]), now);
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [Action::SendInGame("g invite Steve".into())]
+    );
+    let reply = "Invited Steve, who has 5m to accept.";
+    assert_eq!(
+        core.handle(line(INVITED), now)[..2],
+        [
+            in_channel(answer("Invite", reply, GREEN)),
+            audit("Invite", "/invite Steve", reply, GREEN),
+        ]
+    );
+}
+
+#[test]
+fn an_invite_with_the_prefix_refuses_in_the_channel_after_the_checks() {
+    let (mut core, now) = ready_core_with(seen_members(&[(STEVE, "Steve", 1_700_000_000)]));
+    let reply = "Steve is already in the guild.";
+    assert_eq!(
+        without_saves(core.handle(prefix_invite("steve", &[OFFICER_ROLE]), now)),
+        [
+            in_channel(answer("Invite", reply, RED)),
+            audit("Invite", "/invite steve", reply, RED),
+        ]
+    );
+    let (mut core, now) = ready_core();
+    assert_eq!(
+        core.handle(prefix_invite("steve", &[OFFICER_ROLE]), now),
+        [Action::Fetch(Fetch::UuidOfName("steve".into()))]
+    );
+    let unknown = include_str!("fixtures/mojang_unknown.json");
+    let fetch = Fetch::UuidOfName("steve".into());
+    let reply = "No player is named steve.";
+    assert_eq!(
+        core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
+        [
+            in_channel(answer("Invite", reply, RED)),
+            audit("Invite", "/invite steve", reply, RED),
+        ]
+    );
+}
+
+#[test]
+fn a_non_officer_is_refused_and_the_game_never_sees_the_invite() {
+    let (mut core, now) = ready_core_with(named());
+    let text = "Only officers can use /invite.";
+    assert_eq!(
+        core.handle(prefix_invite("Steve", &[]), now),
+        [
+            in_channel(answer("Not allowed", text, RED)),
+            audit("Invite", "/invite Steve", text, RED),
+        ]
+    );
+    assert_eq!(sends_over_time(&mut core, vec![], now), []);
+    let actions = core.handle(line("Guild > [VIP] Steve: !invite Alex"), now);
+    assert_eq!(sends_over_time(&mut core, actions, now), []);
+}
+
+#[test]
+fn a_join_after_an_invite_with_the_prefix_names_the_officer() {
+    let (mut core, now) = ready_core_with(named());
+    core.handle(prefix_invite("Steve", &[OFFICER_ROLE]), now);
+    core.handle(line(INVITED), now);
+    let mut actions = core.handle(line(JOINED), now);
+    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+    let card = the_join_card(actions);
+    let [Action::PostCard { card, .. }] = card.as_slice() else {
+        panic!("one join card, got {card:?}")
+    };
+    assert_eq!(card.sections[1], "Invited by <@7>");
 }

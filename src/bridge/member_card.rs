@@ -6,6 +6,7 @@ use super::commands::run::level_refusal;
 use super::commands::{self, Definition, bans, guild};
 use super::embeds::{RED, escaped, unix};
 use super::last_seen::Presence;
+use super::officer_actions::Reply;
 use super::panel_view::BLURPLE;
 use super::{
     Action, Button, ButtonPress, Card, Core, FormField, Interaction, ModalSubmit, PanelResponse,
@@ -155,7 +156,8 @@ impl Core {
         let level = self.level_of(&press.roles);
         if level < action.definition.level {
             let command = commands::written(action.definition, &arguments);
-            return level_refusal(action.definition, press.user, &command, press.interaction);
+            let reply = Reply::New(press.interaction);
+            return level_refusal(action.definition, press.user, &command, reply);
         }
         if action.fields.is_empty() {
             let invocation = Invocation::on_discord(

@@ -9,9 +9,7 @@ use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::alert;
 use crate::bridge::embeds::{RED, YELLOW};
 use crate::bridge::officer_actions::{Invitee, Officer, OfficerAction, Reply, Work};
-use crate::bridge::{
-    Action, ButtonPress, Core, Interaction, Kick, MessageRef, ONLINE_LINE, Response, in_game,
-};
+use crate::bridge::{Action, ButtonPress, Core, Kick, MessageRef, ONLINE_LINE, Response, in_game};
 
 // The officer that the guild notification of a guild command names instead of the bridge
 // account.
@@ -48,32 +46,19 @@ impl Core {
         definition: &'static Definition,
         arguments: Vec<String>,
         officer: Officer,
-        interaction: Interaction,
+        reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
         let officer_id = officer.id;
         let command = commands::written(definition, &arguments);
-        let refuse = |text: &str| {
-            vec![
-                Action::Respond {
-                    interaction: interaction.clone(),
-                    response: Response::Embed {
-                        embed: commands::failure_embed(definition.title, text),
-                        ephemeral: true,
-                    },
-                },
-                Action::audit(audit_embed(
-                    definition.title,
-                    officer_id,
-                    &command,
-                    text,
-                    RED,
-                )),
-            ]
+        let refuse = |reply: Reply, text: &str| {
+            let answer = reply.answer(commands::failure_embed(definition.title, text));
+            let audit = audit_embed(definition.title, officer_id, &command, text, RED);
+            answer.into_iter().chain([Action::audit(audit)]).collect()
         };
         let guild = guild::of(definition);
         if !self.connections.minecraft() && !guild.offline {
-            return refuse(NOT_CONNECTED);
+            return refuse(reply, NOT_CONNECTED);
         }
         let mut input = GuildInput {
             player: arguments.first().cloned().unwrap_or_default(),
@@ -84,11 +69,11 @@ impl Core {
         };
         let line = match (guild.line)(&mut input) {
             Ok(line) => line,
-            Err(problem) => return refuse(problem),
+            Err(problem) => return refuse(reply, problem),
         };
         let (player, second) = (input.player, input.second);
         if line.len() > in_game::LINE_LIMIT {
-            return refuse("The reason is too long.");
+            return refuse(reply, "The reason is too long.");
         }
         let question = guild.question.map(|question| question(&player, &second));
         let reason = match definition.name == guild::KICK.name {
@@ -108,14 +93,17 @@ impl Core {
             question,
             ..self.asked(definition, &arguments, officer, work)
         };
-        if definition.name == LEAVE.name && action.player.is_empty() {
+        if definition.name == LEAVE.name
+            && action.player.is_empty()
+            && let Reply::New(interaction) = reply
+        {
             self.look_up_guild_then_leave(action, interaction.clone());
             return vec![Action::Respond {
                 interaction,
                 response: Response::Deferred { ephemeral: true },
             }];
         }
-        self.pass_gates(action, Reply::New(interaction), now)
+        self.pass_gates(action, reply, now)
     }
 
     // An account in no guild has nothing to relay, so it takes the first invitation at once:

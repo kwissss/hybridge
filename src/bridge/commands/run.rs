@@ -2,9 +2,9 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::{Invocation, Run};
-use crate::bridge::officer_actions::Officer;
+use crate::bridge::officer_actions::{Officer, Reply};
 use crate::bridge::{
-    Action, Caller, Core, DiscordMessage, Interaction, Level, MentionNames, RED, Requester,
+    Action, Caller, Core, DiscordMessage, Level, MentionNames, MessageRef, RED, Requester,
     Response, SlashCommand, commands, in_game,
 };
 
@@ -83,11 +83,12 @@ impl Core {
     pub(in crate::bridge) fn prefix_command(
         &self,
         text: &str,
+        works: fn(&commands::Definition) -> bool,
     ) -> Option<(&'static commands::Definition, Vec<String>)> {
         let mut words = text
             .strip_prefix(self.settings.command_prefix())?
             .split(' ');
-        let definition = commands::find(words.next()?).filter(|d| commands::works_in_game(d))?;
+        let definition = commands::find(words.next()?).filter(|d| works(d))?;
         // The reason of an inactivity notice has spaces, so it takes the rest of the line.
         if definition.name == commands::inactivity::INACTIVITY.name {
             let rest = words.collect::<Vec<_>>().join(" ").trim().to_string();
@@ -107,6 +108,32 @@ impl Core {
             .map(|(word, _)| word.to_string())
             .collect();
         Some((definition, arguments))
+    }
+
+    // An officer command with the prefix from a bridge channel runs as its slash command does,
+    // and it answers with a reply to the message.
+    pub(in crate::bridge) fn officer_prefix_command(
+        &mut self,
+        definition: &'static commands::Definition,
+        arguments: Vec<String>,
+        message: &DiscordMessage,
+        now: Instant,
+    ) -> Vec<Action> {
+        let reply = Reply::Message(MessageRef {
+            channel: message.channel,
+            message: message.id,
+        });
+        let level = self.level_of(&message.roles);
+        if level < definition.level {
+            let command = commands::written(definition, &arguments);
+            return level_refusal(definition, message.user, &command, reply);
+        }
+        let officer = Officer {
+            id: message.user,
+            name: message.author.display_name.clone(),
+            level,
+        };
+        self.start_moderation(definition, arguments, officer, reply, now)
     }
 
     // Discord's Administrator permission counts for nothing; only the configured roles do.
@@ -147,7 +174,8 @@ impl Core {
                     name: invocation.display_name,
                     level: invocation.level,
                 };
-                self.start_moderation(definition, invocation.arguments, officer, interaction, now)
+                let reply = Reply::New(interaction);
+                self.start_moderation(definition, invocation.arguments, officer, reply, now)
             }
             Run::Answer(_) | Run::Query(_) => vec![],
         }
@@ -185,7 +213,7 @@ impl Core {
         let level = self.level_of(&roles);
         if level < definition.level {
             let command = commands::written(definition, &arguments);
-            return level_refusal(definition, user, &command, interaction);
+            return level_refusal(definition, user, &command, Reply::New(interaction));
         }
         if matches!(definition.run, Run::Private(_) | Run::Guild(_)) {
             let invocation = Invocation::on_discord(arguments, user, &author, level, interaction);
@@ -215,6 +243,7 @@ impl Core {
                 channel,
                 user,
                 author,
+                roles,
                 content,
                 reply_to: None,
                 sticker: false,
@@ -248,20 +277,15 @@ pub(in crate::bridge) fn level_refusal(
     definition: &commands::Definition,
     user: NonZeroU64,
     command: &str,
-    interaction: Interaction,
+    reply: Reply,
 ) -> Vec<Action> {
     let text = format!(
         "Only {} can use /{}.",
         definition.level.members(),
         definition.name
     );
-    let mut actions = vec![Action::Respond {
-        interaction,
-        response: Response::Embed {
-            embed: commands::failure_embed("Not allowed", &text),
-            ephemeral: true,
-        },
-    }];
+    let answer = reply.answer(commands::failure_embed("Not allowed", &text));
+    let mut actions: Vec<Action> = answer.into_iter().collect();
     if matches!(definition.run, Run::Guild(_)) {
         actions.push(Action::audit(commands::audit_embed(
             definition.title,

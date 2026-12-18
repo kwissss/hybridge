@@ -415,6 +415,7 @@ fn message(content: &str) -> DiscordMessage {
         channel: GUILD_CHANNEL,
         user: NonZeroU64::new(9).unwrap(),
         author: user("Alice"),
+        roles: Vec::new(),
         content: content.into(),
         reply_to: None,
         sticker: false,
