@@ -243,7 +243,9 @@ impl Core {
             self.auto_ranks.last_run = Some(wall);
             self.auto_ranks.tried.clear();
             actions.push(Action::Save(Part::LastRankRun(Some(wall))));
-            actions.extend(self.read_guild(now));
+            if !self.guild_fresh(now) {
+                actions.extend(self.read_guild(now));
+            }
         }
         if self.guild_reading() {
             return actions;

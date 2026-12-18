@@ -249,7 +249,7 @@ A guild rank whose members are never on the purge list. Admins pick the protecte
 _Avoid_: Exempt rank, immune rank
 
 **Automatic ranks**:
-The bridge's own promotions of guild members by the rank rules, once a day while an admin has turned them on. A member moves only up, and only from a chosen rank, so officers demote by hand. Each promotion has an audit entry and counts against no daily limit. The run reads the guild data and the member list, waits for the UUID of each member of a chosen rank, and while a rank rule asks for a SkyBlock level, it refreshes the levels that are a day old. If a UUID or a level is missing, it skips the day with an alert.
+The bridge's own promotions of guild members by the rank rules, once a day while an admin has turned them on. A member moves only up, and only from a chosen rank, so officers demote by hand. Each promotion has an audit entry and counts against no daily limit. The run uses guild data that the bridge read in the last hour, or else reads the guild data and the member list. It waits for the UUID of each member of a chosen rank, and while a rank rule asks for a SkyBlock level, it refreshes the levels that are a day old. If a UUID or a level is missing, it skips the day with an alert.
 _Avoid_: Auto-promote, rank sync
 
 **Rank rule**:
