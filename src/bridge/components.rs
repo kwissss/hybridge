@@ -9,9 +9,36 @@ pub const BUTTONS_IN_A_ROW: usize = 5;
 pub(super) const MENU_OPTIONS: usize = 25;
 // Discord allows 40 components in a message, and a section with its button takes 3.
 const SECTIONS: usize = 8;
+#[cfg(test)]
+pub(super) const COMPONENTS: usize = 40;
 // Discord allows 4000 characters of text in a message with layout components. A byte count is
 // never below the character count.
 const TEXT: usize = 4000;
+
+// The components that the adapter in src/discord/panel.rs draws for the panel. Discord counts
+// each one toward COMPONENTS, also those inside a container or a section, so this count must
+// change with the adapter's mapping.
+#[cfg(test)]
+pub(super) fn component_count(panel: &super::Panel) -> usize {
+    let blocks: usize = panel
+        .blocks
+        .iter()
+        .map(|block| match block {
+            // A section with the text and the avatar's thumbnail.
+            Block::Header {
+                avatar: Some(_), ..
+            } => 3,
+            Block::Header { avatar: None, .. } | Block::Text(_) | Block::Divider { .. } => 1,
+            // A section with the text and the button.
+            Block::Section { .. } => 3,
+            // An action row with its buttons, or with its menu.
+            Block::Buttons(buttons) => 1 + buttons.len(),
+            Block::Select(_) => 2,
+        })
+        .sum();
+    // The container around the blocks.
+    1 + blocks
+}
 
 // A list over pages as long as a select menu, so a page can offer its rows in one menu.
 pub(super) struct Paging {

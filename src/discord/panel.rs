@@ -340,6 +340,7 @@ fn row(components: Vec<Component>) -> Component {
     })
 }
 
+// component_count in src/bridge/components.rs counts what this draws, so the two must match.
 fn block(block: &Block) -> Component {
     match block {
         Block::Header {
