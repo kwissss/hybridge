@@ -32,7 +32,7 @@ Every queue between the parts has a size and a defined behavior when it is full.
 
 ## Commands
 
-- A command is one `Definition` in the file of its family in `src/bridge/commands/`, listed in that file's `COMMANDS`. Its `run` says how it runs: the core answers, the core answers without showing it in the game, the core answers on Discord only, a guild command, or a query. A guild command keeps its game line, how it reads Hypixel's reply, and what it asks the officer first in its entry in `guild.rs`.
+- A command is one `Definition` in the file of its family in `src/bridge/commands/`, listed in that file's `COMMANDS`. Its `run` says how it runs: the core answers, the core answers without showing it in the game, the core answers on Discord only, an officer action that the core runs, such as a ban, a guild command, or a query. A guild command keeps its game line, how it reads Hypixel's reply, and what it asks the officer first in its entry in `guild.rs`.
 - A new family is a new file in `src/bridge/commands/`, and its `COMMANDS` join the chain in `all()` in `mod.rs`.
 
 ## Panel pages

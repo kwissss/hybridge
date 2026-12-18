@@ -20,6 +20,7 @@ use std::time::{Duration, Instant};
 
 use super::cards::RED;
 pub use super::directory::valid_player_name;
+use super::officer_actions::Asker;
 use super::{Action, Caller, Card, Core, DiscordUser, Interaction, Requester};
 use guild::Guild;
 
@@ -33,6 +34,9 @@ pub enum Run {
     Private(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
     // The core answers on Discord only, because the answer does not fit in the game.
     Discord(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
+    // An officer action that the core runs, such as a ban. The entry hands it the arguments, the
+    // asking member, whose level its first gate works out, and the interaction to answer.
+    Officer(fn(&mut Core, Vec<String>, Asker, Interaction, Instant) -> Vec<Action>),
     // The bridge account runs a guild command, and the reply goes into an audit entry.
     Guild(Guild),
     // The bridge account runs a guild command that only shows something, and the member sees
@@ -45,14 +49,11 @@ pub struct Invocation {
     pub(in crate::bridge) arguments: Vec<String>,
     pub(in crate::bridge) caller: Caller,
     pub(in crate::bridge) requester: Requester,
-    // Everyone in the game and for an officer action, whose first gate works out the level; on
-    // Discord, the member's level and username.
+    // Everyone in the game; on Discord, the member's level and username.
     pub(in crate::bridge) level: Level,
     pub(in crate::bridge) username: String,
     // On Discord, the member's name as the server shows it, for a guild notification notice.
     pub(in crate::bridge) display_name: String,
-    // On Discord, the member's roles, for the rank limit of an officer.
-    pub(in crate::bridge) roles: Vec<NonZeroU64>,
 }
 
 impl Invocation {
@@ -61,17 +62,16 @@ impl Invocation {
         arguments: Vec<String>,
         user: NonZeroU64,
         author: &DiscordUser,
-        roles: &[NonZeroU64],
         interaction: Interaction,
+        level: Level,
     ) -> Self {
         Self {
             arguments,
             caller: Caller::Discord(user),
             requester: Requester::Slash(interaction, None),
-            level: Level::Everyone,
+            level,
             username: author.username.clone(),
             display_name: author.display_name.clone(),
-            roles: roles.to_vec(),
         }
     }
 
@@ -205,7 +205,7 @@ pub fn works_in_game(definition: &Definition) -> bool {
 }
 
 pub fn starts_officer_action(definition: &Definition) -> bool {
-    matches!(definition.run, Run::Guild(_)) || definition.name == bans::BAN.name
+    matches!(definition.run, Run::Guild(_) | Run::Officer(_))
 }
 
 pub fn officer_prefix(definition: &Definition) -> bool {

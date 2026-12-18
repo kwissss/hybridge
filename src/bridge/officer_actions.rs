@@ -63,7 +63,7 @@ pub(super) enum Lookup {
 }
 
 // The member who asks for an action, as the entry hands them to the first gate.
-pub(super) struct Asker {
+pub(crate) struct Asker {
     pub(super) id: NonZeroU64,
     pub(super) name: String,
     pub(super) roles: Vec<NonZeroU64>,
@@ -272,7 +272,7 @@ impl Core {
         asker: Asker,
         arguments: &[String],
         reply: Reply,
-        own: Option<&str>,
+        refusal: Option<&str>,
     ) -> Result<(Officer, Reply), Vec<Action>> {
         let level = match asker.via {
             Via::Command => self.level_for(&asker.roles, definition),
@@ -280,7 +280,7 @@ impl Core {
             Via::Panel { manager: false } => self.level_of(&asker.roles),
         };
         if level < definition.level {
-            let (title, text) = match own {
+            let (title, text) = match refusal {
                 Some(text) => (definition.title, text.to_string()),
                 None => ("Not allowed", level_text(definition)),
             };

@@ -2,7 +2,6 @@ use std::time::Instant;
 
 use super::bans::Ban;
 use super::cards::{RED, escaped, unix};
-use super::commands::Invocation;
 use super::commands::{Definition, bans, guild};
 use super::last_seen::Presence;
 use super::officer_actions::{Asker, Reply};
@@ -150,14 +149,14 @@ impl Core {
         };
         let arguments = vec![player.to_string()];
         if action.fields.is_empty() {
-            let invocation = Invocation::on_discord(
+            let asker = Asker::command(press.user, press.author.display_name, press.roles);
+            return self.start_officer_action(
+                action.definition,
                 arguments,
-                press.user,
-                &press.author,
-                &press.roles,
+                asker,
                 press.interaction,
+                now,
             );
-            return self.run_privately(action.definition, invocation, now);
         }
         // A form that the first gate would refuse wastes the member's time.
         let name = press.author.display_name.clone();
@@ -199,14 +198,8 @@ impl Core {
         };
         let mut arguments = vec![player.to_string()];
         arguments.extend(submit.values);
-        let invocation = Invocation::on_discord(
-            arguments,
-            submit.user,
-            &submit.author,
-            &submit.roles,
-            submit.interaction,
-        );
-        self.run_privately(action.definition, invocation, now)
+        let asker = Asker::command(submit.user, submit.author.display_name, submit.roles);
+        self.start_officer_action(action.definition, arguments, asker, submit.interaction, now)
     }
 }
 

@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 use super::{Invocation, Run};
 use crate::bridge::officer_actions::{Asker, Reply};
 use crate::bridge::{
-    Action, Caller, Core, DiscordMessage, Level, MentionNames, MessageRef, Requester, Response,
-    SlashCommand, commands, in_game,
+    Action, Caller, Core, DiscordMessage, Interaction, Level, MentionNames, MessageRef, Requester,
+    Response, SlashCommand, commands, in_game,
 };
 
 impl Core {
@@ -51,7 +51,6 @@ impl Core {
                     level,
                     username: String::new(),
                     display_name: String::new(),
-                    roles: Vec::new(),
                 },
                 now,
             ),
@@ -62,8 +61,8 @@ impl Core {
                 }
                 Requester::Game(_) => vec![],
             },
-            // Guild commands start from the slash command, which names the officer.
-            Run::Guild(_) => vec![],
+            // Officer actions start from the slash command, which names the officer.
+            Run::Guild(_) | Run::Officer(_) => vec![],
         }
     }
 
@@ -149,27 +148,22 @@ impl Core {
         }
     }
 
-    // A command that answers only the member on Discord. The member card runs its commands here
-    // too, so they get the same checks.
-    pub(in crate::bridge) fn run_privately(
+    // A slash command, or a button or form of the member card, that starts an officer action.
+    pub(in crate::bridge) fn start_officer_action(
         &mut self,
         definition: &'static commands::Definition,
-        invocation: Invocation,
+        arguments: Vec<String>,
+        asker: Asker,
+        interaction: Interaction,
         now: Instant,
     ) -> Vec<Action> {
         match definition.run {
-            Run::Private(run) => run(self, invocation, now),
             Run::Guild(_) => {
-                let (Caller::Discord(officer), Requester::Slash(interaction, _)) =
-                    (invocation.caller, invocation.requester)
-                else {
-                    return vec![];
-                };
-                let asker = Asker::command(officer, invocation.display_name, invocation.roles);
                 let reply = Reply::New(interaction);
-                self.start_moderation(definition, invocation.arguments, asker, reply, now)
+                self.start_moderation(definition, arguments, asker, reply, now)
             }
-            Run::Answer(_) | Run::Discord(_) | Run::Query(_) => vec![],
+            Run::Officer(start) => start(self, arguments, asker, interaction, now),
+            Run::Answer(_) | Run::Private(_) | Run::Discord(_) | Run::Query(_) => vec![],
         }
     }
 
@@ -200,8 +194,8 @@ impl Core {
             );
         };
         if commands::starts_officer_action(definition) {
-            let invocation = Invocation::on_discord(arguments, user, &author, &roles, interaction);
-            return self.run_privately(definition, invocation, now);
+            let asker = Asker::command(user, author.display_name, roles);
+            return self.start_officer_action(definition, arguments, asker, interaction, now);
         }
         let level = self.level_for(&roles, definition);
         if level < definition.level {
@@ -211,12 +205,9 @@ impl Core {
                 response: Response::PrivateCard(card),
             }];
         }
-        if matches!(definition.run, Run::Private(_)) {
-            let invocation = Invocation {
-                level,
-                ..Invocation::on_discord(arguments, user, &author, &roles, interaction)
-            };
-            return self.run_privately(definition, invocation, now);
+        if let Run::Private(run) = definition.run {
+            let invocation = Invocation::on_discord(arguments, user, &author, interaction, level);
+            return run(self, invocation, now);
         }
         let caller = Caller::Discord(user);
         let chat = self

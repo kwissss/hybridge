@@ -165,8 +165,8 @@ impl Core {
         let arguments = [player.clone()];
         let asker = Asker::command(user, author.display_name, roles);
         let reply = Reply::New(interaction.clone());
-        let own = Some("Only officers can accept join requests.");
-        let officer = match self.pass_level(definition, asker, &arguments, reply, own) {
+        let refusal = Some("Only officers can accept join requests.");
+        let officer = match self.pass_level(definition, asker, &arguments, reply, refusal) {
             Ok((officer, _)) => officer,
             Err(refused) => return refused,
         };
