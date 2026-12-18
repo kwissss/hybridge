@@ -11,63 +11,41 @@ Hybridge is in early development. The [spec](https://github.com/kwissss/hybridge
 ## Features
 
 - Guild chat and officer chat go both ways, each with its own bridge channel on Discord.
-- The chat style decides how lines from the game look on Discord: an embed with the player's head and name, a card with the name, or a post as the player, either as a card or as plain text. The name never shows the Hypixel rank, and the rank color colors the post.
+- Lines from the game show on Discord in one of four chat styles, some of which post as the player.
 - Long Discord messages split into parts that the [Pridge](https://modrinth.com/mod/pridge) mod joins again.
 - Guild notifications, such as joins, promotions, and level-ups, show on Discord.
-- Members link their Discord and Minecraft accounts, and Discord roles and nicknames can follow the guild.
-- Join roles go once to a linked member who joins the guild or links while in it, and a member who removes one keeps it off. A join role that an admin adds goes at once to every linked member in the guild.
-- With the Hypixel API key, Hybridge links guild members whose Hypixel profile names their Discord account. The next time the member speaks in a bridge channel, the bot sends them a silent DM about the link, or replies in the channel if they take no DMs. Unlinked members are not linked again until their profile names another Discord account.
+- Members link their Discord and Minecraft accounts, and with the Hypixel API key, Hybridge links them from their Hypixel profile.
+- Discord roles and nicknames can follow the guild, and join roles go to linked members who join.
+- Officers invite, kick, mute, ban, and change ranks from Discord, and each action posts an audit entry.
+- Daily limits and approval requests protect the guild from a rogue or stolen officer account.
+- Command permissions give single officer commands to a Discord role.
+- A purge kicks the guild members who fail the conditions that an admin sets.
+- Automatic ranks promote guild members once a day by guild experience, days in the guild, or SkyBlock level.
+- Auto-accept, a waitlist for a full guild, and a welcome message handle new players.
+- Hypixel status incidents and new SkyBlock versions show in guild chat and the guild channel.
 - Guild management configures everything on Discord with `/config`.
 
 Commands work as slash commands, and with the prefix in the game and the bridge channels, for example `!online`. Commands that show Hypixel's guild output work as slash commands only.
 
 | Command | What it does |
 | --- | --- |
-| `level [player]` | shows a player's SkyBlock level |
-| `skills <player> [skill]`, `catacombs <player> [class]`, `slayer <player> [slayer]` | shows a player's skill average, Catacombs level, or slayer levels, or one of them |
+| `level [player]` | shows a SkyBlock level |
+| `skills <player> [skill]`, `catacombs <player> [class]`, `slayer <player> [slayer]` | shows skills, Catacombs, or slayer levels |
 | `online [rank] [count]` | lists the online guild members |
-| `boop <player>` | makes the bridge account boop a player on Hypixel |
+| `boop <player>` | boops a player on Hypixel |
 | `status` | shows the connections and the uptime |
 | `help` | lists the commands |
-| `/config [area]` | opens the panel, where officers edit the MOTD and the bans and see the members, and admins change the settings |
+| `/config [area]` | opens the settings panel |
 | `/reconnect`, `/logout` | starts a new Minecraft session, or logs the bridge account out, for admins |
-| `/mute`, `/unmute`, `/invite`, `/kick`, `/promote`, `/demote`, `/setrank` | runs the guild command, for officers. `!invite <player>` also works in a bridge channel |
+| `/mute`, `/unmute`, `/invite`, `/kick`, `/promote`, `/demote`, `/setrank` | runs the guild command, for officers |
 | `/accept <player>` | accepts a join request, for officers |
-| `/ban <player> <reason> [duration]`, `/unban <player>` | bans a player from the guild or lifts the ban, for officers |
-| `/join <guild>`, `/leave` | joins or leaves a guild with the bridge account, for admins |
+| `/ban <player> <reason> [duration]`, `/unban <player>` | bans or unbans a player, for officers |
+| `/join <guild>`, `/leave` | joins or leaves a guild, for admins |
 | `/guildinfo`, `/quest`, `/top`, `/member <player>` | shows guild information |
 | `/history`, `/log`, `/slow` | shows the guild history or the audit log, or turns slow chat on or off, for officers |
 | `/link [player]`, `/unlink` | links or unlinks your Minecraft account |
-| `inactivity <duration> [reason]`, `back [player]` | tells the officers that you are away, or ends the notice early. Officers can end a player's notice with `/back <player>` |
-| `/forcelink <member> <player>` | links a member to a Minecraft account without proof, and replaces their old links, for admins |
-
-Officer commands run through the bridge account, so Hypixel's rank limits apply. Each one posts an audit entry in the log channel. `/kick`, `/leave`, and `/logout` ask you to type the name first.
-
-Each join request comes to the officers as one card with the player's details and an Accept button.
-
-A ban keeps a player out of the guild, and Hybridge kicks a banned player who joins anyway.
-
-Officers can also invite with the prefix in a bridge channel, for example `!invite Steve`. It works as `/invite` does, and the reply goes to the channel. The game does not see the message. In the game, officers use `/g invite`.
-
-`/invite` sends no invite to a guild member or a banned player, and says why. When Mojang cannot answer, it sends the invite without these checks. When the invited player joins, the join notice names the officer who invited them.
-
-An invite can give a rank, for example `/invite Steve Veteran` or `!invite Steve Veteran`. When the player joins, Hybridge runs `/g setrank` once, and the join notice and the audit entry name the rank. The option suggests the guild's ranks below the bridge account's rank, because Hypixel refuses the others. An officer can give the rank below their own guild rank, which Hybridge reads through their link, or the highest rank ceiling of their roles, whichever is higher. The same limit holds for `/setrank`, `/promote`, and `/demote`, also for the member's current rank. An officer with neither gives no rank, so they invite with the default rank only. Admins have no limit. When Hybridge has not read the member list yet, the command waits for it. An invite keeps its officer and rank across a restart of Hybridge.
-
-Daily limits protect the guild from a rogue or stolen officer account: each officer can kick, mute, and ban only a set number of times in 24 hours. An admin changes or turns off each limit on the Limits page of `/config`, under Members and Staff.
-
-Approval requests make an officer's kick, ban, or demotion wait until another officer or an admin approves it in the officer channel. An admin turns them on for each action on the Limits page.
-
-Command permissions let trusted members use single officer commands without an officer role. On the Command permissions page, which the Staff and Access pages lead to, an admin gives a Discord role commands such as `/invite`, and its members then use them as officers do, also with the prefix. Each role can also have the highest guild rank that its members may give. Each change posts an audit entry.
-
-A purge kicks the guild members who fail the stay conditions, such as the most days since a member was last seen. An admin sets the conditions and starts the purge on the Purge page of `/config`.
-
-Automatic ranks promote guild members once a day along a ladder of ranks that an admin chooses. Each rank above the lowest asks for guild experience in 7 days, days in the guild, or a SkyBlock level. A member moves only up the ladder, and ranks off the ladder stay as they are. A change to the rules counts only after a preview of every promotion and an admin's Confirm. On the Automatic ranks page of `/config`, under Members, an admin sets the rules and turns automatic ranks on. Guild experience and SkyBlock levels need the Hypixel API key.
-
-Auto-accept accepts a join request from a linked player who is not banned, and it can also check a minimum SkyBlock level. On the Joining page of `/config`, an admin turns it on.
-
-The waitlist lets linked players queue for a full guild, and when a slot opens, the first player in the queue gets a guild invite and a DM. An admin opens the waitlist with a sign-up channel on the Joining page.
-
-The welcome message greets each player who joins the guild with a line in guild chat. An admin turns it on and writes it on the Joining page, with `{player}` for the player's name.
+| `inactivity <duration> [reason]`, `back [player]` | starts or ends an inactivity notice |
+| `/forcelink <member> <player>` | links a member without proof, for admins |
 
 ## Before you start
 
@@ -83,11 +61,11 @@ The bridge account is the Minecraft account that Hybridge logs in with.
 > [!WARNING]
 > Hypixel can ban a bridge account.
 
-On the first start, Hybridge shows a Microsoft login link and its code to admins on the first page of `/config`, and posts the link in the log and the log channel. Open it and log in with the bridge account.
+On the first start, open the Microsoft login link from `/config` or the log, and log in with the bridge account.
 
-Until the bridge account is logged in and in a guild and the guild channel is set, the first page of `/config` shows a setup checklist. When an admin sets the log channel, Hybridge posts a status card there.
+Until setup is done, the first page of `/config` shows a checklist, and the log channel gets a status card.
 
-Hypixel can mute an account for spam, advertising, or numbers that look like an IP address. Hybridge cuts a Discord message to four lines in the game, and writes `192.168.0.1` as `192,168,0,1`.
+To keep Hypixel from muting the bridge account, Hybridge cuts a Discord message to four lines in the game and breaks up numbers that look like an IP address.
 
 #### Guild rank
 
@@ -103,7 +81,7 @@ Hypixel lets a rank kick, mute, promote, and demote members only up to its own r
 | Modify Guild MOTD | the MOTD page |
 | Audit Log | `/log` |
 
-When Hypixel refuses a feature that runs on its own, such as auto-accept or automatic ranks, for a missing permission, `/config` shows the feature as disabled and names the permission. Hybridge tries it again a day later, when the bridge account's rank changes, or when you press Check again on its page.
+When Hypixel refuses a feature for a missing permission, `/config` shows the feature as disabled and names the permission.
 
 ### Discord bot
 
@@ -113,7 +91,7 @@ When Hypixel refuses a feature that runs on its own, such as auto-accept or auto
 4. In the bridge channels, let it view the channel, send messages, read the message history, and add reactions. For the chat styles that post as the player, also give it Manage Webhooks there. Without it, Hybridge posts the lines as embeds and sends an alert.
 5. For the role sync, give it Manage Roles and Manage Nicknames, and move its role above the synced roles.
 
-When the bot lacks a permission that a feature needs, or cannot view and post in a channel that a setting names, `/config` shows the feature as disabled. The feature starts by itself once the bot has the permission.
+When the bot lacks a permission or a channel that a feature needs, `/config` shows the feature as disabled until the bot has it.
 
 ### Hypixel API key
 
@@ -153,44 +131,44 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | Setting | Variable | Default |
 | --- | --- | --- |
 | `discord.token` | `HYBRIDGE__DISCORD__TOKEN` | required |
-| `discord.guild_channel` | `HYBRIDGE__DISCORD__GUILD_CHANNEL` | none, so nothing is relayed |
+| `discord.guild_channel` | `HYBRIDGE__DISCORD__GUILD_CHANNEL` | none |
 | `discord.officer_channel` | `HYBRIDGE__DISCORD__OFFICER_CHANNEL` | none |
-| `discord.log_channel` | `HYBRIDGE__DISCORD__LOG_CHANNEL` | none, so alerts go to the log only |
+| `discord.log_channel` | `HYBRIDGE__DISCORD__LOG_CHANNEL` | none |
 | `discord.officer_roles` | `HYBRIDGE__DISCORD__OFFICER_ROLES` | none |
 | `discord.admin_roles` | `HYBRIDGE__DISCORD__ADMIN_ROLES` | none |
 | `discord.verified_role` | `HYBRIDGE__DISCORD__VERIFIED_ROLE` | none |
-| `discord.guild_member_roles` | `HYBRIDGE__DISCORD__GUILD_MEMBER_ROLES` | none, written as `123,456` |
-| `discord.join_roles` | `HYBRIDGE__DISCORD__JOIN_ROLES` | none, written as `123,456` |
-| `discord.rank_roles` | `HYBRIDGE__DISCORD__RANK_ROLES` | none, written as `Officer=123,Member=456` |
+| `discord.guild_member_roles` | `HYBRIDGE__DISCORD__GUILD_MEMBER_ROLES` | none, as `123,456` |
+| `discord.join_roles` | `HYBRIDGE__DISCORD__JOIN_ROLES` | none, as `123,456` |
+| `discord.rank_roles` | `HYBRIDGE__DISCORD__RANK_ROLES` | none, as `Officer=123,Member=456` |
 | `discord.sync_nicknames` | `HYBRIDGE__DISCORD__SYNC_NICKNAMES` | `false` |
-| `discord.nickname_exempt_roles` | `HYBRIDGE__DISCORD__NICKNAME_EXEMPT_ROLES` | none, written as `123,456`. Nickname sync leaves the nickname of a member with one of these roles alone |
-| `discord.auto_link` | `HYBRIDGE__DISCORD__AUTO_LINK` | `true`, and it needs the Hypixel API key |
-| `relay.chat_style` | `HYBRIDGE__RELAY__CHAT_STYLE` | `embed`, or `card`, `player_card`, or `player`. The last two post through a webhook and need Manage Webhooks |
-| `relay.link_encoder` | `HYBRIDGE__RELAY__LINK_ENCODER` | `pridge`, or `none` for `[link]` |
-| `relay.filtered_words` | `HYBRIDGE__RELAY__FILTERED_WORDS` | none, written as `word,two words` |
-| `guild_notifications.logins` | `HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS` | `latest`, which deletes a player's login notice from the last hour when the next comes, or `on` or `off` |
+| `discord.nickname_exempt_roles` | `HYBRIDGE__DISCORD__NICKNAME_EXEMPT_ROLES` | none, as `123,456` |
+| `discord.auto_link` | `HYBRIDGE__DISCORD__AUTO_LINK` | `true` |
+| `relay.chat_style` | `HYBRIDGE__RELAY__CHAT_STYLE` | `embed`, `card`, `player_card`, or `player` |
+| `relay.link_encoder` | `HYBRIDGE__RELAY__LINK_ENCODER` | `pridge` or `none` |
+| `relay.filtered_words` | `HYBRIDGE__RELAY__FILTERED_WORDS` | none, as `word,two words` |
+| `guild_notifications.logins` | `HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS` | `latest`, `on`, or `off` |
 | `guild_notifications.channel` | `HYBRIDGE__GUILD_NOTIFICATIONS__CHANNEL` | the guild channel |
 | `joining.auto_accept` | `HYBRIDGE__JOINING__AUTO_ACCEPT` | `false` |
-| `joining.min_level` | `HYBRIDGE__JOINING__MIN_LEVEL` | `0`, so auto-accept checks no SkyBlock level |
-| `joining.waitlist_channel` | `HYBRIDGE__JOINING__WAITLIST_CHANNEL` | none, so the waitlist is closed |
-| `inactivity.max_duration` | `HYBRIDGE__INACTIVITY__MAX_DURATION` | `30d`, the longest inactivity notice, written as `2 weeks` or `14d` |
+| `joining.min_level` | `HYBRIDGE__JOINING__MIN_LEVEL` | `0` |
+| `joining.waitlist_channel` | `HYBRIDGE__JOINING__WAITLIST_CHANNEL` | none |
+| `inactivity.max_duration` | `HYBRIDGE__INACTIVITY__MAX_DURATION` | `30d`, as `2 weeks` or `14d` |
 | `joining.welcome` | `HYBRIDGE__JOINING__WELCOME` | `false` |
-| `joining.welcome_template` | `HYBRIDGE__JOINING__WELCOME_TEMPLATE` | `Welcome to the guild, {player}!`, which must fit one line of guild chat |
-| `limits.kicks` | `HYBRIDGE__LIMITS__KICKS` | `10` a day for each officer, or `off` |
-| `limits.mutes` | `HYBRIDGE__LIMITS__MUTES` | `20` a day for each officer, or `off` |
-| `limits.bans` | `HYBRIDGE__LIMITS__BANS` | `5` a day for each officer, or `off` |
+| `joining.welcome_template` | `HYBRIDGE__JOINING__WELCOME_TEMPLATE` | `Welcome to the guild, {player}!` |
+| `limits.kicks` | `HYBRIDGE__LIMITS__KICKS` | `10` a day, or `off` |
+| `limits.mutes` | `HYBRIDGE__LIMITS__MUTES` | `20` a day, or `off` |
+| `limits.bans` | `HYBRIDGE__LIMITS__BANS` | `5` a day, or `off` |
 | `approval.kick` | `HYBRIDGE__APPROVAL__KICK` | `false` |
 | `approval.ban` | `HYBRIDGE__APPROVAL__BAN` | `false` |
 | `approval.demote` | `HYBRIDGE__APPROVAL__DEMOTE` | `false` |
-| `purge.last_seen_days` | `HYBRIDGE__PURGE__LAST_SEEN_DAYS` | `off`, or the most days since a member was last seen |
-| `purge.min_experience` | `HYBRIDGE__PURGE__MIN_EXPERIENCE` | `off`, or the least guild experience in 7 days, with the Hypixel API key |
-| `purge.new_member_days` | `HYBRIDGE__PURGE__NEW_MEMBER_DAYS` | `off`, or the days that keep a new member off the purge list, with the Hypixel API key |
-| `purge.protected_ranks` | `HYBRIDGE__PURGE__PROTECTED_RANKS` | none, written as `Guild Master,Officer` |
+| `purge.last_seen_days` | `HYBRIDGE__PURGE__LAST_SEEN_DAYS` | `off`, or a number of days |
+| `purge.min_experience` | `HYBRIDGE__PURGE__MIN_EXPERIENCE` | `off`, or a number |
+| `purge.new_member_days` | `HYBRIDGE__PURGE__NEW_MEMBER_DAYS` | `off`, or a number of days |
+| `purge.protected_ranks` | `HYBRIDGE__PURGE__PROTECTED_RANKS` | none, as `Guild Master,Officer` |
 | `auto_ranks.enabled` | `HYBRIDGE__AUTO_RANKS__ENABLED` | `false` |
-| `hypixel_news.status` | `HYBRIDGE__HYPIXEL_NEWS__STATUS` | `true`, which posts each incident and update on Hypixel's status page in guild chat and the guild channel |
-| `hypixel_news.skyblock_updates` | `HYBRIDGE__HYPIXEL_NEWS__SKYBLOCK_UPDATES` | `true`, which posts each new SkyBlock version in guild chat and the guild channel |
+| `hypixel_news.status` | `HYBRIDGE__HYPIXEL_NEWS__STATUS` | `true` |
+| `hypixel_news.skyblock_updates` | `HYBRIDGE__HYPIXEL_NEWS__SKYBLOCK_UPDATES` | `true` |
 | `hypixel.api_key` | `HYBRIDGE__HYPIXEL__API_KEY` | none |
-| `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!`, written as 1 to 5 characters without spaces |
+| `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!`, 1 to 5 characters without spaces |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |
 | `metrics.port` | `HYBRIDGE__METRICS__PORT` | `9090` |
 
@@ -199,6 +177,7 @@ Each variable also has a `_FILE` form that reads the value from a file. If a var
 ## Operations
 
 - Logs are JSON lines on stdout.
+- Logs include each line that Hybridge sends to the game, and each game line that it does not understand (`hybridge::unhandled`, which `RUST_LOG=info,opentelemetry_sdk=warn,hybridge::unhandled=off` turns off). To help Hybridge learn those lines, [open an issue](https://github.com/kwissss/hybridge/issues/new) with them.
 - Port 8080 serves `/health`, `/healthz/liveness`, and `/healthz/readiness`. Hybridge is ready while both connections are up. During a stop, the endpoints keep answering and report not ready.
 - Port 9090 serves Prometheus metrics at `/metrics`. The metrics are listed under [OpenTelemetry](#opentelemetry).
 - The database `hybridge.db` holds the Microsoft refresh token, so protect its backups like the bridge account.
@@ -246,12 +225,6 @@ spec:
 ```
 
 To back up, run `kubectl cp hybridge-backup:/config/hybridge.db hybridge.db`. To restore, run `kubectl exec hybridge-backup -- rm -f /config/hybridge.db-journal`, then `kubectl cp hybridge.db hybridge-backup:/config/hybridge.db`, then `kubectl exec hybridge-backup -- chmod 600 /config/hybridge.db`. Then delete the pod and scale Hybridge back to 1.
-
-### Unhandled lines
-
-Hybridge logs each chat line from the game that it does not understand, with the target `hybridge::unhandled`. To turn these entries off, set `RUST_LOG=info,opentelemetry_sdk=warn,hybridge::unhandled=off`. To help Hybridge learn these lines, [open an issue](https://github.com/kwissss/hybridge/issues/new) with them, without the player names and chat that you do not want to share.
-
-Hybridge also logs each line that it sends to the game, as "sending a command" with the target `hybridge::minecraft`. These lines include chat from Discord.
 
 ### OpenTelemetry
 
