@@ -319,9 +319,9 @@ impl Core {
             .collect()
     }
 
-    // An open Role sync page shows the ranks once the member list arrives.
+    // An open Rank roles page shows the ranks once the member list arrives.
     pub(super) fn show_ranks(&self) -> Vec<Action> {
-        self.redraw_panels(|area| area == Area::Roles)
+        self.redraw_panels(|area| area == Area::RankRoles)
     }
 
     // The pages that show the guild data draw each read.

@@ -1,6 +1,6 @@
 use super::joining_page::{audit_texts, private_text};
 use super::members_page::{BRIDGE_ACCOUNT, edited, feed, fetches, list_of, listed};
-use super::panel::{click, input, panel_of, text};
+use super::panel::{click, input, linked_pages, panel_of, text};
 use super::player_directory::guild_with;
 use super::purge::{LONG_AGO, buttons};
 use super::*;
@@ -89,15 +89,13 @@ fn preview(core: &mut Core, now: Instant) -> String {
 }
 
 #[test]
-fn admins_reach_the_page_from_the_members_page_and_officers_cannot_open_it() {
+fn admins_reach_the_page_from_the_members_topic_and_officers_cannot_open_it() {
     let (mut core, now) = ready_core();
-    let members = core.handle(input("open:members", &[], &[ADMIN_ROLE], false, "t1"), now);
-    let button = (
-        "Automatic ranks",
-        "cfg:900:area:auto_ranks",
-        Style::Secondary,
+    let topic = core.handle(
+        input("open:members_topic", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
     );
-    assert!(buttons(panel_of(&members)).contains(&button));
+    assert!(linked_pages(panel_of(&topic)).contains(&"auto_ranks".into()));
     let refused = core.handle(
         input("open:auto_ranks", &[], &[OFFICER_ROLE], false, "t2"),
         now,

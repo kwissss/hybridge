@@ -7,11 +7,11 @@ use super::panel_view::Block;
 use super::setting::{KEYS, Key};
 use super::{
     Action, Core, PanelResponse, access_page, auto_ranks_page, bans_page, joining_page,
-    members_page, motd, panel_view, permissions_page, purge_page, settings_pages,
+    members_page, motd, panel_view, permissions_page, purge_page, settings_pages, topic_pages,
 };
 
-// A page of the panel: its name in control IDs, who can open it, its section on the overview,
-// how it draws, and what its own controls, its opening, and the panel's closing do.
+// A page of the panel: its name in control IDs, who can open it, its section on the page above
+// it, how it draws, and what its own controls, its opening, and the panel's closing do.
 pub(super) struct Page {
     pub(super) name: &'static str,
     pub(super) level: Level,
@@ -24,7 +24,7 @@ pub(super) struct Page {
 }
 
 impl Page {
-    // A page without a section on the overview, controls of its own, or hooks.
+    // A page without a section on the page above it, controls of its own, or hooks.
     pub(super) const fn new(name: &'static str, level: Level, blocks: Blocks) -> Page {
         Page {
             name,
@@ -41,12 +41,14 @@ impl Page {
 pub(super) enum Blocks {
     // A heading over the page's settings, which the setting table draws.
     Settings(&'static str),
+    // A heading over a section for each page below it that the member can open.
+    Topic(&'static str),
     Own(fn(&Core, NonZeroU64, Level) -> Vec<Block>),
 }
 
-// The page's section on the overview, and the label of its button.
+// The page's section on the page above it, and the label of its button.
 pub(super) struct Summary {
-    pub(super) text: fn(&Core) -> String,
+    pub(super) text: fn(&Core, Level) -> String,
     pub(super) button: &'static str,
 }
 
@@ -59,7 +61,7 @@ pub(super) struct Click<'a> {
 }
 
 macro_rules! pages {
-    ($($area:ident => $page:expr,)*) => {
+    ($($area:ident in $parent:ident => $page:expr,)*) => {
         #[derive(Debug, Clone, Copy, PartialEq)]
         pub enum Area {
             $($area,)*
@@ -73,26 +75,42 @@ macro_rules! pages {
                     $(Area::$area => &$page,)*
                 }
             }
+
+            // The page that its Back button leads to, which shows its section or its button.
+            pub(super) fn parent(self) -> Area {
+                match self {
+                    $(Area::$area => Area::$parent,)*
+                }
+            }
         }
     };
 }
 
-// The pages in the order of the overview.
+// Each page and the page above it, in the order of their sections. The overview is the first
+// page, with no page above it.
 pages! {
-    Overview => panel_view::OVERVIEW,
-    Channels => settings_pages::CHANNELS,
-    Access => access_page::PAGE,
-    Permissions => permissions_page::PAGE,
-    Roles => settings_pages::ROLES,
-    Relay => settings_pages::RELAY,
-    Notifications => settings_pages::NOTIFICATIONS,
-    Hypixel => settings_pages::HYPIXEL,
-    Motd => motd::PAGE,
-    Members => members_page::PAGE,
-    Bans => bans_page::PAGE,
-    Joining => joining_page::PAGE,
-    Purge => purge_page::PAGE,
-    AutoRanks => auto_ranks_page::PAGE,
+    Overview in Overview => panel_view::OVERVIEW,
+    MembersTopic in Overview => topic_pages::MEMBERS,
+    ChatTopic in Overview => topic_pages::CHAT,
+    BridgeTopic in Overview => topic_pages::BRIDGE,
+    Members in MembersTopic => members_page::PAGE,
+    Joining in MembersTopic => joining_page::PAGE,
+    Bans in MembersTopic => bans_page::PAGE,
+    Purge in MembersTopic => purge_page::PAGE,
+    AutoRanks in MembersTopic => auto_ranks_page::PAGE,
+    Roles in MembersTopic => settings_pages::ROLES,
+    RankRoles in Roles => settings_pages::RANK_ROLES,
+    Nicknames in Roles => settings_pages::NICKNAMES,
+    Staff in MembersTopic => topic_pages::STAFF,
+    Access in Staff => access_page::PAGE,
+    Permissions in Staff => permissions_page::PAGE,
+    Limits in Staff => settings_pages::LIMITS,
+    Channels in ChatTopic => settings_pages::CHANNELS,
+    Relay in ChatTopic => settings_pages::RELAY,
+    Notifications in ChatTopic => settings_pages::NOTIFICATIONS,
+    Motd in ChatTopic => motd::PAGE,
+    News in ChatTopic => settings_pages::NEWS,
+    Hypixel in BridgeTopic => settings_pages::HYPIXEL,
 }
 
 impl Area {

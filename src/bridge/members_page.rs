@@ -10,15 +10,16 @@ use super::last_seen::Presence;
 use super::member_list::Member;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
-use super::panel_view::{Block, Select, Style, button};
+use super::panel_view::{Block, Select};
 use super::{Action, Core, PlayerUuid};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
-        text: |_| {
-            "### 👥 Members\nThe guild's members, when each was last seen, and their links".into()
+        text: |_, _| {
+            "### 📋 Member list\nThe guild's members, when each was last seen, and their links"
+                .into()
         },
-        button: "Edit",
+        button: "Open",
     }),
     opened: |core, panel, now| core.members_opened(panel, now),
     control: |core, click| core.members_control(click.panel, click.action, click.input),
@@ -73,20 +74,6 @@ impl Core {
         if level == Level::Admin {
             blocks.push(Block::Divider { big: false });
             blocks.extend(self.setting_fields(panel, Area::Members));
-            blocks.push(Block::Buttons(vec![
-                button(
-                    panel,
-                    Control::Area(Area::AutoRanks),
-                    "Automatic ranks",
-                    Style::Secondary,
-                ),
-                button(
-                    panel,
-                    Control::Area(Area::Purge),
-                    "Purge members",
-                    Style::Danger,
-                ),
-            ]));
         }
         blocks
     }

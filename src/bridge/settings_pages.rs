@@ -1,8 +1,8 @@
 use super::Core;
 use super::commands::Level;
 use super::member_list::ListWanted;
-use super::panel_pages::{Blocks, Page, Summary};
-use super::panel_view::Block;
+use super::panel_pages::{Area, Blocks, Control, Page, Summary};
+use super::panel_view::{Block, Style, button};
 use super::rank_picker::same_rank;
 use super::setting::Key;
 
@@ -10,12 +10,11 @@ const EDIT: &str = "Edit";
 
 pub(super) static CHANNELS: Page = Page {
     summary: Some(Summary {
-        text: |core| {
+        text: |core, _| {
             format!(
-                "### 💬 Channels\nGuild {} · Officer {}\nLog {} · Notifications {}",
+                "### 💬 Channels\nGuild {} · Officer {} · Notifications {}",
                 core.shown(Key::GuildChannel),
                 core.shown(Key::OfficerChannel),
-                core.shown(Key::LogChannel),
                 core.shown(Key::NotificationChannel),
             )
         },
@@ -32,24 +31,85 @@ pub(super) static CHANNELS: Page = Page {
 
 pub(super) static ROLES: Page = Page {
     summary: Some(Summary {
-        text: roles_summary,
+        text: |core, _| roles_summary(core),
         button: EDIT,
     }),
+    ..Page::new(
+        "roles",
+        Level::Admin,
+        Blocks::Own(|core, panel, _| {
+            let mut blocks = vec![
+                Block::Text(
+                    "## 🎭 Role sync\nRoles and nicknames follow the linked accounts.".into(),
+                ),
+                Block::Divider { big: false },
+            ];
+            blocks.extend(core.setting_fields(panel, Area::Roles));
+            blocks.push(Block::Buttons(vec![
+                button(
+                    panel,
+                    Control::Area(Area::RankRoles),
+                    "Rank roles",
+                    Style::Secondary,
+                ),
+                button(
+                    panel,
+                    Control::Area(Area::Nicknames),
+                    "Nicknames",
+                    Style::Secondary,
+                ),
+            ]));
+            blocks
+        }),
+    )
+};
+
+pub(super) static RANK_ROLES: Page = Page {
     // The rank roles need the guild's ranks.
     opened: |core, _, _| {
         core.want_member_list(ListWanted::Any);
         Vec::new()
     },
     ..Page::new(
-        "roles",
+        "rank_roles",
         Level::Admin,
-        Blocks::Settings("## 🎭 Role sync\nRoles and nicknames follow the linked accounts."),
+        Blocks::Settings(
+            "## 🎖️ Rank roles\nLinked members in the guild get the role of their rank.",
+        ),
+    )
+};
+
+pub(super) static NICKNAMES: Page = Page::new(
+    "nicknames",
+    Level::Admin,
+    Blocks::Settings("## 🏷️ Nicknames\nNicknames follow the linked accounts."),
+);
+
+pub(super) static LIMITS: Page = Page {
+    summary: Some(Summary {
+        text: |core, _| {
+            format!(
+                "### ⏱️ Limits\nKicks {} · Mutes {} · Bans {}\nApproval of kicks {} · bans {} · demotions {}",
+                core.shown(Key::KickLimit),
+                core.shown(Key::MuteLimit),
+                core.shown(Key::BanLimit),
+                core.shown(Key::KickApproval),
+                core.shown(Key::BanApproval),
+                core.shown(Key::DemoteApproval),
+            )
+        },
+        button: EDIT,
+    }),
+    ..Page::new(
+        "limits",
+        Level::Admin,
+        Blocks::Settings("## ⏱️ Limits\nWhat officers do alone, and what waits for approval."),
     )
 };
 
 pub(super) static RELAY: Page = Page {
     summary: Some(Summary {
-        text: |core| {
+        text: |core, _| {
             format!(
                 "### 📨 Relay\nChat style {} · Prefix {} · Links {} · Filtered {}",
                 core.shown(Key::ChatStyle),
@@ -69,12 +129,10 @@ pub(super) static RELAY: Page = Page {
 
 pub(super) static NOTIFICATIONS: Page = Page {
     summary: Some(Summary {
-        text: |core| {
+        text: |core, _| {
             format!(
-                "### 📣 Guild notifications\nLogins {}\nHypixel status {} · SkyBlock updates {}",
-                core.shown(Key::LoginNotices),
-                core.shown(Key::HypixelStatus),
-                core.shown(Key::SkyBlockUpdates),
+                "### 📣 Guild notifications\nLogins {}",
+                core.shown(Key::LoginNotices)
             )
         },
         button: EDIT,
@@ -88,9 +146,27 @@ pub(super) static NOTIFICATIONS: Page = Page {
     )
 };
 
+pub(super) static NEWS: Page = Page {
+    summary: Some(Summary {
+        text: |core, _| {
+            format!(
+                "### 📰 Hypixel news\nHypixel status {} · SkyBlock updates {}",
+                core.shown(Key::HypixelStatus),
+                core.shown(Key::SkyBlockUpdates),
+            )
+        },
+        button: EDIT,
+    }),
+    ..Page::new(
+        "news",
+        Level::Admin,
+        Blocks::Settings("## 📰 Hypixel news\nIn guild chat and the guild channel."),
+    )
+};
+
 pub(super) static HYPIXEL: Page = Page {
     summary: Some(Summary {
-        text: |core| format!("### 🔑 Hypixel\nAPI key {}", core.key_status()),
+        text: |core, _| format!("### 🔑 Hypixel\nAPI key {}", core.key_status()),
         button: "Details",
     }),
     ..Page::new(

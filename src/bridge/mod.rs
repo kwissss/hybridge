@@ -75,6 +75,7 @@ mod settings_pages;
 mod suggestions;
 mod to_discord;
 mod to_game;
+mod topic_pages;
 mod unhandled;
 mod waitlist;
 mod writes;

@@ -5,7 +5,7 @@ use super::setting::Key;
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
-        text: |core| {
+        text: |core, _| {
             format!(
                 "### 🛡️ Access\nOfficers {} · Admins {}",
                 core.shown(Key::OfficerRoles),

@@ -56,6 +56,21 @@ pub(super) fn text(panel: &Panel) -> String {
     lines.join("\n")
 }
 
+// The pages that the panel's buttons lead to, in their order.
+pub(super) fn linked_pages(panel: &Panel) -> Vec<String> {
+    let prefix = format!("cfg:{PANEL}:area:");
+    panel
+        .blocks
+        .iter()
+        .flat_map(|block| match block {
+            Block::Section { button, .. } => vec![button],
+            Block::Buttons(buttons) => buttons.iter().collect(),
+            _ => vec![],
+        })
+        .filter_map(|button| button.id.strip_prefix(&prefix).map(String::from))
+        .collect()
+}
+
 pub(super) fn panel_of(actions: &[Action]) -> &Panel {
     match actions.first() {
         Some(Action::PanelRespond {
@@ -90,13 +105,15 @@ fn manage_server_or_an_admin_role_opens_the_panel() {
         by_manager.contains("✅ Relaying guild chat"),
         "{by_manager}"
     );
-    assert!(
-        by_manager.contains("Guild <#42> · Officer <#43>"),
-        "{by_manager}"
-    );
     let shown = text(&open(&mut core, now));
-    assert!(shown.contains("Guild <#42> · Officer <#43>"), "{shown}");
-    assert!(shown.contains("Log <#45> · Notifications <#42>"), "{shown}");
+    assert!(shown.contains(" · Log <#45>"), "{shown}");
+    let chat = text(panel_of(
+        &core.handle(click("area:chat_topic", &[], "b1"), now),
+    ));
+    assert!(
+        chat.contains("Guild <#42> · Officer <#43> · Notifications <#42>"),
+        "{chat}"
+    );
 }
 
 #[test]
@@ -377,7 +394,7 @@ fn the_overview_warns_about_missing_bot_permissions() {
 }
 
 #[test]
-fn the_overview_shows_the_join_roles_and_warns_about_one_above_the_bot() {
+fn the_overview_warns_about_a_join_role_above_the_bot_and_the_members_topic_shows_it() {
     let join = NonZeroU64::new(36).unwrap();
     let (mut core, now) = connected_core_with(settings().with_join_roles(vec![join]));
     core.handle(
@@ -397,7 +414,10 @@ fn the_overview_shows_the_join_roles_and_warns_about_one_above_the_bot() {
         shown.contains("⚠️ Move the bot's role above <@&36>"),
         "{shown}"
     );
-    assert!(shown.contains(" · Join <@&36> · "), "{shown}");
+    let topic = text(panel_of(
+        &core.handle(click("area:members_topic", &[], "b1"), now),
+    ));
+    assert!(topic.contains(" · Join <@&36> · "), "{topic}");
 }
 
 #[test]
@@ -428,10 +448,10 @@ fn a_rejected_hypixel_key_alerts_once_and_shows_in_the_panel() {
 }
 
 #[test]
-fn the_role_sync_page_reads_the_ranks_and_shows_them_when_they_arrive() {
+fn the_rank_roles_page_reads_the_ranks_and_shows_them_when_they_arrive() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
-    let page = core.handle(click("area:roles", &[], "b1"), now);
+    let page = core.handle(click("area:rank_roles", &[], "b1"), now);
     assert!(text(panel_of(&page)).contains("Reading the guild's ranks from its member list…"));
     let sent = sends_over_time(&mut core, page, now);
     assert!(

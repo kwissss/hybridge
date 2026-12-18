@@ -6,13 +6,22 @@ use super::cards::escaped;
 use super::commands::Level;
 use super::components::{Paging, turned};
 use super::panel::{PanelInput, settings_audit};
-use super::panel_pages::{Answer, Area, Blocks, Control, Page};
+use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, page_button};
 use super::rank_picker::same_rank;
+use super::setting::Key;
 use super::{Action, Core, FormField, PanelResponse};
 
-// Admins reach the page from the Members page.
 pub(super) static PAGE: Page = Page {
+    summary: Some(Summary {
+        text: |core, _| {
+            format!(
+                "### 📈 Automatic ranks\nDaily promotions {}",
+                core.shown(Key::AutoRanks)
+            )
+        },
+        button: "Edit",
+    }),
     opened: |core, _, now| core.auto_ranks_opened(now),
     control: |core, click| {
         core.auto_ranks_control(click.panel, click.action, click.input, click.now)
