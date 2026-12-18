@@ -19,8 +19,7 @@ const READING_LIST: &str = "Still reading the member list.";
 const READING_GUILD: &str = "Still reading guild experience from the Hypixel API.";
 const NO_GUILD: &str = "The Hypixel API didn't answer, so guild experience is missing.";
 
-// A guild rank that automatic ranks may change, with the conditions to reach it. A rule
-// without conditions only lets its members move up.
+// A guild rank on the ladder of automatic ranks, with the conditions to reach it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RankRule {
     pub rank: String,
@@ -126,6 +125,27 @@ fn has_conditions(rule: &RankRule) -> bool {
 }
 
 impl Core {
+    // The rules whose rank the guild has, lowest first. The lowest is the start.
+    pub(super) fn ladder<'a>(&self, rules: &'a [RankRule]) -> Vec<&'a RankRule> {
+        let ranks = self.guild_ranks();
+        let mut ladder: Vec<(usize, &RankRule)> = rules
+            .iter()
+            .filter_map(|rule| Some((ranks.place(&rule.rank)?, rule)))
+            .collect();
+        ladder.sort_by_key(|&(place, _)| std::cmp::Reverse(place));
+        ladder.into_iter().map(|(_, rule)| rule).collect()
+    }
+
+    // The lowest rank above the start without a condition, which keeps the rules from use.
+    pub(super) fn needs_condition(&self, rules: &[RankRule]) -> Option<String> {
+        let ladder = self.ladder(rules);
+        let rule = ladder
+            .into_iter()
+            .skip(1)
+            .find(|rule| !has_conditions(rule))?;
+        Some(rule.rank.clone())
+    }
+
     pub(super) fn judge(&self, rules: &[RankRule], now: Instant) -> Judgement {
         let mut judgement = Judgement::default();
         let experience_rule = rules.iter().any(|rule| rule.experience.is_some());
@@ -229,7 +249,7 @@ impl Core {
         let rules = self.auto_ranks.rules.clone();
         if !self.auto_ranks.running {
             let wall = self.wall_time(now);
-            let due = rules.iter().any(has_conditions)
+            let due = rules.len() > 1
                 && self.connections.ready()
                 && self.bridge_account.name().is_some()
                 && self
@@ -258,6 +278,14 @@ impl Core {
             return actions;
         }
         self.auto_ranks.running = false;
+        if let Some(rank) = self.needs_condition(&rules) {
+            let text = format!(
+                "Automatic ranks skipped today's run. {rank} needs a condition. Set one on the \
+                 Automatic ranks page."
+            );
+            actions.push(Action::alert(alert(text, YELLOW)));
+            return actions;
+        }
         let judgement = self.judge(&rules, now);
         if !judgement.complete() {
             let why = match judgement.waiting {
