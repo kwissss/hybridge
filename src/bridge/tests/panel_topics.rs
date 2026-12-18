@@ -130,3 +130,20 @@ fn the_limits_page_has_the_daily_limits_and_the_approval_requests() {
         ]
     );
 }
+
+#[test]
+fn the_bridge_page_shows_the_account_the_connection_and_the_guild_on_their_own_lines() {
+    let (mut core, now) = ranked_core_with(settings());
+    open(&mut core, now);
+    let page = core.handle(click("area:bridge_topic", &[], "b1"), now);
+    let text = super::panel::text(panel_of(&page));
+    assert!(
+        text.starts_with(
+            "## 🌉 Bridge\n\
+            Bridge account **KRISTIAAAAAAAAAN**\n\
+            Connected to Hypixel\n\
+            Guild **TEST Guild Pls Ignore**\n"
+        ),
+        "{text}"
+    );
+}

@@ -107,19 +107,16 @@ impl Core {
             None => "The bridge account is not logged in.".to_string(),
             Some(_) => {
                 let connected = if self.connections.minecraft() {
-                    "connected to Hypixel"
+                    "Connected to Hypixel"
                 } else {
-                    "not connected to Hypixel"
+                    "Not connected to Hypixel"
                 };
                 let guild = self
                     .bridge_account
                     .guild()
-                    .map(|guild| format!(" · guild **{}**", escaped(guild)))
+                    .map(|guild| format!("\nGuild **{}**", escaped(guild)))
                     .unwrap_or_default();
-                format!(
-                    "Bridge account {} · {connected}{guild}",
-                    self.account_name()
-                )
+                format!("Bridge account {}\n{connected}{guild}", self.account_name())
             }
         };
         let mut blocks = vec![
