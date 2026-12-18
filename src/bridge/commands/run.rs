@@ -2,6 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::{Invocation, Run};
+use crate::bridge::officer_actions::Officer;
 use crate::bridge::{
     Action, Caller, Core, DiscordMessage, Interaction, Level, MentionNames, RED, Requester,
     Response, SlashCommand, commands, in_game,
@@ -141,15 +142,12 @@ impl Core {
                 else {
                     return vec![];
                 };
-                self.start_moderation(
-                    definition,
-                    invocation.arguments,
-                    officer,
-                    invocation.display_name,
-                    invocation.level,
-                    interaction,
-                    now,
-                )
+                let officer = Officer {
+                    id: officer,
+                    name: invocation.display_name,
+                    level: invocation.level,
+                };
+                self.start_moderation(definition, invocation.arguments, officer, interaction, now)
             }
             Run::Answer(_) | Run::Query(_) => vec![],
         }
