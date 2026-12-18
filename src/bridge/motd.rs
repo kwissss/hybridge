@@ -262,7 +262,7 @@ impl Core {
                     return refuse("Another MOTD change is saving. Try again in a moment.");
                 }
                 let Some(before) = self.motd.forms.remove(&panel) else {
-                    return refuse("This form is out of date. Press Edit MOTD again.");
+                    return refuse("This form is out of date. Open it again.");
                 };
                 let text = input.values.first().map(String::as_str).unwrap_or_default();
                 let wanted = match self.form_lines(text) {
