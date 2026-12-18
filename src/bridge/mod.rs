@@ -50,6 +50,7 @@ mod routes;
 mod runner;
 mod send_queue;
 mod setting;
+mod setting_fields;
 mod setting_value;
 mod stored_names;
 mod suggestions;

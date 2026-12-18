@@ -34,28 +34,10 @@ impl Core {
             return blocks;
         }
         blocks.push(Block::Divider { big: false });
-        blocks.extend(self.condition(
-            panel,
-            Key::PurgeLastSeen,
-            "Last seen",
-            "members not seen in the game for more days fail",
-            "Change days",
-        ));
+        blocks.extend(self.setting_field(panel, Key::PurgeLastSeen));
         if self.settings.lookups {
-            blocks.extend(self.condition(
-                panel,
-                Key::PurgeExperience,
-                "Guild experience",
-                "members with less guild experience in 7 days fail",
-                "Change amount",
-            ));
-            blocks.extend(self.condition(
-                panel,
-                Key::PurgeNewMembers,
-                "New members",
-                "members who joined fewer days ago are never on the list",
-                "Change days",
-            ));
+            blocks.extend(self.setting_field(panel, Key::PurgeExperience));
+            blocks.extend(self.setting_field(panel, Key::PurgeNewMembers));
         } else {
             blocks.push(Block::Text(
                 "-# Guild experience and new members need a Hypixel API key.".into(),
@@ -72,42 +54,12 @@ impl Core {
         blocks
     }
 
-    fn condition(
-        &self,
-        panel: NonZeroU64,
-        key: Key,
-        title: &str,
-        note: &str,
-        label: &str,
-    ) -> Vec<Block> {
-        let value = self.settings.get(key).describe();
-        match self.locked(key) {
-            Some(variable) => vec![Block::Text(format!(
-                "**{title}** 🔒 {value}\n-# Set by `{variable}`, so it cannot change here."
-            ))],
-            None => vec![
-                Block::Text(format!("**{title} · {value}** · {note}")),
-                Block::Buttons(vec![button(
-                    panel,
-                    Control::Form(key),
-                    label,
-                    Style::Secondary,
-                )]),
-            ],
-        }
-    }
-
     fn protected_ranks(&self, panel: NonZeroU64) -> Vec<Block> {
         let key = Key::ProtectedRanks;
-        let value = self.settings.get(key).describe();
-        if let Some(variable) = self.locked(key) {
-            return vec![Block::Text(format!(
-                "**Protected ranks** 🔒 {value}\n-# Set by `{variable}`, so it cannot change here."
-            ))];
+        let mut blocks = self.setting_field(panel, key);
+        if self.locked(key).is_some() {
+            return blocks;
         }
-        let mut blocks = vec![Block::Text(format!(
-            "**Protected ranks · {value}** · press a rank to protect it or to end its protection"
-        ))];
         let protected = &self.settings.protected_ranks;
         let mut ranks = self.roster_ranks();
         for rank in protected {
