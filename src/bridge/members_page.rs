@@ -213,7 +213,7 @@ impl Core {
             Presence::Seen(at) => format!("⚫ **{shown}** · seen <t:{}:R>", unix(at)),
             Presence::NotSeen => format!("⚫ **{shown}** · not seen yet"),
         };
-        if let Some(link) = self.links.of_player(name) {
+        if let Some(link) = self.link_of_player(name) {
             row.push_str(&format!(" · <@{}>", link.discord));
             if let Some(notice) = self.inactivity_notice(link.discord) {
                 row.push_str(&format!(" · away until <t:{}:f>", unix(notice.until)));

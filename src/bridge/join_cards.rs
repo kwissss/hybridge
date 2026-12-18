@@ -130,7 +130,7 @@ impl Core {
         ban: &Result<Option<String>, String>,
         level: Option<Result<u64, String>>,
     ) -> String {
-        let mut lines = vec![match self.links.of_player(player) {
+        let mut lines = vec![match self.link_of_player(player) {
             Some(link) => format!("🔗 Linked to <@{}>.", link.discord),
             None => "🔗 Not linked to a Discord account.".into(),
         }];

@@ -74,7 +74,7 @@ fn back(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
 fn link_of(core: &Core, caller: &Caller) -> Option<Link> {
     match caller {
         Caller::Discord(member) => core.links.of_discord(*member),
-        Caller::Game(name) => core.links.of_player(name),
+        Caller::Game(name) => core.link_of_player(name),
     }
     .cloned()
 }

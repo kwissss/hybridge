@@ -165,7 +165,7 @@ impl Core {
             let Some(player) = self
                 .links
                 .of_discord(member)
-                .map(|link| link.minecraft.clone())
+                .map(|link| self.link_name(link).to_string())
             else {
                 continue;
             };

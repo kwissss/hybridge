@@ -1,3 +1,4 @@
+use super::auto_links::{STEVE, link, mojang};
 use super::*;
 
 fn link_slash(user: u64, token: &str, arguments: &[&str]) -> Event {
@@ -36,24 +37,18 @@ fn code_of(actions: &[Action]) -> String {
     embed.description[start..start + 6].to_string()
 }
 
-fn link(discord: u64, minecraft: &str) -> Link {
-    Link {
-        discord: NonZeroU64::new(discord).unwrap(),
-        minecraft: minecraft.into(),
-    }
-}
-
 #[test]
 fn a_code_in_guild_chat_links_the_accounts() {
     let (mut core, now) = ready_core();
     let code = code_of(&core.handle(link_slash(7, "t1", &[""]), now));
-    let actions = core.handle(
+    let mut actions = core.handle(
         line(&format!(
             "Guild > [VIP] Steve [Member]: !link {}",
             code.to_lowercase()
         )),
         now + Duration::from_secs(5),
     );
+    actions.extend(core.handle(mojang("Steve"), now + Duration::from_secs(5)));
     assert!(
         actions.contains(&Action::EditResponse {
             token: "t1".into(),
@@ -61,7 +56,12 @@ fn a_code_in_guild_chat_links_the_accounts() {
         }),
         "{actions:?}"
     );
-    assert!(actions.contains(&Action::SaveLinks(vec![link(7, "Steve")])));
+    let saved = Action::SaveLinks(vec![Link {
+        discord: NonZeroU64::new(7).unwrap(),
+        uuid: Some(STEVE.into()),
+        minecraft: "Steve".into(),
+    }]);
+    assert!(actions.contains(&saved), "{actions:?}");
     assert_eq!(
         sends_over_time(&mut core, actions, now + Duration::from_secs(5)),
         [gc("Steve is now linked to Discord.")]
@@ -109,6 +109,7 @@ fn one_minecraft_account_has_one_discord_member() {
         line(&format!("Guild > [VIP] Steve [Member]: !link {first}")),
         now,
     );
+    core.handle(mojang("Steve"), now);
     let second = code_of(&core.handle(link_slash(8, "t2", &[""]), now));
     let actions = core.handle(
         line(&format!("Guild > [VIP] Steve [Member]: !link {second}")),
@@ -313,10 +314,11 @@ fn the_button_under_the_link_hint_gives_the_presser_a_code() {
         roles: Vec::new(),
     });
     let code = code_of(&core.handle(press, now));
-    let actions = core.handle(
+    core.handle(
         line(&format!("Guild > [VIP] Alex [Member]: !link {code}")),
         now,
     );
+    let actions = core.handle(mojang("Alex"), now);
     assert!(actions.contains(&Action::SaveLinks(vec![link(8, "Alex")])));
 }
 
@@ -439,7 +441,21 @@ fn an_admin_force_links_and_replaces_both_old_links() {
     assert_eq!(
         core.handle(forcelink(3, &[ADMIN_ROLE], "7", "Steve"), now),
         [
-            reply("t9", answer("Force link", text, GREEN), true),
+            Action::Respond {
+                interaction: interaction("t9"),
+                response: Response::Deferred { ephemeral: true },
+            },
+            Action::Fetch(Fetch::Uuid("steve".into())),
+        ]
+    );
+    let answered = core.handle(mojang("Steve"), now);
+    assert_eq!(
+        answered[1..4],
+        [
+            Action::EditResponse {
+                token: "t9".into(),
+                embed: answer("Force link", text, GREEN),
+            },
             Action::SaveLinks(vec![link(7, "Steve")]),
             Action::Audit {
                 channel: Some(LOG_CHANNEL),
@@ -486,14 +502,15 @@ fn force_linking_the_same_player_in_other_case_replaces_nothing() {
         links: vec![link(7, "Steve")],
         ..settings()
     });
-    let actions = core.handle(forcelink(3, &[ADMIN_ROLE], "7", "steve"), now);
+    core.handle(forcelink(3, &[ADMIN_ROLE], "7", "steve"), now);
+    let actions = core.handle(mojang("Steve"), now);
     assert_eq!(
-        actions[0],
-        reply(
-            "t9",
-            answer("Force link", "<@7> is linked to steve.", GREEN),
-            true
-        )
+        actions[1],
+        Action::EditResponse {
+            token: "t9".into(),
+            embed: answer("Force link", "<@7> is linked to Steve.", GREEN),
+        },
+        "{actions:?}"
     );
 }
 

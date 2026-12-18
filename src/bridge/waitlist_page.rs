@@ -28,7 +28,7 @@ impl Core {
                     let player = self
                         .links
                         .of_discord(member)
-                        .map_or("no link", |link| link.minecraft.as_str());
+                        .map_or("no link", |link| self.link_name(link));
                     Block::Section {
                         text: format!("**{}.** <@{member}> · {}", index + 1, escaped(player)),
                         button: button(

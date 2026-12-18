@@ -312,10 +312,7 @@ fn an_idle_panel_closes_with_the_token_of_its_last_panel_answer() {
 fn a_new_verified_role_syncs_every_linked_member_and_drops_the_old_role() {
     let old = NonZeroU64::new(31).unwrap();
     let (mut core, now) = connected_core_with(Settings {
-        links: vec![Link {
-            discord: NonZeroU64::new(8).unwrap(),
-            minecraft: "Steve".into(),
-        }],
+        links: vec![super::auto_links::link(8, "Steve")],
         roles: RoleSync {
             verified: Some(old),
             ..RoleSync::default()

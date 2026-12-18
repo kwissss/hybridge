@@ -262,7 +262,10 @@ fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list()
                 seen("b2", "Bob", LONG_AGO),
                 seen("c3", "Steve", LONG_AGO),
             ],
-            links: vec![super::auto_links::link(8, "Alex")],
+            links: vec![Link {
+                uuid: Some("a1".into()),
+                ..super::auto_links::link(8, "Alex")
+            }],
             inactivity_notices: vec![InactivityNotice {
                 member: NonZeroU64::new(8).unwrap(),
                 reason: "vacation".into(),

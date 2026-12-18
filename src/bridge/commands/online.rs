@@ -284,9 +284,8 @@ impl Core {
                                     online_line(&request.list, &options, in_game::line_room(chat));
                                 self.answer_in_game(Some(chat), line);
                             }
-                            let links = &self.links;
                             let mut embeds = online_embeds(&request.list, &options, |name| {
-                                links.of_player(name).map(|link| link.discord)
+                                self.link_of_player(name).map(|link| link.discord)
                             })
                             .into_iter();
                             let first = embeds.next().expect("one embed at least");

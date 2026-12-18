@@ -20,7 +20,7 @@ pub struct AutoLinks {
     // By lowercase name.
     checked: HashMap<String, Instant>,
     // Auto-links that their members have not heard about yet.
-    notices: Vec<Link>,
+    pub(super) notices: Vec<Link>,
     refusals: Vec<Refusal>,
 }
 
@@ -77,8 +77,12 @@ impl Core {
         if !self.auto_link_on() {
             return vec![];
         }
+        let unlinked: Vec<String> = players
+            .into_iter()
+            .filter(|player| self.link_of_player(player).is_none())
+            .collect();
         let auto = &mut self.auto_links;
-        for player in players {
+        for player in unlinked {
             let key = player.to_ascii_lowercase();
             let recent = auto
                 .checked
@@ -94,7 +98,7 @@ impl Core {
                     .is_some_and(|(current, _)| current.eq_ignore_ascii_case(&key));
             // The bridge account's profile can name an admin, who is not that player.
             let bridge = self.bridge_account.is(&player);
-            if !recent && !waiting && !bridge && self.links.of_player(&player).is_none() {
+            if !recent && !waiting && !bridge {
                 auto.queue.push_back(player);
             }
         }
@@ -196,10 +200,11 @@ impl Core {
         if let Some(member) = member
             && self.auto_link_on()
             && self.links.of_discord(member).is_none()
-            && self.links.of_player(&player).is_none()
+            && self.link_of_player(&player).is_none()
         {
             let link = Link {
                 discord: member,
+                uuid: self.uuid_of(&player).map(String::from),
                 minecraft: player.clone(),
             };
             self.links.set(link.clone());
@@ -241,7 +246,7 @@ impl Core {
         let link = self.auto_links.notices.remove(at);
         let mut actions = vec![Action::SaveLinkNotices(self.auto_links.notices.clone())];
         if self.links.of_discord(member) == Some(&link) {
-            let player = escaped(&link.minecraft);
+            let player = escaped(self.link_name(&link));
             let text = format!(
                 "### Link\nYou were linked to **{player}** automatically, because that player's Hypixel profile names your Discord account. If that is not you, press Unlink."
             );
@@ -287,10 +292,11 @@ impl Core {
 
     // A removed link stays removed until the player's profile names another Discord account.
     pub(super) fn refuse_auto_link(&mut self, link: &Link) -> Action {
+        let player = self.link_name(link).to_string();
         let refusals = &mut self.auto_links.refusals;
-        refusals.retain(|refusal| !refusal.player.eq_ignore_ascii_case(&link.minecraft));
+        refusals.retain(|refusal| !refusal.player.eq_ignore_ascii_case(&player));
         refusals.push(Refusal {
-            player: link.minecraft.clone(),
+            player,
             member: link.discord,
             named: None,
         });

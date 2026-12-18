@@ -1,4 +1,4 @@
-use super::auto_links::{MOJANG_STEVE, STEVE};
+use super::auto_links::{MOJANG_STEVE, STEVE, link};
 use super::*;
 
 const MEMBER: u64 = 7;
@@ -27,8 +27,8 @@ fn name_changed_settings(linked: bool) -> Settings {
     Settings {
         links: if linked {
             vec![Link {
-                discord: member(),
-                minecraft: "OldSteve".into(),
+                uuid: Some(STEVE.into()),
+                ..link(MEMBER, "OldSteve")
             }]
         } else {
             Vec::new()
@@ -64,11 +64,10 @@ fn new_nickname() -> Action {
     }
 }
 
-fn saved_link() -> Action {
-    Action::SaveLinks(vec![Link {
-        discord: member(),
-        minecraft: "Steve".into(),
-    }])
+fn saves_links(actions: &[Action]) -> bool {
+    actions
+        .iter()
+        .any(|action| matches!(action, Action::SaveLinks(_)))
 }
 
 // The member list lacks OldSteve, so Mojang names the UUID of the unknown Steve.
@@ -96,7 +95,7 @@ fn officer_posts(actions: &[Action]) -> Vec<&Action> {
 }
 
 #[test]
-fn a_linked_members_name_change_tells_the_officers_and_moves_the_link() {
+fn a_linked_members_name_change_tells_the_officers_and_keeps_the_link() {
     let (mut core, now) = connected_core_with(name_changed_settings(true));
     let actions = list_then_mojang(&mut core, now);
     assert_eq!(
@@ -104,7 +103,7 @@ fn a_linked_members_name_change_tells_the_officers_and_moves_the_link() {
         [&name_change_notice()],
         "{actions:?}"
     );
-    assert!(actions.contains(&saved_link()), "{actions:?}");
+    assert!(!saves_links(&actions), "{actions:?}");
     assert!(actions.contains(&new_nickname()), "{actions:?}");
     // A later sighting under the new name is no new name change.
     core.handle(line("Guild > [VIP] Steve [Member]: hi"), now);
@@ -122,7 +121,7 @@ fn a_name_change_seen_in_chat_tells_the_officers() {
         [&name_change_notice()],
         "{actions:?}"
     );
-    assert!(actions.contains(&saved_link()), "{actions:?}");
+    assert!(!saves_links(&actions), "{actions:?}");
 }
 
 #[test]
@@ -158,5 +157,44 @@ fn without_an_officer_channel_the_nickname_still_changes() {
         "{actions:?}"
     );
     assert!(actions.contains(&new_nickname()), "{actions:?}");
-    assert!(actions.contains(&saved_link()), "{actions:?}");
+}
+
+// Another member's link to the old owner of the name Steve stays, and so does its role sync.
+#[test]
+fn a_name_change_replaces_no_other_link() {
+    let other = Link {
+        uuid: Some("01d5be0e01d5be0e01d5be0e01d5be0e".into()),
+        ..link(8, "Steve")
+    };
+    let (mut core, now) = ready_core_with(Settings {
+        links: vec![
+            Link {
+                uuid: Some(STEVE.into()),
+                ..link(MEMBER, "OldSteve")
+            },
+            other.clone(),
+        ],
+        ..name_changed_settings(false)
+    });
+    core.handle(line("Guild > [VIP] Steve [Member]: hi"), now);
+    let actions = core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
+    assert_eq!(
+        officer_posts(&actions),
+        [&name_change_notice()],
+        "{actions:?}"
+    );
+    assert!(!saves_links(&actions), "{actions:?}");
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, Action::SyncRoles { member, .. } if member.get() == 8)),
+        "{actions:?}"
+    );
+    // Steve's link is still the one member 7 made, and member 8 keeps theirs.
+    let unlink = core.handle(line("Guild > [VIP] Steve [Member]: !unlink"), now);
+    let saved = unlink.iter().find_map(|action| match action {
+        Action::SaveLinks(links) => Some(links.clone()),
+        _ => None,
+    });
+    assert_eq!(saved, Some(vec![other]), "{unlink:?}");
 }

@@ -90,7 +90,7 @@ impl Core {
             Presence::Seen(at) => format!("⚫ Seen <t:{}:R>", unix(at)),
             Presence::NotSeen => "⚫ Not seen yet".into(),
         };
-        let linked = self.links.of_player(player);
+        let linked = self.link_of_player(player);
         let mut link = match linked {
             Some(link) => format!("Linked to <@{}>", link.discord),
             None => "No linked Discord user".into(),
