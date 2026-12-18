@@ -61,7 +61,7 @@ Command permissions let trusted members use single officer commands without an o
 
 A purge kicks the guild members who fail the stay conditions, such as the most days since a member was last seen. An admin sets the conditions and starts the purge on the Purge page of `/config`.
 
-Automatic ranks promote guild members once a day by rules: each rank that an admin chooses can ask for guild experience in 7 days, days in the guild, and a SkyBlock level. A member moves only up, and only from a chosen rank. A change to the rules counts only after a preview of every promotion and an admin's Confirm. On the Automatic ranks page of `/config`, under Members, an admin sets the rules and turns automatic ranks on. Guild experience and SkyBlock levels need the Hypixel API key.
+Automatic ranks promote guild members once a day along a ladder of ranks that an admin chooses. Each rank above the lowest asks for guild experience in 7 days, days in the guild, or a SkyBlock level. A member moves only up the ladder, and ranks off the ladder stay as they are. A change to the rules counts only after a preview of every promotion and an admin's Confirm. On the Automatic ranks page of `/config`, under Members, an admin sets the rules and turns automatic ranks on. Guild experience and SkyBlock levels need the Hypixel API key.
 
 Auto-accept accepts a join request from a linked player who is not banned, and it can also check a minimum SkyBlock level. On the Joining page of `/config`, an admin turns it on.
 

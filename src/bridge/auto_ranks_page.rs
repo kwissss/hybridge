@@ -56,11 +56,13 @@ fn condition(text: &str) -> Result<Option<u32>, String> {
     }
 }
 
-fn rule_line(rule: &RankRule) -> String {
+fn rule_line(rule: &RankRule, start: bool) -> String {
     let conditions = rule.conditions();
     let rank = escaped(&rule.rank);
-    if conditions.is_empty() {
-        format!("**{rank}** · no conditions")
+    if start {
+        format!("**{rank}** · Start")
+    } else if conditions.is_empty() {
+        format!("**{rank}** · needs a condition")
     } else {
         format!("**{rank}** · {}", conditions.join(" · "))
     }
@@ -92,7 +94,7 @@ impl Core {
     fn auto_ranks_page(&self, panel: NonZeroU64) -> Vec<Block> {
         let mut blocks = vec![
             Block::Text(
-                "## 📈 Automatic ranks\nOnce a day, members of a chosen rank move up to the highest chosen rank whose conditions they meet. Nobody moves down.".into(),
+                "## 📈 Automatic ranks\nOnce a day, members move up the ladder to the highest rank whose conditions they meet. Nobody moves down.".into(),
             ),
             Block::Divider { big: false },
         ];
@@ -111,17 +113,22 @@ impl Core {
     fn draft_blocks(&self, panel: NonZeroU64) -> Vec<Block> {
         let draft = &self.auto_ranks.draft;
         let picker = self.rank_picker(draft.iter().map(|rule| rule.rank.as_str()));
-        let chosen = |rank: &str| draft.iter().find(|rule| same_rank(&rule.rank, rank));
+        let mut shown = self.ladder(draft);
+        let start = shown.first().map(|rule| rule.rank.clone());
+        let ranks = self.guild_ranks();
+        shown.extend(
+            draft
+                .iter()
+                .filter(|rule| ranks.place(&rule.rank).is_none()),
+        );
         let mut lines = vec![
-            "### Rules\nPress a rank to choose it, then pick it below to set its conditions."
+            "### Ladder\nPress a rank to add it. Each rank above the start needs a condition."
                 .to_string(),
         ];
         lines.extend(
-            picker
-                .ranks
+            shown
                 .iter()
-                .filter_map(|rank| chosen(&rank.name))
-                .map(rule_line),
+                .map(|rule| rule_line(rule, start.as_ref() == Some(&rule.rank))),
         );
         lines.extend(picker.note.map(String::from));
         if *draft != self.auto_ranks.rules {
@@ -129,16 +136,16 @@ impl Core {
         }
         let mut blocks = vec![Block::Text(lines.join("\n"))];
         blocks.extend(picker.buttons(panel, Area::AutoRanks, "choose"));
-        if !draft.is_empty() {
+        let options: Vec<(String, String)> = shown
+            .iter()
+            .filter(|rule| start.as_ref() != Some(&rule.rank))
+            .map(|rule| (rule.rank.clone(), rule.rank.clone()))
+            .collect();
+        if !options.is_empty() {
             blocks.push(Block::Select(Select::Choice {
                 id: Control::Page(Area::AutoRanks, "edit".into()).id(panel),
                 placeholder: "Set the conditions of a rank".into(),
-                options: picker
-                    .ranks
-                    .iter()
-                    .filter(|rank| rank.chosen)
-                    .map(|rank| (rank.name.clone(), rank.name.clone()))
-                    .collect(),
+                options,
                 selected: String::new(),
             }));
         }
@@ -206,6 +213,23 @@ impl Core {
                 })
             }
             "save" => {
+                if let Some(rank) = self.needs_condition(&self.auto_ranks.draft) {
+                    return Answer::Refusal(format!(
+                        "{rank} needs a condition. Pick {rank} in the menu to set one."
+                    ));
+                }
+                let start = self
+                    .ladder(&self.auto_ranks.draft)
+                    .first()
+                    .map(|rule| rule.rank.clone());
+                if let Some(rule) = self
+                    .auto_ranks
+                    .draft
+                    .iter_mut()
+                    .find(|rule| Some(&rule.rank) == start.as_ref())
+                {
+                    (rule.experience, rule.days, rule.level) = (None, None, None);
+                }
                 self.auto_ranks.preview = Some(Preview { page: 0, at: now });
                 self.auto_ranks.retry_levels();
                 Answer::Redraw(vec![])
