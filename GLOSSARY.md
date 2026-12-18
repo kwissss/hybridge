@@ -257,7 +257,7 @@ The highest guild rank that the members of a Discord role may give, which admins
 _Avoid_: Max rank, rank cap
 
 **Officer action**:
-One run of a moderation command or a ban, from a slash command, a command with the prefix in a bridge channel, the member card, the Bans page, or the purge. It passes its gates in a fixed order: the officer's level, the daily limit, the rank limit, the name check, the approval request, the UUID lookup of a ban or an invite, the count against the daily limit, and the run. After each wait, the action goes on at the next gate, and it checks the daily limit again. In the code, it is an `OfficerAction`.
+One run of a moderation command or a ban, from a slash command, a command with the prefix in a bridge channel, the member card, the Bans page, or the purge. It passes its gates in a fixed order: the officer's level, the daily limit, the player's UUID for an invite, a ban, or a rank change, the rank limit, the name check, the approval request, the count against the daily limit, and the run. After each wait, the action goes on at the next gate, and it checks the daily limit again. In the code, it is an `OfficerAction`.
 _Avoid_: Moderation request, ban request
 
 **Invite**:
