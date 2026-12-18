@@ -174,13 +174,15 @@ impl std::fmt::Display for OpenError {
             OpenError::Newer { found, known } => write!(
                 f,
                 "{DATABASE} has schema version {found}, but this Hybridge knows only up to \
-                 {known}. A newer Hybridge wrote it, so start that version again."
+                 {known}, so start the newer Hybridge that wrote it"
             ),
             OpenError::Sqlite(err) => write!(f, "cannot open {DATABASE}: {err}"),
             OpenError::File(err) => write!(f, "cannot create {DATABASE}: {err}"),
         }
     }
 }
+
+impl std::error::Error for OpenError {}
 
 impl From<rusqlite::Error> for OpenError {
     fn from(err: rusqlite::Error) -> Self {
