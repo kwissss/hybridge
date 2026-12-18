@@ -73,6 +73,7 @@ mod setting_fields;
 mod setting_spec;
 mod setting_value;
 mod settings_pages;
+mod setup;
 mod suggestions;
 mod to_discord;
 mod to_game;
@@ -148,6 +149,7 @@ use mute_sync::Mutes;
 pub use offers::Offer;
 use panel::Panels;
 pub use panel::{BotAccess, Change, PanelInput};
+use panel_pages::Area;
 pub use panel_view::{Block, Panel, PanelButton, Select, Style};
 use permissions::Permissions;
 pub use permissions::RolePermissions;
@@ -446,7 +448,7 @@ impl Core {
             Event::Disconnected(side) => self.set_connection(side, false, now),
             Event::BridgeAccount { name, uuid } => {
                 self.bridge_account.logged_in(name, uuid);
-                vec![]
+                self.redraw_panels(|area| matches!(area, Area::Overview | Area::BridgeTopic))
             }
             Event::Tick => vec![],
             Event::ButtonPress(press) => self.button_pressed(press, now),
@@ -463,6 +465,8 @@ impl Core {
             Event::Problem(problem) => vec![Action::alert(alert(problem, RED))],
             Event::LoginPrompt(link) => {
                 let mut actions = vec![Action::alert(login_prompt(&link))];
+                self.bridge_account.prompted(link.clone());
+                actions.extend(self.redraw_panels(|area| area == Area::Overview));
                 if let Some(token) = self.logout_reply.take() {
                     let text = format!("Open {link} and log in with the bridge account.");
                     actions.push(Action::EditResponse {

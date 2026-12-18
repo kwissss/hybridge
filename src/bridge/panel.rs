@@ -287,6 +287,9 @@ impl Core {
         self.settings.set_source(key, source);
         let mut actions = vec![Action::SaveSetting(change)];
         actions.push(settings_audit(audit));
+        if key == Key::LogChannel && self.settings.log_channel().is_some() {
+            actions.push(Action::alert(self.status_card()));
+        }
         if key == Key::WaitlistChannel {
             actions.extend(self.waitlist_moved(now));
             self.read_slots(now);
