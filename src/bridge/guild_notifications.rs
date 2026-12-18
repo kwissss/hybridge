@@ -166,7 +166,7 @@ impl Core {
     }
 
     fn notification_channel(&self) -> Option<NonZeroU64> {
-        self.usable(
+        self.postable(
             self.settings
                 .notification_channel()
                 .or(self.settings.guild_channel()),

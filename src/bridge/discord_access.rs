@@ -26,18 +26,18 @@ pub struct BotAccess {
 impl Core {
     // The channel, unless the bot cannot view and post in it. Before the adapter tells, every
     // channel counts.
-    pub(super) fn usable(&self, channel: Option<NonZeroU64>) -> Option<NonZeroU64> {
+    pub(super) fn postable(&self, channel: Option<NonZeroU64>) -> Option<NonZeroU64> {
         channel.filter(|&channel| allowed(self.panels.access.as_ref(), POST, channel))
     }
 
     // Where officers see what needs them, when the bot can post there.
     pub(super) fn officer_or_log_channel(&self) -> Option<NonZeroU64> {
-        self.usable(self.settings.officer_channel())
-            .or(self.usable(self.settings.log_channel()))
+        self.postable(self.settings.officer_channel())
+            .or(self.postable(self.settings.log_channel()))
     }
 
     // Whether the bot has a permission on the server. Before the adapter tells, it has.
-    pub(super) fn may(&self, permission: fn(&BotAccess) -> bool) -> bool {
+    pub(super) fn bot_has(&self, permission: fn(&BotAccess) -> bool) -> bool {
         self.panels.access.as_ref().is_none_or(permission)
     }
 
@@ -75,7 +75,7 @@ impl Core {
             .into_iter()
             .filter_map(|(feature, area, channel)| {
                 let channel = channel?;
-                self.usable(Some(channel)).is_none().then(|| Disabled {
+                self.postable(Some(channel)).is_none().then(|| Disabled {
                     area,
                     line: format!("{feature} off until the bot can view and post in <#{channel}>."),
                     permission: None,
@@ -83,7 +83,7 @@ impl Core {
             })
             .collect();
         let synced = settings.managed_roles().next().is_some() || !settings.join_roles().is_empty();
-        if synced && !self.may(|access| access.manage_roles) {
+        if synced && !self.bot_has(|access| access.manage_roles) {
             disabled.push(Disabled {
                 area: Area::Roles,
                 line: "Give the bot Manage Roles to turn on role sync.".into(),
@@ -105,7 +105,7 @@ impl Core {
                 permission: None,
             });
         }
-        if settings.sync_nicknames() && !self.may(|access| access.manage_nicknames) {
+        if settings.sync_nicknames() && !self.bot_has(|access| access.manage_nicknames) {
             disabled.push(Disabled {
                 area: Area::Nicknames,
                 line: "Give the bot Manage Nicknames to turn on nickname sync.".into(),
@@ -118,22 +118,22 @@ impl Core {
     // A disabled feature starts once the bot may do what it needs.
     pub(super) fn bot_access(&mut self, access: BotAccess, now: Instant) -> Vec<Action> {
         // The bot can be in more servers than the bridge's. Their access says nothing here.
-        self.panels.elsewhere = self
+        self.panels.from_other_server = self
             .settings
             .guild_channel()
             .is_some_and(|guild| access.elsewhere.contains(&guild));
-        if self.panels.elsewhere {
+        if self.panels.from_other_server {
             return vec![];
         }
         let before = self.disabled_lines();
         let old = self.panels.access.replace(access);
         let gained = |channel: Option<NonZeroU64>| {
             channel.is_some_and(|channel| {
-                !allowed(old.as_ref(), POST, channel) && self.usable(Some(channel)).is_some()
+                !allowed(old.as_ref(), POST, channel) && self.postable(Some(channel)).is_some()
             })
         };
         let granted = |permission: fn(&BotAccess) -> bool| {
-            old.as_ref().is_some_and(|old| !permission(old)) && self.may(permission)
+            old.as_ref().is_some_and(|old| !permission(old)) && self.bot_has(permission)
         };
         let roles = granted(|access| access.manage_roles);
         let nicknames = granted(|access| access.manage_nicknames);
