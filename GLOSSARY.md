@@ -143,7 +143,7 @@ A reply from Hypixel that it did not deliver a message or carry out a guild comm
 _Avoid_: Error, bounce
 
 **Guild command in flight**:
-A guild command that the bridge account sent, such as a kick or `/g online`, while the bridge waits for Hypixel's answer. Hypixel answers in order, so a line goes to the first command in flight that takes it. Each one has an owner, such as an officer's reply, an audit entry, the purge, an offer, or a query, which gets one outcome: answered, failed, or no answer after 10 seconds. In the code, the `Runner` keeps them.
+A guild command that the bridge account sent, such as a kick or `/g online`, while the bridge waits for Hypixel's answer. Hypixel answers in order, so a line goes to the first command in flight that takes it. Each one has an owner, such as an officer's reply, an audit entry, the purge, an offer, a query, or a boop, which gets one outcome: answered, failed, or no answer after 10 seconds. In the code, the `Runner` keeps them.
 _Avoid_: Waiter, pending command
 
 **Filter**:
@@ -267,6 +267,10 @@ _Avoid_: Rename, name update
 **Verification**:
 The Discord roles and nickname that follow a link: the verified role for every linked member, the guild member role while the player is in the guild, and the rank roles.
 _Avoid_: Verify, for the link itself
+
+**Boop**:
+Hypixel's `/boop <player>`, which sends the player a private "Boop!". The boop command makes the bridge account send one for a member.
+_Avoid_: Poke, ping
 
 **Lookup**:
 A command that answers with data from the Hypixel API, such as a player's SkyBlock profile.

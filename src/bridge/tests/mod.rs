@@ -5,6 +5,7 @@ mod auto_accept;
 mod auto_link_notices;
 mod auto_links;
 mod bans;
+mod boop;
 mod commands;
 mod commands_in_flight;
 mod connection;

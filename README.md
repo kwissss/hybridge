@@ -24,6 +24,7 @@ Commands work as slash commands, and with the prefix in the game and the bridge 
 | `level [player]` | shows a player's SkyBlock level |
 | `skills <player> [skill]`, `catacombs <player> [class]`, `slayer <player> [slayer]` | shows a player's skill average, Catacombs level, or slayer levels, or one of them |
 | `online [rank] [count]` | lists the online guild members |
+| `boop <player>` | makes the bridge account boop a player on Hypixel |
 | `status` | shows the connections and the uptime |
 | `help` | lists the commands |
 | `/config [area]` | opens the panel, where officers edit the MOTD and the bans and see the members, and admins change the settings |

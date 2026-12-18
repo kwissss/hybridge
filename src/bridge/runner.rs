@@ -3,14 +3,13 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::chat_line::{self, ChatLine, ListLine, MotdReply};
-use super::commands::guild;
 use super::commands::moderation::Credit;
 use super::commands::online::is_output;
 use super::commands::queries::{Output, QueryRequest};
-use super::commands::{Definition, replies};
+use super::commands::{Definition, boop, guild, replies};
 use super::embeds::{GREEN, RED, YELLOW};
 use super::officer_actions::OfficerAction;
-use super::{Action, Core, motd};
+use super::{Action, Core, Requester, motd};
 
 // Hypixel answers a guild command at once, so a longer wait means no answer.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -29,6 +28,8 @@ pub(super) enum Reader {
     Output(Output),
     // The online list, whose lines reach the online list as chat lines too.
     Online,
+    // A boop, with the player as the member wrote the name.
+    Boop(String),
 }
 
 impl Reader {
@@ -57,6 +58,7 @@ impl Reader {
                 Some(ChatLine::List(ListLine::End)) => Read::Done(Outcome::Answered(line.into())),
                 _ => Read::More,
             }),
+            Reader::Boop(player) => boop::read(player, line).map(Read::Done),
         }
     }
 
@@ -119,6 +121,7 @@ pub(super) enum Owner {
     Query(QueryRequest),
     // The online request of the core, which keeps who asked.
     Online,
+    Boop(Requester),
 }
 
 impl Owner {
@@ -268,6 +271,7 @@ impl Core {
             Owner::MotdStep => self.motd_step_answered(outcome),
             Owner::Query(request) => self.query_answered(request, outcome, now),
             Owner::Online => self.online_answered(outcome, now),
+            Owner::Boop(requester) => self.boop_answered(requester, outcome, now),
         }
     }
 }
