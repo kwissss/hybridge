@@ -1,16 +1,48 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::commands::Level;
 use super::components::sections;
 use super::embeds::escaped;
 use super::panel::PanelInput;
-use super::panel_pages::{Area, Control};
+use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
+use super::setting::Key;
 use super::waitlist::waiting;
 use super::{Action, Core};
 
+pub(super) static PAGE: Page = Page {
+    summary: Some(Summary {
+        text: |core| {
+            format!(
+                "### 🚪 Joining\nAuto-accept {} · Welcome {}",
+                core.shown(Key::AutoAccept),
+                core.shown(Key::Welcome)
+            )
+        },
+        button: "Edit",
+    }),
+    control: |core, click| {
+        Answer::Redraw(core.joining_control(click.action, click.input, click.now))
+    },
+    ..Page::new("joining", Level::Officer, Blocks::Own(Core::joining_page))
+};
+
 impl Core {
-    pub(super) fn queue_blocks(&self, panel: NonZeroU64) -> Vec<Block> {
+    fn joining_page(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
+        let mut blocks = vec![Block::Text(
+            "## 🚪 Joining\nHow players get into the guild without an officer.".into(),
+        )];
+        // Officers see the queue, and only admins see the settings.
+        if level == Level::Admin {
+            blocks.push(Block::Divider { big: false });
+            blocks.extend(self.setting_fields(panel, Area::Joining));
+        }
+        blocks.extend(self.queue_blocks(panel));
+        blocks
+    }
+
+    fn queue_blocks(&self, panel: NonZeroU64) -> Vec<Block> {
         let queue = &self.waitlist.queue;
         let mut text = match self.waitlist_open() {
             true => format!("### ⏳ Waitlist\n{}", waiting(queue.len())),
@@ -42,12 +74,7 @@ impl Core {
         blocks
     }
 
-    pub(super) fn joining_control(
-        &mut self,
-        action: &str,
-        input: &PanelInput,
-        now: Instant,
-    ) -> Vec<Action> {
+    fn joining_control(&mut self, action: &str, input: &PanelInput, now: Instant) -> Vec<Action> {
         match action
             .strip_prefix("remove:")
             .and_then(|member| member.parse().ok())

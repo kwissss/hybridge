@@ -6,7 +6,7 @@ use super::commands::Level;
 use super::embeds::unix;
 use super::lookups::KeyState;
 use super::panel::Change;
-use super::panel_pages::{Area, Control};
+use super::panel_pages::{AREAS, Area, Blocks, Control, Page};
 use super::setting::{Key, SettingValue, describe};
 
 pub(super) const BLURPLE: u32 = 0x5865F2;
@@ -74,6 +74,12 @@ pub enum Select {
     },
 }
 
+pub(super) static OVERVIEW: Page = Page::new(
+    "overview",
+    Level::Officer,
+    Blocks::Own(|core, panel, level| core.overview(panel, level)),
+);
+
 pub fn closed(changes: &[String]) -> Panel {
     let text = if changes.is_empty() {
         "### ⚙️ Settings panel closed\nNo settings changed in it.".to_string()
@@ -108,33 +114,37 @@ pub(super) fn button(
 
 impl Core {
     pub(super) fn panel_view(&self, panel: NonZeroU64, area: Area, level: Level) -> Panel {
-        let blocks = match area {
-            Area::Overview => self.overview(panel, level),
-            _ => {
-                let mut blocks = self.area_page(panel, area, level);
-                blocks.push(Block::Divider { big: true });
-                let mut row = vec![button(
-                    panel,
-                    Control::Area(Area::Overview),
-                    "Back",
-                    Style::Secondary,
-                )];
-                if area
-                    .keys()
-                    .iter()
-                    .any(|&key| self.locked(key).is_none() && self.value(key).is_some())
-                {
-                    row.push(button(
-                        panel,
-                        Control::Reset(area),
-                        "Reset to defaults",
-                        Style::Danger,
-                    ));
-                }
-                blocks.push(Block::Buttons(row));
+        let mut blocks = match area.page().blocks {
+            Blocks::Settings(heading) => {
+                let mut blocks = vec![Block::Text(heading.into()), Block::Divider { big: false }];
+                blocks.extend(self.setting_fields(panel, area));
                 blocks
             }
+            Blocks::Own(blocks) => blocks(self, panel, level),
         };
+        // The overview is the panel's home, with no way back.
+        if area != Area::Overview {
+            blocks.push(Block::Divider { big: true });
+            let mut row = vec![button(
+                panel,
+                Control::Area(Area::Overview),
+                "Back",
+                Style::Secondary,
+            )];
+            if area
+                .keys()
+                .iter()
+                .any(|&key| self.locked(key).is_none() && self.value(key).is_some())
+            {
+                row.push(button(
+                    panel,
+                    Control::Reset(area),
+                    "Reset to defaults",
+                    Style::Danger,
+                ));
+            }
+            blocks.push(Block::Buttons(row));
+        }
         Panel {
             color: BLURPLE,
             blocks,
@@ -142,7 +152,7 @@ impl Core {
     }
 
     // A value for the overview, with a lock when the environment sets it.
-    fn shown(&self, key: Key) -> String {
+    pub(super) fn shown(&self, key: Key) -> String {
         let value = self.settings.get(key).describe();
         if self.locked(key).is_some() {
             format!("{value} 🔒")
@@ -193,9 +203,9 @@ impl Core {
         lines.join("\n")
     }
 
-    // An officer sees only the guild pages, which come after the settings.
+    // Each page that the member can open has a section, and an officer sees only the guild
+    // pages, which come after the settings.
     fn overview(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
-        let edit = |area: Area| button(panel, Control::Area(area), "Edit", Style::Secondary);
         let mut blocks = vec![
             Block::Header {
                 text: format!("## ⚙️ Hybridge settings\n{}", self.status()),
@@ -207,124 +217,24 @@ impl Core {
             },
             Block::Divider { big: true },
         ];
-        if level == Level::Admin {
-            blocks.extend(self.settings_sections(panel));
-            blocks.push(Block::Divider { big: false });
+        let sections = AREAS.into_iter().filter(|area| level >= area.level());
+        for (index, (area, summary)) in sections
+            .filter_map(|area| Some((area, area.page().summary.as_ref()?)))
+            .enumerate()
+        {
+            if index > 0 {
+                blocks.push(Block::Divider { big: false });
+            }
+            blocks.push(Block::Section {
+                text: (summary.text)(self),
+                button: button(panel, Control::Area(area), summary.button, Style::Secondary),
+            });
         }
-        blocks.extend([
-            Block::Section {
-                text: "### 📝 MOTD\nThe guild's message of the day".into(),
-                button: edit(Area::Motd),
-            },
-            Block::Divider { big: false },
-            Block::Section {
-                text:
-                    "### 👥 Members\nThe guild's members, when each was last seen, and their links"
-                        .into(),
-                button: edit(Area::Members),
-            },
-            Block::Divider { big: false },
-            Block::Section {
-                text: match self.bans.all().len() {
-                    0 => "### 🚫 Bans\nNo player is banned".into(),
-                    count => format!("### 🚫 Bans\n{}", plural(count as u64, "banned player")),
-                },
-                button: edit(Area::Bans),
-            },
-            Block::Divider { big: false },
-            Block::Section {
-                text: format!(
-                    "### 🚪 Joining\nAuto-accept {} · Welcome {}",
-                    self.shown(Key::AutoAccept),
-                    self.shown(Key::Welcome)
-                ),
-                button: edit(Area::Joining),
-            },
-            Block::Divider { big: true },
-        ]);
+        blocks.push(Block::Divider { big: true });
         if level == Level::Admin {
             blocks.push(Block::Text(self.history_text()));
         }
         blocks
-    }
-
-    fn settings_sections(&self, panel: NonZeroU64) -> Vec<Block> {
-        let edit = |area: Area| button(panel, Control::Area(area), "Edit", Style::Secondary);
-        let ranks = self.roster_ranks();
-        let rank_count = if ranks.is_empty() {
-            format!("{} set", self.settings.rank_roles.len())
-        } else {
-            let set = ranks
-                .iter()
-                .filter(|rank| {
-                    self.settings
-                        .rank_roles
-                        .iter()
-                        .any(|(name, _)| name == *rank)
-                })
-                .count();
-            format!("{set} of {}", ranks.len())
-        };
-        vec![
-            Block::Section {
-                text: format!(
-                    "### 💬 Channels\nGuild {} · Officer {}\nLog {} · Notifications {}",
-                    self.shown(Key::GuildChannel),
-                    self.shown(Key::OfficerChannel),
-                    self.shown(Key::LogChannel),
-                    self.shown(Key::NotificationChannel),
-                ),
-                button: edit(Area::Channels),
-            },
-            Block::Divider { big: false },
-            Block::Section {
-                text: format!(
-                    "### 🛡️ Access\nOfficers {} · Admins {}",
-                    self.shown(Key::OfficerRoles),
-                    self.shown(Key::AdminRoles),
-                ),
-                button: edit(Area::Access),
-            },
-            Block::Divider { big: false },
-            Block::Section {
-                text: format!(
-                    "### 🎭 Role sync\nVerified {} · Guild member {} · Ranks {rank_count}\nNicknames {} · Auto-link {}",
-                    self.shown(Key::VerifiedRole),
-                    self.shown(Key::GuildMemberRole),
-                    self.shown(Key::SyncNicknames),
-                    self.shown(Key::AutoLink),
-                ),
-                button: edit(Area::Roles),
-            },
-            Block::Divider { big: false },
-            Block::Section {
-                text: format!(
-                    "### 📨 Relay\nPrefix {} · Links {} · Filtered {}",
-                    self.shown(Key::Prefix),
-                    self.shown(Key::LinkEncoder),
-                    self.shown(Key::FilteredWords),
-                ),
-                button: edit(Area::Relay),
-            },
-            Block::Divider { big: false },
-            Block::Section {
-                text: format!(
-                    "### 📣 Guild notifications\nPosting {}",
-                    self.shown(Key::Notifications)
-                ),
-                button: edit(Area::Notifications),
-            },
-            Block::Divider { big: false },
-            Block::Section {
-                text: format!("### 🔑 Hypixel\nAPI key {}", self.key_status()),
-                button: button(
-                    panel,
-                    Control::Area(Area::Hypixel),
-                    "Details",
-                    Style::Secondary,
-                ),
-            },
-        ]
     }
 
     fn history_text(&self) -> String {

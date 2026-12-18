@@ -1,14 +1,39 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::answer_style::plural;
 use super::bans::Ban;
 use super::commands::Level;
 use super::components::sections;
 use super::embeds::unix;
 use super::panel::PanelInput;
-use super::panel_pages::{Answer, Area, Control};
+use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
 use super::{Core, FormField, PanelResponse};
+
+pub(super) static PAGE: Page = Page {
+    summary: Some(Summary {
+        text: |core| match core.bans.all().len() {
+            0 => "### 🚫 Bans\nNo player is banned".into(),
+            count => format!("### 🚫 Bans\n{}", plural(count as u64, "banned player")),
+        },
+        button: "Edit",
+    }),
+    control: |core, click| {
+        core.bans_control(
+            click.panel,
+            click.action,
+            click.input,
+            click.level,
+            click.now,
+        )
+    },
+    ..Page::new(
+        "bans",
+        Level::Officer,
+        Blocks::Own(|core, panel, _| core.bans_page(panel)),
+    )
+};
 
 fn ban_line(ban: &Ban) -> String {
     let ends = match ban.until {
@@ -35,7 +60,7 @@ fn field(label: &str, max_length: u16, required: bool) -> FormField {
 }
 
 impl Core {
-    pub(super) fn bans_page(&self, panel: NonZeroU64) -> Vec<Block> {
+    fn bans_page(&self, panel: NonZeroU64) -> Vec<Block> {
         let mut blocks = vec![
             Block::Text(
                 "## 🚫 Bans\nBanned players cannot join the guild. A ban follows the player's UUID, so a new name does not escape it.".into(),
@@ -74,7 +99,7 @@ impl Core {
         blocks
     }
 
-    pub(super) fn bans_control(
+    fn bans_control(
         &mut self,
         panel: NonZeroU64,
         action: &str,

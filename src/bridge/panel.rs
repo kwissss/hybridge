@@ -5,7 +5,7 @@ use std::time::{Duration, Instant, SystemTime};
 use super::commands::{Level, failure_embed};
 use super::embeds::{Embed, YELLOW};
 use super::lookups::KeyState;
-use super::panel_pages::{Answer, Area, Control};
+use super::panel_pages::{AREAS, Answer, Area, Click, Control};
 use super::setting::{Key, SettingValue};
 use super::{Action, Core, Interaction, PanelResponse, Response};
 use crate::config::Source;
@@ -166,7 +166,14 @@ impl Core {
                 actions.extend(self.area_opened(id, *area, now));
             }
             Control::Page(area, action) => {
-                match self.page_control(id, *area, action, &input, level, now) {
+                let click = Click {
+                    panel: id,
+                    action,
+                    input: &input,
+                    level,
+                    now,
+                };
+                match (area.page().control)(self, &click) {
                     Answer::Redraw(more) => actions.extend(more),
                     Answer::Form(form) => {
                         return vec![Action::PanelRespond {
@@ -230,34 +237,8 @@ impl Core {
         actions
     }
 
-    // A page that shows the game's state reads it each time it opens.
     fn area_opened(&mut self, panel: NonZeroU64, area: Area, now: Instant) -> Vec<Action> {
-        match area {
-            Area::Roles => self.want_roster(),
-            Area::Motd => self.motd_opened(panel),
-            Area::Members | Area::Purge => return self.members_opened(panel, now),
-            _ => {}
-        }
-        vec![]
-    }
-
-    fn page_control(
-        &mut self,
-        panel: NonZeroU64,
-        area: Area,
-        action: &str,
-        input: &PanelInput,
-        level: Level,
-        now: Instant,
-    ) -> Answer {
-        match area {
-            Area::Motd => self.motd_control(panel, action, input, now),
-            Area::Members => self.members_control(panel, action, input),
-            Area::Bans => self.bans_control(panel, action, input, level, now),
-            Area::Joining => Answer::Redraw(self.joining_control(action, input, now)),
-            Area::Purge => self.purge_control(panel, action, input, now),
-            _ => Answer::Redraw(vec![]),
-        }
+        (area.page().opened)(self, panel, now)
     }
 
     pub(super) fn change(
@@ -334,9 +315,9 @@ impl Core {
             .collect();
         idle.into_iter()
             .filter_map(|id| {
-                self.motd_closed(id);
-                self.members_closed(id);
-                self.purge_closed(id);
+                for area in AREAS {
+                    (area.page().closed)(self, id);
+                }
                 self.panels.open.remove(&id)
             })
             .map(|open| Action::EditPanel {

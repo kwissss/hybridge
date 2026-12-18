@@ -3,11 +3,11 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::chat_line::{self, MotdReply};
-use super::commands::{replies, result_embed};
+use super::commands::{Level, replies, result_embed};
 use super::connection::NOT_CONNECTED;
 use super::embeds::{GREEN, RED, YELLOW};
 use super::panel::PanelInput;
-use super::panel_pages::{Answer, Area, Control};
+use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
 use super::runner::{NO_ANSWER, Outcome, Owner, Reader};
 use super::{Action, Core, FormField, MotdSchedule, PanelResponse, in_game};
@@ -16,6 +16,24 @@ use super::{Action, Core, FormField, MotdSchedule, PanelResponse, in_game};
 const MAX_LINES: usize = 9;
 // A longer line makes "g motd set 9 <line>" cross the limit of a command.
 const MAX_LINE: usize = in_game::LINE_LIMIT - "g motd set 9 ".len();
+
+pub(super) static PAGE: Page = Page {
+    summary: Some(Summary {
+        text: |_| "### 📝 MOTD\nThe guild's message of the day".into(),
+        button: "Edit",
+    }),
+    opened: |core, panel, _| {
+        core.motd_opened(panel);
+        Vec::new()
+    },
+    control: |core, click| core.motd_control(click.panel, click.action, click.input, click.now),
+    closed: |core, panel| core.motd_closed(panel),
+    ..Page::new(
+        "motd",
+        Level::Officer,
+        Blocks::Own(|core, panel, _| core.motd_page(panel)),
+    )
+};
 
 #[derive(Default)]
 pub(super) struct Motd {

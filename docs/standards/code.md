@@ -22,6 +22,12 @@
 - A command is one `Definition` in the file of its family in `src/bridge/commands/`, listed in that file's `COMMANDS`. Its `run` says how it runs: the core answers, a guild command, or a query. A guild command keeps its game line, how it reads Hypixel's reply, and what it asks the officer first in its entry in `guild.rs`.
 - A new family is a new file in `src/bridge/commands/`, and its `COMMANDS` join the chain in `all()` in `mod.rs`.
 
+## Panel pages
+
+- A page of the `/config` panel is one `Page` in its own module, listed once in `pages!` in `src/bridge/panel_pages.rs`. The `Page` gives the page's name, level, section on the overview, blocks, control handler, and open and close hooks.
+- A setting's entry in the table of `src/bridge/setting.rs` names its page and its field there. A page with settings only is a heading over its settings, which the table draws, so a new setting shows on its page without more code.
+- Discord's component limits are constants in `src/bridge/components.rs`, with the paging layout and the layout of sections that keep a page within them.
+
 ## Command replies
 
 - A command answers in two forms that show the same facts: one line in the game, and for a slash command an embed. Only the layout differs.

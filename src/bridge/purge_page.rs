@@ -3,13 +3,26 @@ use std::time::Instant;
 
 use super::Core;
 use super::answer_style::plural;
+use super::commands::Level;
 use super::components::{BUTTONS_IN_A_ROW, Paging, turned};
 use super::connection::NOT_CONNECTED;
 use super::panel::PanelInput;
-use super::panel_pages::{Answer, Area, Control};
+use super::panel_pages::{Answer, Area, Blocks, Control, Page};
 use super::panel_view::{Block, PanelButton, Style, button};
 use super::purge::{PurgeRun, Review};
 use super::setting::{Key, SettingValue};
+
+// Admins reach the page from the Members page.
+pub(super) static PAGE: Page = Page {
+    opened: |core, panel, now| core.members_opened(panel, now),
+    control: |core, click| core.purge_control(click.panel, click.action, click.input, click.now),
+    closed: |core, panel| core.purge_closed(panel),
+    ..Page::new(
+        "purge",
+        Level::Admin,
+        Blocks::Own(|core, panel, _| core.purge_page(panel)),
+    )
+};
 
 fn page_button(panel: NonZeroU64, action: &str, label: &str, style: Style) -> PanelButton {
     button(
@@ -21,7 +34,7 @@ fn page_button(panel: NonZeroU64, action: &str, label: &str, style: Style) -> Pa
 }
 
 impl Core {
-    pub(super) fn purge_page(&self, panel: NonZeroU64) -> Vec<Block> {
+    fn purge_page(&self, panel: NonZeroU64) -> Vec<Block> {
         let mut blocks = vec![Block::Text(
             "## 🧹 Purge\nKicks the members who fail a stay condition, after you check the list. Members of protected ranks and members who are away with an inactivity notice are never on it.".into(),
         )];
@@ -89,7 +102,7 @@ impl Core {
         blocks
     }
 
-    pub(super) fn purge_control(
+    fn purge_control(
         &mut self,
         panel: NonZeroU64,
         action: &str,

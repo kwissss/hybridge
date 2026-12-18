@@ -3,16 +3,29 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::answer_style::thousands;
-use super::commands::valid_player_name;
+use super::commands::{Level, valid_player_name};
 use super::components::{Paging, turned};
 use super::embeds::{escaped, unix};
 use super::guild_api::{ApiGuild, ApiMember};
 use super::last_seen::Presence;
 use super::lookups::Purpose;
 use super::panel::PanelInput;
-use super::panel_pages::{Answer, Area, Control};
-use super::panel_view::{Block, Select};
+use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
+use super::panel_view::{Block, Select, Style, button};
 use super::{Action, Core};
+
+pub(super) static PAGE: Page = Page {
+    summary: Some(Summary {
+        text: |_| {
+            "### 👥 Members\nThe guild's members, when each was last seen, and their links".into()
+        },
+        button: "Edit",
+    }),
+    opened: |core, panel, now| core.members_opened(panel, now),
+    control: |core, click| core.members_control(click.panel, click.action, click.input),
+    closed: |core, panel| core.members_closed(panel),
+    ..Page::new("members", Level::Officer, Blocks::Own(Core::members_page))
+};
 
 #[derive(Default)]
 pub(super) struct Members {
@@ -113,7 +126,22 @@ impl Core {
         self.redraw_panels(|area| matches!(area, Area::Members | Area::Purge))
     }
 
-    pub(super) fn members_page(&self, panel: NonZeroU64) -> Vec<Block> {
+    fn members_page(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
+        let mut blocks = self.member_list(panel);
+        if level == Level::Admin {
+            blocks.push(Block::Divider { big: false });
+            blocks.extend(self.setting_fields(panel, Area::Members));
+            blocks.push(Block::Buttons(vec![button(
+                panel,
+                Control::Area(Area::Purge),
+                "Purge members",
+                Style::Danger,
+            )]));
+        }
+        blocks
+    }
+
+    fn member_list(&self, panel: NonZeroU64) -> Vec<Block> {
         if self.members.reading {
             return vec![Block::Text(
                 "## 👥 Members\n-# Reading the member list from Hypixel…".into(),
