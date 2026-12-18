@@ -8,18 +8,12 @@ use super::panel_view::{Block, Style, button};
 // A feature that the bridge does not run until it has a permission that the feature needs.
 // Admins can still set it up.
 pub(super) struct Disabled {
-    pub(super) feature: &'static str,
     // The page that sets the feature up.
     pub(super) area: Area,
-    pub(super) until: String,
+    // What is off, or what to grant to turn it on.
+    pub(super) line: String,
     // A permission in the game, which Check again tries at once.
     pub(super) permission: Option<GamePermission>,
-}
-
-impl Disabled {
-    fn line(&self) -> String {
-        format!("⏸️ **{}** · {}", self.feature, self.until)
-    }
 }
 
 impl Core {
@@ -31,7 +25,10 @@ impl Core {
 
     // For the overview and the status card.
     pub(super) fn disabled_lines(&self) -> Vec<String> {
-        self.disabled().iter().map(Disabled::line).collect()
+        self.disabled()
+            .into_iter()
+            .map(|disabled| disabled.line)
+            .collect()
     }
 
     // The disabled features of a page, over its bottom row.
@@ -44,7 +41,10 @@ impl Core {
         if disabled.is_empty() {
             return Vec::new();
         }
-        let lines: Vec<String> = disabled.iter().map(Disabled::line).collect();
+        let lines: Vec<&str> = disabled
+            .iter()
+            .map(|disabled| disabled.line.as_str())
+            .collect();
         let mut blocks = vec![Block::Divider { big: false }, Block::Text(lines.join("\n"))];
         if disabled
             .iter()

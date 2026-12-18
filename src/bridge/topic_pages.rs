@@ -12,17 +12,17 @@ const OPEN: &str = "Open";
 pub(super) static MEMBERS: Page = Page {
     summary: Some(Summary {
         text: |_, level| match level {
-            Level::Admin => "### 👥 Members\nThe member list, joining, bans, purge, \
+            Level::Admin => "### 👥\u{2002}Members\nThe member list, joining, bans, purge, \
                 automatic ranks, roles, and staff"
                 .into(),
-            _ => "### 👥 Members\nThe member list, joining, and bans".into(),
+            _ => "### 👥\u{2002}Members\nThe member list, joining, and bans".into(),
         },
         button: OPEN,
     }),
     ..Page::new(
         "members_topic",
         Level::Officer,
-        Blocks::Topic("## 👥 Members\nThe guild's members, and what they get on Discord."),
+        Blocks::Topic("## 👥\u{2002}Members\nThe guild's members, and what they get on Discord."),
     )
 };
 
@@ -30,16 +30,16 @@ pub(super) static CHAT: Page = Page {
     summary: Some(Summary {
         text: |_, level| match level {
             Level::Admin => {
-                "### 🗨️ Chat\nChannels, relay, notifications, MOTD, and Hypixel news".into()
+                "### 🗨️\u{2002}Chat\nChannels, relay, notifications, MOTD, and Hypixel news".into()
             }
-            _ => "### 🗨️ Chat\nThe guild's MOTD".into(),
+            _ => "### 🗨️\u{2002}Chat\nThe guild's MOTD".into(),
         },
         button: OPEN,
     }),
     ..Page::new(
         "chat_topic",
         Level::Officer,
-        Blocks::Topic("## 🗨️ Chat\nWhat goes between the game and Discord, and where."),
+        Blocks::Topic("## 🗨️\u{2002}Chat\nWhat goes between the game and Discord, and where."),
     )
 };
 
@@ -47,7 +47,7 @@ pub(super) static BRIDGE: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### 🌉 Bridge\nAccount {} · API key {} · Log {}",
+                "### 🌉\u{2002}Bridge\nAccount {} · API key {} · Log {}",
                 core.account_name(),
                 core.key_status(),
                 core.shown(Key::LogChannel),
@@ -120,7 +120,7 @@ impl Core {
             }
         };
         let mut blocks = vec![
-            Block::Text(format!("## 🌉 Bridge\n{account}")),
+            Block::Text(format!("## 🌉\u{2002}Bridge\n{account}")),
             Block::Divider { big: false },
         ];
         blocks.extend(self.sub_page_sections(panel, Area::BridgeTopic, level));

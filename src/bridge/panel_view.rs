@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 
 use super::answer_style::plural;
-use super::cards::unix;
+use super::cards::{YELLOW, unix};
 use super::commands::Level;
 use super::lookups::KeyState;
 use super::member_list::ListWanted;
@@ -92,11 +92,11 @@ pub(super) static OVERVIEW: Page = Page {
 
 pub fn closed(changes: &[String]) -> Panel {
     let text = if changes.is_empty() {
-        "### ⚙️ Settings panel closed\nNothing changed.".to_string()
+        "### Settings panel closed\nNothing changed.".to_string()
     } else {
         let lines: Vec<String> = changes.iter().map(|line| format!("- {line}")).collect();
         format!(
-            "### ⚙️ Settings panel closed\n{} changed:\n{}",
+            "### Settings panel closed\n{} changed:\n{}",
             plural(changes.len() as u64, "setting"),
             lines.join("\n")
         )
@@ -154,13 +154,18 @@ impl Core {
             Blocks::Own(blocks) => blocks(self, panel, level),
         };
         // The overview is the panel's home, with no way back.
-        if area != Area::Overview {
-            blocks.extend(self.disabled_blocks(panel, area));
+        let attention = if area == Area::Overview {
+            self.not_relaying().is_some() || !self.warnings().is_empty()
+        } else {
+            let disabled = self.disabled_blocks(panel, area);
+            let attention = !disabled.is_empty();
+            blocks.extend(disabled);
             blocks.push(Block::Divider { big: true });
             blocks.extend(self.bottom_row(panel, area));
-        }
+            attention
+        };
         Panel {
-            color: BLURPLE,
+            color: if attention { YELLOW } else { BLURPLE },
             blocks,
         }
     }
@@ -214,24 +219,24 @@ impl Core {
     fn status(&self, level: Level) -> String {
         let mut lines = self.setup_checklist(level);
         if lines.is_empty() {
-            lines.push(
-                self.not_relaying()
-                    .unwrap_or("✅ Relaying guild chat")
-                    .into(),
-            );
+            lines.push(self.not_relaying().unwrap_or("Relaying guild chat").into());
         }
-        lines.extend(self.warnings());
+        let warnings = self.warnings();
+        if !warnings.is_empty() {
+            lines.push("**Needs attention**".into());
+            lines.extend(warnings);
+        }
         lines.join("\n")
     }
 
     pub(super) fn not_relaying(&self) -> Option<&'static str> {
         match self.settings.guild_channel() {
-            None => Some("⏸️ Not relaying: no guild chat channel is set"),
+            None => Some("Not relaying: no guild chat channel is set"),
             Some(_) if !self.connections.minecraft() => {
-                Some("⏸️ Not relaying: not connected to Hypixel")
+                Some("Not relaying: not connected to Hypixel")
             }
             Some(_) if self.bridge_channel(Chat::Guild).is_none() => {
-                Some("⏸️ Not relaying: the bot can't view and post in the guild chat channel")
+                Some("Not relaying: the bot can't view and post in the guild chat channel")
             }
             Some(_) => None,
         }
@@ -254,7 +259,7 @@ impl Core {
                 .get(&role)
                 .is_some_and(|&position| position >= access.top_role)
             {
-                lines.push(format!("⚠️ Move the bot's role above <@&{role}>"));
+                lines.push(format!("Move the bot's role above <@&{role}>."));
             }
         }
         lines
@@ -264,7 +269,7 @@ impl Core {
     fn overview(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
         let mut blocks = vec![
             Block::Header {
-                text: format!("## ⚙️ Hybridge settings\n{}", self.status(level)),
+                text: format!("## Hybridge settings\n{}", self.status(level)),
                 avatar: self
                     .panels
                     .access
