@@ -61,6 +61,7 @@ impl Connections {
         side: Side,
         up: bool,
         logout: bool,
+        account: Option<&str>,
         now: Instant,
     ) -> Option<Transition> {
         let was_ready = self.ready();
@@ -94,7 +95,13 @@ impl Connections {
         let mut transition = Transition::default();
         if !quiet {
             transition.alert = Some(if up {
-                alert(format!("Connected to {name}."), GREEN)
+                let text = match (side, account) {
+                    (Side::Minecraft, Some(account)) => {
+                        format!("Connected to {name} as {account}.")
+                    }
+                    _ => format!("Connected to {name}."),
+                };
+                alert(text, GREEN)
             } else if planned && logout {
                 alert(
                     "Logging out of Hypixel, as requested with /logout.".into(),
@@ -160,7 +167,8 @@ impl Connections {
 impl Core {
     pub(super) fn set_connection(&mut self, side: Side, up: bool, now: Instant) -> Vec<Action> {
         let logout = self.logout_reply.is_some();
-        let Some(transition) = self.connections.set(side, up, logout, now) else {
+        let account = self.bridge_account.name();
+        let Some(transition) = self.connections.set(side, up, logout, account, now) else {
             return vec![];
         };
         if side == Side::Minecraft && up {

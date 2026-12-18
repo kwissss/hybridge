@@ -290,7 +290,10 @@ fn a_muted_bridge_account_raises_one_alert() {
         (
             Event::Connected(Side::Minecraft),
             0,
-            vec![alert("Connected to Hypixel.", GREEN), limbo()],
+            vec![
+                alert("Connected to Hypixel as KRISTIAAAAAAAAAN.", GREEN),
+                limbo(),
+            ],
         ),
         (Event::Tick, 1, vec![online_line()]),
         (discord_with_id(1, "one"), 2, vec![gc("Alice: one")]),
