@@ -157,7 +157,9 @@ impl Core {
         if nicknames {
             self.forget_nickname_refusals();
         }
-        if roles || nicknames {
+        if roles {
+            actions.extend(self.manage_roles_granted());
+        } else if nicknames {
             actions.extend(self.resync_all(&[]));
         }
         if before != self.disabled_lines() {

@@ -535,3 +535,58 @@ fn without_manage_roles_no_role_changes_until_the_bot_gets_it() {
         .collect();
     assert_eq!(granted, [sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN])]);
 }
+
+#[test]
+fn a_member_who_unlinks_without_manage_roles_loses_the_roles_once_the_bot_gets_it() {
+    let given_before = vec![(STEVE, role(EVENTS)), (STEVE, role(JOIN))];
+    let (mut core, now) = connected_core_with(join_role_settings(given_before));
+    core.handle(manage_roles(false), now);
+    read_members(&mut core, now);
+    let mut unlink = slash("unlink", 7, "t1");
+    if let Event::SlashCommand(slash) = &mut unlink {
+        slash.arguments = vec![String::new()];
+    }
+    let mut actions = core.handle(unlink, now);
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, Action::SyncRoles { .. })),
+        "{actions:?}"
+    );
+    actions.extend(core.handle(manage_roles(true), now));
+    let syncs: Vec<&Action> = actions
+        .iter()
+        .filter(|action| matches!(action, Action::SyncRoles { .. }))
+        .collect();
+    assert_eq!(
+        syncs,
+        [&Action::SyncRoles {
+            channel: Some(GUILD_CHANNEL),
+            member: role(7),
+            add: Vec::new(),
+            remove: [VERIFIED, MEMBER, OFFICER, PLAIN, EVENTS, JOIN]
+                .map(role)
+                .to_vec(),
+            nickname: None,
+        }]
+    );
+    assert!(actions.contains(&given(&[])), "{actions:?}");
+}
+
+#[test]
+fn a_role_dropped_without_manage_roles_leaves_once_the_bot_gets_it() {
+    let (mut core, now) = connected_core_with(synced_settings());
+    read_members(&mut core, now);
+    core.handle(manage_roles(false), now);
+    super::panel::open(&mut core, now);
+    core.handle(
+        super::panel::click("set:discord.verified_role", &[], "b1"),
+        now,
+    );
+    let granted: Vec<Action> = core
+        .handle(manage_roles(true), now)
+        .into_iter()
+        .filter(|action| matches!(action, Action::SyncRoles { .. }))
+        .collect();
+    assert_eq!(granted, [sync(&[MEMBER, OFFICER], &[PLAIN, VERIFIED])]);
+}
