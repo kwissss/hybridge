@@ -8,7 +8,6 @@ use super::panel_view::{Block, Style, button};
 // A feature that the bridge does not run until it has a permission that the feature needs.
 // Admins can still set it up.
 pub(super) struct Disabled {
-    // The page that sets the feature up.
     pub(super) area: Area,
     // What is off, or what to grant to turn it on.
     pub(super) line: String,
@@ -23,7 +22,6 @@ impl Core {
         disabled
     }
 
-    // For the overview and the status card.
     pub(super) fn disabled_lines(&self) -> Vec<String> {
         self.disabled()
             .into_iter()

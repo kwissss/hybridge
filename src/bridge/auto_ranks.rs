@@ -321,7 +321,6 @@ impl Core {
         actions
     }
 
-    // After a refusal, the run comes again at once.
     pub(super) fn run_ranks_again(&mut self) {
         if !self.auto_ranks.running {
             self.auto_ranks.last_run = None;

@@ -32,7 +32,6 @@ pub(super) const fn field(title: &'static str, note: &'static str, control: &'st
     }
 }
 
-// A setting whose value fits on a button.
 pub(super) const fn on_button(title: &'static str) -> Field {
     field(title, "", "")
 }

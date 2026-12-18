@@ -122,7 +122,6 @@ impl Core {
         self.try_again_in_game(&all, now)
     }
 
-    // The features of the page try again at once.
     pub(super) fn check_again(&mut self, area: Area, now: Instant) -> Vec<Action> {
         let permissions: Vec<GamePermission> = self
             .game_disabled()
