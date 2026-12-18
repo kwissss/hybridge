@@ -17,6 +17,7 @@ mod directory;
 mod durations;
 mod embeds;
 mod events;
+mod fetch_queue;
 mod guild_api;
 mod in_game;
 mod inactivity;
@@ -80,7 +81,7 @@ pub use commands::{Argument, Definition, Kind, all as all_commands};
 use connection::Connections;
 pub use departures::{Departure, Kick};
 use directory::Directory;
-pub use directory::PlayerName;
+pub use directory::{PlayerName, player_of};
 use embeds::{
     BATCH_WINDOW, Batch, GREEN, RED, YELLOW, alert, chat_embed, login_prompt, notice,
     notification_embed,
@@ -92,6 +93,8 @@ pub use events::{
     MemberSearch, MentionNames, ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response,
     Side, SlashCommand,
 };
+use fetch_queue::FetchQueue;
+pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit};
 pub use inactivity::InactivityNotice;
 use join_cards::JoinCards;
 use joining::Joining;
@@ -100,7 +103,6 @@ pub use last_seen::Seen;
 use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
 use lookups::Lookups;
-pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit, player_of};
 use members_page::Members;
 use motd::Motd;
 pub use motd_schedule::MotdSchedule;
@@ -265,6 +267,7 @@ pub struct Core {
     started: Option<Instant>,
     // The reply to a confirmed /logout, which gets the login link too.
     logout_reply: Option<String>,
+    fetches: FetchQueue,
     lookups: Lookups,
     links: Links,
     auto_links: AutoLinks,
@@ -325,6 +328,7 @@ impl Core {
             awaiting: Awaiting::default(),
             started: None,
             logout_reply: None,
+            fetches: FetchQueue::default(),
             lookups: Lookups::default(),
             queries: Queries::default(),
             members: Members::default(),
@@ -342,7 +346,8 @@ impl Core {
         }
         self.started.get_or_insert(now);
         // Old answers of the player directory go before the event can read them.
-        let mut actions = self.directory_tick(now);
+        self.directory_tick(now);
+        let mut actions = self.fetch_tick(now);
         actions.extend(self.apply(event, now));
         if first {
             actions.extend(self.convert_stored_names(now));
@@ -373,8 +378,6 @@ impl Core {
         if self.roster_due(now) {
             self.query_roster();
         }
-        let outcomes = self.lookups.tick(now);
-        actions.extend(self.lookup_outcomes(outcomes, now));
         let (due, open): (Vec<Batch>, _) = std::mem::take(&mut self.batches)
             .into_iter()
             .partition(|batch| now.duration_since(batch.opened) >= BATCH_WINDOW);
@@ -461,20 +464,9 @@ impl Core {
             Event::ModalSubmit(submit) => self.modal_submitted(submit, now),
             Event::PanelInput(input) => self.panel_input(input, now),
             Event::BotAccess(access) => self.bot_access(access),
-            Event::Fetched(fetched) if matches!(fetched.fetch, Fetch::Uuid(_) | Fetch::Name(_)) => {
-                self.directory_fetched(fetched, now)
-            }
-            Event::Fetched(fetched) => {
-                let key = self.lookups.key;
-                let outcomes = self.lookups.fetched(fetched, now);
-                let mut actions = self.lookup_outcomes(outcomes, now);
-                if self.lookups.key != key {
-                    actions.extend(self.redraw_panels(|_| true));
-                }
-                actions
-            }
+            Event::Fetched(fetched) => self.fetched(fetched, now),
             Event::CheckKey if self.settings.lookups => {
-                let outcomes = self.lookups.check_key(now);
+                let outcomes = self.lookups.check_key();
                 self.lookup_outcomes(outcomes, now)
             }
             Event::CheckKey => vec![],

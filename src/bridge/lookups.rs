@@ -1,10 +1,11 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
 use super::Requester;
+use super::fetch_queue::{ApiResponse, Fetch, Fetched, unavailable};
 use super::guild_api::{ApiGuild, members_of};
 use super::join_cards::JoinCheck;
 use super::lookup_answers::Lookup;
@@ -15,43 +16,6 @@ const PROFILES_TTL: Duration = Duration::from_secs(3600);
 // Hypixel's API policy allows guild activity tracking with no more than one request
 // for the same player an hour.
 const GUILD_TTL: Duration = Duration::from_secs(3600);
-// A throttle without a reset time pauses Hypixel fetches for this long.
-const THROTTLE_PAUSE: Duration = Duration::from_secs(60);
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum Fetch {
-    // A player name in lowercase, for the Mojang API.
-    Uuid(String),
-    // A player UUID without dashes, for the player's name from the Mojang API.
-    Name(String),
-    // A player UUID without dashes, for the Hypixel API.
-    Profiles(String),
-    // A player UUID without dashes, for the Discord name on the player's Hypixel profile.
-    Player(String),
-    // A small request that only shows whether Hypixel accepts the API key.
-    KeyCheck,
-    // The bridge account's UUID without dashes, for its guild.
-    Guild(String),
-}
-
-#[derive(Debug, PartialEq)]
-pub struct Fetched {
-    pub fetch: Fetch,
-    pub result: Result<ApiResponse, String>,
-}
-
-#[derive(Debug, PartialEq)]
-pub struct ApiResponse {
-    pub status: u16,
-    pub body: String,
-    pub rate_limit: Option<RateLimit>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct RateLimit {
-    pub remaining: u32,
-    pub reset: Duration,
-}
 
 pub struct Waiter {
     // Nobody waits for an auto-link.
@@ -114,6 +78,7 @@ pub struct MemberProfile {
 }
 
 pub enum Outcome {
+    // For the fetch queue, which sends it once Hypixel's rate policy lets it go.
     Fetch(Fetch),
     Answer(Waiter, Result<MemberProfile, String>),
     // The Hypixel profile of the UUID names the member's Discord account.
@@ -138,11 +103,6 @@ pub struct Lookups {
     pub key: KeyState,
     cache: HashMap<Fetch, (Instant, String)>,
     waiting: HashMap<Fetch, Vec<Waiter>>,
-    held: VecDeque<Fetch>,
-    paused_until: Option<Instant>,
-    // The requests that Hypixel allows until the reset, as its last response said.
-    remaining: Option<u32>,
-    in_flight: u32,
 }
 
 enum Profiles {
@@ -173,62 +133,19 @@ impl Lookups {
         self.need(next, waiter, now)
     }
 
-    pub fn tick(&mut self, now: Instant) -> Vec<Outcome> {
-        if self.paused_until.take_if(|until| now >= *until).is_none() {
-            return vec![];
-        }
-        self.remaining = None;
-        self.release(now)
-    }
-
-    // Fetches already in flight count against the limit, so a new one waits while
-    // Hypixel allows no more requests than are on the way.
-    fn may_send(&self, now: Instant) -> bool {
-        self.paused_until.is_none_or(|until| now >= until)
-            && self
-                .remaining
-                .is_none_or(|remaining| remaining > self.in_flight)
-    }
-
     // A check while one waits for its answer changes nothing.
-    pub fn check_key(&mut self, now: Instant) -> Vec<Outcome> {
+    pub fn check_key(&mut self) -> Vec<Outcome> {
         if self.waiting.contains_key(&Fetch::KeyCheck) {
             return vec![];
         }
         self.waiting.insert(Fetch::KeyCheck, Vec::new());
-        self.held.push_back(Fetch::KeyCheck);
-        self.release(now)
-    }
-
-    fn release(&mut self, now: Instant) -> Vec<Outcome> {
-        let mut outcomes = Vec::new();
-        while self.may_send(now)
-            && let Some(fetch) = self.held.pop_front()
-        {
-            self.in_flight += 1;
-            outcomes.push(Outcome::Fetch(fetch));
-        }
-        outcomes
+        vec![Outcome::Fetch(Fetch::KeyCheck)]
     }
 
     pub fn fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Outcome> {
         let Fetched { fetch, result } = fetched;
         let waiters = self.waiting.remove(&fetch).unwrap_or_default();
-        let mut outcomes = Vec::new();
-        self.in_flight = self.in_flight.saturating_sub(1);
-        if let Ok(ApiResponse {
-            rate_limit: Some(limit),
-            ..
-        }) = &result
-        {
-            self.remaining = Some(limit.remaining);
-            if limit.remaining == 0 {
-                self.paused_until = Some(now + limit.reset);
-            }
-        }
-        outcomes.extend(self.answer(fetch, result, waiters, now));
-        outcomes.extend(self.release(now));
-        outcomes
+        self.answer(fetch, result, waiters, now)
     }
 
     fn answer(
@@ -268,14 +185,6 @@ impl Lookups {
                     .flat_map(|waiter| self.use_body(&fetch, &response.body, waiter))
                     .collect()
             }
-            429 => {
-                if self.paused_until.is_none_or(|until| until <= now) {
-                    self.paused_until = Some(now + THROTTLE_PAUSE);
-                }
-                self.waiting.insert(fetch.clone(), waiters);
-                self.held.push_front(fetch);
-                vec![]
-            }
             // One alert for each time the key stops working, not one for each lookup.
             403 => {
                 let mut outcomes = Vec::new();
@@ -300,13 +209,8 @@ impl Lookups {
             let body = body.clone();
             return self.use_body(&fetch, &body, waiter);
         }
-        let waiters = self.waiting.entry(fetch.clone()).or_default();
-        waiters.push(waiter);
-        if waiters.len() > 1 {
-            return vec![];
-        }
-        self.held.push_back(fetch);
-        self.release(now)
+        self.waiting.entry(fetch.clone()).or_default().push(waiter);
+        vec![Outcome::Fetch(fetch)]
     }
 
     fn use_body(&self, fetch: &Fetch, body: &str, waiter: Waiter) -> Vec<Outcome> {
@@ -383,27 +287,11 @@ fn fail(waiters: Vec<Waiter>, text: String) -> Vec<Outcome> {
         .collect()
 }
 
-pub(super) fn unavailable(fetch: &Fetch) -> String {
-    let api = match fetch {
-        Fetch::Uuid(_) | Fetch::Name(_) => "Mojang",
-        Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck | Fetch::Guild(_) => "Hypixel",
-    };
-    format!("The {api} API is not available. Try again later.")
-}
-
 fn cause(body: &str) -> String {
     serde_json::from_str::<Value>(body)
         .ok()
         .and_then(|json| json["cause"].as_str().map(String::from))
         .unwrap_or_else(|| "no reason".into())
-}
-
-pub fn player_of(body: &str) -> Option<(String, String)> {
-    let json: Value = serde_json::from_str(body).ok()?;
-    let uuid = json["id"].as_str()?;
-    let name = json["name"].as_str()?;
-    (uuid.len() == 32 && uuid.bytes().all(|byte| byte.is_ascii_hexdigit()))
-        .then(|| (uuid.to_ascii_lowercase(), name.to_string()))
 }
 
 fn profiles_of(body: &str, uuid: &str) -> Profiles {

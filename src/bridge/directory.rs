@@ -1,21 +1,20 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
+
+use serde_json::Value;
 
 use super::bans::BanRequest;
 use super::chat_line::Chat;
 use super::commands::valid_player_name;
-use super::lookups::{Waiter, player_of, unavailable};
+use super::fetch_queue::{Fetch, Fetched, unavailable};
+use super::lookups::Waiter;
 use super::panel_pages::Area;
-use super::{Action, Core, Fetch, Fetched, Interaction, Kick, Requester, Response};
+use super::{Action, Core, Interaction, Kick, Requester, Response};
 
 // Mojang lets another player take a changed name only after 37 days, so a stored answer
 // never points at the wrong player.
 const FRESH: Duration = Duration::from_secs(14 * 24 * 3600);
-// Mojang publishes no rate limit, and its responses show none. Community documentation gives
-// 200 requests in 2 minutes, so the directory sends at most 5 in 5 seconds: 120 in 2 minutes.
-const BURST: usize = 5;
-const WINDOW: Duration = Duration::from_secs(5);
 
 // A player's name and UUID as Mojang last gave them.
 #[derive(Debug, Clone, PartialEq)]
@@ -86,11 +85,8 @@ pub(super) struct Missing {
 pub(super) struct Directory {
     // Mojang's fresh answers, by UUID.
     answers: HashMap<String, PlayerName>,
-    // Each Mojang request on its way or held, with who waits for it under the name they asked.
+    // Who waits for each Mojang request, under the name they asked.
     waiting: HashMap<Fetch, Vec<(String, UuidUse)>>,
-    // A member may wait for a UUID, so the UUIDs go before the names, which nobody waits for.
-    held: VecDeque<Fetch>,
-    sent: VecDeque<Instant>,
 }
 
 impl Directory {
@@ -180,48 +176,19 @@ impl Core {
         waiter: Option<(String, UuidUse)>,
         now: Instant,
     ) -> Vec<Action> {
-        let directory = &mut self.directory;
-        let asked = directory.waiting.contains_key(&fetch);
-        directory
+        self.directory
             .waiting
             .entry(fetch.clone())
             .or_default()
             .extend(waiter);
-        if !asked {
-            let at = match fetch {
-                Fetch::Name(_) => directory.held.len(),
-                _ => directory
-                    .held
-                    .iter()
-                    .position(|held| matches!(held, Fetch::Name(_)))
-                    .unwrap_or(directory.held.len()),
-            };
-            directory.held.insert(at, fetch);
-        }
-        self.directory_tick(now)
+        self.fetch(fetch, now)
     }
 
-    pub(super) fn directory_tick(&mut self, now: Instant) -> Vec<Action> {
+    pub(super) fn directory_tick(&mut self, now: Instant) {
         let wall = self.wall_time(now);
-        let directory = &mut self.directory;
-        directory
+        self.directory
             .answers
             .retain(|_, answer| wall.duration_since(answer.at).unwrap_or_default() < FRESH);
-        while directory
-            .sent
-            .front()
-            .is_some_and(|at| now.duration_since(*at) >= WINDOW)
-        {
-            directory.sent.pop_front();
-        }
-        let mut actions = Vec::new();
-        while directory.sent.len() < BURST
-            && let Some(fetch) = directory.held.pop_front()
-        {
-            directory.sent.push_back(now);
-            actions.push(Action::Fetch(fetch));
-        }
-        actions
     }
 
     pub(super) fn directory_fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Action> {
@@ -275,7 +242,6 @@ impl Core {
             };
             actions.extend(self.uuid_found(purpose, player, uuid, now));
         }
-        actions.extend(self.directory_tick(now));
         actions
     }
 
@@ -361,4 +327,12 @@ impl Core {
                 .map(String::from);
         }
     }
+}
+
+pub fn player_of(body: &str) -> Option<(String, String)> {
+    let json: Value = serde_json::from_str(body).ok()?;
+    let uuid = json["id"].as_str()?;
+    let name = json["name"].as_str()?;
+    (uuid.len() == 32 && uuid.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        .then(|| (uuid.to_ascii_lowercase(), name.to_string()))
 }

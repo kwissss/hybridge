@@ -122,7 +122,7 @@ impl Core {
         let mut actions = Vec::new();
         for outcome in outcomes {
             match outcome {
-                Outcome::Fetch(fetch) => actions.push(Action::Fetch(fetch)),
+                Outcome::Fetch(fetch) => actions.extend(self.fetch(fetch, now)),
                 Outcome::Alert(text) => actions.push(Action::alert(alert(text, RED))),
                 Outcome::Guild(members) => {
                     actions.extend(self.members_guild_read(members, now));

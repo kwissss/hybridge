@@ -9,6 +9,7 @@
 - A change that contradicts an ADR in `docs/adr/` names the ADR and says why.
 - A metric about a decision of the core comes from an action, as `Action::RelayedToGame` and `Action::SetAccountState` do. The effects record it.
 - A request to Discord goes through `discord::http::send`, and a request to Hypixel or Mojang goes through `Api`, which records it with `telemetry::HttpRequest`. So each request gets a span and a metric. The login requests to Microsoft and Minecraft are outside this rule, because azalea sends them with the client that Hybridge gives it.
+- The core asks Mojang and Hypixel through the fetch queue in `src/bridge/fetch_queue.rs`, which holds the rate policy of each API.
 
 ## Players
 
