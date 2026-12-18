@@ -239,6 +239,20 @@ impl Core {
         self.roster.members.values()
     }
 
+    // By rank from highest to lowest, and by name within a rank. A member who joined after the
+    // list has no known rank, so they come last.
+    pub(super) fn roster_by_rank(&self) -> Vec<&(String, Option<String>)> {
+        let ranks = &self.roster.ranks;
+        let order = |rank: &Option<String>| {
+            rank.as_ref()
+                .and_then(|rank| ranks.iter().position(|known| known == rank))
+                .unwrap_or(ranks.len())
+        };
+        let mut members: Vec<&(String, Option<String>)> = self.roster.members.values().collect();
+        members.sort_by_key(|(name, rank)| (order(rank), name.to_ascii_lowercase()));
+        members
+    }
+
     // None until the first full member list.
     pub(super) fn roster_lists(&self, uuid: &str) -> Option<bool> {
         self.roster.known.then(|| self.roster_entry(uuid).is_some())
