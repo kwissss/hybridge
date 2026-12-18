@@ -205,12 +205,26 @@ fn the_first_version_the_bridge_ever_reads_is_only_stored() {
     assert_eq!(posts_and_lines(&mut core, actions, now), vec![]);
 }
 
+// The lastUpdated of the capture, in Unix seconds.
+const VERSION_UPDATED: u64 = 1_797_528_139;
+
+// The bridge starts this long after Hypixel updated the version, with the version before it kept.
+fn core_after_update(since: Duration) -> (Core, Instant) {
+    ready_core_with((
+        settings()
+            .with_hypixel_status(true)
+            .with_skyblock_updates(true)
+            .with_wall_start(unix_time(VERSION_UPDATED) + since),
+        Kept {
+            skyblock_version: Some("0.28.0.11".into()),
+            ..Kept::default()
+        },
+    ))
+}
+
 #[test]
-fn a_new_version_posts_once_also_when_it_came_while_the_bridge_was_down() {
-    let (mut core, now) = news_core(Kept {
-        skyblock_version: Some("0.28.0.11".into()),
-        ..Kept::default()
-    });
+fn a_new_version_from_the_last_day_posts_once() {
+    let (mut core, now) = core_after_update(Duration::from_secs(23 * 3600));
     let actions = core.handle(fetched(Fetch::SkyBlockVersion, SKYBLOCK_VERSION), now);
     assert!(
         actions.contains(&Action::Save(Part::SkyBlockVersion(Some(
@@ -262,4 +276,18 @@ fn news_lines_hold_no_colon_with_a_space() {
         };
         assert!(!line.contains(": "), "{line}");
     }
+}
+
+// A version that changed while the bridge was down long ago, or while the news was off, is old.
+#[test]
+fn a_new_version_older_than_a_day_is_only_stored() {
+    let (mut core, now) = core_after_update(Duration::from_secs(24 * 3600));
+    let actions = core.handle(fetched(Fetch::SkyBlockVersion, SKYBLOCK_VERSION), now);
+    assert!(
+        actions.contains(&Action::Save(Part::SkyBlockVersion(Some(
+            "0.28.0.12".into()
+        )))),
+        "{actions:?}"
+    );
+    assert_eq!(posts_and_lines(&mut core, actions, now), vec![]);
 }

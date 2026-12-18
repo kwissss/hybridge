@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use serde_json::Value;
 
@@ -9,11 +9,14 @@ use super::{Action, Card, Chat, Core, Part};
 
 const READ_INTERVAL: Duration = Duration::from_secs(300);
 const STATUS_PAGE: &str = "https://status.hypixel.net";
+// A version that Hypixel changed longer ago is old news, such as one from while the bridge was
+// down or the news was off.
+const NEW_VERSION: Duration = Duration::from_secs(24 * 3600);
 
 pub(super) struct HypixelNews {
     next_read: Option<Instant>,
     updates: SeenUpdates,
-    // Kept across a restart, so a version that came while the bridge was down still posts.
+    // Kept across a restart, so a version that came shortly before a start still posts.
     version: Option<String>,
 }
 
@@ -111,7 +114,7 @@ impl Core {
 
     // The status page and the API are outside the bridge, so a failed read only waits for the
     // next one.
-    pub(super) fn news_fetched(&mut self, fetched: Fetched) -> Vec<Action> {
+    pub(super) fn news_fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Action> {
         let Ok(ApiResponse {
             status: 200, body, ..
         }) = fetched.result
@@ -123,7 +126,9 @@ impl Core {
         };
         match fetched.fetch {
             Fetch::HypixelStatus if self.settings.hypixel_status() => self.status_read(&json),
-            Fetch::SkyBlockVersion if self.settings.skyblock_updates() => self.version_read(&json),
+            Fetch::SkyBlockVersion if self.settings.skyblock_updates() => {
+                self.version_read(&json, now)
+            }
             _ => vec![],
         }
     }
@@ -181,7 +186,7 @@ impl Core {
         actions
     }
 
-    fn version_read(&mut self, json: &Value) -> Vec<Action> {
+    fn version_read(&mut self, json: &Value, now: Instant) -> Vec<Action> {
         let Some(version) = json["version"].as_str() else {
             return vec![];
         };
@@ -190,7 +195,13 @@ impl Core {
         }
         let first = self.news.version.replace(version.into()).is_none();
         let mut actions = vec![Action::Save(Part::SkyBlockVersion(Some(version.into())))];
-        if first {
+        let updated = json["lastUpdated"].as_u64();
+        let updated = updated.map(|millis| UNIX_EPOCH + Duration::from_millis(millis));
+        // Hypixel's clock can be ahead of the bridge's.
+        let new = updated.is_some_and(|at| {
+            (self.wall_time(now).duration_since(at)).map_or(true, |age| age < NEW_VERSION)
+        });
+        if first || !new {
             return actions;
         }
         let section = format!(

@@ -211,7 +211,7 @@ impl Core {
         };
         let mut actions = match fetched.fetch.source() {
             Source::Mojang => self.directory_fetched(fetched, now),
-            Source::News => self.news_fetched(fetched),
+            Source::News => self.news_fetched(fetched, now),
             Source::Hypixel => {
                 let key = self.lookups.key;
                 let outcomes = self.lookups.fetched(fetched, now);
