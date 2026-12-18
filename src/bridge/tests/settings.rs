@@ -438,3 +438,106 @@ fn each_page_shows_each_of_its_settings() {
         );
     }
 }
+
+// Each pick-one setting's menu, then each option picked in turn with its name in the audit entry.
+#[test]
+fn each_option_of_a_pick_one_setting_shows_its_label_and_its_name() {
+    type Pairs = &'static [(&'static str, &'static str)];
+    let cases: [(&str, &str, &str, Pairs, Pairs); 3] = [
+        (
+            "relay",
+            "relay.chat_style",
+            "embed",
+            &[
+                ("Embed with head and name", "embed"),
+                ("Card with name", "card"),
+                ("Card as the player", "player_card"),
+                ("Text as the player", "player"),
+            ],
+            &[
+                ("card", "<@7> changed the chat style from embed to card."),
+                (
+                    "player_card",
+                    "<@7> changed the chat style from card to card as the player.",
+                ),
+                (
+                    "player",
+                    "<@7> changed the chat style from card as the player to text as the player.",
+                ),
+                (
+                    "embed",
+                    "<@7> changed the chat style from text as the player to embed.",
+                ),
+            ],
+        ),
+        (
+            "relay",
+            "relay.link_encoder",
+            "pridge",
+            &[("Pridge links", "pridge"), ("[link] and [image]", "none")],
+            &[
+                (
+                    "none",
+                    "<@7> changed the link format from Pridge to [link] and [image].",
+                ),
+                (
+                    "pridge",
+                    "<@7> changed the link format from [link] and [image] to Pridge.",
+                ),
+            ],
+        ),
+        (
+            "notifications",
+            "guild_notifications.logins",
+            "latest",
+            &[
+                ("All logins and logouts", "on"),
+                ("Only each player's latest", "latest"),
+                ("Off", "off"),
+            ],
+            &[
+                (
+                    "on",
+                    "<@7> changed the login notices from latest only to all.",
+                ),
+                ("off", "<@7> changed the login notices from all to off."),
+                (
+                    "latest",
+                    "<@7> changed the login notices from off to latest only.",
+                ),
+            ],
+        ),
+    ];
+    for (page, name, selected, options, picks) in cases {
+        let (mut core, now) = ready_core();
+        open(&mut core, now);
+        let shown = core.handle(click(&format!("area:{page}"), &[], "b1"), now);
+        let id = format!("cfg:{PANEL}:set:{name}");
+        let menu = panel_of(&shown)
+            .blocks
+            .iter()
+            .find_map(|block| match block {
+                Block::Select(select @ Select::Choice { id: found, .. }) if *found == id => {
+                    Some(select.clone())
+                }
+                _ => None,
+            });
+        assert_eq!(
+            menu,
+            Some(Select::Choice {
+                id: id.clone(),
+                placeholder: "Pick one".into(),
+                options: options
+                    .iter()
+                    .map(|&(label, value)| (label.into(), value.into()))
+                    .collect(),
+                selected: selected.into(),
+            }),
+            "{name}"
+        );
+        for (value, expected) in picks {
+            let actions = core.handle(click(&format!("set:{name}"), &[value], "b2"), now);
+            assert_eq!(audits(&actions), [*expected], "{name} {value}");
+        }
+    }
+}
