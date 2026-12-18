@@ -53,7 +53,6 @@ mod setting;
 mod setting_fields;
 mod setting_value;
 mod settings_pages;
-mod stored_names;
 mod suggestions;
 mod to_discord;
 mod to_game;
@@ -121,7 +120,6 @@ use roles::Roster;
 use runner::Runner;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
-pub use stored_names::{OldKind, OldRow};
 use unhandled::Unhandled;
 use waitlist::Waitlist;
 pub use waitlist::WaitlistState;
@@ -225,7 +223,6 @@ pub struct Core {
     departures: Vec<Departure>,
     // A departure waits for the UUID with its time and kick.
     departing: Waiting<(SystemTime, Option<Kick>)>,
-    old_rows: Vec<OldRow>,
     unhandled: Unhandled,
 }
 
@@ -235,7 +232,6 @@ impl Core {
             links,
             link_notices,
             link_refusals,
-            old_rows,
             mutes,
             last_seen,
             bans,
@@ -268,7 +264,6 @@ impl Core {
                 .collect(),
             departures,
             departing: Waiting::default(),
-            old_rows,
             moderation: Moderation::new(pending_approvals),
             settings,
             connections: Connections::default(),
@@ -302,7 +297,6 @@ impl Core {
         let mut actions = self.fetch_tick(now);
         actions.extend(self.apply(event, now));
         if first {
-            actions.extend(self.convert_stored_names(now));
             actions.extend(self.start_waitlist(now));
             actions.extend(self.end_kept_approvals());
         }

@@ -46,7 +46,6 @@ mod returning_players;
 mod roles;
 mod settings;
 mod skyblock_lookups;
-mod stored_names;
 mod suggestions;
 mod to_discord;
 mod to_game;

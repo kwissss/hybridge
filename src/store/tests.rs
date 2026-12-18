@@ -34,7 +34,7 @@ pub(super) fn member(id: u64) -> NonZeroU64 {
     NonZeroU64::new(id).unwrap()
 }
 
-// Only mutes, offers, and old mutes count their time from the clock, and their tests pass it.
+// Only mutes and offers count their time from the clock, and their tests pass it.
 pub(super) fn kept(store: &Store) -> Kept {
     store.kept(UNIX_EPOCH)
 }
@@ -214,7 +214,7 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let folder = Folder::new("newer");
     drop(Store::open(&folder.database()).unwrap());
     let connection = Connection::open(folder.database()).unwrap();
-    connection.pragma_update(None, "user_version", 15).unwrap();
+    connection.pragma_update(None, "user_version", 2).unwrap();
     drop(connection);
     let Err(err) = Store::open(&folder.database()) else {
         panic!("a newer database opened");
@@ -222,7 +222,7 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
     assert_eq!(
         err.to_string(),
-        "/config/hybridge.db has schema version 15, but this Hybridge knows only up to 14, so \
+        "/config/hybridge.db has schema version 2, but this Hybridge knows only up to 1, so \
          start the newer Hybridge that wrote it"
     );
 }
@@ -321,7 +321,7 @@ fn the_waitlist_survives_a_restart() {
     let offer = |player: &str, left: u64, dm| Offer {
         member: member(6),
         player: player.into(),
-        uuid: Some("8667ba71b85a4004af54457a9734eed7".into()),
+        uuid: "8667ba71b85a4004af54457a9734eed7".into(),
         left: Duration::from_secs(left),
         dm,
     };

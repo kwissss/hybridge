@@ -16,16 +16,7 @@ impl Core {
     // Each feature takes the entries that waited for the name from its own state.
     pub(super) fn announce(&mut self, announcement: &Announcement, now: Instant) -> Vec<Action> {
         let name = &announcement.name;
-        let mut actions = Vec::new();
-        // Rows from before they held the UUID wait under their name.
-        if self
-            .old_rows
-            .iter()
-            .any(|row| announcement.names(&row.name))
-        {
-            actions.extend(self.stored_found(announcement.answer_for(name.clone()), now));
-        }
-        actions.extend(self.listed_found(announcement.answer_for(name.clone())));
+        let mut actions = self.listed_found(announcement.answer_for(name.clone()));
         // Mojang cannot always name a player, and last seen times and join dates do without them.
         for ((at, online), found) in self.last_seen.finding.collect(announcement) {
             if let Ok(player) = found {

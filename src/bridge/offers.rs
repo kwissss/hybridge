@@ -21,9 +21,8 @@ pub struct Offer {
     pub member: NonZeroU64,
     // The linked player when the offer started.
     pub player: String,
-    // Lowercase, without dashes. None only for an offer from before offers took the UUID of the
-    // link, which nothing matches.
-    pub uuid: Option<String>,
+    // Lowercase, without dashes.
+    pub uuid: String,
     pub left: Duration,
     // The DM about the offer, once Discord took it.
     pub dm: Option<MessageRef>,
@@ -32,7 +31,7 @@ pub struct Offer {
 pub(super) struct Held {
     pub(super) member: NonZeroU64,
     pub(super) player: String,
-    uuid: Option<String>,
+    uuid: String,
     pub(super) until: Instant,
     dm: Option<MessageRef>,
 }
@@ -83,15 +82,12 @@ fn offer_card(player: &str, text: &str, color: u32, buttons: Vec<Button>) -> Car
 }
 
 impl Core {
-    // An offer without a UUID takes the one of its member's link.
     pub(super) fn start_offers(&mut self, now: Instant) {
         for offer in std::mem::take(&mut self.waitlist.pending) {
-            let linked = self.links.of_discord(offer.member);
-            let uuid = offer.uuid.or_else(|| linked.map(|link| link.uuid.clone()));
             self.waitlist.offers.push(Held {
                 member: offer.member,
                 player: offer.player,
-                uuid,
+                uuid: offer.uuid,
                 until: now + offer.left,
                 dm: offer.dm,
             });
@@ -103,7 +99,7 @@ impl Core {
         self.waitlist
             .offers
             .iter()
-            .position(|offer| offer.uuid.as_deref() == Some(uuid))
+            .position(|offer| offer.uuid == uuid)
     }
 
     fn offer_end(&self, offer: &Held) -> String {
@@ -188,7 +184,7 @@ impl Core {
         let held = Held {
             member,
             player,
-            uuid: Some(uuid),
+            uuid,
             until: now + OFFER_TIME,
             dm: None,
         };

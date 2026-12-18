@@ -249,7 +249,7 @@ A free slot that the waitlist holds for 24 hours for the first player in the que
 _Avoid_: Invite (the guild invite is only one part of an offer), reservation
 
 **Link**:
-The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile. An admin can also set one with /forcelink, and the bridge makes auto-links. The bridge keeps each link by the player's UUID and shows the name from the player directory. A link from before links held the UUID gets it at start. When Mojang knows no player of its name, the bridge drops it and alerts the admins.
+The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile. An admin can also set one with /forcelink, and the bridge makes auto-links. The bridge keeps each link by the player's UUID and shows the name from the player directory.
 _Avoid_: Connection
 
 **Auto-link**:
