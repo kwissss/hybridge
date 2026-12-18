@@ -1,12 +1,12 @@
 use std::time::Instant;
 
+use super::cards::escaped;
 use super::chat_line::Notification;
 use super::commands::{Level, works_in_game};
-use super::embeds::escaped;
 use super::{
-    Action, Caller, Card, Chat, ChatLine, Core, GREEN, LoginNotices, ONLINE_LINE, RED, Rejection,
-    Requester, YELLOW, alert, chat_embed, chat_line, commands::moderation,
-    commands::moderation::Credit, notification_embed,
+    Action, Caller, Card, Chat, ChatLine, Core, GREEN, LoginNotices, NO_RANK_COLOR, ONLINE_LINE,
+    RED, Rejection, RelayLine, Requester, YELLOW, alert, chat_line, commands::moderation,
+    commands::moderation::Credit, notification,
 };
 
 impl Core {
@@ -83,12 +83,11 @@ impl Core {
                 if let Some(player) = player.as_deref()
                     && matches!(kind, Notification::LoggedIn | Notification::LoggedOut)
                 {
-                    let embed =
-                        notification_embed(&text, Some(player), if good { GREEN } else { RED });
+                    let card = notification(&text, Some(player), if good { GREEN } else { RED });
                     actions.extend(match self.settings.login_notices() {
                         LoginNotices::Off => vec![],
-                        LoginNotices::On => self.post_now(channel, embed),
-                        LoginNotices::Latest => self.login_notice(channel, embed, player, now),
+                        LoginNotices::On => self.post_now(channel, card),
+                        LoginNotices::Latest => self.login_notice(channel, card, player, now),
                     });
                     return actions;
                 }
@@ -115,7 +114,7 @@ impl Core {
                 }
                 actions.extend(self.post_now(
                     channel,
-                    notification_embed(&text, player.as_deref(), if good { GREEN } else { RED }),
+                    notification(&text, player.as_deref(), if good { GREEN } else { RED }),
                 ));
                 actions
             }
@@ -164,14 +163,20 @@ impl Core {
         let Some(channel) = self.bridge_channel(chat) else {
             return vec![];
         };
-        let rank = rank.as_ref().map(|(rank, offset)| {
-            let color = colors
-                .iter()
-                .rev()
-                .find(|&&(start, _)| start <= *offset)
-                .map(|&(_, color)| color);
-            (rank.as_str(), color)
-        });
-        self.add_to_batch(channel, chat_embed(rank, name, message), Some(chat), now)
+        let color = rank
+            .and_then(|(_, offset)| {
+                colors
+                    .iter()
+                    .rev()
+                    .find(|&&(start, _)| start <= offset)
+                    .map(|&(_, color)| color)
+            })
+            .unwrap_or(NO_RANK_COLOR);
+        let line = RelayLine {
+            name: name.into(),
+            color,
+            text: message,
+        };
+        self.add_to_batch(channel, line, Some(chat), now)
     }
 }

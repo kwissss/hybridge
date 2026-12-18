@@ -3,12 +3,12 @@ use std::hash::{Hash, Hasher};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::cards::{GREEN, YELLOW};
 use super::chat_line::Chat;
-use super::commands::{self, Level, result_embed};
+use super::commands::{self, Level};
 use super::directory::{Player, Unknown, Waiting};
-use super::embeds::{Embed, GREEN, YELLOW};
 use super::lookups::{Ask, LinkCheck, Purpose};
-use super::{Action, Button, Core, Interaction, Part, Requester, Response};
+use super::{Action, Button, Card, Core, Interaction, Part, Requester, Response};
 
 // A link code works once, and only for this long.
 const CODE_LIFETIME: Duration = Duration::from_secs(600);
@@ -137,10 +137,11 @@ impl Core {
         };
         vec![Action::Respond {
             interaction,
-            response: Response::Embed {
-                embed: result_embed(commands::link::LINK.title, &text, YELLOW),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(Card::titled(
+                commands::link::LINK.title,
+                &text,
+                YELLOW,
+            )),
         }]
     }
 
@@ -193,7 +194,7 @@ impl Core {
                 let mut actions = self.reply_in_game(chat, text.clone(), now);
                 actions.push(Action::EditResponse {
                     token,
-                    embed: commands::failure_embed(commands::link::LINK.title, &text),
+                    card: commands::failure_card(commands::link::LINK.title, &text),
                 });
                 return actions;
             }
@@ -208,7 +209,7 @@ impl Core {
         actions.extend(self.relinked(&replaced, &link));
         actions.push(Action::EditResponse {
             token,
-            embed: result_embed(
+            card: Card::titled(
                 commands::link::LINK.title,
                 &format!("You are linked to {player}."),
                 GREEN,
@@ -219,7 +220,7 @@ impl Core {
     }
 
     // The buttons act for whoever presses them, so each member changes only their own link.
-    pub(super) fn link_hint(&self, member: NonZeroU64) -> (Embed, Vec<Button>) {
+    pub(super) fn link_hint(&self, member: NonZeroU64) -> Card {
         if let Some(link) = self.links.of_discord(member) {
             let text = format!(
                 "You are linked to {}. Run /link to link another account, or /unlink to remove the link.",
@@ -237,10 +238,10 @@ impl Core {
                     danger: true,
                 },
             ];
-            return (
-                result_embed(commands::link::LINK.title, &text, GREEN),
+            return Card {
                 buttons,
-            );
+                ..Card::titled(commands::link::LINK.title, &text, GREEN)
+            };
         }
         let text = format!(
             "To link, run /link here on Discord. It gives a code that you type as `{}link <code>` in guild chat in the game.{}",
@@ -252,10 +253,10 @@ impl Core {
             label: "Get a link code",
             danger: false,
         };
-        (
-            result_embed(commands::link::LINK.title, &text, YELLOW),
-            vec![button],
-        )
+        Card {
+            buttons: vec![button],
+            ..Card::titled(commands::link::LINK.title, &text, YELLOW)
+        }
     }
 
     // A player outside the guild cannot use guild chat, but the Hypixel profile needs the key.
@@ -280,10 +281,10 @@ impl Core {
         if !commands::valid_player_name(&player) {
             return vec![Action::Respond {
                 interaction,
-                response: Response::Embed {
-                    embed: commands::failure_embed(title, "That is not a valid player name."),
-                    ephemeral: true,
-                },
+                response: Response::PrivateCard(commands::failure_card(
+                    title,
+                    "That is not a valid player name.",
+                )),
             }];
         }
         let mut actions = vec![Action::Respond {
@@ -314,7 +315,7 @@ impl Core {
             Err(unknown) => {
                 return vec![Action::EditResponse {
                     token,
-                    embed: commands::failure_embed(title, &unknown.text()),
+                    card: commands::failure_card(title, &unknown.text()),
                 }];
             }
         };
@@ -341,10 +342,10 @@ impl Core {
         let mut actions = vec![
             Action::EditResponse {
                 token,
-                embed: result_embed(title, &text, GREEN),
+                card: Card::titled(title, &text, GREEN),
             },
             self.save_links(),
-            Action::audit(commands::audit_embed(
+            Action::audit(commands::audit_entry(
                 title,
                 admin,
                 &format!("/forcelink <@{member}> {player}"),
@@ -367,16 +368,17 @@ impl Core {
     ) -> Vec<Action> {
         let respond = |text: &str, color| Action::Respond {
             interaction: interaction.clone(),
-            response: Response::Embed {
-                embed: result_embed(commands::link::UNLINK.title, text, color),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(Card::titled(
+                commands::link::UNLINK.title,
+                text,
+                color,
+            )),
         };
         let link = match player {
             Some(_) if level < Level::Admin => {
                 return vec![respond(
                     "Only admins can unlink another member.",
-                    super::embeds::RED,
+                    super::cards::RED,
                 )];
             }
             Some(player) => {
@@ -392,7 +394,7 @@ impl Core {
             None => self.links.of_discord(member).cloned(),
         };
         let Some(link) = link else {
-            return vec![respond("There is no such link.", super::embeds::RED)];
+            return vec![respond("There is no such link.", super::cards::RED)];
         };
         let mut actions = vec![respond(
             &format!("The link to {} is removed.", self.link_name(&link)),
@@ -415,10 +417,10 @@ impl Core {
             let text = "Linking through the Hypixel profile needs the Hypixel API key. Run /link without a player to get a code instead.";
             return vec![Action::Respond {
                 interaction,
-                response: Response::Embed {
-                    embed: commands::failure_embed(commands::link::LINK.title, text),
-                    ephemeral: true,
-                },
+                response: Response::PrivateCard(commands::failure_card(
+                    commands::link::LINK.title,
+                    text,
+                )),
             }];
         }
         let mut actions = vec![Action::Respond {
@@ -455,7 +457,7 @@ impl Core {
         let mut actions = vec![
             Action::EditResponse {
                 token: interaction.token,
-                embed: result_embed(
+                card: Card::titled(
                     commands::link::LINK.title,
                     &format!("You are linked to {}.", ask.player),
                     GREEN,
@@ -522,14 +524,14 @@ impl Core {
                     .map_or_else(|| "There is no such link.".into(), |unknown| unknown.text());
                 vec![Action::EditResponse {
                     token: interaction.token,
-                    embed: result_embed(commands::link::UNLINK.title, &text, super::embeds::RED),
+                    card: Card::titled(commands::link::UNLINK.title, &text, super::cards::RED),
                 }]
             }
             (Requester::Slash(interaction, _), Some(link)) => {
                 let text = format!("The link to {} is removed.", self.link_name(&link));
                 let mut actions = vec![Action::EditResponse {
                     token: interaction.token,
-                    embed: result_embed(commands::link::UNLINK.title, &text, GREEN),
+                    card: Card::titled(commands::link::UNLINK.title, &text, GREEN),
                 }];
                 actions.extend(self.remove_link(&link));
                 actions

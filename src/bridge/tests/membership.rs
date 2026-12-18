@@ -60,7 +60,7 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
     let asked = core.handle(admin_slash("leave", &[]), now);
     let [
         Action::Respond {
-            response: Response::Buttons { embed, .. },
+            response: Response::PrivateCard(embed),
             ..
         },
     ] = asked.as_slice()
@@ -68,7 +68,7 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
         panic!("{asked:?}");
     };
     assert_eq!(
-        embed.description,
+        card_text(embed),
         "Leave **TEST Guild Pls Ignore**? Nothing is relayed until the bridge account joins a guild again."
     );
     assert_eq!(
@@ -90,14 +90,11 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
         core.handle(submit("TEST Guild"), now),
         [Action::Respond {
             interaction: modal_interaction(),
-            response: Response::Embed {
-                embed: answer(
-                    "Leave",
-                    "That is not the guild's name. Type **TEST Guild Pls Ignore** to leave it.",
-                    RED
-                ),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(answer(
+                "Leave",
+                "That is not the guild's name. Type **TEST Guild Pls Ignore** to leave it.",
+                RED
+            )),
         }]
     );
     assert_eq!(
@@ -105,9 +102,11 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
         [
             Action::Respond {
                 interaction: modal_interaction(),
-                response: Response::Update {
-                    embed: answer("Leave", "Leaving **TEST Guild Pls Ignore**…", YELLOW),
-                },
+                response: Response::UpdateCard(answer(
+                    "Leave",
+                    "Leaving **TEST Guild Pls Ignore**…",
+                    YELLOW
+                )),
             },
             Action::SendInGame("g leave".into()),
         ]
@@ -131,23 +130,12 @@ fn leave_looks_up_an_unknown_guild_name_first() {
         .iter()
         .flat_map(|text| core.handle(line(text), now))
         .collect();
-    let [
-        Action::EditButtons {
-            token,
-            embed,
-            buttons,
-        },
-    ] = actions.as_slice()
-    else {
+    let [Action::EditResponse { token, card }] = actions.as_slice() else {
         panic!("{actions:?}");
     };
     assert_eq!(token, "t1");
-    assert!(
-        embed
-            .description
-            .starts_with("Leave **TEST Guild Pls Ignore**?")
-    );
-    assert_eq!(buttons[0].id, "confirm:600");
+    assert!(card_text(card).starts_with("Leave **TEST Guild Pls Ignore**?"));
+    assert_eq!(card.buttons[0].id, "confirm:600");
     // The confirmation then asks for the name, as with a known name.
     let modal = core.handle(press("confirm:600", "b1"), now);
     assert!(
@@ -172,7 +160,7 @@ fn leave_without_an_answer_says_so_and_audits_it() {
         [
             Action::EditResponse {
                 token: "t1".into(),
-                embed: answer("Leave", text, RED),
+                card: answer("Leave", text, RED)
             },
             audit("Leave", "/leave", text, RED),
         ]
@@ -215,10 +203,7 @@ fn join_sends_a_request_to_the_guild() {
         actions.first(),
         Some(&Action::Respond {
             interaction: slash_interaction("t1"),
-            response: Response::Embed {
-                embed: answer("Join", "That is not a valid guild name.", RED),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(answer("Join", "That is not a valid guild name.", RED)),
         })
     );
 }
@@ -240,7 +225,7 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
         [
             Action::EditResponse {
                 token: "t1".into(),
-                embed: answer("Join", already, RED),
+                card: answer("Join", already, RED)
             },
             audit("Join", "/join SomeGuild", already, RED),
         ]
@@ -256,7 +241,7 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
         [
             Action::EditResponse {
                 token: "m1".into(),
-                embed: answer("Leave", master, RED),
+                card: answer("Leave", master, RED)
             },
             audit("Leave", "/leave", master, RED),
         ]

@@ -55,13 +55,14 @@ fn a_ban_a_link_and_a_pending_approval_survive_a_restart() {
     let store = Store::open(&database).unwrap();
     let mut core = Core::new(demote_approval(), store.kept(wall(3)));
     let started = core.handle(Event::Tick, now);
-    let ended = Action::EditPost {
+    let ended = Action::EditMessage {
         message: post,
-        embed: answer(
+        card: answer(
             "Demote",
             "This request ended, because the bridge restarted.",
             YELLOW,
         ),
+        enabled: true,
     };
     assert!(started.contains(&ended), "{started:?}");
     assert_eq!(
@@ -96,10 +97,8 @@ fn a_button_from_before_a_restart_reaches_its_feature() {
             },
         )
     });
-    let private = |title: &str, text: &str, color| Response::Embed {
-        embed: answer(title, text, color),
-        ephemeral: true,
-    };
+    let private =
+        |title: &str, text: &str, color| Response::PrivateCard(answer(title, text, color));
     let cases = [
         (
             "waitlist:leave",
@@ -143,13 +142,11 @@ fn a_button_from_before_a_restart_reaches_its_feature() {
         ),
         (
             "confirm:600",
-            Response::Update {
-                embed: answer(
-                    "Expired",
-                    "This confirmation expired. Run the command again.",
-                    RED,
-                ),
-            },
+            Response::UpdateCard(answer(
+                "Expired",
+                "This confirmation expired. Run the command again.",
+                RED,
+            )),
         ),
     ];
     for (id, response) in cases {

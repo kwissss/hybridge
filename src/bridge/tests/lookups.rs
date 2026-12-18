@@ -50,31 +50,32 @@ fn deferred(token: &str) -> Action {
     }
 }
 
-fn edited(token: &str, embed: Embed) -> Action {
+fn edited(token: &str, card: Card) -> Action {
     Action::EditResponse {
         token: token.into(),
-        embed,
+        card,
     }
 }
 
-fn failed(text: &str) -> Embed {
+fn failed(text: &str) -> Card {
     answer("SkyBlock Level", text, RED)
 }
 
 // PolarBlunk's selected profile, Apple, has 53923 experience. The embed shows the facts of
 // the game line.
-fn polarblunk_level() -> Embed {
-    Embed {
-        author: Some("PolarBlunk".into()),
-        icon_url: Some("https://mc-heads.net/avatar/PolarBlunk".into()),
+fn polarblunk_level() -> Card {
+    let facts = facts_section(&[
+        ("SkyBlock Level", "539"),
+        ("Total XP", "53,923"),
+        ("XP for level 540", "77"),
+        ("Profile", "Apple"),
+    ]);
+    Card {
         color: GREEN,
-        description: String::new(),
-        fields: vec![
-            ("SkyBlock Level".into(), "539".into()),
-            ("Total XP".into(), "53,923".into()),
-            ("XP for level 540".into(), "77".into()),
-            ("Profile".into(), "Apple".into()),
-        ],
+        head: Some("PolarBlunk".into()),
+        head_uuid: Some(POLARBLUNK.into()),
+        sections: vec!["**PolarBlunk**".into(), facts],
+        buttons: Vec::new(),
     }
 }
 
@@ -120,13 +121,13 @@ fn game_level_replies_in_one_line_and_on_discord() {
         [
             chat_post(
                 GUILD_CHANNEL,
-                vec![embed(Some("VIP"), "Steve", GRAY, &["!level PolarBlunk"])],
+                vec![embed("Steve", GRAY, &["!level PolarBlunk"])],
                 Chat::Guild,
                 1
             ),
             embeds_to(
                 GUILD_CHANNEL,
-                vec![embed(None, "KRISTIAAAAAAAAAN", GRAY, &[reply])]
+                vec![embed("KRISTIAAAAAAAAAN", GRAY, &[reply])]
             ),
         ]
     );
@@ -223,11 +224,11 @@ fn a_member_who_left_a_co_op_reads_the_remaining_profile() {
     core.handle(level_slash("polarblunk", "t1"), now);
     core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
     let actions = core.handle(answered(profiles(POLARBLUNK), 200, body), now);
-    let [Action::EditResponse { embed, .. }] = actions.as_slice() else {
+    let [Action::EditResponse { card: embed, .. }] = actions.as_slice() else {
         panic!("expected exactly one EditResponse action");
     };
     assert_eq!(
-        embed.fields,
+        facts_of(embed),
         [
             ("SkyBlock Level".to_string(), "285".to_string()),
             ("Total XP".into(), "28,567".into()),

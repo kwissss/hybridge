@@ -11,7 +11,7 @@ use twilight_model::application::command::{CommandOptionChoice, CommandOptionCho
 use twilight_model::channel::message::component::{
     ActionRow, Button as DiscordButton, ButtonStyle, Component, Label, TextInput, TextInputStyle,
 };
-use twilight_model::channel::message::embed::{EmbedAuthor, EmbedField};
+use twilight_model::channel::message::embed::EmbedAuthor;
 use twilight_model::channel::message::{
     AllowedMentions, Embed as DiscordEmbed, Message, MessageFlags,
 };
@@ -25,12 +25,14 @@ use twilight_model::util::Timestamp;
 
 use super::card;
 use super::http::send;
-use crate::bridge::{Button, Card, Embed, Interaction, MessageRef, Response};
+pub use super::webhook::Sent;
+use super::webhook::{Body, Webhooks};
+use crate::bridge::{Button, Card, ChatEmbed, Interaction, MessageRef, RelayedLines, Response};
 use crate::heads::{Head, Heads};
 
 // Discord's server errors and network errors often pass within seconds, so a post gets three
 // more tries before it is lost.
-const WAITS: [Duration; 3] = [
+pub(super) const WAITS: [Duration; 3] = [
     Duration::from_secs(1),
     Duration::from_secs(2),
     Duration::from_secs(4),
@@ -85,7 +87,7 @@ async fn message_id(posted: Posted<Message>) -> Option<NonZeroU64> {
     Some(message.ok()?.id.into_nonzero())
 }
 
-fn passes(err: &Error) -> bool {
+pub(super) fn passes(err: &Error) -> bool {
     match err.kind() {
         ErrorType::RequestError | ErrorType::RequestTimedOut => true,
         ErrorType::Response { status, .. } => status.is_server_error(),
@@ -111,10 +113,6 @@ fn text_input() -> Component {
     })
 }
 
-fn button_row(buttons: &[Button]) -> Component {
-    row_of(buttons, true)
-}
-
 pub(super) fn row_of(buttons: &[Button], enabled: bool) -> Component {
     Component::ActionRow(ActionRow {
         components: buttons
@@ -123,14 +121,6 @@ pub(super) fn row_of(buttons: &[Button], enabled: bool) -> Component {
             .collect(),
         id: None,
     })
-}
-
-fn embed_data(embed: &Embed) -> InteractionResponseData {
-    InteractionResponseData {
-        allowed_mentions: Some(AllowedMentions::default()),
-        embeds: Some(vec![discord_embed(embed)]),
-        ..InteractionResponseData::default()
-    }
 }
 
 fn discord_button(button: &Button, enabled: bool) -> Component {
@@ -154,11 +144,13 @@ pub struct Poster {
     client: Arc<Client>,
     application_id: OnceCell<Id<ApplicationMarker>>,
     heads: Heads,
+    webhooks: Webhooks,
 }
 
 impl Poster {
     pub fn new(client: Arc<Client>, heads: Heads) -> Self {
         Self {
+            webhooks: Webhooks::new(client.clone()),
             client,
             application_id: OnceCell::new(),
             heads,
@@ -172,53 +164,45 @@ impl Poster {
         }
     }
 
-    pub async fn post(
+    // The embed and card styles post as the bot, and the player styles through the webhook.
+    pub async fn post_lines(&self, channel: NonZeroU64, lines: &RelayedLines) -> Sent {
+        let posted = match lines {
+            RelayedLines::Embeds(embeds) => {
+                let embeds: Vec<DiscordEmbed> = embeds.iter().map(discord_embed).collect();
+                match create_message(&self.client, channel, &embeds, None, None, None).await {
+                    Some(posted) => message_id(posted).await,
+                    None => None,
+                }
+            }
+            RelayedLines::Card(card) => self.post_card(channel, card).await,
+            RelayedLines::PlayerCard { name, avatar, card } => {
+                let components = card::components(card, &Head::Missing, true);
+                return self
+                    .as_player(channel, name, avatar, Body::Card(&components))
+                    .await;
+            }
+            RelayedLines::Player { name, avatar, text } => {
+                return self
+                    .as_player(channel, name, avatar, Body::Text(text))
+                    .await;
+            }
+        };
+        posted.map_or(Sent::Failed, Sent::Posted)
+    }
+
+    async fn as_player(
         &self,
         channel: NonZeroU64,
-        embeds: &[Embed],
-        buttons: &[Button],
-        reply: Option<NonZeroU64>,
-    ) -> bool {
-        let embeds: Vec<DiscordEmbed> = embeds.iter().map(discord_embed).collect();
-        let components = (!buttons.is_empty()).then(|| [button_row(buttons)]);
-        let components = components.as_ref().map(|row| row.as_slice());
-        create_message(&self.client, channel, &embeds, components, None, reply)
+        name: &str,
+        avatar: &str,
+        body: Body<'_>,
+    ) -> Sent {
+        let Some(application) = self.application_id().await else {
+            return Sent::Failed;
+        };
+        (self.webhooks)
+            .execute(application, channel, name, avatar, body)
             .await
-            .is_some()
-    }
-
-    // None when Discord refused the post.
-    pub async fn post_buttons(
-        &self,
-        channel: NonZeroU64,
-        embed: &Embed,
-        buttons: &[Button],
-    ) -> Option<NonZeroU64> {
-        let embeds = [discord_embed(embed)];
-        // Discord refuses an empty row of buttons.
-        let components = (!buttons.is_empty()).then(|| [button_row(buttons)]);
-        let posted = create_message(
-            &self.client,
-            channel,
-            &embeds,
-            components.as_ref().map(|row| row.as_slice()),
-            None,
-            None,
-        )
-        .await?;
-        message_id(posted).await
-    }
-
-    pub async fn edit_post(&self, message: MessageRef, embed: &Embed) {
-        let embeds = [discord_embed(embed)];
-        let request = self
-            .client
-            .update_message(Id::from(message.channel), Id::from(message.message))
-            .embeds(Some(&embeds))
-            .components(Some(&[]));
-        if let Err(err) = send(&self.client, request).await {
-            warn!(error = %err, "cannot edit a message");
-        }
     }
 
     pub async fn delete_message(&self, message: MessageRef) {
@@ -230,6 +214,20 @@ impl Poster {
     }
 
     pub async fn post_card(&self, channel: NonZeroU64, card: &Card) -> Option<NonZeroU64> {
+        self.send_card(channel, card, None).await
+    }
+
+    // A Discord reply to the message, which the bridge does not need to find again.
+    pub async fn reply(&self, channel: NonZeroU64, message: NonZeroU64, card: &Card) {
+        self.send_card(channel, card, Some(message)).await;
+    }
+
+    async fn send_card(
+        &self,
+        channel: NonZeroU64,
+        card: &Card,
+        reply: Option<NonZeroU64>,
+    ) -> Option<NonZeroU64> {
         let head = self.head(card).await;
         let components = card::components(card, &head, true);
         let attachments = card::attachments(head);
@@ -239,7 +237,7 @@ impl Poster {
             &[],
             Some(&components),
             Some(&attachments),
-            None,
+            reply,
         )
         .await?;
         message_id(posted).await
@@ -295,14 +293,6 @@ impl Poster {
                     ..InteractionResponseData::default()
                 }),
             },
-            Response::Buttons { embed, buttons } => InteractionResponse {
-                kind: InteractionResponseType::ChannelMessageWithSource,
-                data: Some(InteractionResponseData {
-                    components: Some(vec![button_row(&buttons)]),
-                    flags: Some(MessageFlags::EPHEMERAL),
-                    ..embed_data(&embed)
-                }),
-            },
             Response::Modal {
                 id,
                 title,
@@ -337,20 +327,6 @@ impl Poster {
                 kind: InteractionResponseType::ChannelMessageWithSource,
                 data: Some(card::response_data(&card, self.head(&card).await)),
             },
-            Response::Update { embed } => InteractionResponse {
-                kind: InteractionResponseType::UpdateMessage,
-                data: Some(InteractionResponseData {
-                    components: Some(Vec::new()),
-                    ..embed_data(&embed)
-                }),
-            },
-            Response::Embed { embed, ephemeral } => InteractionResponse {
-                kind: InteractionResponseType::ChannelMessageWithSource,
-                data: Some(InteractionResponseData {
-                    flags: ephemeral.then_some(MessageFlags::EPHEMERAL),
-                    ..embed_data(&embed)
-                }),
-            },
             Response::Suggestions(names) => InteractionResponse {
                 kind: InteractionResponseType::ApplicationCommandAutocompleteResult,
                 data: Some(InteractionResponseData {
@@ -382,39 +358,23 @@ impl Poster {
         }
     }
 
-    pub async fn follow_up(&self, token: &str, embed: Embed) {
+    pub async fn edit_response(&self, token: &str, card: &Card) {
         let Some(application_id) = self.application_id().await else {
             return;
         };
-        let embeds = [discord_embed(&embed)];
-        let result = send(
-            &self.client,
-            self.client
-                .interaction(application_id)
-                .create_followup(token)
-                .embeds(&embeds)
-                .allowed_mentions(Some(&AllowedMentions::default())),
-        )
-        .await;
-        if let Err(err) = result {
-            warn!(error = %err, "cannot answer a slash command");
-        }
-    }
-
-    // Without buttons, the reply keeps the components it has.
-    pub async fn edit_response(&self, token: &str, embed: Embed, buttons: &[Button]) {
-        let Some(application_id) = self.application_id().await else {
-            return;
-        };
-        let embeds = [discord_embed(&embed)];
-        let row = [button_row(buttons)];
+        let head = self.head(card).await;
+        let components = card::components(card, &head, true);
+        let attachments = card::attachments(head);
+        // twilight checks the components against the flags set before them.
         let result = send(
             &self.client,
             self.client
                 .interaction(application_id)
                 .update_response(token)
-                .embeds(Some(&embeds))
-                .components((!buttons.is_empty()).then_some(&row[..])),
+                .flags(MessageFlags::IS_COMPONENTS_V2)
+                .allowed_mentions(Some(&AllowedMentions::default()))
+                .components(Some(&components))
+                .attachments(&attachments),
         )
         .await;
         if let Err(err) = result {
@@ -468,29 +428,21 @@ impl Poster {
 }
 
 // Discord shows the timestamp in the footer, in each reader's own time zone.
-fn discord_embed(embed: &Embed) -> DiscordEmbed {
+fn discord_embed(embed: &ChatEmbed) -> DiscordEmbed {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .ok()
         .and_then(|since| Timestamp::from_micros(since.as_micros() as i64).ok());
     DiscordEmbed {
-        author: embed.author.as_ref().map(|name| EmbedAuthor {
-            icon_url: embed.icon_url.clone(),
-            name: name.clone(),
+        author: Some(EmbedAuthor {
+            icon_url: Some(embed.head.clone()),
+            name: embed.name.clone(),
             proxy_icon_url: None,
             url: None,
         }),
         color: Some(embed.color),
-        description: Some(embed.description.clone()).filter(|text| !text.is_empty()),
-        fields: embed
-            .fields
-            .iter()
-            .map(|(name, value)| EmbedField {
-                inline: true,
-                name: name.clone(),
-                value: value.clone(),
-            })
-            .collect(),
+        description: Some(embed.text.clone()).filter(|text| !text.is_empty()),
+        fields: Vec::new(),
         flags: None,
         footer: None,
         image: None,

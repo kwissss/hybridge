@@ -1,9 +1,8 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::cards::{GREEN, RED, YELLOW, alert, escaped, unix};
 use super::chat_line::{self, Notification};
-use super::commands::result_embed;
-use super::embeds::{GREEN, RED, YELLOW, alert, escaped, unix};
 use super::panel_pages::Area;
 use super::posts::Owner;
 use super::runner::Outcome;
@@ -189,7 +188,7 @@ impl Core {
         let (_, dm) = self
             .posts
             .post(Owner::Offer(member), Post::Dm { member, card });
-        vec![dm, Action::audit(result_embed("Waitlist", &audit, GREEN))]
+        vec![dm, Action::audit(Card::titled("Waitlist", &audit, GREEN))]
     }
 
     // The offer holds the slot either way, so the officers can reach the player another way.
@@ -249,10 +248,7 @@ impl Core {
             response,
         };
         let reply = |text: &str, color| {
-            respond(Response::Embed {
-                embed: result_embed("Waitlist", text, color),
-                ephemeral: true,
-            })
+            respond(Response::PrivateCard(Card::titled("Waitlist", text, color)))
         };
         let Some(index) = self.waitlist.offer_index(member) else {
             return vec![reply("You have no offer now.", RED)];
@@ -351,7 +347,7 @@ impl Core {
             offer.member,
             self.shown_name(&offer.uuid)
         );
-        Action::audit(result_embed("Waitlist", &text, YELLOW))
+        Action::audit(Card::titled("Waitlist", &text, YELLOW))
     }
 
     pub(super) fn offer_lines(&self) -> Vec<String> {

@@ -3,9 +3,9 @@
 ## Core and adapters
 
 - The bridge core in `src/bridge/` is pure. It takes an event and the current time, and it returns actions. It does no I/O, reads no clock, and uses no randomness. When it needs variety, it takes it from the event, as the censor reaction takes it from the message ID.
-- The adapters in `src/discord/` and `src/minecraft.rs`, and the effects in `src/effects.rs`, only translate between the core and the outside. A decision about what members see, such as which messages relay, how a line looks, or which color an embed gets, belongs in the core.
+- The adapters in `src/discord/` and `src/minecraft.rs`, and the effects in `src/effects.rs`, only translate between the core and the outside. A decision about what members see, such as which messages relay, how a line looks, or which color a card gets, belongs in the core.
 - An adapter result that the core acts on keeps a failed call apart from an empty answer, as `MemberSearch::Failed` does. The core can then keep its state, such as a pending notice, for another try.
-- Each module in `src/bridge/` has one responsibility, for example `chat_line.rs` parses lines and `embeds.rs` builds embeds. A new responsibility gets a new module.
+- Each module in `src/bridge/` has one responsibility, for example `chat_line.rs` parses lines and `chat_posts.rs` batches relayed lines into posts. A new responsibility gets a new module.
 - A change that contradicts an ADR in `docs/adr/` names the ADR and says why.
 - A metric about a decision of the core comes from an action, as `Action::RelayedToGame` and `Action::SetAccountState` do. The effects record it.
 - A request to Discord goes through `discord::http::send`, and a request to Hypixel or Mojang goes through `Api`, which records it with `telemetry::HttpRequest`. So each request gets a span and a metric. The login requests to Microsoft and Minecraft are outside this rule. azalea sends the Microsoft requests with the client that Hybridge gives it, and it sends the Minecraft login with a client of its own, which Hybridge limits to 30 seconds.
@@ -42,7 +42,9 @@ Every queue between the parts has a size and a defined behavior when it is full.
 
 ## Command replies
 
-- A command answers in two forms that show the same facts: one line in the game, and for a slash command an embed. Only the layout differs.
+- Every post, answer, alert, and audit entry on Discord is a card (`Card` in `src/bridge/cards.rs`), which the adapter sends with the `IS_COMPONENTS_V2` flag. Do not add an embed. The one exception is the `embed` chat style for relayed lines, whose embed is `ChatEmbed` in `src/bridge/chat_posts.rs`.
+- A card holds at most 4,000 characters of text. A long answer shortens itself, as /online ends with "and N more.".
+- A command answers in two forms that show the same facts: one line in the game, and for a slash command a card. Only the layout differs.
 - A command whose answer does not fit in one line, such as /list, runs on Discord only, as `Run::Discord`. It answers only the slash command, with no line in the game.
 - The bridge channel shows the answer to an in-game command as the game shows it, as one line.
 - The in-game line follows the style in `docs/standards/answers.md`.

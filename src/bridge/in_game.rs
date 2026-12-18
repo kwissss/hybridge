@@ -1,7 +1,7 @@
 use emojis::SkinTone;
 
 use super::chat_line::Chat;
-use super::embeds::relayed_player;
+use super::chat_posts::relayed_player;
 use super::{DiscordMessage, LinkEncoder, MentionNames, links};
 
 pub struct Rendered {
@@ -19,6 +19,9 @@ pub fn render(
     message: &DiscordMessage,
     encoder: LinkEncoder,
     filtered_words: &[String],
+    // The player of the relayed post that the message replies to, when the bridge knows it by
+    // the post's message ID.
+    relayed: Option<&str>,
 ) -> Rendered {
     let prefix = chat.chat_prefix();
     let mut censored = false;
@@ -49,6 +52,7 @@ pub fn render(
         // Only chat embeds name a player. Posts from older versions can hold several
         // players, and a reply names no embed, so those get no target either.
         let target = match &reply.bridge_post {
+            _ if relayed.is_some() => relayed.map(&mut clean),
             None => Some(clean(&in_game_name(
                 &reply.author.display_name,
                 &reply.author.username,

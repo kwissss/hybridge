@@ -99,11 +99,11 @@ fn slash_online_waits_for_the_guild_list() {
         feed_online_list(&mut core, now),
         [Action::EditResponse {
             token: "t1".into(),
-            embed: answer(
+            card: answer(
                 "Online Members: 1 of 1",
-                "**Guild Master**: `[VIP+] KRISTIAAAAAAAAAN`",
+                "**Guild Master**\n`[VIP+] KRISTIAAAAAAAAAN`",
                 GREEN
-            ),
+            )
         }]
     );
 }
@@ -120,7 +120,7 @@ fn slash_online_without_an_answer() {
         core.handle(Event::Tick, now + Duration::from_secs(10)),
         [Action::EditResponse {
             token: "t1".into(),
-            embed: answer("Online Members", "Hypixel did not answer.", RED),
+            card: answer("Online Members", "Hypixel did not answer.", RED)
         }]
     );
 }
@@ -201,14 +201,13 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
         [
             chat_post(
                 OFFICER_CHANNEL,
-                vec![embed(Some("VIP"), "Steve", GRAY, &["!status"])],
+                vec![embed("Steve", GRAY, &["!status"])],
                 Chat::Officer,
                 1
             ),
             embeds_to(
                 OFFICER_CHANNEL,
                 vec![embed(
-                    None,
                     "KRISTIAAAAAAAAAN",
                     GRAY,
                     &["Hypixel connected, Discord connected, up 2s."]
@@ -228,17 +227,6 @@ fn game_online_lists_names_in_one_line() {
         sends(core.handle(Event::Tick, now + Duration::from_secs(1))),
         [Action::SendInGame(
             "gc 1 of 1 online, KRISTIAAAAAAAAAN.".into()
-        )]
-    );
-}
-
-#[test]
-fn help_in_the_game_lists_the_game_commands_in_one_line() {
-    let (mut core, now) = ready_core();
-    assert_eq!(
-        sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
-        [Action::SendInGame(
-            "gc The commands are !level, !skills, !catacombs, !slayer, !online, !boop, !status, !help, !link, !unlink, !inactivity and !back.".into()
         )]
     );
 }
@@ -276,55 +264,6 @@ fn game_answers_hold_no_colon_with_a_space() {
         };
         assert!(!answer.contains(": "), "{command}: {answer}");
     }
-}
-
-#[test]
-fn help_on_discord_lists_every_command_by_level_privately() {
-    let (mut core, now) = ready_core();
-    let actions = core.handle(slash("help", 7, "t1"), now);
-    let [
-        Action::Respond {
-            response:
-                Response::Embed {
-                    embed,
-                    ephemeral: true,
-                },
-            ..
-        },
-    ] = actions.as_slice()
-    else {
-        panic!("{actions:?}");
-    };
-    let text = &embed.description;
-    assert!(
-        text.starts_with(
-            "**For members**\n\
-             `/level <player>` · Show a player's SkyBlock level\n\
-             `/skills <player> [skill]` · Show a player's skill average, or one skill\n\
-             `/catacombs <player> [class]` · Show a player's Catacombs level, or one class level\n\
-             `/slayer <player> [slayer]` · Show a player's slayer levels, or one slayer\n\
-             `/online [rank] [count]` · List the guild members who are online\n\
-             `/list` · List every guild member by rank\n\
-             `/boop <player>` · Make the bridge account boop a player\n\
-             `/status` · Show whether the bridge is connected to Hypixel and Discord\n\
-             `/help` · List the commands\n"
-        ),
-        "{text}"
-    );
-    let officers = text.find("**For officers**").expect(text);
-    let admins = text.find("**For admins**").expect(text);
-    assert!(officers < admins, "{text}");
-    assert!(
-        text[officers..admins].contains(
-            "`/invite <player> [rank]` or `!invite <player> [rank]` · Invite a player to the guild"
-        ),
-        "{text}"
-    );
-    assert!(
-        text[admins..]
-            .contains("`/logout` · Log the bridge account out and start a new Microsoft login"),
-        "{text}"
-    );
 }
 
 #[test]
@@ -398,7 +337,7 @@ fn game_commands_get_no_reply_while_the_bridge_account_cannot_speak() {
     assert_eq!(
         actions
             .iter()
-            .filter(|action| matches!(action, Action::PostEmbeds { .. }))
+            .filter(|action| matches!(action, Action::PostChat { .. }))
             .count(),
         1,
         "only Steve's line reaches Discord: {actions:?}"
@@ -522,7 +461,7 @@ fn prefix_commands_from_discord_run_after_the_relayed_message() {
         posted.extend(
             actions
                 .iter()
-                .filter(|action| matches!(action, Action::PostEmbeds { .. }))
+                .filter(|action| matches!(action, Action::PostChat { .. }))
                 .map(|action| format!("{action:?}")),
         );
         sent.extend(sends(actions));
@@ -535,7 +474,7 @@ fn prefix_commands_from_discord_run_after_the_relayed_message() {
             "{:?}",
             embeds_to(
                 GUILD_CHANNEL,
-                vec![embed(None, "KRISTIAAAAAAAAAN", GRAY, &[answer])]
+                vec![embed("KRISTIAAAAAAAAAN", GRAY, &[answer])]
             )
         )]
     );
@@ -552,6 +491,36 @@ fn prefix_level_from_discord_needs_a_player_name() {
             gc("Name a player, for example !level PolarBlunk."),
         ]
     );
+}
+
+// Other bots use the prefix too, so a name that the bridge does not know gets no answer.
+#[test]
+fn short_names_from_a_bridge_channel_run_their_commands() {
+    let cases = [
+        ("!lvl", Some("!level")),
+        ("!skill", Some("!skills")),
+        ("!sa", Some("!skills")),
+        ("!CATA", Some("!catacombs")),
+        ("!dungeons", Some("!catacombs")),
+        ("!slayers", Some("!slayer")),
+        ("!bp", Some("!boop")),
+        ("!slayerz", None),
+    ];
+    for (command, runs) in cases {
+        let (mut core, now) = ready_core();
+        let actions = core.handle(discord("Alice", command), now);
+        let mut expected = vec![gc(&format!("Alice: {command}"))];
+        if let Some(runs) = runs {
+            expected.push(gc(&format!(
+                "Name a player, for example {runs} PolarBlunk."
+            )));
+        }
+        assert_eq!(
+            sends_over_time(&mut core, actions, now),
+            expected,
+            "{command}"
+        );
+    }
 }
 
 #[test]

@@ -24,16 +24,13 @@ impl Core {
                 Requester::Game(_) => vec![],
                 Requester::Slash(interaction, _) => vec![Action::Respond {
                     interaction,
-                    response: Response::Embed {
-                        embed: commands::failure_embed(
-                            definition.title,
-                            &format!(
-                                "Wait a few seconds before you use /{} again.",
-                                definition.name
-                            ),
+                    response: Response::PrivateCard(commands::failure_card(
+                        definition.title,
+                        &format!(
+                            "Wait a few seconds before you use /{} again.",
+                            definition.name
                         ),
-                        ephemeral: true,
-                    },
+                    )),
                 }],
             };
         }
@@ -207,10 +204,7 @@ impl Core {
         let refusal = |title: &str, text: String| {
             vec![Action::Respond {
                 interaction: interaction.clone(),
-                response: Response::Embed {
-                    embed: commands::failure_embed(title, &text),
-                    ephemeral: true,
-                },
+                response: Response::PrivateCard(commands::failure_card(title, &text)),
             }]
         };
         let Some(definition) = commands::find(&name) else {
@@ -266,6 +260,7 @@ impl Core {
                 &message,
                 self.settings.link_encoder(),
                 self.settings.filtered_words(),
+                None,
             );
             for line in rendered.lines {
                 self.send_queue.push(line);
@@ -294,10 +289,10 @@ pub(in crate::bridge) fn level_refusal(
         definition.level.members(),
         definition.name
     );
-    let answer = reply.answer(commands::failure_embed("Not allowed", &text));
+    let answer = reply.answer(commands::failure_card("Not allowed", &text));
     let mut actions: Vec<Action> = answer.into_iter().collect();
     if matches!(definition.run, Run::Guild(_)) {
-        actions.push(Action::audit(commands::audit_embed(
+        actions.push(Action::audit(commands::audit_entry(
             definition.title,
             user,
             command,

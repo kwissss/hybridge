@@ -74,7 +74,7 @@ pub(super) fn audits(actions: &[Action]) -> Vec<String> {
     actions
         .iter()
         .filter_map(|action| match action {
-            Action::Audit { embed, .. } => Some(embed.description.clone()),
+            Action::Audit { card, .. } => Some(card_text(card)),
             _ => None,
         })
         .collect()
@@ -124,7 +124,7 @@ fn a_new_officer_channel_applies_at_once_and_is_saved_and_audited() {
         .iter()
         .chain(&later)
         .filter_map(|action| match action {
-            Action::PostEmbeds { channel, .. } => Some(*channel),
+            Action::PostChat { channel, .. } => Some(*channel),
             _ => None,
         })
         .collect();
@@ -230,11 +230,7 @@ fn a_prefix_with_spaces_is_refused_privately() {
     let actions = core.handle(click("text:commands.prefix", &["a b"], "b1"), now);
     let [
         Action::Respond {
-            response:
-                Response::Embed {
-                    embed,
-                    ephemeral: true,
-                },
+            response: Response::PrivateCard(embed),
             ..
         },
     ] = actions.as_slice()
@@ -242,7 +238,7 @@ fn a_prefix_with_spaces_is_refused_privately() {
         panic!("{actions:?}");
     };
     assert_eq!(
-        embed.description,
+        card_text(embed),
         "Write the prefix as 1 to 5 characters without spaces."
     );
     let actions = core.handle(click("text:commands.prefix", &["?"], "b2"), now);

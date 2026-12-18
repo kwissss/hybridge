@@ -259,6 +259,7 @@ fn filtered_words_in_a_reply_target_are_censored() {
             reply_to: Some(Reply {
                 author: user(target),
                 bridge_post: None,
+                message: MESSAGE_ID,
             }),
             ..message("hi")
         }));
@@ -314,7 +315,7 @@ fn a_muted_bridge_account_raises_one_alert() {
             vec![
                 chat_post(
                     GUILD_CHANNEL,
-                    vec![embed(Some("MVP+"), "Steve", GRAY, &["still here"])],
+                    vec![embed("Steve", GRAY, &["still here"])],
                     Chat::Guild,
                     1,
                 ),

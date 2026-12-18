@@ -111,10 +111,7 @@ fn each_entry_point_gets_the_same_refusal_over_the_limit() {
             [
                 Action::Respond {
                     interaction: answered,
-                    response: Response::Embed {
-                        embed: answer(title, &text, RED),
-                        ephemeral: true,
-                    },
+                    response: Response::PrivateCard(answer(title, &text, RED)),
                 },
                 audit(title, command, &text, RED),
                 alert(
@@ -177,14 +174,11 @@ fn each_entry_point_posts_the_same_approval_request() {
         };
         assert_eq!(
             response,
-            &Response::Embed {
-                embed: answer(
-                    title,
-                    "Another officer must approve this. The request is in <#43>.",
-                    YELLOW
-                ),
-                ephemeral: true,
-            },
+            &Response::PrivateCard(answer(
+                title,
+                "Another officer must approve this. The request is in <#43>.",
+                YELLOW
+            )),
             "{label}"
         );
     }
@@ -216,9 +210,11 @@ fn a_ban_over_the_limit_is_refused_when_a_second_officer_approves_it() {
         [
             Action::Respond {
                 interaction: interaction(700, "b2"),
-                response: Response::Update {
-                    embed: answer("Ban", "<@7> reached their daily limit.", RED),
-                },
+                response: Response::UpdateCard(answer(
+                    "Ban",
+                    "<@7> reached their daily limit.",
+                    RED
+                )),
             },
             audit("Ban", "/ban Alex spam", text, RED),
             alert(

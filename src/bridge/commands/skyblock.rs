@@ -1,14 +1,16 @@
 use std::time::{Duration, Instant};
 
 use super::{Argument, Definition, Invocation, Kind, Level, PLAYER, Run};
+use crate::bridge::Card;
 use crate::bridge::answer_style::thousands;
-use crate::bridge::embeds::{Embed, GREEN, head};
+use crate::bridge::cards::{GREEN, escaped};
 use crate::bridge::lookup_answers::Lookup;
 use crate::bridge::lookups::MemberProfile;
 use crate::bridge::{Action, Core};
 
 pub const SKILLS: Definition = Definition {
     name: "skills",
+    aliases: &["skill", "sa"],
     title: "Skills",
     description: "Show a player's skill average, or one skill",
     level: Level::Everyone,
@@ -19,6 +21,7 @@ pub const SKILLS: Definition = Definition {
 
 pub const CATACOMBS: Definition = Definition {
     name: "catacombs",
+    aliases: &["cata", "dungeons"],
     title: "Catacombs",
     description: "Show a player's Catacombs level, or one class level",
     level: Level::Everyone,
@@ -29,6 +32,7 @@ pub const CATACOMBS: Definition = Definition {
 
 pub const SLAYER: Definition = Definition {
     name: "slayer",
+    aliases: &["slayers"],
     title: "Slayers",
     description: "Show a player's slayer levels, or one slayer",
     level: Level::Everyone,
@@ -234,15 +238,10 @@ fn level_list(levels: &[(&str, usize)]) -> (String, Vec<(String, String)>) {
     (and_list(&listed), fields)
 }
 
-fn profile_embed(profile: &MemberProfile, mut fields: Vec<(String, String)>) -> Embed {
-    fields.push(("Profile".into(), profile.profile.clone()));
-    Embed {
-        author: Some(profile.player.clone()),
-        icon_url: Some(head(&profile.player)),
-        color: GREEN,
-        description: String::new(),
-        fields,
-    }
+fn profile_card(profile: &MemberProfile, mut facts: Vec<(String, String)>) -> Card {
+    facts.push(("Profile".into(), profile.profile.clone()));
+    let title = format!("**{}**", escaped(&profile.player));
+    Card::new(GREEN, Some(&profile.player), vec![title], Vec::new()).with_facts(facts)
 }
 
 fn level_answer(name: &str, profile: &MemberProfile, experience: u64, totals: &[u64]) -> Answer {
@@ -276,11 +275,11 @@ pub(super) fn pridge_level(
         ("Total XP".into(), thousands(experience)),
         (label, thousands(rest)),
     ];
-    Ok((line, profile_embed(profile, fields)))
+    Ok((line, profile_card(profile, fields)))
 }
 
-// The game line and the embed of a lookup, or the text of a failure.
-pub type Answer = Result<(String, Embed), String>;
+// The game line and the card of a lookup, or the text of a failure.
+pub type Answer = Result<(String, Card), String>;
 
 pub(super) fn experience(value: &serde_json::Value) -> u64 {
     value.as_f64().unwrap_or(0.0) as u64
@@ -314,7 +313,7 @@ pub fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Answer {
         profile.player, profile.profile,
     );
     fields.insert(0, ("Skill Average".into(), format!("{average:.1}")));
-    Ok((line, profile_embed(profile, fields)))
+    Ok((line, profile_card(profile, fields)))
 }
 
 pub fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer {
@@ -338,7 +337,7 @@ pub fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer 
         profile.player, profile.profile,
     );
     fields.insert(0, ("Catacombs Level".into(), catacombs.to_string()));
-    Ok((line, profile_embed(profile, fields)))
+    Ok((line, profile_card(profile, fields)))
 }
 
 pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer {
@@ -354,7 +353,7 @@ pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer
             "Slayer levels for {} ({}) are {listed}.",
             profile.player, profile.profile,
         );
-        return Ok((line, profile_embed(profile, fields)));
+        return Ok((line, profile_card(profile, fields)));
     };
     let boss = &bosses[slayer.name.to_lowercase()];
     let kills: Vec<String> = (0..5)
@@ -377,5 +376,5 @@ pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer
                 .map(|(tier, count)| (format!("Tier {} kills", tier + 1), count)),
         )
         .collect();
-    Ok((line, profile_embed(profile, fields)))
+    Ok((line, profile_card(profile, fields)))
 }

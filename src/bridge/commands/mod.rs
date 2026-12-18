@@ -18,9 +18,9 @@ pub(super) mod skyblock;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::cards::RED;
 pub use super::directory::valid_player_name;
-use super::embeds::{Embed, RED};
-use super::{Action, Caller, Core, DiscordUser, Interaction, Requester};
+use super::{Action, Caller, Card, Core, DiscordUser, Interaction, Requester};
 use guild::Guild;
 
 // How a command runs.
@@ -104,6 +104,8 @@ impl Level {
 
 pub struct Definition {
     pub name: &'static str,
+    // Short names for the prefix only, because Discord lists each slash command by one name.
+    pub aliases: &'static [&'static str],
     pub title: &'static str,
     pub description: &'static str,
     pub level: Level,
@@ -189,7 +191,11 @@ pub fn written(definition: &Definition, arguments: &[String]) -> String {
 }
 
 pub fn find(name: &str) -> Option<&'static Definition> {
-    all().find(|definition| definition.name.eq_ignore_ascii_case(name))
+    all().find(|definition| {
+        std::iter::once(&definition.name)
+            .chain(definition.aliases)
+            .any(|known| known.eq_ignore_ascii_case(name))
+    })
 }
 
 // The core answers these itself, so they also work with the prefix in the game.
@@ -202,33 +208,24 @@ pub fn officer_prefix(definition: &Definition) -> bool {
     matches!(&definition.run, Run::Guild(guild) if guild.prefix)
 }
 
-pub fn failure_embed(title: &str, text: &str) -> Embed {
-    result_embed(title, text, RED)
+pub fn failure_card(title: &str, text: &str) -> Card {
+    Card::titled(title, text, RED)
 }
 
-pub fn result_embed(title: &str, text: &str, color: u32) -> Embed {
-    Embed {
-        author: Some(title.into()),
-        icon_url: None,
-        color,
-        description: text.into(),
-        fields: Vec::new(),
-    }
-}
-
-pub fn audit_embed(
+pub fn audit_entry(
     title: &str,
     member: NonZeroU64,
     command: &str,
     reply: &str,
     color: u32,
-) -> Embed {
-    Embed {
-        fields: vec![
-            ("Member".into(), format!("<@{member}>")),
-            ("Command".into(), command.into()),
-            ("Reply".into(), reply.into()),
-        ],
-        ..result_embed(title, "", color)
-    }
+) -> Card {
+    Card::titled(title, "", color).with_facts(audit_facts(member, command, reply))
+}
+
+pub fn audit_facts(member: NonZeroU64, command: &str, reply: &str) -> Vec<(String, String)> {
+    vec![
+        ("Member".into(), format!("<@{member}>")),
+        ("Command".into(), command.into()),
+        ("Reply".into(), reply.into()),
+    ]
 }

@@ -21,20 +21,18 @@ pub(super) fn unlink_slash(user: u64, player: &str, roles: &[u64]) -> Event {
 fn code_of(actions: &[Action]) -> String {
     let [
         Action::Respond {
-            response: Response::Embed { embed, ephemeral },
+            response: Response::PrivateCard(card),
             ..
         },
     ] = actions
     else {
         panic!("{actions:?}");
     };
-    assert!(ephemeral);
-    let start = embed
-        .description
+    let start = card_text(card)
         .find("!link ")
         .expect("the reply names the command")
         + 6;
-    embed.description[start..start + 6].to_string()
+    card_text(card)[start..start + 6].to_string()
 }
 
 #[test]
@@ -52,7 +50,7 @@ fn a_code_in_guild_chat_links_the_accounts() {
     assert!(
         actions.contains(&Action::EditResponse {
             token: "t1".into(),
-            embed: answer("Link", "You are linked to Steve.", GREEN),
+            card: answer("Link", "You are linked to Steve.", GREEN)
         }),
         "{actions:?}"
     );
@@ -126,14 +124,11 @@ fn members_unlink_themselves_and_admins_anyone() {
     };
     let removed = |player: &str| Action::Respond {
         interaction: interaction("t9"),
-        response: Response::Embed {
-            embed: answer(
-                "Unlink",
-                &format!("The link to {player} is removed."),
-                GREEN,
-            ),
-            ephemeral: true,
-        },
+        response: Response::PrivateCard(answer(
+            "Unlink",
+            &format!("The link to {player} is removed."),
+            GREEN,
+        )),
     };
     // Auto-link does not make a removed link again.
     let refused = |player: &str, member: u64| {
@@ -157,10 +152,11 @@ fn members_unlink_themselves_and_admins_anyone() {
         core.handle(unlink_slash(7, "Alex", &[]), now),
         [Action::Respond {
             interaction: interaction("t9"),
-            response: Response::Embed {
-                embed: answer("Unlink", "Only admins can unlink another member.", RED),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(answer(
+                "Unlink",
+                "Only admins can unlink another member.",
+                RED
+            )),
         }]
     );
     // A player name goes through the player directory, so the reply is deferred.
@@ -173,7 +169,7 @@ fn members_unlink_themselves_and_admins_anyone() {
             },
             Action::EditResponse {
                 token: "t9".into(),
-                embed: answer("Unlink", "The link to Alex is removed.", GREEN),
+                card: answer("Unlink", "The link to Alex is removed.", GREEN)
             },
             Action::Save(Part::Links(vec![link(7, "Steve")])),
             refused("Alex", 8),
@@ -233,7 +229,7 @@ fn the_hypixel_profile_links_when_it_names_the_member() {
         [
             Action::EditResponse {
                 token: "t1".into(),
-                embed: answer("Link", "You are linked to PolarBlunk.", GREEN),
+                card: answer("Link", "You are linked to PolarBlunk.", GREEN)
             },
             Action::Save(Part::Links(vec![link(7, "PolarBlunk")])),
         ]
@@ -264,7 +260,7 @@ fn the_hypixel_profile_refuses_another_or_no_discord_account() {
             core.handle(fetched(Fetch::Player(POLARBLUNK.into()), body), now),
             [Action::EditResponse {
                 token: "t1".into(),
-                embed: answer("Link", text, RED),
+                card: answer("Link", text, RED)
             }],
             "{text}"
         );
@@ -272,7 +268,7 @@ fn the_hypixel_profile_refuses_another_or_no_discord_account() {
     let (mut core, now) = connected_core_with(settings().with_lookups(false));
     let actions = core.handle(profile_link("kwis."), now);
     assert!(
-        matches!(actions.as_slice(), [Action::Respond { response: Response::Embed { embed, .. }, .. }] if embed.description.starts_with("Linking through the Hypixel profile needs the Hypixel API key.")),
+        matches!(actions.as_slice(), [Action::Respond { response: Response::Card(card) | Response::PrivateCard(card), .. }] if card_text(card).starts_with("Linking through the Hypixel profile needs the Hypixel API key.")),
         "{actions:?}"
     );
 }
@@ -282,20 +278,15 @@ fn a_link_attempt_without_a_code_or_from_discord_explains_the_way() {
     let (mut core, now) = ready_core();
     let actions = core.handle(discord("Alice", "!link"), now);
     assert!(
-        actions.contains(&Action::Reply {
-            channel: GUILD_CHANNEL,
-            message: MESSAGE_ID,
-            embed: answer(
-                "Link",
-                "To link, run /link here on Discord. It gives a code that you type as `!link <code>` in guild chat in the game. Not in the guild? Run /link with your Minecraft name instead. It checks the Discord name on your Hypixel profile.",
-                YELLOW
-            ),
-            buttons: vec![Button {
+        actions.contains(&Action::Reply { channel: GUILD_CHANNEL, message: MESSAGE_ID, card: Card { buttons: vec![Button {
                 id: "link-code".into(),
                 label: "Get a link code",
                 danger: false,
-            }],
-        }),
+            }], ..answer(
+                "Link",
+                "To link, run /link here on Discord. It gives a code that you type as `!link <code>` in guild chat in the game. Not in the guild? Run /link with your Minecraft name instead. It checks the Discord name on your Hypixel profile.",
+                YELLOW
+            ) } }),
         "{actions:?}"
     );
     let (mut core, now) = ready_core();
@@ -338,15 +329,7 @@ fn a_linked_member_hears_about_their_link() {
     core.handle(Event::Connected(Side::Discord), now);
     let actions = core.handle(discord("Alice", "!link"), now);
     assert!(
-        actions.contains(&Action::Reply {
-            channel: GUILD_CHANNEL,
-            message: MESSAGE_ID,
-            embed: answer(
-                "Link",
-                "You are linked to PolarBlunk. Run /link to link another account, or /unlink to remove the link.",
-                GREEN
-            ),
-            buttons: vec![
+        actions.contains(&Action::Reply { channel: GUILD_CHANNEL, message: MESSAGE_ID, card: Card { buttons: vec![
                 Button {
                     id: "link-code".into(),
                     label: "Link another account",
@@ -357,30 +340,25 @@ fn a_linked_member_hears_about_their_link() {
                     label: "Unlink",
                     danger: true,
                 },
-            ],
-        }),
+            ], ..answer(
+                "Link",
+                "You are linked to PolarBlunk. Run /link to link another account, or /unlink to remove the link.",
+                GREEN
+            ) } }),
         "{actions:?}"
     );
     let reply = core.handle(link_slash(9, "t1", &[""]), now);
     let [
         Action::Respond {
-            response: Response::Embed { embed, .. },
+            response: Response::Card(card) | Response::PrivateCard(card),
             ..
         },
     ] = reply.as_slice()
     else {
         panic!("{reply:?}");
     };
-    assert!(
-        embed
-            .description
-            .starts_with("You are linked to PolarBlunk. Type `!link ")
-    );
-    assert!(
-        embed
-            .description
-            .ends_with("to link another account instead.")
-    );
+    assert!(card_text(card).starts_with("You are linked to PolarBlunk. Type `!link "));
+    assert!(card_text(card).ends_with("to link another account instead."));
 }
 
 #[test]
@@ -410,7 +388,7 @@ fn without_an_api_key_the_hint_names_only_guild_chat() {
     let reply = core.handle(link_slash(7, "t1", &[""]), now);
     let [
         Action::Respond {
-            response: Response::Embed { embed, .. },
+            response: Response::Card(card) | Response::PrivateCard(card),
             ..
         },
     ] = reply.as_slice()
@@ -418,11 +396,9 @@ fn without_an_api_key_the_hint_names_only_guild_chat() {
         panic!("{reply:?}");
     };
     assert!(
-        embed
-            .description
-            .ends_with("to link your Minecraft account."),
+        card_text(card).ends_with("to link your Minecraft account."),
         "{}",
-        embed.description
+        card_text(card)
     );
 }
 
@@ -458,20 +434,19 @@ fn an_admin_force_links_and_replaces_both_old_links() {
         [
             Action::EditResponse {
                 token: "t9".into(),
-                embed: answer("Force link", text, GREEN),
+                card: answer("Force link", text, GREEN)
             },
             Action::Save(Part::Links(vec![link(7, "Steve")])),
-            Action::Audit {
-                channel: Some(LOG_CHANNEL),
-                embed: Embed {
-                    fields: vec![
-                        ("Member".into(), "<@3>".into()),
-                        ("Command".into(), "/forcelink <@7> Steve".into()),
-                        ("Reply".into(), text.into()),
-                    ],
-                    ..answer("Force link", "", GREEN)
-                },
-            },
+            audited(titled(
+                "Force link",
+                "",
+                GREEN,
+                &[
+                    ("Member", "<@3>"),
+                    ("Command", "/forcelink <@7> Steve"),
+                    ("Reply", text)
+                ]
+            )),
         ]
     );
 }
@@ -490,13 +465,9 @@ fn only_admins_force_link_and_only_valid_names() {
             answer("Force link", "That is not a valid player name.", RED),
         ),
     ];
-    for (name, event, embed) in cases {
+    for (name, event, card) in cases {
         let (mut core, now) = connected_core();
-        assert_eq!(
-            core.handle(event, now),
-            [reply("t9", embed, true)],
-            "{name}"
-        );
+        assert_eq!(core.handle(event, now), [reply("t9", card, true)], "{name}");
     }
 }
 
@@ -512,7 +483,7 @@ fn force_linking_the_same_player_in_other_case_replaces_nothing() {
         actions[1],
         Action::EditResponse {
             token: "t9".into(),
-            embed: answer("Force link", "<@7> is linked to Steve.", GREEN),
+            card: answer("Force link", "<@7> is linked to Steve.", GREEN)
         },
         "{actions:?}"
     );

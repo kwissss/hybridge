@@ -50,6 +50,7 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("purge.new_member_days", "14"),
         ("purge.protected_ranks", "Guild Master,Veteran"),
         ("auto_ranks.enabled", "true"),
+        ("relay.chat_style", "player"),
         ("hypixel_news.status", "false"),
         ("hypixel_news.skyblock_updates", "false"),
     ];
@@ -117,6 +118,14 @@ fn each_kind_of_setting_comes_from_a_variable_the_store_or_its_default() {
             "none",
             "none",
             "pridge",
+        ),
+        (
+            "relay.chat_style",
+            "player_card",
+            "card",
+            "player_card",
+            "card",
+            "embed",
         ),
         (
             "relay.filtered_words",

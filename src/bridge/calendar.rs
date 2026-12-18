@@ -1,6 +1,6 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use super::embeds::unix;
+use super::cards::unix;
 
 // The dates are counted in years that start in March, so that the leap day comes last, as in
 // Howard Hinnant's civil calendar algorithms.

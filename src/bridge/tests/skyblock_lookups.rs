@@ -252,9 +252,9 @@ fn hidden_skills_get_a_reply_that_says_how_to_show_them() {
     );
 }
 
-// The embed shows the facts of the game line.
+// The card shows the facts of the game line.
 #[test]
-fn slash_skills_answers_with_an_embed() {
+fn slash_skills_answers_with_a_card() {
     let (mut core, now) = ready_core();
     let event = Event::SlashCommand(SlashCommand {
         interaction: interaction("t1"),
@@ -274,22 +274,22 @@ fn slash_skills_answers_with_an_embed() {
         fetched(Fetch::Profiles(POLARBLUNK.into()), HYPIXEL_MEMBER_PROFILES),
         now,
     );
-    let field = |name: &str, value: &str| (name.to_string(), value.to_string());
+    let facts = facts_section(&[
+        ("Mining Level", "60"),
+        ("Total XP", "551,061,854"),
+        ("Overflow XP", "439,389,429"),
+        ("Profile", "Apple"),
+    ]);
     assert_eq!(
         actions,
         [Action::EditResponse {
             token: "t1".into(),
-            embed: Embed {
-                author: Some("PolarBlunk".into()),
-                icon_url: Some("https://mc-heads.net/avatar/PolarBlunk".into()),
+            card: Card {
                 color: GREEN,
-                description: String::new(),
-                fields: vec![
-                    field("Mining Level", "60"),
-                    field("Total XP", "551,061,854"),
-                    field("Overflow XP", "439,389,429"),
-                    field("Profile", "Apple"),
-                ],
+                head: Some("PolarBlunk".into()),
+                head_uuid: Some(POLARBLUNK.into()),
+                sections: vec!["**PolarBlunk**".into(), facts],
+                buttons: Vec::new(),
             },
         }]
     );
@@ -313,4 +313,35 @@ fn slash_skills_in_the_guild_channel_shows_both_arguments_in_the_game() {
         sends_over_time(&mut core, actions, now),
         [gc("Alice: /skills PolarBlunk mining")]
     );
+}
+
+#[test]
+fn short_names_run_their_lookups_in_the_game() {
+    let cases = [
+        ("!lvl PolarBlunk", "SkyBlock level for PolarBlunk (Apple)"),
+        (
+            "!skill PolarBlunk",
+            "Skill average for PolarBlunk (Apple) is 55.7",
+        ),
+        (
+            "!SA PolarBlunk",
+            "Skill average for PolarBlunk (Apple) is 55.7",
+        ),
+        (
+            "!cata PolarBlunk",
+            "Catacombs level for PolarBlunk (Apple) is 40",
+        ),
+        (
+            "!dungeons PolarBlunk",
+            "Catacombs level for PolarBlunk (Apple) is 40",
+        ),
+        (
+            "!slayers PolarBlunk",
+            "Slayer levels for PolarBlunk (Apple) are",
+        ),
+    ];
+    for (command, start) in cases {
+        let answer = game_answer(command, HYPIXEL_MEMBER_PROFILES);
+        assert!(answer.starts_with(start), "{command}: {answer}");
+    }
 }

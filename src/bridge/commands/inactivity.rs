@@ -1,15 +1,13 @@
 use std::time::{Duration, Instant};
 
-use super::{
-    Argument, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, Run, failure_embed,
-    result_embed,
-};
-use crate::bridge::embeds::GREEN;
+use super::{Argument, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, Run, failure_card};
+use crate::bridge::cards::GREEN;
 use crate::bridge::inactivity::NoticeChange;
-use crate::bridge::{Action, Caller, Core, Link, Requester, Response, durations};
+use crate::bridge::{Action, Caller, Card, Core, Link, Requester, Response, durations};
 
 pub const INACTIVITY: Definition = Definition {
     name: "inactivity",
+    aliases: &[],
     title: "Inactivity notice",
     description: "Tell the officers that you are away, for how long, and why",
     level: Level::Everyone,
@@ -35,6 +33,7 @@ pub const INACTIVITY: Definition = Definition {
 
 pub const BACK: Definition = Definition {
     name: "back",
+    aliases: &[],
     title: "Back",
     description: "End your inactivity notice, or as an officer a player's notice",
     level: Level::Everyone,
@@ -106,16 +105,13 @@ fn answer(
         }
         (Requester::Game(chat), Err(text)) => core.reply_in_game(chat, text, now),
         (Requester::Slash(interaction, _), changed) => {
-            let (embed, actions) = match changed {
-                Ok(changed) => (result_embed(title, &changed.text, GREEN), changed.actions),
-                Err(text) => (failure_embed(title, &text), Vec::new()),
+            let (card, actions) = match changed {
+                Ok(changed) => (Card::titled(title, &changed.text, GREEN), changed.actions),
+                Err(text) => (failure_card(title, &text), Vec::new()),
             };
             let mut all = vec![Action::Respond {
                 interaction,
-                response: Response::Embed {
-                    embed,
-                    ephemeral: true,
-                },
+                response: Response::PrivateCard(card),
             }];
             all.extend(actions);
             all

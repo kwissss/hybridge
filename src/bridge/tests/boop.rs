@@ -81,7 +81,7 @@ fn a_boop_from_discord_goes_out_once_and_edits_the_answer() {
     );
     let edited = |description: &str, color| Action::EditResponse {
         token: "t1".into(),
-        embed: answer("Boop", description, color),
+        card: answer("Boop", description, color),
     };
     assert_eq!(
         core.handle(line(BOOPED), now + Duration::from_secs(1)),
@@ -115,5 +115,15 @@ fn a_boop_that_cannot_go_out_answers_at_once() {
     assert_eq!(
         core.handle(slash_boop("alex"), now),
         [refused("The bridge is not connected to Hypixel.")]
+    );
+}
+
+#[test]
+fn bp_boops_as_boop_does() {
+    let (mut core, now) = ready_core();
+    let actions = core.handle(line("Guild > [VIP] Steve [Member]: !bp alex"), now);
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [Action::SendInGame("boop alex".into())]
     );
 }

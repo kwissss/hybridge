@@ -2,12 +2,12 @@ use std::collections::VecDeque;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::cards::{GREEN, RED, YELLOW};
 use super::chat_line::{self, ChatLine, ListLine, MotdReply};
 use super::commands::moderation::Credit;
 use super::commands::online::is_output;
 use super::commands::queries::{Output, QueryRequest};
 use super::commands::{Definition, boop, guild, replies};
-use super::embeds::{GREEN, RED, YELLOW};
 use super::officer_actions::OfficerAction;
 use super::{Action, Core, Requester, motd};
 

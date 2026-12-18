@@ -84,10 +84,7 @@ fn saved_offers(queue: &[u64], offers: Vec<Offer>) -> Action {
 }
 
 fn audit(text: &str, color: u32) -> Action {
-    Action::Audit {
-        channel: Some(LOG_CHANNEL),
-        embed: answer("Waitlist", text, color),
-    }
+    audited(titled("Waitlist", text, color, &[]))
 }
 
 fn ended(how: &str) -> Action {
@@ -247,17 +244,16 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
     assert_eq!(
         core.handle(line(JOINED), later),
         [
-            Action::Audit {
-                channel: Some(LOG_CHANNEL),
-                embed: Embed {
-                    fields: vec![
-                        ("Player".into(), "Steve".into()),
-                        ("Reason".into(), "Holds an offer from the waitlist.".into()),
-                        ("Reply".into(), JOINED.into()),
-                    ],
-                    ..answer("Auto-accept", "", GREEN)
-                },
-            },
+            audited(titled(
+                "Auto-accept",
+                "",
+                GREEN,
+                &[
+                    ("Player", "Steve"),
+                    ("Reason", "Holds an offer from the waitlist."),
+                    ("Reply", JOINED)
+                ]
+            )),
             ended("they joined the guild"),
             saved_offers(&[9], vec![]),
             // The offer found Steve's UUID, 4 seconds after the wall clock started.

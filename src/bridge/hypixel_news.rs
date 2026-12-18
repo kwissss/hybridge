@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use super::embeds::{GREEN, RED, YELLOW, escaped};
+use super::cards::{GREEN, RED, YELLOW, escaped};
 use super::fetch_queue::{ApiResponse, Fetch, Fetched};
 use super::{Action, Card, Chat, Core, Part};
 

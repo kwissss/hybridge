@@ -2,7 +2,7 @@ use std::time::{Instant, SystemTime};
 
 use super::answer_style::plural;
 use super::calendar::{date, is_leap};
-use super::embeds::{GREEN, escaped};
+use super::cards::{GREEN, escaped};
 use super::{Action, Card, Chat, Core, Part};
 
 // When a guild member joined the guild. The UUID keeps it across name changes.

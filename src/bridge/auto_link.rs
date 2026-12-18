@@ -2,12 +2,12 @@ use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::commands::{self, Level, result_embed};
-use super::embeds::{GREEN, escaped};
+use super::cards::{GREEN, escaped};
+use super::commands::{self, Level};
 use super::lookups::{KeyState, LinkCheck, Purpose};
 use super::{
-    Action, Block, ButtonPress, Core, Link, MemberSearch, MessageRef, Panel, PanelButton, Part,
-    Response, Style,
+    Action, Block, ButtonPress, Card, Core, Link, MemberSearch, MessageRef, Panel, PanelButton,
+    Part, Response, Style,
 };
 
 // Members set their Discord name on the profile at any time, so a profile without a match
@@ -231,7 +231,7 @@ impl Core {
             self.links.set(link.clone());
             actions.push(self.save_links());
             actions.extend(self.sync_link(&link));
-            actions.push(Action::audit(result_embed(
+            actions.push(Action::audit(Card::titled(
                 "Auto-link",
                 &format!(
                     "<@{member}> is linked to {player}, because {player}'s Hypixel profile names their Discord account."
@@ -334,15 +334,12 @@ impl Core {
         if member != press.user.to_string() {
             return vec![Action::Respond {
                 interaction: press.interaction,
-                response: Response::Embed {
-                    embed: commands::failure_embed(
-                        commands::link::UNLINK.title,
-                        &format!(
-                            "This button is for <@{member}>. Run /unlink to remove your own link."
-                        ),
+                response: Response::PrivateCard(commands::failure_card(
+                    commands::link::UNLINK.title,
+                    &format!(
+                        "This button is for <@{member}>. Run /unlink to remove your own link."
                     ),
-                    ephemeral: true,
-                },
+                )),
             }];
         }
         self.unlink(press.user, Level::Everyone, None, press.interaction, now)

@@ -1,13 +1,14 @@
 use std::time::{Duration, Instant};
 
 use super::{
-    Argument, Definition, GUILD_MEMBER, Invocation, Kind, Level, PLAYER, Run, failure_embed,
+    Argument, Definition, GUILD_MEMBER, Invocation, Kind, Level, PLAYER, Run, failure_card,
 };
 use crate::bridge::officer_actions::Officer;
 use crate::bridge::{Action, Caller, Core, Requester, Response};
 
 pub const BAN: Definition = Definition {
     name: "ban",
+    aliases: &[],
     title: "Ban",
     description: "Ban a player from the guild",
     level: Level::Officer,
@@ -34,6 +35,7 @@ pub const BAN: Definition = Definition {
 
 pub const UNBAN: Definition = Definition {
     name: "unban",
+    aliases: &[],
     title: "Unban",
     description: "Lift a player's ban",
     level: Level::Officer,
@@ -60,10 +62,7 @@ fn ban(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     started.unwrap_or_else(|text| {
         vec![Action::Respond {
             interaction,
-            response: Response::Embed {
-                embed: failure_embed(BAN.title, &text),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(failure_card(BAN.title, &text)),
         }]
     })
 }

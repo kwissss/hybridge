@@ -42,11 +42,10 @@ fn officer_posts(actions: &[Action]) -> Vec<String> {
     actions
         .iter()
         .filter_map(|action| match action {
-            Action::PostEmbeds {
+            Action::PostCard {
                 channel: OFFICER_CHANNEL,
-                embeds,
-                ..
-            } => Some(embeds[0].description.clone()),
+                card,
+            } => Some(card_text(card)),
             _ => None,
         })
         .collect()
