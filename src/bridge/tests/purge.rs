@@ -144,11 +144,6 @@ fn admins_protect_a_rank_with_its_button() {
     assert_eq!(
         ranks,
         [
-            (
-                "Guild Master",
-                "cfg:900:purge:protect:Guild Master",
-                Style::Secondary
-            ),
             ("Officer", "cfg:900:purge:protect:Officer", Style::Success),
             ("Member", "cfg:900:purge:protect:Member", Style::Secondary),
         ]

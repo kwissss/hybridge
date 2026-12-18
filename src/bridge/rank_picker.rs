@@ -15,8 +15,8 @@ pub(super) struct PickedRank {
     pub(super) chosen: bool,
 }
 
-// The guild's ranks in the member list's order with the guild's spelling, then each chosen
-// rank that the guild does not have, and the note to show while the member list is unread.
+// The offered guild ranks in the member list's order with the guild's spelling, then each
+// chosen rank that is not offered, and the note to show while the member list is unread.
 pub(super) struct RankPicker {
     pub(super) ranks: Vec<PickedRank>,
     pub(super) note: Option<&'static str>,
@@ -47,11 +47,28 @@ impl RankPicker {
 }
 
 impl Core {
+    // Only the ranks that the bridge account can give, which are below its own rank, or below
+    // Guild Master while its rank is not known.
     pub(super) fn rank_picker<'a>(&self, chosen: impl IntoIterator<Item = &'a str>) -> RankPicker {
+        let ranks = self.guild_ranks().names();
+        let below = self.account_place().map_or(1, |own| own + 1);
+        self.picker(&ranks[below.min(ranks.len())..], chosen)
+    }
+
+    pub(super) fn every_rank_picker<'a>(
+        &self,
+        chosen: impl IntoIterator<Item = &'a str>,
+    ) -> RankPicker {
+        self.picker(self.guild_ranks().names(), chosen)
+    }
+
+    fn picker<'a>(
+        &self,
+        offered: &[String],
+        chosen: impl IntoIterator<Item = &'a str>,
+    ) -> RankPicker {
         let chosen: Vec<&str> = chosen.into_iter().collect();
-        let mut ranks: Vec<PickedRank> = self
-            .guild_ranks()
-            .names()
+        let mut ranks: Vec<PickedRank> = offered
             .iter()
             .map(|name| PickedRank {
                 name: name.clone(),
