@@ -181,7 +181,9 @@ impl Lookups {
                     Fetch::Player(_)
                     | Fetch::KeyCheck
                     | Fetch::UuidOfName(_)
-                    | Fetch::NameOfUuid(_) => (Duration::ZERO, false),
+                    | Fetch::NameOfUuid(_)
+                    | Fetch::HypixelStatus
+                    | Fetch::SkyBlockVersion => (Duration::ZERO, false),
                 };
                 if usable {
                     self.cache
@@ -221,7 +223,10 @@ impl Lookups {
 
     fn use_body(&self, fetch: &Fetch, body: &str, ask: Ask) -> Vec<Outcome> {
         match fetch {
-            Fetch::UuidOfName(_) | Fetch::NameOfUuid(_) => vec![],
+            Fetch::UuidOfName(_)
+            | Fetch::NameOfUuid(_)
+            | Fetch::HypixelStatus
+            | Fetch::SkyBlockVersion => vec![],
             // Nobody waits for a key check, so it has no body to use.
             Fetch::KeyCheck => vec![],
             Fetch::Guild(account) => vec![Outcome::Guild(

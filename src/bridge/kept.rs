@@ -63,4 +63,6 @@ kept_state! {
     LastRankRun last_rank_run: Option<SystemTime>,
     // The officers' invites that Hypixel took, with the time left.
     Invites invites: Vec<Invite>,
+    // The last SkyBlock version that the bridge read.
+    SkyBlockVersion skyblock_version: Option<String>,
 }

@@ -9,6 +9,7 @@ use crate::telemetry::{self, HttpRequest, Outcome};
 
 const HYPIXEL: &str = "api.hypixel.net";
 const MOJANG: &str = "api.minecraftservices.com";
+const STATUS: &str = "status.hypixel.net";
 
 // A member waits for the answer, so a slow API fails the lookup instead.
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -53,9 +54,19 @@ impl Api {
                 format!("/v2/skyblock/profiles?uuid={uuid}"),
             ),
             Fetch::Guild(uuid) => (HYPIXEL, "/v2/guild", format!("/v2/guild?player={uuid}")),
+            Fetch::HypixelStatus => (
+                STATUS,
+                "/api/v2/incidents.json",
+                "/api/v2/incidents.json".into(),
+            ),
+            Fetch::SkyBlockVersion => (
+                HYPIXEL,
+                "/v2/resources/skyblock/skills",
+                "/v2/resources/skyblock/skills".into(),
+            ),
         };
         let mut request = self.client.get(format!("https://{host}{path}"));
-        if host == HYPIXEL {
+        if host == HYPIXEL && !fetch.news() {
             request = request.header("API-Key", &self.key);
         }
         let http = HttpRequest::start(host, "GET", template.into());

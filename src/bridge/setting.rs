@@ -6,7 +6,7 @@ use super::setting_controls::{Form, short_form};
 use super::setting_fields::{Field, field};
 use super::setting_value::SettingKind;
 pub use super::setting_value::SettingValue;
-use super::{Chat, ChatStyle, Core, LinkEncoder, LoginNotices, in_game};
+use super::{Chat, ChatStyle, LinkEncoder, LoginNotices, in_game};
 use crate::config::Source;
 
 pub const DEFAULT_PREFIX: &str = "!";
@@ -39,7 +39,7 @@ macro_rules! settings {
         pub struct Settings {
             $($member: $type,)*
             // Where each panel setting came from. A variable locks its setting in the panel.
-            sources: Vec<(Key, Source)>,
+            pub(super) sources: Vec<(Key, Source)>,
             // Lookups need the admin's Hypixel API key.
             lookups: bool,
             // The wall clock at the start, for the times in the change history.
@@ -135,6 +135,7 @@ macro_rules! builders {
 }
 
 const LIMITS: &str = "### Daily limits\nEach officer can kick, mute, and ban this often in 24 hours. Admins have no limit.";
+const NEWS: &str = "### Hypixel news\nIn guild chat and the guild channel.";
 const APPROVALS: &str = "### Approval requests\nAn officer's action waits in the officer channel until another officer or an admin approves it. Admins need no approval.";
 
 settings! {
@@ -343,6 +344,13 @@ settings! {
             "promotes members once a day by the confirmed rules below",
             "Automatic ranks",
         );
+    HypixelStatus hypixel_status with_hypixel_status: Flag(bool) = true,
+        "hypixel_news.status", "Hypixel status news", Notifications, None,
+        field("Hypixel status", "each incident and update on status.hypixel.net", "Hypixel status")
+            .in_group(NEWS);
+    SkyBlockUpdates skyblock_updates with_skyblock_updates: Flag(bool) = true,
+        "hypixel_news.skyblock_updates", "SkyBlock update news", Notifications, None,
+        field("SkyBlock updates", "each new SkyBlock version", "SkyBlock updates").in_group(NEWS);
 }
 
 impl Settings {
@@ -445,34 +453,4 @@ impl Key {
 // A value in the store's text as the panel shows it, such as in the change history.
 pub fn describe(key: Key, text: Option<&str>) -> String {
     key.read(text).describe()
-}
-
-impl Core {
-    // The value in the store's text, or None for the default.
-    pub(super) fn value(&self, key: Key) -> Option<String> {
-        key.stored(&self.settings.get(key))
-    }
-
-    pub(super) fn source(&self, key: Key) -> &Source {
-        self.settings
-            .sources
-            .iter()
-            .find(|(source_key, _)| *source_key == key)
-            .map_or(&Source::Default, |(_, source)| source)
-    }
-
-    pub(super) fn set_source(&mut self, key: Key, source: Source) {
-        self.settings
-            .sources
-            .retain(|(source_key, _)| *source_key != key);
-        self.settings.sources.push((key, source));
-    }
-
-    // The variable that sets this setting, which the panel then cannot change.
-    pub(super) fn locked(&self, key: Key) -> Option<&str> {
-        match self.source(key) {
-            Source::Env { var } | Source::SecretFile { var, .. } => Some(var),
-            Source::Default | Source::Discord => None,
-        }
-    }
 }

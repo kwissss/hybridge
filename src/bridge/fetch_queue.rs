@@ -24,11 +24,20 @@ pub enum Fetch {
     KeyCheck,
     // The bridge account's UUID without dashes, for its guild.
     Guild(String),
+    // The incidents on Hypixel's status page.
+    HypixelStatus,
+    // The SkyBlock skills resource, for the SkyBlock version in it.
+    SkyBlockVersion,
 }
 
 impl Fetch {
     fn mojang(&self) -> bool {
         matches!(self, Fetch::UuidOfName(_) | Fetch::NameOfUuid(_))
+    }
+
+    // Hypixel news needs no API key, so no rate policy holds it.
+    pub fn news(&self) -> bool {
+        matches!(self, Fetch::HypixelStatus | Fetch::SkyBlockVersion)
     }
 }
 
@@ -86,6 +95,9 @@ impl FetchQueue {
         if !self.asked.insert(fetch.clone()) {
             return vec![];
         }
+        if fetch.news() {
+            return vec![fetch];
+        }
         if !fetch.mojang() {
             self.hypixel.held.push_back(fetch);
         } else {
@@ -105,7 +117,7 @@ impl FetchQueue {
     // Counts the answer against the rate policy of its API. None when Hypixel throttled the
     // fetch: it goes again first once the pause ends.
     pub fn answered(&mut self, fetched: Fetched, now: Instant) -> Option<Fetched> {
-        if !fetched.fetch.mojang() {
+        if !fetched.fetch.mojang() && !fetched.fetch.news() {
             let hypixel = &mut self.hypixel;
             hypixel.in_flight = hypixel.in_flight.saturating_sub(1);
             if let Ok(ApiResponse {
@@ -186,6 +198,8 @@ impl Core {
         };
         let mut actions = if fetched.fetch.mojang() {
             self.directory_fetched(fetched, now)
+        } else if fetched.fetch.news() {
+            self.news_fetched(fetched)
         } else {
             let key = self.lookups.key;
             let outcomes = self.lookups.fetched(fetched, now);

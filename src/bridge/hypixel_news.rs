@@ -1,0 +1,178 @@
+use std::collections::HashSet;
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+
+use super::cards::{GREEN, RED, YELLOW, escaped};
+use super::fetch_queue::{ApiResponse, Fetch, Fetched};
+use super::{Action, Card, Chat, Core, Part};
+
+const READ_INTERVAL: Duration = Duration::from_secs(300);
+const STATUS_PAGE: &str = "https://status.hypixel.net";
+
+pub(super) struct HypixelNews {
+    next_read: Option<Instant>,
+    // The incident updates on the status page at the last read. None until the first read after
+    // a start, which only fills it, so a restart posts no old update.
+    updates: Option<HashSet<String>>,
+    // Kept across a restart, so a version that came while the bridge was down still posts.
+    version: Option<String>,
+}
+
+struct Update<'a> {
+    incident: &'a str,
+    name: &'a str,
+    status: &'a str,
+    body: &'a str,
+}
+
+impl HypixelNews {
+    pub(super) fn new(version: Option<String>) -> Self {
+        Self {
+            next_read: None,
+            updates: None,
+            version,
+        }
+    }
+}
+
+impl Core {
+    pub(super) fn news_tick(&mut self, now: Instant) -> Vec<Action> {
+        // The status setting starts over when it comes back on, as after a restart.
+        if !self.settings.hypixel_status() {
+            self.news.updates = None;
+        }
+        if self.news.next_read.is_some_and(|at| now < at) {
+            return vec![];
+        }
+        self.news.next_read = Some(now + READ_INTERVAL);
+        let mut actions = Vec::new();
+        if self.settings.hypixel_status() {
+            actions.extend(self.fetch(Fetch::HypixelStatus, now));
+        }
+        if self.settings.skyblock_updates() {
+            actions.extend(self.fetch(Fetch::SkyBlockVersion, now));
+        }
+        actions
+    }
+
+    // The status page and the API are outside the bridge, so a failed read only waits for the
+    // next one.
+    pub(super) fn news_fetched(&mut self, fetched: Fetched) -> Vec<Action> {
+        let Ok(ApiResponse {
+            status: 200, body, ..
+        }) = fetched.result
+        else {
+            return vec![];
+        };
+        let Ok(json) = serde_json::from_str::<Value>(&body) else {
+            return vec![];
+        };
+        match fetched.fetch {
+            Fetch::HypixelStatus if self.settings.hypixel_status() => self.status_read(&json),
+            Fetch::SkyBlockVersion if self.settings.skyblock_updates() => self.version_read(&json),
+            _ => vec![],
+        }
+    }
+
+    fn status_read(&mut self, json: &Value) -> Vec<Action> {
+        let Some(incidents) = json["incidents"].as_array() else {
+            return vec![];
+        };
+        let mut seen = HashSet::new();
+        let mut new = Vec::new();
+        // The page lists the newest incident and the newest update first.
+        for incident in incidents.iter().rev() {
+            let (Some(id), Some(name), Some(updates)) = (
+                incident["id"].as_str(),
+                incident["name"].as_str(),
+                incident["incident_updates"].as_array(),
+            ) else {
+                continue;
+            };
+            for update in updates.iter().rev() {
+                let (Some(update_id), Some(status), Some(body)) = (
+                    update["id"].as_str(),
+                    update["status"].as_str(),
+                    update["body"].as_str(),
+                ) else {
+                    continue;
+                };
+                seen.insert(update_id.to_string());
+                if self
+                    .news
+                    .updates
+                    .as_ref()
+                    .is_some_and(|known| !known.contains(update_id))
+                {
+                    new.push(Update {
+                        incident: id,
+                        name,
+                        status,
+                        body,
+                    });
+                }
+            }
+        }
+        self.news.updates = Some(seen);
+        let mut actions = Vec::new();
+        for update in new {
+            let color = match update.status {
+                "investigating" | "identified" => RED,
+                "resolved" => GREEN,
+                _ => YELLOW,
+            };
+            let section = format!(
+                "### {}\n**{}** · {}\n-# Hypixel status · [View the incident]({STATUS_PAGE}/incidents/{})",
+                escaped(update.name),
+                shown_status(update.status),
+                escaped(update.body),
+                update.incident,
+            );
+            actions.extend(self.post_news(Card::new(color, None, vec![section], Vec::new())));
+            let body = update.body.split_whitespace().collect::<Vec<_>>().join(" ");
+            let line = format!("Hypixel status: {}: {body}", update.name);
+            self.answer_in_game(Some(Chat::Guild), line);
+        }
+        actions
+    }
+
+    fn version_read(&mut self, json: &Value) -> Vec<Action> {
+        let Some(version) = json["version"].as_str() else {
+            return vec![];
+        };
+        if self.news.version.as_deref() == Some(version) {
+            return vec![];
+        }
+        let first = self.news.version.replace(version.into()).is_none();
+        let mut actions = vec![Action::Save(Part::SkyBlockVersion(Some(version.into())))];
+        if first {
+            return actions;
+        }
+        let section = format!(
+            "### SkyBlock was updated to {}\nServers may restart.",
+            escaped(version)
+        );
+        actions.extend(self.post_news(Card::new(GREEN, None, vec![section], Vec::new())));
+        let line = format!("SkyBlock was updated to {version}. Servers may restart.");
+        self.answer_in_game(Some(Chat::Guild), line);
+        actions
+    }
+
+    fn post_news(&mut self, card: Card) -> Vec<Action> {
+        let Some(channel) = self.settings.guild_channel() else {
+            return vec![];
+        };
+        self.post_after_batches(channel, Action::PostCard { channel, card })
+    }
+}
+
+// The status page writes "investigating" or "in_progress".
+fn shown_status(status: &str) -> String {
+    let words = status.replace('_', " ");
+    let mut chars = words.chars();
+    chars
+        .next()
+        .map(|first| first.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
+}

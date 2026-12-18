@@ -20,6 +20,7 @@ mod guild_notifications;
 mod guild_settings;
 mod help;
 mod hypixel_filters;
+mod hypixel_news;
 mod inactivity;
 mod invite_ranks;
 mod invites;
@@ -126,6 +127,8 @@ fn settings() -> Settings {
         .with_admin_roles(vec![NonZeroU64::new(ADMIN_ROLE).unwrap()])
         .with_lookups(true)
         .with_auto_link(false)
+        .with_hypixel_status(false)
+        .with_skyblock_updates(false)
         .with_wall_start(std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000))
 }
 
