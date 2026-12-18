@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use super::cards::{GREEN, RED, YELLOW, escaped};
+use super::cards::{GREEN, RED, YELLOW, alert, escaped};
 use super::fetch_queue::{ApiResponse, Fetch, Fetched};
 use super::{Action, Card, Chat, Core, Part};
 
@@ -12,25 +12,78 @@ const STATUS_PAGE: &str = "https://status.hypixel.net";
 
 pub(super) struct HypixelNews {
     next_read: Option<Instant>,
-    // The incident updates on the status page at the last read. None until the first read after
-    // a start, which only fills it, so a restart posts no old update.
-    updates: Option<HashSet<String>>,
+    updates: SeenUpdates,
     // Kept across a restart, so a version that came while the bridge was down still posts.
     version: Option<String>,
+}
+
+// The IDs of the incident updates on the status page at the last read. Unknown until the first
+// read after a start, which only fills it, so a restart posts no old update.
+#[derive(Default)]
+struct SeenUpdates(Option<HashSet<String>>);
+
+impl SeenUpdates {
+    fn is_new(&self, update: &str) -> bool {
+        self.0.as_ref().is_some_and(|seen| !seen.contains(update))
+    }
 }
 
 struct Update<'a> {
     incident: &'a str,
     name: &'a str,
-    status: &'a str,
+    status: Status,
     body: &'a str,
+}
+
+enum Status {
+    Investigating,
+    Identified,
+    Monitoring,
+    Resolved,
+    // The status page has more, such as "in_progress" for maintenance.
+    Other(String),
+}
+
+impl Status {
+    fn new(status: &str) -> Self {
+        match status {
+            "investigating" => Status::Investigating,
+            "identified" => Status::Identified,
+            "monitoring" => Status::Monitoring,
+            "resolved" => Status::Resolved,
+            other => Status::Other(other.replace('_', " ")),
+        }
+    }
+
+    fn color(&self) -> u32 {
+        match self {
+            Status::Investigating | Status::Identified => RED,
+            Status::Resolved => GREEN,
+            Status::Monitoring | Status::Other(_) => YELLOW,
+        }
+    }
+
+    fn shown(&self) -> String {
+        let words = match self {
+            Status::Investigating => "Investigating",
+            Status::Identified => "Identified",
+            Status::Monitoring => "Monitoring",
+            Status::Resolved => "Resolved",
+            Status::Other(words) => words,
+        };
+        let mut chars = words.chars();
+        chars
+            .next()
+            .map(|first| first.to_uppercase().chain(chars).collect())
+            .unwrap_or_default()
+    }
 }
 
 impl HypixelNews {
     pub(super) fn new(version: Option<String>) -> Self {
         Self {
             next_read: None,
-            updates: None,
+            updates: SeenUpdates::default(),
             version,
         }
     }
@@ -40,7 +93,7 @@ impl Core {
     pub(super) fn news_tick(&mut self, now: Instant) -> Vec<Action> {
         // The status setting starts over when it comes back on, as after a restart.
         if !self.settings.hypixel_status() {
-            self.news.updates = None;
+            self.news.updates = SeenUpdates::default();
         }
         if self.news.next_read.is_some_and(|at| now < at) {
             return vec![];
@@ -99,37 +152,27 @@ impl Core {
                     continue;
                 };
                 seen.insert(update_id.to_string());
-                if self
-                    .news
-                    .updates
-                    .as_ref()
-                    .is_some_and(|known| !known.contains(update_id))
-                {
+                if self.news.updates.is_new(update_id) {
                     new.push(Update {
                         incident: id,
                         name,
-                        status,
+                        status: Status::new(status),
                         body,
                     });
                 }
             }
         }
-        self.news.updates = Some(seen);
+        self.news.updates = SeenUpdates(Some(seen));
         let mut actions = Vec::new();
         for update in new {
-            let color = match update.status {
-                "investigating" | "identified" => RED,
-                "resolved" => GREEN,
-                _ => YELLOW,
-            };
             let section = format!(
                 "### {}\n**{}** · {}\n-# Hypixel status · [View the incident]({STATUS_PAGE}/incidents/{})",
                 escaped(update.name),
-                shown_status(update.status),
+                update.status.shown(),
                 escaped(update.body),
                 update.incident,
             );
-            actions.extend(self.post_news(Card::new(color, None, vec![section], Vec::new())));
+            actions.extend(self.post_news(alert(section, update.status.color())));
             let body = update.body.split_whitespace().collect::<Vec<_>>().join(" ");
             let line = format!("Hypixel status: {}: {body}", update.name);
             self.answer_in_game(Some(Chat::Guild), line);
@@ -153,7 +196,7 @@ impl Core {
             "### SkyBlock was updated to {}\nServers may restart.",
             escaped(version)
         );
-        actions.extend(self.post_news(Card::new(GREEN, None, vec![section], Vec::new())));
+        actions.extend(self.post_news(alert(section, GREEN)));
         let line = format!("SkyBlock was updated to {version}. Servers may restart.");
         self.answer_in_game(Some(Chat::Guild), line);
         actions
@@ -165,14 +208,4 @@ impl Core {
         };
         self.post_after_batches(channel, Action::PostCard { channel, card })
     }
-}
-
-// The status page writes "investigating" or "in_progress".
-fn shown_status(status: &str) -> String {
-    let words = status.replace('_', " ");
-    let mut chars = words.chars();
-    chars
-        .next()
-        .map(|first| first.to_uppercase().chain(chars).collect())
-        .unwrap_or_default()
 }
