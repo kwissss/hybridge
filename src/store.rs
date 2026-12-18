@@ -101,6 +101,11 @@ const MIGRATIONS: &[&str] = &["
         commands TEXT NOT NULL,
         rank_ceiling TEXT
     );
+    CREATE TABLE given_join_roles (
+        uuid TEXT NOT NULL,
+        role INTEGER NOT NULL,
+        PRIMARY KEY (uuid, role)
+    );
 "];
 
 #[derive(Debug)]
@@ -308,6 +313,7 @@ impl Store {
             pending_approvals: self.pending_approvals(),
             player_names: self.player_names(),
             role_permissions: self.role_permissions(),
+            given_join_roles: self.given_join_roles(),
             history: self.history(5),
         }
     }
@@ -329,6 +335,7 @@ impl Store {
             Part::PendingApprovals(pending) => self.save_pending_approvals(pending),
             Part::PlayerNames(answers) => self.save_player_names(answers),
             Part::RolePermissions(rows) => self.save_role_permissions(rows),
+            Part::GivenJoinRoles(given) => self.save_given_join_roles(given),
         }
     }
 

@@ -106,3 +106,21 @@ fn mutes_keep_their_end_across_a_restart() {
         [(STEVE.to_string(), Duration::from_secs(3000))]
     );
 }
+
+#[test]
+fn given_join_roles_survive_a_restart_by_uuid() {
+    let folder = Folder::new("join-roles");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).given_join_roles, []);
+    let given = vec![
+        (STEVE.to_string(), member(41)),
+        (STEVE.to_string(), member(1_402_345_678_901_234_567)),
+        ("a1ex".to_string(), member(41)),
+    ];
+    save(&store, Part::GivenJoinRoles(given.clone()));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).given_join_roles, given);
+    save(&store, Part::GivenJoinRoles(vec![given[2].clone()]));
+    assert_eq!(kept(&store).given_join_roles, [given[2].clone()]);
+}

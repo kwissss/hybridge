@@ -176,9 +176,21 @@ settings! {
     VerifiedRole verified_role with_verified_role: Role(Option<NonZeroU64>) = None,
         "discord.verified_role", "verified role", Roles, None,
         field("Verified role", "every linked member", "Verified role");
-    GuildMemberRole guild_member_role with_guild_member_role: Role(Option<NonZeroU64>) = None,
-        "discord.guild_member_role", "guild member role", Roles, None,
-        field("Guild member role", "linked members in the guild", "Guild member role");
+    GuildMemberRoles guild_member_roles with_guild_member_roles: Roles(Vec<NonZeroU64>) -> &[NonZeroU64] = Vec::new(),
+        "discord.guild_member_roles", "guild member roles", Roles, None,
+        field(
+            "Guild member roles",
+            "linked members in the guild, given back if removed",
+            "Guild member roles",
+        );
+    // Given once on joining the guild or linking, so a member can take one off for good.
+    JoinRoles join_roles with_join_roles: Roles(Vec<NonZeroU64>) -> &[NonZeroU64] = Vec::new(),
+        "discord.join_roles", "join roles", Roles, None,
+        field(
+            "Join roles",
+            "given once to linked members who join the guild, and taken when they leave",
+            "Join roles",
+        );
     RankRoles rank_roles with_rank_roles: Ranks(Vec<(String, NonZeroU64)>) -> &[(String, NonZeroU64)] = Vec::new(),
         "discord.rank_roles", "rank roles", Roles, None,
         field("Rank roles", "one role for each guild rank", "");
@@ -421,7 +433,11 @@ impl Key {
     pub fn role_sync(self) -> bool {
         matches!(
             self,
-            Key::VerifiedRole | Key::GuildMemberRole | Key::RankRoles | Key::SyncNicknames
+            Key::VerifiedRole
+                | Key::GuildMemberRoles
+                | Key::JoinRoles
+                | Key::RankRoles
+                | Key::SyncNicknames
         )
     }
 }

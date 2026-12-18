@@ -1,3 +1,4 @@
+use std::num::NonZeroU64;
 use std::time::Duration;
 
 use super::{
@@ -54,4 +55,6 @@ kept_state! {
     // Mojang's answers for the player directory.
     PlayerNames player_names: Vec<PlayerName>,
     RolePermissions role_permissions: Vec<RolePermissions>,
+    // Each join role that the bridge gave a linked member, by the member's UUID.
+    GivenJoinRoles given_join_roles: Vec<(String, NonZeroU64)>,
 }
