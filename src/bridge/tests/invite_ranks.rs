@@ -397,3 +397,55 @@ fn a_rank_with_the_prefix_takes_the_rest_of_the_message() {
         [Action::SendInGame("g setrank Steve Senior Member".into())]
     );
 }
+
+#[test]
+fn an_invite_and_its_rank_are_kept_until_the_player_takes_it() {
+    let (mut core, now) = listed_core(linked_officer());
+    core.handle(officer_slash("invite", &["Steve", "veteran"], "t1"), now);
+    sends_over_time(&mut core, vec![], now);
+    let invite = |left: u64| Invite {
+        uuid: super::auto_links::STEVE.into(),
+        officer: OFFICER,
+        rank: Some("Veteran".into()),
+        left: Duration::from_secs(left),
+    };
+    let taken = core.handle(line(INVITED), now + Duration::from_secs(6));
+    assert!(
+        taken.contains(&Action::Save(Part::Invites(vec![invite(300)]))),
+        "{taken:?}"
+    );
+    let joined = core.handle(line(JOINED), now + Duration::from_secs(60));
+    assert!(
+        joined.contains(&Action::Save(Part::Invites(Vec::new()))),
+        "{joined:?}"
+    );
+}
+
+#[test]
+fn an_invite_from_before_a_restart_gives_its_rank_and_names_the_officer() {
+    let kept = Kept {
+        invites: vec![Invite {
+            uuid: super::auto_links::STEVE.into(),
+            officer: OFFICER,
+            rank: Some("Veteran".into()),
+            left: Duration::from_secs(120),
+        }],
+        ..linked_officer()
+    };
+    let (mut core, now) = listed_core(kept);
+    let mut actions = core.handle(line(JOINED), now);
+    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+    let sections: Vec<Vec<String>> = actions
+        .iter()
+        .filter_map(|action| match action {
+            Action::PostCard { card, .. } => Some(card.sections.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(sections.len(), 1, "{actions:?}");
+    assert_eq!(sections[0][1], "Invited by <@7> as Veteran");
+    assert_eq!(
+        sends_over_time(&mut core, actions, now + Duration::from_secs(1)),
+        [Action::SendInGame("g setrank Steve Veteran".into())]
+    );
+}

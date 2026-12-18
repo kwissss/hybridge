@@ -1,6 +1,6 @@
 use super::tests::{Folder, kept, member, save};
 use super::*;
-use crate::bridge::{Link, Refusal};
+use crate::bridge::{Invite, Link, Refusal};
 
 const STEVE: &str = "5fe2d4a1b8a54e4f9d7c6b5a4f3e2d1c";
 
@@ -123,4 +123,34 @@ fn given_join_roles_survive_a_restart_by_uuid() {
     assert_eq!(kept(&store).given_join_roles, given);
     save(&store, Part::GivenJoinRoles(vec![given[2].clone()]));
     assert_eq!(kept(&store).given_join_roles, [given[2].clone()]);
+}
+
+#[test]
+fn invites_keep_their_officer_rank_and_end_across_a_restart() {
+    let folder = Folder::new("invites");
+    let start = UNIX_EPOCH + Duration::from_secs(1_000_000);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.kept(start).invites, []);
+    let invite = |uuid: &str, rank: Option<&str>, left: u64| Invite {
+        uuid: uuid.into(),
+        officer: member(1_234_567_890_123_456_789),
+        rank: rank.map(String::from),
+        left: Duration::from_secs(left),
+    };
+    store
+        .save(
+            &Part::Invites(vec![
+                invite(STEVE, Some("Senior Member"), 86_400),
+                invite("a1ex", None, 300),
+            ]),
+            start,
+        )
+        .unwrap();
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    let later = start + Duration::from_secs(600);
+    assert_eq!(
+        store.kept(later).invites,
+        [invite(STEVE, Some("Senior Member"), 85_800)]
+    );
 }

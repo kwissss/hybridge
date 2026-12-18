@@ -111,6 +111,7 @@ pub use events::{
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit};
 pub use inactivity::InactivityNotice;
+pub use invites::Invite;
 use invites::Invites;
 use join_cards::JoinCards;
 use joining::Joining;
@@ -275,6 +276,7 @@ impl Core {
             given_join_roles,
             rank_rules,
             last_rank_run,
+            invites,
             history,
         } = kept;
         Self {
@@ -316,7 +318,7 @@ impl Core {
             purge: purge::Purge::default(),
             auto_ranks: AutoRanks::new(rank_rules, last_rank_run),
             joining: Joining::default(),
-            invites: Invites::default(),
+            invites: Invites::new(invites),
             join_cards: JoinCards::default(),
             posts: Posts::default(),
             login_notices: LoginNoticeState::default(),
@@ -329,6 +331,7 @@ impl Core {
         let first = self.started.is_none();
         if first {
             self.start_mutes(now);
+            self.start_invites(now);
         }
         self.started.get_or_insert(now);
         // Old answers of the player directory go before the event can read them.

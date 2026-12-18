@@ -110,6 +110,12 @@ const MIGRATIONS: &[&str] = &["
     );
     CREATE TABLE rank_rules (rank TEXT PRIMARY KEY, experience INTEGER, days INTEGER, level INTEGER);
     CREATE TABLE rank_run (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL);
+    CREATE TABLE invites (
+        uuid TEXT PRIMARY KEY,
+        officer INTEGER NOT NULL,
+        rank TEXT,
+        until INTEGER NOT NULL
+    );
 "];
 
 #[derive(Debug)]
@@ -299,7 +305,7 @@ impl Store {
         })
     }
 
-    // Mutes and waitlist offers count their time left from now.
+    // Mutes, waitlist offers, and invites count their time left from now.
     pub fn kept(&self, now: SystemTime) -> Kept {
         Kept {
             links: self.links(),
@@ -320,6 +326,7 @@ impl Store {
             given_join_roles: self.given_join_roles(),
             rank_rules: self.rank_rules(),
             last_rank_run: self.last_rank_run(),
+            invites: self.invites(now),
             history: self.history(5),
         }
     }
@@ -344,6 +351,7 @@ impl Store {
             Part::GivenJoinRoles(given) => self.save_given_join_roles(given),
             Part::RankRules(rules) => self.save_rank_rules(rules),
             Part::LastRankRun(at) => self.save_last_rank_run(*at),
+            Part::Invites(invites) => self.save_invites(invites, now),
         }
     }
 

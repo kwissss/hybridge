@@ -57,9 +57,13 @@ impl Core {
             }) => {
                 // The member list follows guild notifications, also without notification notices.
                 let mut actions = Vec::new();
-                let invite = (player.as_deref())
+                let taken = (player.as_deref())
                     .filter(|_| kind == Notification::JoinedGuild)
                     .and_then(|player| self.take_invite_and_give_rank(player, now));
+                let invite = taken.map(|(invite, saved)| {
+                    actions.push(saved);
+                    invite
+                });
                 if let Some(player) = player.as_deref() {
                     actions.extend(self.roster_notification(kind, &text, player, now));
                     actions.extend(self.mute_notification(kind, &text, player, now));
