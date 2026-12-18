@@ -142,4 +142,4 @@ tolerations: []
 # -- Scheduling affinity.
 affinity: {}
 # -- Grace period for the offline notice and the last database writes.
-terminationGracePeriodSeconds: 30
+terminationGracePeriodSeconds: 40
