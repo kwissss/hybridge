@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::guild::{self, LOGOUT};
-use crate::bridge::commands::{self, Level, result_embed};
+use crate::bridge::commands::{self, result_embed};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::{GREEN, RED, YELLOW};
 use crate::bridge::officer_actions::{OfficerAction, Reply};
@@ -11,6 +11,21 @@ use crate::bridge::{Action, Button, ButtonPress, Core, Interaction, ModalSubmit,
 // An officer who does not confirm a kick in this time runs /kick again.
 const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
 const EXPIRED: &str = "Nobody confirmed it within a minute.";
+const CONFIRM: &str = "confirm:";
+const CANCEL: &str = "cancel:";
+// The form that asks for the player's name before a kick, a leave, or a logout.
+const CHECK: &str = "check:";
+
+// Whether the button confirms or cancels, and the ID of the confirmation.
+pub(in crate::bridge) fn confirmation_button(id: &str) -> Option<(bool, &str)> {
+    id.strip_prefix(CONFIRM)
+        .map(|id| (true, id))
+        .or_else(|| Some((false, id.strip_prefix(CANCEL)?)))
+}
+
+pub(in crate::bridge) fn check_form(id: &str) -> Option<NonZeroU64> {
+    id.strip_prefix(CHECK)?.parse().ok()
+}
 
 impl Core {
     // The question comes as the answer to the officer's command, or in place of a deferred one.
@@ -28,12 +43,12 @@ impl Core {
         let embed = result_embed(action.definition.title, question, YELLOW);
         let buttons = vec![
             Button {
-                id: format!("confirm:{id}"),
+                id: format!("{CONFIRM}{id}"),
                 label: "Confirm",
                 danger: true,
             },
             Button {
-                id: format!("cancel:{id}"),
+                id: format!("{CANCEL}{id}"),
                 label: "Cancel",
                 danger: false,
             },
@@ -54,75 +69,19 @@ impl Core {
         }]
     }
 
-    pub(in crate::bridge) fn button_pressed(
+    pub(in crate::bridge) fn confirmation_pressed(
         &mut self,
         press: ButtonPress,
+        confirmed: bool,
+        id: &str,
         now: Instant,
     ) -> Vec<Action> {
-        // The button under the link hint, which anyone in the channel can press.
-        if press.button == "link-code" {
-            return self.start_link(press.user, press.interaction, now);
-        }
-        if press.button == "unlink" {
-            return self.unlink(press.user, Level::Everyone, None, press.interaction, now);
-        }
-        // The auto-link notice is public, so only its member may use its button.
-        if let Some(member) = press.button.strip_prefix("unlink:") {
-            if member != press.user.to_string() {
-                return vec![Action::Respond {
-                    interaction: press.interaction,
-                    response: Response::Embed {
-                        embed: commands::failure_embed(
-                            commands::link::UNLINK.title,
-                            &format!(
-                                "This button is for <@{member}>. Run /unlink to remove your own link."
-                            ),
-                        ),
-                        ephemeral: true,
-                    },
-                }];
-            }
-            return self.unlink(press.user, Level::Everyone, None, press.interaction, now);
-        }
-        if let Some(player) = press.button.strip_prefix("join-accept:") {
-            let player = player.to_string();
-            return self.accept_pressed(press, player, now);
-        }
-        if let Some(action) = press.button.strip_prefix("waitlist:") {
-            let action = action.to_string();
-            return self.waitlist_pressed(press, &action, now);
-        }
-        if let Some(action) = press.button.strip_prefix("offer:") {
-            let action = action.to_string();
-            return self.offer_pressed(press, &action, now);
-        }
-        if let Some(id) = press.button.strip_prefix("approve:") {
-            let id = id.to_string();
-            return self.approval_pressed(press, true, &id, now);
-        }
-        if let Some(id) = press.button.strip_prefix("deny:") {
-            let id = id.to_string();
-            return self.approval_pressed(press, false, &id, now);
-        }
-        if let Some(action) = press.button.strip_prefix("member:") {
-            let action = action.to_string();
-            return self.member_button_pressed(press, &action, now);
-        }
-        let ButtonPress {
-            interaction,
-            button,
-            ..
-        } = press;
+        let interaction = press.interaction;
         let update = |embed| {
             vec![Action::Respond {
                 interaction: interaction.clone(),
                 response: Response::Update { embed },
             }]
-        };
-        let (confirmed, id) = match button.split_once(':') {
-            Some(("confirm", id)) => (true, id),
-            Some(("cancel", id)) => (false, id),
-            _ => return vec![],
         };
         let confirmation = id
             .parse()
@@ -155,7 +114,7 @@ impl Core {
             .as_ref()
             .expect("only commands with a name check ask first");
         let response = Response::Modal {
-            id: format!("check:{id}"),
+            id: format!("{CHECK}{id}"),
             title: check.title.into(),
             label: check.label.into(),
             description: format!("Type {} to {}.", request.player, check.action),
@@ -169,28 +128,18 @@ impl Core {
         }]
     }
 
-    pub(in crate::bridge) fn modal_submitted(
+    pub(in crate::bridge) fn name_check_submitted(
         &mut self,
         submit: ModalSubmit,
+        id: NonZeroU64,
         now: Instant,
     ) -> Vec<Action> {
-        if let Some(action) = submit.modal.strip_prefix("member:") {
-            let action = action.to_string();
-            return self.member_form_submitted(submit, &action, now);
-        }
         let ModalSubmit {
             interaction,
-            modal,
             values,
             ..
         } = submit;
         let value = values.first().map_or("", String::as_str);
-        let Some(id) = modal
-            .strip_prefix("check:")
-            .and_then(|id| id.parse::<NonZeroU64>().ok())
-        else {
-            return vec![];
-        };
         let Some((request, expires)) = self.moderation.confirmations.remove(&id) else {
             return vec![Action::Respond {
                 interaction,

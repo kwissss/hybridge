@@ -8,11 +8,21 @@ use super::{Definition, Level, audit_embed, failure_embed, find, result_embed};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::{RED, YELLOW, unix};
 use crate::bridge::officer_actions::{OfficerAction, Reply, Work};
-use crate::bridge::{Action, Button, ButtonPress, Card, Core, MessageRef, Part, Response};
+use crate::bridge::posts::Owner;
+use crate::bridge::{Action, Button, ButtonPress, Card, Core, MessageRef, Part, Post, Response};
 
 const APPROVAL_TIME: Duration = Duration::from_secs(24 * 3600);
 const ENDED: &str = "Nobody approved it within 24 hours.";
 const RESTARTED: &str = "This request ended, because the bridge restarted.";
+const APPROVE: &str = "approve:";
+const DENY: &str = "deny:";
+
+// Whether the button approves or denies, and the ID of the request.
+pub(in crate::bridge) fn approval_button(id: &str) -> Option<(bool, &str)> {
+    id.strip_prefix(APPROVE)
+        .map(|id| (true, id))
+        .or_else(|| Some((false, id.strip_prefix(DENY)?)))
+}
 
 // Whether an action waits for a second officer before it runs.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -100,23 +110,23 @@ impl Core {
             "<@{}> asks for {}. Another officer or an admin can approve it until <t:{until}:f>.",
             request.officer, request.command
         );
-        let post = Action::PostApprovalRequest {
-            request: id,
+        let post = Post::Embed {
             channel,
             embed: result_embed(title, &text, YELLOW),
             buttons: vec![
                 Button {
-                    id: format!("approve:{id}"),
+                    id: format!("{APPROVE}{id}"),
                     label: "Approve",
                     danger: true,
                 },
                 Button {
-                    id: format!("deny:{id}"),
+                    id: format!("{DENY}{id}"),
                     label: "Deny",
                     danger: false,
                 },
             ],
         };
+        let (_, post) = self.posts.post(Owner::Approval(id), post);
         self.moderation
             .approvals
             .insert(id, (request, now + APPROVAL_TIME, None));

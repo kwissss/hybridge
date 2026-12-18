@@ -162,6 +162,10 @@ _Avoid_: Announcement, status message
 A post for players in Discord's layout components: a box with the player's head, sections, and buttons. The join request, the sign-up message, the DM about an offer, and the post about a player who joined the guild are cards.
 _Avoid_: Embed (the older layout), panel (the `/config` screen)
 
+**Post tag**:
+A number that the bridge gives a post whose message ID it needs later, such as a join request, an approval request, the sign-up message, or the DM about an offer. Discord's answer carries the tag back, so the ID reaches the feature that made the post, even when one player has two join requests.
+_Avoid_: Post ID, nonce
+
 **Alert**:
 A message in the log channel that tells staff about the state of the bridge, such as a connect, a kick, or a login prompt.
 _Avoid_: Log message, guild notification

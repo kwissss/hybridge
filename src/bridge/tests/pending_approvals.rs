@@ -21,13 +21,9 @@ fn pending() -> PendingApproval {
 #[test]
 fn the_store_keeps_a_posted_request_until_it_is_answered() {
     let (mut core, now) = ready_core_with(with_approval());
-    core.handle(officer_slash("demote", &["Steve"], "t1"), now);
-    let posted = Event::ApprovalRequestPosted {
-        request: NonZeroU64::new(600).unwrap(),
-        message: Some(post()),
-    };
+    let asked = core.handle(officer_slash("demote", &["Steve"], "t1"), now);
     assert_eq!(
-        core.handle(posted, now),
+        core.handle(posted(&asked, Some(post())), now),
         [Action::Save(Part::PendingApprovals(vec![pending()]))]
     );
     let denied = core.handle(

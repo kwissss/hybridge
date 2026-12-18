@@ -12,6 +12,14 @@ use super::{
     Response,
 };
 
+// The buttons of the member card and their forms, such as member:kick:Steve.
+const CARD: &str = "member:";
+
+// The command and the player of a button or a form of the member card.
+pub(super) fn card_button(id: &str) -> Option<&str> {
+    id.strip_prefix(CARD)
+}
+
 // A button of the member card, which runs the command of the same name.
 struct CardAction {
     definition: &'static Definition,
@@ -113,7 +121,7 @@ impl Core {
         let buttons = ACTIONS
             .iter()
             .map(|action| Button {
-                id: format!("member:{}:{player}", action.definition.name),
+                id: format!("{CARD}{}:{player}", action.definition.name),
                 label: action.label,
                 danger: action.danger,
             })
@@ -174,7 +182,7 @@ impl Core {
         vec![Action::PanelRespond {
             interaction: press.interaction,
             response: PanelResponse::Form {
-                id: format!("member:{id}"),
+                id: format!("{CARD}{id}"),
                 title: format!("{}: {player}", action.label),
                 fields,
             },

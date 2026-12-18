@@ -381,10 +381,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::CheckKey => "check_key",
         Event::DirectMessageFailed(_) => "direct_message_failed",
         Event::MemberFound { .. } => "member_found",
-        Event::SignUpPosted { .. } => "sign_up_posted",
-        Event::JoinRequestPosted { .. } => "join_request_posted",
-        Event::ApprovalRequestPosted { .. } => "approval_request_posted",
-        Event::DirectMessageSent { .. } => "direct_message_sent",
+        Event::Posted { .. } => "posted",
     }
 }
 
@@ -403,9 +400,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::LinkNotice { .. } => "link_notice",
         Action::FindMember { .. } => "find_member",
         Action::SyncRoles { .. } => "sync_roles",
-        Action::PostApprovalRequest { .. } => "post_approval_request",
-        Action::PostJoinRequest { .. } => "post_join_request",
-        Action::PostSignUp { .. } => "post_sign_up",
+        Action::Post { .. } => "post",
         Action::DirectMessage { .. } => "direct_message",
         Action::EditMessage { .. } => "edit_message",
         Action::EditPost { .. } => "edit_post",

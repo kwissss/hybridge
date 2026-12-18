@@ -41,9 +41,11 @@ mod panel;
 mod panel_areas;
 mod panel_pages;
 mod panel_view;
+mod posts;
 mod purge;
 mod purge_page;
 mod roles;
+mod routes;
 mod runner;
 mod send_queue;
 mod setting;
@@ -113,6 +115,8 @@ pub use offers::Offer;
 use panel::Panels;
 pub use panel::{BotAccess, Change, PanelInput};
 pub use panel_view::{Block, Panel, PanelButton, Select, Style};
+use posts::Posts;
+pub use posts::{Post, PostTag};
 pub use purge::StayConditions;
 pub use roles::RoleSync;
 use roles::Roster;
@@ -259,6 +263,7 @@ pub struct Core {
     bans: Bans,
     joining: Joining,
     join_cards: JoinCards,
+    posts: Posts,
     waitlist: Waitlist,
     inactivity_notices: Vec<InactivityNotice>,
     limit_uses: LimitUses,
@@ -327,6 +332,7 @@ impl Core {
             purge: purge::Purge::default(),
             joining: Joining::default(),
             join_cards: JoinCards::default(),
+            posts: Posts::default(),
             unhandled: Unhandled::default(),
         }
     }
@@ -451,16 +457,7 @@ impl Core {
             Event::DiscordMessage(message) => self.discord_message(*message, now),
             Event::MemberFound { username, search } => self.member_found(&username, search, now),
             Event::DirectMessageFailed(link) => self.link_notice_failed(link),
-            Event::SignUpPosted { channel, message } => self.sign_up_posted(channel, message, now),
-            Event::JoinRequestPosted { player, message } => {
-                self.join_request_posted(&player, message)
-            }
-            Event::ApprovalRequestPosted { request, message } => {
-                self.approval_posted(request, message)
-            }
-            Event::DirectMessageSent { member, message } => {
-                self.offer_dm_sent(member, message, now)
-            }
+            Event::Posted { tag, message } => self.posted(tag, message, now),
         }
     }
 
