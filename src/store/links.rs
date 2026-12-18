@@ -6,7 +6,7 @@ use super::{Store, discord_id, sql_id, unix};
 use crate::bridge::{Link, OldKind, OldRow, Refusal};
 
 impl Store {
-    pub fn links(&self) -> Vec<Link> {
+    pub(super) fn links(&self) -> Vec<Link> {
         self.rows(
             "links",
             "SELECT discord, uuid, minecraft FROM links WHERE uuid IS NOT NULL ORDER BY rowid",
@@ -22,7 +22,7 @@ impl Store {
         )
     }
 
-    pub fn save_links(&self, links: &[Link]) {
+    pub(super) fn save_links(&self, links: &[Link]) {
         self.write("links", |transaction| {
             transaction.execute("DELETE FROM links", [])?;
             for link in links {
@@ -35,7 +35,7 @@ impl Store {
         });
     }
 
-    pub fn link_notices(&self) -> Vec<Link> {
+    pub(super) fn link_notices(&self) -> Vec<Link> {
         self.rows(
             "link notices",
             "SELECT discord, uuid, minecraft FROM link_notices WHERE uuid IS NOT NULL ORDER BY rowid",
@@ -51,7 +51,7 @@ impl Store {
         )
     }
 
-    pub fn save_link_notices(&self, notices: &[Link]) {
+    pub(super) fn save_link_notices(&self, notices: &[Link]) {
         self.write("link notices", |transaction| {
             transaction.execute("DELETE FROM link_notices", [])?;
             for link in notices {
@@ -64,7 +64,7 @@ impl Store {
         });
     }
 
-    pub fn link_refusals(&self) -> Vec<Refusal> {
+    pub(super) fn link_refusals(&self) -> Vec<Refusal> {
         self.rows(
             "link refusals",
             "SELECT uuid, discord, named FROM link_refusals ORDER BY rowid",
@@ -80,7 +80,7 @@ impl Store {
         )
     }
 
-    pub fn save_link_refusals(&self, refusals: &[Refusal]) {
+    pub(super) fn save_link_refusals(&self, refusals: &[Refusal]) {
         self.write("link refusals", |transaction| {
             transaction.execute("DELETE FROM link_refusals", [])?;
             for refusal in refusals {
@@ -96,7 +96,7 @@ impl Store {
 
     // The core has no clock of its own, so the store keeps each mute's end as Unix time and
     // the core gets the time left.
-    pub fn mutes(&self, now: SystemTime) -> Vec<(String, Duration)> {
+    pub(super) fn mutes(&self, now: SystemTime) -> Vec<(String, Duration)> {
         let now = unix(now);
         self.rows(
             "mutes",
@@ -112,7 +112,7 @@ impl Store {
         )
     }
 
-    pub fn save_mutes(&self, mutes: &[(String, Duration)], now: SystemTime) {
+    pub(super) fn save_mutes(&self, mutes: &[(String, Duration)], now: SystemTime) {
         let now = unix(now);
         self.write("mutes", |transaction| {
             transaction.execute("DELETE FROM mutes", [])?;
@@ -128,7 +128,7 @@ impl Store {
     }
 
     // An expired mute is no row to convert.
-    pub fn old_rows(&self, now: SystemTime) -> Vec<OldRow> {
+    pub(super) fn old_rows(&self, now: SystemTime) -> Vec<OldRow> {
         let now = unix(now);
         self.rows(
             "rows from before UUIDs",
@@ -155,12 +155,30 @@ impl Store {
         )
     }
 
-    pub fn forget_old_rows(&self, name: &str) {
+    pub(super) fn save_old_rows(&self, rows: &[OldRow], now: SystemTime) {
+        let now = unix(now);
         self.write("rows from before UUIDs", |transaction| {
-            transaction.execute(
-                "DELETE FROM old_rows WHERE name = ?1 COLLATE NOCASE",
-                [name],
-            )?;
+            transaction.execute("DELETE FROM old_rows", [])?;
+            for row in rows {
+                let (kind, discord, until, named) = match &row.kind {
+                    OldKind::Link(member) => ("link", Some(sql_id(*member)), None, None),
+                    OldKind::LinkNotice(member) => {
+                        ("link notice", Some(sql_id(*member)), None, None)
+                    }
+                    OldKind::Refusal { member, named } => {
+                        ("refusal", Some(sql_id(*member)), None, named.as_deref())
+                    }
+                    OldKind::Mute(left) => {
+                        let left = i64::try_from(left.as_secs()).unwrap_or(i64::MAX);
+                        ("mute", None, Some(now.saturating_add(left)), None)
+                    }
+                };
+                transaction.execute(
+                    "INSERT INTO old_rows (name, kind, discord, until, named) \
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                    params![row.name, kind, discord, until, named],
+                )?;
+            }
             Ok(())
         });
     }

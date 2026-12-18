@@ -23,7 +23,7 @@ fn a_mute_over_the_limit_is_refused_with_an_alert() {
         core.handle(officer_slash("mute", &["Steve", "1h"], "t1"), now),
         [
             deferred_privately("t1"),
-            Action::SaveLimitUses(vec![counted(DailyLimit::Mute, 2)]),
+            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Mute, 2)])),
             Action::SendInGame("g mute Steve 1h".into()),
         ]
     );
@@ -165,11 +165,16 @@ fn the_kick_after_a_ban_is_outside_the_kick_limit() {
 #[test]
 fn an_action_counts_for_24_hours_also_after_a_restart() {
     // The store kept two mutes from before the start.
-    let (mut core, now) = ready_core_with(Settings {
-        mute_limit: Some(2),
-        limit_uses: vec![counted(DailyLimit::Mute, 0), counted(DailyLimit::Mute, 1)],
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with((
+        Settings {
+            mute_limit: Some(2),
+            ..settings()
+        },
+        Kept {
+            limit_uses: vec![counted(DailyLimit::Mute, 0), counted(DailyLimit::Mute, 1)],
+            ..Kept::default()
+        },
+    ));
     let text = "You reached your daily limit of 2 mutes. You can mute again <t:1700086400:R>.";
     assert_eq!(
         core.handle(officer_slash("mute", &["Steve", "1h"], "t1"), now)[0],
@@ -186,10 +191,10 @@ fn an_action_counts_for_24_hours_also_after_a_restart() {
         core.handle(officer_slash("mute", &["Steve", "1h"], "t1"), after)[..2],
         [
             deferred_privately("t1"),
-            Action::SaveLimitUses(vec![
+            Action::Save(Part::LimitUses(vec![
                 counted(DailyLimit::Mute, 1),
                 counted(DailyLimit::Mute, 86_400)
-            ]),
+            ])),
         ]
     );
 }
@@ -230,11 +235,16 @@ fn admins_have_no_limit() {
 
 #[test]
 fn a_limit_that_is_off_refuses_nothing() {
-    let (mut core, now) = ready_core_with(Settings {
-        mute_limit: None,
-        limit_uses: vec![counted(DailyLimit::Mute, 0); 30],
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with((
+        Settings {
+            mute_limit: None,
+            ..settings()
+        },
+        Kept {
+            limit_uses: vec![counted(DailyLimit::Mute, 0); 30],
+            ..Kept::default()
+        },
+    ));
     assert_eq!(
         core.handle(officer_slash("mute", &["Steve", "1h"], "t1"), now)[0],
         deferred_privately("t1")

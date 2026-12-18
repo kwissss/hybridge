@@ -83,18 +83,23 @@ pub(super) fn state(queue: &[u64], sign_up: Option<MessageRef>) -> WaitlistState
 }
 
 fn saved(queue: &[u64], sign_up: Option<MessageRef>) -> Action {
-    Action::SaveWaitlist(state(queue, sign_up))
+    Action::Save(Part::Waitlist(state(queue, sign_up)))
 }
 
 // The sign-up message is posted, and Steve (8) and Alex (9) are linked.
-pub(super) fn open_waitlist() -> Settings {
-    Settings {
-        waitlist_channel: Some(id(SIGN_UP_CHANNEL)),
-        links: vec![link(8, "Steve"), link(9, "Alex")],
-        player_names: super::auto_links::directory_knows(&["Steve", "Alex"]),
-        waitlist: state(&[], Some(sign_up_ref())),
-        ..settings()
-    }
+pub(super) fn open_waitlist() -> (Settings, Kept) {
+    (
+        Settings {
+            waitlist_channel: Some(id(SIGN_UP_CHANNEL)),
+            ..settings()
+        },
+        Kept {
+            links: vec![link(8, "Steve"), link(9, "Alex")],
+            player_names: super::auto_links::directory_knows(&["Steve", "Alex"]),
+            waitlist: state(&[], Some(sign_up_ref())),
+            ..Kept::default()
+        },
+    )
 }
 
 #[test]
@@ -163,7 +168,7 @@ fn a_refused_sign_up_message_alerts_the_admins() {
 
 #[test]
 fn the_sign_up_message_is_posted_at_start_when_it_is_missing() {
-    let mut core = Core::new(Settings {
+    let mut core = core_from(Settings {
         waitlist_channel: Some(id(SIGN_UP_CHANNEL)),
         ..settings()
     });
@@ -174,7 +179,7 @@ fn the_sign_up_message_is_posted_at_start_when_it_is_missing() {
             card: sign_up(EMPTY, "Nobody is waiting."),
         }]
     );
-    let mut core = Core::new(open_waitlist());
+    let mut core = core_from(open_waitlist());
     assert_eq!(core.handle(Event::Tick, Instant::now()), []);
 }
 
@@ -219,9 +224,15 @@ fn linked_players_join_and_leave_the_queue() {
 
 #[test]
 fn a_closed_waitlist_takes_nobody() {
-    let (mut core, now) = connected_core_with(Settings {
-        waitlist_channel: None,
-        ..open_waitlist()
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = open_waitlist();
+        (
+            Settings {
+                waitlist_channel: None,
+                ..settings
+            },
+            kept,
+        )
     });
     assert_eq!(
         core.handle(press("waitlist:join", 8), now),
@@ -231,9 +242,15 @@ fn a_closed_waitlist_takes_nobody() {
 
 #[test]
 fn the_queue_survives_a_restart() {
-    let (mut core, now) = connected_core_with(Settings {
-        waitlist: state(&[9], Some(sign_up_ref())),
-        ..open_waitlist()
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = open_waitlist();
+        (
+            settings,
+            Kept {
+                waitlist: state(&[9], Some(sign_up_ref())),
+                ..kept
+            },
+        )
     });
     assert_eq!(
         core.handle(press("waitlist:join", 8), now)[2],
@@ -244,11 +261,19 @@ fn the_queue_survives_a_restart() {
 #[test]
 fn join_requests_show_the_place_on_the_waitlist() {
     const LINKED: &str = "🔗 Linked to <@8>.";
-    let queued = |queue: Vec<u64>, auto_accept| Settings {
-        auto_accept,
-        lookups: false,
-        waitlist: state(&queue, Some(sign_up_ref())),
-        ..open_waitlist()
+    let queued = |queue: Vec<u64>, auto_accept| {
+        let (settings, kept) = open_waitlist();
+        (
+            Settings {
+                auto_accept,
+                lookups: false,
+                ..settings
+            },
+            Kept {
+                waitlist: state(&queue, Some(sign_up_ref())),
+                ..kept
+            },
+        )
     };
     let cases = [
         (
@@ -266,10 +291,16 @@ fn join_requests_show_the_place_on_the_waitlist() {
         ),
         (
             "outside the queue, with auto-accept on",
-            Settings {
-                links: vec![link(9, "Alex")],
-                player_names: super::auto_links::directory_knows(&["Alex", "Steve"]),
-                ..queued(vec![9], true)
+            {
+                let (settings, kept) = queued(vec![9], true);
+                (
+                    settings,
+                    Kept {
+                        links: vec![link(9, "Alex")],
+                        player_names: super::auto_links::directory_knows(&["Alex", "Steve"]),
+                        ..kept
+                    },
+                )
             },
             known(
                 request_post(
@@ -302,9 +333,15 @@ fn join_requests_show_the_place_on_the_waitlist() {
 
 #[test]
 fn officers_see_the_queue_and_remove_a_player() {
-    let (mut core, now) = connected_core_with(Settings {
-        waitlist: state(&[8, 9], Some(sign_up_ref())),
-        ..open_waitlist()
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = open_waitlist();
+        (
+            settings,
+            Kept {
+                waitlist: state(&[8, 9], Some(sign_up_ref())),
+                ..kept
+            },
+        )
     });
     let opened = core.handle(
         input("open:joining", &[], &[OFFICER_ROLE], false, "t1"),
@@ -342,9 +379,15 @@ fn the_sign_up_message_shows_the_queue_as_a_bar() {
         ),
     ];
     for (queue, bar, waiting) in cases {
-        let (mut core, now) = connected_core_with(Settings {
-            waitlist: state(&queue, Some(sign_up_ref())),
-            ..open_waitlist()
+        let (mut core, now) = connected_core_with({
+            let (settings, kept) = open_waitlist();
+            (
+                settings,
+                Kept {
+                    waitlist: state(&queue, Some(sign_up_ref())),
+                    ..kept
+                },
+            )
         });
         let actions = core.handle(press("waitlist:join", 8), now);
         assert!(actions.contains(&edited(bar, waiting)), "{actions:?}");

@@ -4,7 +4,7 @@ use super::{Store, discord_id, sql_id, time, unix};
 use crate::bridge::{Departure, Kick};
 
 impl Store {
-    pub fn departures(&self) -> Vec<Departure> {
+    pub(super) fn departures(&self) -> Vec<Departure> {
         self.rows(
             "the departures",
             "SELECT uuid, name, at, officer, kicker, reason FROM departures ORDER BY rowid",
@@ -29,25 +29,30 @@ impl Store {
         )
     }
 
-    pub fn save_departure(&self, departure: &Departure) {
-        let (officer, kicker, reason) = match &departure.kick {
-            Some(Kick::Discord { officer, reason }) => (Some(sql_id(*officer)), None, Some(reason)),
-            Some(Kick::Game { by }) => (None, Some(by), None),
-            None => (None, None, None),
-        };
-        self.write("a departure", |transaction| {
-            transaction.execute(
-                "INSERT INTO departures (uuid, name, at, officer, kicker, reason) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![
-                    departure.uuid,
-                    departure.name,
-                    unix(departure.at),
-                    officer,
-                    kicker,
-                    reason
-                ],
-            )?;
+    pub(super) fn save_departures(&self, departures: &[Departure]) {
+        self.write("the departures", |transaction| {
+            transaction.execute("DELETE FROM departures", [])?;
+            for departure in departures {
+                let (officer, kicker, reason) = match &departure.kick {
+                    Some(Kick::Discord { officer, reason }) => {
+                        (Some(sql_id(*officer)), None, Some(reason))
+                    }
+                    Some(Kick::Game { by }) => (None, Some(by), None),
+                    None => (None, None, None),
+                };
+                transaction.execute(
+                    "INSERT INTO departures (uuid, name, at, officer, kicker, reason) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    params![
+                        departure.uuid,
+                        departure.name,
+                        unix(departure.at),
+                        officer,
+                        kicker,
+                        reason
+                    ],
+                )?;
+            }
             Ok(())
         });
     }

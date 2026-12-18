@@ -15,14 +15,19 @@ const POLARBLUNK_JOINED: &str = "[MVP+] PolarBlunk joined the guild!";
 // PolarBlunk go out one after another.
 fn three_in_flight() -> (Core, Instant) {
     let (mut core, now) = listed_without_key(
-        Settings {
-            last_seen: vec![seen("a1", "Alex", LONG_AGO)],
-            stay: stay(Some(30), None),
-            bans: vec![ban("griefing", None)],
-            auto_accept: true,
-            links: vec![link(9, "PolarBlunk")],
-            ..settings()
-        },
+        (
+            Settings {
+                stay: stay(Some(30), None),
+                auto_accept: true,
+                ..settings()
+            },
+            Kept {
+                last_seen: vec![seen("a1", "Alex", LONG_AGO)],
+                bans: vec![ban("griefing", None)],
+                links: vec![link(9, "PolarBlunk")],
+                ..Kept::default()
+            },
+        ),
         four_members(),
     );
     core.handle(click("purge:review", &[], "b1"), now);

@@ -186,11 +186,13 @@ pub(super) fn stay(last_seen_days: Option<u32>, min_experience: Option<u32>) -> 
 }
 
 // The page is open without a key, and the member list came.
-pub(super) fn listed_without_key(settings: Settings, list: Vec<Event>) -> (Core, Instant) {
-    let (mut core, now) = ready_core_with(Settings {
+pub(super) fn listed_without_key(start: (Settings, Kept), list: Vec<Event>) -> (Core, Instant) {
+    let (settings, kept) = start;
+    let settings = Settings {
         lookups: false,
         ..settings
-    });
+    };
+    let (mut core, now) = ready_core_with((settings, kept));
     let opened = admin_opens(&mut core, now);
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
@@ -199,16 +201,21 @@ pub(super) fn listed_without_key(settings: Settings, list: Vec<Event>) -> (Core,
 }
 
 // Alex was last seen long ago and Bob a day ago. Steve is online.
-fn alex_and_bob() -> Settings {
-    Settings {
-        last_seen: vec![
-            seen("a1", "Alex", LONG_AGO),
-            seen("b2", "Bob", 1_699_900_000),
-            seen("c3", "Steve", LONG_AGO),
-        ],
-        stay: stay(Some(30), None),
-        ..settings()
-    }
+fn alex_and_bob() -> (Settings, Kept) {
+    (
+        Settings {
+            stay: stay(Some(30), None),
+            ..settings()
+        },
+        Kept {
+            last_seen: vec![
+                seen("a1", "Alex", LONG_AGO),
+                seen("b2", "Bob", 1_699_900_000),
+                seen("c3", "Steve", LONG_AGO),
+            ],
+            ..Kept::default()
+        },
+    )
 }
 
 #[test]
@@ -235,9 +242,15 @@ fn without_a_key_the_list_holds_the_members_not_seen_for_longer_than_the_conditi
 #[test]
 fn without_a_key_the_guild_experience_condition_does_not_apply() {
     let (mut core, later) = listed_without_key(
-        Settings {
-            stay: stay(None, Some(1_000_000)),
-            ..alex_and_bob()
+        {
+            let (settings, kept) = alex_and_bob();
+            (
+                Settings {
+                    stay: stay(None, Some(1_000_000)),
+                    ..settings
+                },
+                kept,
+            )
         },
         four_members(),
     );
@@ -256,27 +269,32 @@ fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list()
         listed("[MVP+] Alex ●  Bob ●  Carl ●  ", &[false, false, false]),
     ]);
     let (mut core, later) = listed_without_key(
-        Settings {
-            last_seen: vec![
-                seen("a1", "Alex", LONG_AGO),
-                seen("b2", "Bob", LONG_AGO),
-                seen("c3", "Steve", LONG_AGO),
-            ],
-            links: vec![Link {
-                uuid: "a1".into(),
-                ..super::auto_links::link(8, "Alex")
-            }],
-            inactivity_notices: vec![InactivityNotice {
-                member: NonZeroU64::new(8).unwrap(),
-                reason: "vacation".into(),
-                until: std::time::UNIX_EPOCH + Duration::from_secs(1_701_000_000),
-            }],
-            stay: StayConditions {
-                protected_ranks: vec!["Officer".into()],
-                ..stay(Some(30), None)
+        (
+            Settings {
+                stay: StayConditions {
+                    protected_ranks: vec!["Officer".into()],
+                    ..stay(Some(30), None)
+                },
+                ..settings()
             },
-            ..settings()
-        },
+            Kept {
+                last_seen: vec![
+                    seen("a1", "Alex", LONG_AGO),
+                    seen("b2", "Bob", LONG_AGO),
+                    seen("c3", "Steve", LONG_AGO),
+                ],
+                links: vec![Link {
+                    uuid: "a1".into(),
+                    ..super::auto_links::link(8, "Alex")
+                }],
+                inactivity_notices: vec![InactivityNotice {
+                    member: NonZeroU64::new(8).unwrap(),
+                    reason: "vacation".into(),
+                    until: std::time::UNIX_EPOCH + Duration::from_secs(1_701_000_000),
+                }],
+                ..Kept::default()
+            },
+        ),
         list,
     );
     let shown = text(panel_of(
@@ -299,11 +317,13 @@ fn listed_with_key(stay: StayConditions) -> (Core, Instant) {
 }
 
 fn listed_with_guild(stay: StayConditions, guild: &str) -> (Core, Instant) {
-    let (mut core, now) = ready_core_with(Settings {
-        last_seen: vec![seen(STEVE, "Steve", LONG_AGO)],
-        stay,
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with((
+        Settings { stay, ..settings() },
+        Kept {
+            last_seen: vec![seen(STEVE, "Steve", LONG_AGO)],
+            ..Kept::default()
+        },
+    ));
     let opened = admin_opens(&mut core, now);
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
     let uuid = Fetch::Uuid("kristiaaaaaaaaan".into());
@@ -411,14 +431,19 @@ fn the_confirmation_shows_a_long_list_over_pages() {
             .map(|name| listed(&format!("[VIP] {name} ●  "), &[false])),
     );
     let (mut core, later) = listed_without_key(
-        Settings {
-            last_seen: names
-                .iter()
-                .map(|name| seen(&name.to_lowercase(), name, LONG_AGO))
-                .collect(),
-            stay: stay(Some(30), None),
-            ..settings()
-        },
+        (
+            Settings {
+                stay: stay(Some(30), None),
+                ..settings()
+            },
+            Kept {
+                last_seen: names
+                    .iter()
+                    .map(|name| seen(&name.to_lowercase(), name, LONG_AGO))
+                    .collect(),
+                ..Kept::default()
+            },
+        ),
         list_of(rows),
     );
     let actions = core.handle(click("purge:review", &[], "b1"), later);

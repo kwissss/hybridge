@@ -10,7 +10,7 @@ fn lines(text: &str) -> Vec<String> {
 }
 
 impl Store {
-    pub fn motd_schedule(&self) -> Option<MotdSchedule> {
+    pub(super) fn motd_schedule(&self) -> Option<MotdSchedule> {
         self.connection()
             .query_row(
                 "SELECT lines, start_at, end_at, officer, previous FROM motd_schedule",
@@ -35,7 +35,7 @@ impl Store {
             .flatten()
     }
 
-    pub fn save_motd_schedule(&self, schedule: Option<&MotdSchedule>) {
+    pub(super) fn save_motd_schedule(&self, schedule: Option<&MotdSchedule>) {
         self.write("the MOTD schedule", |transaction| {
             transaction.execute("DELETE FROM motd_schedule", [])?;
             if let Some(schedule) = schedule {

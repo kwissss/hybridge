@@ -119,7 +119,7 @@ fn mute_runs_in_game_and_answers_with_hypixels_reply() {
         actions,
         [
             deferred_privately("t1"),
-            Action::SaveLimitUses(vec![counted(DailyLimit::Mute, 2)]),
+            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Mute, 2)])),
             Action::SendInGame("g mute Steve 1h".into())
         ]
     );

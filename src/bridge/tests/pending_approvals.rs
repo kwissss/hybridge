@@ -28,23 +28,29 @@ fn the_store_keeps_a_posted_request_until_it_is_answered() {
     };
     assert_eq!(
         core.handle(posted, now),
-        [Action::SavePendingApprovals(vec![pending()])]
+        [Action::Save(Part::PendingApprovals(vec![pending()]))]
     );
     let denied = core.handle(
         press_by("deny:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
         now,
     );
-    assert_eq!(denied.last(), Some(&Action::SavePendingApprovals(vec![])));
+    assert_eq!(
+        denied.last(),
+        Some(&Action::Save(Part::PendingApprovals(vec![])))
+    );
 }
 
 // A request does not survive a restart, so the next start ends each one that the store
 // kept.
 #[test]
 fn a_restart_ends_each_kept_request() {
-    let mut core = Core::new(Settings {
-        pending_approvals: vec![pending()],
-        ..with_approval()
-    });
+    let mut core = core_from((
+        with_approval(),
+        Kept {
+            pending_approvals: vec![pending()],
+            ..Kept::default()
+        },
+    ));
     assert_eq!(
         core.handle(Event::Tick, Instant::now()),
         [
@@ -66,7 +72,7 @@ fn a_restart_ends_each_kept_request() {
                 "The bridge restarted, so your request for /demote Steve ended and did not run. \
                  Run the command again if it is still needed."
             ),
-            Action::SavePendingApprovals(vec![]),
+            Action::Save(Part::PendingApprovals(vec![])),
         ]
     );
 }

@@ -8,7 +8,7 @@ use super::{Definition, Level, audit_embed, failure_embed, find, result_embed};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::{RED, YELLOW, unix};
 use crate::bridge::officer_actions::{OfficerAction, Reply, Work};
-use crate::bridge::{Action, Button, ButtonPress, Card, Core, MessageRef, Response};
+use crate::bridge::{Action, Button, ButtonPress, Card, Core, MessageRef, Part, Response};
 
 const APPROVAL_TIME: Duration = Duration::from_secs(24 * 3600);
 const ENDED: &str = "Nobody approved it within 24 hours.";
@@ -264,7 +264,7 @@ impl Core {
             })
             .collect();
         pending.sort_by_key(|kept| kept.post.message);
-        Action::SavePendingApprovals(pending)
+        Action::Save(Part::PendingApprovals(pending))
     }
 
     // A request does not survive a restart, so the start ends each one from before it.

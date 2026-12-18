@@ -10,37 +10,42 @@ fn page_open() -> (Core, Instant) {
 }
 
 fn page_open_with(inactivity_notices: Vec<InactivityNotice>) -> (Core, Instant) {
-    let (mut core, now) = ready_core_with(Settings {
-        inactivity_notices,
-        links: vec![super::auto_links::link(7, "Steve")],
-        player_names: vec![
-            PlayerName {
-                uuid: super::auto_links::STEVE.into(),
-                name: "Steve".into(),
-                at: wall(0),
-            },
-            PlayerName {
+    let (mut core, now) = ready_core_with((
+        Settings {
+            lookups: false,
+            ..settings()
+        },
+        Kept {
+            inactivity_notices,
+            links: vec![super::auto_links::link(7, "Steve")],
+            player_names: vec![
+                PlayerName {
+                    uuid: super::auto_links::STEVE.into(),
+                    name: "Steve".into(),
+                    at: wall(0),
+                },
+                PlayerName {
+                    uuid: "fedcba9876543210fedcba9876543210".into(),
+                    name: "Bob".into(),
+                    at: wall(0),
+                },
+            ],
+            last_seen: vec![Seen {
+                uuid: "0123456789abcdef0123456789abcdef".into(),
+                name: "Alex".into(),
+                at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
+            }],
+            bans: vec![Ban {
                 uuid: "fedcba9876543210fedcba9876543210".into(),
-                name: "Bob".into(),
-                at: wall(0),
-            },
-        ],
-        last_seen: vec![Seen {
-            uuid: "0123456789abcdef0123456789abcdef".into(),
-            name: "Alex".into(),
-            at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
-        }],
-        bans: vec![Ban {
-            uuid: "fedcba9876543210fedcba9876543210".into(),
-            player: "Bob".into(),
-            reason: "griefing".into(),
-            officer: NonZeroU64::new(8).unwrap(),
-            at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
-            until: Some(std::time::UNIX_EPOCH + Duration::from_secs(1_800_000_000)),
-        }],
-        lookups: false,
-        ..settings()
-    });
+                player: "Bob".into(),
+                reason: "griefing".into(),
+                officer: NonZeroU64::new(8).unwrap(),
+                at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
+                until: Some(std::time::UNIX_EPOCH + Duration::from_secs(1_800_000_000)),
+            }],
+            ..Kept::default()
+        },
+    ));
     let opened = officer_opens(&mut core, now);
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
@@ -407,7 +412,7 @@ fn a_submitted_form_runs_the_command_with_its_answers() {
         core.handle(card_submit("member:mute:Steve", &["1h"], &officer), now),
         [
             deferred(submit_interaction()),
-            Action::SaveLimitUses(vec![counted(DailyLimit::Mute, 2)]),
+            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Mute, 2)])),
             Action::SendInGame("g mute Steve 1h".into())
         ]
     );
@@ -533,11 +538,16 @@ fn a_form_answer_that_the_command_refuses_gets_its_refusal() {
 
 #[test]
 fn a_kick_from_the_card_over_the_daily_limit_is_refused() {
-    let (mut core, now) = ready_core_with(Settings {
-        kick_limit: Some(1),
-        limit_uses: vec![counted(DailyLimit::Kick, 0)],
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with((
+        Settings {
+            kick_limit: Some(1),
+            ..settings()
+        },
+        Kept {
+            limit_uses: vec![counted(DailyLimit::Kick, 0)],
+            ..Kept::default()
+        },
+    ));
     let text = "You reached your daily limit of 1 kick. You can kick again <t:1700086400:R>.";
     assert_eq!(
         core.handle(

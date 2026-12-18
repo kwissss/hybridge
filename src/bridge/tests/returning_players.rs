@@ -8,9 +8,9 @@ const LEFT: &str = "[VIP] Steve left the guild!";
 fn departures(actions: Vec<Action>) -> Vec<Departure> {
     actions
         .into_iter()
-        .filter_map(|action| match action {
-            Action::SaveDeparture(departure) => Some(departure),
-            _ => None,
+        .flat_map(|action| match action {
+            Action::Save(Part::Departures(departures)) => departures,
+            _ => Vec::new(),
         })
         .collect()
 }
@@ -88,14 +88,17 @@ fn a_join_request_shows_the_leaves_and_kicks_of_the_player() {
         officer: OFFICER,
         reason: "spam".into(),
     };
-    let (mut core, now) = connected_core_with(Settings {
-        departures: vec![
-            steve_left(1_600_000_000, None),
-            steve_left(1_650_000_000, Some(Kick::Game { by: "Boss".into() })),
-            steve_left(1_690_000_000, Some(kick)),
-        ],
-        ..without_key()
-    });
+    let (mut core, now) = connected_core_with((
+        without_key(),
+        Kept {
+            departures: vec![
+                steve_left(1_600_000_000, None),
+                steve_left(1_650_000_000, Some(Kick::Game { by: "Boss".into() })),
+                steve_left(1_690_000_000, Some(kick)),
+            ],
+            ..Kept::default()
+        },
+    ));
     assert_eq!(
         core.handle(line(REQUEST), now),
         [Action::Fetch(Fetch::Uuid("steve".into()))]
@@ -108,7 +111,7 @@ fn a_join_request_shows_the_leaves_and_kicks_of_the_player() {
     let mut card = request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true);
     card.sections.push(history.join("\n"));
     assert_eq!(
-        without_saved_names(core.handle(mojang_steve(), now)),
+        without_saves(core.handle(mojang_steve(), now)),
         [known(
             Action::PostJoinRequest {
                 channel: OFFICER_CHANNEL,
@@ -126,10 +129,13 @@ fn a_long_history_shows_the_latest_five_departures() {
     let leaves = (1..=7)
         .map(|n| steve_left(1_600_000_000 + n, None))
         .collect();
-    let (mut core, now) = connected_core_with(Settings {
-        departures: leaves,
-        ..without_key()
-    });
+    let (mut core, now) = connected_core_with((
+        without_key(),
+        Kept {
+            departures: leaves,
+            ..Kept::default()
+        },
+    ));
     core.handle(line(REQUEST), now);
     let history = [
         "🚪 Left the guild on <t:1600000003:f>.",
@@ -142,7 +148,7 @@ fn a_long_history_shows_the_latest_five_departures() {
     let mut card = request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true);
     card.sections.push(history.join("\n"));
     assert_eq!(
-        without_saved_names(core.handle(mojang_steve(), now)),
+        without_saves(core.handle(mojang_steve(), now)),
         [known(
             Action::PostJoinRequest {
                 channel: OFFICER_CHANNEL,
@@ -161,13 +167,16 @@ fn a_player_without_departures_gets_no_history() {
         name: "Alex".into(),
         ..steve_left(1_600_000_000, None)
     };
-    let (mut core, now) = connected_core_with(Settings {
-        departures: vec![alex],
-        ..without_key()
-    });
+    let (mut core, now) = connected_core_with((
+        without_key(),
+        Kept {
+            departures: vec![alex],
+            ..Kept::default()
+        },
+    ));
     core.handle(line(REQUEST), now);
     assert_eq!(
-        without_saved_names(core.handle(mojang_steve(), now)),
+        without_saves(core.handle(mojang_steve(), now)),
         [known(
             request_post("Steve", &[NOT_LINKED, NOT_BANNED], "", true),
             STEVE
@@ -185,7 +194,7 @@ fn a_new_name_after_the_leave_keeps_the_history() {
     card.sections
         .push("🚪 Left the guild on <t:1700000002:f> as **OldSteve**.".into());
     assert_eq!(
-        without_saved_names(core.handle(mojang("Steve"), now)),
+        without_saves(core.handle(mojang("Steve"), now)),
         [known(
             Action::PostJoinRequest {
                 channel: OFFICER_CHANNEL,

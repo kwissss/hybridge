@@ -4,7 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 use super::answer_style::plural;
 use super::commands::Definition;
 use super::embeds::{RED, alert, unix};
-use super::{Action, Core};
+use super::{Action, Core, Part};
 
 const WINDOW: Duration = Duration::from_secs(24 * 3600);
 
@@ -125,6 +125,6 @@ impl Core {
             limit,
             at: wall,
         });
-        Some(Action::SaveLimitUses(list.clone()))
+        Some(Action::Save(Part::LimitUses(list.clone())))
     }
 }

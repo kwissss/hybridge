@@ -98,32 +98,17 @@ async fn main() -> ExitCode {
     let (role_jobs, mut role_worker) = discord::role_sync::spawn(token.clone());
     let panel_poster = PanelPoster::new(token.clone());
     let member_finder = Arc::new(MemberFinder::new(token.clone()));
+    let wall_start = SystemTime::now();
     let mut settings = Settings {
         lookups: api_key.is_some(),
-        links: store.links(),
-        link_notices: store.link_notices(),
-        link_refusals: store.link_refusals(),
-        mutes: store.mutes(SystemTime::now()),
-        old_rows: store.old_rows(SystemTime::now()),
-        wall_start: SystemTime::now(),
-        history: store.history(5),
-        last_seen: store.last_seen(),
-        bans: store.bans(),
-        waitlist: store.waitlist(SystemTime::now()),
-        motd_schedule: store.motd_schedule(),
-        inactivity_notices: store.inactivity_notices(),
-        limit_uses: store.limit_uses(),
-        join_dates: store.join_dates(),
-        player_names: store.player_names(),
-        departures: store.departures(),
-        pending_approvals: store.pending_approvals(),
+        wall_start,
         ..Settings::default()
     };
     for (key, value, source) in &config.settings {
         settings.set(*key, value.clone());
         settings.sources.push((*key, source.clone()));
     }
-    let core = Core::new(settings);
+    let core = Core::new(settings, store.kept(wall_start));
     let (store_jobs, mut store_worker) = store::spawn(store.clone());
     let shutdown = events.clone();
     let fetched = events.clone();

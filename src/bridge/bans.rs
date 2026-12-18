@@ -9,7 +9,7 @@ use super::directory::Waiting;
 use super::embeds::{Embed, GREEN, YELLOW, unix};
 use super::officer_actions::{OfficerAction, Reply, Work};
 use super::panel_pages::Area;
-use super::{Action, Core, Interaction, Response, durations, in_game};
+use super::{Action, Core, Interaction, Part, Response, durations, in_game};
 
 // A player whom the guild keeps out. It follows the UUID, so a new name does not escape it.
 #[derive(Debug, Clone, PartialEq)]
@@ -258,7 +258,7 @@ impl Core {
         };
         let audit = ban_audit(&ban, action.approval);
         self.bans.list.push(ban);
-        actions.extend([Action::SaveBans(self.bans.list.clone()), audit]);
+        actions.extend([Action::Save(Part::Bans(self.bans.list.clone())), audit]);
         actions.extend(self.redraw_panels(|area| area == Area::Bans));
         actions
     }
@@ -296,7 +296,7 @@ impl Core {
     pub(super) fn lift_ban(&mut self, index: usize, officer: NonZeroU64) -> Vec<Action> {
         let ban = self.bans.list.remove(index);
         vec![
-            Action::SaveBans(self.bans.list.clone()),
+            Action::Save(Part::Bans(self.bans.list.clone())),
             Action::audit(Embed {
                 fields: vec![
                     ("Member".into(), format!("<@{officer}>")),
@@ -317,7 +317,7 @@ impl Core {
         if ended.is_empty() {
             return vec![];
         }
-        let mut actions = vec![Action::SaveBans(self.bans.list.clone())];
+        let mut actions = vec![Action::Save(Part::Bans(self.bans.list.clone()))];
         actions.extend(ended.iter().map(|ban| {
             let text = format!("The ban of {} ended.", ban.player);
             Action::audit(result_embed("Ban", &text, YELLOW))

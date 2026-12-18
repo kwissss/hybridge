@@ -4,7 +4,7 @@ use super::{Store, discord_id, sql_id, time, unix};
 use crate::bridge::InactivityNotice;
 
 impl Store {
-    pub fn inactivity_notices(&self) -> Vec<InactivityNotice> {
+    pub(super) fn inactivity_notices(&self) -> Vec<InactivityNotice> {
         self.rows(
             "inactivity notices",
             "SELECT member, reason, until FROM inactivity ORDER BY until",
@@ -20,7 +20,7 @@ impl Store {
         )
     }
 
-    pub fn save_inactivity_notices(&self, notices: &[InactivityNotice]) {
+    pub(super) fn save_inactivity_notices(&self, notices: &[InactivityNotice]) {
         self.write("inactivity notices", |transaction| {
             transaction.execute("DELETE FROM inactivity", [])?;
             for notice in notices {

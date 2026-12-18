@@ -2,8 +2,8 @@ use super::auto_links::MOJANG_STEVE;
 use super::members_page::{feed, four_members};
 use super::*;
 
-fn stored(names: &[&str]) -> Settings {
-    Settings {
+fn stored(names: &[&str]) -> Kept {
+    Kept {
         last_seen: names
             .iter()
             .enumerate()
@@ -13,7 +13,7 @@ fn stored(names: &[&str]) -> Settings {
                 at: std::time::UNIX_EPOCH + Duration::from_secs(1_600_000_000),
             })
             .collect(),
-        ..settings()
+        ..Kept::default()
     }
 }
 

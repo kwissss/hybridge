@@ -5,7 +5,7 @@ use super::commands::result_embed;
 use super::embeds::{GREEN, RED, YELLOW, alert};
 use super::offers::{Held, Offer};
 use super::panel_pages::Area;
-use super::{Action, Button, ButtonPress, Card, Core, MessageRef, Response};
+use super::{Action, Button, ButtonPress, Card, Core, MessageRef, Part, Response};
 
 // Each player in line fills one cell, so a longer queue shows a full bar.
 const BAR_CELLS: usize = 10;
@@ -245,7 +245,7 @@ impl Core {
     }
 
     pub(super) fn save_waitlist(&self, now: Instant) -> Action {
-        Action::SaveWaitlist(WaitlistState {
+        Action::Save(Part::Waitlist(WaitlistState {
             queue: self.waitlist.queue.clone(),
             sign_up: self.waitlist.sign_up,
             offers: self
@@ -254,6 +254,6 @@ impl Core {
                 .iter()
                 .map(|held| held.stored(now))
                 .collect(),
-        })
+        }))
     }
 }

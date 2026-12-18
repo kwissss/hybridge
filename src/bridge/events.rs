@@ -1,11 +1,8 @@
 use std::collections::HashMap;
 use std::num::NonZeroU64;
-use std::time::Duration;
 
 use super::{
-    Ban, BotAccess, Card, Change, Chat, Departure, Embed, Fetch, Fetched, InactivityNotice,
-    JoinDate, LimitUse, Link, MessageRef, MotdSchedule, Panel, PanelInput, PendingApproval,
-    PlayerName, Refusal, Seen, WaitlistState,
+    BotAccess, Card, Change, Chat, Embed, Fetch, Fetched, Link, MessageRef, Panel, PanelInput, Part,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -290,12 +287,8 @@ pub enum Action {
         channel: Option<NonZeroU64>,
         embed: Embed,
     },
-    // The links changed, so the link store gets written.
-    SaveLinks(Vec<Link>),
-    SaveLinkNotices(Vec<Link>),
-    SaveRefusals(Vec<Refusal>),
-    // The rows from before UUIDs under this name are converted or dropped.
-    ForgetOldRows(String),
+    // A part of the kept state changed, so the store gets all of it.
+    Save(Part),
     // The notice about an auto-link: a DM in the panel layout that makes no sound, with a line
     // under the box. Without DMs from the bot, the member gets the box as a reply to their
     // message, which everyone in the channel sees.
@@ -311,26 +304,6 @@ pub enum Action {
         channel: Option<NonZeroU64>,
         username: String,
     },
-    // The bans changed, so the store gets all of them.
-    SaveBans(Vec<Ban>),
-    SaveLimitUses(Vec<LimitUse>),
-    SavePendingApprovals(Vec<PendingApproval>),
-    SaveWaitlist(WaitlistState),
-    // The inactivity notices changed, so the store gets all of them.
-    SaveInactivityNotices(Vec<InactivityNotice>),
-    SaveMotdSchedule(Option<MotdSchedule>),
-    // The game mutes changed, so the store gets them with the time left on each.
-    SaveMutes(Vec<(String, Duration)>),
-    // A member's last seen time changed, or the member left the guild and their row goes.
-    SaveSeen(Seen),
-    ForgetSeen(String),
-    // A member joined the guild, the guild data showed a new join date, or the anniversary
-    // was posted.
-    SaveJoinDate(JoinDate),
-    // Mojang named a player for the player directory.
-    SavePlayerName(PlayerName),
-    // A member left the guild or was kicked.
-    SaveDeparture(Departure),
     // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname.
     // The guild channel finds the Discord server.
     SyncRoles {

@@ -23,6 +23,7 @@ mod in_game;
 mod inactivity;
 mod join_cards;
 mod joining;
+mod kept;
 mod last_seen;
 mod limits;
 mod links;
@@ -98,6 +99,7 @@ pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit};
 pub use inactivity::InactivityNotice;
 use join_cards::JoinCards;
 use joining::Joining;
+pub use kept::{Kept, Part};
 use last_seen::LastSeen;
 pub use last_seen::Seen;
 use limits::LimitUses;
@@ -197,59 +199,32 @@ pub struct Settings {
     pub sources: Vec<(Key, Source)>,
     // Lookups need the admin's Hypixel API key.
     pub lookups: bool,
-    // As the link store held them at start.
-    pub links: Vec<Link>,
-    // Auto-links that their members have not heard about, as the store held them.
-    pub link_notices: Vec<Link>,
-    // Removed links that auto-link does not make again, as the store held them.
-    pub link_refusals: Vec<Refusal>,
     // Links guild members whose Hypixel profile names their Discord account.
     pub auto_link: bool,
     pub roles: RoleSync,
-    // Game mutes of guild members by UUID as the store held them, with the time left.
-    pub mutes: Vec<(String, Duration)>,
-    // Links, link notices, link refusals, and mutes from before they held the UUID.
-    pub old_rows: Vec<OldRow>,
     // The wall clock at the start, for the times in the change history.
     pub wall_start: SystemTime,
-    // The latest setting changes, newest first, as the store held them.
-    pub history: Vec<Change>,
-    // The last seen time of each guild member, as the store held them.
-    pub last_seen: Vec<Seen>,
-    // As the store held them at start.
-    pub bans: Vec<Ban>,
     // Accepts join requests from linked players who are not banned.
     pub auto_accept: bool,
     // The SkyBlock level that auto-accept asks for. 0 asks for none.
     pub min_level: u16,
     // The waitlist is open while it has a channel for its sign-up message.
     pub waitlist_channel: Option<NonZeroU64>,
-    // As the store held it at start.
-    pub waitlist: WaitlistState,
     // Sends the welcome message in guild chat when a player joins the guild.
     pub welcome: bool,
     // The welcome message, with {player} for the player's name.
     pub welcome_template: String,
-    pub motd_schedule: Option<MotdSchedule>,
-    pub inactivity_notices: Vec<InactivityNotice>,
     // The longest inactivity notice that a member can set.
     pub max_inactivity: Duration,
     // Each officer's kicks, mutes, and bans in 24 hours, or None for no limit.
     pub kick_limit: Option<u16>,
     pub mute_limit: Option<u16>,
     pub ban_limit: Option<u16>,
-    pub limit_uses: Vec<LimitUse>,
-    // The join date of each guild member, as the store held them.
-    pub join_dates: Vec<JoinDate>,
-    pub departures: Vec<Departure>,
     // Whether an officer's kick, ban, or demotion waits for a second officer.
     pub kick_approval: bool,
     pub ban_approval: bool,
     pub demote_approval: bool,
-    pub pending_approvals: Vec<PendingApproval>,
     pub stay: StayConditions,
-    // Mojang's answers for the player directory, as the store held them.
-    pub player_names: Vec<PlayerName>,
 }
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
@@ -296,31 +271,46 @@ pub struct Core {
 }
 
 impl Core {
-    pub fn new(mut settings: Settings) -> Self {
+    pub fn new(settings: Settings, kept: Kept) -> Self {
+        let Kept {
+            links,
+            link_notices,
+            link_refusals,
+            old_rows,
+            mutes,
+            last_seen,
+            bans,
+            waitlist,
+            motd_schedule,
+            inactivity_notices,
+            limit_uses,
+            join_dates,
+            departures,
+            pending_approvals,
+            player_names,
+            history,
+        } = kept;
         Self {
-            links: Links::new(std::mem::take(&mut settings.links)),
-            auto_links: AutoLinks::new(
-                std::mem::take(&mut settings.link_notices),
-                std::mem::take(&mut settings.link_refusals),
-            ),
+            links: Links::new(links),
+            auto_links: AutoLinks::new(link_notices, link_refusals),
             roster: Roster::default(),
-            mutes: Mutes::new(std::mem::take(&mut settings.mutes)),
-            panels: Panels::new(std::mem::take(&mut settings.history)),
-            last_seen: LastSeen::new(std::mem::take(&mut settings.last_seen)),
-            directory: Directory::new(std::mem::take(&mut settings.player_names)),
-            bans: Bans::new(std::mem::take(&mut settings.bans)),
-            waitlist: Waitlist::new(std::mem::take(&mut settings.waitlist)),
-            inactivity_notices: std::mem::take(&mut settings.inactivity_notices),
-            motd: Motd::new(settings.motd_schedule.take()),
-            limit_uses: LimitUses::new(std::mem::take(&mut settings.limit_uses)),
-            join_dates: std::mem::take(&mut settings.join_dates)
+            mutes: Mutes::new(mutes),
+            panels: Panels::new(history),
+            last_seen: LastSeen::new(last_seen),
+            directory: Directory::new(player_names),
+            bans: Bans::new(bans),
+            waitlist: Waitlist::new(waitlist),
+            inactivity_notices,
+            motd: Motd::new(motd_schedule),
+            limit_uses: LimitUses::new(limit_uses),
+            join_dates: join_dates
                 .into_iter()
                 .map(|date| (date.uuid.clone(), date))
                 .collect(),
-            departures: std::mem::take(&mut settings.departures),
+            departures,
             departing: Waiting::default(),
-            old_rows: std::mem::take(&mut settings.old_rows),
-            moderation: Moderation::new(std::mem::take(&mut settings.pending_approvals)),
+            old_rows,
+            moderation: Moderation::new(pending_approvals),
             settings,
             connections: Connections::default(),
             bridge_account: BridgeAccount::default(),

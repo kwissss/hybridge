@@ -1,4 +1,4 @@
-use super::auto_links::{MOJANG_STEVE, STEVE};
+use super::auto_links::{MOJANG_STEVE, STEVE, steve_stored};
 use super::daily_limits::counted;
 use super::moderation::{KICKED, OFFICER, officer_slash, press, refused};
 use super::panel::{click, input, panel_of, text};
@@ -354,7 +354,7 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
                     ),
                 }
             ),
-            Action::SaveLimitUses(vec![counted(DailyLimit::Kick, 2)]),
+            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Kick, 2)])),
             Action::SendInGame("g kick Steve spam".into()),
         ]
     );
@@ -465,8 +465,9 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
         until: None,
     };
     assert_eq!(
-        without_saved_names(core.handle(found, now)),
+        core.handle(found, now),
         [
+            steve_stored(),
             Action::EditButtons {
                 token: "b9".into(),
                 embed: answer(
@@ -476,7 +477,7 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
                 ),
                 buttons: kick_buttons(700),
             },
-            Action::SaveBans(vec![ban]),
+            Action::Save(Part::Bans(vec![ban])),
             Action::Audit {
                 channel: Some(LOG_CHANNEL),
                 embed: Embed {
@@ -490,7 +491,7 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
                     ..answer("Ban", "", GREEN)
                 },
             },
-            Action::SaveLimitUses(vec![counted(DailyLimit::Ban, 2)]),
+            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Ban, 2)])),
         ]
     );
     // The approved ban brings its kick along, which needs no second request.

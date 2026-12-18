@@ -248,9 +248,9 @@ fn the_kick_after_a_ban_leaves_the_kick_limit_to_the_next_kick() {
     let actions = core.handle(submit("Alex"), now);
     assert_eq!(
         actions[1],
-        Action::SaveLimitUses(vec![
+        Action::Save(Part::LimitUses(vec![
             counted(DailyLimit::Ban, 2),
             counted(DailyLimit::Kick, 2)
-        ])
+        ]))
     );
 }

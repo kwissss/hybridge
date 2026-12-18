@@ -3,12 +3,12 @@ use super::*;
 
 // Before links, notices, refusals, and mutes held the UUID, the store held only the name. The
 // Discord author of `message` is 9.
-fn old(player: &str) -> Settings {
+fn old(player: &str) -> Kept {
     let row = |kind| OldRow {
         name: player.into(),
         kind,
     };
-    Settings {
+    Kept {
         old_rows: vec![
             row(OldKind::Link(NonZeroU64::new(9).unwrap())),
             row(OldKind::LinkNotice(NonZeroU64::new(9).unwrap())),
@@ -17,29 +17,31 @@ fn old(player: &str) -> Settings {
                 kind: OldKind::Mute(Duration::from_secs(600)),
             },
         ],
-        ..settings()
+        ..Kept::default()
     }
 }
 
-fn saves(actions: &[Action]) -> Vec<&Action> {
+fn saves(actions: &[Action]) -> Vec<&Part> {
     actions
         .iter()
-        .filter(|action| {
-            matches!(
-                action,
-                Action::SaveLinks(_)
-                    | Action::SaveLinkNotices(_)
-                    | Action::SaveMutes(_)
-                    | Action::SaveRefusals(_)
-                    | Action::ForgetOldRows(_)
-            )
+        .filter_map(|action| match action {
+            Action::Save(part) => Some(part),
+            _ => None,
         })
         .collect()
 }
 
+fn steve_named(at: SystemTime) -> Part {
+    Part::PlayerNames(vec![PlayerName {
+        uuid: STEVE.into(),
+        name: "Steve".into(),
+        at,
+    }])
+}
+
 #[test]
 fn old_rows_get_their_uuid_from_mojang_at_start() {
-    let mut core = Core::new(old("Steve"));
+    let mut core = core_from(old("Steve"));
     let start = Instant::now();
     let actions = core.handle(Event::Tick, start);
     assert!(
@@ -51,10 +53,11 @@ fn old_rows_get_their_uuid_from_mojang_at_start() {
     assert_eq!(
         saves(&actions),
         [
-            &Action::SaveLinks(vec![link(9, "Steve")]),
-            &Action::SaveLinkNotices(vec![link(9, "Steve")]),
-            &Action::SaveMutes(vec![(STEVE.into(), Duration::from_secs(540))]),
-            &Action::ForgetOldRows("Steve".into()),
+            &steve_named(wall(60)),
+            &Part::Links(vec![link(9, "Steve")]),
+            &Part::LinkNotices(vec![link(9, "Steve")]),
+            &Part::Mutes(vec![(STEVE.into(), Duration::from_secs(540))]),
+            &Part::OldRows(Vec::new()),
         ],
         "{actions:?}"
     );
@@ -62,7 +65,7 @@ fn old_rows_get_their_uuid_from_mojang_at_start() {
 
 #[test]
 fn an_old_row_of_a_player_that_the_bridge_saw_needs_no_mojang() {
-    let mut core = Core::new(Settings {
+    let mut core = core_from(Kept {
         last_seen: vec![Seen {
             uuid: STEVE.into(),
             name: "Steve".into(),
@@ -78,12 +81,12 @@ fn an_old_row_of_a_player_that_the_bridge_saw_needs_no_mojang() {
         "{actions:?}"
     );
     assert_eq!(saves(&actions).len(), 4, "{actions:?}");
-    assert!(actions.contains(&Action::SaveLinks(vec![link(9, "Steve")])));
+    assert!(actions.contains(&Action::Save(Part::Links(vec![link(9, "Steve")]))));
 }
 
 #[test]
 fn an_old_refusal_gets_the_uuid() {
-    let mut core = Core::new(Settings {
+    let mut core = core_from(Kept {
         old_rows: vec![OldRow {
             name: "Steve".into(),
             kind: OldKind::Refusal {
@@ -91,7 +94,7 @@ fn an_old_refusal_gets_the_uuid() {
                 named: Some("steve.".into()),
             },
         }],
-        ..settings()
+        ..Kept::default()
     });
     let now = Instant::now();
     core.handle(Event::Tick, now);
@@ -99,12 +102,13 @@ fn an_old_refusal_gets_the_uuid() {
     assert_eq!(
         saves(&actions),
         [
-            &Action::SaveRefusals(vec![Refusal {
+            &steve_named(wall(0)),
+            &Part::LinkRefusals(vec![Refusal {
                 uuid: STEVE.into(),
                 member: NonZeroU64::new(9).unwrap(),
                 named: Some("steve.".into()),
             }]),
-            &Action::ForgetOldRows("Steve".into()),
+            &Part::OldRows(Vec::new()),
         ],
         "{actions:?}"
     );
@@ -113,7 +117,7 @@ fn an_old_refusal_gets_the_uuid() {
 // A link that the member made since then wins over the old one.
 #[test]
 fn an_old_link_does_not_replace_a_newer_link() {
-    let mut core = Core::new(Settings {
+    let mut core = core_from(Kept {
         links: vec![link(9, "Alex")],
         ..old("Steve")
     });
@@ -123,10 +127,10 @@ fn an_old_link_does_not_replace_a_newer_link() {
     assert!(
         !actions
             .iter()
-            .any(|action| matches!(action, Action::SaveLinks(_))),
+            .any(|action| matches!(action, Action::Save(Part::Links(_)))),
         "{actions:?}"
     );
-    assert!(actions.contains(&Action::ForgetOldRows("Steve".into())));
+    assert!(actions.contains(&Action::Save(Part::OldRows(Vec::new()))));
 }
 
 // Mojang knows no player named Ghost, so the rows go, and the admins hear which ones.
@@ -144,7 +148,7 @@ fn an_old_row_of_a_name_without_a_player_is_dropped_with_an_alert() {
                 "Hybridge dropped the link of <@9>, the auto-link notice of <@9> and a game mute, which it kept under the name ghost, because Mojang knows no player of that name.",
                 RED
             ),
-            Action::ForgetOldRows("ghost".into()),
+            Action::Save(Part::OldRows(Vec::new())),
         ]
     );
     assert_eq!(core.handle(discord("Alice", "hi"), now), [gc("Alice: hi")]);
@@ -167,4 +171,27 @@ fn an_old_row_without_an_answer_waits_for_the_next_start() {
         )]
     );
     assert_eq!(core.handle(discord("Alice", "hi"), now), [gc("Alice: hi")]);
+}
+
+// The store gets the old rows whole, so the rows that still wait for an answer stay in it, with
+// the time left on the mute counted from now.
+#[test]
+fn rows_without_an_answer_stay_when_other_rows_go() {
+    let mut kept = old("Ghost");
+    kept.old_rows.push(OldRow {
+        name: "Nobody".into(),
+        kind: OldKind::Link(NonZeroU64::new(8).unwrap()),
+    });
+    let (mut core, now) = connected_core_with(kept);
+    core.handle(
+        fetched_with_limit(Fetch::Uuid("ghost".into()), 500, "", None),
+        now,
+    );
+    let actions = core.handle(
+        fetched_with_limit(Fetch::Uuid("nobody".into()), 404, "", None),
+        now,
+    );
+    let mut waiting = old("Ghost").old_rows;
+    waiting[2].kind = OldKind::Mute(Duration::from_secs(598));
+    assert_eq!(saves(&actions), [&Part::OldRows(waiting)], "{actions:?}");
 }
