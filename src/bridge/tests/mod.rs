@@ -42,6 +42,7 @@ mod motd;
 mod motd_schedule;
 mod mute_sync;
 mod name_changes;
+mod nicknames;
 mod offers;
 mod officer_actions;
 mod online;

@@ -1,6 +1,6 @@
 use std::num::NonZeroU64;
 
-use super::{Action, Core, Link, Part, PlayerUuid, Settings};
+use super::{Action, Core, Link, MemberRoles, Part, PlayerUuid, Settings};
 
 // Each role and the nicknames of role sync are off without their setting.
 impl Settings {
@@ -20,15 +20,20 @@ impl Settings {
     }
 }
 
-// The join roles that the bridge gave, by UUID, so that it never gives one twice.
+// The join roles that the bridge gave, by UUID, so that it never gives one twice, and the
+// Discord members whom Discord refused to rename, until a restart.
 #[derive(Default)]
 pub struct RoleSync {
     given: Vec<(PlayerUuid, NonZeroU64)>,
+    refused: Vec<NonZeroU64>,
 }
 
 impl RoleSync {
     pub fn new(given: Vec<(PlayerUuid, NonZeroU64)>) -> Self {
-        Self { given }
+        Self {
+            given,
+            refused: Vec::new(),
+        }
     }
 }
 
@@ -53,7 +58,7 @@ impl Core {
         let before = self.role_sync.given.clone();
         let mut actions: Vec<Action> = links
             .iter()
-            .filter_map(|link| self.link_sync(link, dropped))
+            .flat_map(|link| self.link_sync(link, dropped))
             .collect();
         if self.role_sync.given != before {
             actions.push(self.save_given_join_roles());
@@ -63,15 +68,18 @@ impl Core {
 
     // The roles that a linked member should have, against the roles that the bridge manages.
     // A join role goes to a member in the guild only once, and leaves with them.
-    fn link_sync(&mut self, link: &Link, dropped: &[NonZeroU64]) -> Option<Action> {
+    fn link_sync(&mut self, link: &Link, dropped: &[NonZeroU64]) -> Vec<Action> {
         if !self.settings.role_sync_on() {
-            return (!dropped.is_empty()).then(|| Action::SyncRoles {
-                channel: None,
-                member: link.discord,
-                add: Vec::new(),
-                remove: dropped.to_vec(),
-                nickname: None,
-            });
+            return (!dropped.is_empty())
+                .then(|| Action::SyncRoles {
+                    channel: None,
+                    member: link.discord,
+                    add: Vec::new(),
+                    remove: dropped.to_vec(),
+                    nickname: None,
+                })
+                .into_iter()
+                .collect();
         }
         let listed = self.listed(link.uuid) == Some(true);
         let rank = self.listed_rank(link.uuid).map(String::from);
@@ -97,17 +105,55 @@ impl Core {
             }
         }
         remove.extend(dropped.iter().filter(|role| !add.contains(role)));
-        let nickname = self
-            .settings
-            .sync_nicknames()
-            .then(|| self.link_name(link).to_string());
-        Some(Action::SyncRoles {
+        let renamed =
+            self.settings.sync_nicknames() && !self.role_sync.refused.contains(&link.discord);
+        // An exempt role can come with this sync, so the roles are read after it.
+        let read_roles = renamed && !self.settings.nickname_exempt_roles().is_empty();
+        let nickname = (renamed && !read_roles).then(|| self.link_name(link).to_string());
+        let mut actions = vec![Action::SyncRoles {
             channel: None,
             member: link.discord,
             add,
             remove,
             nickname,
-        })
+        }];
+        if read_roles {
+            actions.push(Action::ReadMemberRoles {
+                channel: None,
+                member: link.discord,
+            });
+        }
+        actions
+    }
+
+    // A linked member with a nickname sync exempt role keeps the nickname that they have.
+    pub(super) fn member_roles_read(&self, member: NonZeroU64, roles: MemberRoles) -> Vec<Action> {
+        let MemberRoles::Roles(roles) = roles else {
+            return Vec::new();
+        };
+        let exempt = self.settings.nickname_exempt_roles();
+        if !self.settings.sync_nicknames()
+            || self.role_sync.refused.contains(&member)
+            || roles.iter().any(|role| exempt.contains(role))
+        {
+            return Vec::new();
+        }
+        let Some(link) = self.links.of_discord(member) else {
+            return Vec::new();
+        };
+        vec![Action::SyncRoles {
+            channel: None,
+            member,
+            add: Vec::new(),
+            remove: Vec::new(),
+            nickname: Some(self.link_name(link).to_string()),
+        }]
+    }
+
+    pub(super) fn nickname_refused(&mut self, member: NonZeroU64) {
+        if !self.role_sync.refused.contains(&member) {
+            self.role_sync.refused.push(member);
+        }
     }
 
     fn give_join_roles(&mut self, uuid: PlayerUuid) -> Vec<NonZeroU64> {

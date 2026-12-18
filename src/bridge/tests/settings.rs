@@ -401,6 +401,7 @@ fn each_page_shows_each_of_its_settings() {
         (Key::JoinRoles, "roles"),
         (Key::RankRoles, "roles"),
         (Key::SyncNicknames, "roles"),
+        (Key::NicknameExemptRoles, "roles"),
         (Key::AutoLink, "roles"),
         (Key::Prefix, "relay"),
         (Key::ChatStyle, "relay"),
