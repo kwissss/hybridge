@@ -1,6 +1,6 @@
-use super::auto_links::{MOJANG_STEVE, STEVE};
+use super::auto_links::MOJANG_STEVE;
 use super::members_page::{BRIDGE_ACCOUNT, HYPIXEL_GUILD, officer_opens, opened_with_key};
-use super::player_directory::{BOB, guild_with};
+use super::player_directory::guild_with;
 use super::*;
 
 // 2023-11-14 22:13:20 UTC, as the guild data of the test guild shows for Steve.

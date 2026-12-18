@@ -1,9 +1,8 @@
-use super::auto_links::{MOJANG_STEVE, STEVE};
+use super::auto_links::MOJANG_STEVE;
 use super::members_page::{BRIDGE_ACCOUNT, edited, fetches, opened_with_key};
 use super::moderation::officer_slash;
 use super::*;
 
-pub(super) const BOB: PlayerUuid = player_uuid("b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0");
 pub(super) const MOJANG_BOB: &str = r#"{"id":"b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0","name":"Bob"}"#;
 const DAY: u64 = 86_400;
 
@@ -191,7 +190,7 @@ fn a_card_carries_the_uuid_that_the_bridge_knows() {
     let picked = core.handle(
         super::panel::input(
             "cfg:900:members:card",
-            &["Steve"],
+            &[STEVE.as_str()],
             &[OFFICER_ROLE],
             false,
             "b1",

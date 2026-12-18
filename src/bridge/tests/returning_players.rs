@@ -1,4 +1,4 @@
-use super::auto_links::{MOJANG_STEVE, STEVE, directory_knows, uuid_for};
+use super::auto_links::{MOJANG_STEVE, directory_knows, uuid_for};
 use super::join_requests::{NOT_BANNED, NOT_LINKED, REQUEST, request_card, request_post};
 use super::moderation::{KICKED, OFFICER, officer_slash, press, submit};
 use super::*;
@@ -241,7 +241,7 @@ fn a_long_history_shows_the_latest_five_departures() {
 #[test]
 fn a_player_without_departures_gets_no_history() {
     let alex = Departure {
-        uuid: player_uuid("ec561538f3fd461daff5086b22154bce"),
+        uuid: ALEX,
         ..steve_left(1_600_000_000, None)
     };
     let (mut core, now) = connected_core_with((

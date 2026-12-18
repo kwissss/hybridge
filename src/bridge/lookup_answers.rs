@@ -7,8 +7,9 @@ use super::commands::skyblock::{
     slayer_answer,
 };
 use super::commands::{self, Definition};
+use super::directory::Player;
 use super::lookups::{Ask, MemberProfile, Outcome, Purpose};
-use super::{Action, Caller, Core, Requester, Response};
+use super::{Action, Caller, Core, PlayerUuid, Requester, Response};
 
 // What a lookup answers from the selected profile.
 pub enum Lookup {
@@ -108,6 +109,24 @@ impl Core {
         self.find_uuid(&player, now)
     }
 
+    // The caller found the UUID already, so the lookup asks Hypixel at once.
+    pub(super) fn look_up_uuid(
+        &mut self,
+        player: &str,
+        uuid: PlayerUuid,
+        purpose: Purpose,
+        now: Instant,
+    ) -> Vec<Action> {
+        let ask = Ask {
+            requester: None,
+            player: player.into(),
+            purpose,
+        };
+        let name = player.into();
+        let outcomes = self.lookups.uuid_found(ask, Ok(Player { uuid, name }), now);
+        self.lookup_outcomes(outcomes, now)
+    }
+
     pub(super) fn lookup_failure(
         &mut self,
         definition: &Definition,
@@ -177,8 +196,15 @@ impl Core {
                     let level = answer.ok().map(|profile| skyblock_level(&profile));
                     actions.extend(self.rank_level_found(uuid, level, now));
                 }
-                Outcome::Answer(ask, answer) if matches!(ask.purpose, Purpose::AutoAccept) => {
-                    actions.extend(self.join_level_found(&ask.player, answer, now));
+                Outcome::Answer(
+                    Ask {
+                        player,
+                        purpose: Purpose::AutoAccept(uuid),
+                        ..
+                    },
+                    answer,
+                ) => {
+                    actions.extend(self.join_level_found(&player, uuid, answer, now));
                 }
                 Outcome::Answer(ask, profile) => {
                     let (Some(requester), Purpose::Lookup(lookup)) = (ask.requester, ask.purpose)

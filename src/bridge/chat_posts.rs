@@ -2,7 +2,7 @@ use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::cards::{RED, alert, escaped, head};
+use super::cards::{RED, alert, chat_line_head, escaped};
 use super::chat_authors::Author;
 use super::directory::valid_player_name;
 use super::head_emojis::{HEAD_GAP, HEAD_ROOM};
@@ -82,7 +82,7 @@ pub struct RelayLine {
 // Reads the player name back from an embed of the embed style. Only a chat embed has the head
 // of the named player as its icon.
 pub fn relayed_player<'a>(author_line: &'a str, icon_url: Option<&str>) -> Option<&'a str> {
-    (icon_url == Some(head(author_line).as_str())).then_some(author_line)
+    (icon_url == Some(chat_line_head(author_line).as_str())).then_some(author_line)
 }
 
 // Reads the player name back from a card of the card style, whose first line is only the name
@@ -206,7 +206,7 @@ impl Batch {
 
     fn lines(&self) -> RelayedLines {
         let text = self.parts.join("\n");
-        let avatar = head(&self.name);
+        let avatar = chat_line_head(&self.name);
         match self.style {
             ChatStyle::Embed => RelayedLines::Embeds(
                 self.parts

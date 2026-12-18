@@ -1,4 +1,4 @@
-use super::auto_links::{HYPIXEL_PLAYER, STEVE, core_with_auto_link, found, link, press};
+use super::auto_links::{HYPIXEL_PLAYER, core_with_auto_link, found, link, press};
 use super::*;
 
 const NOTICE: &str = "### Link\nYou were linked to **PolarBlunk** automatically, because that player's Hypixel profile names your Discord account. If that is not you, press Unlink.";

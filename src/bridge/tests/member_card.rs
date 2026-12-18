@@ -1,10 +1,12 @@
 use super::daily_limits::counted;
-use super::members_page::{feed, four_members, list_of, listed, officer_clicks, officer_opens};
+use super::members_page::{
+    BRIDGE_ACCOUNT, feed, four_members, list_of, listed, officer_clicks, officer_opens,
+};
 use super::moderation::{KICKED, OFFICER, audit, press, result};
 use super::panel::panel_of;
 use super::*;
 
-// The Members page lists four members. Steve is linked to <@7>, Alex was seen, and Bob is banned.
+// The Members page lists four members, and its select menu picks a known member by UUID. Steve is linked to <@7>, Alex was seen, and Bob is banned.
 fn page_open() -> (Core, Instant) {
     page_open_with(Vec::new())
 }
@@ -17,27 +19,27 @@ fn page_open_with(inactivity_notices: Vec<InactivityNotice>) -> (Core, Instant) 
             links: vec![super::auto_links::link(7, "Steve")],
             player_names: vec![
                 PlayerName {
-                    uuid: super::auto_links::STEVE,
+                    uuid: STEVE,
                     name: "Steve".into(),
                     at: wall(0),
                 },
                 PlayerName {
-                    uuid: player_uuid("fedcba9876543210fedcba9876543210"),
+                    uuid: BOB,
                     name: "Bob".into(),
                     at: wall(0),
                 },
                 PlayerName {
-                    uuid: player_uuid("0123456789abcdef0123456789abcdef"),
+                    uuid: ALEX,
                     name: "Alex".into(),
                     at: wall(0),
                 },
             ],
             last_seen: vec![Seen {
-                uuid: player_uuid("0123456789abcdef0123456789abcdef"),
+                uuid: ALEX,
                 at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
             }],
             bans: vec![Ban {
-                uuid: player_uuid("fedcba9876543210fedcba9876543210"),
+                uuid: BOB,
                 reason: "griefing".into(),
                 officer: NonZeroU64::new(8).unwrap(),
                 at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
@@ -68,10 +70,10 @@ fn selects(panel: &Panel) -> Vec<&Select> {
 fn each_members_page_has_a_select_menu_of_its_members() {
     let (mut core, later) = page_open();
     let page = officer_clicks(&mut core, "members:page:0", later);
-    let options = |names: &[&str]| -> Vec<(String, String)> {
-        names
+    let options = |members: &[(&str, PlayerUuid)]| -> Vec<(String, String)> {
+        members
             .iter()
-            .map(|name| (name.to_string(), name.to_string()))
+            .map(|(name, uuid)| (name.to_string(), uuid.to_string()))
             .collect()
     };
     assert_eq!(
@@ -79,7 +81,12 @@ fn each_members_page_has_a_select_menu_of_its_members() {
         [&Select::Choice {
             id: "cfg:900:members:card".into(),
             placeholder: "Pick a member".into(),
-            options: options(&["KRISTIAAAAAAAAAN", "Steve", "Alex", "Bob"]),
+            options: options(&[
+                ("KRISTIAAAAAAAAAN", BRIDGE_ACCOUNT),
+                ("Steve", STEVE),
+                ("Alex", ALEX),
+                ("Bob", BOB),
+            ]),
             selected: String::new(),
         }]
     );
@@ -109,11 +116,11 @@ fn the_select_menu_of_the_second_page_holds_only_its_members() {
     );
 }
 
-fn picks(core: &mut Core, player: &str, now: Instant) -> Vec<Action> {
+fn picks(core: &mut Core, value: &str, now: Instant) -> Vec<Action> {
     core.handle(
         super::panel::input(
             &format!("cfg:{}:members:card", super::panel::PANEL),
-            &[player],
+            &[value],
             &[OFFICER_ROLE],
             false,
             "s1",
@@ -156,10 +163,10 @@ fn private_card(card: Card) -> Action {
 fn picking_a_member_opens_a_private_card() {
     let (mut core, later) = page_open();
     assert_eq!(
-        picks(&mut core, "Steve", later),
+        picks(&mut core, STEVE.as_str(), later),
         [private_card(Card {
             color: 0x5865F2,
-            head: Some(CardHead::Thumbnail(super::auto_links::STEVE)),
+            head: Some(CardHead::Thumbnail(STEVE)),
             sections: vec![
                 "## Steve\nRank **Officer**\n🟢 Online now\nLinked to <@7>".into(),
                 "Not banned".into(),
@@ -168,12 +175,10 @@ fn picking_a_member_opens_a_private_card() {
         })]
     );
     assert_eq!(
-        picks(&mut core, "Alex", later),
+        picks(&mut core, ALEX.as_str(), later),
         [private_card(Card {
             color: 0x5865F2,
-            head: Some(CardHead::Thumbnail(player_uuid(
-                "0123456789abcdef0123456789abcdef"
-            ))),
+            head: Some(CardHead::Thumbnail(ALEX)),
             sections: vec![
                 "## Alex\nRank **Member**\n⚫ Seen <t:1690000000:R>\nNo linked Discord user".into(),
                 "Not banned".into(),
@@ -219,7 +224,7 @@ fn the_card_of_a_member_who_is_away_shows_the_inactivity_notice() {
         reason: "vacation".into(),
         until: unix_time(1_701_000_000),
     }]);
-    let actions = picks(&mut core, "Steve", later);
+    let actions = picks(&mut core, STEVE.as_str(), later);
     let [
         Action::Respond {
             response: Response::PrivateCard(card),
@@ -240,12 +245,10 @@ fn the_card_of_a_member_who_is_away_shows_the_inactivity_notice() {
 fn the_card_of_a_banned_member_shows_the_ban() {
     let (mut core, later) = page_open();
     assert_eq!(
-        picks(&mut core, "Bob", later),
+        picks(&mut core, BOB.as_str(), later),
         [private_card(Card {
             color: RED,
-            head: Some(CardHead::Thumbnail(player_uuid(
-                "fedcba9876543210fedcba9876543210"
-            ))),
+            head: Some(CardHead::Thumbnail(BOB)),
             sections: vec![
                 "## Bob\nRank **Member**\n⚫ Not seen yet\nNo linked Discord user".into(),
                 "🚫 **Banned**, ends <t:1800000000:R>\n-# griefing · by <@8>".into(),

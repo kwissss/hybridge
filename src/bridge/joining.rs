@@ -129,6 +129,7 @@ impl Core {
                     false => Err(text.clone()),
                 };
                 let check = JoinCheck {
+                    uuid: None,
                     ban,
                     note: String::new(),
                 };
@@ -138,6 +139,7 @@ impl Core {
         };
         if let Some(ban) = self.bans.of(uuid) {
             let check = JoinCheck {
+                uuid: Some(uuid),
                 ban: Ok(Some(ban.reason.clone())),
                 note: String::new(),
             };
@@ -199,48 +201,56 @@ impl Core {
         let offers = !self.waitlist.offers.is_empty();
         // Nobody skips the line by accident, so the officers see where the player stands.
         if (self.waitlist_open() && (queue > 0 || offers)) || !self.settings.auto_accept() {
-            return self.join_request(player, JoinCheck::unbanned(""), None, now);
+            return self.join_request(player, JoinCheck::unbanned(uuid, ""), None, now);
         }
         if self.settings.min_level() == 0 || self.link_of_uuid(uuid).is_none() {
-            return self.auto_accept(player, None, now);
+            return self.auto_accept(player, uuid, None, now);
         }
         if !self.settings.lookups() {
             return self.not_taken(
                 player,
+                uuid,
                 "lookups are not configured, so Hybridge cannot check the SkyBlock level",
                 None,
                 now,
             );
         }
-        self.look_up(player.into(), None, Purpose::AutoAccept, now)
+        self.look_up_uuid(player, uuid, Purpose::AutoAccept(uuid), now)
     }
 
     pub(super) fn join_level_found(
         &mut self,
         player: &str,
+        uuid: PlayerUuid,
         profile: Result<MemberProfile, String>,
         now: Instant,
     ) -> Vec<Action> {
         match profile {
-            Ok(profile) => self.auto_accept(player, Some(skyblock_level(&profile)), now),
+            Ok(profile) => self.auto_accept(player, uuid, Some(skyblock_level(&profile)), now),
             Err(text) => {
                 let why = "Hybridge could not check the SkyBlock level";
-                self.not_taken(player, why, Some(Err(text)), now)
+                self.not_taken(player, uuid, why, Some(Err(text)), now)
             }
         }
     }
 
     // The level is None when no minimum applies.
-    fn auto_accept(&mut self, player: &str, level: Option<u64>, now: Instant) -> Vec<Action> {
-        let Some(member) = self.link_of_player(player).map(|link| link.discord) else {
+    fn auto_accept(
+        &mut self,
+        player: &str,
+        uuid: PlayerUuid,
+        level: Option<u64>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let Some(member) = self.link_of_uuid(uuid).map(|link| link.discord) else {
             let why = "they have no linked Discord account";
-            return self.not_taken(player, why, level.map(Ok), now);
+            return self.not_taken(player, uuid, why, level.map(Ok), now);
         };
         let min = self.settings.min_level();
         let reason = match level {
             Some(level) if level < u64::from(min) => {
                 let why = format!("their SkyBlock level is {level}, below the minimum of {min}");
-                return self.not_taken(player, &why, Some(Ok(level)), now);
+                return self.not_taken(player, uuid, &why, Some(Ok(level)), now);
             }
             Some(level) => format!(
                 "Linked to <@{member}>, not banned, and SkyBlock level {level} of at least {min}."
@@ -271,11 +281,12 @@ impl Core {
     fn not_taken(
         &mut self,
         player: &str,
+        uuid: PlayerUuid,
         why: &str,
         level: Option<Result<u64, String>>,
         now: Instant,
     ) -> Vec<Action> {
         let note = format!("Auto-accept did not take this player, because {why}.");
-        self.join_request(player, JoinCheck::unbanned(note), level, now)
+        self.join_request(player, JoinCheck::unbanned(uuid, note), level, now)
     }
 }

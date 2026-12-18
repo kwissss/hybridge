@@ -25,9 +25,6 @@ pub(super) struct OfficerAction {
     pub(super) command: String,
     // As the officer wrote it, until the player directory gives its spelling.
     pub(super) player: String,
-    // For the head on the DMs about an approval request: the player's UUID if the player
-    // directory knew the name at the request.
-    pub(super) head: Option<PlayerUuid>,
     pub(super) lookup: Lookup,
     // Empty for an action other than a kick or a ban.
     pub(super) reason: String,
@@ -56,8 +53,9 @@ pub(super) enum Work {
 
 // The player's UUID, which an invite, a ban, and a rank change check the player by.
 pub(super) enum Lookup {
-    // A kick or a mute runs by name, and Hypixel answers for an unknown name.
-    NotNeeded,
+    // A kick or a mute runs by name, and Hypixel answers for an unknown name. The UUID if the
+    // player directory knew the name at an approval request, for the head on the DMs about it.
+    NotNeeded(Option<PlayerUuid>),
     NotLookedUp,
     Found(PlayerUuid),
     // The player directory could not reach Mojang. Only an invite gets this far, and it goes
@@ -189,8 +187,7 @@ impl OfficerAction {
             officer,
             command: commands::written(definition, arguments),
             player: arguments.first().cloned().unwrap_or_default(),
-            head: None,
-            lookup: Lookup::NotNeeded,
+            lookup: Lookup::NotNeeded(None),
             reason: String::new(),
             limit: None,
             approval: Approval::NotNeeded,
@@ -367,7 +364,7 @@ impl Core {
         now: Instant,
     ) -> Result<(OfficerAction, Reply), Vec<Action>> {
         let player = match &action.lookup {
-            Lookup::NotNeeded | Lookup::Unavailable => return Ok((action, reply)),
+            Lookup::NotNeeded(_) | Lookup::Unavailable => return Ok((action, reply)),
             Lookup::Found(uuid) => Player {
                 uuid: *uuid,
                 name: action.player.clone(),

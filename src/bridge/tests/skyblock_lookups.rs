@@ -11,8 +11,6 @@ const HYPIXEL_EMPTY_PROFILE: &str = include_str!("fixtures/hypixel_empty_profile
 // Written by hand: no recorded profile had the Skills API turned off.
 const HYPIXEL_SKILLS_OFF: &str = include_str!("fixtures/hypixel_skills_off.json");
 
-const POLARBLUNK: PlayerUuid = player_uuid("02dc5178f7ec425484011a57a7442a2f");
-
 // The patterns from formats_default.json of shrimple-guild/pridge at commit 480d447.
 const PRIDGE_LEVEL: &str =
     r"^(.+) level for (.+) \((.+)\): (.+) \| Total XP: (.+) \| XP for level (.+): (.+)$";

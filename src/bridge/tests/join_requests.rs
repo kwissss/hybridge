@@ -1,4 +1,4 @@
-use super::auto_links::{MOJANG_POLARBLUNK, POLARBLUNK, STEVE, directory_knows, link};
+use super::auto_links::{MOJANG_POLARBLUNK, directory_knows, link};
 use super::moderation::{audit, officer_slash, press, result, slash_interaction};
 use super::waitlist::{open_waitlist, state};
 use super::*;
@@ -169,6 +169,40 @@ fn with_a_key_the_card_shows_the_skyblock_level_from_one_lookup() {
     let profiles = fetched(Fetch::Profiles(POLARBLUNK), HYPIXEL_POLARBLUNK);
     assert_eq!(
         untagged(core.handle(profiles, now)),
+        [known(
+            request_post(
+                "PolarBlunk",
+                &["🔗 Linked to <@9>.", NOT_BANNED, "📈 SkyBlock level 539."],
+                "",
+                true
+            ),
+            POLARBLUNK
+        )]
+    );
+}
+
+// The request's first lookup names the player, so a newer owner of the name during the level
+// lookup changes nothing on the card.
+#[test]
+fn the_card_names_the_player_whom_the_first_lookup_found() {
+    let (mut core, now) = connected_core_with(Kept {
+        links: vec![link(9, "PolarBlunk")],
+        ..Kept::default()
+    });
+    core.handle(polarblunk_request(), now);
+    core.handle(
+        fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
+        now,
+    );
+    let later = now + Duration::from_secs(1);
+    let new_owner = format!(r#"{{"id":"{CARL}","name":"PolarBlunk"}}"#);
+    core.handle(
+        fetched(Fetch::UuidOfName("polarblunk".into()), &new_owner),
+        later,
+    );
+    let profiles = fetched(Fetch::Profiles(POLARBLUNK), HYPIXEL_POLARBLUNK);
+    assert_eq!(
+        untagged(core.handle(profiles, later)),
         [known(
             request_post(
                 "PolarBlunk",

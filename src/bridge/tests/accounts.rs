@@ -1,4 +1,4 @@
-use super::auto_links::{STEVE, link, mojang};
+use super::auto_links::{link, mojang};
 use super::*;
 
 fn link_slash(user: u64, token: &str, arguments: &[&str]) -> Event {
@@ -62,6 +62,29 @@ fn a_code_in_guild_chat_links_the_accounts() {
     assert_eq!(
         sends_over_time(&mut core, actions, now + Duration::from_secs(5)),
         [gc("Steve is now linked to Discord.")]
+    );
+}
+
+#[test]
+fn a_code_from_an_author_whom_mojang_cannot_name_answers_the_member_so() {
+    let (mut core, now) = ready_core();
+    let code = code_of(&core.handle(link_slash(7, "t1", &[""]), now));
+    core.handle(
+        line(&format!("Guild > [VIP] Steve [Member]: !link {code}")),
+        now,
+    );
+    let later = now + Duration::from_secs(5);
+    let actions = core.handle(no_player("steve"), later);
+    assert!(
+        actions.contains(&Action::EditResponse {
+            token: "t1".into(),
+            card: answer("Link", "No player is named Steve.", RED)
+        }),
+        "{actions:?}"
+    );
+    assert_eq!(
+        sends_over_time(&mut core, actions, later),
+        [gc("No player is named Steve.")]
     );
 }
 
@@ -191,7 +214,6 @@ fn linking_never_shows_in_the_game() {
 // Recorded from Hypixel's player endpoint on 2026-11-29, trimmed to the social media links.
 const HYPIXEL_PLAYER: &str = include_str!("fixtures/hypixel_player_polarblunk.json");
 const MOJANG_POLARBLUNK: &str = include_str!("fixtures/mojang_polarblunk.json");
-const POLARBLUNK: PlayerUuid = player_uuid("02dc5178f7ec425484011a57a7442a2f");
 
 fn profile_link(username: &str) -> Event {
     let mut event = link_slash(7, "t1", &["PolarBlunk"]);

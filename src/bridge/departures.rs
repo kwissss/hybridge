@@ -111,9 +111,7 @@ impl Core {
             })
     }
 
-    // The join request looked up the UUID just before, so the player directory knows it.
-    pub(super) fn history(&self, player: &str) -> Option<String> {
-        let uuid = self.uuid_of(player)?;
+    pub(super) fn history(&self, uuid: PlayerUuid) -> Option<String> {
         let departures: Vec<&Departure> = self
             .departures
             .iter()

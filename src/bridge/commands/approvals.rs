@@ -7,7 +7,7 @@ use super::moderation::Waiting;
 use super::{Definition, Level, audit_entry, failure_card, find};
 use crate::bridge::cards::{RED, YELLOW, unix};
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::officer_actions::{OfficerAction, Reply, Work};
+use crate::bridge::officer_actions::{Lookup, OfficerAction, Reply, Work};
 use crate::bridge::posts::Owner;
 use crate::bridge::{
     Action, Button, ButtonPress, Card, Core, MessageRef, Part, PlayerUuid, Post, Response,
@@ -44,15 +44,22 @@ pub struct PendingApproval {
     // As the officer wrote it.
     pub command: String,
     // If the player directory knew the player's name at the request.
-    pub player: Option<PlayerUuid>,
+    pub player_uuid: Option<PlayerUuid>,
 }
 
 impl OfficerAction {
+    fn player_uuid(&self) -> Option<PlayerUuid> {
+        match self.lookup {
+            Lookup::Found(uuid) | Lookup::NotNeeded(Some(uuid)) => Some(uuid),
+            _ => None,
+        }
+    }
+
     // The officer who asked hears it in a DM, because the reply to the command is long gone.
     fn tell_officer(&self, text: String) -> Action {
         Action::DirectMessage {
             member: self.officer.id,
-            card: Card::new(RED, self.head, vec![text], Vec::new()),
+            card: Card::new(RED, self.player_uuid(), vec![text], Vec::new()),
         }
     }
 }
@@ -133,7 +140,9 @@ impl Core {
             },
         };
         let (_, post) = self.posts.post(Owner::Approval(id), post);
-        request.head = self.uuid_of(&request.player);
+        if let Lookup::NotNeeded(uuid) = &mut request.lookup {
+            *uuid = self.uuid_of(&request.player);
+        }
         self.moderation
             .approvals
             .insert(id, (request, now + APPROVAL_TIME, None));
@@ -269,7 +278,7 @@ impl Core {
                     post: (*post)?,
                     officer: request.officer.id,
                     command: request.command.clone(),
-                    player: request.head,
+                    player_uuid: request.player_uuid(),
                 })
             })
             .collect();
@@ -309,7 +318,7 @@ impl Core {
                 )),
                 Action::DirectMessage {
                     member: request.officer,
-                    card: Card::new(RED, request.player, vec![told], Vec::new()),
+                    card: Card::new(RED, request.player_uuid, vec![told], Vec::new()),
                 },
             ]);
         }

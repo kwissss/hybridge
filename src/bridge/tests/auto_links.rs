@@ -4,10 +4,8 @@ use super::*;
 // Discord account.
 pub(super) const MOJANG_POLARBLUNK: &str = include_str!("fixtures/mojang_polarblunk.json");
 pub(super) const HYPIXEL_PLAYER: &str = include_str!("fixtures/hypixel_player_polarblunk.json");
-pub(super) const POLARBLUNK: PlayerUuid = player_uuid("02dc5178f7ec425484011a57a7442a2f");
 
 pub(super) const MOJANG_STEVE: &str = r#"{"id":"8667ba71b85a4004af54457a9734eed7","name":"Steve"}"#;
-pub(super) const STEVE: PlayerUuid = player_uuid("8667ba71b85a4004af54457a9734eed7");
 
 const VERIFIED: u64 = 31;
 
@@ -27,11 +25,15 @@ pub(super) fn id(id: u64) -> NonZeroU64 {
     NonZeroU64::new(id).unwrap()
 }
 
-// Mojang's UUID for Steve and PolarBlunk, and a made-up one for any other player.
+// The UUID of a test player, and a made-up one for any other player.
 pub(super) fn uuid_for(player: &str) -> PlayerUuid {
     match player {
         "Steve" => STEVE,
         "PolarBlunk" => POLARBLUNK,
+        "Alex" => ALEX,
+        "Bob" => BOB,
+        "Carl" => CARL,
+        "Dave" => DAVE,
         _ => {
             // A name longer than 16 characters keeps its last 16, which fit a UUID.
             let hex: String = player.bytes().map(|byte| format!("{byte:02x}")).collect();
