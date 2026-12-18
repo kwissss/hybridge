@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
 use super::chat_line::Notification;
-use super::commands::guild::{ACCEPT, INVITE};
+use super::commands::guild::{ACCEPT, INVITE, KICK};
 use super::commands::level::skyblock_level;
 use super::commands::result_embed;
 use super::directory::UuidUse;
@@ -156,8 +156,12 @@ impl Core {
             self.welcome(player);
             return actions;
         };
-        let line = self.kick_line(player, &ban.reason);
-        self.send_queue.push(line);
+        let owner = Owner::Audit {
+            title: KICK.title,
+            player: player.into(),
+            reason: format!("Banned: {}", ban.reason),
+        };
+        self.run_on_own(&KICK, player, &ban.reason, owner);
         let text = format!(
             "{player} joined the guild but is banned, so Hybridge kicks them. Reason: {}",
             ban.reason

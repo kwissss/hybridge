@@ -370,6 +370,39 @@ fn a_banned_player_who_joins_anyway_is_kicked_with_an_alert() {
 }
 
 #[test]
+fn the_kick_of_a_banned_player_who_joins_waits_for_its_answer_and_is_audited() {
+    let kick_audit = |reply: &str, color| Action::Audit {
+        channel: Some(LOG_CHANNEL),
+        embed: Embed {
+            fields: vec![
+                ("Player".into(), "Steve".into()),
+                ("Reason".into(), "Banned: griefing".into()),
+                ("Reply".into(), reply.into()),
+            ],
+            ..answer("Kick", "", color)
+        },
+    };
+    let cases = [
+        ("kicked", Some(KICKED), kick_audit(KICKED, GREEN)),
+        (
+            "no answer",
+            None,
+            kick_audit("Hypixel did not answer.", YELLOW),
+        ),
+    ];
+    for (label, reply, expected) in cases {
+        let (mut core, now) = core_with_ban(ban("griefing", None));
+        core.handle(line(JOINED), now);
+        core.handle(steve(), now);
+        let actions = match reply {
+            Some(reply) => core.handle(line(reply), now),
+            None => core.handle(Event::Tick, now + Duration::from_secs(10)),
+        };
+        assert!(actions.contains(&expected), "{label}: {actions:?}");
+    }
+}
+
+#[test]
 fn a_timed_ban_ends_with_one_audit_entry() {
     let (mut core, now) = core_with_roster();
     core.handle(officer_slash("ban", &["Steve", "spam", "1h"], "t1"), now);
