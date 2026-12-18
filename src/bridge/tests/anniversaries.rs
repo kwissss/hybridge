@@ -255,3 +255,39 @@ fn the_guild_data_stores_no_join_date_for_text_that_is_not_a_uuid() {
     let uuids: Vec<PlayerUuid> = saved.into_iter().flatten().map(|date| date.uuid).collect();
     assert_eq!(uuids, [BRIDGE_ACCOUNT]);
 }
+
+#[test]
+fn a_member_who_left_after_the_guild_data_was_read_gets_no_post() {
+    let cases = [
+        ("stayed", None, 1),
+        ("left", Some("[VIP] Bob left the guild!"), 0),
+        (
+            "kicked",
+            Some("[VIP] Bob was kicked from the guild by [MVP+] KRISTIAAAAAAAAAN!"),
+            0,
+        ),
+    ];
+    for (label, departure, posts) in cases {
+        let day_before = BOB_ANNIVERSARY - DAY;
+        let (mut core, now) = ready_core_with((
+            settings().with_wall_start(unix_time(day_before)),
+            Kept {
+                player_names: vec![PlayerName {
+                    uuid: BOB,
+                    name: "Bob".into(),
+                    at: unix_time(day_before),
+                }],
+                ..Kept::default()
+            },
+        ));
+        officer_opens(&mut core, now);
+        core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
+        let guild = guild_with(&[(BRIDGE_ACCOUNT, 0), (BOB, 500)]);
+        core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild), now);
+        if let Some(departure) = departure {
+            core.handle(line(departure), now);
+        }
+        let actions = core.handle(Event::Tick, now + Duration::from_secs(DAY));
+        assert_eq!(cards(&actions).len(), posts, "{label}: {actions:?}");
+    }
+}
