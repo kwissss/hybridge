@@ -238,7 +238,7 @@ fn help_in_the_game_lists_the_game_commands_in_one_line() {
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
         [Action::SendInGame(
-            "gc The commands are !level, !skills, !catacombs, !slayer, !online, !status, !help, !link, !unlink, !inactivity and !back.".into()
+            "gc The commands are !level, !skills, !catacombs, !slayer, !online, !boop, !status, !help, !link, !unlink, !inactivity and !back.".into()
         )]
     );
 }
@@ -304,6 +304,7 @@ fn help_on_discord_lists_every_command_by_level_privately() {
              `/catacombs <player> [class]` · Show a player's Catacombs level, or one class level\n\
              `/slayer <player> [slayer]` · Show a player's slayer levels, or one slayer\n\
              `/online [rank] [count]` · List the guild members who are online\n\
+             `/boop <player>` · Make the bridge account boop a player\n\
              `/status` · Show whether the bridge is connected to Hypixel and Discord\n\
              `/help` · List the commands\n"
         ),

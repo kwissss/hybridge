@@ -1,5 +1,6 @@
 pub(super) mod approvals;
 pub(super) mod bans;
+pub(super) mod boop;
 pub(super) mod confirmations;
 pub(super) mod guild;
 pub(super) mod inactivity;
@@ -159,6 +160,7 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .iter()
         .chain(skyblock::COMMANDS)
         .chain(online::COMMANDS)
+        .chain(boop::COMMANDS)
         .chain(member::COMMANDS)
         .chain(guild::COMMANDS)
         .chain(queries::COMMANDS)
