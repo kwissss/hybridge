@@ -45,7 +45,7 @@ Each join request comes to the officers as one card with the player's details an
 
 A ban keeps a player out of the guild, and Hybridge kicks a banned player who joins anyway.
 
-`/invite` sends no invite to a guild member or a banned player, and says why. When the invited player joins, the join notice names the officer who invited them.
+`/invite` sends no invite to a guild member or a banned player, and says why. When Mojang cannot answer, it sends the invite without these checks. When the invited player joins, the join notice names the officer who invited them.
 
 Daily limits protect the guild from a rogue or stolen officer account: each officer can kick, mute, and ban only a set number of times in 24 hours. An admin changes or turns off each limit on the Access page of `/config`.
 
