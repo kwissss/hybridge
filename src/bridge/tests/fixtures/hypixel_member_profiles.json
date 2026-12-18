@@ -2,79 +2,138 @@
   "success": true,
   "profiles": [
     {
+      "profile_id": "72ba53cb-97c9-42ec-921d-9f76d06656a9",
+      "cute_name": "Cucumber",
+      "selected": false,
+      "members": {
+        "02dc5178f7ec425484011a57a7442a2f": {
+          "leveling": {
+            "experience": 25
+          },
+          "profile": {}
+        }
+      }
+    },
+    {
       "profile_id": "d9f42fc2-9822-4883-b37b-f39d4df55c92",
       "cute_name": "Apple",
       "selected": true,
       "members": {
         "02dc5178f7ec425484011a57a7442a2f": {
           "leveling": {
-            "experience": 53923
+            "experience": 55299
           },
           "player_data": {
             "experience": {
-              "SKILL_FARMING": 120000000.5,
-              "SKILL_MINING": 60000000,
-              "SKILL_COMBAT": 25000000,
-              "SKILL_FISHING": 7000000,
-              "SKILL_ENCHANTING": 111672425,
-              "SKILL_ALCHEMY": 55172425,
-              "SKILL_CARPENTRY": 1000,
-              "SKILL_TAMING": 3500000,
-              "SKILL_HUNTING": 49.9,
-              "SKILL_RUNECRAFTING": 94450,
-              "SKILL_SOCIAL": 272800
+              "SKILL_FORAGING": 143473324.6148961,
+              "SKILL_MINING": 551061854.2129313,
+              "SKILL_FARMING": 637484361.3001045,
+              "SKILL_COMBAT": 337850825.9892019,
+              "SKILL_CARPENTRY": 738937667.8179387,
+              "SKILL_TAMING": 1500997547.1720483,
+              "SKILL_ENCHANTING": 2124719168.8598976,
+              "SKILL_SOCIAL": 23154.966000001088,
+              "SKILL_RUNECRAFTING": 1155451.4183430062,
+              "SKILL_FISHING": 200588643.0923998,
+              "SKILL_ALCHEMY": 56889493.800000004,
+              "SKILL_HUNTING": 61077592.94827671,
+              "SKILL_FORAGING_extra_level_cap": 3
             }
           },
           "dungeons": {
             "dungeon_types": {
               "catacombs": {
-                "experience": 600000000
+                "experience": 56435513.607359104
               }
             },
             "player_classes": {
               "healer": {
-                "experience": 1000000
+                "experience": 6843240.597642057
               },
               "mage": {
-                "experience": 50000000
+                "experience": 9057937.375845013
               },
               "berserk": {
-                "experience": 3045
+                "experience": 17035051.362973854
+              },
+              "archer": {
+                "experience": 11232259.297219882
               },
               "tank": {
-                "experience": 116.5
+                "experience": 25225747.59003628
               }
-            },
-            "selected_dungeon_class": "mage"
+            }
           },
           "slayer": {
             "slayer_bosses": {
+              "enderman": {
+                "boss_kills_tier_0": 217,
+                "xp": 678799,
+                "boss_kills_tier_1": 230,
+                "boss_kills_tier_2": 197,
+                "boss_kills_tier_3": 1038
+              },
               "zombie": {
-                "xp": 1500000,
-                "boss_kills_tier_0": 10,
-                "boss_kills_tier_1": 20,
-                "boss_kills_tier_2": 30,
-                "boss_kills_tier_3": 400,
-                "boss_kills_tier_4": 1500
+                "boss_kills_tier_0": 28,
+                "xp": 1398415,
+                "boss_kills_tier_1": 1,
+                "boss_kills_tier_2": 21,
+                "boss_kills_tier_3": 165,
+                "boss_kills_tier_4": 736
               },
               "spider": {
-                "xp": 450000,
-                "boss_kills_tier_3": 112
+                "boss_kills_tier_0": 1,
+                "xp": 3486044,
+                "boss_kills_tier_1": 1,
+                "boss_kills_tier_2": 15,
+                "boss_kills_tier_3": 376,
+                "boss_kills_tier_4": 1954
               },
               "wolf": {
-                "xp": 4999,
-                "boss_kills_tier_2": 20
-              },
-              "blaze": {
-                "xp": 30,
-                "boss_kills_tier_0": 3
+                "boss_kills_tier_0": 1,
+                "boss_kills_tier_1": 1,
+                "xp": 817762,
+                "boss_kills_tier_2": 27,
+                "boss_kills_tier_3": 1344
               },
               "vampire": {
-                "xp": 2400,
                 "boss_kills_tier_0": 5,
-                "boss_kills_tier_4": 1
+                "xp": 13030,
+                "boss_kills_tier_1": 8,
+                "boss_kills_tier_2": 1,
+                "boss_kills_tier_3": 106
+              },
+              "blaze": {
+                "boss_kills_tier_0": 37,
+                "xp": 33593,
+                "boss_kills_tier_1": 5,
+                "boss_kills_tier_2": 45,
+                "boss_kills_tier_3": 46
               }
             }
+          },
+          "profile": {}
+        }
+      }
+    },
+    {
+      "profile_id": "71269247-5217-44e4-83ff-bbfc182df5da",
+      "cute_name": "Coconut",
+      "selected": false,
+      "members": {
+        "8b2b2e07b6944bd08f1bba99a267be41": {
+          "profile": {}
+        },
+        "6bc671a73f53404dbfce18edf3f30575": {
+          "profile": {
+            "deletion_notice": {
+              "timestamp": 1661149971496
+            }
+          }
+        },
+        "02dc5178f7ec425484011a57a7442a2f": {
+          "leveling": {
+            "experience": 28567
           },
           "profile": {}
         }

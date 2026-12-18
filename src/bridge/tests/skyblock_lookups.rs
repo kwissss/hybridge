@@ -1,11 +1,14 @@
 use super::*;
 
-// Written by hand in the shape of a Hypixel /v2/skyblock/profiles response, with only the
-// fields that the lookups read. The expected levels come from the tables of Hypixel's
-// /v2/resources/skyblock/skills (version 0.28.0.12) and of the SkyBlock wiki for
-// Catacombs and slayers.
+// Recorded from Hypixel's /v2/skyblock/profiles on 2026-12-18, with only the fields that
+// the lookups read. The member profiles keep PolarBlunk's three profiles, and the empty
+// profile keeps only Cucumber, which has no dungeon or slayer data. The
+// expected levels come from the tables of Hypixel's /v2/resources/skyblock/skills
+// (version 0.28.0.12) and of the SkyBlock wiki for Catacombs and slayers.
 const MOJANG_POLARBLUNK: &str = include_str!("fixtures/mojang_polarblunk.json");
 const HYPIXEL_MEMBER_PROFILES: &str = include_str!("fixtures/hypixel_member_profiles.json");
+const HYPIXEL_EMPTY_PROFILE: &str = include_str!("fixtures/hypixel_empty_profile.json");
+// Written by hand: no recorded profile had the Skills API turned off.
 const HYPIXEL_SKILLS_OFF: &str = include_str!("fixtures/hypixel_skills_off.json");
 
 const POLARBLUNK: &str = "02dc5178f7ec425484011a57a7442a2f";
@@ -47,8 +50,8 @@ fn skills_show_the_skill_average_and_each_skill_level() {
     let answer = game_answer("!skills PolarBlunk", HYPIXEL_MEMBER_PROFILES);
     assert_eq!(
         answer,
-        "Skill average for PolarBlunk (Apple) is 31.8, with Farming 60, Mining 51, Combat 39, \
-         Foraging 0, Fishing 29, Enchanting 60, Alchemy 50, Carpentry 4, Taming 25 and Hunting 0."
+        "Skill average for PolarBlunk (Apple) is 55.7, with Farming 60, Mining 60, Combat 60, \
+         Foraging 57, Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 60 and Hunting 50."
     );
     assert!(!answer.contains(": "), "{answer}");
 }
@@ -58,8 +61,8 @@ fn catacombs_show_the_catacombs_level_and_each_class_level() {
     let answer = game_answer("!catacombs PolarBlunk", HYPIXEL_MEMBER_PROFILES);
     assert_eq!(
         answer,
-        "Catacombs level for PolarBlunk (Apple) is 50, with Healer 26, Mage 39, Berserk 9, \
-         Archer 0 and Tank 1."
+        "Catacombs level for PolarBlunk (Apple) is 40, with Healer 32, Mage 33, Berserk 35, \
+         Archer 34 and Tank 37."
     );
     assert!(!answer.contains(": "), "{answer}");
 }
@@ -69,47 +72,42 @@ fn level_answers_take_the_shape_of_pridge_level_rules() {
     let cases = [
         (
             "!skills PolarBlunk farming",
-            "Farming level for PolarBlunk (Apple): 60 | Total XP: 120,000,000 | Overflow XP: 8,327,575",
+            HYPIXEL_MEMBER_PROFILES,
+            "Farming level for PolarBlunk (Apple): 60 | Total XP: 637,484,361 | Overflow XP: 525,811,936",
         ),
         (
-            "!skills PolarBlunk MINING",
-            "Mining level for PolarBlunk (Apple): 51 | Total XP: 60,000,000 | XP for level 52: 4,072,425",
+            "!skills PolarBlunk FORAGING",
+            HYPIXEL_MEMBER_PROFILES,
+            "Foraging level for PolarBlunk (Apple): 57 | Total XP: 143,473,324 | Overflow XP: 51,900,899",
         ),
         (
             "!skills PolarBlunk alchemy",
-            "Alchemy level for PolarBlunk (Apple): 50 | Total XP: 55,172,425 | Overflow XP: 0",
-        ),
-        (
-            "!skills PolarBlunk foraging",
-            "Foraging level for PolarBlunk (Apple): 0 | Total XP: 0 | XP for level 1: 50",
-        ),
-        (
-            "!skills PolarBlunk hunting",
-            "Hunting level for PolarBlunk (Apple): 0 | Total XP: 49 | XP for level 1: 1",
+            HYPIXEL_MEMBER_PROFILES,
+            "Alchemy level for PolarBlunk (Apple): 50 | Total XP: 56,889,493 | Overflow XP: 1,717,068",
         ),
         (
             "!catacombs PolarBlunk mage",
-            "Mage level for PolarBlunk (Apple): 39 | Total XP: 50,000,000 | XP for level 40: 1,559,640",
+            HYPIXEL_MEMBER_PROFILES,
+            "Mage level for PolarBlunk (Apple): 33 | Total XP: 9,057,937 | XP for level 34: 901,703",
         ),
         (
             "!catacombs PolarBlunk healer",
-            "Healer level for PolarBlunk (Apple): 26 | Total XP: 1,000,000 | XP for level 27: 239,640",
-        ),
-        (
-            "!catacombs PolarBlunk berserk",
-            "Berserk level for PolarBlunk (Apple): 9 | Total XP: 3,045 | XP for level 10: 1,340",
-        ),
-        (
-            "!catacombs PolarBlunk archer",
-            "Archer level for PolarBlunk (Apple): 0 | Total XP: 0 | XP for level 1: 50",
+            HYPIXEL_MEMBER_PROFILES,
+            "Healer level for PolarBlunk (Apple): 32 | Total XP: 6,843,240 | XP for level 33: 616,400",
         ),
         (
             "!catacombs PolarBlunk tank",
-            "Tank level for PolarBlunk (Apple): 1 | Total XP: 116 | XP for level 2: 9",
+            HYPIXEL_MEMBER_PROFILES,
+            "Tank level for PolarBlunk (Apple): 37 | Total XP: 25,225,747 | XP for level 38: 5,133,893",
+        ),
+        (
+            "!catacombs PolarBlunk archer",
+            HYPIXEL_EMPTY_PROFILE,
+            "Archer level for PolarBlunk (Cucumber): 0 | Total XP: 0 | XP for level 1: 50",
         ),
     ];
-    for (command, expected) in cases {
-        let answer = game_answer(command, HYPIXEL_MEMBER_PROFILES);
+    for (command, profiles, expected) in cases {
+        let answer = game_answer(command, profiles);
         assert_eq!(answer, expected, "{command}");
         let pattern = if answer.contains("Overflow XP") {
             PRIDGE_MAX_LEVEL
@@ -125,26 +123,34 @@ fn slayer_answers_show_each_level_or_one_slayer_in_pridge_shape() {
     let answer = game_answer("!slayer PolarBlunk", HYPIXEL_MEMBER_PROFILES);
     assert_eq!(
         answer,
-        "Slayer levels for PolarBlunk (Apple) are Zombie 9, Spider 8, Wolf 4, Enderman 0, \
-         Blaze 2 and Vampire 5."
+        "Slayer levels for PolarBlunk (Apple) are Zombie 9, Spider 9, Wolf 8, Enderman 8, \
+         Blaze 6 and Vampire 5."
     );
     assert!(!answer.contains(": "), "{answer}");
     let cases = [
         (
             "!slayer PolarBlunk zombie",
-            "Zombie slayer data for PolarBlunk (Apple): Total XP: 1,500,000 | Tier kills: (10 | 20 | 30 | 400 | 1,500)",
+            HYPIXEL_MEMBER_PROFILES,
+            "Zombie slayer data for PolarBlunk (Apple): Total XP: 1,398,415 | Tier kills: (28 | 1 | 21 | 165 | 736)",
+        ),
+        (
+            "!slayer PolarBlunk spider",
+            HYPIXEL_MEMBER_PROFILES,
+            "Spider slayer data for PolarBlunk (Apple): Total XP: 3,486,044 | Tier kills: (1 | 1 | 15 | 376 | 1,954)",
         ),
         (
             "!slayer PolarBlunk Enderman",
-            "Enderman slayer data for PolarBlunk (Apple): Total XP: 0 | Tier kills: (0 | 0 | 0 | 0 | 0)",
+            HYPIXEL_MEMBER_PROFILES,
+            "Enderman slayer data for PolarBlunk (Apple): Total XP: 678,799 | Tier kills: (217 | 230 | 197 | 1,038 | 0)",
         ),
         (
             "!slayer PolarBlunk vampire",
-            "Vampire slayer data for PolarBlunk (Apple): Total XP: 2,400 | Tier kills: (5 | 0 | 0 | 0 | 1)",
+            HYPIXEL_EMPTY_PROFILE,
+            "Vampire slayer data for PolarBlunk (Cucumber): Total XP: 0 | Tier kills: (0 | 0 | 0 | 0 | 0)",
         ),
     ];
-    for (command, expected) in cases {
-        let answer = game_answer(command, HYPIXEL_MEMBER_PROFILES);
+    for (command, profiles, expected) in cases {
+        let answer = game_answer(command, profiles);
         assert_eq!(answer, expected, "{command}");
         assert!(matches(PRIDGE_SLAYER, &answer), "{command}: {answer}");
     }
@@ -216,9 +222,9 @@ fn slash_skills_answers_with_an_embed() {
                 color: GREEN,
                 description: String::new(),
                 fields: vec![
-                    field("Mining Level", "51"),
-                    field("Total XP", "60,000,000"),
-                    field("XP for level 52", "4,072,425"),
+                    field("Mining Level", "60"),
+                    field("Total XP", "551,061,854"),
+                    field("Overflow XP", "439,389,429"),
                     field("Profile", "Apple"),
                 ],
             },
