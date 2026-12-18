@@ -30,6 +30,7 @@ mod motd_schedule;
 mod mute_sync;
 mod name_changes;
 mod offers;
+mod officer_actions;
 mod online;
 mod panel;
 mod panel_access;

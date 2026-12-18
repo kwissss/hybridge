@@ -1,12 +1,12 @@
 use std::time::{Duration, Instant};
 
 use super::online::ONLINE;
-use super::{Definition, GUILD_MEMBER, Level, Run};
+use super::{Definition, GUILD_MEMBER, Level, Run, guild};
 use crate::bridge::chat_line::{self, ChatLine};
-use crate::bridge::commands::moderation::{ModerationRequest, audit};
 use crate::bridge::commands::{self, result_embed};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::{GREEN, RED, YELLOW};
+use crate::bridge::officer_actions::{OfficerAction, Reply};
 use crate::bridge::runner::{NO_ANSWER, Outcome, Owner, Read, Reader};
 use crate::bridge::{Action, Core, Interaction, Response, commands::replies};
 
@@ -106,7 +106,7 @@ enum Then {
     // The waitlist reads the free slots.
     FreeSlots,
     // The guild's name goes into the confirmation of /leave.
-    Leave(Box<ModerationRequest>, Interaction),
+    Leave(Box<OfficerAction>, Interaction),
 }
 
 pub(in crate::bridge) struct QueryRequest {
@@ -270,7 +270,7 @@ impl Core {
     // Hypixel's guild info starts with the guild's name, which the /leave confirmation shows.
     pub(in crate::bridge) fn look_up_guild_then_leave(
         &mut self,
-        leave: ModerationRequest,
+        leave: OfficerAction,
         interaction: Interaction,
     ) {
         let line = "g info".to_string();
@@ -330,8 +330,9 @@ impl Core {
             let Some(guild) = self.bridge_account.guild().map(String::from) else {
                 return no_guild_name(&leave, interaction);
             };
+            leave.question = Some(guild::leave_question(&guild, ""));
             leave.player = guild;
-            return self.confirm_leave(*leave, interaction, now);
+            return self.pass_gates(*leave, Reply::Deferred(interaction), now);
         }
         vec![Action::EditResponse {
             token: request.reply_token,
@@ -363,13 +364,13 @@ impl Core {
     }
 }
 
-fn no_guild_name(leave: &ModerationRequest, interaction: Interaction) -> Vec<Action> {
+fn no_guild_name(leave: &OfficerAction, interaction: Interaction) -> Vec<Action> {
     let text = "Hypixel did not show the guild's name. Run /leave again.";
     vec![
         Action::EditResponse {
             token: interaction.token,
             embed: commands::failure_embed(leave.definition.title, text),
         },
-        audit(leave, text, RED),
+        leave.audit(text, RED),
     ]
 }

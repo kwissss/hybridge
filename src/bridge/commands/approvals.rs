@@ -3,15 +3,12 @@ use std::time::{Duration, Instant};
 
 use super::bans::BAN;
 use super::guild::{DEMOTE, KICK};
-use super::moderation::{ModerationRequest, Waiting, audit};
+use super::moderation::Waiting;
 use super::{Definition, Level, audit_embed, failure_embed, find, result_embed};
-use crate::bridge::bans::BanFinding;
-use crate::bridge::bans::BanRequest;
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::{RED, YELLOW, unix};
-use crate::bridge::{
-    Action, Button, ButtonPress, Card, Core, Embed, Interaction, MessageRef, Part, Response,
-};
+use crate::bridge::officer_actions::{OfficerAction, Reply, Work};
+use crate::bridge::{Action, Button, ButtonPress, Card, Core, MessageRef, Part, Response};
 
 const APPROVAL_TIME: Duration = Duration::from_secs(24 * 3600);
 const ENDED: &str = "Nobody approved it within 24 hours.";
@@ -37,60 +34,12 @@ pub struct PendingApproval {
     pub player: String,
 }
 
-// An officer's action that waits in the officer channel for a second officer.
-pub enum ApprovalRequest {
-    Guild(ModerationRequest),
-    // The ban, and the player for its lookup.
-    Ban(BanRequest, String),
-}
-
-impl ApprovalRequest {
-    fn officer(&self) -> NonZeroU64 {
-        match self {
-            ApprovalRequest::Guild(request) => request.officer,
-            ApprovalRequest::Ban(request, _) => request.officer,
-        }
-    }
-
-    fn title(&self) -> &'static str {
-        match self {
-            ApprovalRequest::Guild(request) => request.definition.title,
-            ApprovalRequest::Ban(..) => BAN.title,
-        }
-    }
-
-    fn command(&self) -> &str {
-        match self {
-            ApprovalRequest::Guild(request) => &request.command,
-            ApprovalRequest::Ban(request, _) => &request.command,
-        }
-    }
-
-    fn player(&self) -> &str {
-        match self {
-            ApprovalRequest::Guild(request) => &request.player,
-            ApprovalRequest::Ban(_, player) => player,
-        }
-    }
-
-    fn audit(&self, reply: &str, color: u32) -> Action {
-        match self {
-            ApprovalRequest::Guild(request) => audit(request, reply, color),
-            ApprovalRequest::Ban(request, _) => Action::audit(audit_embed(
-                BAN.title,
-                request.officer,
-                &request.command,
-                reply,
-                color,
-            )),
-        }
-    }
-
+impl OfficerAction {
     // The officer who asked hears it in a DM, because the reply to the command is long gone.
     fn tell_officer(&self, text: String) -> Action {
         Action::DirectMessage {
-            member: self.officer(),
-            card: Card::new(RED, Some(self.player()), vec![text], Vec::new()),
+            member: self.officer,
+            card: Card::new(RED, Some(&self.player), vec![text], Vec::new()),
         }
     }
 }
@@ -113,31 +62,43 @@ impl Core {
         }
     }
 
-    // Posts the request, and answers the officer who asked in the way that `respond` gives.
+    // Posts the request, and answers the officer who asked in place of the question or form.
     pub(in crate::bridge) fn ask_approval(
         &mut self,
-        request: ApprovalRequest,
-        interaction: Interaction,
-        respond: impl FnOnce(Embed) -> Response,
+        request: OfficerAction,
+        reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
-        let title = request.title();
+        let Some(interaction) = reply.interaction().cloned() else {
+            return vec![];
+        };
+        let title = request.definition.title;
+        let answer = |embed| match reply {
+            Reply::NameCheck(_) => Action::Respond {
+                interaction: interaction.clone(),
+                response: Response::Update { embed },
+            },
+            Reply::Deferred(_) => Action::EditResponse {
+                token: interaction.token.clone(),
+                embed,
+            },
+            _ => Action::Respond {
+                interaction: interaction.clone(),
+                response: Response::Embed {
+                    embed,
+                    ephemeral: true,
+                },
+            },
+        };
         let Some(channel) = self.settings.officer_channel.or(self.settings.log_channel) else {
             let text = "Another officer must approve this, but there is no officer channel. Ask an admin to set one.";
-            return vec![
-                Action::Respond {
-                    interaction,
-                    response: respond(failure_embed(title, text)),
-                },
-                request.audit(text, RED),
-            ];
+            return vec![answer(failure_embed(title, text)), request.audit(text, RED)];
         };
         let id = interaction.id;
         let until = unix(self.wall_time(now) + APPROVAL_TIME);
         let text = format!(
             "<@{}> asks for {}. Another officer or an admin can approve it until <t:{until}:f>.",
-            request.officer(),
-            request.command()
+            request.officer, request.command
         );
         let post = Action::PostApprovalRequest {
             request: id,
@@ -160,13 +121,7 @@ impl Core {
             .approvals
             .insert(id, (request, now + APPROVAL_TIME, None));
         let text = format!("Another officer must approve this. The request is in <#{channel}>.");
-        vec![
-            Action::Respond {
-                interaction,
-                response: respond(result_embed(title, &text, YELLOW)),
-            },
-            post,
-        ]
+        vec![answer(result_embed(title, &text, YELLOW)), post]
     }
 
     // The request is on a message that the officers share, so the press checks who pressed.
@@ -210,16 +165,16 @@ impl Core {
                 },
             }];
         };
-        if self.moderation.approvals[&id].0.officer() == user {
+        if self.moderation.approvals[&id].0.officer == user {
             return refuse("Another officer or an admin must answer your request.");
         }
-        let (request, expires, post) = self
+        let (mut request, expires, post) = self
             .moderation
             .approvals
             .remove(&id)
             .expect("the request is still pending");
         let saved = post.map(|_| self.save_approvals());
-        let title = request.title();
+        let title = request.definition.title;
         let update = |text: &str, color| Action::Respond {
             interaction: interaction.clone(),
             response: Response::Update {
@@ -227,10 +182,10 @@ impl Core {
             },
         };
         if !approved {
-            let text = format!("<@{user}> denied {}.", request.command());
+            let text = format!("<@{user}> denied {}.", request.command);
             let told = format!(
                 "<@{user}> denied your request for {}, so it did not run.",
-                request.command()
+                request.command
             );
             let mut actions = vec![
                 update(&text, RED),
@@ -240,42 +195,14 @@ impl Core {
             actions.extend(saved);
             return actions;
         }
-        let running = format!("<@{user}> approved it. Running {}…", request.command());
-        let mut actions = match request {
-            ApprovalRequest::Guild(mut request) => {
-                if !self.connections.minecraft() {
-                    let request = ApprovalRequest::Guild(request);
-                    self.moderation
-                        .approvals
-                        .insert(id, (request, expires, post));
-                    return refuse(NOT_CONNECTED);
-                }
-                // Other actions of the officer may have run since the request.
-                if let Some((text, alert)) =
-                    self.over_limit(request.officer, request.limit, &request.command, now)
-                {
-                    let shown = format!("<@{}> reached their daily limit.", request.officer);
-                    let mut actions = vec![update(&shown, RED), audit(&request, &text, RED)];
-                    actions.extend([alert].into_iter().chain(saved));
-                    return actions;
-                }
-                let counted = self.count_use(request.officer, request.limit, now);
-                request.approval = Approval::By(user);
-                request.reply_token = interaction.token.clone();
-                let mut actions = vec![update(&running, YELLOW)];
-                actions.extend(counted);
-                self.queue_moderation(request);
-                actions
-            }
-            ApprovalRequest::Ban(mut request, player) => {
-                request.approval = Approval::By(user);
-                request.interaction = interaction.clone();
-                let mut actions = vec![update(&running, YELLOW)];
-                self.bans.finding.push(&player, BanFinding::Ban(request));
-                actions.extend(self.find_uuid(&player, now));
-                actions
-            }
-        };
+        if matches!(request.work, Work::InGame(_)) && !self.connections.minecraft() {
+            self.moderation
+                .approvals
+                .insert(id, (request, expires, post));
+            return refuse(NOT_CONNECTED);
+        }
+        request.approval = Approval::By(user);
+        let mut actions = self.pass_gates(request, Reply::Approved(interaction), now);
         actions.extend(saved);
         actions
     }
@@ -298,7 +225,7 @@ impl Core {
             .flat_map(|(request, _, _)| {
                 let told = format!(
                     "Nobody approved your request for {} within 24 hours, so it did not run.",
-                    request.command()
+                    request.command
                 );
                 [request.audit(ENDED, YELLOW), request.tell_officer(told)]
             })
@@ -330,9 +257,9 @@ impl Core {
             .filter_map(|(request, _, post)| {
                 Some(PendingApproval {
                     post: (*post)?,
-                    officer: request.officer(),
-                    command: request.command().into(),
-                    player: request.player().into(),
+                    officer: request.officer,
+                    command: request.command.clone(),
+                    player: request.player.clone(),
                 })
             })
             .collect();
