@@ -78,7 +78,7 @@ impl Core {
         let mut input = GuildInput {
             player: arguments.first().cloned().unwrap_or_default(),
             second: arguments.get(1).cloned().unwrap_or_default(),
-            filtered_words: &self.settings.filtered_words,
+            filtered_words: self.settings.filtered_words(),
             account: self.bridge_account.name(),
             guild: self.bridge_account.guild(),
         };
@@ -189,7 +189,7 @@ impl Core {
         let mut input = GuildInput {
             player: player.into(),
             second: second.into(),
-            filtered_words: &self.settings.filtered_words,
+            filtered_words: self.settings.filtered_words(),
             account: None,
             guild: None,
         };

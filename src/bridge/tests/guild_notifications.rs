@@ -98,10 +98,7 @@ fn guild_notifications_becomes_compact_embeds() {
 #[test]
 fn guild_notifications_follows_the_settings() {
     let notification_channel = NonZeroU64::new(77).unwrap();
-    let mut core = core_from(Settings {
-        notification_channel: Some(notification_channel),
-        ..settings()
-    });
+    let mut core = core_from(settings().with_notification_channel(Some(notification_channel)));
     assert_eq!(
         without_last_seen(core.handle(line("Guild > Steve joined."), Instant::now())),
         [embeds_to(
@@ -109,10 +106,7 @@ fn guild_notifications_follows_the_settings() {
             vec![notification("Steve joined.", "Steve", GREEN)]
         )]
     );
-    let mut core = core_from(Settings {
-        notifications: false,
-        ..settings()
-    });
+    let mut core = core_from(settings().with_notifications(false));
     assert_eq!(
         without_last_seen(core.handle(line("Guild > Steve joined."), Instant::now())),
         []

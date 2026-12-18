@@ -48,7 +48,7 @@ impl Core {
         }
         blocks.push(Block::Divider { big: false });
         blocks.extend(self.setting_field(panel, Key::PurgeLastSeen));
-        if self.settings.lookups {
+        if self.settings.lookups() {
             blocks.extend(self.setting_field(panel, Key::PurgeExperience));
             blocks.extend(self.setting_field(panel, Key::PurgeNewMembers));
         } else {
@@ -73,7 +73,7 @@ impl Core {
         if self.locked(key).is_some() {
             return blocks;
         }
-        let protected = &self.settings.protected_ranks;
+        let protected = self.settings.protected_ranks();
         let mut ranks = self.roster_ranks();
         for rank in protected {
             if !ranks.contains(rank) {
@@ -110,7 +110,7 @@ impl Core {
         now: Instant,
     ) -> Answer {
         if let Some(rank) = action.strip_prefix("protect:") {
-            let mut ranks = self.settings.protected_ranks.clone();
+            let mut ranks = self.settings.protected_ranks().to_vec();
             if ranks.iter().any(|known| known == rank) {
                 ranks.retain(|known| known != rank);
             } else {

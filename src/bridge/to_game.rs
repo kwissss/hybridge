@@ -31,8 +31,8 @@ impl Core {
                 let rendered = in_game::render(
                     chat,
                     &message,
-                    self.settings.link_encoder,
-                    &self.settings.filtered_words,
+                    self.settings.link_encoder(),
+                    self.settings.filtered_words(),
                 );
                 self.send_queue.push_message(origin, chat, rendered.lines);
                 let mut actions = Vec::new();

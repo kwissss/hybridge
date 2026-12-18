@@ -213,7 +213,7 @@ impl Core {
     // The slash reply already shows the answer on Discord, so it goes to the game only.
     pub(super) fn answer_in_game(&mut self, chat: Option<Chat>, text: String) {
         if let Some(chat) = chat {
-            let (text, _) = in_game::censor(&text, &self.settings.filtered_words);
+            let (text, _) = in_game::censor(&text, self.settings.filtered_words());
             let text = in_game::hypixel_safe(&text);
             self.send_queue
                 .push_reply(in_game::fit_line(chat.chat_prefix(), &text));
@@ -223,7 +223,7 @@ impl Core {
     // The echo of the reply never reaches Discord, so the core posts it there itself.
     // A reply can repeat a member's words, so it passes the filtered words too.
     pub(super) fn reply_in_game(&mut self, chat: Chat, text: String, now: Instant) -> Vec<Action> {
-        let (text, _) = in_game::censor(&text, &self.settings.filtered_words);
+        let (text, _) = in_game::censor(&text, self.settings.filtered_words());
         let line = in_game::fit_line(chat.chat_prefix(), &in_game::hypixel_safe(&text));
         // The bridge channel shows the answer as the game got it.
         let text = line[chat.chat_prefix().len() + 1..].to_string();

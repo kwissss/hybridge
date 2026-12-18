@@ -183,10 +183,8 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
 #[test]
 fn censor_reactions_vary_by_message() {
     for (id, emoji) in [(9, "🫢"), (10, "🤐"), (13, "👀"), (17, "🪤")] {
-        let (mut core, now) = connected_core_with(Settings {
-            filtered_words: vec!["bad".into()],
-            ..settings()
-        });
+        let (mut core, now) =
+            connected_core_with(settings().with_filtered_words(vec!["bad".into()]));
         let actions = core.handle(discord_with_id(id, "bad"), now);
         assert_eq!(actions.first(), Some(&censored(id, emoji)), "{id}");
     }
@@ -228,10 +226,9 @@ fn filtered_words_are_censored() {
         ("part of a longer word", "Alice", "nice badge", None),
     ];
     for (name, author, content, censored_line) in cases {
-        let (mut core, now) = connected_core_with(Settings {
-            filtered_words: vec!["bad".into(), "Very Bad".into()],
-            ..settings()
-        });
+        let (mut core, now) = connected_core_with(
+            settings().with_filtered_words(vec!["bad".into(), "Very Bad".into()]),
+        );
         let expected = match censored_line {
             Some(text) => vec![censored(1000, "🤐"), gc(text)],
             None => vec![gc(&format!("{author}: {content}"))],
@@ -246,10 +243,7 @@ fn filtered_words_are_censored() {
 
 #[test]
 fn a_filtered_username_is_censored_when_it_stands_in_for_the_name() {
-    let (mut core, now) = connected_core_with(Settings {
-        filtered_words: vec!["alice".into()],
-        ..settings()
-    });
+    let (mut core, now) = connected_core_with(settings().with_filtered_words(vec!["alice".into()]));
     assert_eq!(
         core.handle(discord("[]", "hi"), now),
         [censored(1000, "🤐"), gc("censored: hi")]
@@ -259,10 +253,8 @@ fn a_filtered_username_is_censored_when_it_stands_in_for_the_name() {
 #[test]
 fn filtered_words_in_a_reply_target_are_censored() {
     for target in ["Bad Bob", "B:a:d Bob"] {
-        let (mut core, now) = connected_core_with(Settings {
-            filtered_words: vec!["bad".into()],
-            ..settings()
-        });
+        let (mut core, now) =
+            connected_core_with(settings().with_filtered_words(vec!["bad".into()]));
         let event = Event::DiscordMessage(Box::new(DiscordMessage {
             reply_to: Some(Reply {
                 author: user(target),

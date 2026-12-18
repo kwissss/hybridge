@@ -123,7 +123,7 @@ impl Core {
             code.clone(),
             (member, interaction.token.clone(), now + CODE_LIFETIME),
         );
-        let prefix = &self.settings.command_prefix;
+        let prefix = self.settings.command_prefix();
         // A code from a linked member switches their link to another account.
         let text = match self.links.of_discord(member) {
             Some(link) => format!(
@@ -161,7 +161,7 @@ impl Core {
             let text = if code.is_empty() {
                 format!(
                     "Run /link on Discord to get a code, then type {}link <code> here.",
-                    self.settings.command_prefix
+                    self.settings.command_prefix()
                 )
             } else {
                 "That link code is wrong or expired.".into()
@@ -245,7 +245,7 @@ impl Core {
         }
         let text = format!(
             "To link, run /link here on Discord. It gives a code that you type as `{}link <code>` in guild chat in the game.{}",
-            self.settings.command_prefix,
+            self.settings.command_prefix(),
             self.outside_guild_way()
         );
         let button = Button {
@@ -261,7 +261,7 @@ impl Core {
 
     // A player outside the guild cannot use guild chat, but the Hypixel profile needs the key.
     fn outside_guild_way(&self) -> &'static str {
-        if self.settings.lookups {
+        if self.settings.lookups() {
             " Not in the guild? Run /link with your Minecraft name instead. It checks the Discord name on your Hypixel profile."
         } else {
             ""
@@ -413,7 +413,7 @@ impl Core {
         interaction: Interaction,
         now: Instant,
     ) -> Vec<Action> {
-        if !self.settings.lookups {
+        if !self.settings.lookups() {
             let text = "Linking through the Hypixel profile needs the Hypixel API key. Run /link without a player to get a code instead.";
             return vec![Action::Respond {
                 interaction,

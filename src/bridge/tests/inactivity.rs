@@ -152,10 +152,7 @@ fn a_notice_over_the_limit_is_refused_with_the_limit() {
         (Duration::from_secs(7 * 86_400), "2 weeks", "7d"),
     ];
     for (limit, duration, shown) in cases {
-        let settings = Settings {
-            max_inactivity: limit,
-            ..settings()
-        };
+        let settings = settings().with_max_inactivity(limit);
         let (mut core, now) = ready_core_with((settings, linked()));
         let text = format!("The longest inactivity notice is {shown}. Pick a shorter one.");
         assert_eq!(

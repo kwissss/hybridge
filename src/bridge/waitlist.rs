@@ -103,7 +103,7 @@ fn closed(message: MessageRef) -> Action {
 
 impl Core {
     pub(super) fn waitlist_open(&self) -> bool {
-        self.settings.waitlist_channel.is_some()
+        self.settings.waitlist_channel().is_some()
     }
 
     // The place of a player in the queue, counted from 1, through their link.
@@ -115,7 +115,7 @@ impl Core {
     // A sign-up message that went missing, such as after a failed post, comes back at start.
     pub(super) fn start_waitlist(&mut self, now: Instant) -> Vec<Action> {
         self.start_offers(now);
-        match (self.settings.waitlist_channel, self.waitlist.sign_up) {
+        match (self.settings.waitlist_channel(), self.waitlist.sign_up) {
             (Some(channel), Some(message)) if message.channel == channel => vec![],
             _ => self.waitlist_moved(now),
         }
@@ -133,7 +133,7 @@ impl Core {
         if !actions.is_empty() {
             actions.push(self.save_waitlist(now));
         }
-        if let Some(channel) = self.settings.waitlist_channel {
+        if let Some(channel) = self.settings.waitlist_channel() {
             let card = sign_up_card(self.waitlist.queue.len());
             let (_, post) = self
                 .posts
@@ -149,7 +149,7 @@ impl Core {
         message: Option<MessageRef>,
         now: Instant,
     ) -> Vec<Action> {
-        let current = self.settings.waitlist_channel == Some(channel);
+        let current = self.settings.waitlist_channel() == Some(channel);
         match message {
             Some(message) if current => {
                 self.waitlist.sign_up = Some(message);

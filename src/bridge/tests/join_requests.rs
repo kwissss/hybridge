@@ -59,10 +59,7 @@ pub(super) fn request_post(player: &str, facts: &[&str], note: &str, accept: boo
 // The player directory knows Steve, so his request needs no Mojang.
 fn without_key() -> (Settings, Kept) {
     (
-        Settings {
-            lookups: false,
-            ..settings()
-        },
+        settings().with_lookups(false),
         Kept {
             player_names: directory_knows(&["Steve"]),
             ..Kept::default()
@@ -98,11 +95,9 @@ fn a_join_request_goes_to_the_officers_with_an_accept_button() {
         let mut core = core_from({
             let (settings, kept) = without_key();
             (
-                Settings {
-                    officer_channel,
-                    log_channel,
-                    ..settings
-                },
+                settings
+                    .with_officer_channel(officer_channel)
+                    .with_log_channel(log_channel),
                 kept,
             )
         });
@@ -128,10 +123,7 @@ fn without_a_key_the_card_has_no_skyblock_level() {
     let (mut core, now) = connected_core_with({
         let (settings, kept) = open_waitlist();
         (
-            Settings {
-                lookups: false,
-                ..settings
-            },
+            settings.with_lookups(false),
             Kept {
                 waitlist: state(&[9, 8], None),
                 ..kept

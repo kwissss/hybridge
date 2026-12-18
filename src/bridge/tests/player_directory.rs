@@ -250,13 +250,7 @@ fn ban_of(uuid: &str) -> Ban {
 
 // Without the Hypixel key, opening a page sends no key check.
 fn without_key(kept: Kept) -> (Settings, Kept) {
-    (
-        Settings {
-            lookups: false,
-            ..settings()
-        },
-        kept,
-    )
+    (settings().with_lookups(false), kept)
 }
 
 fn bans_page(core: &mut Core, now: Instant) -> Vec<Action> {

@@ -62,9 +62,9 @@ impl LimitUses {
 impl Core {
     fn limit_of(&self, limit: DailyLimit) -> Option<u16> {
         match limit {
-            DailyLimit::Kick => self.settings.kick_limit,
-            DailyLimit::Mute => self.settings.mute_limit,
-            DailyLimit::Ban => self.settings.ban_limit,
+            DailyLimit::Kick => self.settings.kick_limit(),
+            DailyLimit::Mute => self.settings.mute_limit(),
+            DailyLimit::Ban => self.settings.ban_limit(),
         }
     }
 

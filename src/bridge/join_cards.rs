@@ -93,11 +93,14 @@ impl Core {
         level: Option<Result<u64, String>>,
         now: Instant,
     ) -> Vec<Action> {
-        let channel = self.settings.officer_channel.or(self.settings.log_channel);
+        let channel = self
+            .settings
+            .officer_channel()
+            .or(self.settings.log_channel());
         let Some(channel) = channel.filter(|_| commands::valid_player_name(player)) else {
             return vec![];
         };
-        if level.is_none() && self.settings.lookups {
+        if level.is_none() && self.settings.lookups() {
             return self.look_up(player.into(), None, Purpose::JoinCard(check), now);
         }
         let mut facts = vec![self.request_facts(player, &check.ban, level)];

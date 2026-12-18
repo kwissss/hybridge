@@ -27,10 +27,7 @@ fn member() -> NonZeroU64 {
 // Steve was OldSteve when the bridge last saw him.
 fn name_changed_settings(linked: bool) -> (Settings, Kept) {
     (
-        Settings {
-            sync_nicknames: true,
-            ..settings()
-        },
+        settings().with_sync_nicknames(true),
         Kept {
             links: if linked {
                 vec![Link {
@@ -156,13 +153,7 @@ fn an_unlinked_members_name_change_has_no_notice() {
 fn without_an_officer_channel_the_nickname_still_changes() {
     let (mut core, now) = connected_core_with({
         let (settings, kept) = name_changed_settings(true);
-        (
-            Settings {
-                officer_channel: None,
-                ..settings
-            },
-            kept,
-        )
+        (settings.with_officer_channel(None), kept)
     });
     let actions = list_then_mojang(&mut core, now);
     assert!(

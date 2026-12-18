@@ -89,10 +89,7 @@ fn saved(queue: &[u64], sign_up: Option<MessageRef>) -> Action {
 // The sign-up message is posted, and Steve (8) and Alex (9) are linked.
 pub(super) fn open_waitlist() -> (Settings, Kept) {
     (
-        Settings {
-            waitlist_channel: Some(id(SIGN_UP_CHANNEL)),
-            ..settings()
-        },
+        settings().with_waitlist_channel(Some(id(SIGN_UP_CHANNEL))),
         Kept {
             links: vec![link(8, "Steve"), link(9, "Alex")],
             player_names: super::auto_links::directory_knows(&["Steve", "Alex"]),
@@ -142,10 +139,7 @@ fn an_admin_opens_the_waitlist_with_a_sign_up_channel() {
 #[test]
 fn a_refused_sign_up_message_alerts_the_admins() {
     let start = || {
-        let mut core = core_from(Settings {
-            waitlist_channel: Some(id(SIGN_UP_CHANNEL)),
-            ..settings()
-        });
+        let mut core = core_from(settings().with_waitlist_channel(Some(id(SIGN_UP_CHANNEL))));
         let now = Instant::now();
         let post = core.handle(Event::Tick, now);
         (core, now, post)
@@ -170,10 +164,7 @@ fn a_refused_sign_up_message_alerts_the_admins() {
 
 #[test]
 fn the_sign_up_message_is_posted_at_start_when_it_is_missing() {
-    let mut core = core_from(Settings {
-        waitlist_channel: Some(id(SIGN_UP_CHANNEL)),
-        ..settings()
-    });
+    let mut core = core_from(settings().with_waitlist_channel(Some(id(SIGN_UP_CHANNEL))));
     assert_eq!(
         untagged(core.handle(Event::Tick, Instant::now())),
         [untagged_post(Post::Card {
@@ -228,13 +219,7 @@ fn linked_players_join_and_leave_the_queue() {
 fn a_closed_waitlist_takes_nobody() {
     let (mut core, now) = connected_core_with({
         let (settings, kept) = open_waitlist();
-        (
-            Settings {
-                waitlist_channel: None,
-                ..settings
-            },
-            kept,
-        )
+        (settings.with_waitlist_channel(None), kept)
     });
     assert_eq!(
         core.handle(press("waitlist:join", 8), now),
@@ -266,11 +251,7 @@ fn join_requests_show_the_place_on_the_waitlist() {
     let queued = |queue: Vec<u64>, auto_accept| {
         let (settings, kept) = open_waitlist();
         (
-            Settings {
-                auto_accept,
-                lookups: false,
-                ..settings
-            },
+            settings.with_auto_accept(auto_accept).with_lookups(false),
             Kept {
                 waitlist: state(&queue, Some(sign_up_ref())),
                 ..kept

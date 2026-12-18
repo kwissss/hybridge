@@ -162,15 +162,12 @@ fn a_new_log_channel_gets_the_audit_entry_of_its_own_change() {
 
 #[test]
 fn a_setting_from_the_environment_is_locked() {
-    let (mut core, now) = connected_core_with(Settings {
-        sources: vec![(
-            Key::OfficerChannel,
-            Source::Env {
-                var: "HYBRIDGE__DISCORD__OFFICER_CHANNEL".into(),
-            },
-        )],
-        ..settings()
-    });
+    let (mut core, now) = connected_core_with(settings().with_sources(vec![(
+        Key::OfficerChannel,
+        Source::Env {
+            var: "HYBRIDGE__DISCORD__OFFICER_CHANNEL".into(),
+        },
+    )]));
     open(&mut core, now);
     let actions = core.handle(click("set:discord.officer_channel", &["99"], "b1"), now);
     assert!(audits(&actions).is_empty(), "{actions:?}");
@@ -312,10 +309,7 @@ fn an_idle_panel_closes_with_the_token_of_its_last_panel_answer() {
 fn a_new_verified_role_syncs_every_linked_member_and_drops_the_old_role() {
     let old = NonZeroU64::new(31).unwrap();
     let (mut core, now) = connected_core_with((
-        Settings {
-            verified_role: Some(old),
-            ..settings()
-        },
+        settings().with_verified_role(Some(old)),
         Kept {
             links: vec![super::auto_links::link(8, "Steve")],
             ..Kept::default()
@@ -358,11 +352,11 @@ fn the_overview_shows_the_last_five_changes() {
 
 #[test]
 fn the_overview_warns_about_missing_bot_permissions() {
-    let (mut core, now) = connected_core_with(Settings {
-        verified_role: Some(NonZeroU64::new(31).unwrap()),
-        sync_nicknames: true,
-        ..settings()
-    });
+    let (mut core, now) = connected_core_with(
+        settings()
+            .with_verified_role(Some(NonZeroU64::new(31).unwrap()))
+            .with_sync_nicknames(true),
+    );
     core.handle(
         Event::BotAccess(BotAccess {
             manage_roles: false,

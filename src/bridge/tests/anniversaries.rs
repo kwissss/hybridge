@@ -22,11 +22,9 @@ fn joined(joined: u64, celebrated: Option<u64>) -> JoinDate {
 // The bridge starts at the wall time, and Discord connects 2 seconds later.
 fn start_on(wall: u64, join_dates: Vec<JoinDate>, filtered_words: Vec<String>) -> Started {
     let (mut core, now) = connected_core_with((
-        Settings {
-            wall_start: unix_time(wall),
-            filtered_words,
-            ..settings()
-        },
+        settings()
+            .with_wall_start(unix_time(wall))
+            .with_filtered_words(filtered_words),
         Kept {
             join_dates,
             ..seen_members(&[(STEVE, "Steve", STEVE_JOINED)])
@@ -221,10 +219,7 @@ const BOB_ANNIVERSARY: u64 = 1_711_627_200;
 #[test]
 fn a_member_whom_the_bridge_never_saw_gets_a_post_once_the_guild_data_shows_them() {
     let (mut core, now) = ready_core_with((
-        Settings {
-            wall_start: unix_time(BOB_ANNIVERSARY),
-            ..settings()
-        },
+        settings().with_wall_start(unix_time(BOB_ANNIVERSARY)),
         Kept {
             player_names: vec![PlayerName {
                 uuid: BOB.into(),

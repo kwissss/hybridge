@@ -141,10 +141,8 @@ fn a_cancelled_or_expired_kick_sends_nothing_but_leaves_an_audit_entry() {
 
 #[test]
 fn a_kick_reason_passes_the_filtered_words() {
-    let (mut core, now) = connected_core_with(Settings {
-        filtered_words: vec!["badword".into()],
-        ..settings()
-    });
+    let (mut core, now) =
+        connected_core_with(settings().with_filtered_words(vec!["badword".into()]));
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(officer_slash("kick", &["Steve", "badword spam"], "t1"), now);
     core.handle(press("confirm:600", "b1"), now);

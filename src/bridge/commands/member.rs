@@ -59,7 +59,7 @@ fn status(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
 fn help(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     match invocation.requester {
         Requester::Game(chat) => {
-            let line = help_line(&core.settings.command_prefix);
+            let line = help_line(core.settings.command_prefix());
             core.reply_in_game(chat, line, now)
         }
         Requester::Slash(interaction, _) => vec![Action::Respond {

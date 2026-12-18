@@ -269,10 +269,7 @@ fn the_hypixel_profile_refuses_another_or_no_discord_account() {
             "{text}"
         );
     }
-    let (mut core, now) = connected_core_with(Settings {
-        lookups: false,
-        ..settings()
-    });
+    let (mut core, now) = connected_core_with(settings().with_lookups(false));
     let actions = core.handle(profile_link("kwis."), now);
     assert!(
         matches!(actions.as_slice(), [Action::Respond { response: Response::Embed { embed, .. }, .. }] if embed.description.starts_with("Linking through the Hypixel profile needs the Hypixel API key.")),
@@ -409,10 +406,7 @@ fn the_unlink_button_removes_only_the_pressers_link() {
 
 #[test]
 fn without_an_api_key_the_hint_names_only_guild_chat() {
-    let (mut core, now) = connected_core_with(Settings {
-        lookups: false,
-        ..settings()
-    });
+    let (mut core, now) = connected_core_with(settings().with_lookups(false));
     let reply = core.handle(link_slash(7, "t1", &[""]), now);
     let [
         Action::Respond {

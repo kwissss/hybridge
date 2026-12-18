@@ -11,16 +11,14 @@ fn role(id: u64) -> NonZeroU64 {
 
 fn synced_settings() -> (Settings, Kept) {
     (
-        Settings {
-            verified_role: Some(role(VERIFIED)),
-            guild_member_role: Some(role(MEMBER)),
-            rank_roles: vec![
+        settings()
+            .with_verified_role(Some(role(VERIFIED)))
+            .with_guild_member_role(Some(role(MEMBER)))
+            .with_rank_roles(vec![
                 ("Officer".into(), role(OFFICER)),
                 ("Member".into(), role(PLAIN)),
-            ],
-            sync_nicknames: true,
-            ..settings()
-        },
+            ])
+            .with_sync_nicknames(true),
         Kept {
             links: vec![super::auto_links::link(7, "Steve")],
             player_names: super::auto_links::directory_knows(&["Steve"]),

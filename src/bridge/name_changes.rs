@@ -9,7 +9,7 @@ impl Core {
             return vec![];
         };
         let mut actions: Vec<Action> = self.sync_link(&link).into_iter().collect();
-        if let Some(channel) = self.settings.officer_channel {
+        if let Some(channel) = self.settings.officer_channel() {
             let text = format!("{old} is now {new}");
             actions.extend(self.post_now(channel, notification_embed(&text, Some(new), YELLOW)));
         }

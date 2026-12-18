@@ -115,10 +115,7 @@ fn with_a_key_admins_set_each_condition_in_a_form() {
 
 #[test]
 fn without_a_key_only_the_last_seen_condition_is_offered() {
-    let (mut core, now) = ready_core_with(Settings {
-        lookups: false,
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with(settings().with_lookups(false));
     let shown = text(panel_of(&admin_opens(&mut core, now)));
     assert!(shown.contains("**Last seen · off**"), "{shown}");
     assert!(!shown.contains("**Guild experience"), "{shown}");
@@ -170,20 +167,15 @@ fn admins_protect_a_rank_with_its_button() {
 pub(super) const LONG_AGO: u64 = 1_690_000_000;
 
 pub(super) fn stay(last_seen_days: Option<u32>, min_experience: Option<u32>) -> Settings {
-    Settings {
-        last_seen_days,
-        min_experience,
-        ..settings()
-    }
+    settings()
+        .with_last_seen_days(last_seen_days)
+        .with_min_experience(min_experience)
 }
 
 // The page is open without a key, and the member list came.
 pub(super) fn listed_without_key(start: (Settings, Kept), list: Vec<Event>) -> (Core, Instant) {
     let (settings, kept) = start;
-    let settings = Settings {
-        lookups: false,
-        ..settings
-    };
+    let settings = settings.with_lookups(false);
     let (mut core, now) = ready_core_with((settings, kept));
     let opened = admin_opens(&mut core, now);
     sends_over_time(&mut core, opened, now);
@@ -233,11 +225,9 @@ fn without_a_key_the_guild_experience_condition_does_not_apply() {
         {
             let (settings, kept) = alex_and_bob();
             (
-                Settings {
-                    last_seen_days: None,
-                    min_experience: Some(1_000_000),
-                    ..settings
-                },
+                settings
+                    .with_last_seen_days(None)
+                    .with_min_experience(Some(1_000_000)),
                 kept,
             )
         },
@@ -259,10 +249,7 @@ fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list()
     ]);
     let (mut core, later) = listed_without_key(
         (
-            Settings {
-                protected_ranks: vec!["Officer".into()],
-                ..stay(Some(30), None)
-            },
+            stay(Some(30), None).with_protected_ranks(vec!["Officer".into()]),
             Kept {
                 links: vec![Link {
                     uuid: "a1".into(),
@@ -364,16 +351,12 @@ fn guild_experience_judges_a_member_whom_the_bridge_never_saw() {
 
 #[test]
 fn a_member_who_joined_fewer_days_ago_than_the_protection_is_never_on_the_list() {
-    let (mut core, later) = listed_with_key(Settings {
-        new_member_days: Some(1),
-        ..stay(Some(30), Some(20_000))
-    });
+    let (mut core, later) =
+        listed_with_key(stay(Some(30), Some(20_000)).with_new_member_days(Some(1)));
     assert!(review(&mut core, later).contains("No member fails the stay conditions."),);
     // Steve joined at 1700000000, so a day later the protection is over.
-    let (mut core, later) = listed_with_key(Settings {
-        new_member_days: Some(1),
-        ..stay(Some(30), Some(20_000))
-    });
+    let (mut core, later) =
+        listed_with_key(stay(Some(30), Some(20_000)).with_new_member_days(Some(1)));
     let day_later = later + Duration::from_secs(86_400);
     assert!(review(&mut core, day_later).contains("**Steve** · Member"));
 }

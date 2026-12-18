@@ -163,7 +163,7 @@ impl Core {
 
     fn status(&self) -> String {
         let mut lines = Vec::new();
-        lines.push(match self.settings.guild_channel {
+        lines.push(match self.settings.guild_channel() {
             None => "⏸️ Not relaying: no guild chat channel is set".to_string(),
             Some(_) if !self.connections.minecraft() => {
                 "⏸️ Not relaying: not connected to Hypixel".into()
@@ -174,10 +174,10 @@ impl Core {
             return lines.join("\n");
         };
         let channels = [
-            self.settings.guild_channel,
-            self.settings.officer_channel,
-            self.settings.log_channel,
-            self.settings.notification_channel,
+            self.settings.guild_channel(),
+            self.settings.officer_channel(),
+            self.settings.log_channel(),
+            self.settings.notification_channel(),
         ];
         for channel in channels.into_iter().flatten() {
             if access.channels.get(&channel) == Some(&false) {
@@ -197,7 +197,7 @@ impl Core {
                 lines.push(format!("⚠️ Move the bot's role above <@&{role}>"));
             }
         }
-        if self.settings.sync_nicknames && !access.manage_nicknames {
+        if self.settings.sync_nicknames() && !access.manage_nicknames {
             lines.push("⚠️ Nickname sync needs the **Manage Nicknames** permission".into());
         }
         lines.join("\n")
@@ -246,7 +246,7 @@ impl Core {
     }
 
     pub(super) fn key_status(&self) -> &'static str {
-        if !self.settings.lookups {
+        if !self.settings.lookups() {
             return "not set";
         }
         match self.lookups.key {

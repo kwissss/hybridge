@@ -15,10 +15,7 @@ pub(super) fn counted(limit: DailyLimit, seconds: u64) -> LimitUse {
 
 #[test]
 fn a_mute_over_the_limit_is_refused_with_an_alert() {
-    let (mut core, now) = ready_core_with(Settings {
-        mute_limit: Some(2),
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with(settings().with_mute_limit(Some(2)));
     assert_eq!(
         core.handle(officer_slash("mute", &["Steve", "1h"], "t1"), now),
         [
@@ -78,10 +75,7 @@ fn submit_for(id: u64, value: &str) -> Event {
 
 #[test]
 fn a_kick_over_the_limit_is_refused_before_the_question_and_at_the_name_check() {
-    let (mut core, now) = ready_core_with(Settings {
-        kick_limit: Some(1),
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with(settings().with_kick_limit(Some(1)));
     core.handle(officer_slash("kick", &["Steve", "spam"], "t1"), now);
     core.handle(
         with_id(officer_slash("kick", &["Alex", "spam"], "t2"), 601),
@@ -124,10 +118,7 @@ fn a_kick_over_the_limit_is_refused_before_the_question_and_at_the_name_check() 
 
 #[test]
 fn a_ban_over_the_limit_is_refused_before_the_lookup() {
-    let (mut core, now) = ready_core_with(Settings {
-        ban_limit: Some(1),
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with(settings().with_ban_limit(Some(1)));
     core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now);
     core.handle(
         fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
@@ -151,10 +142,7 @@ fn a_ban_over_the_limit_is_refused_before_the_lookup() {
 // counts it.
 #[test]
 fn the_kick_after_a_ban_is_outside_the_kick_limit() {
-    let (mut core, now) = ready_core_with(Settings {
-        kick_limit: Some(0),
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with(settings().with_kick_limit(Some(0)));
     core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now);
     core.handle(
         fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
@@ -172,10 +160,7 @@ fn the_kick_after_a_ban_is_outside_the_kick_limit() {
 fn an_action_counts_for_24_hours_also_after_a_restart() {
     // The store kept two mutes from before the start.
     let (mut core, now) = ready_core_with((
-        Settings {
-            mute_limit: Some(2),
-            ..settings()
-        },
+        settings().with_mute_limit(Some(2)),
         Kept {
             limit_uses: vec![counted(DailyLimit::Mute, 0), counted(DailyLimit::Mute, 1)],
             ..Kept::default()
@@ -207,10 +192,7 @@ fn an_action_counts_for_24_hours_also_after_a_restart() {
 
 #[test]
 fn admins_have_no_limit() {
-    let (mut core, now) = ready_core_with(Settings {
-        mute_limit: Some(0),
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with(settings().with_mute_limit(Some(0)));
     assert_eq!(
         core.handle(officer_slash("mute", &["Steve", "1h"], "t1"), now),
         [
@@ -242,10 +224,7 @@ fn admins_have_no_limit() {
 #[test]
 fn a_limit_that_is_off_refuses_nothing() {
     let (mut core, now) = ready_core_with((
-        Settings {
-            mute_limit: None,
-            ..settings()
-        },
+        settings().with_mute_limit(None),
         Kept {
             limit_uses: vec![counted(DailyLimit::Mute, 0); 30],
             ..Kept::default()

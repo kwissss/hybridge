@@ -101,42 +101,16 @@ fn seen_members(rows: &[(&str, &str, u64)]) -> Kept {
 }
 
 fn settings() -> Settings {
-    Settings {
-        guild_channel: Some(GUILD_CHANNEL),
-        officer_channel: Some(OFFICER_CHANNEL),
-        notification_channel: Some(GUILD_CHANNEL),
-        log_channel: Some(LOG_CHANNEL),
-        link_encoder: LinkEncoder::Pridge,
-        filtered_words: Vec::new(),
-        command_prefix: "!".into(),
-        officer_roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
-        admin_roles: vec![NonZeroU64::new(ADMIN_ROLE).unwrap()],
-        sources: Vec::new(),
-        lookups: true,
-        auto_link: false,
-        verified_role: None,
-        guild_member_role: None,
-        rank_roles: Vec::new(),
-        sync_nicknames: false,
-        notifications: true,
-        wall_start: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000),
-        auto_accept: false,
-        min_level: 0,
-        waitlist_channel: None,
-        welcome: false,
-        welcome_template: "Welcome to the guild, {player}!".into(),
-        max_inactivity: Duration::from_secs(30 * 86_400),
-        kick_limit: Some(10),
-        mute_limit: Some(20),
-        ban_limit: Some(5),
-        kick_approval: false,
-        ban_approval: false,
-        demote_approval: false,
-        last_seen_days: None,
-        min_experience: None,
-        new_member_days: None,
-        protected_ranks: Vec::new(),
-    }
+    Settings::default()
+        .with_guild_channel(Some(GUILD_CHANNEL))
+        .with_officer_channel(Some(OFFICER_CHANNEL))
+        .with_notification_channel(Some(GUILD_CHANNEL))
+        .with_log_channel(Some(LOG_CHANNEL))
+        .with_officer_roles(vec![NonZeroU64::new(OFFICER_ROLE).unwrap()])
+        .with_admin_roles(vec![NonZeroU64::new(ADMIN_ROLE).unwrap()])
+        .with_lookups(true)
+        .with_auto_link(false)
+        .with_wall_start(std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000))
 }
 
 const OFFICER_ROLE: u64 = 21;

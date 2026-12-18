@@ -16,10 +16,7 @@ const POLARBLUNK_JOINED: &str = "[MVP+] PolarBlunk joined the guild!";
 fn three_in_flight() -> (Core, Instant) {
     let (mut core, now) = listed_without_key(
         (
-            Settings {
-                auto_accept: true,
-                ..stay(Some(30), None)
-            },
+            stay(Some(30), None).with_auto_accept(true),
             Kept {
                 bans: vec![ban("griefing", None)],
                 links: vec![link(9, "PolarBlunk")],

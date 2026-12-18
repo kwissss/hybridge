@@ -76,11 +76,9 @@ pub(super) fn directory_knows(players: &[&str]) -> Vec<PlayerName> {
 // The directory knows Steve, so only PolarBlunk's check asks Mojang.
 pub(super) fn auto_settings() -> (Settings, Kept) {
     (
-        Settings {
-            auto_link: true,
-            verified_role: Some(id(VERIFIED)),
-            ..settings()
-        },
+        settings()
+            .with_auto_link(true)
+            .with_verified_role(Some(id(VERIFIED))),
         Kept {
             player_names: directory_knows(&["Steve"]),
             ..Kept::default()
@@ -212,13 +210,11 @@ fn no_match_or_an_existing_link_moves_on_to_the_next_player() {
         let (mut core, now) = core_with_members({
             let (settings, kept) = auto_settings();
             (
-                Settings {
-                    verified_role: None,
-                    guild_member_role: None,
-                    rank_roles: Vec::new(),
-                    sync_nicknames: false,
-                    ..settings
-                },
+                settings
+                    .with_verified_role(None)
+                    .with_guild_member_role(None)
+                    .with_rank_roles(Vec::new())
+                    .with_sync_nicknames(false),
                 Kept {
                     links: vec![link(7, "Alex")],
                     ..kept
@@ -311,13 +307,7 @@ fn auto_link_needs_its_setting_and_the_api_key() {
             "off",
             {
                 let (settings, kept) = auto_settings();
-                (
-                    Settings {
-                        auto_link: false,
-                        ..settings
-                    },
-                    kept,
-                )
+                (settings.with_auto_link(false), kept)
             },
             false,
         ),
@@ -325,13 +315,7 @@ fn auto_link_needs_its_setting_and_the_api_key() {
             "without the API key",
             {
                 let (settings, kept) = auto_settings();
-                (
-                    Settings {
-                        lookups: false,
-                        ..settings
-                    },
-                    kept,
-                )
+                (settings.with_lookups(false), kept)
             },
             false,
         ),
@@ -350,10 +334,7 @@ fn auto_link_needs_its_setting_and_the_api_key() {
 
 #[test]
 fn auto_link_alone_asks_for_the_member_list() {
-    let (mut core, now) = connected_core_with(Settings {
-        auto_link: true,
-        ..settings()
-    });
+    let (mut core, now) = connected_core_with(settings().with_auto_link(true));
     assert_eq!(
         sends(core.handle(Event::Tick, now)),
         [Action::SendInGame("g members".into())]

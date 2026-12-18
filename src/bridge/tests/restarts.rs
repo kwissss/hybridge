@@ -25,10 +25,7 @@ impl Drop for Folder {
 }
 
 fn demote_approval() -> Settings {
-    Settings {
-        demote_approval: true,
-        ..settings()
-    }
+    settings().with_demote_approval(true)
 }
 
 #[test]

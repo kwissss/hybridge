@@ -59,9 +59,9 @@ impl Core {
     pub(in crate::bridge) fn approval(&self, definition: &Definition, level: Level) -> Approval {
         let s = &self.settings;
         let on = [
-            (&KICK, s.kick_approval),
-            (&BAN, s.ban_approval),
-            (&DEMOTE, s.demote_approval),
+            (&KICK, s.kick_approval()),
+            (&BAN, s.ban_approval()),
+            (&DEMOTE, s.demote_approval()),
         ]
         .iter()
         .any(|(action, on)| *on && action.name == definition.name);
@@ -100,7 +100,11 @@ impl Core {
                 },
             },
         };
-        let Some(channel) = self.settings.officer_channel.or(self.settings.log_channel) else {
+        let Some(channel) = self
+            .settings
+            .officer_channel()
+            .or(self.settings.log_channel())
+        else {
             let text = "Another officer must approve this, but there is no officer channel. Ask an admin to set one.";
             return vec![answer(failure_embed(title, text)), request.audit(text, RED)];
         };

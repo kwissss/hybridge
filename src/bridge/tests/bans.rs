@@ -102,10 +102,7 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
 
 // The member list in the format of the captured /g online, with only the bridge account.
 fn core_with_roster() -> (Core, Instant) {
-    let (mut core, now) = connected_core_with(Settings {
-        sync_nicknames: true,
-        ..settings()
-    });
+    let (mut core, now) = connected_core_with(settings().with_sync_nicknames(true));
     assert_eq!(
         sends(core.handle(Event::Tick, now)),
         [Action::SendInGame("g members".into())]
@@ -298,10 +295,7 @@ fn a_ban_needs_a_known_player_and_a_valid_duration() {
 
 fn core_with_ban(ban: Ban) -> (Core, Instant) {
     let (mut core, now) = connected_core_with((
-        Settings {
-            lookups: false,
-            ..settings()
-        },
+        settings().with_lookups(false),
         Kept {
             bans: vec![ban],
             ..Kept::default()

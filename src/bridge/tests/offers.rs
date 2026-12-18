@@ -436,13 +436,7 @@ fn the_waitlist_reads_the_guild_info_when_a_slot_can_open() {
     }
     let (mut core, now) = connected_core_with({
         let (settings, kept) = queued(&[8]);
-        (
-            Settings {
-                waitlist_channel: None,
-                ..settings
-            },
-            kept,
-        )
+        (settings.with_waitlist_channel(None), kept)
     });
     assert!(sends(core.handle(Event::Tick, now)).is_empty(), "closed");
     let channel = super::waitlist::SIGN_UP_CHANNEL.to_string();
@@ -465,13 +459,7 @@ fn the_waitlist_reads_the_guild_info_when_a_slot_can_open() {
 fn the_waitlist_reads_the_guild_info_when_it_turns_on_with_nobody_waiting() {
     let (mut core, now) = connected_core_with({
         let (settings, kept) = queued(&[]);
-        (
-            Settings {
-                waitlist_channel: None,
-                ..settings
-            },
-            kept,
-        )
+        (settings.with_waitlist_channel(None), kept)
     });
     core.handle(Event::Tick, now);
     let channel = super::waitlist::SIGN_UP_CHANNEL.to_string();
@@ -515,11 +503,7 @@ fn the_offer_follows_its_holder_to_a_new_name() {
 fn alex_holds_an_offer() -> (Settings, Kept) {
     let (settings, kept) = open_waitlist();
     (
-        Settings {
-            auto_accept: true,
-            lookups: false,
-            ..settings
-        },
+        settings.with_auto_accept(true).with_lookups(false),
         Kept {
             waitlist: WaitlistState {
                 offers: vec![Offer {

@@ -80,10 +80,7 @@ fn a_post_counts_each_chat_line_in_it() {
 
 #[test]
 fn one_channel_for_both_chats_counts_each_chat() {
-    let (mut core, now) = ready_core_with(Settings {
-        officer_channel: Some(GUILD_CHANNEL),
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with(settings().with_officer_channel(Some(GUILD_CHANNEL)));
     let mut actions = Vec::new();
     for text in [
         "Guild > [VIP] Steve [Member]: one",
@@ -129,10 +126,7 @@ fn bridge_answers_do_not_count() {
 
 #[test]
 fn a_chat_line_without_its_bridge_channel_does_not_count() {
-    let (mut core, now) = ready_core_with(Settings {
-        officer_channel: None,
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with(settings().with_officer_channel(None));
     let mut actions = core.handle(line("Officer > [VIP] Steve [Officer]: hi"), now);
     actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
     assert_eq!(counts(actions), []);

@@ -13,17 +13,17 @@ const ROSTER_RETRY: Duration = Duration::from_secs(60);
 // Each role and the nicknames of role sync are off without their setting.
 impl Settings {
     fn role_sync_on(&self) -> bool {
-        self.verified_role.is_some()
-            || self.guild_member_role.is_some()
-            || !self.rank_roles.is_empty()
-            || self.sync_nicknames
+        self.verified_role().is_some()
+            || self.guild_member_role().is_some()
+            || !self.rank_roles().is_empty()
+            || self.sync_nicknames()
     }
 
     pub(super) fn managed_roles(&self) -> impl Iterator<Item = NonZeroU64> + '_ {
-        self.verified_role
+        self.verified_role()
             .into_iter()
-            .chain(self.guild_member_role)
-            .chain(self.rank_roles.iter().map(|(_, role)| *role))
+            .chain(self.guild_member_role())
+            .chain(self.rank_roles().iter().map(|(_, role)| *role))
     }
 }
 
@@ -198,14 +198,14 @@ impl Core {
         }
         let name = self.link_name(link);
         let entry = self.roster_entry(&link.uuid);
-        let mut add: Vec<NonZeroU64> = sync.verified_role.into_iter().collect();
+        let mut add: Vec<NonZeroU64> = sync.verified_role().into_iter().collect();
         if self.roster.known {
             if entry.is_some() {
-                add.extend(sync.guild_member_role);
+                add.extend(sync.guild_member_role());
             }
             let rank = entry.and_then(|(_, rank)| rank.as_deref());
             add.extend(
-                sync.rank_roles
+                sync.rank_roles()
                     .iter()
                     .filter(|(name, _)| rank.is_some_and(|rank| name.eq_ignore_ascii_case(rank)))
                     .map(|(_, role)| *role),
@@ -219,7 +219,7 @@ impl Core {
             Vec::new()
         };
         let nickname = sync
-            .sync_nicknames
+            .sync_nicknames()
             .then(|| entry.map_or_else(|| name.to_string(), |(name, _)| name.clone()));
         Some(Action::SyncRoles {
             channel: None,

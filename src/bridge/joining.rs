@@ -109,8 +109,8 @@ impl Core {
     }
 
     fn welcome(&mut self, player: &str) {
-        if self.settings.welcome && !self.bridge_account.is(player) {
-            let text = self.settings.welcome_template.replace(PLAYER, player);
+        if self.settings.welcome() && !self.bridge_account.is(player) {
+            let text = self.settings.welcome_template().replace(PLAYER, player);
             self.answer_in_game(Some(Chat::Guild), text);
         }
     }
@@ -134,7 +134,7 @@ impl Core {
                     ban,
                     note: String::new(),
                 };
-                let level = self.settings.lookups.then_some(Err(text));
+                let level = self.settings.lookups().then_some(Err(text));
                 return self.join_request(&unknown.name, check, level, now);
             }
         };
@@ -200,13 +200,13 @@ impl Core {
         // Each open offer holds a slot, also when nobody else waits.
         let offers = !self.waitlist.offers.is_empty();
         // Nobody skips the line by accident, so the officers see where the player stands.
-        if (self.waitlist_open() && (queue > 0 || offers)) || !self.settings.auto_accept {
+        if (self.waitlist_open() && (queue > 0 || offers)) || !self.settings.auto_accept() {
             return self.join_request(player, JoinCheck::unbanned(""), None, now);
         }
-        if self.settings.min_level == 0 || self.link_of_uuid(uuid).is_none() {
+        if self.settings.min_level() == 0 || self.link_of_uuid(uuid).is_none() {
             return self.auto_accept(player, None, now);
         }
-        if !self.settings.lookups {
+        if !self.settings.lookups() {
             return self.not_taken(
                 player,
                 "lookups are not configured, so Hybridge cannot check the SkyBlock level",
@@ -238,7 +238,7 @@ impl Core {
             let why = "they have no linked Discord account";
             return self.not_taken(player, why, level.map(Ok), now);
         };
-        let min = self.settings.min_level;
+        let min = self.settings.min_level();
         let reason = match level {
             Some(level) if level < u64::from(min) => {
                 let why = format!("their SkyBlock level is {level}, below the minimum of {min}");

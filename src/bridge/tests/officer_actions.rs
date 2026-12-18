@@ -93,12 +93,12 @@ fn entries() -> Vec<(&'static str, Event, Interaction, &'static str, &'static st
 #[test]
 fn each_entry_point_gets_the_same_refusal_over_the_limit() {
     for (label, event, answered, title, command) in entries() {
-        let (mut core, now) = ready_core_with(Settings {
-            kick_limit: Some(0),
-            mute_limit: Some(0),
-            ban_limit: Some(0),
-            ..settings()
-        });
+        let (mut core, now) = ready_core_with(
+            settings()
+                .with_kick_limit(Some(0))
+                .with_mute_limit(Some(0))
+                .with_ban_limit(Some(0)),
+        );
         open_bans_page(&mut core, now);
         let noun = match title {
             "Kick" => "kicks",
@@ -193,10 +193,7 @@ fn each_entry_point_posts_the_same_approval_request() {
 // before the lookup.
 #[test]
 fn a_ban_over_the_limit_is_refused_when_a_second_officer_approves_it() {
-    let (mut core, now) = ready_core_with(Settings {
-        ban_limit: Some(1),
-        ..with_approval()
-    });
+    let (mut core, now) = ready_core_with(with_approval().with_ban_limit(Some(1)));
     core.handle(officer_slash("ban", &["Steve", "spam"], "t1"), now);
     let mut second = officer_slash("ban", &["Alex", "spam"], "t2");
     if let Event::SlashCommand(slash) = &mut second {
@@ -235,10 +232,7 @@ fn a_ban_over_the_limit_is_refused_when_a_second_officer_approves_it() {
 // and is the first to count against the kick limit.
 #[test]
 fn the_kick_after_a_ban_leaves_the_kick_limit_to_the_next_kick() {
-    let (mut core, now) = ready_core_with(Settings {
-        kick_limit: Some(1),
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with(settings().with_kick_limit(Some(1)));
     core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now);
     core.handle(steve(), now);
     core.handle(press("confirm:600", "b1"), now);

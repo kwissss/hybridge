@@ -287,7 +287,7 @@ impl Core {
             .lines()
             .map(str::trim)
             .filter(|line| !line.is_empty())
-            .map(|line| in_game::censor(line, &self.settings.filtered_words).0)
+            .map(|line| in_game::censor(line, self.settings.filtered_words()).0)
             .collect();
         if lines.len() > MAX_LINES {
             return Err(format!(

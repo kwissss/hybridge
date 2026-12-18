@@ -7,11 +7,7 @@ use super::*;
 
 fn auto_accept(min_level: u16) -> (Settings, Kept) {
     (
-        Settings {
-            auto_accept: true,
-            min_level,
-            ..settings()
-        },
+        settings().with_auto_accept(true).with_min_level(min_level),
         Kept {
             links: vec![link(8, "Steve"), link(9, "PolarBlunk")],
             ..Kept::default()
@@ -97,11 +93,7 @@ fn a_request_that_fails_a_check_goes_to_the_officers() {
     ];
     for (label, on, links, expected) in cases {
         let (mut core, now) = connected_core_with((
-            Settings {
-                auto_accept: on,
-                lookups: false,
-                ..settings()
-            },
+            settings().with_auto_accept(on).with_lookups(false),
             Kept {
                 links,
                 ..Kept::default()
@@ -182,13 +174,7 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
 fn a_level_that_cannot_be_checked_leaves_the_request_to_the_officers() {
     let (mut core, now) = connected_core_with({
         let (settings, kept) = auto_accept(100);
-        (
-            Settings {
-                lookups: false,
-                ..settings
-            },
-            kept,
-        )
+        (settings.with_lookups(false), kept)
     });
     assert_eq!(
         untagged(steve_requests(&mut core, now)),
@@ -229,10 +215,7 @@ fn auto_accept_never_takes_a_banned_player() {
     let (mut core, now) = connected_core_with({
         let (settings, kept) = auto_accept(0);
         (
-            Settings {
-                lookups: false,
-                ..settings
-            },
+            settings.with_lookups(false),
             Kept {
                 bans: vec![ban_of(STEVE)],
                 ..kept

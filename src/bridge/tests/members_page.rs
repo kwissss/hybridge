@@ -94,25 +94,19 @@ pub(super) fn edited(actions: &[Action]) -> String {
 
 #[test]
 fn an_officer_opens_the_page_and_it_lists_the_members_by_rank() {
-    let (mut core, now) = connected_core_with((
-        Settings {
-            lookups: false,
-            ..settings()
-        },
-        {
-            let alex = seen_members(&[("0123456789abcdef0123456789abcdef", "Alex", 1_690_000_000)]);
-            Kept {
-                links: vec![link(7, "Steve")],
-                player_names: [
-                    super::auto_links::directory_knows(&["Steve"]),
-                    alex.player_names,
-                ]
-                .concat(),
-                last_seen: alex.last_seen,
-                ..Kept::default()
-            }
-        },
-    ));
+    let (mut core, now) = connected_core_with((settings().with_lookups(false), {
+        let alex = seen_members(&[("0123456789abcdef0123456789abcdef", "Alex", 1_690_000_000)]);
+        Kept {
+            links: vec![link(7, "Steve")],
+            player_names: [
+                super::auto_links::directory_knows(&["Steve"]),
+                alex.player_names,
+            ]
+            .concat(),
+            last_seen: alex.last_seen,
+            ..Kept::default()
+        }
+    }));
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
     let opened = officer_opens(&mut core, now);
@@ -143,10 +137,7 @@ fn an_officer_opens_the_page_and_it_lists_the_members_by_rank() {
 
 #[test]
 fn online_dots_in_the_member_list_set_the_last_seen_time() {
-    let (mut core, now) = ready_core_with(Settings {
-        lookups: false,
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with(settings().with_lookups(false));
     let opened = officer_opens(&mut core, now);
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
@@ -364,10 +355,7 @@ fn after_an_hour_only_an_opening_reads_the_guild_again() {
 
 #[test]
 fn without_a_key_the_page_asks_no_api() {
-    let (mut core, now) = ready_core_with(Settings {
-        lookups: false,
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with(settings().with_lookups(false));
     let opened = officer_opens(&mut core, now);
     assert_eq!(fetches(&opened), Vec::<&Fetch>::new());
     sends_over_time(&mut core, opened, now);

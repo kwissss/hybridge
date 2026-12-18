@@ -57,11 +57,11 @@ impl Core {
     pub(super) fn purge_list(&self, now: Instant) -> Result<Review, &'static str> {
         let stay = &self.settings;
         // Without a key, only the last seen condition applies.
-        let (min_experience, new_member_days) = match self.settings.lookups {
-            true => (stay.min_experience, stay.new_member_days),
+        let (min_experience, new_member_days) = match self.settings.lookups() {
+            true => (stay.min_experience(), stay.new_member_days()),
             false => (None, None),
         };
-        if stay.last_seen_days.is_none() && min_experience.is_none() {
+        if stay.last_seen_days().is_none() && min_experience.is_none() {
             return Err("Set a stay condition first.");
         }
         if !self.roster_known() {
@@ -90,7 +90,7 @@ impl Core {
             // rank can be ruled out.
             let Some(rank) = rank else { continue };
             let protected = stay
-                .protected_ranks
+                .protected_ranks()
                 .iter()
                 .any(|protected| protected.eq_ignore_ascii_case(rank));
             let away = self
@@ -101,7 +101,8 @@ impl Core {
             }
             let api = guild.and(self.api_member(name));
             let presence = self.presence(name);
-            let judged = (stay.last_seen_days.is_some() && !matches!(presence, Presence::NotSeen))
+            let judged = (stay.last_seen_days().is_some()
+                && !matches!(presence, Presence::NotSeen))
                 || (min_experience.is_some() && api.is_some());
             if !judged {
                 unseen += 1;
@@ -117,7 +118,7 @@ impl Core {
                 _ => None,
             };
             let gone = stay
-                .last_seen_days
+                .last_seen_days()
                 .zip(seen)
                 .is_some_and(|(count, at)| since(at) > days(count));
             let idle = min_experience

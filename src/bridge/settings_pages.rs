@@ -120,7 +120,7 @@ pub(super) static HYPIXEL: Page = Page {
 
 fn roles_summary(core: &Core) -> String {
     let ranks = core.roster_ranks();
-    let set = &core.settings.rank_roles;
+    let set = core.settings.rank_roles();
     let rank_count = if ranks.is_empty() {
         format!("{} set", set.len())
     } else {

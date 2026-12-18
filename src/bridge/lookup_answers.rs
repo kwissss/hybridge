@@ -56,13 +56,13 @@ impl Core {
             (None, Caller::Discord(_)) => {
                 let text = format!(
                     "Name a player, for example {}{} PolarBlunk.",
-                    self.settings.command_prefix,
+                    self.settings.command_prefix(),
                     lookup.definition().name
                 );
                 return self.lookup_failure(lookup.definition(), requester, text, now);
             }
         };
-        if !self.settings.lookups {
+        if !self.settings.lookups() {
             let text = "Lookups are not configured on this bridge.";
             return self.lookup_failure(lookup.definition(), requester, text.into(), now);
         }

@@ -133,12 +133,12 @@ fn each_setting_with_text_opens_its_own_form() {
             ),
         ),
     ];
-    let (mut core, now) = ready_core_with(Settings {
-        filtered_words: vec!["bad".into(), "very bad".into()],
-        ban_limit: None,
-        last_seen_days: Some(30),
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with(
+        settings()
+            .with_filtered_words(vec!["bad".into(), "very bad".into()])
+            .with_ban_limit(None)
+            .with_last_seen_days(Some(30)),
+    );
     open(&mut core, now);
     for (key, expected) in cases {
         let PanelResponse::Form { title, fields, .. } = expected else {
@@ -283,10 +283,7 @@ fn off_in_any_case_turns_a_limit_or_a_condition_off_in_the_form() {
         ("text:limits.mutes", "limits.mutes"),
         ("text:purge.last_seen_days", "purge.last_seen_days"),
     ] {
-        let (mut core, now) = ready_core_with(Settings {
-            last_seen_days: Some(30),
-            ..settings()
-        });
+        let (mut core, now) = ready_core_with(settings().with_last_seen_days(Some(30)));
         open(&mut core, now);
         let actions = core.handle(click(control, &[" OFF "], "b1"), now);
         let saved: Vec<(String, Option<String>)> = actions
@@ -356,12 +353,12 @@ fn text_that_a_setting_cannot_read_is_refused_privately() {
 
 #[test]
 fn reset_to_defaults_resets_every_setting_of_its_page() {
-    let (mut core, now) = ready_core_with(Settings {
-        auto_accept: true,
-        welcome: true,
-        welcome_template: "Hi {player}".into(),
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with(
+        settings()
+            .with_auto_accept(true)
+            .with_welcome(true)
+            .with_welcome_template("Hi {player}".into()),
+    );
     open(&mut core, now);
     let actions = core.handle(click("reset:joining", &[], "b1"), now);
     assert_eq!(
@@ -378,13 +375,13 @@ fn reset_to_defaults_resets_every_setting_of_its_page() {
 #[test]
 fn each_page_shows_each_of_its_settings() {
     let var = |key: Key| format!("HYBRIDGE__{}", key.name().to_uppercase());
-    let (mut core, now) = ready_core_with(Settings {
-        sources: KEYS
-            .into_iter()
-            .map(|key| (key, Source::Env { var: var(key) }))
-            .collect(),
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with(
+        settings().with_sources(
+            KEYS.into_iter()
+                .map(|key| (key, Source::Env { var: var(key) }))
+                .collect(),
+        ),
+    );
     let pages = [
         (Key::GuildChannel, "channels"),
         (Key::OfficerChannel, "channels"),

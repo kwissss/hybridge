@@ -9,12 +9,10 @@ const DEMOTED: &str = "[VIP] Steve was demoted from Officer to Member";
 pub(super) const SECOND_OFFICER: u64 = 9;
 
 pub(super) fn with_approval() -> Settings {
-    Settings {
-        kick_approval: true,
-        ban_approval: true,
-        demote_approval: true,
-        ..settings()
-    }
+    settings()
+        .with_kick_approval(true)
+        .with_ban_approval(true)
+        .with_demote_approval(true)
 }
 
 pub(super) fn press_by(button: &str, user: u64, role: u64, token: &str) -> Event {
@@ -312,10 +310,7 @@ fn kick_with_name_check(core: &mut Core, player: &str, id: u64, now: Instant) ->
 
 #[test]
 fn an_approved_kick_counts_against_the_officer_who_asked() {
-    let (mut core, now) = ready_core_with(Settings {
-        kick_limit: Some(1),
-        ..with_approval()
-    });
+    let (mut core, now) = ready_core_with(with_approval().with_kick_limit(Some(1)));
     // The officer confirms the kick first, as without approval.
     assert_eq!(
         untagged(kick_with_name_check(&mut core, "Steve", 600, now)),
@@ -392,10 +387,7 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
 
 #[test]
 fn a_request_over_the_limit_is_refused_before_it_posts() {
-    let (mut core, now) = ready_core_with(Settings {
-        ban_limit: Some(0),
-        ..with_approval()
-    });
+    let (mut core, now) = ready_core_with(with_approval().with_ban_limit(Some(0)));
     let text = "You reached your daily limit of 0 bans. Ask an admin to raise it.";
     assert_eq!(
         core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now),
@@ -510,10 +502,7 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
 
 #[test]
 fn the_kick_after_a_ban_without_approval_needs_its_own() {
-    let (mut core, now) = ready_core_with(Settings {
-        ban_approval: false,
-        ..with_approval()
-    });
+    let (mut core, now) = ready_core_with(with_approval().with_ban_approval(false));
     core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now);
     core.handle(
         fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),

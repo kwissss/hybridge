@@ -50,6 +50,7 @@ mod routes;
 mod runner;
 mod send_queue;
 mod setting;
+mod setting_controls;
 mod setting_fields;
 mod setting_value;
 mod settings_pages;
@@ -349,10 +350,10 @@ impl Core {
         for action in actions {
             match action {
                 Action::Alert { channel, .. } | Action::Audit { channel, .. } => {
-                    *channel = self.settings.log_channel;
+                    *channel = self.settings.log_channel();
                 }
                 Action::SyncRoles { channel, .. } | Action::FindMember { channel, .. } => {
-                    *channel = self.settings.guild_channel;
+                    *channel = self.settings.guild_channel();
                 }
                 _ => {}
             }
@@ -384,7 +385,7 @@ impl Core {
             Event::PanelInput(input) => self.panel_input(input, now),
             Event::BotAccess(access) => self.bot_access(access),
             Event::Fetched(fetched) => self.fetched(fetched, now),
-            Event::CheckKey if self.settings.lookups => {
+            Event::CheckKey if self.settings.lookups() => {
                 let outcomes = self.lookups.check_key();
                 self.lookup_outcomes(outcomes, now)
             }
@@ -428,8 +429,8 @@ impl Core {
 
     fn bridge_channel(&self, chat: Chat) -> Option<NonZeroU64> {
         match chat {
-            Chat::Guild => self.settings.guild_channel,
-            Chat::Officer => self.settings.officer_channel,
+            Chat::Guild => self.settings.guild_channel(),
+            Chat::Officer => self.settings.officer_channel(),
         }
     }
 }

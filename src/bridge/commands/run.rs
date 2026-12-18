@@ -85,7 +85,7 @@ impl Core {
         text: &str,
     ) -> Option<(&'static commands::Definition, Vec<String>)> {
         let mut words = text
-            .strip_prefix(self.settings.command_prefix.as_str())?
+            .strip_prefix(self.settings.command_prefix())?
             .split(' ');
         let definition = commands::find(words.next()?).filter(|d| commands::works_in_game(d))?;
         // The reason of an inactivity notice has spaces, so it takes the rest of the line.
@@ -113,12 +113,12 @@ impl Core {
     pub(in crate::bridge) fn level_of(&self, roles: &[NonZeroU64]) -> Level {
         if roles
             .iter()
-            .any(|role| self.settings.admin_roles.contains(role))
+            .any(|role| self.settings.admin_roles().contains(role))
         {
             Level::Admin
         } else if roles
             .iter()
-            .any(|role| self.settings.officer_roles.contains(role))
+            .any(|role| self.settings.officer_roles().contains(role))
         {
             Level::Officer
         } else {
@@ -225,8 +225,8 @@ impl Core {
             let rendered = in_game::render(
                 chat,
                 &message,
-                self.settings.link_encoder,
-                &self.settings.filtered_words,
+                self.settings.link_encoder(),
+                self.settings.filtered_words(),
             );
             for line in rendered.lines {
                 self.send_queue.push(line);

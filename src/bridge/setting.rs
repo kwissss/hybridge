@@ -1,22 +1,15 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use super::panel_pages::{Area, Control};
+use super::panel_pages::Area;
+use super::setting_controls::{Form, short_form};
 use super::setting_fields::{Field, field};
 use super::setting_value::SettingKind;
 pub use super::setting_value::SettingValue;
-use super::{Chat, Core, FormField, LinkEncoder, PanelResponse, in_game, joining};
+use super::{Chat, Core, LinkEncoder, in_game};
 use crate::config::Source;
 
 pub const DEFAULT_PREFIX: &str = "!";
-
-// The form that changes a setting of text.
-pub(super) struct Form {
-    title: &'static str,
-    label: &'static str,
-    long: bool,
-    max_length: u16,
-}
 
 // What a setting is apart from its value: its name in the variables and the store, its label
 // in the audit entries, the page that shows and resets it, and its field there.
@@ -28,10 +21,11 @@ struct Spec {
     field: Field,
 }
 
-// One entry gives a setting its key, its member and kind in Settings, its default, and its spec.
+// One entry gives a setting its key, its member and kind in Settings, the view that its getter
+// gives of a list or a text, its default, and its spec.
 macro_rules! settings {
     ($(
-        $key:ident $member:ident: $kind:ident($type:ty) = $default:expr,
+        $key:ident $member:ident: $kind:ident($type:ty) $(-> &$shown:ty)? = $default:expr,
             $name:literal, $label:literal, $page:ident, $form:expr, $field:expr;
     )*) => {
         // The settings that /config changes.
@@ -43,13 +37,13 @@ macro_rules! settings {
         pub const KEYS: [Key; [$(Key::$key),*].len()] = [$(Key::$key),*];
 
         pub struct Settings {
-            $(pub $member: $type,)*
+            $($member: $type,)*
             // Where each panel setting came from. A variable locks its setting in the panel.
-            pub sources: Vec<(Key, Source)>,
+            sources: Vec<(Key, Source)>,
             // Lookups need the admin's Hypixel API key.
-            pub lookups: bool,
+            lookups: bool,
             // The wall clock at the start, for the times in the change history.
-            pub wall_start: SystemTime,
+            wall_start: SystemTime,
         }
 
         impl Default for Settings {
@@ -65,6 +59,8 @@ macro_rules! settings {
         }
 
         impl Settings {
+            $(getter!($member: $type $(, &$shown)?);)*
+
             pub fn get(&self, key: Key) -> SettingValue {
                 match key {
                     $(Key::$key => SettingValue::$kind(self.$member.clone()),)*
@@ -104,23 +100,45 @@ macro_rules! settings {
                 }
             }
         }
+
+        #[cfg(test)]
+        builders!($($member: $type),*);
     };
 }
 
-const fn short_form(title: &'static str, label: &'static str, max_length: u16) -> Option<Form> {
-    Some(Form {
-        title,
-        label,
-        long: false,
-        max_length,
-    })
+macro_rules! getter {
+    ($member:ident: $type:ty) => {
+        pub fn $member(&self) -> $type {
+            self.$member
+        }
+    };
+    ($member:ident: $type:ty, &$shown:ty) => {
+        pub fn $member(&self) -> &$shown {
+            &self.$member
+        }
+    };
+}
+
+// The fields are private, so that the core changes a setting only through set. Tests build
+// their settings with these.
+#[cfg(test)]
+macro_rules! builders {
+    ($($member:ident: $type:ty),*) => {
+        #[expect(dead_code, reason = "the tests need no builder for some settings")]
+        impl Settings {
+            $(pub(super) fn ${concat(with_, $member)}(mut self, value: $type) -> Self {
+                self.$member = value;
+                self
+            })*
+        }
+    };
 }
 
 const LIMITS: &str = "### Daily limits\nEach officer can kick, mute, and ban this often in 24 hours. Admins have no limit.";
 const APPROVALS: &str = "### Approval requests\nAn officer's action waits in the officer channel until another officer or an admin approves it. Admins need no approval.";
 
 fn posting_place(settings: &Settings) -> String {
-    match (settings.notification_channel, settings.guild_channel) {
+    match (settings.notification_channel(), settings.guild_channel()) {
         (Some(own), _) => format!("in <#{own}>, set under Channels"),
         (None, Some(guild)) => format!("in the guild channel <#{guild}>"),
         (None, None) => "but no guild channel is set, so nothing is posted".into(),
@@ -148,10 +166,10 @@ settings! {
             "empty means the guild chat channel",
             "Same as guild chat",
         );
-    OfficerRoles officer_roles: Roles(Vec<NonZeroU64>) = Vec::new(),
+    OfficerRoles officer_roles: Roles(Vec<NonZeroU64>) -> &[NonZeroU64] = Vec::new(),
         "discord.officer_roles", "officer roles", Access, None,
         field("Officer roles", "officer chat and moderation", "Officer roles");
-    AdminRoles admin_roles: Roles(Vec<NonZeroU64>) = Vec::new(),
+    AdminRoles admin_roles: Roles(Vec<NonZeroU64>) -> &[NonZeroU64] = Vec::new(),
         "discord.admin_roles", "admin roles", Access, None,
         field("Admin roles", "admin commands and this panel", "Admin roles");
     // The roles and the nicknames of role sync are each off without their setting.
@@ -161,7 +179,7 @@ settings! {
     GuildMemberRole guild_member_role: Role(Option<NonZeroU64>) = None,
         "discord.guild_member_role", "guild member role", Roles, None,
         field("Guild member role", "linked members in the guild", "Guild member role");
-    RankRoles rank_roles: Ranks(Vec<(String, NonZeroU64)>) = Vec::new(),
+    RankRoles rank_roles: Ranks(Vec<(String, NonZeroU64)>) -> &[(String, NonZeroU64)] = Vec::new(),
         "discord.rank_roles", "rank roles", Roles, None,
         field("Rank roles", "one role for each guild rank", "");
     SyncNicknames sync_nicknames: Flag(bool) = false,
@@ -175,14 +193,14 @@ settings! {
             "links guild members whose Hypixel profile names their Discord account, with the Hypixel API key",
             "Auto-link",
         );
-    Prefix command_prefix: Prefix(String) = DEFAULT_PREFIX.into(),
+    Prefix command_prefix: Prefix(String) -> &str = DEFAULT_PREFIX.into(),
         "commands.prefix", "command prefix", Relay,
         short_form("Command prefix", "Prefix for commands in the game", 5),
         field("Command prefix {value}", "for commands in the game", "Change prefix");
     LinkEncoder link_encoder: Links(LinkEncoder) = LinkEncoder::Pridge,
         "relay.link_encoder", "link format", Relay, None,
         field("Links", "how Discord links appear in the game", "Pick one");
-    FilteredWords filtered_words: Words(Vec<String>) = Vec::new(),
+    FilteredWords filtered_words: Words(Vec<String>) -> &[String] = Vec::new(),
         "relay.filtered_words", "filtered words", Relay,
         Some(Form {
             title: "Filtered words",
@@ -231,7 +249,7 @@ settings! {
             "greets each player who joins the guild, in guild chat",
             "Welcome",
         );
-    WelcomeTemplate welcome_template: Template(String) = "Welcome to the guild, {player}!".into(),
+    WelcomeTemplate welcome_template: Template(String) -> &str = "Welcome to the guild, {player}!".into(),
         "joining.welcome_template", "welcome template", Joining,
         Some(Form {
             title: "Welcome message",
@@ -299,13 +317,58 @@ settings! {
             "members who joined fewer days ago are never on the list",
             "Change days",
         );
-    ProtectedRanks protected_ranks: RankList(Vec<String>) = Vec::new(),
+    ProtectedRanks protected_ranks: RankList(Vec<String>) -> &[String] = Vec::new(),
         "purge.protected_ranks", "protected ranks", Purge, None,
         field(
             "Protected ranks · {value}",
             "press a rank to protect it or to end its protection",
             "",
         );
+}
+
+impl Settings {
+    pub fn new(
+        lookups: bool,
+        wall_start: SystemTime,
+        values: &[(Key, SettingValue, Source)],
+    ) -> Self {
+        let mut settings = Settings {
+            lookups,
+            wall_start,
+            ..Settings::default()
+        };
+        for (key, value, source) in values {
+            settings.set(*key, value.clone());
+            settings.sources.push((*key, source.clone()));
+        }
+        settings
+    }
+
+    pub fn lookups(&self) -> bool {
+        self.lookups
+    }
+
+    pub fn wall_start(&self) -> SystemTime {
+        self.wall_start
+    }
+}
+
+#[cfg(test)]
+impl Settings {
+    pub(super) fn with_sources(mut self, sources: Vec<(Key, Source)>) -> Self {
+        self.sources = sources;
+        self
+    }
+
+    pub(super) fn with_lookups(mut self, lookups: bool) -> Self {
+        self.lookups = lookups;
+        self
+    }
+
+    pub(super) fn with_wall_start(mut self, wall_start: SystemTime) -> Self {
+        self.wall_start = wall_start;
+        self
+    }
 }
 
 impl Key {
@@ -327,6 +390,10 @@ impl Key {
 
     pub(super) fn field(self) -> Field {
         self.spec().field
+    }
+
+    pub(super) fn form(self) -> Option<Form> {
+        self.spec().form
     }
 
     pub fn parse(self, text: &str) -> Result<SettingValue, String> {
@@ -384,53 +451,5 @@ impl Core {
             Source::Env { var } | Source::SecretFile { var, .. } => Some(var),
             Source::Default | Source::Discord => None,
         }
-    }
-
-    // The new value from a picker, a toggle, or a form.
-    pub(super) fn new_value(
-        &self,
-        control: &Control,
-        key: Key,
-        values: &[String],
-    ) -> Result<SettingValue, String> {
-        let first = values.first().map(String::as_str).unwrap_or_default();
-        let ids: Vec<NonZeroU64> = values.iter().filter_map(|id| id.parse().ok()).collect();
-        Ok(match (control, self.settings.get(key)) {
-            (Control::Toggle(_), SettingValue::Flag(on)) => SettingValue::Flag(!on),
-            (Control::Set(_), SettingValue::Channel(_)) => {
-                SettingValue::Channel(ids.first().copied())
-            }
-            (Control::Set(_), SettingValue::ChannelOrGuild(_)) => {
-                SettingValue::ChannelOrGuild(ids.first().copied())
-            }
-            (Control::Set(_), SettingValue::Role(_)) => SettingValue::Role(ids.first().copied()),
-            (Control::Set(_), SettingValue::Roles(_)) => SettingValue::Roles(ids),
-            (Control::Set(_), SettingValue::Links(_)) => key.parse(first)?,
-            (Control::Text(_), _) if key.spec().form.is_some() => match key.parse(first)? {
-                // The filtered words can make the welcome message longer in the game.
-                SettingValue::Template(text) => SettingValue::Template(joining::welcome_template(
-                    &text,
-                    &self.settings.filtered_words,
-                )?),
-                value => value,
-            },
-            _ => return Err("This control does not change that setting.".into()),
-        })
-    }
-
-    pub(super) fn form(&self, panel: NonZeroU64, key: Key) -> Option<PanelResponse> {
-        let form = key.spec().form?;
-        let value = self.settings.get(key);
-        Some(PanelResponse::Form {
-            id: Control::Text(key).id(panel),
-            title: form.title.into(),
-            fields: vec![FormField {
-                label: form.label.into(),
-                value: value.form_text(),
-                long: form.long,
-                max_length: form.max_length,
-                required: !matches!(value, SettingValue::Words(_)),
-            }],
-        })
     }
 }

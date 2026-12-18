@@ -86,7 +86,9 @@ fn discord_username(named: &str) -> Option<String> {
 impl Core {
     // The member search needs the guild channel to find the Discord server.
     pub(super) fn auto_link_on(&self) -> bool {
-        self.settings.auto_link && self.settings.lookups && self.settings.guild_channel.is_some()
+        self.settings.auto_link()
+            && self.settings.lookups()
+            && self.settings.guild_channel().is_some()
     }
 
     pub(super) fn auto_link_queue(&mut self, players: Vec<String>, now: Instant) -> Vec<Action> {

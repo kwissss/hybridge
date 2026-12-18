@@ -270,10 +270,7 @@ fn long_runs_respect_discord_text_limits() {
 
 #[test]
 fn no_officer_relay_without_an_officer_channel() {
-    let mut core = core_from(Settings {
-        officer_channel: None,
-        ..settings()
-    });
+    let mut core = core_from(settings().with_officer_channel(None));
     let now = Instant::now();
     assert_eq!(
         without_last_seen(core.handle(line("Officer > [VIP] Steve [Officer]: hi"), now)),

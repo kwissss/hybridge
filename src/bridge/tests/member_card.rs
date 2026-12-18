@@ -11,10 +11,7 @@ fn page_open() -> (Core, Instant) {
 
 fn page_open_with(inactivity_notices: Vec<InactivityNotice>) -> (Core, Instant) {
     let (mut core, now) = ready_core_with((
-        Settings {
-            lookups: false,
-            ..settings()
-        },
+        settings().with_lookups(false),
         Kept {
             inactivity_notices,
             links: vec![super::auto_links::link(7, "Steve")],
@@ -542,10 +539,7 @@ fn a_form_answer_that_the_command_refuses_gets_its_refusal() {
 #[test]
 fn a_kick_from_the_card_over_the_daily_limit_is_refused() {
     let (mut core, now) = ready_core_with((
-        Settings {
-            kick_limit: Some(1),
-            ..settings()
-        },
+        settings().with_kick_limit(Some(1)),
         Kept {
             limit_uses: vec![counted(DailyLimit::Kick, 0)],
             ..Kept::default()

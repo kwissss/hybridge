@@ -42,7 +42,7 @@ impl Core {
         let link = link.ok_or(LINK_FIRST)?;
         let length = durations::parse(length).ok_or(durations::UNREADABLE)?;
         // The purge skips members who are away, so a notice needs an end that admins accept.
-        let longest = self.settings.max_inactivity;
+        let longest = self.settings.max_inactivity();
         if length > longest {
             return Err(format!(
                 "The longest inactivity notice is {}. Pick a shorter one.",
@@ -136,7 +136,7 @@ impl Core {
         let mut actions = vec![Action::Save(Part::InactivityNotices(
             self.inactivity_notices.clone(),
         ))];
-        if let Some(channel) = self.settings.officer_channel {
+        if let Some(channel) = self.settings.officer_channel() {
             actions.extend(self.post_now(channel, post));
         }
         actions.extend(self.redraw_panels(|area| area == Area::Members));

@@ -68,9 +68,9 @@ impl Core {
                 }
                 let channel = self
                     .settings
-                    .notification_channel
-                    .or(self.settings.guild_channel);
-                let Some(channel) = channel.filter(|_| self.settings.notifications) else {
+                    .notification_channel()
+                    .or(self.settings.guild_channel());
+                let Some(channel) = channel.filter(|_| self.settings.notifications()) else {
                     return actions;
                 };
                 let (text, player) = match officer {

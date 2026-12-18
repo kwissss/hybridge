@@ -297,10 +297,7 @@ fn a_motd_changed_in_the_game_during_the_schedule_stays_and_officers_hear_why() 
 fn after_downtime_a_schedule_starts_late_or_is_skipped_when_its_end_passed() {
     // The bridge starts 10 minutes after the start.
     let (mut core, now) = ready_core_with((
-        Settings {
-            wall_start: unix_time(START + 600 - 2),
-            ..settings()
-        },
+        settings().with_wall_start(unix_time(START + 600 - 2)),
         Kept {
             motd_schedule: Some(schedule(None)),
             ..Kept::default()
@@ -313,10 +310,7 @@ fn after_downtime_a_schedule_starts_late_or_is_skipped_when_its_end_passed() {
 
     // The bridge starts a minute after the end.
     let mut core = core_from((
-        Settings {
-            wall_start: unix_time(END + 60),
-            ..settings()
-        },
+        settings().with_wall_start(unix_time(END + 60)),
         Kept {
             motd_schedule: Some(schedule(None)),
             ..Kept::default()

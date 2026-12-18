@@ -123,7 +123,7 @@ impl Core {
             let opened = self.area_opened(id, area, now);
             // A key that failed to answer before gets another check when someone looks.
             let mut checks = Vec::new();
-            if self.settings.lookups && self.lookups.key == KeyState::Unknown {
+            if self.settings.lookups() && self.lookups.key == KeyState::Unknown {
                 let outcomes = self.lookups.check_key();
                 checks = self.lookup_outcomes(outcomes, now);
             }
@@ -199,7 +199,7 @@ impl Core {
                 }
             }
             Control::Rank(rank) => {
-                let mut ranks = self.settings.rank_roles.clone();
+                let mut ranks = self.settings.rank_roles().to_vec();
                 ranks.retain(|(name, _)| name != rank);
                 if let Some(role) = input.values.first().and_then(|id| id.parse().ok()) {
                     ranks.push((rank.clone(), role));
@@ -302,7 +302,7 @@ impl Core {
 
     pub(super) fn wall_time(&self, now: Instant) -> SystemTime {
         let since_start = self.started.map_or(Duration::ZERO, |start| now - start);
-        self.settings.wall_start + since_start
+        self.settings.wall_start() + since_start
     }
 
     pub(super) fn close_idle_panels(&mut self, now: Instant) -> Vec<Action> {
@@ -349,7 +349,7 @@ impl Core {
     // open the panel. A deleted guild channel is in no server, so the bridge's own server can
     // still pick a new one. Before the setup, any server can.
     fn other_server(&self) -> bool {
-        match (self.settings.guild_channel, &self.panels.access) {
+        match (self.settings.guild_channel(), &self.panels.access) {
             (Some(guild), Some(access)) => access.elsewhere.contains(&guild),
             _ => false,
         }

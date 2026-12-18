@@ -47,7 +47,7 @@ impl Core {
         self.members.reading = true;
         self.query_roster();
         let account = self.bridge_account.name().map(String::from);
-        let Some(account) = account.filter(|_| self.settings.lookups) else {
+        let Some(account) = account.filter(|_| self.settings.lookups()) else {
             self.members.guild = None;
             self.members.guild_reading = false;
             return vec![];

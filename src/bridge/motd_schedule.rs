@@ -278,7 +278,10 @@ impl Core {
     fn schedule_over(&mut self, text: &str) -> Vec<Action> {
         self.motd.schedule = None;
         let mut actions = vec![Action::Save(Part::MotdSchedule(None))];
-        let channel = self.settings.officer_channel.or(self.settings.log_channel);
+        let channel = self
+            .settings
+            .officer_channel()
+            .or(self.settings.log_channel());
         if let Some(channel) = channel {
             actions.extend(self.post_now(channel, result_embed("MOTD", text, YELLOW)));
         }

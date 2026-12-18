@@ -144,10 +144,7 @@ fn game_level_without_a_name_looks_up_the_caller() {
 
 #[test]
 fn lookups_without_an_api_key_reply_not_configured() {
-    let (mut core, now) = connected_core_with(Settings {
-        lookups: false,
-        ..settings()
-    });
+    let (mut core, now) = connected_core_with(settings().with_lookups(false));
     core.handle(Event::Connected(Side::Discord), now);
     let text = "Lookups are not configured on this bridge.";
     assert_eq!(
@@ -508,10 +505,8 @@ fn game_level_writes_large_numbers_with_thousands_separators() {
 
 #[test]
 fn lookup_replies_censor_filtered_words() {
-    let (mut core, now) = connected_core_with(Settings {
-        filtered_words: vec!["badword".into()],
-        ..settings()
-    });
+    let (mut core, now) =
+        connected_core_with(settings().with_filtered_words(vec!["badword".into()]));
     core.handle(Event::Connected(Side::Discord), now);
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !level Badword"), now);
     actions.extend(core.handle(answered(uuid("badword"), 404, MOJANG_UNKNOWN), now));

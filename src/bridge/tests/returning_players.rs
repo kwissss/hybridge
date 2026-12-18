@@ -153,10 +153,7 @@ fn a_kick_from_discord_writes_the_officer_and_the_reason() {
 }
 
 fn without_key() -> Settings {
-    Settings {
-        lookups: false,
-        ..settings()
-    }
+    settings().with_lookups(false)
 }
 
 fn mojang(name: &str) -> Event {

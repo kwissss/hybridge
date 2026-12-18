@@ -245,10 +245,8 @@ fn the_form_refuses_more_than_9_lines_and_lines_too_long_after_the_filter() {
         ("a".repeat(242), None),
     ];
     for (text, refused) in cases {
-        let (mut core, now) = connected_core_with(Settings {
-            filtered_words: vec!["badword".into()],
-            ..settings()
-        });
+        let (mut core, now) =
+            connected_core_with(settings().with_filtered_words(vec!["badword".into()]));
         core.handle(Event::Connected(Side::Discord), now);
         let actions = submit(&mut core, &["Welcome!"], &text, now);
         match refused {

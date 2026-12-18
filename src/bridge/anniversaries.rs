@@ -72,7 +72,7 @@ impl Core {
                 "{name} joined the guild {} ago today.",
                 plural(years, "year")
             );
-            if let Some(channel) = self.settings.guild_channel {
+            if let Some(channel) = self.settings.guild_channel() {
                 let section = format!("### 🎉 {}", escaped(&text));
                 let card = Card::new(GREEN, Some(&name), vec![section], Vec::new());
                 actions
