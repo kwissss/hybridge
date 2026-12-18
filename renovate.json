@@ -42,6 +42,11 @@
       "minimumReleaseAge": "3 days"
     },
     {
+      "description": "azalea 0.17 builds only on nightly Rust, and a newer nightly can break it. The toolchain moves only together with azalea (ADR 0004), so its PR waits for approval in the Dependency Dashboard.",
+      "matchManagers": ["rust-toolchain"],
+      "dependencyDashboardApproval": true
+    },
+    {
       "matchManagers": ["github-actions"],
       "groupName": "github-actions",
       "minimumReleaseAge": "3 days"

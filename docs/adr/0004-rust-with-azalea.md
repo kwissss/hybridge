@@ -19,7 +19,7 @@ The bridge is written in Rust. It uses azalea for the Minecraft connection and M
 
 azalea supports one Minecraft version per release and is pre-1.0. Each Minecraft update can therefore force an azalea upgrade with breaking changes. Renovate and the test suite must catch these upgrades early.
 
-azalea uses unstable Rust features, so the bridge builds with a pinned nightly toolchain. A newer nightly can break the azalea build. Each toolchain update therefore goes together with an azalea update.
+azalea uses unstable Rust features, so the bridge builds with a pinned nightly toolchain. A newer nightly can break the azalea build. Each toolchain update therefore goes together with an azalea update. Renovate opens a toolchain update only after approval in the Dependency Dashboard.
 
 The bridge takes azalea from crates.io, so Renovate updates it like any other crate. If a crates.io release ever lags behind the Minecraft version that the bridge needs, azalea can come from its Git repository at a pinned commit for a while. Renovate cannot update such a pin, because it reads azalea's branch names, such as `26.4.1`, as versions.
 
