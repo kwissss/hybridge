@@ -189,6 +189,7 @@ impl Core {
             id: run.admin,
             name: run.admin_name.clone(),
             level: Level::Admin,
+            roles: Vec::new(),
         };
         let line = self.kick_line(&player, REASON);
         let kick = OfficerAction::kick(&player, REASON, line, admin);

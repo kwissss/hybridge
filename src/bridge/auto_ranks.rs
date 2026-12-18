@@ -62,8 +62,8 @@ pub(super) struct Promotion {
 #[derive(Default)]
 pub(super) struct Judgement {
     pub(super) promotions: Vec<Promotion>,
-    // The UUID and name of each member whose SkyBlock level a rule asks for.
-    pub(super) wanted: Vec<(String, String)>,
+    // Each member whose SkyBlock level a rule asks for.
+    pub(super) wanted: Vec<Player>,
     pub(super) known: usize,
     pub(super) waiting: Option<&'static str>,
 }
@@ -164,7 +164,10 @@ impl Core {
                 .collect();
             let mut level = None;
             if higher.iter().any(|(_, rule)| rule.level.is_some()) {
-                judgement.wanted.push((uuid.to_string(), name.clone()));
+                judgement.wanted.push(Player {
+                    uuid: uuid.to_string(),
+                    name: name.clone(),
+                });
                 level = self.auto_ranks.level(uuid);
                 judgement.known += usize::from(level.is_some());
             }
@@ -275,7 +278,7 @@ impl Core {
         let wall = self.wall_time(now);
         let wanted = self.judge(rules, now).wanted;
         let mut actions = Vec::new();
-        for (uuid, name) in wanted {
+        for Player { uuid, name } in wanted {
             let ranks = &self.auto_ranks;
             let fresh = ranks
                 .levels

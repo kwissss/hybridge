@@ -46,7 +46,6 @@ impl Core {
         definition: &'static Definition,
         arguments: Vec<String>,
         officer: Officer,
-        roles: &[NonZeroU64],
         reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
@@ -81,7 +80,7 @@ impl Core {
             true => {
                 let rank = match second.is_empty() {
                     true => None,
-                    false => match self.invite_rank(&second, &officer, roles) {
+                    false => match self.invite_rank(&second, &officer) {
                         Ok(rank) => Some(rank),
                         Err(problem) => return refuse(reply, &problem),
                     },
@@ -178,6 +177,7 @@ impl Core {
             id: user,
             name: author.display_name,
             level,
+            roles,
         };
         let action = self.asked(definition, &arguments, officer, work);
         // The card is in Discord's layout components, which take no embed, so the officer

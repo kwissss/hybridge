@@ -19,11 +19,20 @@ const NO_RANK_TO_GIVE: &str = "You can invite only with the guild's default rank
 // The guild invites that officers sent through the bridge, so the join notice names them.
 #[derive(Default)]
 pub(super) struct Invites {
-    // The officer's Discord user ID, the end of Hypixel's invite, and the rank that the player
-    // gets on joining, by the player's UUID.
-    sent: HashMap<String, (NonZeroU64, Instant, Option<String>)>,
+    // By the player's UUID.
+    sent: HashMap<String, SentInvite>,
     // An invite, and where its answer goes.
     pub(super) finding: Waiting<(Box<OfficerAction>, Reply)>,
+}
+
+// An invite that Hypixel took.
+pub(super) struct SentInvite {
+    // The officer's Discord user ID.
+    pub(super) officer: NonZeroU64,
+    // The end of Hypixel's invite.
+    until: Instant,
+    // The rank that the player gets on joining.
+    pub(super) rank: Option<String>,
 }
 
 impl Core {
@@ -131,41 +140,40 @@ impl Core {
             false => guild::INVITE_LASTS,
         };
         let sent = &mut self.invites.sent;
-        sent.retain(|_, (_, until, _)| *until > now);
-        let rank = rank.clone();
-        sent.insert(uuid.clone(), (action.officer.id, now + kept, rank));
+        sent.retain(|_, sent| sent.until > now);
+        let invite = SentInvite {
+            officer: action.officer.id,
+            until: now + kept,
+            rank: rank.clone(),
+        };
+        sent.insert(uuid.clone(), invite);
     }
 
-    // The officer whose invite the player took, and its rank, once. The rank goes out at once.
-    pub(super) fn invite_taken(
+    // The invite that the player took, once, whose rank goes out at once.
+    pub(super) fn take_invite_and_give_rank(
         &mut self,
         player: &str,
         now: Instant,
-    ) -> Option<(NonZeroU64, Option<String>)> {
+    ) -> Option<SentInvite> {
         let uuid = self.uuid_of(player)?.to_string();
-        let (officer, until, rank) = self.invites.sent.remove(&uuid)?;
-        if now >= until {
+        let invite = self.invites.sent.remove(&uuid)?;
+        if now >= invite.until {
             return None;
         }
-        if let Some(rank) = &rank {
+        if let Some(rank) = &invite.rank {
             let owner = Owner::InviteRank {
                 player: player.into(),
-                officer,
+                officer: invite.officer,
                 rank: rank.clone(),
             };
             self.run_on_own(&guild::SETRANK, player, rank, owner);
         }
-        Some((officer, rank))
+        Some(invite)
     }
 
     // The guild's spelling of the rank that an invite gives, or why the officer cannot give it.
     // Hypixel refuses /g setrank at or above the bridge account's rank.
-    pub(super) fn invite_rank(
-        &mut self,
-        rank: &str,
-        officer: &Officer,
-        roles: &[NonZeroU64],
-    ) -> Result<String, String> {
+    pub(super) fn invite_rank(&mut self, rank: &str, officer: &Officer) -> Result<String, String> {
         if !self.roster_known() {
             self.want_roster();
             return Err("The guild's ranks are not known yet. Try again in a minute.".into());
@@ -185,7 +193,7 @@ impl Core {
             None => return Err("The bridge account's guild rank is not known yet.".into()),
         }
         if officer.level < Level::Admin {
-            match self.highest_rank_to_give(officer.id, roles) {
+            match self.highest_rank_to_give(officer) {
                 Some(limit) if given >= limit => {}
                 Some(limit) => return Err(format!("You can give at most {}.", ranks.name(limit))),
                 None => return Err(NO_RANK_TO_GIVE.into()),
@@ -211,17 +219,17 @@ impl Core {
 
     // The highest rank that an officer may give, as its place in the guild's ranks: the rank
     // below their own guild rank, or the rank ceiling of their roles, whichever is higher.
-    fn highest_rank_to_give(&self, officer: NonZeroU64, roles: &[NonZeroU64]) -> Option<usize> {
+    fn highest_rank_to_give(&self, officer: &Officer) -> Option<usize> {
         let ranks = self.roster_ranks();
         let position = |rank: &str| ranks.place(rank);
         let own = self
             .links
-            .of_discord(officer)
+            .of_discord(officer.id)
             .and_then(|link| self.roster_rank(&link.uuid))
             .and_then(position)
             .map(|own| own + 1)
             .filter(|&below| below < ranks.names().len());
-        let ceiling = self.rank_ceiling(roles).and_then(position);
+        let ceiling = self.rank_ceiling(&officer.roles).and_then(position);
         own.into_iter().chain(ceiling).min()
     }
 }

@@ -141,6 +141,7 @@ impl Core {
                     id: input.user,
                     name: input.name.clone(),
                     level,
+                    roles: input.roles.clone(),
                 };
                 let started =
                     self.start_ban(&input.values, officer, input.interaction.clone(), now);

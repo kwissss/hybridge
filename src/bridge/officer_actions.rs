@@ -66,6 +66,8 @@ pub(super) struct Officer {
     pub(super) id: NonZeroU64,
     pub(super) name: String,
     pub(super) level: Level,
+    // The officer's Discord roles, whose rank ceilings count for a rank that they give.
+    pub(super) roles: Vec<NonZeroU64>,
 }
 
 // Where the officer hears how one pass through the gates ended.
