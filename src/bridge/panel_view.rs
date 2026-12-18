@@ -6,7 +6,7 @@ use super::cards::unix;
 use super::commands::Level;
 use super::lookups::KeyState;
 use super::panel::Change;
-use super::panel_pages::{AREAS, Area, Blocks, Control, Page};
+use super::panel_pages::{Area, Blocks, Control, Page};
 use super::setting::{Key, SettingValue, describe};
 
 pub(super) const BLURPLE: u32 = 0x5865F2;
@@ -131,28 +131,17 @@ impl Core {
                 blocks.extend(self.setting_fields(panel, area));
                 blocks
             }
+            Blocks::Topic(heading) => {
+                let mut blocks = vec![Block::Text(heading.into()), Block::Divider { big: false }];
+                blocks.extend(self.sub_page_sections(panel, area, level));
+                blocks
+            }
             Blocks::Own(blocks) => blocks(self, panel, level),
         };
         // The overview is the panel's home, with no way back.
         if area != Area::Overview {
             blocks.push(Block::Divider { big: true });
-            let mut row = vec![button(
-                panel,
-                Control::Area(Area::Overview),
-                "Back",
-                Style::Secondary,
-            )];
-            if area.keys().iter().any(|&key| {
-                self.settings.locked(key).is_none() && key.stored(&self.settings.get(key)).is_some()
-            }) {
-                row.push(button(
-                    panel,
-                    Control::Reset(area),
-                    "Reset to defaults",
-                    Style::Danger,
-                ));
-            }
-            blocks.push(Block::Buttons(row));
+            blocks.extend(self.bottom_row(panel, area));
         }
         Panel {
             color: BLURPLE,
@@ -160,7 +149,43 @@ impl Core {
         }
     }
 
-    // A value for the overview, with a lock when the environment sets it.
+    // Back, and Reset to defaults while the page has a changed setting, or the question of a
+    // pressed Reset to defaults.
+    fn bottom_row(&self, panel: NonZeroU64, area: Area) -> Vec<Block> {
+        if self.panels.asks_reset(panel) {
+            return vec![
+                Block::Text("Reset all settings on this page?".into()),
+                Block::Buttons(vec![
+                    button(panel, Control::ConfirmReset(area), "Reset", Style::Danger),
+                    button(
+                        panel,
+                        Control::CancelReset(area),
+                        "Cancel",
+                        Style::Secondary,
+                    ),
+                ]),
+            ];
+        }
+        let mut row = vec![button(
+            panel,
+            Control::Area(area.parent()),
+            "Back",
+            Style::Secondary,
+        )];
+        if area.keys().iter().any(|&key| {
+            self.settings.locked(key).is_none() && key.stored(&self.settings.get(key)).is_some()
+        }) {
+            row.push(button(
+                panel,
+                Control::Reset(area),
+                "Reset to defaults",
+                Style::Danger,
+            ));
+        }
+        vec![Block::Buttons(row)]
+    }
+
+    // A value for a page's section, with a lock when the environment sets it.
     pub(super) fn shown(&self, key: Key) -> String {
         let value = self.settings.get(key).describe();
         if self.settings.locked(key).is_some() {
@@ -216,8 +241,7 @@ impl Core {
         lines.join("\n")
     }
 
-    // Each page that the member can open has a section, and an officer sees only the guild
-    // pages, which come after the settings.
+    // The status, then a section for each topic that the member can open.
     fn overview(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
         let mut blocks = vec![
             Block::Header {
@@ -230,16 +254,7 @@ impl Core {
             },
             Block::Divider { big: true },
         ];
-        // A divider between the sections would take Discord's component limit past 40.
-        let sections = AREAS.into_iter().filter(|area| level >= area.page().level);
-        for (area, summary) in
-            sections.filter_map(|area| Some((area, area.page().summary.as_ref()?)))
-        {
-            blocks.push(Block::Section {
-                text: (summary.text)(self),
-                button: button(panel, Control::Area(area), summary.button, Style::Secondary),
-            });
-        }
+        blocks.extend(self.sub_page_sections(panel, Area::Overview, level));
         blocks.push(Block::Divider { big: true });
         if level == Level::Admin {
             blocks.push(Block::Text(self.history_text()));

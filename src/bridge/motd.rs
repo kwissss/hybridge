@@ -19,7 +19,7 @@ const MAX_LINE: usize = in_game::LINE_LIMIT - "g motd set 9 ".len();
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
-        text: |_| "### 📝 MOTD\nThe guild's message of the day".into(),
+        text: |_, _| "### 📝 MOTD\nThe guild's message of the day".into(),
         button: "Edit",
     }),
     opened: |core, panel, _| {

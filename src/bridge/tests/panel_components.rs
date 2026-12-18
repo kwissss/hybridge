@@ -22,21 +22,16 @@ fn with_avatar(core: &mut Core, now: Instant) {
 }
 
 // Each page that the member opens with /config, and a page's own views behind a control, with
-// the components of each that are over Discord's limit.
-fn over_the_limit(core: &mut Core, now: Instant, roles: &[u64], manager: bool) -> Vec<String> {
+// the panel that each draws.
+fn drawn(core: &mut Core, now: Instant, roles: &[u64], manager: bool) -> Vec<(String, Panel)> {
     let mut seen = Vec::new();
-    let mut over = Vec::new();
-    let mut count = |name: String, actions: Vec<Action>| {
+    let mut keep = |name: String, actions: Vec<Action>| {
         if let Some(Action::PanelRespond {
             response: PanelResponse::Open(panel) | PanelResponse::Update(panel),
             ..
         }) = actions.first()
         {
-            let count = component_count(panel);
-            if count > COMPONENTS {
-                over.push(format!("{name}: {count}"));
-            }
-            seen.push(name);
+            seen.push((name, panel.clone()));
         }
     };
     for area in AREAS {
@@ -45,7 +40,7 @@ fn over_the_limit(core: &mut Core, now: Instant, roles: &[u64], manager: bool) -
             input(&format!("open:{name}"), &[], roles, manager, "t1"),
             now,
         );
-        count(name.into(), actions);
+        keep(name.into(), actions);
     }
     core.handle(input("open:permissions", &[], roles, manager, "t1"), now);
     let picked = core.handle(
@@ -58,9 +53,20 @@ fn over_the_limit(core: &mut Core, now: Instant, roles: &[u64], manager: bool) -
         ),
         now,
     );
-    count("permissions with a role".into(), picked);
+    keep("permissions with a role".into(), picked);
     assert!(!seen.is_empty(), "no page opened");
-    over
+    seen
+}
+
+// The pages over Discord's limit, with their components.
+fn over_the_limit(core: &mut Core, now: Instant, roles: &[u64], manager: bool) -> Vec<String> {
+    drawn(core, now, roles, manager)
+        .into_iter()
+        .filter_map(|(name, panel)| {
+            let count = component_count(&panel);
+            (count > COMPONENTS).then(|| format!("{name}: {count}"))
+        })
+        .collect()
 }
 
 #[test]
@@ -175,4 +181,56 @@ fn a_configured_bridge_draws_every_page_within_discords_component_limit() {
         Vec::<String>::new(),
         "officer"
     );
+}
+
+// At 1080p, Discord shows a page of about 6 setting fields in one screen. A role or channel menu
+// opens its list below itself, and a scroll closes the list, so a page with one stays shorter.
+const FIELDS: usize = 6;
+const FIELDS_WITH_MENU: usize = 5;
+
+// The settings that a page draws a control for: a menu, a toggle, a form button, or a rank's
+// role menu, which all belong to the rank roles.
+fn fields(panel: &Panel) -> (usize, bool) {
+    let mut ids: Vec<&str> = Vec::new();
+    let mut menu = false;
+    for block in &panel.blocks {
+        match block {
+            Block::Select(Select::Roles { id, .. } | Select::Channel { id, .. }) => {
+                menu = true;
+                ids.push(id);
+            }
+            Block::Select(Select::Choice { id, .. }) => ids.push(id),
+            Block::Buttons(buttons) => ids.extend(buttons.iter().map(|button| button.id.as_str())),
+            _ => {}
+        }
+    }
+    let mut settings: Vec<&str> = ids
+        .into_iter()
+        .filter_map(|id| {
+            let mut parts = id.splitn(4, ':').skip(2);
+            match (parts.next()?, parts.next()?) {
+                ("set" | "toggle" | "form", key) => Some(key),
+                ("rank", _) => Some("discord.rank_roles"),
+                _ => None,
+            }
+        })
+        .collect();
+    settings.sort_unstable();
+    settings.dedup();
+    (settings.len(), menu)
+}
+
+#[test]
+fn every_page_stays_within_its_field_budget() {
+    let (mut core, now) = ready_core_with(configured());
+    read_many_ranks(&mut core, now);
+    let over: Vec<String> = drawn(&mut core, now, &[ADMIN_ROLE], false)
+        .into_iter()
+        .filter_map(|(name, panel)| {
+            let (count, menu) = fields(&panel);
+            let budget = if menu { FIELDS_WITH_MENU } else { FIELDS };
+            (count > budget).then(|| format!("{name}: {count} of {budget}"))
+        })
+        .collect();
+    assert_eq!(over, Vec::<String>::new());
 }

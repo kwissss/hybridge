@@ -13,7 +13,7 @@ use super::{Action, Core};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
-        text: |core| {
+        text: |core, _| {
             format!(
                 "### 🚪 Joining\nAuto-accept {} · Welcome {}",
                 core.shown(Key::AutoAccept),

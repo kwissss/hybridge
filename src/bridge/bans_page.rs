@@ -14,7 +14,7 @@ use super::{Action, Core, FormField, PanelResponse, PlayerUuid};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
-        text: |core| match core.bans.all().len() {
+        text: |core, _| match core.bans.all().len() {
             0 => "### 🚫 Bans\nNo player is banned".into(),
             count => format!("### 🚫 Bans\n{}", plural(count as u64, "banned player")),
         },

@@ -2,7 +2,7 @@ use super::joining_page::{audit_texts, private_text};
 use super::members_page::{
     BRIDGE_ACCOUNT, HYPIXEL_GUILD, edited, feed, four_members, list_of, listed,
 };
-use super::panel::{click, input, panel_of, text};
+use super::panel::{click, input, linked_pages, panel_of, text};
 use super::player_directory::{MOJANG_BOB, guild_with};
 use super::*;
 
@@ -34,14 +34,12 @@ fn officers_can_neither_open_the_purge_nor_press_its_buttons() {
         now,
     );
     assert_eq!(private_text(&pressed), "Only admins can change settings.");
-    let purge = ("Purge members", "cfg:900:area:purge", Style::Danger);
-    let members = core.handle(
-        input("open:members", &[], &[OFFICER_ROLE], false, "t2"),
-        now,
-    );
-    assert!(!buttons(panel_of(&members)).contains(&purge));
-    let members = core.handle(input("open:members", &[], &[ADMIN_ROLE], false, "t3"), now);
-    assert!(buttons(panel_of(&members)).contains(&purge));
+    let mut topic = |roles: &[u64], token: &str| {
+        let opened = core.handle(input("open:members_topic", &[], roles, false, token), now);
+        linked_pages(panel_of(&opened))
+    };
+    assert!(!topic(&[OFFICER_ROLE], "t2").contains(&"purge".into()));
+    assert!(topic(&[ADMIN_ROLE], "t3").contains(&"purge".into()));
 }
 
 #[test]

@@ -8,13 +8,16 @@ use super::components::{Paging, turned};
 use super::connection::NOT_CONNECTED;
 use super::officer_actions::Asker;
 use super::panel::PanelInput;
-use super::panel_pages::{Answer, Area, Blocks, Page};
+use super::panel_pages::{Answer, Area, Blocks, Page, Summary};
 use super::panel_view::{Block, Style, page_button};
 use super::purge::{PurgeRun, Review};
 use super::setting::{Key, SettingValue};
 
-// Admins reach the page from the Members page.
 pub(super) static PAGE: Page = Page {
+    summary: Some(Summary {
+        text: |_, _| "### 🧹 Purge\nKicks the members who fail a stay condition".into(),
+        button: "Open",
+    }),
     opened: |core, _, now| core.read_guild_data(now),
     control: |core, click| core.purge_control(click.panel, click.action, click.input, click.now),
     closed: |core, panel| core.purge_closed(panel),

@@ -1,7 +1,7 @@
 use super::auto_ranks::{members, rule};
 use super::joining_page::audit_texts;
 use super::members_page::{feed, four_members};
-use super::panel::{click, open, panel_of, text};
+use super::panel::{click, panel_of, text};
 use super::purge::{admin_opens, buttons};
 use super::*;
 
@@ -55,7 +55,7 @@ fn a_protected_rank_in_another_case_shows_once_as_chosen_and_its_button_removes_
 fn a_rank_role_in_another_case_shows_once_and_a_new_role_replaces_it() {
     let start = settings().with_rank_roles(vec![("officer".into(), role(5))]);
     let (mut core, now) = ranks_read(start);
-    let page = core.handle(click("area:roles", &[], "b1"), now);
+    let page = core.handle(click("area:rank_roles", &[], "b1"), now);
     let menus: Vec<(&str, &[NonZeroU64])> = panel_of(&page)
         .blocks
         .iter()
@@ -96,7 +96,8 @@ fn the_roles_summary_counts_a_rank_role_from_a_variable_in_another_case() {
             },
         )]);
     let (mut core, now) = ranks_read(start);
-    let shown = text(&open(&mut core, now));
+    let topic = core.handle(click("area:members_topic", &[], "b1"), now);
+    let shown = text(panel_of(&topic));
     assert!(shown.contains(" · Ranks 1 of 3\n"), "{shown}");
 }
 

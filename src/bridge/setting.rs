@@ -127,7 +127,6 @@ macro_rules! builders {
 }
 
 const LIMITS: &str = "### Daily limits\nEach officer can kick, mute, and ban this often in 24 hours. Admins have no limit.";
-const NEWS: &str = "### Hypixel news\nIn guild chat and the guild channel.";
 const APPROVALS: &str = "### Approval requests\nAn officer's action waits in the officer channel until another officer or an admin approves it. Admins need no approval.";
 
 settings! {
@@ -142,7 +141,7 @@ settings! {
             "Officer chat channel",
         );
     LogChannel log_channel with_log_channel: Channel(Option<NonZeroU64>) = None,
-        "discord.log_channel", "log channel", Channels, None,
+        "discord.log_channel", "log channel", BridgeTopic, None,
         field("Log", "alerts and audit entries", "Log channel");
     NotificationChannel notification_channel with_notification_channel: ChannelOrGuild(Option<NonZeroU64>) = None,
         "guild_notifications.channel", "guild notifications channel", Channels, None,
@@ -177,10 +176,10 @@ settings! {
             "Join roles",
         );
     RankRoles rank_roles with_rank_roles: Ranks(Vec<(String, NonZeroU64)>) -> &[(String, NonZeroU64)] = Vec::new(),
-        "discord.rank_roles", "rank roles", Roles, None,
+        "discord.rank_roles", "rank roles", RankRoles, None,
         field("Rank roles", "one role for each guild rank", "");
     SyncNicknames sync_nicknames with_sync_nicknames: Flag(bool) = false,
-        "discord.sync_nicknames", "nickname sync", Roles, None,
+        "discord.sync_nicknames", "nickname sync", Nicknames, None,
         field(
             "Nickname sync",
             "nicknames become Minecraft names, except for members with a role below",
@@ -188,7 +187,7 @@ settings! {
         );
     // Nickname sync leaves the nickname of a member with one of these roles alone.
     NicknameExemptRoles nickname_exempt_roles with_nickname_exempt_roles: Roles(Vec<NonZeroU64>) -> &[NonZeroU64] = Vec::new(),
-        "discord.nickname_exempt_roles", "nickname exempt roles", Roles, None,
+        "discord.nickname_exempt_roles", "nickname exempt roles", Nicknames, None,
         field("Nickname exempt roles", "", "Roles that keep their nickname").without_line();
     // Links guild members whose Hypixel profile names their Discord account.
     AutoLink auto_link with_auto_link: Flag(bool) = true,
@@ -281,26 +280,26 @@ settings! {
         );
     // Each officer's kicks, mutes, and bans in 24 hours, or None for no limit.
     KickLimit kick_limit with_kick_limit: Limit(Option<u16>) = Some(10),
-        "limits.kicks", "kick limit", Access,
+        "limits.kicks", "kick limit", Limits,
         short_form("Kick limit", "Kicks a day for each officer, or off", 5),
         field("Kicks · {value}", "with /kick", "Change kicks").in_group(LIMITS);
     MuteLimit mute_limit with_mute_limit: Limit(Option<u16>) = Some(20),
-        "limits.mutes", "mute limit", Access,
+        "limits.mutes", "mute limit", Limits,
         short_form("Mute limit", "Mutes a day for each officer, or off", 5),
         field("Mutes · {value}", "with /mute", "Change mutes").in_group(LIMITS);
     BanLimit ban_limit with_ban_limit: Limit(Option<u16>) = Some(5),
-        "limits.bans", "ban limit", Access,
+        "limits.bans", "ban limit", Limits,
         short_form("Ban limit", "Bans a day for each officer, or off", 5),
         field("Bans · {value}", "with /ban and the Bans page", "Change bans").in_group(LIMITS);
     // Whether an officer's kick, ban, or demotion waits for a second officer.
     KickApproval kick_approval with_kick_approval: Flag(bool) = false,
-        "approval.kick", "approval of kicks", Access, None,
+        "approval.kick", "approval of kicks", Limits, None,
         field("Kicks", "with /kick", "Kicks").in_group(APPROVALS);
     BanApproval ban_approval with_ban_approval: Flag(bool) = false,
-        "approval.ban", "approval of bans", Access, None,
+        "approval.ban", "approval of bans", Limits, None,
         field("Bans", "with /ban and the Bans page", "Bans").in_group(APPROVALS);
     DemoteApproval demote_approval with_demote_approval: Flag(bool) = false,
-        "approval.demote", "approval of demotions", Access, None,
+        "approval.demote", "approval of demotions", Limits, None,
         field("Demotions", "with /demote", "Demotions").in_group(APPROVALS);
     // The stay conditions of the purge: at most this many days since the member was last seen,
     // at least this much guild experience in the last 7 days, and the days that a new member is
@@ -345,12 +344,11 @@ settings! {
             "Automatic ranks",
         );
     HypixelStatus hypixel_status with_hypixel_status: Flag(bool) = true,
-        "hypixel_news.status", "Hypixel status news", Notifications, None,
-        field("Hypixel status", "each incident and update on status.hypixel.net", "Hypixel status")
-            .in_group(NEWS);
+        "hypixel_news.status", "Hypixel status news", News, None,
+        field("Hypixel status", "each incident and update on status.hypixel.net", "Hypixel status");
     SkyBlockUpdates skyblock_updates with_skyblock_updates: Flag(bool) = true,
-        "hypixel_news.skyblock_updates", "SkyBlock update news", Notifications, None,
-        field("SkyBlock updates", "each new SkyBlock version", "SkyBlock updates").in_group(NEWS);
+        "hypixel_news.skyblock_updates", "SkyBlock update news", News, None,
+        field("SkyBlock updates", "each new SkyBlock version", "SkyBlock updates");
 }
 
 impl Settings {

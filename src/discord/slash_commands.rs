@@ -17,12 +17,12 @@ use crate::bridge::{Argument, Definition, Kind, all_commands};
 const CONFIG_AREAS: [(&str, &str); 10] = [
     (
         "channels",
-        "Channels: guild chat, officer chat, log, guild notifications",
+        "Channels: guild chat, officer chat, guild notifications",
     ),
     ("access", "Access: officer and admin roles"),
     (
         "roles",
-        "Role sync: verified, guild member, and rank roles, nicknames, auto-link",
+        "Role sync: verified, guild member, and join roles, auto-link",
     ),
     ("relay", "Relay: command prefix, links, filtered words"),
     ("notifications", "Guild notifications"),

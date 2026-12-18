@@ -1,4 +1,4 @@
-use super::panel::{PANEL, click, input, open};
+use super::panel::{PANEL, click, input, linked_pages, open, panel_of};
 use super::*;
 
 #[test]
@@ -98,27 +98,41 @@ fn sections(actions: &[Action]) -> Vec<String> {
 }
 
 #[test]
-fn an_officer_opens_the_panel_on_the_guild_pages() {
+fn an_officer_sees_only_the_topics_and_pages_they_may_use() {
     let (mut core, now) = ready_core();
-    let by_officer = core.handle(
-        input("open:overview", &[], &[OFFICER_ROLE], false, "t1"),
+    let officer = |control: &str, token: &str| input(control, &[], &[OFFICER_ROLE], false, token);
+    let overview = core.handle(officer("open:overview", "t1"), now);
+    assert_eq!(
+        sections(&overview),
+        [
+            "### 👥 Members\nThe member list, joining, and bans",
+            "### 🗨️ Chat\nThe guild's MOTD",
+        ]
+    );
+    assert_eq!(
+        linked_pages(panel_of(&overview)),
+        ["members_topic", "chat_topic"]
+    );
+    let members = core.handle(
+        officer(&format!("cfg:{PANEL}:area:members_topic"), "b1"),
         now,
     );
-    let shown = sections(&by_officer);
-    assert_eq!(shown.len(), 4, "{shown:?}");
-    assert!(shown[0].starts_with("### 📝 MOTD"), "{shown:?}");
-    assert!(shown[1].starts_with("### 👥 Members"), "{shown:?}");
+    assert_eq!(
+        linked_pages(panel_of(&members)),
+        ["members", "joining", "bans", "overview"]
+    );
+    let shown = sections(&members);
     assert_eq!(shown[2], "### 🚫 Bans\nNo player is banned", "{shown:?}");
     assert_eq!(
-        shown[3], "### 🚪 Joining\nAuto-accept off · Welcome off",
+        shown[1], "### 🚪 Joining\nAuto-accept off · Welcome off",
         "{shown:?}"
     );
+    let chat = core.handle(officer(&format!("cfg:{PANEL}:area:chat_topic"), "b2"), now);
+    assert_eq!(linked_pages(panel_of(&chat)), ["motd", "overview"]);
     let by_admin = core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t2"), now);
-    let shown = sections(&by_admin);
-    assert!(shown[0].starts_with("### 💬 Channels"), "{shown:?}");
-    assert!(
-        shown.iter().any(|text| text.starts_with("### 📝 MOTD")),
-        "{shown:?}"
+    assert_eq!(
+        linked_pages(panel_of(&by_admin)),
+        ["members_topic", "chat_topic", "bridge_topic"]
     );
 }
 

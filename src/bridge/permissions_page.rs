@@ -1,16 +1,26 @@
 use std::num::NonZeroU64;
 
+use super::answer_style::plural;
 use super::cards::YELLOW;
 use super::commands::{self, Definition, Level};
 use super::components::BUTTONS_IN_A_ROW;
 use super::member_list::ListWanted;
-use super::panel_pages::{Answer, Area, Blocks, Click, Control, Page};
+use super::panel_pages::{Answer, Area, Blocks, Click, Control, Page, Summary};
 use super::panel_view::{Block, PanelButton, Select, Style, page_button};
 use super::permissions::RolePermissions;
 use super::{Action, Card, Core};
 
-// Admins reach the page from the Access page.
 pub(super) static PAGE: Page = Page {
+    summary: Some(Summary {
+        text: |core, _| match core.permissions.all().len() {
+            0 => "### 🔐 Command permissions\nNo role has extra moderation commands".into(),
+            count => format!(
+                "### 🔐 Command permissions\nExtra moderation commands for {}",
+                plural(count as u64, "role")
+            ),
+        },
+        button: "Edit",
+    }),
     // The rank ceilings need the guild's ranks.
     opened: |core, _, _| {
         core.want_member_list(ListWanted::Any);

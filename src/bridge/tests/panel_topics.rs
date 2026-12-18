@@ -1,0 +1,132 @@
+use std::collections::HashMap;
+
+use super::panel::{PANEL, click, linked_pages, open, panel_of};
+use super::*;
+
+// Every control of the page in its order: menus, and buttons in rows or sections. The last row
+// holds Back, and Reset to defaults while a setting of the page is changed.
+fn controls(panel: &Panel) -> Vec<String> {
+    panel
+        .blocks
+        .iter()
+        .flat_map(|block| match block {
+            Block::Section { button, .. } => vec![button.id.clone()],
+            Block::Buttons(buttons) => buttons.iter().map(|button| button.id.clone()).collect(),
+            Block::Select(
+                Select::Channel { id, .. } | Select::Roles { id, .. } | Select::Choice { id, .. },
+            ) => vec![id.clone()],
+            _ => vec![],
+        })
+        .collect()
+}
+
+fn back_of(panel: &Panel) -> Option<String> {
+    panel
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Buttons(buttons) => Some(buttons),
+            _ => None,
+        })
+        .flatten()
+        .find(|button| button.label == "Back")
+        .map(|button| button.id.clone())
+}
+
+#[test]
+fn every_page_is_reached_through_a_topic_and_back_leads_to_the_page_above() {
+    let (mut core, now) = ready_core();
+    let overview = open(&mut core, now);
+    let mut links: HashMap<String, Vec<String>> = HashMap::new();
+    let mut backs: HashMap<String, String> = HashMap::new();
+    links.insert("overview".into(), linked_pages(&overview));
+    let mut queue = linked_pages(&overview);
+    while let Some(page) = queue.pop() {
+        if links.contains_key(&page) {
+            continue;
+        }
+        let shown = core.handle(click(&format!("area:{page}"), &[], "b1"), now);
+        let panel = panel_of(&shown);
+        let back = back_of(panel).unwrap_or_else(|| panic!("{page} has no Back"));
+        let prefix = format!("cfg:{PANEL}:area:");
+        backs.insert(page.clone(), back.strip_prefix(&prefix).unwrap().into());
+        let below: Vec<String> = linked_pages(panel)
+            .into_iter()
+            .filter(|linked| Some(linked.as_str()) != back.strip_prefix(&prefix))
+            .collect();
+        queue.extend(below.iter().cloned());
+        links.insert(page, below);
+    }
+    assert_eq!(
+        links["overview"],
+        ["members_topic", "chat_topic", "bridge_topic"]
+    );
+    let mut reached: Vec<&str> = links.keys().map(String::as_str).collect();
+    reached.sort_unstable();
+    assert_eq!(
+        reached,
+        [
+            "access",
+            "auto_ranks",
+            "bans",
+            "bridge_topic",
+            "channels",
+            "chat_topic",
+            "hypixel",
+            "joining",
+            "limits",
+            "members",
+            "members_topic",
+            "motd",
+            "news",
+            "nicknames",
+            "notifications",
+            "overview",
+            "permissions",
+            "purge",
+            "rank_roles",
+            "relay",
+            "roles",
+            "staff",
+        ]
+    );
+    for (page, back) in backs {
+        assert!(links[&back].contains(&page), "{page} goes back to {back}");
+    }
+}
+
+#[test]
+fn access_has_only_the_role_menus_and_the_command_permissions_button() {
+    let (mut core, now) = ready_core();
+    open(&mut core, now);
+    let access = core.handle(click("area:access", &[], "b1"), now);
+    assert_eq!(
+        controls(panel_of(&access)),
+        [
+            "cfg:900:set:discord.officer_roles",
+            "cfg:900:set:discord.admin_roles",
+            "cfg:900:area:permissions",
+            "cfg:900:area:staff",
+            "cfg:900:reset:access",
+        ]
+    );
+}
+
+#[test]
+fn the_limits_page_has_the_daily_limits_and_the_approval_requests() {
+    let (mut core, now) = ready_core();
+    open(&mut core, now);
+    let limits = core.handle(click("area:limits", &[], "b1"), now);
+    assert_eq!(
+        controls(panel_of(&limits)),
+        [
+            "cfg:900:form:limits.kicks",
+            "cfg:900:form:limits.mutes",
+            "cfg:900:form:limits.bans",
+            "cfg:900:toggle:approval.kick",
+            "cfg:900:toggle:approval.ban",
+            "cfg:900:toggle:approval.demote",
+            "cfg:900:area:staff",
+        ]
+    );
+}
