@@ -96,7 +96,10 @@ impl Core {
                 ));
                 actions
             }
-            Some(ChatLine::List(list_line)) => self.collect_online(list_line, now),
+            Some(ChatLine::List(list_line)) => {
+                self.collect_online(list_line);
+                vec![]
+            }
             Some(ChatLine::Message {
                 chat,
                 rank,

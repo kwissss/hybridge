@@ -2,7 +2,6 @@ use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::awaiting::{NO_ANSWER, Waiter};
 use super::chat_line::{self, MotdReply};
 use super::commands::{replies, result_embed};
 use super::connection::NOT_CONNECTED;
@@ -10,6 +9,7 @@ use super::embeds::{GREEN, RED, YELLOW};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, Style, button};
+use super::runner::{NO_ANSWER, Outcome, Owner, Reader};
 use super::{Action, Core, FormField, MotdSchedule, PanelResponse, in_game};
 
 // Hypixel refuses a tenth line with "The Guild MOTD can only be 9 lines!".
@@ -79,16 +79,10 @@ impl Step {
         }
     }
 
-    // A MOTD line can hold a colon, so the reply is read without the colon rule for chat.
-    fn reply(&self, line: &str) -> Option<(String, bool)> {
-        let wanted = match self {
+    fn reader(&self) -> Reader {
+        Reader::Motd(match self {
             Step::Clear => MotdReply::Cleared,
             Step::Set(..) | Step::Add(..) => MotdReply::LineSet,
-        };
-        chat_line::motd_replies(line).find_map(|(part, reply)| {
-            let done = reply == Some(wanted);
-            (done || (!part.contains(':') && replies::rejects(part)))
-                .then(|| (part.to_string(), done))
         })
     }
 
@@ -99,6 +93,15 @@ impl Step {
             Step::Add(_, text) => lines.push(text.clone()),
         }
     }
+}
+
+pub(super) fn read_reply(wanted: MotdReply, line: &str) -> Option<Outcome> {
+    chat_line::motd_replies(line).find_map(|(part, reply)| {
+        if reply == Some(wanted) {
+            return Some(Outcome::Answered(part.into()));
+        }
+        (!part.contains(':') && replies::rejects(part)).then(|| Outcome::Failed(part.into()))
+    })
 }
 
 // Hypixel has no command that removes or moves one line, so such a change writes every line.
@@ -370,34 +373,26 @@ impl Core {
 
     fn next_motd_step(&mut self) {
         if let Some(step) = self.motd.save.as_ref().and_then(|save| save.steps.front()) {
-            let line = step.line();
-            self.send_queue.push(line.clone());
-            self.awaiting.push(Waiter::Motd, &line);
+            let (line, reader) = (step.line(), step.reader());
+            self.run_in_game(line, reader, Owner::MotdStep);
         }
     }
 
-    // Hypixel answers in order, so the line answers the save's oldest step.
-    pub(super) fn motd_reply(&mut self, line: &str) -> Option<Vec<Action>> {
-        if !self.awaiting.order().contains(&Waiter::Motd) {
-            return None;
+    // Hypixel answers in order, so the outcome is the save's oldest step's.
+    pub(super) fn motd_step_answered(&mut self, outcome: Outcome) -> Vec<Action> {
+        if !matches!(outcome, Outcome::Answered(_)) {
+            return self.motd_saved(Some(outcome.reply().0));
         }
-        let save = self.motd.save.as_mut()?;
-        let (reply, done) = save.steps.front()?.reply(line)?;
-        self.awaiting.done(Waiter::Motd);
-        if !done {
-            return Some(self.motd_saved(Some(reply)));
-        }
+        let Some(save) = self.motd.save.as_mut() else {
+            return vec![];
+        };
         let step = save.steps.pop_front().expect("the step answered");
         step.apply(&mut save.after);
         if save.steps.is_empty() {
-            return Some(self.motd_saved(None));
+            return self.motd_saved(None);
         }
         self.next_motd_step();
-        Some(vec![])
-    }
-
-    pub(super) fn motd_expired(&mut self) -> Vec<Action> {
-        self.motd_saved(Some(NO_ANSWER.into()))
+        vec![]
     }
 
     // The steps left did not run, so their lines did not save.

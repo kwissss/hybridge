@@ -2,10 +2,10 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::{Argument, Definition, Invocation, Kind, Level, Run};
-use crate::bridge::awaiting::{NO_ANSWER, Waiter};
 use crate::bridge::chat_line::{self, ChatLine, ListLine};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::{Embed, GREEN};
+use crate::bridge::runner::{NO_ANSWER, Outcome, Owner, Reader};
 use crate::bridge::{
     Action, Core, ONLINE_QUERY, OnlineRequest, Requester, Response, commands, in_game,
 };
@@ -54,13 +54,12 @@ fn online(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
             response: Response::Deferred { ephemeral: false },
         });
     }
-    let request = core.online_request.get_or_insert_with(|| {
-        core.send_queue.push(ONLINE_QUERY);
-        core.awaiting.push(Waiter::Online, ONLINE_QUERY);
-        OnlineRequest {
-            requesters: Vec::new(),
-            list: OnlineList::default(),
-        }
+    if core.online_request.is_none() {
+        core.run_in_game(ONLINE_QUERY.into(), Reader::Online, Owner::Online);
+    }
+    let request = core.online_request.get_or_insert_with(|| OnlineRequest {
+        requesters: Vec::new(),
+        list: OnlineList::default(),
     });
     request
         .requesters
@@ -228,29 +227,57 @@ pub(in crate::bridge) fn is_output(line: &str) -> bool {
 }
 
 impl Core {
-    // The online list did not come in time.
-    pub(in crate::bridge) fn online_expired(&mut self, now: Instant) -> Vec<Action> {
+    pub(in crate::bridge) fn online_answered(
+        &mut self,
+        outcome: Outcome,
+        now: Instant,
+    ) -> Vec<Action> {
         let Some(request) = self.online_request.take() else {
             return vec![];
         };
         let mut actions = Vec::new();
-        for (requester, _) in request.requesters {
-            actions.extend(self.fail_online(requester, NO_ANSWER, true, now));
+        for (requester, options) in request.requesters {
+            if let Outcome::NoAnswer = outcome {
+                actions.extend(self.fail_online(requester, NO_ANSWER, true, now));
+                continue;
+            }
+            actions.extend(match requester {
+                Requester::Game(chat) => {
+                    let line = online_line(&request.list, &options, in_game::line_room(chat));
+                    self.reply_in_game(chat, line, now)
+                }
+                Requester::Slash(interaction, chat) => {
+                    if let Some(chat) = chat {
+                        let line = online_line(&request.list, &options, in_game::line_room(chat));
+                        self.answer_in_game(Some(chat), line);
+                    }
+                    let mut embeds = online_embeds(&request.list, &options, |name| {
+                        self.link_of_player(name).map(|link| link.discord)
+                    })
+                    .into_iter();
+                    let first = embeds.next().expect("one embed at least");
+                    std::iter::once(Action::EditResponse {
+                        token: interaction.token.clone(),
+                        embed: first,
+                    })
+                    .chain(embeds.map(|embed| Action::FollowUp {
+                        token: interaction.token.clone(),
+                        embed,
+                    }))
+                    .collect()
+                }
+            });
         }
         actions
     }
 
-    pub(in crate::bridge) fn collect_online(
-        &mut self,
-        list_line: ListLine,
-        now: Instant,
-    ) -> Vec<Action> {
+    pub(in crate::bridge) fn collect_online(&mut self, list_line: ListLine) {
         if let ListLine::Name(name) = list_line {
             self.bridge_account.found_guild(name);
-            return vec![];
+            return;
         }
         let Some(request) = &mut self.online_request else {
-            return vec![];
+            return;
         };
         let list = &mut request.list;
         match list_line {
@@ -264,47 +291,9 @@ impl Core {
             }
             ListLine::Total(total) => list.total = total,
             ListLine::Online(online) => list.online = online,
-            ListLine::End => {
-                let request = self
-                    .online_request
-                    .take()
-                    .expect("the request is still pending");
-                self.awaiting.done(Waiter::Online);
-                let mut actions = Vec::new();
-                for (requester, options) in request.requesters {
-                    actions.extend(match requester {
-                        Requester::Game(chat) => {
-                            let line =
-                                online_line(&request.list, &options, in_game::line_room(chat));
-                            self.reply_in_game(chat, line, now)
-                        }
-                        Requester::Slash(interaction, chat) => {
-                            if let Some(chat) = chat {
-                                let line =
-                                    online_line(&request.list, &options, in_game::line_room(chat));
-                                self.answer_in_game(Some(chat), line);
-                            }
-                            let mut embeds = online_embeds(&request.list, &options, |name| {
-                                self.link_of_player(name).map(|link| link.discord)
-                            })
-                            .into_iter();
-                            let first = embeds.next().expect("one embed at least");
-                            std::iter::once(Action::EditResponse {
-                                token: interaction.token.clone(),
-                                embed: first,
-                            })
-                            .chain(embeds.map(|embed| Action::FollowUp {
-                                token: interaction.token.clone(),
-                                embed,
-                            }))
-                            .collect()
-                        }
-                    });
-                }
-                return actions;
-            }
+            // The online list's owner answers.
+            ListLine::End => {}
         }
-        vec![]
     }
 
     // A deferred slash command already has its first response, so the answer edits it.

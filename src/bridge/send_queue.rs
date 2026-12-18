@@ -242,7 +242,7 @@ impl Core {
         let Some(sent) = self.send_queue.next(now) else {
             return vec![];
         };
-        self.awaiting.sent(&sent.line, now);
+        self.runner.sent(&sent.line, now);
         let mut actions = vec![Action::SendInGame(sent.line)];
         actions.extend(sent.reactions);
         actions
