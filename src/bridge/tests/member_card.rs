@@ -180,7 +180,7 @@ fn picking_a_member_opens_a_private_card() {
             color: 0x5865F2,
             head: Some(CardHead::Thumbnail(ALEX)),
             sections: vec![
-                "## Alex\nRank **Member**\n⚫ Seen <t:1690000000:R>\nNo linked Discord user".into(),
+                "## Alex\nRank **Member**\n⚫ Seen <t:1690000000:R>\nNot linked".into(),
                 "Not banned".into(),
             ],
             buttons: card_buttons("Alex"),
@@ -213,7 +213,7 @@ fn the_card_of_a_member_whom_the_directory_does_not_know_yet_shows_no_rank() {
     };
     assert_eq!(
         card.sections[0],
-        "## Alex\nRank **not known yet**\n⚫ Not seen yet\nNo linked Discord user"
+        "## Alex\nRank **not known yet**\n⚫ Not seen yet\nNot linked"
     );
 }
 
@@ -250,7 +250,7 @@ fn the_card_of_a_banned_member_shows_the_ban() {
             color: RED,
             head: Some(CardHead::Thumbnail(BOB)),
             sections: vec![
-                "## Bob\nRank **Member**\n⚫ Not seen yet\nNo linked Discord user".into(),
+                "## Bob\nRank **Member**\n⚫ Not seen yet\nNot linked".into(),
                 "🚫 **Banned**, ends <t:1800000000:R>\n-# griefing · by <@8>".into(),
             ],
             buttons: card_buttons("Bob"),
@@ -275,7 +275,7 @@ fn the_card_of_a_member_whom_the_directory_does_not_know_says_so() {
     };
     assert_eq!(
         card.sections[1],
-        "Hybridge cannot check the bans yet, because the player directory does not know this player's UUID."
+        "Can't check the bans yet, because this player's UUID isn't known."
     );
 }
 

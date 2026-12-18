@@ -15,9 +15,9 @@ const DAY: Duration = Duration::from_secs(86_400);
 const GUILD_FRESH: Duration = Duration::from_secs(3600);
 
 const NO_KEY: &str = "Guild experience and SkyBlock levels need a Hypixel API key.";
-const READING_LIST: &str = "The member list is not read yet.";
-const READING_GUILD: &str = "Guild experience is not read from the Hypixel API yet.";
-const NO_GUILD: &str = "The Hypixel API did not answer, so guild experience is missing.";
+const READING_LIST: &str = "Still reading the member list.";
+const READING_GUILD: &str = "Still reading guild experience from the Hypixel API.";
+const NO_GUILD: &str = "The Hypixel API didn't answer, so guild experience is missing.";
 
 // A guild rank that automatic ranks may change, with the conditions to reach it. A rule
 // without conditions only lets its members move up.
@@ -263,9 +263,9 @@ impl Core {
             let why = match judgement.waiting {
                 Some(why) => why,
                 None if !judgement.unknown.is_empty() => {
-                    "Mojang did not give the UUID of every member."
+                    "Mojang didn't give the UUID of every member."
                 }
-                None => "Hypixel did not answer for every SkyBlock level.",
+                None => "Hypixel didn't send every SkyBlock level.",
             };
             let text = format!("Automatic ranks skipped today's run. {why}");
             actions.push(Action::alert(alert(text, YELLOW)));

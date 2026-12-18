@@ -71,9 +71,9 @@ fn sign_up_card(count: usize) -> Card {
     let filled = count.min(BAR_CELLS);
     let bar = "🟩".repeat(filled) + &"⬜".repeat(BAR_CELLS - filled);
     let sections = vec![
-        "## ⏳ Waitlist\nThe guild is full. Press **Join** to wait in line for a free slot. Hybridge sends you a DM when a slot is yours.".into(),
+        "## ⏳ Waitlist\nThe guild is full. Press **Join** to wait for a free slot. You get a DM when it's yours.".into(),
         format!("{bar}\n**{}**", waiting(count)),
-        "-# You need a linked Minecraft account, so run /link first.".into(),
+        "-# You need a linked Minecraft account. Run /link first.".into(),
     ];
     Card::new(GREEN, None, sections, sign_up_buttons())
 }
@@ -200,7 +200,7 @@ impl Core {
                 }
                 self.waitlist.queue.push(member);
                 let text = format!(
-                    "You are number {} on the waitlist. Hybridge sends you a DM when a slot is yours.",
+                    "You're number {} on the waitlist. You get a DM when a slot is yours.",
                     self.waitlist.queue.len()
                 );
                 let mut actions = vec![reply(&text, GREEN)];

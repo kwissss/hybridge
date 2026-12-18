@@ -109,13 +109,13 @@ impl BridgeAccount {
             AccountState::Speaking => alert("The bridge account can speak again.".into(), GREEN),
             AccountState::Muted => alert(
                 format!(
-                    "The bridge account is muted, so Discord messages do not reach the game. Hypixel says: {reply}"
+                    "The bridge account is muted, so Discord messages don't reach the game. Hypixel says: {reply}"
                 ),
                 RED,
             ),
             AccountState::OutsideGuild => alert(
                 format!(
-                    "The bridge account is not in a guild, so Discord messages do not reach the game. Invite {} to your guild in the game, or run /join <guild>. Hypixel says: {reply}",
+                    "The bridge account isn't in a guild, so Discord messages don't reach the game. Invite {} to your guild in the game, or run /join <guild>. Hypixel says: {reply}",
                     self.name.as_deref().unwrap_or("the bridge account")
                 ),
                 RED,

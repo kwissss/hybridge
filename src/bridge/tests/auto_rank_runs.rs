@@ -125,7 +125,7 @@ fn the_run_refreshes_levels_and_skips_the_day_when_hypixel_does_not_answer_for_o
     );
     assert!(
         failed.contains(&alert(
-            "Automatic ranks skipped today's run. Hypixel did not answer for every SkyBlock level.",
+            "Automatic ranks skipped today's run. Hypixel didn't send every SkyBlock level.",
             YELLOW
         )),
         "{failed:?}"
@@ -170,7 +170,7 @@ fn the_run_waits_for_the_uuid_of_each_member_and_skips_the_day_without_one() {
     let found = fetched(dave.clone(), MOJANG_DAVE);
     let no_player = fetched_with_limit(dave, 404, "", None);
     let skipped = alert(
-        "Automatic ranks skipped today's run. Mojang did not give the UUID of every member.",
+        "Automatic ranks skipped today's run. Mojang didn't give the UUID of every member.",
         YELLOW,
     );
     for (answer, promoted) in [(found, true), (no_player, false)] {

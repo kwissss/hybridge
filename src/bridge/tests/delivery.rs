@@ -297,7 +297,7 @@ fn a_muted_bridge_account_raises_one_alert() {
                 rejected(one),
                 alert(
                     &format!(
-                        "The bridge account is muted, so Discord messages do not reach the game. Hypixel says: {mute}"
+                        "The bridge account is muted, so Discord messages don't reach the game. Hypixel says: {mute}"
                     ),
                     RED,
                 ),
@@ -411,7 +411,7 @@ fn a_bridge_account_outside_the_guild_raises_an_alert() {
             rejected(MESSAGE_ID),
             alert(
                 &format!(
-                    "The bridge account is not in a guild, so Discord messages do not reach the game. Invite the bridge account to your guild in the game, or run /join <guild>. Hypixel says: {reply}"
+                    "The bridge account isn't in a guild, so Discord messages don't reach the game. Invite the bridge account to your guild in the game, or run /join <guild>. Hypixel says: {reply}"
                 ),
                 RED,
             ),

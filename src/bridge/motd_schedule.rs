@@ -209,7 +209,7 @@ impl Core {
         let ended = schedule.end.filter(|&end| wall >= end);
         if let (None, Some(end)) = (&schedule.previous, ended) {
             let text = format!(
-                "The scheduled MOTD from <t:{}:f> to <t:{}:f> did not start, because the bridge was not connected to Hypixel between its start and its end.",
+                "The scheduled MOTD from <t:{}:f> to <t:{}:f> didn't start, because the bridge was offline the whole time.",
                 unix(schedule.start),
                 unix(end)
             );
@@ -237,13 +237,13 @@ impl Core {
         stopped: Result<(), String>,
     ) -> Vec<Action> {
         let text = match (purpose, stopped) {
-            (Purpose::End, Ok(())) => "The scheduled MOTD ended, but someone changed the MOTD in the game during the schedule. The bridge left it as it is.".into(),
+            (Purpose::End, Ok(())) => "The scheduled MOTD ended, but someone changed the MOTD in the game meanwhile, so the bridge left it.".into(),
             (Purpose::End, Err(reply)) => format!(
-                "The scheduled MOTD ended, but Hypixel did not list the MOTD, so the MOTD from before is not back. Hypixel said: {reply}"
+                "The scheduled MOTD ended, but Hypixel didn't list the MOTD, so the old one isn't back. Hypixel said: {reply}"
             ),
-            (_, Ok(())) => "The scheduled MOTD did not start.".into(),
+            (_, Ok(())) => "The scheduled MOTD didn't start.".into(),
             (_, Err(reply)) => format!(
-                "The scheduled MOTD did not start, because Hypixel did not list the MOTD. Hypixel said: {reply}"
+                "The scheduled MOTD didn't start, because Hypixel didn't list the MOTD. Hypixel said: {reply}"
             ),
         };
         self.schedule_over(&text)
@@ -267,8 +267,8 @@ impl Core {
         }
         self.motd.schedule = None;
         let text = match purpose {
-            Purpose::Start => "The scheduled MOTD started. It has no end.",
-            _ => "The scheduled MOTD ended, and the MOTD from before is back.",
+            Purpose::Start => "The scheduled MOTD started, and it stays.",
+            _ => "The scheduled MOTD ended, and the old MOTD is back.",
         };
         (text.into(), vec![Action::Save(Part::MotdSchedule(None))])
     }

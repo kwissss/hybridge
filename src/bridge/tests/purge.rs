@@ -375,7 +375,7 @@ fn with_a_key_the_list_waits_for_the_guild_from_the_api() {
     let refused = core.handle(click("purge:review", &[], "b1"), later);
     assert_eq!(
         private_text(&refused),
-        "The guild data from the Hypixel API is not read yet. Wait a moment, then try again."
+        "Still reading the guild data from the Hypixel API. Try again in a moment."
     );
 }
 

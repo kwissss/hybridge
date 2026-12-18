@@ -177,7 +177,7 @@ impl Core {
         let sections = vec![
             format!("## 🎟️ A slot is yours\nA slot in **{guild}** is free for you until {ends}."),
             format!(
-                "Hybridge invited **{player}** to the guild. Accept the invite in the game within 5 minutes after you come online, or run `/guild join {guild}`."
+                "Hybridge invited **{player}**. Accept it in the game within 5 minutes of logging in, or run `/guild join {guild}`."
             ),
             "Press **Later** to go back to the end of the waitlist, or **No thanks** to leave it."
                 .into(),
@@ -208,7 +208,7 @@ impl Core {
         };
         let offer = &self.waitlist.offers[index];
         let text = format!(
-            "Hybridge could not invite {player} for their waitlist offer. {why} The offer still holds the slot until {}.",
+            "Hybridge couldn't invite {player} for their waitlist offer. {why} The slot stays theirs until {}.",
             self.offer_end(offer)
         );
         vec![Action::alert(alert(text, color))]
@@ -229,7 +229,7 @@ impl Core {
         }
         let offer = &self.waitlist.offers[index];
         let text = format!(
-            "Hybridge could not send <@{member}> a DM about their waitlist offer. Tell them that {} has a slot until {}.",
+            "Hybridge couldn't DM <@{member}> about their waitlist offer. Tell them {} has a slot until {}.",
             self.shown_name(&offer.uuid),
             self.offer_end(offer)
         );
@@ -267,7 +267,7 @@ impl Core {
             "invite" => {
                 self.invite_on_own(&player, member);
                 let text = format!(
-                    "Hybridge invited {player} again. Accept the invite in the game within 5 minutes after you come online."
+                    "Hybridge invited {player} again. Accept it in the game within 5 minutes of logging in."
                 );
                 return vec![reply(&text, GREEN)];
             }
@@ -322,7 +322,7 @@ impl Core {
                     message,
                     card: offer_card(
                         offer.uuid,
-                        "The offer ended, because 24 hours passed. Press Join on the sign-up message to wait for a slot again.",
+                        "The offer ended after 24 hours. Press Join on the sign-up message to wait again.",
                         RED,
                         offer_buttons(),
                     ),

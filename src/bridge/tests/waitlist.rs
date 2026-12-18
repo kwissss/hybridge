@@ -24,9 +24,9 @@ fn sign_up(bar: &str, waiting: &str) -> Card {
         color: GREEN,
         head: None,
         sections: vec![
-            "## ⏳ Waitlist\nThe guild is full. Press **Join** to wait in line for a free slot. Hybridge sends you a DM when a slot is yours.".into(),
+            "## ⏳ Waitlist\nThe guild is full. Press **Join** to wait for a free slot. You get a DM when it's yours.".into(),
             format!("{bar}\n**{waiting}**"),
-            "-# You need a linked Minecraft account, so run /link first.".into(),
+            "-# You need a linked Minecraft account. Run /link first.".into(),
         ],
         buttons: sign_up_buttons(),
     }
@@ -182,9 +182,7 @@ fn linked_players_join_and_leave_the_queue() {
     assert_eq!(
         core.handle(press("waitlist:join", 8), now),
         [
-            private(
-                "You are number 1 on the waitlist. Hybridge sends you a DM when a slot is yours."
-            ),
+            private("You're number 1 on the waitlist. You get a DM when a slot is yours."),
             saved(&[8], Some(sign_up_ref())),
             edited(ONE, "1 player is waiting."),
             Action::SendInGame("g info".into()),
