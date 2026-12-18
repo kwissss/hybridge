@@ -316,6 +316,9 @@ pub enum Action {
         card: Card,
         enabled: bool,
     },
+    DeleteMessage {
+        message: MessageRef,
+    },
     // Replaces the embed of a post of the bot and removes its buttons.
     EditPost {
         message: MessageRef,
