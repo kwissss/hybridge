@@ -42,6 +42,21 @@
       "minimumReleaseAge": "3 days"
     },
     {
+      "description": "azalea builds only on nightly Rust, so the toolchain moves in one weekly PR together with azalea (ADR 0004).",
+      "matchManagers": ["rust-toolchain"],
+      "groupName": "azalea and the nightly toolchain",
+      "groupSlug": "azalea-toolchain",
+      "schedule": ["* 0-5 * * 1"]
+    },
+    {
+      "description": "azalea moves in the same PR as the nightly toolchain.",
+      "matchManagers": ["cargo"],
+      "matchDepNames": ["azalea"],
+      "groupName": "azalea and the nightly toolchain",
+      "groupSlug": "azalea-toolchain",
+      "schedule": ["* 0-5 * * 1"]
+    },
+    {
       "matchManagers": ["github-actions"],
       "groupName": "github-actions",
       "minimumReleaseAge": "3 days"

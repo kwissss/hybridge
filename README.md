@@ -121,6 +121,12 @@ helm install hybridge oci://ghcr.io/kwissss/charts/hybridge --set discord.existi
 
 Then run `/config` on Discord.
 
+## Upgrades
+
+When a new Hybridge starts, it updates the database `hybridge.db` to its schema. The schema only moves forward, and no version of Hybridge undoes an update. An older Hybridge refuses to start on a database that a newer one wrote, and logs that the database has a newer schema version.
+
+So to go back to an older version, you also need the copy of the database from before the upgrade. To make and restore that copy, see [Backup and restore](#backup-and-restore).
+
 ## Configuration
 
 Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set with `/config` on Discord, by admins and by members with Manage Server. A setting can also come from an environment variable, which then locks it in the panel.
@@ -173,6 +179,48 @@ Each variable also has a `_FILE` form that reads the value from a file. If a var
 - The database `hybridge.db` holds the Microsoft refresh token, so protect its backups like the bridge account.
 - If Hybridge cannot write to the database, for example because the disk is full, it posts an alert in the log channel, and another one when a write works again. Until then, changes stay in memory, and a restart loses them.
 - After a lost connection, Hybridge reconnects with a growing wait, up to 5 minutes. Some disconnects stop the reconnects until you restart Hybridge. These are a ban or a block, a login of the bridge account from somewhere else, and a Minecraft version that Hypixel refuses.
+
+### Backup and restore
+
+Before a start changes the schema of an existing database, Hybridge writes a copy of it next to the database, named after the old schema version, for example `hybridge.db.v3.bak`. To go back to the older Hybridge, restore that copy. If Hybridge cannot write the copy, it does not start and does not change the database.
+
+The image has no shell and no `sqlite3`, so a helper container does the work. Keep each copy private, because it holds the Microsoft refresh token.
+
+With Docker Compose, `docker volume ls` shows the volume, which is named after the directory, for example `hybridge_config`. SQLite's `.backup` makes a consistent copy while Hybridge runs:
+
+```sh
+docker run --rm -v hybridge_config:/config:ro -v "$PWD":/backup alpine \
+  sh -c 'apk add --no-cache sqlite && sqlite3 /config/hybridge.db ".backup /backup/hybridge.db" && chmod 600 /backup/hybridge.db'
+```
+
+To restore, run `docker compose stop`, then copy the backup into the volume and start again. Remove a leftover `hybridge.db-journal`, because SQLite would apply it to the restored database.
+
+```sh
+docker run --rm -v hybridge_config:/config -v "$PWD":/backup alpine \
+  sh -c 'rm -f /config/hybridge.db-journal && cp /backup/hybridge.db /config/hybridge.db && chown 65532:65532 /config/hybridge.db && chmod 600 /config/hybridge.db'
+docker compose start
+```
+
+On Kubernetes, stop Hybridge for the copy, because the PVC can usually be mounted on one node only. Run `kubectl scale deployment/<fullname> --replicas=0`, or `statefulset/<fullname>` with `controller.type: statefulset`. Then start a helper pod on the PVC. The PVC is `<fullname>`, `data-<fullname>-0` for a StatefulSet, or `persistence.existingClaim`.
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hybridge-backup
+spec:
+  securityContext: {runAsUser: 65532, runAsGroup: 65532}
+  containers:
+    - name: backup
+      image: busybox
+      command: [sleep, "3600"]
+      volumeMounts: [{name: data, mountPath: /config}]
+  volumes:
+    - name: data
+      persistentVolumeClaim: {claimName: <pvc>}
+```
+
+To back up, run `kubectl cp hybridge-backup:/config/hybridge.db hybridge.db`. To restore, run `kubectl exec hybridge-backup -- rm -f /config/hybridge.db-journal`, then `kubectl cp hybridge.db hybridge-backup:/config/hybridge.db`, then `kubectl exec hybridge-backup -- chmod 600 /config/hybridge.db`. Then delete the pod and scale Hybridge back to 1.
 
 ### Unhandled lines
 
