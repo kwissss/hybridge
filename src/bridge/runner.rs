@@ -111,6 +111,12 @@ pub(super) enum Owner {
         player: String,
         reason: String,
     },
+    // The rank of an officer's invite, once the player joined.
+    InviteRank {
+        player: String,
+        officer: NonZeroU64,
+        rank: String,
+    },
     // The invite of a waitlist offer.
     Offer {
         player: String,
@@ -267,6 +273,13 @@ impl Core {
                 player,
                 reason,
             } => vec![super::joining::own_audit(title, player, reason, outcome)],
+            Owner::InviteRank {
+                player,
+                officer,
+                rank,
+            } => vec![super::invites::invite_rank_audit(
+                player, officer, &rank, outcome,
+            )],
             Owner::Offer { player, member } => self.invite_answered(member, &player, outcome),
             Owner::MotdStep => self.motd_step_answered(outcome),
             Owner::Query(request) => self.query_answered(request, outcome, now),

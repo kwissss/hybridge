@@ -315,8 +315,9 @@ fn help_on_discord_lists_every_command_by_level_privately() {
     let admins = text.find("**For admins**").expect(text);
     assert!(officers < admins, "{text}");
     assert!(
-        text[officers..admins]
-            .contains("`/invite <player>` or `!invite <player>` · Invite a player to the guild"),
+        text[officers..admins].contains(
+            "`/invite <player> [rank]` or `!invite <player> [rank]` · Invite a player to the guild"
+        ),
         "{text}"
     );
     assert!(

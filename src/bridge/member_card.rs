@@ -164,6 +164,7 @@ impl Core {
                 arguments,
                 press.user,
                 &press.author,
+                &press.roles,
                 level,
                 press.interaction,
             );
@@ -208,6 +209,7 @@ impl Core {
             arguments,
             submit.user,
             &submit.author,
+            &submit.roles,
             level,
             submit.interaction,
         );

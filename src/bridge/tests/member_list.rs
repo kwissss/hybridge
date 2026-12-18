@@ -14,7 +14,7 @@ fn steve_known() -> (Core, Instant) {
 
 // The first /list asks the game for the member list, which comes on the next tick. The time
 // returned is after the cooldown.
-fn read_list(core: &mut Core, list: Vec<Event>, now: Instant) -> Instant {
+pub(super) fn read_list(core: &mut Core, list: Vec<Event>, now: Instant) -> Instant {
     core.handle(slash("list", 9, "t0"), now);
     sends_over_time(core, Vec::new(), now);
     feed(core, list, now + Duration::from_secs(6));

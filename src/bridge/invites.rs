@@ -2,22 +2,26 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::commands::{failure_embed, guild};
+use super::commands::{Level, failure_embed, guild, result_embed};
 use super::directory::{Missing, Player, Unknown, Waiting};
-use super::embeds::{RED, unix};
-use super::officer_actions::{Invitee, OfficerAction, Reply, Work};
-use super::runner::Outcome;
+use super::embeds::{Embed, RED, unix};
+use super::officer_actions::{Invitee, Officer, OfficerAction, Reply, Work};
+use super::runner::{Outcome, Owner};
 use super::{Action, Core, Response};
 
 // Hypixel keeps an offline invite until the player comes online, which the bridge cannot see,
 // so it keeps the officer as long as a waitlist offer holds a slot.
 const OFFLINE_INVITE_KEPT: Duration = Duration::from_secs(24 * 3600);
 
+const NO_RANK_TO_GIVE: &str = "You can invite only with the guild's default rank, because you \
+                               have no guild rank and no role with a rank ceiling.";
+
 // The guild invites that officers sent through the bridge, so the join notice names them.
 #[derive(Default)]
 pub(super) struct Invites {
-    // The officer's Discord user ID and the end of Hypixel's invite, by the player's UUID.
-    sent: HashMap<String, (NonZeroU64, Instant)>,
+    // The officer's Discord user ID, the end of Hypixel's invite, and the rank that the player
+    // gets on joining, by the player's UUID.
+    sent: HashMap<String, (NonZeroU64, Instant, Option<String>)>,
     // An invite, and where its answer goes.
     pub(super) finding: Waiting<(Box<OfficerAction>, Reply)>,
 }
@@ -100,10 +104,13 @@ impl Core {
         }
         let line = self.guild_line(action.definition, &name, "");
         action.player = name;
-        action.work = Work::Invite {
-            line,
-            invitee: Invitee::Found(uuid),
-        };
+        if let Work::Invite {
+            line: old, invitee, ..
+        } = &mut action.work
+        {
+            *old = line;
+            *invitee = Invitee::Found(uuid);
+        }
         self.pass_gates(action, reply, now)
     }
 
@@ -111,6 +118,7 @@ impl Core {
         let (
             Work::Invite {
                 invitee: Invitee::Found(uuid),
+                rank,
                 ..
             },
             Outcome::Answered(reply),
@@ -123,14 +131,127 @@ impl Core {
             false => guild::INVITE_LASTS,
         };
         let sent = &mut self.invites.sent;
-        sent.retain(|_, (_, until)| *until > now);
-        sent.insert(uuid.clone(), (action.officer.id, now + kept));
+        sent.retain(|_, (_, until, _)| *until > now);
+        let rank = rank.clone();
+        sent.insert(uuid.clone(), (action.officer.id, now + kept, rank));
     }
 
-    // The officer whose invite the player took, once.
-    pub(super) fn inviter_of(&mut self, player: &str, now: Instant) -> Option<NonZeroU64> {
+    // The officer whose invite the player took, and its rank, once. The rank goes out at once.
+    pub(super) fn invite_taken(
+        &mut self,
+        player: &str,
+        now: Instant,
+    ) -> Option<(NonZeroU64, Option<String>)> {
         let uuid = self.uuid_of(player)?.to_string();
-        let (officer, until) = self.invites.sent.remove(&uuid)?;
-        (now < until).then_some(officer)
+        let (officer, until, rank) = self.invites.sent.remove(&uuid)?;
+        if now >= until {
+            return None;
+        }
+        if let Some(rank) = &rank {
+            let owner = Owner::InviteRank {
+                player: player.into(),
+                officer,
+                rank: rank.clone(),
+            };
+            self.run_on_own(&guild::SETRANK, player, rank, owner);
+        }
+        Some((officer, rank))
     }
+
+    // The guild's spelling of the rank that an invite gives, or why the officer cannot give it.
+    // Hypixel refuses /g setrank at or above the bridge account's rank.
+    pub(super) fn invite_rank(
+        &mut self,
+        rank: &str,
+        officer: &Officer,
+        roles: &[NonZeroU64],
+    ) -> Result<String, String> {
+        if !self.roster_known() {
+            self.want_roster();
+            return Err("The guild's ranks are not known yet. Try again in a minute.".into());
+        }
+        let ranks = self.roster_ranks();
+        let position = |rank: &str| {
+            ranks
+                .iter()
+                .position(|known| known.eq_ignore_ascii_case(rank))
+        };
+        let Some(given) = position(rank) else {
+            return Err(format!("The guild has no rank named {rank}."));
+        };
+        match self.account_rank().and_then(position) {
+            Some(own) if given > own => {}
+            Some(own) => {
+                return Err(format!(
+                    "The bridge account can give only ranks below its own rank, {}.",
+                    ranks[own]
+                ));
+            }
+            None => return Err("The bridge account's guild rank is not known yet.".into()),
+        }
+        if officer.level < Level::Admin {
+            match self.highest_rank_to_give(officer.id, roles) {
+                Some(limit) if given >= limit => {}
+                Some(limit) => return Err(format!("You can give at most {}.", ranks[limit])),
+                None => return Err(NO_RANK_TO_GIVE.into()),
+            }
+        }
+        Ok(ranks[given].clone())
+    }
+
+    // The ranks that the bridge account can give, highest first.
+    pub(super) fn ranks_to_give(&self) -> Vec<String> {
+        let ranks = self.roster_ranks();
+        let below = self
+            .account_rank()
+            .and_then(|own| ranks.iter().position(|rank| rank == own))
+            .map_or(ranks.len(), |own| own + 1);
+        ranks[below..].to_vec()
+    }
+
+    fn account_rank(&self) -> Option<&str> {
+        let account = self.bridge_account.name()?;
+        self.roster_rank(self.uuid_of(account)?)
+    }
+
+    // The highest rank that an officer may give, as its place in the guild's ranks: the rank
+    // below their own guild rank, or the rank ceiling of their roles, whichever is higher.
+    fn highest_rank_to_give(&self, officer: NonZeroU64, roles: &[NonZeroU64]) -> Option<usize> {
+        let ranks = self.roster_ranks();
+        let position = |rank: &str| ranks.iter().position(|known| known == rank);
+        let own = self
+            .links
+            .of_discord(officer)
+            .and_then(|link| self.roster_rank(&link.uuid))
+            .and_then(position)
+            .map(|own| own + 1)
+            .filter(|&below| below < ranks.len());
+        let ceiling = self.rank_ceiling(roles).and_then(position);
+        own.into_iter().chain(ceiling).min()
+    }
+}
+
+// A failed rank leaves the player at the guild's default rank, which an officer fixes by
+// hand.
+pub(super) fn invite_rank_audit(
+    player: String,
+    officer: NonZeroU64,
+    rank: &str,
+    outcome: Outcome,
+) -> Action {
+    let given = matches!(outcome, Outcome::Answered(_));
+    let (mut reply, color) = outcome.reply();
+    if !given {
+        reply =
+            format!("{reply} {player} keeps the guild's default rank. Give {rank} with /setrank.");
+    }
+    Action::audit(Embed {
+        fields: vec![
+            ("Player".into(), player),
+            ("Invited by".into(), format!("<@{officer}>")),
+            ("Rank".into(), rank.into()),
+            ("Reply".into(), reply),
+        ],
+        ..result_embed(guild::SETRANK.title, "", color)
+    })
 }

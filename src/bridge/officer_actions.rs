@@ -38,10 +38,11 @@ pub(super) enum Work {
     // A guild command's game line.
     InGame(String),
     // A guild invite's game line, which runs once the player directory gives the UUID and the
-    // player is neither a guild member nor banned.
+    // player is neither a guild member nor banned, and the rank that the player gets on joining.
     Invite {
         line: String,
         invitee: Invitee,
+        rank: Option<String>,
     },
     // A ban for its length, or without an end, which runs once the player directory gives the
     // UUID.
@@ -172,6 +173,12 @@ impl OfficerAction {
     pub(super) fn audit(&self, reply: &str, color: u32) -> Action {
         let title = self.definition.title;
         let mut embed = audit_embed(title, self.officer.id, &self.command, reply, color);
+        if let Work::Invite {
+            rank: Some(rank), ..
+        } = &self.work
+        {
+            embed.fields.push(("Rank".into(), rank.clone()));
+        }
         if let Approval::By(approver) = self.approval {
             embed
                 .fields

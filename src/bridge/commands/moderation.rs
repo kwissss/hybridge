@@ -46,6 +46,7 @@ impl Core {
         definition: &'static Definition,
         arguments: Vec<String>,
         officer: Officer,
+        roles: &[NonZeroU64],
         reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
@@ -76,16 +77,26 @@ impl Core {
             return refuse(reply, "The reason is too long.");
         }
         let question = guild.question.map(|question| question(&player, &second));
+        let work = match definition.name == guild::INVITE.name {
+            true => {
+                let rank = match second.is_empty() {
+                    true => None,
+                    false => match self.invite_rank(&second, &officer, roles) {
+                        Ok(rank) => Some(rank),
+                        Err(problem) => return refuse(reply, &problem),
+                    },
+                };
+                Work::Invite {
+                    line,
+                    invitee: Invitee::NotLookedUp,
+                    rank,
+                }
+            }
+            false => Work::InGame(line),
+        };
         let reason = match definition.name == guild::KICK.name {
             true => second,
             false => String::new(),
-        };
-        let work = match definition.name == guild::INVITE.name {
-            true => Work::Invite {
-                line,
-                invitee: Invitee::NotLookedUp,
-            },
-            false => Work::InGame(line),
         };
         let action = OfficerAction {
             player,
