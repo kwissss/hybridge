@@ -42,7 +42,7 @@ Every queue between the parts has a size and a defined behavior when it is full.
 - A page of the `/config` panel is one `Page`, listed once in `pages!` in `src/bridge/panel_pages.rs`. The `Page` gives the page's name, level, section on the overview, blocks, control handler, and open and close hooks.
 - A guild page, which draws its own blocks and handles its own controls, has its own module, such as `members_page.rs`. The admin pages share `settings_pages.rs`, because each is a few lines: a heading over its settings, or for Hypixel one line of text. The overview is in `panel_view.rs`, which lays out the panel.
 - A setting's entry in the table of `src/bridge/setting.rs` names its page and its field there. A page with settings only is a heading over its settings, which the table draws, so a new setting shows on its page without more code.
-- Discord's component limits are constants in `src/bridge/components.rs`, with the paging layout and the layout of sections that keep a page within them.
+- Discord's component limits are constants in `src/bridge/components.rs`, with the paging layout and the layout of sections that keep a page within them. `component_count` there counts a panel's components as the adapter draws them, and the tests hold every page to the limit of 40.
 
 ## Command replies
 

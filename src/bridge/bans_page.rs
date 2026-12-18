@@ -5,7 +5,7 @@ use super::answer_style::plural;
 use super::bans::Ban;
 use super::cards::unix;
 use super::commands::Level;
-use super::components::sections;
+use super::components::{SECTIONS, sections};
 use super::officer_actions::Asker;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
@@ -75,6 +75,7 @@ impl Core {
         }
         blocks.extend(sections(
             bans,
+            SECTIONS,
             |_, ban| Block::Section {
                 text: ban_line(ban, self.shown_name(&ban.uuid)),
                 button: button(

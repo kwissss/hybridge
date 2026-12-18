@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use super::cards::escaped;
 use super::commands::Level;
-use super::components::sections;
+use super::components::{SECTIONS, sections};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
@@ -33,16 +33,19 @@ impl Core {
         let mut blocks = vec![Block::Text(
             "## 🚪 Joining\nHow players get into the guild without an officer.".into(),
         )];
-        // Officers see the queue, and only admins see the settings.
+        // Officers see the queue, and only admins see the settings, which take the room of 3
+        // sections in Discord's 40 components.
+        let mut shown = SECTIONS;
         if level == Level::Admin {
             blocks.push(Block::Divider { big: false });
             blocks.extend(self.setting_fields(panel, Area::Joining));
+            shown -= 3;
         }
-        blocks.extend(self.queue_blocks(panel));
+        blocks.extend(self.queue_blocks(panel, shown));
         blocks
     }
 
-    fn queue_blocks(&self, panel: NonZeroU64) -> Vec<Block> {
+    fn queue_blocks(&self, panel: NonZeroU64, shown: usize) -> Vec<Block> {
         let queue = &self.waitlist.queue;
         let mut text = match self.waitlist_open() {
             true => format!("### ⏳ Waitlist\n{}", waiting(queue.len())),
@@ -54,6 +57,7 @@ impl Core {
         let mut blocks = vec![Block::Divider { big: false }, Block::Text(text)];
         blocks.extend(sections(
             queue,
+            shown,
             |index, &member| {
                 let player = self
                     .links

@@ -230,14 +230,11 @@ impl Core {
             },
             Block::Divider { big: true },
         ];
+        // A divider between the sections would take Discord's component limit past 40.
         let sections = AREAS.into_iter().filter(|area| level >= area.page().level);
-        for (index, (area, summary)) in sections
-            .filter_map(|area| Some((area, area.page().summary.as_ref()?)))
-            .enumerate()
+        for (area, summary) in
+            sections.filter_map(|area| Some((area, area.page().summary.as_ref()?)))
         {
-            if index > 0 {
-                blocks.push(Block::Divider { big: false });
-            }
             blocks.push(Block::Section {
                 text: (summary.text)(self),
                 button: button(panel, Control::Area(area), summary.button, Style::Secondary),
