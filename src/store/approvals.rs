@@ -29,18 +29,18 @@ impl Store {
     pub(super) fn save_pending_approvals(&self, pending: &[PendingApproval]) {
         self.write("the approval requests", |transaction| {
             transaction.execute("DELETE FROM approvals", [])?;
+            let mut insert = transaction.prepare(
+                "INSERT INTO approvals (channel, message, officer, command, player) \
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+            )?;
             for request in pending {
-                transaction.execute(
-                    "INSERT INTO approvals (channel, message, officer, command, player) \
-                     VALUES (?1, ?2, ?3, ?4, ?5)",
-                    params![
-                        sql_id(request.post.channel),
-                        sql_id(request.post.message),
-                        sql_id(request.officer),
-                        request.command,
-                        request.player
-                    ],
-                )?;
+                insert.execute(params![
+                    sql_id(request.post.channel),
+                    sql_id(request.post.message),
+                    sql_id(request.officer),
+                    request.command,
+                    request.player
+                ])?;
             }
             Ok(())
         });

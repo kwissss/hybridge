@@ -1,4 +1,5 @@
 use std::num::NonZeroU64;
+use std::sync::Arc;
 
 use super::http::send;
 use tokio::sync::{Mutex, mpsc};
@@ -10,14 +11,14 @@ use twilight_model::id::marker::GuildMarker;
 
 // Gives and takes the Discord roles and nicknames that follow the links.
 pub struct RoleSyncer {
-    client: Client,
+    client: Arc<Client>,
     servers: ServerCache,
 }
 
 impl RoleSyncer {
-    pub fn new(token: String) -> Self {
+    pub fn new(client: Arc<Client>) -> Self {
         Self {
-            client: Client::new(token),
+            client,
             servers: ServerCache::default(),
         }
     }
@@ -115,11 +116,12 @@ pub struct RoleJob {
 }
 
 // Role calls run in their own task, one after another, so a full sync of a big guild never
-// holds up chat and commands.
+// holds up chat and commands. A guild has at most 125 members, so the queue holds a full sync,
+// and the core waits for room only when syncs pile up.
 // The task ends once the sender is gone and the queue is empty, so a stop can wait for it.
-pub fn spawn(token: String) -> (mpsc::UnboundedSender<RoleJob>, JoinHandle<()>) {
-    let (jobs, mut queue) = mpsc::unbounded_channel::<RoleJob>();
-    let syncer = RoleSyncer::new(token);
+pub fn spawn(client: Arc<Client>) -> (mpsc::Sender<RoleJob>, JoinHandle<()>) {
+    let (jobs, mut queue) = mpsc::channel::<RoleJob>(256);
+    let syncer = RoleSyncer::new(client);
     let worker = tokio::spawn(async move {
         while let Some(job) = queue.recv().await {
             syncer

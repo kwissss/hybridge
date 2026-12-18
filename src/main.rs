@@ -19,8 +19,9 @@ use axum::http::{StatusCode, header};
 use axum::routing::get;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
+use tokio::time::MissedTickBehavior;
 use tracing::{Instrument, Span, error, info, info_span, warn};
 
 use crate::api::Api;
@@ -36,6 +37,10 @@ use crate::telemetry::{Instruments, Telemetry};
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    // rustls asks for the provider before the first ClientConfig, which the OTLP exporter builds.
+    rustls::crypto::aws_lc_rs::default_provider()
+        .install_default()
+        .expect("no other crypto provider is installed");
     let args: Vec<String> = std::env::args().skip(1).collect();
     let stdout = tracing::subscriber::set_default(telemetry::stdout());
     if !args.is_empty() {
@@ -78,14 +83,15 @@ async fn main() -> ExitCode {
             "no guild channel is set, so nothing is relayed. Run /config in Discord to finish the setup"
         );
     }
-    rustls::crypto::aws_lc_rs::default_provider()
-        .install_default()
-        .expect("no other crypto provider is installed");
 
     let readiness = Arc::new(AtomicBool::new(false));
-    let (events, events_rx) = mpsc::unbounded_channel();
-    let (to_minecraft, to_minecraft_rx) = mpsc::unbounded_channel();
-    let (logout, logout_rx) = mpsc::unbounded_channel();
+    // Hypixel answers a command such as /g online with a burst of lines, and the queue holds
+    // many bursts while the core waits on Discord. The parts outside the core wait for room.
+    let (events, events_rx) = mpsc::channel(1024);
+    // The core sends at most one line a second, and the client takes the lines on each game
+    // tick, so only a long disconnect fills the queue.
+    let (to_minecraft, to_minecraft_rx) = mpsc::channel(64);
+    let (logout, logout_rx) = mpsc::channel(1);
     let token = config.discord.token.value.expose().to_string();
     let api_key = config
         .hypixel
@@ -94,10 +100,13 @@ async fn main() -> ExitCode {
         .as_ref()
         .map(|key| key.expose().to_string());
     let api = Api::new(api_key.clone());
-    let poster = Poster::new(token.clone(), Heads::new(api.clone()));
-    let (role_jobs, mut role_worker) = discord::role_sync::spawn(token.clone());
-    let panel_poster = PanelPoster::new(token.clone());
-    let member_finder = Arc::new(MemberFinder::new(token.clone()));
+    // One client holds one rate limiter, so calls to the same route wait for each other.
+    let discord = Arc::new(twilight_http::Client::new(token.clone()));
+    let poster = Arc::new(Poster::new(discord.clone(), Heads::new(api.clone())));
+    let (posts, mut post_worker) = effects::spawn_posts();
+    let (role_jobs, mut role_worker) = discord::role_sync::spawn(discord.clone());
+    let panel_poster = Arc::new(PanelPoster::new(discord.clone()));
+    let member_finder = Arc::new(MemberFinder::new(discord.clone()));
     let wall_start = SystemTime::now();
     let mut settings = Settings {
         lookups: api_key.is_some(),
@@ -112,7 +121,7 @@ async fn main() -> ExitCode {
     let (store_jobs, mut store_worker) = store::spawn(store.clone());
     let shutdown = events.clone();
     let fetched = events.clone();
-    let gateway = tokio::spawn(discord::run_gateway(token, events.clone()));
+    let gateway = tokio::spawn(discord::run_gateway(token, discord, events.clone()));
     let token_refresh = tokio::spawn(minecraft::refresh_token_cache(
         events.clone(),
         store.clone(),
@@ -131,6 +140,7 @@ async fn main() -> ExitCode {
     let effects = Effects {
         to_minecraft,
         poster,
+        posts,
         api,
         fetched,
         readiness: readiness.clone(),
@@ -141,50 +151,68 @@ async fn main() -> ExitCode {
         logout,
         instruments: Instruments::new(),
     };
-    let _ = shutdown.send(Event::CheckKey);
+    let _ = shutdown.send(Event::CheckKey).await;
     let mut core_task = tokio::spawn(run_core(core, events_rx, effects));
 
-    let servers = async {
-        let health = serve("health", HEALTH_PORT, health_router(readiness));
-        if config.metrics.enabled.value {
-            let metrics = serve(
-                "metrics",
-                config.metrics.port.value,
-                telemetry.metrics_router(),
-            );
-            tokio::try_join!(health, metrics).map(|_| ())
-        } else {
-            health.await
+    let (stop_serving, serving) = watch::channel(());
+    let health = serve(
+        "health",
+        HEALTH_PORT,
+        health_router(readiness.clone()),
+        serving.clone(),
+    );
+    let metrics = config.metrics.enabled.value.then(|| {
+        serve(
+            "metrics",
+            config.metrics.port.value,
+            telemetry.metrics_router(),
+            serving,
+        )
+    });
+    // The servers run on their own task, so the probes keep their answers during the stop.
+    let mut servers = tokio::spawn(async move {
+        match metrics {
+            Some(metrics) => tokio::try_join!(health, metrics).map(|_| ()),
+            None => health.await,
         }
-    };
+    });
     // The health checks cannot see a lost part, so the process exits and the container restarts.
-    let code = tokio::select! {
-        result = servers => match result {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(err) => {
+    let stopping = tokio::select! {
+        result = &mut servers => {
+            if let Err(err) = result.map_err(std::io::Error::from).flatten() {
                 error!(error = %err, "server failed");
-                ExitCode::FAILURE
             }
-        },
+            None
+        }
         part = async {
             tokio::select! {
                 _ = &mut core_task => "the core",
                 _ = gateway => "the Discord gateway",
                 _ = minecraft_stopped => "the Minecraft thread",
                 _ = token_refresh => "the token refresh",
+                _ = &mut post_worker => "the Discord posts",
                 _ = &mut role_worker => "the role sync",
                 _ = &mut store_worker => "the database writer",
             }
         } => {
             error!(part, "a part of the bridge stopped, so the process exits");
-            stop(&shutdown, core_task, role_worker, store_worker).await;
-            ExitCode::FAILURE
+            Some(ExitCode::FAILURE)
         }
         () = shutdown_signal() => {
             info!("shutting down");
-            stop(&shutdown, core_task, role_worker, store_worker).await;
-            ExitCode::SUCCESS
+            Some(ExitCode::SUCCESS)
         }
+    };
+    let code = match stopping {
+        Some(code) => {
+            readiness.store(false, Ordering::Relaxed);
+            stop(&shutdown, core_task, post_worker, role_worker, store_worker).await;
+            let _ = stop_serving.send(());
+            // A client that keeps its connection open must not hold up the exit.
+            let _ = tokio::time::timeout(Duration::from_secs(1), servers).await;
+            code
+        }
+        None => ExitCode::FAILURE,
     };
     telemetry.shutdown();
     code
@@ -192,18 +220,25 @@ async fn main() -> ExitCode {
 
 // A finished task is skipped, because a JoinHandle panics when it is awaited a second time.
 async fn stop(
-    shutdown: &mpsc::UnboundedSender<Event>,
+    shutdown: &mpsc::Sender<Event>,
     core_task: JoinHandle<()>,
+    post_worker: JoinHandle<()>,
     role_worker: JoinHandle<()>,
     store_worker: JoinHandle<()>,
 ) {
-    let _ = shutdown.send(Event::ShuttingDown);
     // The offline notice must not hold up the stop for long.
-    if !core_task.is_finished() {
-        let _ = tokio::time::timeout(Duration::from_secs(5), core_task).await;
-    }
+    let _ = tokio::time::timeout(Duration::from_secs(5), async {
+        if !core_task.is_finished() {
+            let _ = shutdown.send(Event::ShuttingDown).await;
+            let _ = core_task.await;
+        }
+        if !post_worker.is_finished() {
+            let _ = post_worker.await;
+        }
+    })
+    .await;
     // A role removal after /unlink is saved nowhere else, so the queue empties first.
-    // With the telemetry flush, a stop can take 31 seconds, so the grace period of the
+    // With the telemetry flush, a stop can take 32 seconds, so the grace period of the
     // container runtime must be longer.
     if !role_worker.is_finished() {
         let _ = tokio::time::timeout(Duration::from_secs(10), role_worker).await;
@@ -219,8 +254,10 @@ fn log_config(config: &Config) {
     }
 }
 
-async fn run_core(mut core: Core, mut events: mpsc::UnboundedReceiver<Event>, effects: Effects) {
+async fn run_core(mut core: Core, mut events: mpsc::Receiver<Event>, effects: Effects) {
     let mut ticks = tokio::time::interval(Duration::from_millis(100));
+    // The core reads the time from each event, so a missed tick needs no catch-up burst.
+    ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
     loop {
         let event = tokio::select! {
             event = events.recv() => match event {
@@ -273,10 +310,19 @@ async fn shutdown_signal() {
     }
 }
 
-async fn serve(name: &'static str, port: u16, router: Router) -> std::io::Result<()> {
+async fn serve(
+    name: &'static str,
+    port: u16,
+    router: Router,
+    mut stopping: watch::Receiver<()>,
+) -> std::io::Result<()> {
     let listener = TcpListener::bind(("0.0.0.0", port)).await?;
     info!(server = name, port, "listening");
-    axum::serve(listener, router).await
+    axum::serve(listener, router)
+        .with_graceful_shutdown(async move {
+            let _ = stopping.changed().await;
+        })
+        .await
 }
 
 fn health_router(readiness: Arc<AtomicBool>) -> Router {

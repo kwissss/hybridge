@@ -1,4 +1,5 @@
 use std::num::NonZeroU64;
+use std::sync::Arc;
 
 use tracing::warn;
 use twilight_http::Client;
@@ -13,14 +14,14 @@ const SEARCH_LIMIT: u16 = 1000;
 
 // Finds Discord members by username, for auto-links.
 pub struct MemberFinder {
-    client: Client,
+    client: Arc<Client>,
     servers: ServerCache,
 }
 
 impl MemberFinder {
-    pub fn new(token: String) -> Self {
+    pub fn new(client: Arc<Client>) -> Self {
         Self {
-            client: Client::new(token),
+            client,
             servers: ServerCache::default(),
         }
     }

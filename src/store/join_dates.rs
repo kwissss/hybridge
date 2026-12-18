@@ -22,12 +22,16 @@ impl Store {
     pub(super) fn save_join_dates(&self, dates: &[JoinDate]) {
         self.write("the join dates", |transaction| {
             transaction.execute("DELETE FROM join_dates", [])?;
+            let mut insert = transaction.prepare(
+                "INSERT OR REPLACE INTO join_dates (uuid, joined, celebrated) \
+                 VALUES (?1, ?2, ?3)",
+            )?;
             for date in dates {
-                transaction.execute(
-                    "INSERT OR REPLACE INTO join_dates (uuid, joined, celebrated) \
-                     VALUES (?1, ?2, ?3)",
-                    params![date.uuid, unix(date.joined), date.celebrated.map(unix)],
-                )?;
+                insert.execute(params![
+                    date.uuid,
+                    unix(date.joined),
+                    date.celebrated.map(unix)
+                ])?;
             }
             Ok(())
         });

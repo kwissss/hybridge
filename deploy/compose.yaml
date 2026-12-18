@@ -3,7 +3,7 @@ services:
     image: ghcr.io/kwissss/hybridge:0.1
     restart: unless-stopped
     # The stop waits for the offline notice, the queued writes, and the telemetry flush, up
-    # to 31 seconds, and Docker kills the process after 10 seconds by default.
+    # to 32 seconds, and Docker kills the process after 10 seconds by default.
     stop_grace_period: 40s
     user: "65532:65532"
     read_only: true

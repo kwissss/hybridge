@@ -1,4 +1,5 @@
 use std::num::NonZeroU64;
+use std::sync::Arc;
 
 use tokio::sync::{OnceCell, mpsc};
 use tracing::warn;
@@ -47,14 +48,14 @@ pub fn is_panel(interaction: &DiscordInteraction) -> bool {
 }
 
 // The bot's access goes first, so the panel's warnings are current.
-pub fn forward(
+pub async fn forward(
     interaction: &DiscordInteraction,
     cache: &DefaultInMemoryCache,
     own_id: Option<Id<UserMarker>>,
-    events: &mpsc::UnboundedSender<Event>,
+    events: &mpsc::Sender<Event>,
 ) {
     for event in panel_events(interaction, cache, own_id) {
-        let _ = events.send(event);
+        let _ = events.send(event).await;
     }
 }
 
@@ -184,16 +185,16 @@ fn bot_access(
     access
 }
 
-// Panels need no embeds, so they get their own client next to the Poster.
+// Panels need no embeds, so they get a poster of their own.
 pub struct PanelPoster {
-    client: Client,
+    client: Arc<Client>,
     application_id: OnceCell<Id<ApplicationMarker>>,
 }
 
 impl PanelPoster {
-    pub fn new(token: String) -> Self {
+    pub fn new(client: Arc<Client>) -> Self {
         Self {
-            client: Client::new(token),
+            client,
             application_id: OnceCell::new(),
         }
     }
@@ -479,8 +480,10 @@ fn menu(select: &Select) -> Component {
     })
 }
 
-// twilight's TextInput still has the deprecated label field, and a literal must set it.
-#[allow(deprecated)]
+#[expect(
+    deprecated,
+    reason = "twilight's TextInput still has the deprecated label field, and a literal must set it"
+)]
 fn form_data(id: String, title: String, fields: Vec<FormField>) -> InteractionResponseData {
     let components = fields
         .into_iter()

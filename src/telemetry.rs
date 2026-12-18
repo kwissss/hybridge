@@ -91,7 +91,7 @@ fn not_twilight_span(metadata: &Metadata) -> bool {
 
 impl Telemetry {
     // Installs the global subscriber, so it runs once.
-    pub fn init(otlp: &Otlp) -> Result<Self, String> {
+    pub fn init(otlp: &Otlp) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
         let resource = Resource::builder_empty()
             .with_detectors(&[
                 Box::new(TelemetryResourceDetector),
@@ -101,10 +101,7 @@ impl Telemetry {
             .with_attribute(KeyValue::new("service.version", env!("CARGO_PKG_VERSION")))
             .build();
         let tracer = if otlp.traces() {
-            let exporter = SpanExporter::builder()
-                .with_http()
-                .build()
-                .map_err(|e| e.to_string())?;
+            let exporter = SpanExporter::builder().with_http().build()?;
             Some(
                 SdkTracerProvider::builder()
                     .with_batch_exporter(exporter)
@@ -115,10 +112,7 @@ impl Telemetry {
             None
         };
         let logger = if otlp.logs() {
-            let exporter = LogExporter::builder()
-                .with_http()
-                .build()
-                .map_err(|e| e.to_string())?;
+            let exporter = LogExporter::builder().with_http().build()?;
             Some(
                 SdkLoggerProvider::builder()
                     .with_batch_exporter(exporter)
@@ -131,16 +125,12 @@ impl Telemetry {
         let registry = Registry::new();
         let prometheus = opentelemetry_prometheus::exporter()
             .with_registry(registry.clone())
-            .build()
-            .map_err(|e| e.to_string())?;
+            .build()?;
         let mut meter = SdkMeterProvider::builder()
             .with_reader(prometheus)
             .with_resource(resource);
         if otlp.metrics() {
-            let exporter = MetricExporter::builder()
-                .with_http()
-                .build()
-                .map_err(|e| e.to_string())?;
+            let exporter = MetricExporter::builder().with_http().build()?;
             meter = meter.with_reader(PeriodicReader::builder(exporter).build());
         }
         let traces = tracer.as_ref().map(|provider| {
@@ -182,15 +172,16 @@ impl Telemetry {
         )
     }
 
-    // The SDK logs a failed export itself.
+    // The SDK logs a failed export itself. The meter goes last, because the log processor
+    // can record metrics about itself while it shuts down.
     pub fn shutdown(self) {
         if let Some(tracer) = self.tracer {
             let _ = tracer.shutdown_with_timeout(FLUSH);
         }
-        let _ = self.meter.shutdown();
         if let Some(logger) = self.logger {
             let _ = logger.shutdown_with_timeout(FLUSH);
         }
+        let _ = self.meter.shutdown();
     }
 }
 
@@ -271,6 +262,7 @@ pub fn hypixel_rate_limit(remaining: u32) {
     HYPIXEL_RATE_LIMIT.record(u64::from(remaining), &[]);
 }
 
+#[derive(Clone)]
 pub struct Instruments {
     account_muted: Gauge<u64>,
     account_in_guild: Gauge<u64>,
@@ -306,7 +298,9 @@ impl Instruments {
                 .build(),
             event_duration: meter
                 .f64_histogram("hybridge.event.duration")
-                .with_description("Time to handle an event and apply its actions")
+                .with_description(
+                    "Time to handle an event and apply its actions, without the Discord posts",
+                )
                 .with_unit("s")
                 .with_boundaries(SECONDS.to_vec())
                 .build(),

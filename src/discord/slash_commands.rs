@@ -33,8 +33,10 @@ const CONFIG_AREAS: [(&str, &str); 10] = [
     ("joining", "Joining: auto-accept and the waitlist"),
 ];
 
-// twilight's Command still has the deprecated dm_permission field, and a literal must set it.
-#[allow(deprecated)]
+#[expect(
+    deprecated,
+    reason = "twilight's Command still has the deprecated dm_permission field, and a literal must set it"
+)]
 pub async fn register_commands(
     client: &Client,
     application_id: Id<ApplicationMarker>,

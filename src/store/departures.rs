@@ -32,6 +32,10 @@ impl Store {
     pub(super) fn save_departures(&self, departures: &[Departure]) {
         self.write("the departures", |transaction| {
             transaction.execute("DELETE FROM departures", [])?;
+            let mut insert = transaction.prepare(
+                "INSERT INTO departures (uuid, name, at, officer, kicker, reason) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            )?;
             for departure in departures {
                 let (officer, kicker, reason) = match &departure.kick {
                     Some(Kick::Discord { officer, reason }) => {
@@ -40,18 +44,14 @@ impl Store {
                     Some(Kick::Game { by }) => (None, Some(by), None),
                     None => (None, None, None),
                 };
-                transaction.execute(
-                    "INSERT INTO departures (uuid, name, at, officer, kicker, reason) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                    params![
-                        departure.uuid,
-                        departure.name,
-                        unix(departure.at),
-                        officer,
-                        kicker,
-                        reason
-                    ],
-                )?;
+                insert.execute(params![
+                    departure.uuid,
+                    departure.name,
+                    unix(departure.at),
+                    officer,
+                    kicker,
+                    reason
+                ])?;
             }
             Ok(())
         });
