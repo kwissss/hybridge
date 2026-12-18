@@ -31,9 +31,36 @@ const RETRY: Duration = Duration::from_secs(86_400);
 #[derive(Default)]
 pub(super) struct GameRefusals(HashMap<GamePermission, Instant>);
 
+impl GameRefusals {
+    fn has(&self, permission: GamePermission) -> bool {
+        self.0.contains_key(&permission)
+    }
+
+    // Whether the permission was not refused before.
+    fn refuse(&mut self, permission: GamePermission, now: Instant) -> bool {
+        self.0.insert(permission, now).is_none()
+    }
+
+    fn due(&self, now: Instant) -> Vec<GamePermission> {
+        self.0
+            .iter()
+            .filter(|&(_, &at)| now >= at + RETRY)
+            .map(|(&permission, _)| permission)
+            .collect()
+    }
+
+    fn all(&self) -> Vec<GamePermission> {
+        self.0.keys().copied().collect()
+    }
+
+    fn forget(&mut self, permission: GamePermission) {
+        self.0.remove(&permission);
+    }
+}
+
 impl Core {
     pub(super) fn may_in_game(&self, permission: GamePermission) -> bool {
-        !self.game_refusals.0.contains_key(&permission)
+        !self.game_refusals.has(permission)
     }
 
     pub(super) fn forbidden_in_game(
@@ -41,7 +68,7 @@ impl Core {
         permission: GamePermission,
         now: Instant,
     ) -> Vec<Action> {
-        if self.game_refusals.0.insert(permission, now).is_some() {
+        if !self.game_refusals.refuse(permission, now) {
             return vec![];
         }
         self.redraw_panels(|_| true)
@@ -91,13 +118,7 @@ impl Core {
     }
 
     pub(super) fn game_refusals_tick(&mut self, now: Instant) -> Vec<Action> {
-        let due: Vec<GamePermission> = self
-            .game_refusals
-            .0
-            .iter()
-            .filter(|&(_, &at)| now >= at + RETRY)
-            .map(|(&permission, _)| permission)
-            .collect();
+        let due = self.game_refusals.due(now);
         self.try_again_in_game(&due, now)
     }
 
@@ -118,7 +139,7 @@ impl Core {
         if !changed {
             return vec![];
         }
-        let all: Vec<GamePermission> = self.game_refusals.0.keys().copied().collect();
+        let all = self.game_refusals.all();
         self.try_again_in_game(&all, now)
     }
 
@@ -129,10 +150,8 @@ impl Core {
             .filter(|disabled| disabled.area == area)
             .filter_map(|disabled| disabled.permission)
             .collect();
-        self.game_refusals
-            .0
-            .retain(|permission, _| !permissions.contains(permission));
         for permission in permissions {
+            self.game_refusals.forget(permission);
             self.restart_in_game(permission, now);
         }
         vec![]
@@ -143,7 +162,7 @@ impl Core {
             return vec![];
         }
         for permission in permissions {
-            self.game_refusals.0.remove(permission);
+            self.game_refusals.forget(*permission);
             self.restart_in_game(*permission, now);
         }
         self.redraw_panels(|_| true)
