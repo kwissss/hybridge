@@ -26,6 +26,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | A player is identified by UUID; a name is only shown or parsed | judgment |
 | A stored row holds a player's UUID and no name; the shown name comes from the player directory | judgment |
 | A time shown on Discord uses a Discord timestamp (`<t:…>`) | judgment |
+| A post, answer, alert, or audit entry on Discord is a card, never an embed. The `embed` chat style is the one exception, and its embed lives only in `src/bridge/chat_posts.rs` | judgment |
 | A comment states a constraint, not what the code does | judgment |
 | Tests drive only `Core::handle` and `config::resolve` | judgment |
 | The first migration after the starting schema comes with tests through `Store::open` on a real database at the old version: the copy exists, has mode 0600, and holds the old contents, and a failed copy stops the start. Commit 3f7ee42 has such tests to adapt | judgment |

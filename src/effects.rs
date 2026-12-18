@@ -11,7 +11,7 @@ use crate::api::Api;
 use crate::bridge::{Action, Event, MessageRef, Post, Relayed, Side};
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
-use crate::discord::post::Poster;
+use crate::discord::post::{Poster, Sent};
 use crate::discord::role_sync::RoleJob;
 use crate::minecraft::ToMinecraft;
 use crate::store::StoreJob;
@@ -80,17 +80,15 @@ impl Effects {
             Action::SaveSetting(change) => {
                 let _ = self.store_jobs.send(StoreJob::Setting(change)).await;
             }
-            Action::PostEmbeds {
+            Action::PostChat {
                 channel,
-                embeds,
+                lines,
                 relayed,
             } => {
                 let instruments = self.instruments.clone();
                 self.post(|poster| async move {
-                    if poster.post(channel, &embeds, &[], None).await {
-                        for Relayed { chat, messages } in relayed {
-                            instruments.relayed(Side::Discord, chat, messages);
-                        }
+                    if let Sent::Posted(_) = poster.post_lines(channel, &lines).await {
+                        count_relayed(&instruments, relayed);
                     }
                 })
                 .await;
@@ -104,15 +102,10 @@ impl Effects {
             Action::Reply {
                 channel,
                 message,
-                embed,
-                buttons,
+                card,
             } => {
-                self.post(|poster| async move {
-                    poster
-                        .post(channel, &[embed], &buttons, Some(message))
-                        .await;
-                })
-                .await;
+                self.post(|poster| async move { poster.reply(channel, message, &card).await })
+                    .await;
             }
             Action::SendInGame(text) => self.to_game(ToMinecraft::Send(text)),
             // A full queue holds a /logout already, so a second adds nothing.
@@ -150,30 +143,38 @@ impl Effects {
                 )
                 .await;
             }
-            Action::Alert { channel, embed } => {
-                warn!(alert = embed.description, title = embed.author, "alert");
+            Action::Alert { channel, card } => {
+                warn!(alert = card.sections.join("\n"), "alert");
                 if let Some(channel) = channel {
                     self.post(|poster| async move {
-                        poster.post(channel, &[embed], &[], None).await;
+                        poster.post_card(channel, &card).await;
                     })
                     .await;
                 }
             }
             Action::Post { tag, post } => {
                 let priority = self.priority.clone();
+                let instruments = self.instruments.clone();
                 let queued = self
                     .post(|poster| async move {
                         let message = match post {
+                            Post::Chat {
+                                channel,
+                                lines,
+                                relayed,
+                            } => match poster.post_lines(channel, &lines).await {
+                                Sent::Posted(message) => {
+                                    count_relayed(&instruments, relayed);
+                                    Some(MessageRef { channel, message })
+                                }
+                                Sent::Refused => {
+                                    let _ = priority.send(Event::WebhookRefused(tag));
+                                    return;
+                                }
+                                Sent::Failed => None,
+                            },
                             Post::Card { channel, card } => poster
                                 .post_card(channel, &card)
-                                .await
-                                .map(|message| MessageRef { channel, message }),
-                            Post::Embed {
-                                channel,
-                                embed,
-                                buttons,
-                            } => poster
-                                .post_buttons(channel, &embed, &buttons)
                                 .await
                                 .map(|message| MessageRef { channel, message }),
                             Post::Dm { member, card } => poster.direct_message(member, &card).await,
@@ -185,10 +186,6 @@ impl Effects {
                 if !queued {
                     let _ = self.priority.send(Event::Posted { tag, message: None });
                 }
-            }
-            Action::EditPost { message, embed } => {
-                self.post(|poster| async move { poster.edit_post(message, &embed).await })
-                    .await;
             }
             Action::DeleteMessage { message } => {
                 self.post(|poster| async move { poster.delete_message(message).await })
@@ -208,7 +205,6 @@ impl Effects {
                 self.post(|poster| async move { poster.edit_card(message, &card, enabled).await })
                     .await;
             }
-            Action::FollowUp { token, embed } => self.poster.follow_up(&token, embed).await,
             Action::Save(part) => {
                 let _ = self.store_jobs.send(StoreJob::Save(part)).await;
             }
@@ -261,16 +257,11 @@ impl Effects {
                 };
                 let _ = self.role_jobs.send(job).await;
             }
-            Action::Audit { channel, embed } => {
-                info!(
-                    text = embed.description,
-                    fields = ?embed.fields,
-                    title = embed.author,
-                    "audit entry"
-                );
+            Action::Audit { channel, card } => {
+                info!(text = card.sections.join("\n"), "audit entry");
                 if let Some(channel) = channel {
                     self.post(|poster| async move {
-                        poster.post(channel, &[embed], &[], None).await;
+                        poster.post_card(channel, &card).await;
                     })
                     .await;
                 }
@@ -284,14 +275,7 @@ impl Effects {
                 interaction,
                 response,
             } => self.poster.respond(interaction, response).await,
-            Action::EditResponse { token, embed } => {
-                self.poster.edit_response(&token, embed, &[]).await
-            }
-            Action::EditButtons {
-                token,
-                embed,
-                buttons,
-            } => self.poster.edit_response(&token, embed, &buttons).await,
+            Action::EditResponse { token, card } => self.poster.edit_response(&token, &card).await,
             Action::SetReadiness(ready) => {
                 self.readiness.store(ready, Ordering::Relaxed);
                 info!(ready, "readiness changed");
@@ -304,5 +288,11 @@ impl Effects {
         if let Err(TrySendError::Full(_)) = self.to_minecraft.try_send(message) {
             warn!("the queue to Minecraft is full, so a line is lost");
         }
+    }
+}
+
+fn count_relayed(instruments: &Instruments, relayed: Vec<Relayed>) {
+    for Relayed { chat, messages } in relayed {
+        instruments.relayed(Side::Discord, chat, messages);
     }
 }

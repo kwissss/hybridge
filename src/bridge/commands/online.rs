@@ -2,12 +2,13 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::{Argument, Definition, Invocation, Kind, Level, Run};
+use crate::bridge::cards::GREEN;
 use crate::bridge::chat_line::{self, ChatLine, ListLine};
+use crate::bridge::components::grouped;
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::embeds::{Embed, GREEN};
 use crate::bridge::runner::{NO_ANSWER, Outcome, Owner, Reader};
 use crate::bridge::{
-    Action, Core, ONLINE_QUERY, OnlineRequest, Requester, Response, commands, in_game,
+    Action, Card, Core, ONLINE_QUERY, OnlineRequest, Requester, Response, commands, in_game,
 };
 
 pub const ONLINE: Definition = Definition {
@@ -151,74 +152,38 @@ impl OnlineOptions {
     }
 }
 
-// Discord shows at most 4096 characters in an embed's description.
-const MAX_DESCRIPTION: usize = 4000;
-
-// A list too long for one embed goes over several, so a big guild never fails.
-// A linked member shows with their Discord mention, which an embed shows without a ping.
-pub fn online_embeds(
+// A list too long for one card ends with the number of members that it leaves out, as /list
+// does. A linked member shows with their Discord mention, which a card shows without a ping.
+pub fn online_card(
     list: &OnlineList,
     options: &OnlineOptions,
     discord_of: impl Fn(&str) -> Option<NonZeroU64>,
-) -> Vec<Embed> {
-    let embed = |author: Option<String>, description: String| Embed {
-        author,
-        icon_url: None,
-        color: GREEN,
-        description,
-        fields: Vec::new(),
-    };
+) -> Card {
     let title = format!("Online Members: {} of {}", list.online, list.total);
     let groups = groups(list, options);
     if let Some(rank) = &options.rank
         && groups.is_empty()
     {
-        return vec![embed(Some(title), nobody(rank))];
+        return Card::titled(&title, &nobody(rank), GREEN);
     }
     if options.count {
-        return vec![embed(Some(title), count(list, options, &groups))];
+        return Card::titled(&title, &count(list, options, &groups), GREEN);
     }
-    // A rank too long for one embed goes on over several lines.
-    let mut lines = Vec::new();
-    for (rank, members) in groups {
-        let mut line = format!("**{rank}**:");
-        let mut first = true;
-        for member in members {
-            let name = member.rsplit(' ').next().unwrap_or(member);
-            let shown = match discord_of(name) {
-                Some(discord) => format!("`{member}` <@{discord}>"),
-                None => format!("`{member}`"),
-            };
-            if !first && line.len() + 2 + shown.len() > MAX_DESCRIPTION {
-                lines.push(std::mem::replace(
-                    &mut line,
-                    format!("**{rank}** (continued):"),
-                ));
-                first = true;
-            }
-            line.push_str(if first { " " } else { ", " });
-            line.push_str(&shown);
-            first = false;
-        }
-        lines.push(line);
-    }
-    let mut descriptions = vec![String::new()];
-    for line in lines {
-        let current = descriptions.last_mut().expect("starts with one");
-        if !current.is_empty() && current.len() + 1 + line.len() > MAX_DESCRIPTION {
-            descriptions.push(String::new());
-        }
-        let current = descriptions.last_mut().expect("starts with one");
-        if !current.is_empty() {
-            current.push('\n');
-        }
-        current.push_str(&line);
-    }
-    descriptions
+    let shown: Vec<(String, Vec<String>)> = groups
         .into_iter()
-        .enumerate()
-        .map(|(i, description)| embed((i == 0).then(|| title.clone()), description))
-        .collect()
+        .map(|(rank, members)| {
+            let members = members.iter().map(|member| {
+                let name = member.rsplit(' ').next().unwrap_or(member);
+                match discord_of(name) {
+                    Some(discord) => format!("`{member}` <@{discord}>"),
+                    None => format!("`{member}`"),
+                }
+            });
+            (format!("**{rank}**"), members.collect())
+        })
+        .collect();
+    let text = grouped(&shown, format!("**{title}**\n").len());
+    Card::titled(&title, &text, GREEN)
 }
 
 // The lines of Hypixel's /g online output, frames included.
@@ -252,20 +217,13 @@ impl Core {
                         let line = online_line(&request.list, &options, in_game::line_room(chat));
                         self.answer_in_game(Some(chat), line);
                     }
-                    let mut embeds = online_embeds(&request.list, &options, |name| {
+                    let card = online_card(&request.list, &options, |name| {
                         self.link_of_player(name).map(|link| link.discord)
-                    })
-                    .into_iter();
-                    let first = embeds.next().expect("one embed at least");
-                    std::iter::once(Action::EditResponse {
-                        token: interaction.token.clone(),
-                        embed: first,
-                    })
-                    .chain(embeds.map(|embed| Action::FollowUp {
-                        token: interaction.token.clone(),
-                        embed,
-                    }))
-                    .collect()
+                    });
+                    vec![Action::EditResponse {
+                        token: interaction.token,
+                        card,
+                    }]
                 }
             });
         }
@@ -304,7 +262,7 @@ impl Core {
         deferred: bool,
         now: Instant,
     ) -> Vec<Action> {
-        let embed = commands::failure_embed(ONLINE.title, text);
+        let card = commands::failure_card(ONLINE.title, text);
         if let Requester::Slash(_, chat) = &requester {
             self.answer_in_game(*chat, text.into());
         }
@@ -312,14 +270,11 @@ impl Core {
             Requester::Game(chat) => self.reply_in_game(chat, text.into(), now),
             Requester::Slash(interaction, _) if deferred => vec![Action::EditResponse {
                 token: interaction.token,
-                embed,
+                card,
             }],
             Requester::Slash(interaction, _) => vec![Action::Respond {
                 interaction,
-                response: Response::Embed {
-                    embed,
-                    ephemeral: false,
-                },
+                response: Response::Card(card),
             }],
         }
     }

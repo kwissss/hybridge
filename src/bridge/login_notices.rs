@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::directory::{Player, Unknown, Waiting};
 use super::posts::Owner;
-use super::{Action, Core, Embed, MessageRef, Post, PostTag};
+use super::{Action, Card, Core, MessageRef, Post, PostTag};
 
 // A newer notice of the same player replaces one younger than this.
 const REPLACES: Duration = Duration::from_secs(3600);
@@ -38,7 +38,7 @@ impl Core {
     pub(super) fn login_notice(
         &mut self,
         channel: NonZeroU64,
-        embed: Embed,
+        card: Card,
         player: &str,
         now: Instant,
     ) -> Vec<Action> {
@@ -48,11 +48,7 @@ impl Core {
             .retain(|_, notice| now.duration_since(notice.at) < REPLACES);
         let notices = &state.notices;
         state.newest.retain(|_, tag| notices.contains_key(tag));
-        let post = Post::Embed {
-            channel,
-            embed,
-            buttons: Vec::new(),
-        };
+        let post = Post::Card { channel, card };
         let (tag, post) = self.posts.post(Owner::LoginNotice, post);
         let notice = Notice {
             at: now,

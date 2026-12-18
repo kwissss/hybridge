@@ -11,6 +11,7 @@ Hybridge is in early development. The [spec](https://github.com/kwissss/hybridge
 ## Features
 
 - Guild chat and officer chat go both ways, each with its own bridge channel on Discord.
+- The chat style decides how lines from the game look on Discord: an embed with the player's head and name, a card with the name, or a post as the player, either as a card or as plain text. The name never shows the Hypixel rank, and the rank color colors the post.
 - Long Discord messages split into parts that the [Pridge](https://modrinth.com/mod/pridge) mod joins again.
 - Guild notifications, such as joins, promotions, and level-ups, show on Discord.
 - Members link their Discord and Minecraft accounts, and Discord roles and nicknames can follow the guild.
@@ -105,7 +106,7 @@ Hypixel lets a rank kick, mute, promote, and demote members only up to its own r
 1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications/select/bot) and copy the bot token.
 2. Under "Privileged Gateway Intents", turn on the Message Content intent. For auto-links, also turn on the Server Members intent.
 3. Invite the bot to your server with the OAuth2 scope `bot`.
-4. In the bridge channels, let it view the channel, send messages, read the message history, and add reactions.
+4. In the bridge channels, let it view the channel, send messages, read the message history, and add reactions. For the chat styles that post as the player, also give it Manage Webhooks there. Without it, Hybridge posts the lines as embeds and sends an alert.
 5. For the role sync, give it Manage Roles and Manage Nicknames, and move its role above the synced roles.
 
 ### Hypixel API key
@@ -157,6 +158,7 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `discord.rank_roles` | `HYBRIDGE__DISCORD__RANK_ROLES` | none, written as `Officer=123,Member=456` |
 | `discord.sync_nicknames` | `HYBRIDGE__DISCORD__SYNC_NICKNAMES` | `false` |
 | `discord.auto_link` | `HYBRIDGE__DISCORD__AUTO_LINK` | `true`, and it needs the Hypixel API key |
+| `relay.chat_style` | `HYBRIDGE__RELAY__CHAT_STYLE` | `embed`, or `card`, `player_card`, or `player`. The last two post through a webhook and need Manage Webhooks |
 | `relay.link_encoder` | `HYBRIDGE__RELAY__LINK_ENCODER` | `pridge`, or `none` for `[link]` |
 | `relay.filtered_words` | `HYBRIDGE__RELAY__FILTERED_WORDS` | none, written as `word,two words` |
 | `guild_notifications.logins` | `HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS` | `latest`, which deletes a player's login notice from the last hour when the next comes, or `on` or `off` |

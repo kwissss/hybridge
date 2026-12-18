@@ -81,7 +81,7 @@ fn a_boop_from_discord_goes_out_once_and_edits_the_answer() {
     );
     let edited = |description: &str, color| Action::EditResponse {
         token: "t1".into(),
-        embed: answer("Boop", description, color),
+        card: answer("Boop", description, color),
     };
     assert_eq!(
         core.handle(line(BOOPED), now + Duration::from_secs(1)),

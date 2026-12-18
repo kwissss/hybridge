@@ -286,8 +286,11 @@ impl Core {
                 }
                 | Action::DirectMessage { card, .. }
                 | Action::EditMessage { card, .. }
+                | Action::EditResponse { card, .. }
+                | Action::Reply { card, .. }
                 | Action::Respond {
-                    response: Response::UpdateCard(card) | Response::PrivateCard(card),
+                    response:
+                        Response::Card(card) | Response::UpdateCard(card) | Response::PrivateCard(card),
                     ..
                 } => card,
                 _ => continue,

@@ -1,0 +1,284 @@
+use super::auto_links::STEVE;
+use super::*;
+
+const VIP_GREEN: u32 = 0x55FF55;
+const POST: NonZeroU64 = NonZeroU64::new(900).unwrap();
+
+// "[VIP] Steve" in Hypixel's colors: the rank in green from the start of "[VIP]".
+fn steve_says(text: &str) -> Event {
+    let line = format!("Guild > [VIP] Steve [Member]: {text}");
+    let rank = line.find('[').unwrap();
+    Event::ChatLine(ChatText {
+        text: line,
+        colors: vec![(0, 0x00AA00), (rank, VIP_GREEN)],
+    })
+}
+
+fn styled(style: ChatStyle) -> Core {
+    core_from((settings().with_chat_style(style), steve_known()))
+}
+
+// The player directory knows Steve, so a reply to his post finds his name by UUID.
+fn steve_known() -> Kept {
+    seen_members(&[(STEVE, "Steve", 1_600_000_000)])
+}
+
+const HEAD: &str = "https://mc-heads.net/avatar/Steve";
+
+fn lines_card(text: &str) -> Card {
+    Card {
+        color: VIP_GREEN,
+        head: None,
+        head_uuid: None,
+        sections: vec![text.into()],
+        buttons: Vec::new(),
+    }
+}
+
+fn styled_lines(style: ChatStyle, text: &str) -> RelayedLines {
+    match style {
+        ChatStyle::Embed => RelayedLines::Embeds(vec![ChatEmbed {
+            name: "Steve".into(),
+            head: HEAD.into(),
+            color: VIP_GREEN,
+            text: text.into(),
+        }]),
+        ChatStyle::Card => RelayedLines::Card(lines_card(&format!("**Steve**\n{text}"))),
+        ChatStyle::PlayerCard => RelayedLines::PlayerCard {
+            name: "Steve".into(),
+            avatar: HEAD.into(),
+            card: lines_card(text),
+        },
+        ChatStyle::Player => RelayedLines::Player {
+            name: "Steve".into(),
+            avatar: HEAD.into(),
+            text: text.into(),
+        },
+    }
+}
+
+fn relayed(messages: u32) -> Vec<Relayed> {
+    vec![Relayed {
+        chat: Chat::Guild,
+        messages,
+    }]
+}
+
+// Only the embed style needs no message ID, because a reply reads the player from the embed.
+fn expected_post(style: ChatStyle, text: &str, messages: u32) -> Action {
+    let lines = styled_lines(style, text);
+    match style {
+        ChatStyle::Embed => Action::PostChat {
+            channel: GUILD_CHANNEL,
+            lines,
+            relayed: relayed(messages),
+        },
+        _ => untagged_post(Post::Chat {
+            channel: GUILD_CHANNEL,
+            lines,
+            relayed: relayed(messages),
+        }),
+    }
+}
+
+const STYLES: [ChatStyle; 4] = [
+    ChatStyle::Embed,
+    ChatStyle::Card,
+    ChatStyle::PlayerCard,
+    ChatStyle::Player,
+];
+
+#[test]
+fn each_style_shows_the_name_without_the_rank_and_the_rank_color() {
+    for style in STYLES {
+        let mut core = styled(style);
+        assert_eq!(
+            untagged(relay(&mut core, steve_says("hi all"))),
+            [expected_post(style, "hi all", 1)],
+            "{style:?}"
+        );
+    }
+}
+
+#[test]
+fn the_embed_style_is_the_default() {
+    let mut core = core_from((settings(), steve_known()));
+    assert_eq!(
+        relay(&mut core, steve_says("hi all")),
+        [expected_post(ChatStyle::Embed, "hi all", 1)]
+    );
+}
+
+#[test]
+fn lines_of_one_player_join_one_post_in_each_style() {
+    for style in STYLES {
+        let mut core = styled(style);
+        let now = Instant::now();
+        core.handle(steve_says("hi all"), now);
+        core.handle(steve_says("how are you"), now + Duration::from_millis(300));
+        let posted = core.handle(Event::Tick, now + Duration::from_secs(1));
+        assert_eq!(
+            untagged(without_last_seen(posted)),
+            [expected_post(style, "hi all\nhow are you", 2)],
+            "{style:?}"
+        );
+    }
+}
+
+// The bot posts a card, and a webhook posts as the player, so the bridge finds the player of a
+// reply by the message ID of the post.
+#[test]
+fn a_reply_to_a_relayed_line_names_the_player_in_each_style() {
+    let bot = || DiscordUser {
+        display_name: "Hybridge".into(),
+        username: "hybridge".into(),
+        bot: true,
+    };
+    let webhook = || DiscordUser {
+        display_name: "Steve".into(),
+        username: "Steve".into(),
+        bot: true,
+    };
+    let cases = [
+        (
+            ChatStyle::Embed,
+            Reply {
+                author: bot(),
+                bridge_post: Some(vec![PostedEmbed {
+                    author: "Steve".into(),
+                    icon_url: Some(HEAD.into()),
+                }]),
+                message: POST,
+            },
+        ),
+        (
+            ChatStyle::Card,
+            Reply {
+                author: bot(),
+                bridge_post: Some(Vec::new()),
+                message: POST,
+            },
+        ),
+        (
+            ChatStyle::PlayerCard,
+            Reply {
+                author: webhook(),
+                bridge_post: None,
+                message: POST,
+            },
+        ),
+        (
+            ChatStyle::Player,
+            Reply {
+                author: webhook(),
+                bridge_post: None,
+                message: POST,
+            },
+        ),
+    ];
+    for (style, reply) in cases {
+        let (mut core, now) =
+            connected_core_with((settings().with_chat_style(style), steve_known()));
+        let actions = relay(&mut core, steve_says("hi all"));
+        if style != ChatStyle::Embed {
+            let message = MessageRef {
+                channel: GUILD_CHANNEL,
+                message: POST,
+            };
+            core.handle(posted(&actions, Some(message)), now);
+        }
+        let event = Event::DiscordMessage(Box::new(DiscordMessage {
+            reply_to: Some(reply),
+            ..message("hello")
+        }));
+        assert_eq!(
+            sends(core.handle(event, now)),
+            [gc("Alice [to] Steve: hello")],
+            "{style:?}"
+        );
+    }
+}
+
+#[test]
+fn a_reply_to_a_card_whose_message_the_bridge_does_not_know_names_nobody() {
+    let (mut core, now) =
+        connected_core_with((settings().with_chat_style(ChatStyle::Card), steve_known()));
+    let event = Event::DiscordMessage(Box::new(DiscordMessage {
+        reply_to: Some(Reply {
+            author: DiscordUser {
+                display_name: "Hybridge".into(),
+                username: "hybridge".into(),
+                bot: true,
+            },
+            bridge_post: Some(Vec::new()),
+            message: POST,
+        }),
+        ..message("hello")
+    }));
+    assert_eq!(sends(core.handle(event, now)), [gc("Alice: hello")]);
+}
+
+const NO_WEBHOOK: &str = "Hybridge needs the Manage Webhooks permission in <#42> to post chat lines as the player, so it posts them as embeds for now. Give the bot Manage Webhooks in that channel, or pick another chat style on the Relay page of /config.";
+
+#[test]
+fn without_manage_webhooks_the_player_styles_post_embeds_and_alert_once() {
+    for style in [ChatStyle::PlayerCard, ChatStyle::Player] {
+        let mut core = styled(style);
+        let now = Instant::now();
+        let first = relay(&mut core, steve_says("hi all"));
+        let refused = Event::WebhookRefused(tag_of(&first));
+        assert_eq!(
+            core.handle(refused, now + Duration::from_secs(2)),
+            [
+                expected_post(ChatStyle::Embed, "hi all", 1),
+                alert(NO_WEBHOOK, RED),
+            ],
+            "{style:?}"
+        );
+        let later = now + Duration::from_secs(10);
+        core.handle(steve_says("anyone?"), later);
+        let posted = core.handle(Event::Tick, later + Duration::from_secs(1));
+        assert_eq!(
+            without_last_seen(posted),
+            [expected_post(ChatStyle::Embed, "anyone?", 1)],
+            "{style:?}"
+        );
+    }
+}
+
+#[test]
+fn a_name_that_discord_refuses_for_a_webhook_posts_an_embed() {
+    let mut core = core_from(settings().with_chat_style(ChatStyle::Player));
+    let actions = relay(&mut core, line("Guild > DiscordFan [Member]: hi"));
+    assert_eq!(
+        actions,
+        [Action::PostChat {
+            channel: GUILD_CHANNEL,
+            lines: RelayedLines::Embeds(vec![ChatEmbed {
+                name: "DiscordFan".into(),
+                head: "https://mc-heads.net/avatar/DiscordFan".into(),
+                color: GRAY,
+                text: "hi".into(),
+            }]),
+            relayed: relayed(1),
+        }]
+    );
+}
+
+#[test]
+fn the_relay_page_picks_the_chat_style() {
+    let (mut core, now) = ready_core_with((settings(), steve_known()));
+    super::panel::open(&mut core, now);
+    let actions = core.handle(
+        super::panel::click("set:relay.chat_style", &["player"], "b1"),
+        now,
+    );
+    assert_eq!(
+        super::panel::audits(&actions),
+        ["<@7> changed the chat style from embed to text as the player."]
+    );
+    assert_eq!(
+        untagged(relay(&mut core, steve_says("hi all"))),
+        [expected_post(ChatStyle::Player, "hi all", 1)]
+    );
+}

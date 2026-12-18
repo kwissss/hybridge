@@ -1,9 +1,9 @@
 use std::time::{Duration, Instant};
 
-use super::{Definition, Invocation, Level, PLAYER, Run, result_embed, valid_player_name};
+use super::{Definition, Invocation, Level, PLAYER, Run, valid_player_name};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::runner::{Outcome, Owner, Reader};
-use crate::bridge::{Action, Core, Requester, Response};
+use crate::bridge::{Action, Card, Core, Requester, Response};
 
 pub const BOOP: Definition = Definition {
     name: "boop",
@@ -110,20 +110,17 @@ impl Core {
         match requester {
             Requester::Game(chat) => self.reply_in_game(chat, text, now),
             Requester::Slash(interaction, chat) => {
-                let embed = result_embed(BOOP.title, &text, color);
+                let card = Card::titled(BOOP.title, &text, color);
                 self.answer_in_game(chat, text);
                 vec![if deferred {
                     Action::EditResponse {
                         token: interaction.token,
-                        embed,
+                        card,
                     }
                 } else {
                     Action::Respond {
                         interaction,
-                        response: Response::Embed {
-                            embed,
-                            ephemeral: false,
-                        },
+                        response: Response::Card(card),
                     }
                 }]
             }

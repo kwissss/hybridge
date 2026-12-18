@@ -70,13 +70,13 @@ fn the_kicks_run_one_by_one_after_the_confirmation_each_with_an_audit_entry() {
         "{actions:?}"
     );
     assert!(
-        actions.contains(&embeds_to(
+        actions.contains(&card_to(
             GUILD_CHANNEL,
-            vec![notification(
+            notification(
                 "[MVP+] Alex was kicked from the guild by Alice (Discord)!",
                 "Alex",
                 RED
-            )]
+            )
         )),
         "{actions:?}"
     );

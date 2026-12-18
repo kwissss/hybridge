@@ -99,11 +99,11 @@ fn slash_online_waits_for_the_guild_list() {
         feed_online_list(&mut core, now),
         [Action::EditResponse {
             token: "t1".into(),
-            embed: answer(
+            card: answer(
                 "Online Members: 1 of 1",
-                "**Guild Master**: `[VIP+] KRISTIAAAAAAAAAN`",
+                "**Guild Master**\n`[VIP+] KRISTIAAAAAAAAAN`",
                 GREEN
-            ),
+            )
         }]
     );
 }
@@ -120,7 +120,7 @@ fn slash_online_without_an_answer() {
         core.handle(Event::Tick, now + Duration::from_secs(10)),
         [Action::EditResponse {
             token: "t1".into(),
-            embed: answer("Online Members", "Hypixel did not answer.", RED),
+            card: answer("Online Members", "Hypixel did not answer.", RED)
         }]
     );
 }
@@ -201,14 +201,13 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
         [
             chat_post(
                 OFFICER_CHANNEL,
-                vec![embed(Some("VIP"), "Steve", GRAY, &["!status"])],
+                vec![embed("Steve", GRAY, &["!status"])],
                 Chat::Officer,
                 1
             ),
             embeds_to(
                 OFFICER_CHANNEL,
                 vec![embed(
-                    None,
                     "KRISTIAAAAAAAAAN",
                     GRAY,
                     &["Hypixel connected, Discord connected, up 2s."]
@@ -338,7 +337,7 @@ fn game_commands_get_no_reply_while_the_bridge_account_cannot_speak() {
     assert_eq!(
         actions
             .iter()
-            .filter(|action| matches!(action, Action::PostEmbeds { .. }))
+            .filter(|action| matches!(action, Action::PostChat { .. }))
             .count(),
         1,
         "only Steve's line reaches Discord: {actions:?}"
@@ -462,7 +461,7 @@ fn prefix_commands_from_discord_run_after_the_relayed_message() {
         posted.extend(
             actions
                 .iter()
-                .filter(|action| matches!(action, Action::PostEmbeds { .. }))
+                .filter(|action| matches!(action, Action::PostChat { .. }))
                 .map(|action| format!("{action:?}")),
         );
         sent.extend(sends(actions));
@@ -475,7 +474,7 @@ fn prefix_commands_from_discord_run_after_the_relayed_message() {
             "{:?}",
             embeds_to(
                 GUILD_CHANNEL,
-                vec![embed(None, "KRISTIAAAAAAAAAN", GRAY, &[answer])]
+                vec![embed("KRISTIAAAAAAAAAN", GRAY, &[answer])]
             )
         )]
     );

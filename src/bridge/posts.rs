@@ -2,7 +2,8 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::{Action, Button, Card, Core, Embed, MessageRef};
+use super::chat_posts::Batch;
+use super::{Action, Card, Core, MessageRef, Relayed, RelayedLines};
 
 // The core makes it, and Event::Posted carries it back with the message ID.
 // The default tag is never a real one, so tests can leave the tag out.
@@ -15,14 +16,15 @@ pub enum Post {
         channel: NonZeroU64,
         card: Card,
     },
-    Embed {
-        channel: NonZeroU64,
-        embed: Embed,
-        buttons: Vec<Button>,
-    },
     Dm {
         member: NonZeroU64,
         card: Card,
+    },
+    // Relayed lines in a card or player style.
+    Chat {
+        channel: NonZeroU64,
+        lines: RelayedLines,
+        relayed: Vec<Relayed>,
     },
 }
 
@@ -35,6 +37,7 @@ pub(super) enum Owner {
     // By the member who has the offer.
     Offer(NonZeroU64),
     LoginNotice,
+    Chat(Batch),
 }
 
 enum Waiting {
@@ -93,6 +96,15 @@ impl Core {
                 self.offer_dm_sent(member, message, now)
             }
             (Waiting::Owner(Owner::LoginNotice), message) => self.login_notice_posted(tag, message),
+            (Waiting::Owner(Owner::Chat(batch)), message) => self.chat_posted(batch, message, now),
+        }
+    }
+
+    // Only a chat post goes through a webhook, which Discord can refuse.
+    pub(super) fn post_refused(&mut self, tag: PostTag, now: Instant) -> Vec<Action> {
+        match self.posts.waiting.remove(&tag) {
+            Some(Waiting::Owner(Owner::Chat(batch))) => self.webhook_refused(batch, now),
+            _ => vec![],
         }
     }
 }

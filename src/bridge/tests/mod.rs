@@ -8,12 +8,14 @@ mod auto_rank_runs;
 mod auto_ranks;
 mod bans;
 mod boop;
+mod chat_styles;
 mod commands;
 mod commands_in_flight;
 mod connection;
 mod daily_limits;
 mod delivery;
 mod durations;
+mod expected_cards;
 mod guild_notifications;
 mod guild_settings;
 mod help;
@@ -66,6 +68,10 @@ mod writes;
 
 use super::*;
 use crate::config::Source;
+use expected_cards::{
+    alert, audited, card_text, card_to, facts_of, facts_section, notice, notification, titled,
+    with_uuid,
+};
 
 const GUILD_CHANNEL: NonZeroU64 = NonZeroU64::new(42).unwrap();
 
@@ -133,33 +139,6 @@ const RED: u32 = 0xED4245;
 
 const YELLOW: u32 = 0xFEE75C;
 
-fn notice(text: &str, color: u32) -> Action {
-    Action::PostEmbeds {
-        channel: GUILD_CHANNEL,
-        embeds: vec![Embed {
-            author: Some(text.into()),
-            icon_url: None,
-            color,
-            description: String::new(),
-            fields: Vec::new(),
-        }],
-        relayed: Vec::new(),
-    }
-}
-
-fn alert(text: &str, color: u32) -> Action {
-    Action::Alert {
-        channel: Some(LOG_CHANNEL),
-        embed: Embed {
-            author: None,
-            icon_url: None,
-            color,
-            description: text.into(),
-            fields: Vec::new(),
-        },
-    }
-}
-
 fn line(text: &str) -> Event {
     Event::ChatLine(ChatText {
         text: text.into(),
@@ -169,32 +148,29 @@ fn line(text: &str) -> Event {
 
 const GRAY: u32 = 0xAAAAAA;
 
-fn embed(rank: Option<&str>, name: &str, color: u32, lines: &[&str]) -> Embed {
-    Embed {
-        author: Some(match rank {
-            Some(rank) => format!("[{rank}] {name}"),
-            None => name.into(),
-        }),
-        icon_url: Some(format!("https://mc-heads.net/avatar/{name}")),
+// A relayed line in the default chat style: the name without the rank.
+fn embed(name: &str, color: u32, lines: &[&str]) -> ChatEmbed {
+    ChatEmbed {
+        name: name.into(),
+        head: format!("https://mc-heads.net/avatar/{name}"),
         color,
-        description: lines.join("\n"),
-        fields: Vec::new(),
+        text: lines.join("\n"),
     }
 }
 
-fn embeds_to(channel: NonZeroU64, embeds: Vec<Embed>) -> Action {
-    Action::PostEmbeds {
+fn embeds_to(channel: NonZeroU64, embeds: Vec<ChatEmbed>) -> Action {
+    Action::PostChat {
         channel,
-        embeds,
+        lines: RelayedLines::Embeds(embeds),
         relayed: Vec::new(),
     }
 }
 
 // A post of chat lines from the game, which count for the metric of relayed messages.
-fn chat_post(channel: NonZeroU64, embeds: Vec<Embed>, chat: Chat, messages: u32) -> Action {
-    Action::PostEmbeds {
+fn chat_post(channel: NonZeroU64, embeds: Vec<ChatEmbed>, chat: Chat, messages: u32) -> Action {
+    Action::PostChat {
         channel,
-        embeds,
+        lines: RelayedLines::Embeds(embeds),
         relayed: vec![Relayed { chat, messages }],
     }
 }
@@ -221,16 +197,6 @@ fn without_saves(actions: Vec<Action>) -> Vec<Action> {
         .into_iter()
         .filter(|action| !matches!(action, Action::Save(_)))
         .collect()
-}
-
-fn notification(text: &str, player: &str, color: u32) -> Embed {
-    Embed {
-        author: Some(text.into()),
-        icon_url: Some(format!("https://mc-heads.net/avatar/{player}")),
-        color,
-        description: String::new(),
-        fields: Vec::new(),
-    }
 }
 
 fn join_card(section: &str, player: &str) -> Action {
@@ -346,21 +312,19 @@ fn slash_with_roles(name: &str, user: u64, token: &str, roles: &[u64]) -> Event 
     })
 }
 
-fn reply(token: &str, embed: Embed, ephemeral: bool) -> Action {
+fn reply(token: &str, card: Card, ephemeral: bool) -> Action {
     Action::Respond {
         interaction: interaction(token),
-        response: Response::Embed { embed, ephemeral },
+        response: if ephemeral {
+            Response::PrivateCard(card)
+        } else {
+            Response::Card(card)
+        },
     }
 }
 
-fn answer(author: &str, description: &str, color: u32) -> Embed {
-    Embed {
-        author: Some(author.into()),
-        icon_url: None,
-        color,
-        description: description.into(),
-        fields: Vec::new(),
-    }
+fn answer(title: &str, text: &str, color: u32) -> Card {
+    titled(title, text, color, &[])
 }
 
 // What a test core starts from: its settings, the state kept from an earlier run, or both.

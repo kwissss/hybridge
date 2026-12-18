@@ -5,6 +5,7 @@ pub mod panel;
 pub mod post;
 pub mod role_sync;
 mod slash_commands;
+mod webhook;
 
 use std::num::NonZeroU64;
 use std::sync::Arc;
@@ -265,6 +266,7 @@ fn discord_message(
                 })
                 .collect()
         }),
+        message: target.id.into_nonzero(),
     });
     DiscordMessage {
         id: message.id.into_nonzero(),

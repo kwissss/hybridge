@@ -17,18 +17,14 @@ fn help_on_discord_lists_every_command_by_level_privately() {
     let actions = core.handle(slash("help", 7, "t1"), now);
     let [
         Action::Respond {
-            response:
-                Response::Embed {
-                    embed,
-                    ephemeral: true,
-                },
+            response: Response::PrivateCard(card),
             ..
         },
     ] = actions.as_slice()
     else {
         panic!("{actions:?}");
     };
-    let text = &embed.description;
+    let text = &card_text(card);
     assert!(
         text.starts_with(
             "**For members**\n\
@@ -57,7 +53,8 @@ fn help_on_discord_lists_every_command_by_level_privately() {
         text[admins..]
             .contains("`/logout` · Log the bridge account out and start a new Microsoft login"),
         "{text}"
-    );
+    ); // Discord allows 4000 characters of text in a card.
+    assert!(card.sections.concat().chars().count() <= 4000, "{text}");
 }
 
 // Help lists every command with its aliases, one command per line, so a name or an alias on
@@ -68,7 +65,7 @@ fn no_two_commands_share_a_name_or_an_alias() {
     let actions = core.handle(slash("help", 7, "t1"), now);
     let [
         Action::Respond {
-            response: Response::Embed { embed, .. },
+            response: Response::PrivateCard(card),
             ..
         },
     ] = actions.as_slice()
@@ -76,7 +73,7 @@ fn no_two_commands_share_a_name_or_an_alias() {
         panic!("{actions:?}");
     };
     let mut seen = std::collections::HashMap::new();
-    for (line, text) in embed.description.lines().enumerate() {
+    for (line, text) in card_text(card).lines().enumerate() {
         let names: std::collections::HashSet<String> = text
             .split('`')
             .skip(1)

@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
+use super::cards::{GREEN, RED, YELLOW, escaped};
 use super::commands;
-use super::embeds::{GREEN, RED, YELLOW, escaped};
 use super::lookups::Purpose;
 use super::posts::Owner;
 use super::waitlist::waiting;

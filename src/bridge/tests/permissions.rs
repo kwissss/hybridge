@@ -76,10 +76,7 @@ fn a_role_without_the_command_gets_the_same_refusal_as_before() {
         [
             Action::Respond {
                 interaction: slash_interaction("t1"),
-                response: Response::Embed {
-                    embed: answer("Not allowed", text, RED),
-                    ephemeral: true,
-                },
+                response: Response::PrivateCard(answer("Not allowed", text, RED)),
             },
             audit("Invite", "/invite Steve", text, RED),
         ]

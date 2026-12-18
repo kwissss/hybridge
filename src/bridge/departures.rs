@@ -2,8 +2,8 @@ use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
 use super::answer_style::plural;
+use super::cards::{escaped, unix};
 use super::chat_line::Notification;
-use super::embeds::{escaped, unix};
 use super::{Action, Core, Part};
 
 // A leave or a kick of a guild member. The UUID keeps it across name changes.

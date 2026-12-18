@@ -79,13 +79,16 @@ fn rank_changes_and_leaves_update_the_roles() {
         core.handle(line("[VIP] Steve was demoted from Officer to Member"), now),
         [
             sync(&[VERIFIED, MEMBER, PLAIN], &[OFFICER]),
-            embeds_to(
+            card_to(
                 GUILD_CHANNEL,
-                vec![notification(
-                    "[VIP] Steve was demoted from Officer to Member",
-                    "Steve",
-                    RED
-                )]
+                with_uuid(
+                    notification(
+                        "[VIP] Steve was demoted from Officer to Member",
+                        "Steve",
+                        RED
+                    ),
+                    auto_links::STEVE
+                )
             ),
         ]
     );
@@ -159,15 +162,15 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
     let reply = without_sends(core.handle(link, now));
     let [
         Action::Respond {
-            response: Response::Embed { embed, .. },
+            response: Response::Card(card) | Response::PrivateCard(card),
             ..
         },
     ] = reply.as_slice()
     else {
         panic!("{reply:?}");
     };
-    let start = embed.description.find("!link ").unwrap() + 6;
-    let code = &embed.description[start..start + 6];
+    let start = card_text(card).find("!link ").unwrap() + 6;
+    let code = &card_text(card)[start..start + 6];
     core.handle(
         line(&format!("Guild > [VIP] Alex [Member]: !link {code}")),
         now,
@@ -259,15 +262,15 @@ fn a_replaced_link_takes_the_roles_of_the_old_member() {
     let reply = without_sends(core.handle(link, now));
     let [
         Action::Respond {
-            response: Response::Embed { embed, .. },
+            response: Response::Card(card) | Response::PrivateCard(card),
             ..
         },
     ] = reply.as_slice()
     else {
         panic!("{reply:?}");
     };
-    let start = embed.description.find("!link ").unwrap() + 6;
-    let code = embed.description[start..start + 6].to_string();
+    let start = card_text(card).find("!link ").unwrap() + 6;
+    let code = card_text(card)[start..start + 6].to_string();
     // The player directory knows Steve, so the code links at once.
     let actions = core.handle(
         line(&format!("Guild > [VIP] Steve [Officer]: !link {code}")),
@@ -402,15 +405,15 @@ fn link_code(core: &mut Core, member: u64, now: Instant) -> String {
     let reply = without_sends(core.handle(link, now));
     let [
         Action::Respond {
-            response: Response::Embed { embed, .. },
+            response: Response::Card(card) | Response::PrivateCard(card),
             ..
         },
     ] = reply.as_slice()
     else {
         panic!("{reply:?}");
     };
-    let start = embed.description.find("!link ").unwrap() + 6;
-    embed.description[start..start + 6].to_string()
+    let start = card_text(card).find("!link ").unwrap() + 6;
+    card_text(card)[start..start + 6].to_string()
 }
 
 // The UUID's join roles move with its link to another Discord member.

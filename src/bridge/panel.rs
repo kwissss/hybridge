@@ -2,12 +2,12 @@ use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
-use super::commands::{Level, failure_embed};
-use super::embeds::{Embed, YELLOW};
+use super::cards::YELLOW;
+use super::commands::{Level, failure_card};
 use super::lookups::KeyState;
 use super::panel_pages::{AREAS, Answer, Area, Click, Control};
 use super::setting::{Key, SettingValue};
-use super::{Action, Core, Interaction, PanelResponse, Response};
+use super::{Action, Card, Core, Interaction, PanelResponse, Response};
 use crate::config::Source;
 
 // A panel without use for this long closes, before Discord's 15-minute interaction token
@@ -97,10 +97,7 @@ fn refusal(level: Level) -> &'static str {
 fn private(interaction: Interaction, text: &str) -> Vec<Action> {
     vec![Action::Respond {
         interaction,
-        response: Response::Embed {
-            embed: failure_embed("Settings", text),
-            ephemeral: true,
-        },
+        response: Response::PrivateCard(failure_card("Settings", text)),
     }]
 }
 
@@ -387,11 +384,5 @@ fn change_texts(
 
 // The audit entry of an admin's change on the panel.
 pub(super) fn settings_audit(text: String) -> Action {
-    Action::audit(Embed {
-        author: Some("Settings".into()),
-        icon_url: None,
-        color: YELLOW,
-        description: text,
-        fields: Vec::new(),
-    })
+    Action::audit(Card::titled("Settings", &text, YELLOW))
 }

@@ -2,9 +2,9 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant, SystemTime};
 
 use super::answer_style::thousands;
+use super::cards::{YELLOW, alert};
 use super::commands::guild::SETRANK;
 use super::directory::{Player, Waiting};
-use super::embeds::{YELLOW, alert};
 use super::lookups::{Ask, Purpose};
 use super::panel_pages::Area;
 use super::runner::Owner;

@@ -94,8 +94,8 @@ fn stickers_become_a_placeholder() {
 
 #[test]
 fn replies_name_the_target() {
-    let chat = |rank: &str, name: &str| PostedEmbed {
-        author: format!("{rank}{name}"),
+    let chat = |name: &str| PostedEmbed {
+        author: name.into(),
         icon_url: Some(format!("https://mc-heads.net/avatar/{name}")),
     };
     let bridge_post = |embeds: Vec<PostedEmbed>| Reply {
@@ -105,6 +105,7 @@ fn replies_name_the_target() {
             bot: true,
         },
         bridge_post: Some(embeds),
+        message: MESSAGE_ID,
     };
     let cases = [
         (
@@ -112,6 +113,7 @@ fn replies_name_the_target() {
             Reply {
                 author: user("Bob"),
                 bridge_post: None,
+                message: MESSAGE_ID,
             },
             "Alice [to] Bob: hi",
         ),
@@ -120,22 +122,23 @@ fn replies_name_the_target() {
             Reply {
                 author: user("[Bob]"),
                 bridge_post: None,
+                message: MESSAGE_ID,
             },
             "Alice [to] Bob: hi",
         ),
         (
             "reply to a relayed guild chat line",
-            bridge_post(vec![chat("[MVP+] ", "Steve_99")]),
+            bridge_post(vec![chat("Steve_99")]),
             "Alice [to] Steve_99: hi",
         ),
         (
             "reply to a post with one player in two embeds",
-            bridge_post(vec![chat("[MVP+] ", "Steve"), chat("[MVP+] ", "Steve")]),
+            bridge_post(vec![chat("Steve"), chat("Steve")]),
             "Alice [to] Steve: hi",
         ),
         (
             "reply to a post with several players",
-            bridge_post(vec![chat("[MVP+] ", "Steve"), chat("", "Alex")]),
+            bridge_post(vec![chat("Steve"), chat("Alex")]),
             "Alice: hi",
         ),
         (
@@ -163,6 +166,7 @@ fn replies_name_the_target() {
                     bot: true,
                 },
                 bridge_post: None,
+                message: MESSAGE_ID,
             },
             "Alice [to] hybridge: hi",
         ),

@@ -109,6 +109,17 @@ impl Core {
                 ],
                 selected: value.encode(),
             }),
+            SettingValue::Style(_) => Block::Select(Select::Choice {
+                id,
+                placeholder,
+                options: vec![
+                    ("Embed with head and name".into(), "embed".into()),
+                    ("Card with name".into(), "card".into()),
+                    ("Card as the player".into(), "player_card".into()),
+                    ("Text as the player".into(), "player".into()),
+                ],
+                selected: value.encode(),
+            }),
             SettingValue::Ranks(ranks) => {
                 blocks.extend(self.rank_roles(panel, &ranks));
                 return blocks;
