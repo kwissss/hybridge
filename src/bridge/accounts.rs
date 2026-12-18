@@ -185,6 +185,24 @@ impl Core {
         actions
     }
 
+    // Mojang cannot name the sender of the code, so the member who waits for it learns why.
+    pub(super) fn link_code_unknown(
+        &mut self,
+        code: &str,
+        text: &str,
+        now: Instant,
+    ) -> Option<Action> {
+        let (_, token, _) = self
+            .links
+            .codes
+            .remove(&code.to_ascii_uppercase())
+            .filter(|(_, _, expires)| now < *expires)?;
+        Some(Action::EditResponse {
+            token,
+            card: commands::failure_card(commands::link::LINK.title, text),
+        })
+    }
+
     // The buttons act for whoever presses them, so each member changes only their own link.
     pub(super) fn link_hint(&self, member: NonZeroU64) -> Card {
         if let Some(link) = self.links.of_discord(member) {

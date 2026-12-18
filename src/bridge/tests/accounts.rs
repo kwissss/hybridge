@@ -66,6 +66,29 @@ fn a_code_in_guild_chat_links_the_accounts() {
 }
 
 #[test]
+fn a_code_from_an_author_whom_mojang_cannot_name_answers_the_member_so() {
+    let (mut core, now) = ready_core();
+    let code = code_of(&core.handle(link_slash(7, "t1", &[""]), now));
+    core.handle(
+        line(&format!("Guild > [VIP] Steve [Member]: !link {code}")),
+        now,
+    );
+    let later = now + Duration::from_secs(5);
+    let actions = core.handle(no_player("steve"), later);
+    assert!(
+        actions.contains(&Action::EditResponse {
+            token: "t1".into(),
+            card: answer("Link", "No player is named Steve.", RED)
+        }),
+        "{actions:?}"
+    );
+    assert_eq!(
+        sends_over_time(&mut core, actions, later),
+        [gc("No player is named Steve.")]
+    );
+}
+
+#[test]
 fn a_wrong_old_or_discord_written_code_links_nothing() {
     let (mut core, now) = ready_core_with(knows_steve());
     let code = code_of(&core.handle(link_slash(7, "t1", &[""]), now));
