@@ -121,6 +121,12 @@ helm install hybridge oci://ghcr.io/kwissss/charts/hybridge --set discord.existi
 
 Then run `/config` on Discord.
 
+## Upgrades
+
+When a new Hybridge starts, it updates the database `hybridge.db` to its schema. The schema only moves forward, and no version of Hybridge undoes an update. An older Hybridge refuses to start on a database that a newer one wrote, and logs that the database has a newer schema version.
+
+So to go back to an older version, you also need the copy of the database from before the upgrade. To make and restore that copy, see [Backup and restore](#backup-and-restore).
+
 ## Configuration
 
 Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set with `/config` on Discord, by admins and by members with Manage Server. A setting can also come from an environment variable, which then locks it in the panel.
