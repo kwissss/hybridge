@@ -79,10 +79,7 @@ pub(super) fn auto_settings() -> (Settings, Kept) {
     (
         Settings {
             auto_link: true,
-            roles: RoleSync {
-                verified: Some(id(VERIFIED)),
-                ..RoleSync::default()
-            },
+            verified_role: Some(id(VERIFIED)),
             ..settings()
         },
         Kept {
@@ -217,7 +214,10 @@ fn no_match_or_an_existing_link_moves_on_to_the_next_player() {
             let (settings, kept) = auto_settings();
             (
                 Settings {
-                    roles: RoleSync::default(),
+                    verified_role: None,
+                    guild_member_role: None,
+                    rank_roles: Vec::new(),
+                    sync_nicknames: false,
                     ..settings
                 },
                 Kept {

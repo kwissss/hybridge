@@ -14,7 +14,7 @@ impl Core {
                 match self.locked(key) {
                     Some(variable) => blocks.push(Block::Text(format!(
                         "**{title}** 🔒 {}\n-# Set by `{variable}`, so it cannot change here.",
-                        self.settings.get(key).describe(key)
+                        self.settings.get(key).describe()
                     ))),
                     None => {
                         blocks.push(Block::Text(format!("**{title}** · {note}")));
@@ -119,7 +119,7 @@ impl Core {
                     field(
                         &mut blocks,
                         key,
-                        &format!("{name} · {}", s.get(key).describe(key)),
+                        &format!("{name} · {}", s.get(key).describe()),
                         note,
                         Some(Block::Buttons(vec![button(
                             panel,
@@ -167,7 +167,7 @@ impl Core {
                     roles(
                         Key::VerifiedRole,
                         "Verified role",
-                        s.roles.verified.into_iter().collect(),
+                        s.verified_role.into_iter().collect(),
                         1,
                     ),
                 );
@@ -179,7 +179,7 @@ impl Core {
                     roles(
                         Key::GuildMemberRole,
                         "Guild member role",
-                        s.roles.guild_member.into_iter().collect(),
+                        s.guild_member_role.into_iter().collect(),
                         1,
                     ),
                 );
@@ -190,7 +190,7 @@ impl Core {
                             "**Rank roles** · one role for each guild rank".into(),
                         ));
                         let mut ranks = self.roster_ranks();
-                        for (rank, _) in &s.roles.ranks {
+                        for (rank, _) in &s.rank_roles {
                             if !ranks.contains(rank) {
                                 ranks.push(rank.clone());
                             }
@@ -207,8 +207,7 @@ impl Core {
                         }
                         for rank in ranks {
                             let selected = s
-                                .roles
-                                .ranks
+                                .rank_roles
                                 .iter()
                                 .filter(|(name, _)| *name == rank)
                                 .map(|(_, role)| *role)
@@ -222,7 +221,7 @@ impl Core {
                         }
                     }
                 }
-                let on = s.roles.nicknames;
+                let on = s.sync_nicknames;
                 field(
                     &mut blocks,
                     Key::SyncNicknames,
@@ -299,9 +298,7 @@ impl Core {
                     Key::FilteredWords,
                     &format!(
                         "Filtered words · {}",
-                        self.settings
-                            .get(Key::FilteredWords)
-                            .describe(Key::FilteredWords)
+                        self.settings.get(Key::FilteredWords).describe()
                     ),
                     "hidden here, only you see them in the form",
                     Some(Block::Buttons(vec![button(
@@ -350,7 +347,7 @@ impl Core {
                         Key::MaxInactivity,
                         &format!(
                             "Longest inactivity notice · {}",
-                            s.get(Key::MaxInactivity).describe(Key::MaxInactivity)
+                            s.get(Key::MaxInactivity).describe()
                         ),
                         "members cannot set a longer one with /inactivity",
                         Some(Block::Buttons(vec![button(
@@ -402,7 +399,7 @@ impl Core {
                     Key::MinLevel,
                     &format!(
                         "Minimum SkyBlock level · {}",
-                        s.get(Key::MinLevel).describe(Key::MinLevel)
+                        s.get(Key::MinLevel).describe()
                     ),
                     "for auto-accept, checked with the Hypixel API",
                     Some(Block::Buttons(vec![button(
@@ -440,7 +437,7 @@ impl Core {
                     &mut blocks,
                     Key::WelcomeTemplate,
                     "Welcome template",
-                    &s.get(Key::WelcomeTemplate).describe(Key::WelcomeTemplate),
+                    &s.get(Key::WelcomeTemplate).describe(),
                     Some(Block::Buttons(vec![button(
                         panel,
                         Control::Form(Key::WelcomeTemplate),

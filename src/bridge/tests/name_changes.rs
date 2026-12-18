@@ -26,10 +26,7 @@ fn member() -> NonZeroU64 {
 fn name_changed_settings(linked: bool) -> (Settings, Kept) {
     (
         Settings {
-            roles: RoleSync {
-                nicknames: true,
-                ..RoleSync::default()
-            },
+            sync_nicknames: true,
             ..settings()
         },
         Kept {

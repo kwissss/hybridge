@@ -1,0 +1,375 @@
+use super::panel::{PANEL, audits, click, open};
+use super::*;
+
+fn form(title: &str, label: &str, value: &str, long: bool, max_length: u16) -> PanelResponse {
+    PanelResponse::Form {
+        id: String::new(),
+        title: title.into(),
+        fields: vec![FormField {
+            label: label.into(),
+            value: value.into(),
+            long,
+            max_length,
+            required: true,
+        }],
+    }
+}
+
+#[test]
+fn each_setting_with_text_opens_its_own_form() {
+    let cases = [
+        (
+            "commands.prefix",
+            form(
+                "Command prefix",
+                "Prefix for commands in the game",
+                "!",
+                false,
+                5,
+            ),
+        ),
+        (
+            "relay.filtered_words",
+            PanelResponse::Form {
+                id: String::new(),
+                title: "Filtered words".into(),
+                fields: vec![FormField {
+                    label: "One word or phrase per line".into(),
+                    value: "bad\nvery bad".into(),
+                    long: true,
+                    max_length: 4000,
+                    required: false,
+                }],
+            },
+        ),
+        (
+            "joining.min_level",
+            form(
+                "Minimum SkyBlock level",
+                "Level for auto-accept, 0 for none",
+                "0",
+                false,
+                3,
+            ),
+        ),
+        (
+            "joining.welcome_template",
+            form(
+                "Welcome message",
+                "{player} becomes the player's name",
+                "Welcome to the guild, {player}!",
+                true,
+                252,
+            ),
+        ),
+        (
+            "inactivity.max_duration",
+            form(
+                "Longest inactivity notice",
+                "Duration, such as 30d or 2 weeks",
+                "30d",
+                false,
+                32,
+            ),
+        ),
+        (
+            "limits.kicks",
+            form(
+                "Kick limit",
+                "Kicks a day for each officer, or off",
+                "10",
+                false,
+                5,
+            ),
+        ),
+        (
+            "limits.mutes",
+            form(
+                "Mute limit",
+                "Mutes a day for each officer, or off",
+                "20",
+                false,
+                5,
+            ),
+        ),
+        (
+            "limits.bans",
+            form(
+                "Ban limit",
+                "Bans a day for each officer, or off",
+                "off",
+                false,
+                5,
+            ),
+        ),
+        (
+            "purge.last_seen_days",
+            form(
+                "Last seen condition",
+                "Most days since last seen, or off",
+                "30",
+                false,
+                10,
+            ),
+        ),
+        (
+            "purge.min_experience",
+            form(
+                "Guild experience condition",
+                "Least guild experience in 7 days, or off",
+                "off",
+                false,
+                10,
+            ),
+        ),
+        (
+            "purge.new_member_days",
+            form(
+                "New member protection",
+                "Days that a new member is protected, or off",
+                "off",
+                false,
+                10,
+            ),
+        ),
+    ];
+    let (mut core, now) = ready_core_with(Settings {
+        filtered_words: vec!["bad".into(), "very bad".into()],
+        ban_limit: None,
+        last_seen_days: Some(30),
+        ..settings()
+    });
+    open(&mut core, now);
+    for (key, expected) in cases {
+        let PanelResponse::Form { title, fields, .. } = expected else {
+            unreachable!()
+        };
+        let expected = PanelResponse::Form {
+            id: format!("cfg:{PANEL}:text:{key}"),
+            title,
+            fields,
+        };
+        let actions = core.handle(click(&format!("form:{key}"), &[], "b1"), now);
+        let [Action::PanelRespond { response, .. }] = actions.as_slice() else {
+            panic!("{key}: {actions:?}");
+        };
+        assert_eq!(response, &expected, "{key}");
+    }
+}
+
+#[test]
+fn a_setting_without_text_opens_no_form() {
+    let (mut core, now) = ready_core();
+    open(&mut core, now);
+    for key in [
+        "discord.guild_channel",
+        "approval.kick",
+        "relay.link_encoder",
+    ] {
+        let actions = core.handle(click(&format!("form:{key}"), &[], "b1"), now);
+        assert!(
+            !actions.iter().any(|action| matches!(
+                action,
+                Action::PanelRespond {
+                    response: PanelResponse::Form { .. },
+                    ..
+                }
+            )),
+            "{key}: {actions:?}"
+        );
+    }
+}
+
+#[test]
+fn each_kind_of_setting_shows_its_change_in_the_audit_entry() {
+    let cases: &[(&str, &[&str], &str)] = &[
+        (
+            "set:discord.officer_channel",
+            &["99"],
+            "<@7> changed the officer chat channel from <#43> to <#99>.",
+        ),
+        (
+            "set:guild_notifications.channel",
+            &[],
+            "<@7> changed the guild notifications channel from <#42> to the guild chat channel.",
+        ),
+        (
+            "set:discord.verified_role",
+            &["5"],
+            "<@7> changed the verified role from none to <@&5>.",
+        ),
+        (
+            "set:discord.admin_roles",
+            &["22", "23"],
+            "<@7> changed the admin roles from <@&22> to <@&22>, <@&23>.",
+        ),
+        (
+            "rank:Officer",
+            &["5"],
+            "<@7> changed the rank roles from none to Officer <@&5>.",
+        ),
+        (
+            "toggle:approval.kick",
+            &[],
+            "<@7> changed the approval of kicks from off to on.",
+        ),
+        (
+            "set:relay.link_encoder",
+            &["none"],
+            "<@7> changed the link format from Pridge to [link] and [image].",
+        ),
+        (
+            "text:commands.prefix",
+            &[" ? "],
+            "<@7> changed the command prefix from `!` to `?`.",
+        ),
+        (
+            "text:relay.filtered_words",
+            &["bad, worse\nworst"],
+            "<@7> changed the filtered words: 3 added, 0 removed.",
+        ),
+        (
+            "text:joining.min_level",
+            &[" 100 "],
+            "<@7> changed the minimum SkyBlock level from none to 100.",
+        ),
+        (
+            "text:joining.welcome_template",
+            &["Hi {player}"],
+            "<@7> changed the welcome template from `Welcome to the guild, {player}!` to `Hi {player}`.",
+        ),
+        (
+            "text:inactivity.max_duration",
+            &["2 weeks"],
+            "<@7> changed the longest inactivity notice from 30d to 14d.",
+        ),
+        (
+            "text:limits.mutes",
+            &["OFF"],
+            "<@7> changed the mute limit from 20 a day to off.",
+        ),
+        (
+            "text:limits.kicks",
+            &["3"],
+            "<@7> changed the kick limit from 10 a day to 3 a day.",
+        ),
+        (
+            "text:purge.last_seen_days",
+            &["1"],
+            "<@7> changed the last seen condition from off to 1 day.",
+        ),
+        (
+            "text:purge.new_member_days",
+            &["14"],
+            "<@7> changed the new member protection from off to 14 days.",
+        ),
+        (
+            "text:purge.min_experience",
+            &["75000"],
+            "<@7> changed the guild experience condition from off to 75,000.",
+        ),
+    ];
+    for (control, values, expected) in cases {
+        let (mut core, now) = ready_core();
+        open(&mut core, now);
+        let actions = core.handle(click(control, values, "b1"), now);
+        assert_eq!(audits(&actions), [*expected], "{control}");
+    }
+}
+
+#[test]
+fn off_in_any_case_turns_a_limit_or_a_condition_off_in_the_form() {
+    for (control, setting) in [
+        ("text:limits.mutes", "limits.mutes"),
+        ("text:purge.last_seen_days", "purge.last_seen_days"),
+    ] {
+        let (mut core, now) = ready_core_with(Settings {
+            last_seen_days: Some(30),
+            ..settings()
+        });
+        open(&mut core, now);
+        let actions = core.handle(click(control, &[" OFF "], "b1"), now);
+        let saved: Vec<(String, Option<String>)> = actions
+            .iter()
+            .filter_map(|action| match action {
+                Action::SaveSetting(change) => Some((change.setting.clone(), change.new.clone())),
+                _ => None,
+            })
+            .collect();
+        let expected = match setting {
+            "limits.mutes" => Some("off".to_string()),
+            _ => None,
+        };
+        assert_eq!(saved, [(setting.to_string(), expected)], "{control}");
+    }
+}
+
+#[test]
+fn text_that_a_setting_cannot_read_is_refused_privately() {
+    let cases = [
+        (
+            "text:limits.kicks",
+            "few",
+            "Write the limit as a whole number, such as 10, or off.",
+        ),
+        (
+            "text:purge.last_seen_days",
+            "0",
+            "Write a whole number above 0, such as 30, or off.",
+        ),
+        (
+            "text:joining.min_level",
+            "high",
+            "Write the level as a whole number, such as 100.",
+        ),
+        (
+            "text:commands.prefix",
+            "toolong",
+            "Write the prefix as 1 to 5 characters without spaces.",
+        ),
+        (
+            "text:joining.welcome_template",
+            " ",
+            "Write the welcome message, with {player} for the player's name.",
+        ),
+    ];
+    for (control, value, expected) in cases {
+        let (mut core, now) = ready_core();
+        open(&mut core, now);
+        let actions = core.handle(click(control, &[value], "b1"), now);
+        let [
+            Action::Respond {
+                response:
+                    Response::Embed {
+                        embed,
+                        ephemeral: true,
+                    },
+                ..
+            },
+        ] = actions.as_slice()
+        else {
+            panic!("{control}: {actions:?}");
+        };
+        assert_eq!(embed.description, expected, "{control}");
+    }
+}
+
+#[test]
+fn reset_to_defaults_resets_every_setting_of_its_page() {
+    let (mut core, now) = ready_core_with(Settings {
+        auto_accept: true,
+        welcome: true,
+        welcome_template: "Hi {player}".into(),
+        ..settings()
+    });
+    open(&mut core, now);
+    let actions = core.handle(click("reset:joining", &[], "b1"), now);
+    assert_eq!(
+        audits(&actions),
+        [
+            "<@7> changed the auto-accept from on to off.",
+            "<@7> changed the welcome message from on to off.",
+            "<@7> changed the welcome template from `Hi {player}` to `Welcome to the guild, {player}!`.",
+        ]
+    );
+}

@@ -4,34 +4,26 @@ use std::time::{Duration, Instant};
 
 use super::chat_line::{self, ChatLine, ListLine, Notification};
 use super::directory::Waiting;
-use super::{Action, Core, Link};
+use super::{Action, Core, Link, Settings};
 
 // A full look at the member list catches changes that guild notifications missed.
 const ROSTER_REFRESH: Duration = Duration::from_secs(6 * 3600);
 const ROSTER_RETRY: Duration = Duration::from_secs(60);
 
-// Which Discord roles and names follow the links; each one is off without its setting.
-#[derive(Debug, Clone, Default)]
-pub struct RoleSync {
-    pub verified: Option<NonZeroU64>,
-    pub guild_member: Option<NonZeroU64>,
-    pub ranks: Vec<(String, NonZeroU64)>,
-    pub nicknames: bool,
-}
-
-impl RoleSync {
-    fn enabled(&self) -> bool {
-        self.verified.is_some()
-            || self.guild_member.is_some()
-            || !self.ranks.is_empty()
-            || self.nicknames
+// Each role and the nicknames of role sync are off without their setting.
+impl Settings {
+    fn role_sync_on(&self) -> bool {
+        self.verified_role.is_some()
+            || self.guild_member_role.is_some()
+            || !self.rank_roles.is_empty()
+            || self.sync_nicknames
     }
 
-    pub(super) fn managed(&self) -> impl Iterator<Item = NonZeroU64> + '_ {
-        self.verified
+    pub(super) fn managed_roles(&self) -> impl Iterator<Item = NonZeroU64> + '_ {
+        self.verified_role
             .into_iter()
-            .chain(self.guild_member)
-            .chain(self.ranks.iter().map(|(_, role)| *role))
+            .chain(self.guild_member_role)
+            .chain(self.rank_roles.iter().map(|(_, role)| *role))
     }
 }
 
@@ -59,7 +51,7 @@ impl Core {
 
     pub(super) fn roster_due(&mut self, now: Instant) -> bool {
         // The config panel asks for the list too, for the guild's ranks.
-        let due = (self.settings.roles.enabled() || self.roster.wanted || self.auto_link_on())
+        let due = (self.settings.role_sync_on() || self.roster.wanted || self.auto_link_on())
             && self.connections.minecraft()
             && self.roster.next_refresh.is_none_or(|next| now >= next);
         if due {
@@ -186,7 +178,7 @@ impl Core {
             _ => return vec![],
         }
         if self.uuid_of(player).is_none() {
-            if !self.settings.roles.enabled() {
+            if !self.settings.role_sync_on() {
                 return vec![];
             }
             self.roster.finding.push(player, ());
@@ -200,32 +192,34 @@ impl Core {
 
     // The roles that a linked member should have, against the roles that the bridge manages.
     pub(super) fn sync_link(&self, link: &Link) -> Option<Action> {
-        let sync = &self.settings.roles;
-        if !sync.enabled() {
+        let sync = &self.settings;
+        if !sync.role_sync_on() {
             return None;
         }
         let name = self.link_name(link);
         let entry = self.roster_entry(&link.uuid);
-        let mut add: Vec<NonZeroU64> = sync.verified.into_iter().collect();
+        let mut add: Vec<NonZeroU64> = sync.verified_role.into_iter().collect();
         if self.roster.known {
             if entry.is_some() {
-                add.extend(sync.guild_member);
+                add.extend(sync.guild_member_role);
             }
             let rank = entry.and_then(|(_, rank)| rank.as_deref());
             add.extend(
-                sync.ranks
+                sync.rank_roles
                     .iter()
                     .filter(|(name, _)| rank.is_some_and(|rank| name.eq_ignore_ascii_case(rank)))
                     .map(|(_, role)| *role),
             );
         }
         let remove: Vec<NonZeroU64> = if self.roster.known {
-            sync.managed().filter(|role| !add.contains(role)).collect()
+            sync.managed_roles()
+                .filter(|role| !add.contains(role))
+                .collect()
         } else {
             Vec::new()
         };
         let nickname = sync
-            .nicknames
+            .sync_nicknames
             .then(|| entry.map_or_else(|| name.to_string(), |(name, _)| name.clone()));
         Some(Action::SyncRoles {
             channel: None,
@@ -296,12 +290,12 @@ impl Core {
 
     // After /unlink, the member keeps no role that only a link gives.
     pub(super) fn unsync(&self, member: NonZeroU64) -> Option<Action> {
-        let sync = &self.settings.roles;
-        sync.enabled().then(|| Action::SyncRoles {
+        let sync = &self.settings;
+        sync.role_sync_on().then(|| Action::SyncRoles {
             channel: None,
             member,
             add: Vec::new(),
-            remove: sync.managed().collect(),
+            remove: sync.managed_roles().collect(),
             nickname: None,
         })
     }

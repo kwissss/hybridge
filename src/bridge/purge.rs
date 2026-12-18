@@ -13,18 +13,6 @@ use super::{Action, Core};
 
 const REASON: &str = "Did not meet the stay conditions";
 
-// The stay conditions and protected ranks that the purge reads. None turns a condition off.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct StayConditions {
-    // At most this many days since the member was last seen.
-    pub last_seen_days: Option<u32>,
-    // At least this much guild experience in the last 7 days.
-    pub min_experience: Option<u32>,
-    // A member who joined fewer days ago is never on the list.
-    pub new_member_days: Option<u32>,
-    pub protected_ranks: Vec<String>,
-}
-
 #[derive(Default)]
 pub(super) struct Purge {
     pub(super) review: Option<Review>,
@@ -67,7 +55,7 @@ fn days(count: u32) -> Duration {
 impl Core {
     // The members who fail a stay condition, or why the purge cannot judge them now.
     pub(super) fn purge_list(&self, now: Instant) -> Result<Review, &'static str> {
-        let stay = &self.settings.stay;
+        let stay = &self.settings;
         // Without a key, only the last seen condition applies.
         let (min_experience, new_member_days) = match self.settings.lookups {
             true => (stay.min_experience, stay.new_member_days),
