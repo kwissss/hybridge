@@ -66,7 +66,7 @@ impl Core {
         if !self.member_list_known() {
             return Err("The member list is not read yet. Wait a moment, then try again.");
         }
-        let guild = match (min_experience.or(new_member_days), self.api_guild()) {
+        let guild = match (min_experience.or(new_member_days), self.guild_data.guild()) {
             (None, _) => None,
             (Some(_), Some(Ok(guild))) => Some(guild),
             (Some(_), Some(Err(_))) => {
@@ -103,7 +103,7 @@ impl Core {
             if protected || away || self.bridge_account.is(uuid) {
                 continue;
             }
-            let api = guild.and(self.api_member(uuid));
+            let api = guild.and(self.guild_data.member(uuid));
             let presence = self.presence(uuid);
             let judged = (stay.last_seen_days().is_some()
                 && !matches!(presence, Presence::NotSeen))

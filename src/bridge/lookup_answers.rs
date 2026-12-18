@@ -136,7 +136,7 @@ impl Core {
                 Outcome::Fetch(fetch) => actions.extend(self.fetch(fetch, now)),
                 Outcome::Alert(text) => actions.push(Action::alert(alert(text, RED))),
                 Outcome::Guild(members) => {
-                    actions.extend(self.members_guild_read(members, now));
+                    actions.extend(self.guild_data_read(members, now));
                 }
                 Outcome::Linked(ask, uuid) => {
                     actions.extend(self.linked_by_profile(ask, uuid));

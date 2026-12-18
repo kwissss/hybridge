@@ -24,6 +24,7 @@ mod durations;
 mod events;
 mod fetch_queue;
 mod guild_api;
+mod guild_data;
 mod guild_notifications;
 mod guild_ranks;
 mod head_emojis;
@@ -119,6 +120,7 @@ pub use events::{
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
+use guild_data::GuildData;
 use guild_notifications::GuildNotifications;
 pub use head_emojis::HeadEmoji;
 use head_emojis::HeadEmojis;
@@ -255,6 +257,7 @@ pub struct Core {
     last_seen: LastSeen,
     directory: Directory,
     members: Members,
+    guild_data: GuildData,
     purge: purge::Purge,
     auto_ranks: AutoRanks,
     bans: Bans,
@@ -344,6 +347,7 @@ impl Core {
             fetches: FetchQueue::default(),
             lookups: Lookups::default(),
             members: Members::default(),
+            guild_data: GuildData::default(),
             purge: purge::Purge::default(),
             auto_ranks: AutoRanks::new(rank_rules, last_rank_run),
             joining: Joining::default(),
