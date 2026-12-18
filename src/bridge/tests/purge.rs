@@ -409,7 +409,7 @@ fn members_at_or_above_the_bridge_accounts_rank_are_never_on_the_list() {
     let shown = review(&mut core, later);
     assert!(
         shown.ends_with(
-            "**1 member fails the stay conditions.** Check the list before the kicks.\n\
+            "**1 member fails the stay conditions.** Check the list first.\n\
              **Alex** · Member · seen <t:1690000000:R>"
         ),
         "{shown}"
@@ -435,7 +435,7 @@ fn while_the_bridge_accounts_rank_is_unknown_the_guild_master_is_never_on_the_li
     let shown = review(&mut core, later);
     assert!(
         shown.ends_with(
-            "**1 member fails the stay conditions.** Check the list before the kicks.\n\
+            "**1 member fails the stay conditions.** Check the list first.\n\
              **Alex** · Member · seen <t:1690000000:R>"
         ),
         "{shown}"
