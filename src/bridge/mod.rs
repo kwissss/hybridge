@@ -10,6 +10,7 @@ mod cards;
 mod chat_line;
 mod closed;
 mod commands;
+mod components;
 mod connection;
 mod departures;
 mod directory;
@@ -23,6 +24,7 @@ mod in_game;
 mod inactivity;
 mod join_cards;
 mod joining;
+mod joining_page;
 mod kept;
 mod last_seen;
 mod limits;
@@ -38,7 +40,6 @@ mod name_changes;
 mod offers;
 mod officer_actions;
 mod panel;
-mod panel_areas;
 mod panel_pages;
 mod panel_view;
 mod posts;
@@ -49,14 +50,15 @@ mod routes;
 mod runner;
 mod send_queue;
 mod setting;
+mod setting_fields;
 mod setting_value;
+mod settings_pages;
 mod stored_names;
 mod suggestions;
 mod to_discord;
 mod to_game;
 mod unhandled;
 mod waitlist;
-mod waitlist_page;
 
 use std::collections::HashMap;
 use std::num::NonZeroU64;
@@ -79,6 +81,7 @@ pub use commands::approvals::PendingApproval;
 use commands::moderation::Moderation;
 use commands::online::OnlineList;
 pub use commands::{Argument, Definition, Kind, all as all_commands};
+pub use components::BUTTONS_IN_A_ROW;
 use connection::Connections;
 pub use departures::{Departure, Kick};
 use directory::{Directory, Waiting};
@@ -89,10 +92,9 @@ use embeds::{
 };
 pub use embeds::{Embed, head, unix};
 pub use events::{
-    AccountState, Action, Attachment, Autocomplete, BUTTONS_IN_A_ROW, Button, ButtonPress,
-    ChatText, DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder,
-    MemberSearch, MentionNames, ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response,
-    Side, SlashCommand,
+    AccountState, Action, Attachment, Autocomplete, Button, ButtonPress, ChatText, DiscordMessage,
+    DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames,
+    ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response, Side, SlashCommand,
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit};

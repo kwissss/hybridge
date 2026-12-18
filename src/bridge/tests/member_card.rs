@@ -67,7 +67,7 @@ fn selects(panel: &Panel) -> Vec<&Select> {
 #[test]
 fn each_members_page_has_a_select_menu_of_its_members() {
     let (mut core, later) = page_open();
-    let page = officer_clicks(&mut core, "members:0", later);
+    let page = officer_clicks(&mut core, "members:page:0", later);
     let options = |names: &[&str]| -> Vec<(String, String)> {
         names
             .iter()
@@ -94,7 +94,7 @@ fn the_select_menu_of_the_second_page_holds_only_its_members() {
     list.extend((1..=27).map(|n| listed(&format!("[VIP] Player_{n:02} ●  "), &[false])));
     let later = now + Duration::from_secs(6);
     feed(&mut core, list_of(list), later);
-    let page = officer_clicks(&mut core, "members:1", later);
+    let page = officer_clicks(&mut core, "members:page:1", later);
     assert_eq!(
         selects(panel_of(&page)),
         [&Select::Choice {

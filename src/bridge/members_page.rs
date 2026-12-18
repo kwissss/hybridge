@@ -3,17 +3,29 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::answer_style::thousands;
-use super::commands::valid_player_name;
+use super::commands::{Level, valid_player_name};
+use super::components::{Paging, turned};
 use super::embeds::{escaped, unix};
 use super::guild_api::{ApiGuild, ApiMember};
 use super::last_seen::Presence;
 use super::lookups::Purpose;
 use super::panel::PanelInput;
-use super::panel_pages::{Answer, Area, Control};
+use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, button};
 use super::{Action, Core};
 
-const PAGE_SIZE: usize = 25;
+pub(super) static PAGE: Page = Page {
+    summary: Some(Summary {
+        text: |_| {
+            "### 👥 Members\nThe guild's members, when each was last seen, and their links".into()
+        },
+        button: "Edit",
+    }),
+    opened: |core, panel, now| core.members_opened(panel, now),
+    control: |core, click| core.members_control(click.panel, click.action, click.input),
+    closed: |core, panel| core.members_closed(panel),
+    ..Page::new("members", Level::Officer, Blocks::Own(Core::members_page))
+};
 
 #[derive(Default)]
 pub(super) struct Members {
@@ -102,7 +114,7 @@ impl Core {
                 None => Answer::Redraw(vec![]),
             };
         }
-        if let Ok(page) = action.parse() {
+        if let Some(page) = turned(action) {
             self.members.pages.insert(panel, page);
         }
         Answer::Redraw(vec![])
@@ -114,7 +126,22 @@ impl Core {
         self.redraw_panels(|area| matches!(area, Area::Members | Area::Purge))
     }
 
-    pub(super) fn members_page(&self, panel: NonZeroU64) -> Vec<Block> {
+    fn members_page(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
+        let mut blocks = self.member_list(panel);
+        if level == Level::Admin {
+            blocks.push(Block::Divider { big: false });
+            blocks.extend(self.setting_fields(panel, Area::Members));
+            blocks.push(Block::Buttons(vec![button(
+                panel,
+                Control::Area(Area::Purge),
+                "Purge members",
+                Style::Danger,
+            )]));
+        }
+        blocks
+    }
+
+    fn member_list(&self, panel: NonZeroU64) -> Vec<Block> {
         if self.members.reading {
             return vec![Block::Text(
                 "## 👥 Members\n-# Reading the member list from Hypixel…".into(),
@@ -138,24 +165,16 @@ impl Core {
             .iter()
             .filter(|(name, _)| matches!(self.presence(name), Presence::Online))
             .count();
-        let pages = members.len().div_ceil(PAGE_SIZE).max(1);
-        let page = self
-            .members
-            .pages
-            .get(&panel)
-            .copied()
-            .unwrap_or(0)
-            .min(pages - 1);
+        let paging = Paging::new(
+            members.len(),
+            self.members.pages.get(&panel).copied().unwrap_or(0),
+        );
         let mut lines = vec![
             "## 👥 Members".to_string(),
             format!("{} members · {online} online now", members.len()),
         ];
         let mut heading = None;
-        let shown: Vec<&&(String, Option<String>)> = members
-            .iter()
-            .skip(page * PAGE_SIZE)
-            .take(PAGE_SIZE)
-            .collect();
+        let shown = paging.shown(&members);
         for (name, rank) in shown.iter().copied() {
             if heading != Some(rank) {
                 heading = Some(rank);
@@ -177,11 +196,8 @@ impl Core {
             ),
             None => {}
         }
-        if pages > 1 {
-            lines.push(format!("-# Page {} of {pages}", page + 1));
-        }
+        lines.extend(paging.line());
         let mut blocks = vec![Block::Text(lines.join("\n"))];
-        // Discord allows 25 options in a select menu, as many as a page shows.
         if !shown.is_empty() {
             blocks.push(Block::Select(Select::Choice {
                 id: Control::Page(Area::Members, "card".into()).id(panel),
@@ -193,16 +209,7 @@ impl Core {
                 selected: String::new(),
             }));
         }
-        let mut row = Vec::new();
-        if page > 0 {
-            row.push(page_button(panel, page - 1, "Previous"));
-        }
-        if page + 1 < pages {
-            row.push(page_button(panel, page + 1, "Next"));
-        }
-        if !row.is_empty() {
-            blocks.push(Block::Buttons(row));
-        }
+        blocks.extend(paging.buttons(panel, Area::Members));
         blocks
     }
 
@@ -228,13 +235,4 @@ impl Core {
         }
         row
     }
-}
-
-fn page_button(panel: NonZeroU64, page: usize, label: &str) -> super::PanelButton {
-    button(
-        panel,
-        Control::Page(Area::Members, page.to_string()),
-        label,
-        Style::Secondary,
-    )
 }

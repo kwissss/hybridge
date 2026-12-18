@@ -1,16 +1,28 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::Core;
 use super::answer_style::plural;
+use super::commands::Level;
+use super::components::{BUTTONS_IN_A_ROW, Paging, turned};
 use super::connection::NOT_CONNECTED;
 use super::panel::PanelInput;
-use super::panel_pages::{Answer, Area, Control};
+use super::panel_pages::{Answer, Area, Blocks, Control, Page};
 use super::panel_view::{Block, PanelButton, Style, button};
 use super::purge::{PurgeRun, Review};
 use super::setting::{Key, SettingValue};
-use super::{BUTTONS_IN_A_ROW, Core};
 
-const PAGE_SIZE: usize = 25;
+// Admins reach the page from the Members page.
+pub(super) static PAGE: Page = Page {
+    opened: |core, panel, now| core.members_opened(panel, now),
+    control: |core, click| core.purge_control(click.panel, click.action, click.input, click.now),
+    closed: |core, panel| core.purge_closed(panel),
+    ..Page::new(
+        "purge",
+        Level::Admin,
+        Blocks::Own(|core, panel, _| core.purge_page(panel)),
+    )
+};
 
 fn page_button(panel: NonZeroU64, action: &str, label: &str, style: Style) -> PanelButton {
     button(
@@ -22,7 +34,7 @@ fn page_button(panel: NonZeroU64, action: &str, label: &str, style: Style) -> Pa
 }
 
 impl Core {
-    pub(super) fn purge_page(&self, panel: NonZeroU64) -> Vec<Block> {
+    fn purge_page(&self, panel: NonZeroU64) -> Vec<Block> {
         let mut blocks = vec![Block::Text(
             "## 🧹 Purge\nKicks the members who fail a stay condition, after you check the list. Members of protected ranks and members who are away with an inactivity notice are never on it.".into(),
         )];
@@ -35,28 +47,10 @@ impl Core {
             return blocks;
         }
         blocks.push(Block::Divider { big: false });
-        blocks.extend(self.condition(
-            panel,
-            Key::PurgeLastSeen,
-            "Last seen",
-            "members not seen in the game for more days fail",
-            "Change days",
-        ));
+        blocks.extend(self.setting_field(panel, Key::PurgeLastSeen));
         if self.settings.lookups {
-            blocks.extend(self.condition(
-                panel,
-                Key::PurgeExperience,
-                "Guild experience",
-                "members with less guild experience in 7 days fail",
-                "Change amount",
-            ));
-            blocks.extend(self.condition(
-                panel,
-                Key::PurgeNewMembers,
-                "New members",
-                "members who joined fewer days ago are never on the list",
-                "Change days",
-            ));
+            blocks.extend(self.setting_field(panel, Key::PurgeExperience));
+            blocks.extend(self.setting_field(panel, Key::PurgeNewMembers));
         } else {
             blocks.push(Block::Text(
                 "-# Guild experience and new members need a Hypixel API key.".into(),
@@ -73,42 +67,12 @@ impl Core {
         blocks
     }
 
-    fn condition(
-        &self,
-        panel: NonZeroU64,
-        key: Key,
-        title: &str,
-        note: &str,
-        label: &str,
-    ) -> Vec<Block> {
-        let value = self.settings.get(key).describe();
-        match self.locked(key) {
-            Some(variable) => vec![Block::Text(format!(
-                "**{title}** 🔒 {value}\n-# Set by `{variable}`, so it cannot change here."
-            ))],
-            None => vec![
-                Block::Text(format!("**{title} · {value}** · {note}")),
-                Block::Buttons(vec![button(
-                    panel,
-                    Control::Form(key),
-                    label,
-                    Style::Secondary,
-                )]),
-            ],
-        }
-    }
-
     fn protected_ranks(&self, panel: NonZeroU64) -> Vec<Block> {
         let key = Key::ProtectedRanks;
-        let value = self.settings.get(key).describe();
-        if let Some(variable) = self.locked(key) {
-            return vec![Block::Text(format!(
-                "**Protected ranks** 🔒 {value}\n-# Set by `{variable}`, so it cannot change here."
-            ))];
+        let mut blocks = self.setting_field(panel, key);
+        if self.locked(key).is_some() {
+            return blocks;
         }
-        let mut blocks = vec![Block::Text(format!(
-            "**Protected ranks · {value}** · press a rank to protect it or to end its protection"
-        ))];
         let protected = &self.settings.protected_ranks;
         let mut ranks = self.roster_ranks();
         for rank in protected {
@@ -138,7 +102,7 @@ impl Core {
         blocks
     }
 
-    pub(super) fn purge_control(
+    fn purge_control(
         &mut self,
         panel: NonZeroU64,
         action: &str,
@@ -155,10 +119,7 @@ impl Core {
             let new = SettingValue::RankList(ranks);
             return Answer::Redraw(self.change(panel, Key::ProtectedRanks, new, input.user, now));
         }
-        if let Some(page) = action
-            .strip_prefix("page:")
-            .and_then(|page| page.parse().ok())
-        {
+        if let Some(page) = turned(action) {
             if let Some(review) = self.purge.review.as_mut() {
                 review.page = page;
             }
@@ -206,49 +167,25 @@ fn review_blocks(panel: NonZeroU64, review: &Review) -> Vec<Block> {
             Block::Buttons(vec![page_button(panel, "cancel", "Back", Style::Secondary)]),
         ];
     }
-    let pages = count.div_ceil(PAGE_SIZE);
-    let page = review.page.min(pages - 1);
+    let paging = Paging::new(count, review.page);
     let mut lines = vec![if count == 1 {
         "**1 member fails the stay conditions.** Check the list before the kicks.".to_string()
     } else {
         format!("**{count} members fail the stay conditions.** Check the list before the kicks.")
     }];
     lines.extend(
-        review
-            .members
+        paging
+            .shown(&review.members)
             .iter()
-            .skip(page * PAGE_SIZE)
-            .take(PAGE_SIZE)
             .map(|(_, row)| row.clone()),
     );
-    if pages > 1 {
-        lines.push(format!("-# Page {} of {pages}", page + 1));
-    }
+    lines.extend(paging.line());
     let mut text = lines.join("\n");
     if review.unseen > 0 {
         text.push_str(&unseen_note(review.unseen));
     }
     let mut blocks = vec![Block::Text(text)];
-    let mut row = Vec::new();
-    if page > 0 {
-        row.push(page_button(
-            panel,
-            &format!("page:{}", page - 1),
-            "Previous",
-            Style::Secondary,
-        ));
-    }
-    if page + 1 < pages {
-        row.push(page_button(
-            panel,
-            &format!("page:{}", page + 1),
-            "Next",
-            Style::Secondary,
-        ));
-    }
-    if !row.is_empty() {
-        blocks.push(Block::Buttons(row));
-    }
+    blocks.extend(paging.buttons(panel, Area::Purge));
     blocks.push(Block::Buttons(vec![
         page_button(
             panel,

@@ -1,4 +1,4 @@
-use super::panel::{PANEL, audits, click, open};
+use super::panel::{PANEL, audits, click, input, open, panel_of, text};
 use super::*;
 
 fn form(title: &str, label: &str, value: &str, long: bool, max_length: u16) -> PanelResponse {
@@ -372,4 +372,29 @@ fn reset_to_defaults_resets_every_setting_of_its_page() {
             "<@7> changed the welcome template from `Hi {player}` to `Welcome to the guild, {player}!`.",
         ]
     );
+}
+
+// A new setting in the table shows on its page without an edit of the page.
+#[test]
+fn each_page_shows_each_of_its_settings() {
+    let var = |key: Key| format!("HYBRIDGE__{}", key.name().to_uppercase());
+    let (mut core, now) = ready_core_with(Settings {
+        sources: KEYS
+            .into_iter()
+            .map(|key| (key, Source::Env { var: var(key) }))
+            .collect(),
+        ..settings()
+    });
+    for key in KEYS {
+        let page = key.page().name();
+        let opened = core.handle(
+            input(&format!("open:{page}"), &[], &[ADMIN_ROLE], false, "t1"),
+            now,
+        );
+        let shown = text(panel_of(&opened));
+        assert!(
+            shown.contains(&format!("Set by `{}`", var(key))),
+            "{key:?} on {page}: {shown}"
+        );
+    }
 }

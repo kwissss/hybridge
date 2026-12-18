@@ -85,7 +85,7 @@ What the bridge keeps in its database across a restart, other than the config: f
 _Avoid_: Restored state, persisted state, saved data
 
 **Page**:
-One screen of the `/config` panel, such as Channels or MOTD. Only admins use the settings pages. Officers use the guild pages, such as the MOTD page. In the code, a page is an `Area`.
+One screen of the `/config` panel, such as Channels or MOTD. Only admins use the settings pages. Officers use the guild pages, such as the MOTD page. In the code, a page is an `Area`, and its `Page` describes it.
 _Avoid_: Tab, screen
 
 **MOTD**:

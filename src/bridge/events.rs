@@ -162,9 +162,6 @@ pub struct FormField {
     pub required: bool,
 }
 
-// Discord allows 5 buttons in a row.
-pub const BUTTONS_IN_A_ROW: usize = 5;
-
 #[derive(Debug, PartialEq)]
 pub struct Button {
     pub id: String,
