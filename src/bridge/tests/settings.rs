@@ -219,6 +219,11 @@ fn each_kind_of_setting_shows_its_change_in_the_audit_entry() {
             "<@7> changed the link format from Pridge to [link] and [image].",
         ),
         (
+            "set:guild_notifications.logins",
+            &["off"],
+            "<@7> changed the login notices from latest only to off.",
+        ),
+        (
             "text:commands.prefix",
             &[" ? "],
             "<@7> changed the command prefix from `!` to `?`.",
@@ -404,6 +409,7 @@ fn each_page_shows_each_of_its_settings() {
         (Key::LinkEncoder, "relay"),
         (Key::FilteredWords, "relay"),
         (Key::Notifications, "notifications"),
+        (Key::LoginNotices, "notifications"),
         (Key::AutoAccept, "joining"),
         (Key::MinLevel, "joining"),
         (Key::WaitlistChannel, "joining"),

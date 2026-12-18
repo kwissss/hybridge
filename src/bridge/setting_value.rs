@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::Duration;
 
 use super::answer_style::{duration, thousands};
-use super::{LinkEncoder, durations, joining};
+use super::{LinkEncoder, LoginNotices, durations, joining};
 
 // A setting's value by its kind. Each kind reads and writes its text in one way, for the
 // variables, the store, and the forms alike.
@@ -17,6 +17,7 @@ pub enum SettingValue {
     Flag(bool),
     Prefix(String),
     Links(LinkEncoder),
+    Logins(LoginNotices),
     // Shown only as a count.
     Words(Vec<String>),
     RankList(Vec<String>),
@@ -43,6 +44,7 @@ pub enum SettingKind {
     Flag,
     Prefix,
     Links,
+    Logins,
     Words,
     RankList,
     Level,
@@ -120,6 +122,12 @@ impl SettingKind {
                 "none" => Some(SettingValue::Links(LinkEncoder::Placeholder)),
                 _ => None,
             },
+            SettingKind::Logins => match text {
+                "on" => Some(SettingValue::Logins(LoginNotices::On)),
+                "off" => Some(SettingValue::Logins(LoginNotices::Off)),
+                "latest" => Some(SettingValue::Logins(LoginNotices::Latest)),
+                _ => None,
+            },
             SettingKind::Words => Some(SettingValue::Words(list(text))),
             SettingKind::RankList => Some(SettingValue::RankList(list(text))),
             SettingKind::Level => {
@@ -165,6 +173,7 @@ impl SettingKind {
             SettingKind::Flag => "true or false",
             SettingKind::Prefix => "1 to 5 characters without spaces, such as !",
             SettingKind::Links => "pridge or none",
+            SettingKind::Logins => "on, off, or latest",
             SettingKind::Words | SettingKind::RankList => "a list of words",
             SettingKind::Level => "a SkyBlock level, such as 100, or 0 for none",
             SettingKind::Template => "a welcome message that fits one line of guild chat",
@@ -196,6 +205,9 @@ impl SettingValue {
             SettingValue::Prefix(text) | SettingValue::Template(text) => text.clone(),
             SettingValue::Links(LinkEncoder::Pridge) => "pridge".into(),
             SettingValue::Links(LinkEncoder::Placeholder) => "none".into(),
+            SettingValue::Logins(LoginNotices::On) => "on".into(),
+            SettingValue::Logins(LoginNotices::Off) => "off".into(),
+            SettingValue::Logins(LoginNotices::Latest) => "latest".into(),
             SettingValue::Words(words) | SettingValue::RankList(words) => words.join(","),
             SettingValue::Level(level) => level.to_string(),
             SettingValue::Duration(length) => durations::hypixel(*length),
@@ -258,6 +270,9 @@ impl SettingValue {
             SettingValue::Prefix(text) | SettingValue::Template(text) => format!("`{text}`"),
             SettingValue::Links(LinkEncoder::Pridge) => "Pridge".into(),
             SettingValue::Links(LinkEncoder::Placeholder) => "[link] and [image]".into(),
+            SettingValue::Logins(LoginNotices::On) => "all".into(),
+            SettingValue::Logins(LoginNotices::Off) => "off".into(),
+            SettingValue::Logins(LoginNotices::Latest) => "latest only".into(),
             SettingValue::Words(words) => format!("{} words", words.len()),
             SettingValue::RankList(ranks) => list(ranks.clone()),
             SettingValue::Level(0) => "none".into(),

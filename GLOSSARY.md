@@ -48,6 +48,10 @@ _Avoid_: Officer bridge channel, staff channel
 A change in the guild that Hypixel announces in chat. Examples are a member who joins, leaves, logs in, logs out, is kicked, promoted, demoted, muted, or gifted a rank. A guild level-up and a completed guild quest tier are guild notifications too.
 _Avoid_: Guild activity, guild event (events are SkyBlock events, such as the Spooky Festival), guild log
 
+**Login notice**:
+The guild notification of a member who logs in or out, as the bridge posts it on Discord. Its own setting turns it on or off, or keeps only the latest: then a member's new login notice deletes their previous one from the last hour. The bridge finds the previous one by the member's UUID, and forgets it on a restart.
+_Avoid_: Join message, leave message (a join or a leave is of the guild), online notice
+
 **Officer**:
 A guild member whose guild rank gives access to officer chat. On Discord, a member with a role from the officer roles, who can run moderation commands and use the guild pages of `/config`.
 _Avoid_: Moderator

@@ -35,6 +35,9 @@ impl Core {
                 actions.extend(self.kicker_found(&uuid, at, kicker.uuid));
             }
         }
+        for ((tag, at), found) in self.login_notices.finding.collect(announcement) {
+            actions.extend(self.login_notice_found(tag, at, found));
+        }
         for ((), found) in self.roster.finding.collect(announcement) {
             actions.extend(self.rostered_found(found.ok()));
         }
