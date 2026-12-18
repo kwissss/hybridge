@@ -11,7 +11,7 @@ const HYPIXEL_EMPTY_PROFILE: &str = include_str!("fixtures/hypixel_empty_profile
 // Written by hand: no recorded profile had the Skills API turned off.
 const HYPIXEL_SKILLS_OFF: &str = include_str!("fixtures/hypixel_skills_off.json");
 
-const POLARBLUNK: &str = "02dc5178f7ec425484011a57a7442a2f";
+const POLARBLUNK: PlayerUuid = player_uuid("02dc5178f7ec425484011a57a7442a2f");
 
 // The patterns from formats_default.json of shrimple-guild/pridge at commit 480d447.
 const PRIDGE_LEVEL: &str =
@@ -35,7 +35,7 @@ fn game_answer(command: &str, profiles: &str) -> String {
     if actions.contains(&Action::Fetch(Fetch::UuidOfName("polarblunk".into()))) {
         let fetch = Fetch::UuidOfName("polarblunk".into());
         actions.extend(core.handle(fetched(fetch, MOJANG_POLARBLUNK), now));
-        let fetch = Fetch::Profiles(POLARBLUNK.into());
+        let fetch = Fetch::Profiles(POLARBLUNK);
         actions.extend(core.handle(fetched(fetch, profiles), now));
     }
     let answers = sends_over_time(&mut core, actions, now);
@@ -164,7 +164,7 @@ fn slayer_answers_show_each_level_or_one_slayer_in_pridge_shape() {
 // PolarBlunk's recorded Apple profile with its cap unlocks changed.
 fn apple_with(change: impl FnOnce(&mut serde_json::Value)) -> String {
     let mut body: serde_json::Value = serde_json::from_str(HYPIXEL_MEMBER_PROFILES).unwrap();
-    change(&mut body["profiles"][1]["members"][POLARBLUNK]);
+    change(&mut body["profiles"][1]["members"][POLARBLUNK.as_str()]);
     body.to_string()
 }
 
@@ -271,7 +271,7 @@ fn slash_skills_answers_with_a_card() {
         now,
     );
     let actions = core.handle(
-        fetched(Fetch::Profiles(POLARBLUNK.into()), HYPIXEL_MEMBER_PROFILES),
+        fetched(Fetch::Profiles(POLARBLUNK), HYPIXEL_MEMBER_PROFILES),
         now,
     );
     let facts = facts_section(&[
@@ -287,7 +287,7 @@ fn slash_skills_answers_with_a_card() {
             card: Card {
                 color: GREEN,
                 head: Some(CardHead::Thumbnail("PolarBlunk".into())),
-                head_uuid: Some(POLARBLUNK.into()),
+                head_uuid: Some(POLARBLUNK),
                 sections: vec!["**PolarBlunk**".into(), facts],
                 buttons: Vec::new(),
             },

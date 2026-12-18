@@ -8,7 +8,7 @@ use super::directory::{Player, Unknown, Waiting};
 use super::join_cards::JoinCheck;
 use super::lookups::{MemberProfile, Purpose};
 use super::runner::{Outcome, Owner};
-use super::{Action, Card, Chat, Core, in_game};
+use super::{Action, Card, Chat, Core, PlayerUuid, in_game};
 
 // The placeholder in the welcome template for the name of the player who joined.
 pub const PLAYER: &str = "{player}";
@@ -87,13 +87,18 @@ impl Core {
     ) -> Vec<Action> {
         match (welcomed, found) {
             (false, found) => self.join_checked(found, joined, now),
-            (true, Ok(player)) => self.joined_by_uuid(&player.uuid, joined, now),
+            (true, Ok(player)) => self.joined_by_uuid(player.uuid, joined, now),
             (true, Err(_)) => vec![],
         }
     }
 
     // The join ends the player's offer and join request, and gives the join date.
-    fn joined_by_uuid(&mut self, uuid: &str, joined: SystemTime, now: Instant) -> Vec<Action> {
+    fn joined_by_uuid(
+        &mut self,
+        uuid: PlayerUuid,
+        joined: SystemTime,
+        now: Instant,
+    ) -> Vec<Action> {
         let mut actions = self.offer_joined(uuid, now);
         actions.extend(self.join_request_joined(uuid));
         actions.extend(self.joined_on(uuid, joined));
@@ -131,14 +136,14 @@ impl Core {
                 return self.join_request(&unknown.name, check, level, now);
             }
         };
-        if let Some(ban) = self.bans.of(&uuid) {
+        if let Some(ban) = self.bans.of(uuid) {
             let check = JoinCheck {
                 ban: Ok(Some(ban.reason.clone())),
                 note: String::new(),
             };
             return self.join_request(&name, check, None, now);
         }
-        self.join_unbanned(&name, &uuid, now)
+        self.join_unbanned(&name, uuid, now)
     }
 
     fn join_checked(
@@ -149,10 +154,10 @@ impl Core {
     ) -> Vec<Action> {
         let mut actions = Vec::new();
         if let Ok(player) = &found {
-            actions.extend(self.joined_by_uuid(&player.uuid, joined, now));
+            actions.extend(self.joined_by_uuid(player.uuid, joined, now));
         }
         let (player, ban) = match found {
-            Ok(Player { uuid, name }) => (name, self.bans.of(&uuid).cloned()),
+            Ok(Player { uuid, name }) => (name, self.bans.of(uuid).cloned()),
             // Only the offer needed the UUID.
             Err(unknown) if self.bans.all().is_empty() => (unknown.name, None),
             Err(unknown) => {
@@ -183,7 +188,7 @@ impl Core {
     }
 
     // The ban check came first, so the player is not banned.
-    fn join_unbanned(&mut self, player: &str, uuid: &str, now: Instant) -> Vec<Action> {
+    fn join_unbanned(&mut self, player: &str, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
         // The waitlist already let the offer holder in, so auto-accept need not be on.
         if self.offer_of(uuid).is_some() {
             self.accept_on_own(player, "Holds an offer from the waitlist.".into());

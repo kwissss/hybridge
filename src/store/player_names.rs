@@ -1,6 +1,6 @@
 use rusqlite::params;
 
-use super::{Store, time, unix};
+use super::{Store, player_uuid, time, unix};
 use crate::bridge::PlayerName;
 
 impl Store {
@@ -10,11 +10,8 @@ impl Store {
             "SELECT uuid, name, at FROM player_names ORDER BY at",
             [],
             |row| {
-                Ok(Some(PlayerName {
-                    uuid: row.get(0)?,
-                    name: row.get(1)?,
-                    at: time(row.get(2)?),
-                }))
+                let (name, at) = (row.get(1)?, time(row.get(2)?));
+                Ok(player_uuid(row.get(0)?).map(|uuid| PlayerName { uuid, name, at }))
             },
         )
     }

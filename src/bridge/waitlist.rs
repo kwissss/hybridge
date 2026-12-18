@@ -193,7 +193,7 @@ impl Core {
                     let text = "You need a linked Minecraft account to join the waitlist. Run /link first.";
                     return vec![reply(text, RED)];
                 };
-                if self.listed(&link.uuid) == Some(true) {
+                if self.listed(link.uuid) == Some(true) {
                     return vec![reply("You are already in the guild.", RED)];
                 }
                 self.waitlist.queue.push(member);

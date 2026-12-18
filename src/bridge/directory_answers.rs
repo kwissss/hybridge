@@ -31,7 +31,7 @@ impl Core {
         // A kicker without a UUID leaves the kick without a kicker.
         for ((uuid, at), found) in self.kicking.collect(announcement) {
             if let Ok(kicker) = found {
-                actions.extend(self.kicker_found(&uuid, at, kicker.uuid));
+                actions.extend(self.kicker_found(uuid, at, kicker.uuid));
             }
         }
         for (message, found) in self.chat_posts.finding.collect(announcement) {

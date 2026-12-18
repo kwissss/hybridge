@@ -189,9 +189,21 @@ fn alex_and_bob() -> (Settings, Kept) {
         stay(Some(30), None),
         Kept {
             ..seen_members(&[
-                ("a1", "Alex", LONG_AGO),
-                ("b2", "Bob", 1_699_900_000),
-                ("c3", "Steve", LONG_AGO),
+                (
+                    player_uuid("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"),
+                    "Alex",
+                    LONG_AGO,
+                ),
+                (
+                    player_uuid("b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"),
+                    "Bob",
+                    1_699_900_000,
+                ),
+                (
+                    player_uuid("c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"),
+                    "Steve",
+                    LONG_AGO,
+                ),
             ])
         },
     )
@@ -251,7 +263,7 @@ fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list()
             stay(Some(30), None).with_protected_ranks(vec!["Officer".into()]),
             Kept {
                 links: vec![Link {
-                    uuid: "a1".into(),
+                    uuid: player_uuid("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"),
                     ..super::auto_links::link(8, "Alex")
                 }],
                 inactivity_notices: vec![InactivityNotice {
@@ -260,9 +272,21 @@ fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list()
                     until: std::time::UNIX_EPOCH + Duration::from_secs(1_701_000_000),
                 }],
                 ..seen_members(&[
-                    ("a1", "Alex", LONG_AGO),
-                    ("b2", "Bob", LONG_AGO),
-                    ("c3", "Steve", LONG_AGO),
+                    (
+                        player_uuid("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"),
+                        "Alex",
+                        LONG_AGO,
+                    ),
+                    (
+                        player_uuid("b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"),
+                        "Bob",
+                        LONG_AGO,
+                    ),
+                    (
+                        player_uuid("c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"),
+                        "Steve",
+                        LONG_AGO,
+                    ),
                 ])
             },
         ),
@@ -305,7 +329,7 @@ fn listed_with_guild(stay: Settings, guild: &str) -> (Core, Instant) {
         listed("[VIP] Steve ●  Bob ●  ", &[false, false]),
     ]);
     feed(&mut core, list, later);
-    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), guild), later);
+    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), guild), later);
     (core, later)
 }
 
@@ -334,7 +358,7 @@ fn with_a_key_the_list_holds_the_members_under_the_guild_experience() {
 fn guild_experience_judges_a_member_whom_the_bridge_never_saw() {
     let guild = guild_with(&[(BRIDGE_ACCOUNT, 0), (STEVE, 12_345), (BOB, 500)]);
     let (mut core, later) = listed_with_guild(stay(None, Some(20_000)), &guild);
-    core.handle(fetched(Fetch::NameOfUuid(BOB.into()), MOJANG_BOB), later);
+    core.handle(fetched(Fetch::NameOfUuid(BOB), MOJANG_BOB), later);
     let shown = review(&mut core, later);
     assert!(
         shown.ends_with(
@@ -378,6 +402,6 @@ fn a_new_read_of_the_guild_keeps_the_last_answer() {
     let (mut core, later) = listed_with_key(stay(None, Some(20_000)));
     let hour_later = later + Duration::from_secs(3_601);
     let opened = admin_opens(&mut core, hour_later);
-    assert!(opened.contains(&Action::Fetch(Fetch::Guild(BRIDGE_ACCOUNT.into()))));
+    assert!(opened.contains(&Action::Fetch(Fetch::Guild(BRIDGE_ACCOUNT))));
     assert!(review(&mut core, hour_later).contains("**1 member fails the stay conditions.**"));
 }

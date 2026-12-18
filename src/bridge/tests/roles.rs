@@ -334,7 +334,7 @@ fn every_guild_member_role_is_given_in_the_guild_and_taken_on_leaving() {
     );
 }
 
-fn join_role_settings(given: Vec<(String, NonZeroU64)>) -> (Settings, Kept) {
+fn join_role_settings(given: Vec<(PlayerUuid, NonZeroU64)>) -> (Settings, Kept) {
     let (settings, kept) = synced_settings();
     (
         settings.with_join_roles(vec![role(EVENTS), role(JOIN)]),
@@ -346,9 +346,9 @@ fn join_role_settings(given: Vec<(String, NonZeroU64)>) -> (Settings, Kept) {
 }
 
 fn given(roles: &[u64]) -> Action {
-    let steve = super::auto_links::STEVE.to_string();
+    let steve = super::auto_links::STEVE;
     Action::Save(Part::GivenJoinRoles(
-        roles.iter().map(|&id| (steve.clone(), role(id))).collect(),
+        roles.iter().map(|&id| (steve, role(id))).collect(),
     ))
 }
 
@@ -394,7 +394,7 @@ fn join_roles_are_given_once_and_taken_when_the_member_leaves() {
 
 #[test]
 fn join_roles_given_before_a_restart_are_not_given_again() {
-    let steve = super::auto_links::STEVE.to_string();
+    let steve = super::auto_links::STEVE;
     let (mut core, now) = connected_core_with(join_role_settings(vec![(steve, role(EVENTS))]));
     assert_eq!(
         read_members(&mut core, now),

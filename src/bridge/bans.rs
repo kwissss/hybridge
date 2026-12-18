@@ -9,13 +9,12 @@ use super::commands::{self, failure_card};
 use super::directory::{Player, Unknown, Waiting};
 use super::officer_actions::{Asker, Lookup, OfficerAction, Reply, Work};
 use super::panel_pages::Area;
-use super::{Action, Card, Core, Interaction, Part, Response, durations, in_game};
+use super::{Action, Card, Core, Interaction, Part, PlayerUuid, Response, durations, in_game};
 
 // A player whom the guild keeps out. It follows the UUID, so a new name does not escape it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ban {
-    // Lowercase, without dashes.
-    pub uuid: String,
+    pub uuid: PlayerUuid,
     pub reason: String,
     pub officer: NonZeroU64,
     pub at: SystemTime,
@@ -42,7 +41,7 @@ impl Bans {
         &self.list
     }
 
-    pub(super) fn of(&self, uuid: &str) -> Option<&Ban> {
+    pub(super) fn of(&self, uuid: PlayerUuid) -> Option<&Ban> {
         self.list.iter().find(|ban| ban.uuid == uuid)
     }
 }
@@ -108,7 +107,7 @@ impl Core {
     }
 
     pub(super) fn ban_check(&self, player: &Player) -> Result<(), String> {
-        match self.bans.of(&player.uuid) {
+        match self.bans.of(player.uuid) {
             Some(_) => Err(format!("{} is already banned.", player.name)),
             None => Ok(()),
         }
@@ -168,7 +167,7 @@ impl Core {
         let text = format!("Banned **{player}**{until}. Reason: {}", ban.reason);
         let mut actions: Vec<Action> = running.into_iter().collect();
         // Without a member list, the player may still be in the guild.
-        if self.listed(&ban.uuid) == Some(false) {
+        if self.listed(ban.uuid) == Some(false) {
             actions.extend(reply.answer(Card::titled("Ban", &text, GREEN)));
         } else {
             let line = self.kick_line(&player, &ban.reason);

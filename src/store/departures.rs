@@ -1,6 +1,6 @@
 use rusqlite::params;
 
-use super::{Store, discord_id, sql_id, time, unix};
+use super::{Store, discord_id, player_uuid, sql_id, time, unix};
 use crate::bridge::{Departure, Kick};
 
 impl Store {
@@ -17,13 +17,12 @@ impl Store {
                         officer,
                         reason: row.get::<_, Option<String>>(5)?.unwrap_or_default(),
                     }),
-                    (true, None) => Some(Kick::Game { by: row.get(4)? }),
+                    (true, None) => Some(Kick::Game {
+                        by: row.get::<_, Option<String>>(4)?.and_then(player_uuid),
+                    }),
                 };
-                Ok(Some(Departure {
-                    uuid: row.get(0)?,
-                    at: time(row.get(1)?),
-                    kick,
-                }))
+                let at = time(row.get(1)?);
+                Ok(player_uuid(row.get(0)?).map(|uuid| Departure { uuid, at, kick }))
             },
         )
     }

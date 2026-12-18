@@ -95,21 +95,25 @@ fn wall(seconds: u64) -> SystemTime {
     unix_time(1_700_000_000 + seconds)
 }
 
+const fn player_uuid(text: &str) -> PlayerUuid {
+    PlayerUuid::parse(text).unwrap()
+}
+
 // Guild members as (UUID, name, Unix time when the bridge last saw them). The player directory
 // knows each name since that time.
-fn seen_members(rows: &[(&str, &str, u64)]) -> Kept {
+fn seen_members(rows: &[(PlayerUuid, &str, u64)]) -> Kept {
     Kept {
         last_seen: rows
             .iter()
             .map(|(uuid, _, at)| Seen {
-                uuid: (*uuid).into(),
+                uuid: *uuid,
                 at: unix_time(*at),
             })
             .collect(),
         player_names: rows
             .iter()
             .map(|(uuid, name, at)| PlayerName {
-                uuid: (*uuid).into(),
+                uuid: *uuid,
                 name: (*name).into(),
                 at: unix_time(*at),
             })
@@ -217,7 +221,7 @@ fn join_card(section: &str) -> Action {
 }
 
 // A card whose player the player directory knows, so the adapter gets the head by UUID.
-fn known(mut action: Action, uuid: &str) -> Action {
+fn known(mut action: Action, uuid: PlayerUuid) -> Action {
     match &mut action {
         Action::PostCard { card, .. }
         | Action::Post {
@@ -229,7 +233,7 @@ fn known(mut action: Action, uuid: &str) -> Action {
         | Action::Respond {
             response: Response::UpdateCard(card) | Response::PrivateCard(card),
             ..
-        } => card.head_uuid = Some(uuid.into()),
+        } => card.head_uuid = Some(uuid),
         _ => panic!("{action:?} has no card"),
     }
     action
@@ -362,7 +366,7 @@ fn core_from(start: impl Start) -> Core {
 // The adapter's report of a login, with the bridge account's UUID.
 fn account_login(name: &str) -> Event {
     let uuid = match name {
-        "KRISTIAAAAAAAAAN" => members_page::BRIDGE_ACCOUNT.into(),
+        "KRISTIAAAAAAAAAN" => members_page::BRIDGE_ACCOUNT,
         _ => auto_links::uuid_for(name),
     };
     Event::BridgeAccount {
@@ -606,7 +610,7 @@ fn ranked_kept() -> Kept {
         player_names: names
             .into_iter()
             .map(|(uuid, name)| PlayerName {
-                uuid: uuid.into(),
+                uuid,
                 name: name.into(),
                 at: wall(0),
             })

@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 
 use super::{
     BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, Link, MessageRef, Panel,
-    PanelInput, Part, Post, PostTag,
+    PanelInput, Part, PlayerUuid, Post, PostTag,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -19,10 +19,10 @@ pub enum Event {
     Disconnected(Side),
     // Hypixel closed the connection, with the reason it gave.
     Closed(String),
-    // The bridge account logged in, with its name and its UUID without dashes.
+    // The bridge account logged in, with its name and its UUID.
     BridgeAccount {
         name: String,
-        uuid: String,
+        uuid: PlayerUuid,
     },
     Tick,
     ShuttingDown,
@@ -60,7 +60,7 @@ pub enum Event {
     HeadEmojis(Option<Vec<HeadEmoji>>),
     // The new emoji of a player's head, or None when the upload failed.
     HeadEmojiUploaded {
-        uuid: String,
+        uuid: PlayerUuid,
         emoji: Option<NonZeroU64>,
     },
 }
@@ -313,7 +313,7 @@ pub enum Action {
     // Uploads the head of the player with this UUID as an application emoji, after it deletes
     // the emoji that it replaces. Event::HeadEmojiUploaded answers.
     UploadHeadEmoji {
-        uuid: String,
+        uuid: PlayerUuid,
         replaces: Option<NonZeroU64>,
     },
     // A DM with a card, whose message ID nobody needs.

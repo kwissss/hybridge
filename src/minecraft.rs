@@ -9,7 +9,7 @@ use azalea::{ClientBuilder, Event as GameEvent, FormattedText};
 use tokio::sync::mpsc;
 use tracing::{debug, error, info, warn};
 
-use crate::bridge::{ChatText, Event, SEND_INTERVAL, Side, stop_reason};
+use crate::bridge::{ChatText, Event, PlayerUuid, SEND_INTERVAL, Side, stop_reason};
 use crate::store::Store;
 
 const SERVER: &str = "mc.hypixel.net";
@@ -83,7 +83,8 @@ pub async fn run(
         let _ = events
             .send(Event::BridgeAccount {
                 name: account.username().to_string(),
-                uuid: account.uuid().simple().to_string(),
+                uuid: PlayerUuid::parse(&account.uuid().simple().to_string())
+                    .expect("a simple UUID is 32 lowercase hex digits"),
             })
             .await;
         let session: Arc<Mutex<Session>> = Arc::default();

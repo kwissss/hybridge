@@ -4,7 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 use serde_json::Value;
 
 use super::fetch_queue::{Fetch, Fetched, unavailable};
-use super::{Action, CardHead, Core, Part, Post, Response};
+use super::{Action, CardHead, Core, Part, PlayerUuid, Post, Response};
 
 // Mojang lets another player take a changed name only after 37 days, so a stored answer
 // never points at the wrong player.
@@ -13,7 +13,7 @@ const FRESH: Duration = Duration::from_secs(14 * 24 * 3600);
 // A player's name and UUID as Mojang last gave them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayerName {
-    pub uuid: String,
+    pub uuid: PlayerUuid,
     pub name: String,
     pub at: SystemTime,
 }
@@ -21,7 +21,7 @@ pub struct PlayerName {
 // A player's UUID with the name that the player directory knows.
 #[derive(Clone)]
 pub(super) struct Player {
-    pub uuid: String,
+    pub uuid: PlayerUuid,
     pub name: String,
 }
 
@@ -115,7 +115,7 @@ impl<T> Waiting<T> {
 #[derive(Default)]
 pub(super) struct Directory {
     // The last name that Mojang gave for each UUID, which shows however old it is.
-    names: HashMap<String, PlayerName>,
+    names: HashMap<PlayerUuid, PlayerName>,
     // An answer from before this time names the UUID but finds no UUID for the name.
     fresh_since: Option<SystemTime>,
 }
@@ -125,14 +125,14 @@ impl Directory {
         Self {
             names: names
                 .into_iter()
-                .map(|answer| (answer.uuid.clone(), answer))
+                .map(|answer| (answer.uuid, answer))
                 .collect(),
             fresh_since: None,
         }
     }
 
-    pub fn name_of(&self, uuid: &str) -> Option<&str> {
-        self.names.get(uuid).map(|answer| answer.name.as_str())
+    pub fn name_of(&self, uuid: PlayerUuid) -> Option<&str> {
+        self.names.get(&uuid).map(|answer| answer.name.as_str())
     }
 
     fn fresh(&self, answer: &PlayerName) -> bool {
@@ -141,7 +141,7 @@ impl Directory {
 
     fn saved(&self) -> Action {
         let mut names: Vec<PlayerName> = self.names.values().cloned().collect();
-        names.sort_by(|a, b| a.uuid.cmp(&b.uuid));
+        names.sort_by_key(|answer| answer.uuid);
         Action::Save(Part::PlayerNames(names))
     }
 }
@@ -154,15 +154,11 @@ pub fn valid_player_name(name: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
 
-pub(super) fn valid_uuid(uuid: &str) -> bool {
-    uuid.len() == 32 && uuid.bytes().all(|byte| byte.is_ascii_hexdigit())
-}
-
 impl Core {
     // The newest answer for the name decides. A guild member's name finds the UUID however old
     // the answer is, because the member list shows a new name, whose check asks Mojang again.
     // Returns the UUID and the name as Mojang writes it. The login names the bridge account.
-    pub(super) fn known_player(&self, player: &str) -> Option<(&str, &str)> {
+    pub(super) fn known_player(&self, player: &str) -> Option<(PlayerUuid, &str)> {
         if let Some(account) = self.bridge_account_player()
             && account.1.eq_ignore_ascii_case(player)
         {
@@ -173,8 +169,8 @@ impl Core {
             .values()
             .filter(|answer| answer.name.eq_ignore_ascii_case(player))
             .max_by_key(|answer| answer.at)
-            .filter(|answer| self.directory.fresh(answer) || self.last_seen.has(&answer.uuid))
-            .map(|answer| (answer.uuid.as_str(), answer.name.as_str()))
+            .filter(|answer| self.directory.fresh(answer) || self.last_seen.has(answer.uuid))
+            .map(|answer| (answer.uuid, answer.name.as_str()))
     }
 
     // Mojang's answers also name players outside the guild, so they are no member names.
@@ -192,24 +188,24 @@ impl Core {
         }
     }
 
-    pub(super) fn uuid_of(&self, player: &str) -> Option<&str> {
+    pub(super) fn uuid_of(&self, player: &str) -> Option<PlayerUuid> {
         self.known_player(player).map(|(uuid, _)| uuid)
     }
 
-    pub(super) fn name_of(&self, uuid: &str) -> Option<&str> {
+    pub(super) fn name_of(&self, uuid: PlayerUuid) -> Option<&str> {
         match self.bridge_account_player() {
             Some((account, name)) if account == uuid => Some(name),
             _ => self.directory.name_of(uuid),
         }
     }
 
-    fn bridge_account_player(&self) -> Option<(&str, &str)> {
+    fn bridge_account_player(&self) -> Option<(PlayerUuid, &str)> {
         Some((self.bridge_account.uuid()?, self.bridge_account.name()?))
     }
 
     // A UUID that the directory cannot name yet shows as itself, until find_name names it.
-    pub(super) fn shown_name<'a>(&'a self, uuid: &'a str) -> &'a str {
-        self.name_of(uuid).unwrap_or(uuid)
+    pub(super) fn shown_name<'a>(&'a self, uuid: &'a PlayerUuid) -> &'a str {
+        self.name_of(*uuid).unwrap_or(uuid.as_str())
     }
 
     // The answer comes as an announcement, at once when the directory knows the name.
@@ -217,7 +213,7 @@ impl Core {
         let name = player.to_ascii_lowercase();
         let answer = match self.known_player(player) {
             Some((uuid, name)) => Ok(Player {
-                uuid: uuid.into(),
+                uuid,
                 name: name.into(),
             }),
             None if !valid_player_name(player) => Err(Missing::Invalid),
@@ -227,11 +223,11 @@ impl Core {
     }
 
     // Nobody waits for the answer. It shows on the pages that name members.
-    pub(super) fn find_name(&mut self, uuid: &str, now: Instant) -> Vec<Action> {
-        if self.name_of(uuid).is_some() || !valid_uuid(uuid) {
+    pub(super) fn find_name(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
+        if self.name_of(uuid).is_some() {
             return vec![];
         }
-        self.fetch(Fetch::NameOfUuid(uuid.into()), now)
+        self.fetch(Fetch::NameOfUuid(uuid), now)
     }
 
     pub(super) fn directory_tick(&mut self, now: Instant) {
@@ -243,12 +239,12 @@ impl Core {
     // names do not grow without end. A page that still needs a name gets it back through
     // find_name.
     pub(super) fn forget_unused_names(&mut self) {
-        let shown: HashSet<String> = (self.links.links.iter())
+        let shown: HashSet<PlayerUuid> = (self.links.links.iter())
             .chain(&self.auto_links.notices)
-            .map(|link| link.uuid.clone())
-            .chain(self.bans.all().iter().map(|ban| ban.uuid.clone()))
-            .chain(self.last_seen.uuids().map(String::from))
-            .chain(self.kicker_uuids().map(String::from))
+            .map(|link| link.uuid)
+            .chain(self.bans.all().iter().map(|ban| ban.uuid))
+            .chain(self.last_seen.uuids())
+            .chain(self.kicker_uuids())
             .collect();
         let directory = &mut self.directory;
         let fresh_since = directory.fresh_since;
@@ -269,18 +265,18 @@ impl Core {
         let mut actions = Vec::new();
         if let Some(Some((uuid, name))) = &answer {
             let answer = PlayerName {
-                uuid: uuid.clone(),
+                uuid: *uuid,
                 name: name.clone(),
                 at: self.wall_time(now),
             };
-            let before = self.directory.names.insert(uuid.clone(), answer);
+            let before = self.directory.names.insert(*uuid, answer);
             actions.push(self.directory.saved());
             if let Some(before) = before.filter(|before| !before.name.eq_ignore_ascii_case(name)) {
-                if self.last_seen.has(uuid) {
-                    actions.extend(self.name_changed(uuid, &before.name, name));
+                if self.last_seen.has(*uuid) {
+                    actions.extend(self.name_changed(*uuid, &before.name, name));
                 }
                 let player = Player {
-                    uuid: uuid.clone(),
+                    uuid: *uuid,
                     name: name.clone(),
                 };
                 actions.extend(self.name_announced(&player, now));
@@ -320,17 +316,15 @@ impl Core {
                 _ => continue,
             };
             card.head_uuid = match &card.head {
-                Some(CardHead::Thumbnail(player)) => self.uuid_of(player).map(String::from),
+                Some(CardHead::Thumbnail(player)) => self.uuid_of(player),
                 _ => None,
             };
         }
     }
 }
 
-pub fn player_of(body: &str) -> Option<(String, String)> {
+pub fn player_of(body: &str) -> Option<(PlayerUuid, String)> {
     let json: Value = serde_json::from_str(body).ok()?;
-    let uuid = json["id"].as_str()?;
-    let name = json["name"].as_str()?;
-    (uuid.len() == 32 && uuid.bytes().all(|byte| byte.is_ascii_hexdigit()))
-        .then(|| (uuid.to_ascii_lowercase(), name.to_string()))
+    let uuid = PlayerUuid::parse(&json["id"].as_str()?.to_ascii_lowercase())?;
+    Some((uuid, json["name"].as_str()?.to_string()))
 }

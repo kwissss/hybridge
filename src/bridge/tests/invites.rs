@@ -17,7 +17,7 @@ pub(super) fn named() -> Kept {
         player_names: [(STEVE, "Steve"), (BRIDGE_ACCOUNT, "KRISTIAAAAAAAAAN")]
             .into_iter()
             .map(|(uuid, name)| PlayerName {
-                uuid: uuid.into(),
+                uuid,
                 name: name.into(),
                 at: wall(0),
             })

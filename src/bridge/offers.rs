@@ -6,7 +6,7 @@ use super::chat_line::{self, Notification};
 use super::panel_pages::Area;
 use super::posts::Owner;
 use super::runner::Outcome;
-use super::{Action, Button, ButtonPress, Card, Core, MessageRef, Post, Response};
+use super::{Action, Button, ButtonPress, Card, Core, MessageRef, PlayerUuid, Post, Response};
 
 // An offer holds the slot this long, because the player can be offline at the invite.
 const OFFER_TIME: Duration = Duration::from_secs(24 * 3600);
@@ -18,8 +18,8 @@ const CHECK_INTERVAL: Duration = Duration::from_secs(3600);
 #[derive(Debug, Clone, PartialEq)]
 pub struct Offer {
     pub member: NonZeroU64,
-    // The linked player, lowercase, without dashes.
-    pub uuid: String,
+    // The linked player.
+    pub uuid: PlayerUuid,
     pub left: Duration,
     // The DM about the offer, once Discord took it.
     pub dm: Option<MessageRef>,
@@ -27,7 +27,7 @@ pub struct Offer {
 
 pub(super) struct Held {
     pub(super) member: NonZeroU64,
-    uuid: String,
+    uuid: PlayerUuid,
     pub(super) until: Instant,
     dm: Option<MessageRef>,
 }
@@ -36,7 +36,7 @@ impl Held {
     pub(super) fn stored(&self, now: Instant) -> Offer {
         Offer {
             member: self.member,
-            uuid: self.uuid.clone(),
+            uuid: self.uuid,
             left: self.until.saturating_duration_since(now),
             dm: self.dm,
         }
@@ -89,7 +89,7 @@ impl Core {
     }
 
     // The UUID decides, so a new name keeps the offer.
-    pub(super) fn offer_of(&self, uuid: &str) -> Option<usize> {
+    pub(super) fn offer_of(&self, uuid: PlayerUuid) -> Option<usize> {
         self.waitlist
             .offers
             .iter()
@@ -147,10 +147,10 @@ impl Core {
         while open > 0 && !self.waitlist.queue.is_empty() {
             let member = self.waitlist.queue.remove(0);
             // A player who lost the link or joined meanwhile leaves the queue.
-            let Some(uuid) = self.links.of_discord(member).map(|link| link.uuid.clone()) else {
+            let Some(uuid) = self.links.of_discord(member).map(|link| link.uuid) else {
                 continue;
             };
-            if self.listed(&uuid) == Some(true) {
+            if self.listed(uuid) == Some(true) {
                 continue;
             }
             actions.extend(self.offer(member, uuid, now));
@@ -163,7 +163,7 @@ impl Core {
         actions
     }
 
-    fn offer(&mut self, member: NonZeroU64, uuid: String, now: Instant) -> Vec<Action> {
+    fn offer(&mut self, member: NonZeroU64, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
         let player = self.shown_name(&uuid).to_string();
         self.invite_on_own(&player, member);
         let held = Held {
@@ -299,7 +299,7 @@ impl Core {
     }
 
     // The offer holder joined the guild, through the invite or a join request.
-    pub(super) fn offer_joined(&mut self, uuid: &str, now: Instant) -> Vec<Action> {
+    pub(super) fn offer_joined(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
         let Some(index) = self.offer_of(uuid) else {
             return vec![];
         };

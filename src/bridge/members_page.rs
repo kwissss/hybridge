@@ -14,7 +14,7 @@ use super::member_list::{ListWanted, Member};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, button};
-use super::{Action, Core};
+use super::{Action, Core, PlayerUuid};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
@@ -58,7 +58,7 @@ impl Core {
     pub(super) fn read_guild(&mut self, now: Instant) -> Vec<Action> {
         self.members.reading = true;
         self.want_member_list(ListWanted::Fresh);
-        let account = self.bridge_account.uuid().map(String::from);
+        let account = self.bridge_account.uuid();
         let Some(uuid) = account.filter(|_| self.settings.lookups()) else {
             self.members.guild = None;
             self.members.guild_reading = false;
@@ -85,8 +85,8 @@ impl Core {
         let mut actions = Vec::new();
         if let Ok(guild) = &guild {
             for (uuid, member) in &guild.members {
-                actions.extend(self.joined_on(uuid, member.joined));
-                actions.extend(self.find_name(uuid, now));
+                actions.extend(self.joined_on(*uuid, member.joined));
+                actions.extend(self.find_name(*uuid, now));
             }
         }
         self.members.guild = Some(guild);
@@ -116,11 +116,11 @@ impl Core {
         Some(guild.as_ref().map_err(String::as_str))
     }
 
-    pub(super) fn api_member(&self, uuid: &str) -> Option<&ApiMember> {
+    pub(super) fn api_member(&self, uuid: PlayerUuid) -> Option<&ApiMember> {
         let Some(Ok(guild)) = self.api_guild() else {
             return None;
         };
-        guild.members.get(uuid)
+        guild.members.get(&uuid)
     }
 
     pub(super) fn members_closed(&mut self, panel: NonZeroU64) {
@@ -191,7 +191,7 @@ impl Core {
         let online = members
             .iter()
             .filter_map(|member| member.uuid)
-            .filter(|uuid| matches!(self.presence(uuid), Presence::Online))
+            .filter(|uuid| matches!(self.presence(*uuid), Presence::Online))
             .count();
         let paging = Paging::new(
             members.len(),

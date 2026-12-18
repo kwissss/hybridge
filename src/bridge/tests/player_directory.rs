@@ -3,13 +3,13 @@ use super::members_page::{BRIDGE_ACCOUNT, edited, fetches, opened_with_key};
 use super::moderation::officer_slash;
 use super::*;
 
-pub(super) const BOB: &str = "b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0";
+pub(super) const BOB: PlayerUuid = player_uuid("b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0");
 pub(super) const MOJANG_BOB: &str = r#"{"id":"b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0","name":"Bob"}"#;
 const DAY: u64 = 86_400;
 
 fn steve_named(at: SystemTime) -> PlayerName {
     PlayerName {
-        uuid: STEVE.into(),
+        uuid: STEVE,
         name: "Steve".into(),
         at,
     }
@@ -20,7 +20,7 @@ fn ban_steve(core: &mut Core, now: Instant) -> Vec<Action> {
 }
 
 // The guild endpoint's shape: each member joined at 1680000000 with the experience on one day.
-pub(super) fn guild_with(members: &[(&str, u64)]) -> String {
+pub(super) fn guild_with(members: &[(PlayerUuid, u64)]) -> String {
     let members: Vec<String> = members
         .iter()
         .map(|(uuid, experience)| {
@@ -87,16 +87,16 @@ fn a_stored_answer_older_than_14_days_asks_mojang_again() {
 fn mojang_names_a_member_from_the_guild_data_whom_the_bridge_never_saw() {
     let (mut core, later) = opened_with_key();
     let guild = guild_with(&[(BRIDGE_ACCOUNT, 0), (STEVE, 12_345), (BOB, 500)]);
-    let answer = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), &guild), later);
+    let answer = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild), later);
     // The bridge account's UUID came from Mojang before, and Steve's from his last seen row.
-    assert_eq!(fetches(&answer), [&Fetch::NameOfUuid(BOB.into())]);
+    assert_eq!(fetches(&answer), [&Fetch::NameOfUuid(BOB)]);
     assert!(edited(&answer).contains("⚫ **Bob** · not seen yet\n"));
-    let named = core.handle(fetched(Fetch::NameOfUuid(BOB.into()), MOJANG_BOB), later);
+    let named = core.handle(fetched(Fetch::NameOfUuid(BOB), MOJANG_BOB), later);
     assert!(
         named.iter().any(|action| matches!(
             action,
             Action::Save(Part::PlayerNames(answers)) if answers.contains(&PlayerName {
-                uuid: BOB.into(),
+                uuid: BOB,
                 name: "Bob".into(),
                 at: wall(8),
             })
@@ -116,7 +116,7 @@ fn mojang_names_a_member_from_the_guild_data_whom_the_bridge_never_saw() {
 fn a_stored_name_needs_no_mojang_request() {
     let guild = guild_with(&[(BRIDGE_ACCOUNT, 0), (STEVE, 12_345), (BOB, 500)]);
     let bob = PlayerName {
-        uuid: BOB.into(),
+        uuid: BOB,
         name: "Bob".into(),
         at: wall(0),
     };
@@ -132,8 +132,8 @@ fn a_stored_name_needs_no_mojang_request() {
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
     super::members_page::feed(&mut core, bob_listed(), later);
-    let answer = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), &guild), later);
-    assert_eq!(fetches(&answer), [&Fetch::NameOfUuid(STEVE.into())]);
+    let answer = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild), later);
+    assert_eq!(fetches(&answer), [&Fetch::NameOfUuid(STEVE)]);
     assert!(
         edited(&answer).contains("⚫ **Bob** · not seen yet · 500 guild experience in 7 days"),
         "{answer:?}"
@@ -153,15 +153,15 @@ fn bob_listed() -> Vec<Event> {
 #[test]
 fn mojang_requests_go_out_five_at_a_time_and_a_waiting_member_goes_first() {
     let (mut core, later) = opened_with_key();
-    let uuids: Vec<String> = (1..=7).map(|n| format!("{n:032x}")).collect();
-    let mut members: Vec<(&str, u64)> = uuids.iter().map(|uuid| (uuid.as_str(), 1)).collect();
+    let uuids: Vec<PlayerUuid> = (1..=7).map(|n| player_uuid(&format!("{n:032x}"))).collect();
+    let mut members: Vec<(PlayerUuid, u64)> = uuids.iter().map(|uuid| (*uuid, 1)).collect();
     members.push((BRIDGE_ACCOUNT, 0));
     let guild = guild_with(&members);
-    let answer = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), &guild), later);
+    let answer = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild), later);
     let names = |range: std::ops::Range<usize>| -> Vec<Fetch> {
         uuids[range]
             .iter()
-            .map(|uuid| Fetch::NameOfUuid(uuid.clone()))
+            .map(|uuid| Fetch::NameOfUuid(*uuid))
             .collect()
     };
     let owned =
@@ -206,7 +206,7 @@ fn a_card_carries_the_uuid_that_the_bridge_knows() {
         _ => None,
     });
     assert_eq!(
-        card.and_then(|card| card.head_uuid.as_deref()),
+        card.and_then(|card| card.head_uuid),
         Some(STEVE),
         "{picked:?}"
     );
@@ -221,7 +221,7 @@ fn two_features_waiting_on_one_name_cause_one_mojang_request() {
     assert!(!fetches(&lookup).contains(&&steve), "{lookup:?}");
     let answered = core.handle(fetched(steve, MOJANG_STEVE), now);
     assert!(
-        fetches(&answered).contains(&&Fetch::Profiles(STEVE.into())),
+        fetches(&answered).contains(&&Fetch::Profiles(STEVE)),
         "{answered:?}"
     );
     assert!(
@@ -232,9 +232,9 @@ fn two_features_waiting_on_one_name_cause_one_mojang_request() {
     );
 }
 
-fn ban_of(uuid: &str) -> Ban {
+fn ban_of(uuid: PlayerUuid) -> Ban {
     Ban {
-        uuid: uuid.into(),
+        uuid,
         reason: "griefing".into(),
         officer: NonZeroU64::new(8).unwrap(),
         at: wall(0),
@@ -260,7 +260,7 @@ fn a_name_older_than_14_days_still_shows() {
     let (mut core, now) = ready_core_with(without_key(Kept {
         bans: vec![ban_of(BOB)],
         player_names: vec![PlayerName {
-            uuid: BOB.into(),
+            uuid: BOB,
             name: "Bob".into(),
             at: wall(0) - Duration::from_secs(100 * DAY),
         }],
@@ -281,8 +281,8 @@ fn a_ban_without_a_known_name_shows_the_uuid_until_mojang_names_it() {
     let page = bans_page(&mut core, now);
     let shown = super::panel::text(super::panel::panel_of(&page));
     assert!(shown.contains(&format!("**{BOB}** · no end")), "{shown}");
-    assert_eq!(fetches(&page), [&Fetch::NameOfUuid(BOB.into())]);
-    let named = core.handle(fetched(Fetch::NameOfUuid(BOB.into()), MOJANG_BOB), now);
+    assert_eq!(fetches(&page), [&Fetch::NameOfUuid(BOB)]);
+    let named = core.handle(fetched(Fetch::NameOfUuid(BOB), MOJANG_BOB), now);
     assert!(edited(&named).contains("**Bob** · no end"), "{named:?}");
 }
 
@@ -290,19 +290,17 @@ fn a_ban_without_a_known_name_shows_the_uuid_until_mojang_names_it() {
 #[test]
 fn a_stale_name_that_nothing_shows_goes_at_the_start() {
     let old = wall(0) - Duration::from_secs(100 * DAY);
-    let named = |uuid: &str, name: &str| PlayerName {
-        uuid: uuid.into(),
+    let named = |uuid: PlayerUuid, name: &str| PlayerName {
+        uuid,
         name: name.into(),
         at: old,
     };
-    let banned = "ba11ba11ba11ba11ba11ba11ba11ba11";
-    let kicker = "b0551111111111111111111111111111";
+    let banned = player_uuid("ba11ba11ba11ba11ba11ba11ba11ba11");
+    let kicker = player_uuid("b0551111111111111111111111111111");
     let kick = Departure {
-        uuid: BOB.into(),
+        uuid: BOB,
         at: old,
-        kick: Some(Kick::Game {
-            by: Some(kicker.into()),
-        }),
+        kick: Some(Kick::Game { by: Some(kicker) }),
     };
     let (mut core, now) = ready_core_with(without_key(Kept {
         bans: vec![ban_of(banned)],

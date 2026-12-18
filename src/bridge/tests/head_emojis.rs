@@ -6,7 +6,7 @@ use super::*;
 const UPLOADED: u64 = 5001;
 
 // A head emoji, an en space, and then the bold name.
-fn head(uuid: &str, id: u64) -> String {
+fn head(uuid: PlayerUuid, id: u64) -> String {
     format!("<:{uuid}:{id}>\u{2002}")
 }
 
@@ -18,16 +18,16 @@ fn listed(heads: &[(&str, u64)]) -> Event {
     Event::HeadEmojis(Some(emojis.collect()))
 }
 
-fn uploaded(uuid: &str, emoji: Option<u64>) -> Event {
+fn uploaded(uuid: PlayerUuid, emoji: Option<u64>) -> Event {
     Event::HeadEmojiUploaded {
-        uuid: uuid.into(),
+        uuid,
         emoji: emoji.map(|id| NonZeroU64::new(id).unwrap()),
     }
 }
 
-fn upload(uuid: &str, replaces: Option<u64>) -> Action {
+fn upload(uuid: PlayerUuid, replaces: Option<u64>) -> Action {
     Action::UploadHeadEmoji {
-        uuid: uuid.into(),
+        uuid,
         replaces: replaces.map(|id| NonZeroU64::new(id).unwrap()),
     }
 }
@@ -70,7 +70,7 @@ fn handle(core: &mut Core, event: Event, now: Instant) -> Vec<Action> {
 
 #[test]
 fn a_notice_shows_the_players_head_emoji_before_the_bold_name() {
-    let (mut core, now) = heads_core(&[(STEVE, 77)]);
+    let (mut core, now) = heads_core(&[(STEVE.as_str(), 77)]);
     assert_eq!(
         handle(&mut core, joined("Steve"), now),
         [joined_card(&head(STEVE, 77), "Steve")]
@@ -79,7 +79,7 @@ fn a_notice_shows_the_players_head_emoji_before_the_bold_name() {
 
 #[test]
 fn a_heading_keeps_its_marks_before_the_head() {
-    let (mut core, now) = heads_core(&[(STEVE, 77)]);
+    let (mut core, now) = heads_core(&[(STEVE.as_str(), 77)]);
     let actions = handle(&mut core, line("[VIP] Steve joined the guild!"), now);
     let expected = format!("### {}👋 [VIP] Steve joined the guild!", head(STEVE, 77));
     assert_eq!(
@@ -135,7 +135,7 @@ fn a_notice_goes_without_the_head_when_the_upload_takes_5_seconds() {
 
 #[test]
 fn a_later_post_to_the_channel_waits_behind_a_notice_that_waits() {
-    let (mut core, now) = heads_core(&[(ALEX, 78)]);
+    let (mut core, now) = heads_core(&[(ALEX.as_str(), 78)]);
     handle(&mut core, joined("Steve"), now);
     assert_eq!(handle(&mut core, joined("Alex"), now), []);
     assert_eq!(
@@ -168,7 +168,7 @@ fn at_the_limit_the_least_recently_used_head_makes_room() {
         .enumerate()
         .map(|(n, name)| (name.as_str(), 1000 + n as u64))
         .collect();
-    emojis.extend([(ALEX, 1), (BOB, 2)]);
+    emojis.extend([(ALEX.as_str(), 1), (BOB.as_str(), 2)]);
     let (mut core, now) = heads_core(&emojis);
     handle(&mut core, joined("Alex"), now);
     assert_eq!(
@@ -201,7 +201,7 @@ fn the_card_chat_style_shows_the_head_before_the_name() {
         settings().with_chat_style(ChatStyle::Card),
         seen_members(&[(STEVE, "Steve", 1_600_000_000)]),
     ));
-    core.handle(listed(&[(STEVE, 77)]), Instant::now());
+    core.handle(listed(&[(STEVE.as_str(), 77)]), Instant::now());
     let actions = relay(&mut core, line("Guild > Steve [Member]: hi all"));
     let expected = Card {
         color: GRAY,

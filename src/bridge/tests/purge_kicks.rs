@@ -15,7 +15,18 @@ fn reviewed() -> (Core, Instant) {
         (
             stay(Some(30), None),
             Kept {
-                ..seen_members(&[("a1", "Alex", LONG_AGO), ("b2", "Bob", LONG_AGO)])
+                ..seen_members(&[
+                    (
+                        player_uuid("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"),
+                        "Alex",
+                        LONG_AGO,
+                    ),
+                    (
+                        player_uuid("b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"),
+                        "Bob",
+                        LONG_AGO,
+                    ),
+                ])
             },
         ),
         four_members(),
@@ -172,9 +183,21 @@ fn the_kicks_stop_when_their_panel_closes() {
             stay(Some(30), None),
             Kept {
                 ..seen_members(&[
-                    ("a1", "Alex", LONG_AGO),
-                    ("b2", "Bob", LONG_AGO),
-                    ("c3", "Carl", LONG_AGO),
+                    (
+                        player_uuid("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"),
+                        "Alex",
+                        LONG_AGO,
+                    ),
+                    (
+                        player_uuid("b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"),
+                        "Bob",
+                        LONG_AGO,
+                    ),
+                    (
+                        player_uuid("c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"),
+                        "Carl",
+                        LONG_AGO,
+                    ),
                 ])
             },
         ),
@@ -216,7 +239,7 @@ fn a_kick_names_a_member_who_renamed_after_the_review_by_the_new_name() {
     let (mut core, later) = listed_without_key(
         (
             stay(Some(30), None),
-            seen_members(&[(&alex, "Alex", LONG_AGO)]),
+            seen_members(&[(alex, "Alex", LONG_AGO)]),
         ),
         four_members(),
     );

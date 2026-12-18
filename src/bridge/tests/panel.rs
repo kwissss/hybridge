@@ -405,7 +405,7 @@ fn a_rejected_hypixel_key_alerts_once_and_shows_in_the_panel() {
     let (mut core, now) = ready_core();
     let response = |status: u16| {
         Event::Fetched(Fetched {
-            fetch: Fetch::Profiles("abc".into()),
+            fetch: Fetch::Profiles(player_uuid("abcabcabcabcabcabcabcabcabcabcab")),
             result: Ok(ApiResponse {
                 status,
                 body: r#"{"success":false,"cause":"Invalid API key"}"#.into(),

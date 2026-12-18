@@ -8,7 +8,7 @@ use super::directory::Player;
 use super::lookups::{Ask, Purpose};
 use super::panel_pages::Area;
 use super::runner::Owner;
-use super::{Action, Core, Part};
+use super::{Action, Core, Part, PlayerUuid};
 
 const DAY: Duration = Duration::from_secs(86_400);
 
@@ -93,10 +93,10 @@ pub(super) struct AutoRanks {
     pub(super) draft: Vec<RankRule>,
     pub(super) preview: Option<Preview>,
     // Each member's SkyBlock level by UUID, with the time of Hypixel's answer.
-    levels: HashMap<String, (u64, SystemTime)>,
-    fetching: HashSet<String>,
+    levels: HashMap<PlayerUuid, (u64, SystemTime)>,
+    fetching: HashSet<PlayerUuid>,
     // Asked since the page opened or the run started, so a failed fetch waits for the next one.
-    tried: HashSet<String>,
+    tried: HashSet<PlayerUuid>,
     running: bool,
 }
 
@@ -109,9 +109,9 @@ impl AutoRanks {
         }
     }
 
-    fn level(&self, uuid: &str) -> Option<u64> {
-        let (level, _) = self.levels.get(uuid)?;
-        (!self.fetching.contains(uuid)).then_some(*level)
+    fn level(&self, uuid: PlayerUuid) -> Option<u64> {
+        let (level, _) = self.levels.get(&uuid)?;
+        (!self.fetching.contains(&uuid)).then_some(*level)
     }
 
     pub(super) fn retry_levels(&mut self) {
@@ -175,16 +175,16 @@ impl Core {
             let mut level = None;
             if higher.iter().any(|(_, rule)| rule.level.is_some()) {
                 judgement.wanted.push(Player {
-                    uuid: uuid.to_string(),
+                    uuid,
                     name: name.clone(),
                 });
                 level = self.auto_ranks.level(uuid);
                 judgement.known += usize::from(level.is_some());
             }
             let experience = guild
-                .and_then(|guild| guild.members.get(uuid))
+                .and_then(|guild| guild.members.get(&uuid))
                 .map(|member| member.experience);
-            let days = self.join_dates.get(uuid).map(|date| {
+            let days = self.join_dates.get(&uuid).map(|date| {
                 wall.duration_since(date.joined)
                     .unwrap_or_default()
                     .as_secs()
@@ -307,18 +307,18 @@ impl Core {
             if fresh || ranks.fetching.contains(&uuid) || ranks.tried.contains(&uuid) {
                 continue;
             }
-            self.auto_ranks.tried.insert(uuid.clone());
+            self.auto_ranks.tried.insert(uuid);
             actions.extend(self.fetch_level(uuid, name, now));
         }
         actions
     }
 
-    fn fetch_level(&mut self, uuid: String, name: String, now: Instant) -> Vec<Action> {
-        self.auto_ranks.fetching.insert(uuid.clone());
+    fn fetch_level(&mut self, uuid: PlayerUuid, name: String, now: Instant) -> Vec<Action> {
+        self.auto_ranks.fetching.insert(uuid);
         let ask = Ask {
             requester: None,
             player: name.clone(),
-            purpose: Purpose::AutoRank(uuid.clone()),
+            purpose: Purpose::AutoRank(uuid),
         };
         let outcomes = self.lookups.uuid_found(ask, Ok(Player { uuid, name }), now);
         self.lookup_outcomes(outcomes, now)
@@ -327,7 +327,7 @@ impl Core {
     // None when Hypixel did not answer.
     pub(super) fn rank_level_found(
         &mut self,
-        uuid: String,
+        uuid: PlayerUuid,
         level: Option<u64>,
         now: Instant,
     ) -> Vec<Action> {
@@ -340,7 +340,7 @@ impl Core {
     }
 
     // A new member's level is ready for the next run.
-    pub(super) fn auto_ranks_joined(&mut self, uuid: &str, now: Instant) -> Vec<Action> {
+    pub(super) fn auto_ranks_joined(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
         let level_rule = self
             .auto_ranks
             .rules
@@ -349,7 +349,7 @@ impl Core {
         if !self.settings.auto_ranks() || !level_rule || !self.settings.lookups() {
             return vec![];
         }
-        let name = self.shown_name(uuid).to_string();
-        self.fetch_level(uuid.to_string(), name, now)
+        let name = self.shown_name(&uuid).to_string();
+        self.fetch_level(uuid, name, now)
     }
 }

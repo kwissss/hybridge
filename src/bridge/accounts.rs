@@ -8,7 +8,7 @@ use super::chat_line::Chat;
 use super::commands::{self, Level};
 use super::directory::{Player, Unknown, Waiting};
 use super::lookups::{Ask, LinkCheck, Purpose};
-use super::{Action, Button, Card, Core, Interaction, Part, Requester, Response};
+use super::{Action, Button, Card, Core, Interaction, Part, PlayerUuid, Requester, Response};
 
 // A link code works once, and only for this long.
 const CODE_LIFETIME: Duration = Duration::from_secs(600);
@@ -19,7 +19,7 @@ const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 #[derive(Debug, Clone, PartialEq)]
 pub struct Link {
     pub discord: NonZeroU64,
-    pub uuid: String,
+    pub uuid: PlayerUuid,
 }
 
 #[derive(Default)]
@@ -103,7 +103,7 @@ impl Core {
         self.link_of_uuid(self.uuid_of(player)?)
     }
 
-    pub(super) fn link_of_uuid(&self, uuid: &str) -> Option<&Link> {
+    pub(super) fn link_of_uuid(&self, uuid: PlayerUuid) -> Option<&Link> {
         self.links.links.iter().find(|link| link.uuid == uuid)
     }
 
@@ -441,7 +441,7 @@ impl Core {
     }
 
     // The UUID is the one that the Hypixel profile was fetched by.
-    pub(super) fn linked_by_profile(&mut self, ask: Ask, uuid: String) -> Vec<Action> {
+    pub(super) fn linked_by_profile(&mut self, ask: Ask, uuid: PlayerUuid) -> Vec<Action> {
         let (
             Purpose::Link(LinkCheck::Member { member, .. }),
             Some(Requester::Slash(interaction, _)),
@@ -499,7 +499,7 @@ impl Core {
         let link = found
             .as_ref()
             .ok()
-            .and_then(|player| self.link_of_uuid(&player.uuid))
+            .and_then(|player| self.link_of_uuid(player.uuid))
             .cloned();
         let player = match &found {
             Ok(player) => player.name.clone(),

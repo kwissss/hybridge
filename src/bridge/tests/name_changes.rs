@@ -31,7 +31,7 @@ fn name_changed_settings(linked: bool) -> (Settings, Kept) {
         Kept {
             links: if linked {
                 vec![Link {
-                    uuid: STEVE.into(),
+                    uuid: STEVE,
                     ..link(MEMBER, "OldSteve")
                 }]
             } else {
@@ -168,7 +168,7 @@ fn without_an_officer_channel_the_nickname_still_changes() {
 #[test]
 fn a_name_change_replaces_no_other_link() {
     let other = Link {
-        uuid: "01d5be0e01d5be0e01d5be0e01d5be0e".into(),
+        uuid: player_uuid("01d5be0e01d5be0e01d5be0e01d5be0e"),
         ..link(8, "Steve")
     };
     let (mut core, now) = ready_core_with({
@@ -178,7 +178,7 @@ fn a_name_change_replaces_no_other_link() {
             Kept {
                 links: vec![
                     Link {
-                        uuid: STEVE.into(),
+                        uuid: STEVE,
                         ..link(MEMBER, "OldSteve")
                     },
                     other.clone(),

@@ -4,7 +4,7 @@ use super::*;
 
 fn steve_seen(at: u64) -> Seen {
     Seen {
-        uuid: STEVE.into(),
+        uuid: STEVE,
         at: std::time::UNIX_EPOCH + Duration::from_secs(at),
     }
 }

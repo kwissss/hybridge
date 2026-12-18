@@ -56,7 +56,7 @@ fn a_code_in_guild_chat_links_the_accounts() {
     );
     let saved = Action::Save(Part::Links(vec![Link {
         discord: NonZeroU64::new(7).unwrap(),
-        uuid: STEVE.into(),
+        uuid: STEVE,
     }]));
     assert!(actions.contains(&saved), "{actions:?}");
     assert_eq!(
@@ -191,7 +191,7 @@ fn linking_never_shows_in_the_game() {
 // Recorded from Hypixel's player endpoint on 2026-11-29, trimmed to the social media links.
 const HYPIXEL_PLAYER: &str = include_str!("fixtures/hypixel_player_polarblunk.json");
 const MOJANG_POLARBLUNK: &str = include_str!("fixtures/mojang_polarblunk.json");
-const POLARBLUNK: &str = "02dc5178f7ec425484011a57a7442a2f";
+const POLARBLUNK: PlayerUuid = player_uuid("02dc5178f7ec425484011a57a7442a2f");
 
 fn profile_link(username: &str) -> Event {
     let mut event = link_slash(7, "t1", &["PolarBlunk"]);
@@ -219,13 +219,10 @@ fn the_hypixel_profile_links_when_it_names_the_member() {
             fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
             now
         )),
-        [Action::Fetch(Fetch::Player(POLARBLUNK.into()))]
+        [Action::Fetch(Fetch::Player(POLARBLUNK))]
     );
     assert_eq!(
-        core.handle(
-            fetched(Fetch::Player(POLARBLUNK.into()), HYPIXEL_PLAYER),
-            now
-        ),
+        core.handle(fetched(Fetch::Player(POLARBLUNK), HYPIXEL_PLAYER), now),
         [
             Action::EditResponse {
                 token: "t1".into(),
@@ -257,7 +254,7 @@ fn the_hypixel_profile_refuses_another_or_no_discord_account() {
             now,
         );
         assert_eq!(
-            core.handle(fetched(Fetch::Player(POLARBLUNK.into()), body), now),
+            core.handle(fetched(Fetch::Player(POLARBLUNK), body), now),
             [Action::EditResponse {
                 token: "t1".into(),
                 card: answer("Link", text, RED)

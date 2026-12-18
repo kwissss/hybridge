@@ -1,6 +1,6 @@
 use rusqlite::params;
 
-use super::{Store, discord_id, sql_id, time, unix};
+use super::{Store, discord_id, player_uuid, sql_id, time, unix};
 use crate::bridge::Ban;
 
 impl Store {
@@ -10,15 +10,17 @@ impl Store {
             "SELECT uuid, reason, officer, at, until FROM bans ORDER BY rowid",
             [],
             |row| {
-                let (uuid, reason) = (row.get(0)?, row.get(1)?);
+                let (uuid, reason) = (player_uuid(row.get(0)?), row.get(1)?);
                 let (at, until) = (time(row.get(3)?), row.get::<_, Option<i64>>(4)?.map(time));
-                Ok(discord_id(row.get(2)?).map(|officer| Ban {
-                    uuid,
-                    reason,
-                    officer,
-                    at,
-                    until,
-                }))
+                Ok(uuid
+                    .zip(discord_id(row.get(2)?))
+                    .map(|(uuid, officer)| Ban {
+                        uuid,
+                        reason,
+                        officer,
+                        at,
+                        until,
+                    }))
             },
         )
     }

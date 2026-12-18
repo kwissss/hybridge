@@ -1,7 +1,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use super::Button;
 use super::commands::valid_player_name;
+use super::{Button, PlayerUuid};
 
 // Discord's own green and red.
 pub const GREEN: u32 = 0x57F287;
@@ -29,7 +29,7 @@ pub struct Card {
     pub color: u32,
     pub head: Option<CardHead>,
     // The UUID of the thumbnail's player, if the player directory knows it.
-    pub head_uuid: Option<String>,
+    pub head_uuid: Option<PlayerUuid>,
     pub sections: Vec<String>,
     pub buttons: Vec<Button>,
 }
@@ -43,7 +43,7 @@ pub enum CardHead {
     // before the card goes out, or leaves it out.
     Emoji(String),
     // The head emoji of the player with this UUID.
-    Uuid(String),
+    Uuid(PlayerUuid),
     // The card of the guild notification with this number, which waits for its player's UUID.
     Notification(u64),
 }

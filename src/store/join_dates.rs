@@ -1,6 +1,6 @@
 use rusqlite::params;
 
-use super::{Store, time, unix};
+use super::{Store, player_uuid, time, unix};
 use crate::bridge::JoinDate;
 
 impl Store {
@@ -10,10 +10,12 @@ impl Store {
             "SELECT uuid, joined, celebrated FROM join_dates ORDER BY rowid",
             [],
             |row| {
-                Ok(Some(JoinDate {
-                    uuid: row.get(0)?,
-                    joined: time(row.get(1)?),
-                    celebrated: row.get::<_, Option<i64>>(2)?.map(time),
+                let joined = time(row.get(1)?);
+                let celebrated = row.get::<_, Option<i64>>(2)?.map(time);
+                Ok(player_uuid(row.get(0)?).map(|uuid| JoinDate {
+                    uuid,
+                    joined,
+                    celebrated,
                 }))
             },
         )

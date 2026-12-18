@@ -3,8 +3,8 @@ use std::time::{Duration, SystemTime};
 
 use rusqlite::params;
 
-use super::{Store, discord_id, sql_id, unix};
-use crate::bridge::{Invite, Link, Refusal};
+use super::{Store, discord_id, player_uuid, sql_id, unix};
+use crate::bridge::{Invite, Link, PlayerUuid, Refusal};
 
 impl Store {
     pub(super) fn links(&self) -> Vec<Link> {
@@ -13,8 +13,10 @@ impl Store {
             "SELECT discord, uuid FROM links ORDER BY rowid",
             [],
             |row| {
-                let uuid = row.get(1)?;
-                Ok(discord_id(row.get(0)?).map(|discord| Link { discord, uuid }))
+                let uuid = player_uuid(row.get(1)?);
+                Ok(uuid
+                    .zip(discord_id(row.get(0)?))
+                    .map(|(uuid, discord)| Link { discord, uuid }))
             },
         )
     }
@@ -37,8 +39,10 @@ impl Store {
             "SELECT discord, uuid FROM link_notices ORDER BY rowid",
             [],
             |row| {
-                let uuid = row.get(1)?;
-                Ok(discord_id(row.get(0)?).map(|discord| Link { discord, uuid }))
+                let uuid = player_uuid(row.get(1)?);
+                Ok(uuid
+                    .zip(discord_id(row.get(0)?))
+                    .map(|(uuid, discord)| Link { discord, uuid }))
             },
         )
     }
@@ -61,12 +65,14 @@ impl Store {
             "SELECT uuid, discord, named FROM link_refusals ORDER BY rowid",
             [],
             |row| {
-                let (uuid, named) = (row.get(0)?, row.get(2)?);
-                Ok(discord_id(row.get(1)?).map(|member| Refusal {
-                    uuid,
-                    member,
-                    named,
-                }))
+                let (uuid, named) = (player_uuid(row.get(0)?), row.get(2)?);
+                Ok(uuid
+                    .zip(discord_id(row.get(1)?))
+                    .map(|(uuid, member)| Refusal {
+                        uuid,
+                        member,
+                        named,
+                    }))
             },
         )
     }
@@ -87,7 +93,7 @@ impl Store {
 
     // The core has no clock of its own, so the store keeps each mute's end as Unix time and
     // the core gets the time left.
-    pub(super) fn mutes(&self, now: SystemTime) -> Vec<(String, Duration)> {
+    pub(super) fn mutes(&self, now: SystemTime) -> Vec<(PlayerUuid, Duration)> {
         let now = unix(now);
         self.rows(
             "mutes",
@@ -95,17 +101,15 @@ impl Store {
             [now],
             |row| {
                 let until: i64 = row.get(1)?;
-                Ok(Some((
-                    row.get(0)?,
-                    Duration::from_secs(until.saturating_sub(now).unsigned_abs()),
-                )))
+                let left = Duration::from_secs(until.saturating_sub(now).unsigned_abs());
+                Ok(player_uuid(row.get(0)?).map(|uuid| (uuid, left)))
             },
         )
     }
 
     pub(super) fn save_mutes(
         &self,
-        mutes: &[(String, Duration)],
+        mutes: &[(PlayerUuid, Duration)],
         now: SystemTime,
     ) -> rusqlite::Result<()> {
         let now = unix(now);
@@ -121,21 +125,21 @@ impl Store {
         })
     }
 
-    pub(super) fn given_join_roles(&self) -> Vec<(String, NonZeroU64)> {
+    pub(super) fn given_join_roles(&self) -> Vec<(PlayerUuid, NonZeroU64)> {
         self.rows(
             "the given join roles",
             "SELECT uuid, role FROM given_join_roles ORDER BY rowid",
             [],
             |row| {
-                let uuid: String = row.get(0)?;
-                Ok(discord_id(row.get(1)?).map(|role| (uuid, role)))
+                let uuid = player_uuid(row.get(0)?);
+                Ok(uuid.zip(discord_id(row.get(1)?)))
             },
         )
     }
 
     pub(super) fn save_given_join_roles(
         &self,
-        given: &[(String, NonZeroU64)],
+        given: &[(PlayerUuid, NonZeroU64)],
     ) -> rusqlite::Result<()> {
         self.write("the given join roles", |transaction| {
             transaction.execute("DELETE FROM given_join_roles", [])?;
@@ -159,14 +163,16 @@ impl Store {
             [now],
             |row| {
                 let until: i64 = row.get(3)?;
-                let uuid = row.get(0)?;
+                let uuid = player_uuid(row.get(0)?);
                 let rank = row.get(2)?;
-                Ok(discord_id(row.get(1)?).map(|officer| Invite {
-                    uuid,
-                    officer,
-                    rank,
-                    left: Duration::from_secs(until.saturating_sub(now).unsigned_abs()),
-                }))
+                Ok(uuid
+                    .zip(discord_id(row.get(1)?))
+                    .map(|(uuid, officer)| Invite {
+                        uuid,
+                        officer,
+                        rank,
+                        left: Duration::from_secs(until.saturating_sub(now).unsigned_abs()),
+                    }))
             },
         )
     }

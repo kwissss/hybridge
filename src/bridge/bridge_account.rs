@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::chat_line::Rejection;
-use super::{AccountState, Action, Core, GREEN, RED, alert};
+use super::{AccountState, Action, Core, GREEN, PlayerUuid, RED, alert};
 
 // A mute can end without a line in chat, so a bridge account that cannot speak
 // writes the online line again after this long.
@@ -12,7 +12,7 @@ const SPEAK_CHECK_INTERVAL: Duration = Duration::from_secs(300);
 pub(super) struct BridgeAccount {
     name: Option<String>,
     // As the login gave it, so the player directory knows the account without Mojang.
-    uuid: Option<String>,
+    uuid: Option<PlayerUuid>,
     // Learned from the guild's own output, such as the online list.
     guild: Option<String>,
     // None until Hypixel shows how the bridge account stands.
@@ -25,15 +25,15 @@ impl BridgeAccount {
         self.name.as_deref()
     }
 
-    pub(super) fn uuid(&self) -> Option<&str> {
-        self.uuid.as_deref()
+    pub(super) fn uuid(&self) -> Option<PlayerUuid> {
+        self.uuid
     }
 
-    pub(super) fn is(&self, uuid: &str) -> bool {
-        self.uuid.as_deref() == Some(uuid)
+    pub(super) fn is(&self, uuid: PlayerUuid) -> bool {
+        self.uuid == Some(uuid)
     }
 
-    pub(super) fn logged_in(&mut self, name: String, uuid: String) {
+    pub(super) fn logged_in(&mut self, name: String, uuid: PlayerUuid) {
         self.name = Some(name);
         self.uuid = Some(uuid);
     }

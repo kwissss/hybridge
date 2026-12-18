@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::directory::{Player, Unknown};
 use super::posts::Owner;
-use super::{Action, Card, Core, MessageRef, Post, PostTag};
+use super::{Action, Card, Core, MessageRef, PlayerUuid, Post, PostTag};
 
 // A newer notice of the same player replaces one younger than this.
 const REPLACES: Duration = Duration::from_secs(3600);
@@ -20,7 +20,7 @@ pub enum LoginNotices {
 #[derive(Default)]
 pub(super) struct LoginNoticeState {
     // By UUID, the player's newest notice.
-    newest: HashMap<String, PostTag>,
+    newest: HashMap<PlayerUuid, PostTag>,
     notices: HashMap<PostTag, Notice>,
 }
 

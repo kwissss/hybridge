@@ -3,12 +3,12 @@ use std::time::{Instant, SystemTime};
 use super::answer_style::plural;
 use super::calendar::{date, is_leap};
 use super::cards::{GREEN, escaped};
-use super::{Action, Card, Chat, Core, Part};
+use super::{Action, Card, Chat, Core, Part, PlayerUuid};
 
 // When a guild member joined the guild. The UUID keeps it across name changes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct JoinDate {
-    pub uuid: String,
+    pub uuid: PlayerUuid,
     pub joined: SystemTime,
     // When the bridge last posted the member's anniversary.
     pub celebrated: Option<SystemTime>,
@@ -42,16 +42,16 @@ impl Core {
                 continue;
             }
             // A member with a last seen row or in the last guild data is still in the guild.
-            let in_guild = self.last_seen.has(&joined.uuid)
+            let in_guild = self.last_seen.has(joined.uuid)
                 || matches!(self.api_guild(), Some(Ok(guild)) if guild.members.contains_key(&joined.uuid));
             let (Some(years), Some(name), true) = (
                 years_today(joined.joined, today),
-                self.name_of(&joined.uuid),
+                self.name_of(joined.uuid),
                 in_guild,
             ) else {
                 continue;
             };
-            if self.bridge_account.is(&joined.uuid) {
+            if self.bridge_account.is(joined.uuid) {
                 continue;
             }
             let joined = JoinDate {
@@ -62,7 +62,7 @@ impl Core {
         }
         let mut actions = Vec::new();
         for (joined, _, _) in &due {
-            self.join_dates.insert(joined.uuid.clone(), joined.clone());
+            self.join_dates.insert(joined.uuid, joined.clone());
         }
         if !due.is_empty() {
             actions.push(self.save_join_dates());
@@ -84,29 +84,26 @@ impl Core {
     }
 
     // A rejoin brings a new join date, and the guild data corrects the time of a join line.
-    pub(super) fn joined_on(&mut self, uuid: &str, joined: SystemTime) -> Vec<Action> {
+    pub(super) fn joined_on(&mut self, uuid: PlayerUuid, joined: SystemTime) -> Vec<Action> {
         if self
             .join_dates
-            .get(uuid)
+            .get(&uuid)
             .is_some_and(|date| date.joined == joined)
         {
             return vec![];
         }
-        let date = self
-            .join_dates
-            .entry(uuid.to_string())
-            .or_insert_with(|| JoinDate {
-                uuid: uuid.to_string(),
-                joined,
-                celebrated: None,
-            });
+        let date = self.join_dates.entry(uuid).or_insert_with(|| JoinDate {
+            uuid,
+            joined,
+            celebrated: None,
+        });
         date.joined = joined;
         vec![self.save_join_dates()]
     }
 
     fn save_join_dates(&self) -> Action {
         let mut dates: Vec<JoinDate> = self.join_dates.values().cloned().collect();
-        dates.sort_by(|a, b| a.uuid.cmp(&b.uuid));
+        dates.sort_by_key(|date| date.uuid);
         Action::Save(Part::JoinDates(dates))
     }
 }

@@ -5,18 +5,18 @@ use std::time::{Duration, Instant};
 use super::cards::RED;
 use super::chat_line::Notification;
 use super::directory::Player;
-use super::{Action, Card, Core, Part};
+use super::{Action, Card, Core, Part, PlayerUuid};
 
 #[derive(Default)]
 pub struct Mutes {
     // By UUID.
-    pub(super) until: HashMap<String, Instant>,
+    pub(super) until: HashMap<PlayerUuid, Instant>,
     // As the store held them at start, with the time left, until the first event gives a time.
-    pending: Vec<(String, Duration)>,
+    pending: Vec<(PlayerUuid, Duration)>,
 }
 
 impl Mutes {
-    pub fn new(pending: Vec<(String, Duration)>) -> Self {
+    pub fn new(pending: Vec<(PlayerUuid, Duration)>) -> Self {
         Self {
             until: HashMap::new(),
             pending,
@@ -82,12 +82,11 @@ impl Core {
             Notification::Unmuted => None,
             _ => return vec![],
         };
-        let uuid = uuid.clone();
         match until {
             Some(until) => {
-                self.mutes.until.insert(uuid, until);
+                self.mutes.until.insert(*uuid, until);
             }
-            None if self.mutes.until.remove(&uuid).is_none() => return vec![],
+            None if self.mutes.until.remove(uuid).is_none() => return vec![],
             None => {}
         }
         vec![self.save_mutes(now)]
@@ -110,11 +109,11 @@ impl Core {
 
     pub(super) fn save_mutes(&mut self, now: Instant) -> Action {
         self.mutes.until.retain(|_, until| now < *until);
-        let mut mutes: Vec<(String, Duration)> = self
+        let mut mutes: Vec<(PlayerUuid, Duration)> = self
             .mutes
             .until
             .iter()
-            .map(|(key, until)| (key.clone(), *until - now))
+            .map(|(key, until)| (*key, *until - now))
             .collect();
         mutes.sort();
         Action::Save(Part::Mutes(mutes))

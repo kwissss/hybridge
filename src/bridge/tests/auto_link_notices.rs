@@ -80,7 +80,7 @@ fn a_second_auto_link_replaces_the_unheard_notice() {
     let (mut core, now) = core_with_auto_link();
     core.handle(slash("unlink", 9, "t1"), now);
     // Steve's profile names kwis. too, so the next check links the member to Steve.
-    core.handle(fetched(Fetch::Player(STEVE.into()), HYPIXEL_PLAYER), now);
+    core.handle(fetched(Fetch::Player(STEVE), HYPIXEL_PLAYER), now);
     let linked = core.handle(found("kwis.", Some(9)), now);
     assert!(
         linked.contains(&Action::Save(Part::LinkNotices(vec![link(9, "Steve")]))),

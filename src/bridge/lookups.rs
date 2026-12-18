@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use super::PlayerUuid;
 use super::Requester;
 use super::directory::{Player, Unknown, Waiting};
 use super::fetch_queue::{ApiResponse, Fetch, Fetched, unavailable};
@@ -37,7 +38,7 @@ pub enum Purpose {
     // The guild of the bridge account.
     Guild,
     // The SkyBlock level of a guild member by UUID, for automatic ranks.
-    AutoRank(String),
+    AutoRank(PlayerUuid),
 }
 
 impl Ask {
@@ -85,9 +86,9 @@ pub enum Outcome {
     Fetch(Fetch),
     Answer(Ask, Result<MemberProfile, String>),
     // The Hypixel profile of the UUID names the member's Discord account.
-    Linked(Ask, String),
+    Linked(Ask, PlayerUuid),
     // The Discord name on the Hypixel profile of the UUID, for an auto-link.
-    Named(String, Option<String>),
+    Named(PlayerUuid, Option<String>),
     Alert(String),
     Guild(Result<ApiGuild, String>),
 }
@@ -173,7 +174,7 @@ impl Lookups {
                 let (ttl, usable) = match &fetch {
                     Fetch::Profiles(uuid) => (
                         PROFILES_TTL,
-                        !matches!(profiles_of(&response.body, uuid), Profiles::NotAList),
+                        !matches!(profiles_of(&response.body, *uuid), Profiles::NotAList),
                     ),
                     Fetch::Guild(_) => (GUILD_TTL, members_of(&response.body).is_some()),
                     // A member may have just set their Discord name in the game.
@@ -243,7 +244,7 @@ impl Lookups {
                 let username = match &ask.purpose {
                     Purpose::Link(LinkCheck::Auto) => {
                         let named = named.map(String::from);
-                        return vec![Outcome::Named(uuid.clone(), named)];
+                        return vec![Outcome::Named(*uuid, named)];
                     }
                     Purpose::Link(LinkCheck::Member { username, .. }) => Some(username.as_str()),
                     _ => None,
@@ -252,7 +253,7 @@ impl Lookups {
                     Some(named)
                         if username.is_some_and(|name| named.eq_ignore_ascii_case(name)) =>
                     {
-                        vec![Outcome::Linked(ask, uuid.clone())]
+                        vec![Outcome::Linked(ask, *uuid)]
                     }
                     Some(_) => {
                         let text = format!(
@@ -271,7 +272,7 @@ impl Lookups {
                 }
             }
             Fetch::Profiles(uuid) => {
-                let answer = match profiles_of(body, uuid) {
+                let answer = match profiles_of(body, *uuid) {
                     Profiles::NotAList => Err(unavailable(fetch)),
                     // A player without a profile has SkyBlock level 0.
                     Profiles::NoProfile if matches!(ask.purpose, Purpose::AutoRank(_)) => {
@@ -307,7 +308,7 @@ fn cause(body: &str) -> String {
         .unwrap_or_else(|| "no reason".into())
 }
 
-fn profiles_of(body: &str, uuid: &str) -> Profiles {
+fn profiles_of(body: &str, uuid: PlayerUuid) -> Profiles {
     let Ok(json) = serde_json::from_str::<Value>(body) else {
         return Profiles::NotAList;
     };
@@ -319,7 +320,7 @@ fn profiles_of(body: &str, uuid: &str) -> Profiles {
     };
     // A member who left a co-op keeps a deleted member profile.
     let active = profiles.iter().filter(|profile| {
-        let member = &profile["members"][uuid];
+        let member = &profile["members"][uuid.as_str()];
         member.is_object() && member["profile"]["deletion_notice"].is_null()
     });
     let profile = active
@@ -333,7 +334,7 @@ fn profiles_of(body: &str, uuid: &str) -> Profiles {
         .as_str()
         .unwrap_or("an unnamed profile");
     Profiles::Found {
-        member: profile["members"][uuid].clone(),
+        member: profile["members"][uuid.as_str()].clone(),
         profile: name.to_string(),
     }
 }

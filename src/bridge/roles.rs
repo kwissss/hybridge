@@ -1,6 +1,6 @@
 use std::num::NonZeroU64;
 
-use super::{Action, Core, Link, Part, Settings};
+use super::{Action, Core, Link, Part, PlayerUuid, Settings};
 
 // Each role and the nicknames of role sync are off without their setting.
 impl Settings {
@@ -23,11 +23,11 @@ impl Settings {
 // The join roles that the bridge gave, by UUID, so that it never gives one twice.
 #[derive(Default)]
 pub struct RoleSync {
-    given: Vec<(String, NonZeroU64)>,
+    given: Vec<(PlayerUuid, NonZeroU64)>,
 }
 
 impl RoleSync {
-    pub fn new(given: Vec<(String, NonZeroU64)>) -> Self {
+    pub fn new(given: Vec<(PlayerUuid, NonZeroU64)>) -> Self {
         Self { given }
     }
 }
@@ -38,7 +38,7 @@ impl Core {
         self.sync_links(&links, &[])
     }
 
-    pub(super) fn sync_link_of(&mut self, uuid: &str) -> Vec<Action> {
+    pub(super) fn sync_link_of(&mut self, uuid: PlayerUuid) -> Vec<Action> {
         let link = self.link_of_uuid(uuid).cloned();
         link.map(|link| self.sync_link(&link)).unwrap_or_default()
     }
@@ -73,8 +73,8 @@ impl Core {
                 nickname: None,
             });
         }
-        let listed = self.listed(&link.uuid) == Some(true);
-        let rank = self.listed_rank(&link.uuid).map(String::from);
+        let listed = self.listed(link.uuid) == Some(true);
+        let rank = self.listed_rank(link.uuid).map(String::from);
         let sync = &self.settings;
         let mut add: Vec<NonZeroU64> = sync.verified_role().into_iter().collect();
         let mut remove = Vec::new();
@@ -91,8 +91,8 @@ impl Core {
             );
             remove.extend(sync.managed_roles().filter(|role| !add.contains(role)));
             if listed {
-                add.extend(self.give_join_roles(&link.uuid));
-            } else if self.forget_join_roles(&link.uuid) {
+                add.extend(self.give_join_roles(link.uuid));
+            } else if self.forget_join_roles(link.uuid) {
                 remove.extend(self.settings.join_roles());
             }
         }
@@ -110,7 +110,7 @@ impl Core {
         })
     }
 
-    fn give_join_roles(&mut self, uuid: &str) -> Vec<NonZeroU64> {
+    fn give_join_roles(&mut self, uuid: PlayerUuid) -> Vec<NonZeroU64> {
         let given = &self.role_sync.given;
         let new: Vec<NonZeroU64> = self
             .settings
@@ -120,19 +120,19 @@ impl Core {
             .filter(|role| {
                 !given
                     .iter()
-                    .any(|(owner, had)| owner == uuid && had == role)
+                    .any(|(owner, had)| *owner == uuid && had == role)
             })
             .collect();
         self.role_sync
             .given
-            .extend(new.iter().map(|role| (uuid.to_string(), *role)));
+            .extend(new.iter().map(|role| (uuid, *role)));
         new
     }
 
     // Whether the bridge had given the player join roles.
-    fn forget_join_roles(&mut self, uuid: &str) -> bool {
+    fn forget_join_roles(&mut self, uuid: PlayerUuid) -> bool {
         let before = self.role_sync.given.len();
-        self.role_sync.given.retain(|(owner, _)| owner != uuid);
+        self.role_sync.given.retain(|(owner, _)| *owner != uuid);
         self.role_sync.given.len() != before
     }
 
@@ -152,7 +152,7 @@ impl Core {
         if !self.settings.role_sync_on() {
             return Vec::new();
         }
-        let forgot = self.forget_join_roles(&link.uuid);
+        let forgot = self.forget_join_roles(link.uuid);
         let mut remove: Vec<NonZeroU64> = self.settings.managed_roles().collect();
         if forgot {
             remove.extend(self.settings.join_roles());

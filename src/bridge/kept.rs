@@ -3,7 +3,8 @@ use std::time::{Duration, SystemTime};
 
 use super::{
     Ban, Change, Departure, InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule,
-    PendingApproval, PlayerName, RankRule, Refusal, RolePermissions, Seen, WaitlistState,
+    PendingApproval, PlayerName, PlayerUuid, RankRule, Refusal, RolePermissions, Seen,
+    WaitlistState,
 };
 
 // One line gives a table both its field and its part, so the store cannot load a table that
@@ -42,7 +43,7 @@ kept_state! {
     // Removed links that auto-link does not make again.
     LinkRefusals link_refusals: Vec<Refusal>,
     // Game mutes of guild members by UUID, with the time left.
-    Mutes mutes: Vec<(String, Duration)>,
+    Mutes mutes: Vec<(PlayerUuid, Duration)>,
     LastSeen last_seen: Vec<Seen>,
     Bans bans: Vec<Ban>,
     Waitlist waitlist: WaitlistState,
@@ -56,7 +57,7 @@ kept_state! {
     PlayerNames player_names: Vec<PlayerName>,
     RolePermissions role_permissions: Vec<RolePermissions>,
     // Each join role that the bridge gave a linked member, by the member's UUID.
-    GivenJoinRoles given_join_roles: Vec<(String, NonZeroU64)>,
+    GivenJoinRoles given_join_roles: Vec<(PlayerUuid, NonZeroU64)>,
     // The confirmed rules of automatic ranks.
     RankRules rank_rules: Vec<RankRule>,
     // The start of the last daily run of automatic ranks.

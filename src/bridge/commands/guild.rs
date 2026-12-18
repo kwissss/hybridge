@@ -334,12 +334,12 @@ fn invitable(core: &Core, player: &Player) -> Result<(), String> {
     let Player { uuid, name } = player;
     // Without a member list, a member's last seen time shows that they are in the guild.
     let member = core
-        .listed(uuid)
-        .unwrap_or_else(|| core.last_seen.has(uuid));
+        .listed(*uuid)
+        .unwrap_or_else(|| core.last_seen.has(*uuid));
     if member {
         return Err(already_member(name));
     }
-    let Some(ban) = core.bans.of(uuid) else {
+    let Some(ban) = core.bans.of(*uuid) else {
         return Ok(());
     };
     let ends = match ban.until {
@@ -354,7 +354,7 @@ fn invitable(core: &Core, player: &Player) -> Result<(), String> {
 
 // Before the first member list, the rank limit waits for it, and this check runs again then.
 fn in_guild(core: &Core, player: &Player) -> Result<(), String> {
-    match core.listed(&player.uuid) {
+    match core.listed(player.uuid) {
         Some(false) => Err(format!("{} is not in the guild.", player.name)),
         _ => Ok(()),
     }
