@@ -67,6 +67,7 @@ impl Core {
                     feature,
                     area,
                     until: format!("{VIEW_AND_POST} <#{channel}>"),
+                    permission: None,
                 })
             })
             .collect();
@@ -76,6 +77,7 @@ impl Core {
                 feature: "Role sync",
                 area: Area::Roles,
                 until: "Disabled until the bot has **Manage Roles**".into(),
+                permission: None,
             });
         }
         let bridge_channels = [settings.guild_channel(), settings.officer_channel()];
@@ -89,6 +91,7 @@ impl Core {
                 feature: "Chat style",
                 area: Area::Relay,
                 until: format!("Disabled until the bot has **Manage Webhooks** in <#{channel}>"),
+                permission: None,
             });
         }
         if settings.sync_nicknames() && !self.may(|access| access.manage_nicknames) {
@@ -96,6 +99,7 @@ impl Core {
                 feature: "Nickname sync",
                 area: Area::Nicknames,
                 until: "Disabled until the bot has **Manage Nicknames**".into(),
+                permission: None,
             });
         }
         disabled

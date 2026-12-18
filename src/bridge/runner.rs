@@ -8,6 +8,7 @@ use super::commands::moderation::Credit;
 use super::commands::online::is_output;
 use super::commands::queries::{Output, QueryRequest};
 use super::commands::{Definition, boop, guild, replies};
+use super::game_permissions::GamePermission;
 use super::officer_actions::OfficerAction;
 use super::{Action, Core, Requester, motd};
 
@@ -45,10 +46,12 @@ impl Reader {
             Reader::Reply { definition, player } => {
                 let guild = guild::of(definition);
                 let (reply, success) = replies::answer(guild.succeeded, player, line, account)?;
+                let forbidden = !success && replies::lacks_permission(&reply);
                 let reply = (guild.explain)(player, reply);
-                Some(Read::Done(match success {
-                    true => Outcome::Answered(reply),
-                    false => Outcome::Failed(reply),
+                Some(Read::Done(match (success, forbidden) {
+                    (true, _) => Outcome::Answered(reply),
+                    (false, true) => Outcome::Forbidden(reply),
+                    (false, false) => Outcome::Failed(reply),
                 }))
             }
             Reader::Motd(wanted) => motd::read_reply(*wanted, line).map(Read::Done),
@@ -85,6 +88,8 @@ pub(super) enum Outcome {
     Output(Output),
     // Hypixel's rejection.
     Failed(String),
+    // Hypixel's refusal for a guild permission that the bridge account's rank lacks.
+    Forbidden(String),
     NoAnswer,
 }
 
@@ -93,7 +98,7 @@ impl Outcome {
     pub(super) fn reply(self) -> (String, u32) {
         match self {
             Outcome::Answered(reply) => (reply, GREEN),
-            Outcome::Failed(reply) => (reply, RED),
+            Outcome::Failed(reply) | Outcome::Forbidden(reply) => (reply, RED),
             Outcome::NoAnswer => (NO_ANSWER.into(), YELLOW),
             Outcome::Output(_) => unreachable!("only a query reads output"),
         }
@@ -110,6 +115,7 @@ pub(super) enum Owner {
         title: &'static str,
         player: String,
         reason: String,
+        needs: GamePermission,
     },
     // The rank of an officer's invite, once the player joined.
     InviteRank {
@@ -262,6 +268,21 @@ impl Core {
     }
 
     fn settle(&mut self, owner: Owner, outcome: Outcome, now: Instant) -> Vec<Action> {
+        let needs = match &owner {
+            Owner::Audit { needs, .. } => Some(*needs),
+            Owner::Offer { .. } => Some(GamePermission::Invite),
+            _ => None,
+        };
+        let forbidden = matches!(outcome, Outcome::Forbidden(_));
+        let mut actions = self.settled(owner, outcome, now);
+        // A feature that runs on its own stops after the refusal. A one-off command only answers.
+        if let (Some(needs), true) = (needs, forbidden) {
+            actions.extend(self.forbidden_in_game(needs, now));
+        }
+        actions
+    }
+
+    fn settled(&mut self, owner: Owner, outcome: Outcome, now: Instant) -> Vec<Action> {
         match owner {
             Owner::Officer(request) => {
                 let saved = self.keep_invite(&request, &outcome, now);
@@ -274,6 +295,7 @@ impl Core {
                 title,
                 player,
                 reason,
+                needs: _,
             } => vec![super::joining::own_audit(title, player, reason, outcome)],
             Owner::InviteRank {
                 player,

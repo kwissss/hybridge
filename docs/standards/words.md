@@ -26,3 +26,24 @@ These rules cover every text that someone reads on Discord or in the game: panel
 | Each officer can kick, mute, and ban this often in 24 hours. Admins have no limit. | How many times one officer can do each per day. |
 | Kicks · 10 a day · with /kick, then a "Change kicks" button | A "Kicks: 10 a day" button |
 | An officer's action waits in the officer channel until another officer or an admin approves it. Admins need no approval. | Needs a second officer's OK |
+
+## Disabled features
+
+A feature that lacks a permission says so in one line, on its page and on the overview: the feature's name, then what to grant. A page with a feature that Hypixel refused has a "Check again" button under the lines. These are the texts:
+
+```text
+⏸️ **Guild chat** · Disabled until the bot can view and post in #channel
+⏸️ **Officer chat** · Disabled until the bot can view and post in #channel
+⏸️ **Guild notifications** · Disabled until the bot can view and post in #channel
+⏸️ **Log channel** · Disabled until the bot can view and post in #channel
+⏸️ **Waitlist** · Disabled until the bot can view and post in #channel
+⏸️ **Role sync** · Disabled until the bot has **Manage Roles**
+⏸️ **Nickname sync** · Disabled until the bot has **Manage Nicknames**
+⏸️ **Chat style** · Disabled until the bot has **Manage Webhooks** in #channel
+⏸️ **Auto-accept** · Disabled until the bridge account has **Invite members** in `/g permissions`
+⏸️ **Waitlist** · Disabled until the bridge account has **Invite members** in `/g permissions`
+⏸️ **Automatic ranks** · Disabled until the bridge account has **Change ranks** in `/g permissions`
+⏸️ **Kicking banned players** · Disabled until the bridge account has **Kick Members** in `/g permissions`
+⏸️ Not relaying: the bot can't view and post in the guild chat channel
+Steve joined the guild but is banned. Hybridge can't kick them until the bridge account has Kick Members in /g permissions.
+```

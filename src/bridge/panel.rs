@@ -187,6 +187,7 @@ impl Core {
                 }
             }
             Control::Reset(_) | Control::CancelReset(_) => {}
+            Control::CheckAgain(area) => actions.extend(self.check_again(*area, now)),
             Control::ConfirmReset(area) => {
                 for key in area.keys() {
                     actions.extend(self.change(id, key, key.default_value(), input.user, now));

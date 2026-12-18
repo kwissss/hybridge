@@ -1,8 +1,9 @@
 use std::num::NonZeroU64;
 
 use super::Core;
-use super::panel_pages::Area;
-use super::panel_view::Block;
+use super::game_permissions::GamePermission;
+use super::panel_pages::{Area, Control};
+use super::panel_view::{Block, Style, button};
 
 // A feature that the bridge does not run until it has a permission that the feature needs.
 // Admins can still set it up.
@@ -11,6 +12,8 @@ pub(super) struct Disabled {
     // The page that sets the feature up.
     pub(super) area: Area,
     pub(super) until: String,
+    // A permission in the game, which Check again tries at once.
+    pub(super) permission: Option<GamePermission>,
 }
 
 impl Disabled {
@@ -21,7 +24,9 @@ impl Disabled {
 
 impl Core {
     pub(super) fn disabled(&self) -> Vec<Disabled> {
-        self.discord_disabled()
+        let mut disabled = self.discord_disabled();
+        disabled.extend(self.game_disabled());
+        disabled
     }
 
     // For the overview and the status card.
@@ -30,16 +35,29 @@ impl Core {
     }
 
     // The disabled features of a page, over its bottom row.
-    pub(super) fn disabled_blocks(&self, _panel: NonZeroU64, area: Area) -> Vec<Block> {
-        let lines: Vec<String> = self
+    pub(super) fn disabled_blocks(&self, panel: NonZeroU64, area: Area) -> Vec<Block> {
+        let disabled: Vec<Disabled> = self
             .disabled()
-            .iter()
+            .into_iter()
             .filter(|disabled| disabled.area == area)
-            .map(Disabled::line)
             .collect();
-        if lines.is_empty() {
+        if disabled.is_empty() {
             return Vec::new();
         }
-        vec![Block::Divider { big: false }, Block::Text(lines.join("\n"))]
+        let lines: Vec<String> = disabled.iter().map(Disabled::line).collect();
+        let mut blocks = vec![Block::Divider { big: false }, Block::Text(lines.join("\n"))];
+        if disabled
+            .iter()
+            .any(|disabled| disabled.permission.is_some())
+        {
+            let check = Control::CheckAgain(area);
+            blocks.push(Block::Buttons(vec![button(
+                panel,
+                check,
+                "Check again",
+                Style::Secondary,
+            )]));
+        }
+        blocks
     }
 }

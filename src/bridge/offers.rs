@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use super::cards::{GREEN, RED, YELLOW, alert, escaped, unix};
 use super::chat_line::{self, Notification};
+use super::game_permissions::GamePermission;
 use super::panel_pages::Area;
 use super::posts::Owner;
 use super::runner::Outcome;
@@ -108,7 +109,10 @@ impl Core {
 
     // The guild info shows the free slots. One read at a time.
     pub(super) fn read_slots(&mut self, now: Instant) {
-        if !self.waitlist_open() || self.waitlist.checking {
+        if !self.waitlist_open()
+            || !self.may_in_game(GamePermission::Invite)
+            || self.waitlist.checking
+        {
             return;
         }
         self.waitlist.checking = true;

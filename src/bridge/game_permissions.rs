@@ -1,0 +1,155 @@
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+use super::disabled::Disabled;
+use super::member_list::ListAnnouncement;
+use super::panel_pages::Area;
+use super::{Action, Core};
+
+// A guild permission that a feature which runs on its own needs, as `/g permissions` names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) enum GamePermission {
+    Invite,
+    ChangeRanks,
+    Kick,
+}
+
+impl GamePermission {
+    fn name(self) -> &'static str {
+        match self {
+            GamePermission::Invite => "Invite members",
+            GamePermission::ChangeRanks => "Change ranks",
+            GamePermission::Kick => "Kick Members",
+        }
+    }
+}
+
+const RETRY: Duration = Duration::from_secs(86_400);
+
+// When Hypixel refused each permission to a feature that runs on its own. The feature stays off
+// until it tries again.
+#[derive(Default)]
+pub(super) struct GameRefusals(HashMap<GamePermission, Instant>);
+
+impl Core {
+    pub(super) fn may_in_game(&self, permission: GamePermission) -> bool {
+        !self.game_refusals.0.contains_key(&permission)
+    }
+
+    pub(super) fn forbidden_in_game(
+        &mut self,
+        permission: GamePermission,
+        now: Instant,
+    ) -> Vec<Action> {
+        if self.game_refusals.0.insert(permission, now).is_some() {
+            return vec![];
+        }
+        self.redraw_panels(|_| true)
+    }
+
+    // Each feature that Hypixel refused for a permission, while it is on.
+    pub(super) fn game_disabled(&self) -> Vec<Disabled> {
+        let settings = &self.settings;
+        let features = [
+            (
+                "Auto-accept",
+                Area::Joining,
+                GamePermission::Invite,
+                settings.auto_accept(),
+            ),
+            (
+                "Waitlist",
+                Area::Joining,
+                GamePermission::Invite,
+                settings.waitlist_channel().is_some(),
+            ),
+            (
+                "Automatic ranks",
+                Area::AutoRanks,
+                GamePermission::ChangeRanks,
+                settings.auto_ranks(),
+            ),
+            (
+                "Kicking banned players",
+                Area::Bans,
+                GamePermission::Kick,
+                !self.bans.all().is_empty(),
+            ),
+        ];
+        features
+            .into_iter()
+            .filter(|&(_, _, permission, on)| on && !self.may_in_game(permission))
+            .map(|(feature, area, permission, _)| Disabled {
+                feature,
+                area,
+                until: format!(
+                    "Disabled until the bridge account has **{}** in `/g permissions`",
+                    permission.name()
+                ),
+                permission: Some(permission),
+            })
+            .collect()
+    }
+
+    pub(super) fn game_refusals_tick(&mut self, now: Instant) -> Vec<Action> {
+        let due: Vec<GamePermission> = self
+            .game_refusals
+            .0
+            .iter()
+            .filter(|&(_, &at)| now >= at + RETRY)
+            .map(|(&permission, _)| permission)
+            .collect();
+        self.try_again_in_game(&due, now)
+    }
+
+    // A new rank of the bridge account can hold the permissions.
+    pub(super) fn rank_changed(
+        &mut self,
+        announcement: &ListAnnouncement,
+        now: Instant,
+    ) -> Vec<Action> {
+        match announcement {
+            ListAnnouncement::Changed(uuid) if self.bridge_account.uuid() == Some(*uuid) => {
+                let all: Vec<GamePermission> = self.game_refusals.0.keys().copied().collect();
+                self.try_again_in_game(&all, now)
+            }
+            _ => vec![],
+        }
+    }
+
+    // The features of the page try again at once.
+    pub(super) fn check_again(&mut self, area: Area, now: Instant) -> Vec<Action> {
+        let permissions: Vec<GamePermission> = self
+            .game_disabled()
+            .into_iter()
+            .filter(|disabled| disabled.area == area)
+            .filter_map(|disabled| disabled.permission)
+            .collect();
+        self.game_refusals
+            .0
+            .retain(|permission, _| !permissions.contains(permission));
+        for permission in permissions {
+            self.restart_in_game(permission, now);
+        }
+        vec![]
+    }
+
+    fn try_again_in_game(&mut self, permissions: &[GamePermission], now: Instant) -> Vec<Action> {
+        if permissions.is_empty() {
+            return vec![];
+        }
+        for permission in permissions {
+            self.game_refusals.0.remove(permission);
+            self.restart_in_game(*permission, now);
+        }
+        self.redraw_panels(|_| true)
+    }
+
+    fn restart_in_game(&mut self, permission: GamePermission, now: Instant) {
+        match permission {
+            GamePermission::Invite => self.check_slots(now),
+            GamePermission::ChangeRanks => self.run_ranks_again(),
+            GamePermission::Kick => {}
+        }
+    }
+}

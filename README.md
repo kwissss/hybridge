@@ -103,6 +103,8 @@ Hypixel lets a rank kick, mute, promote, and demote members only up to its own r
 | Modify Guild MOTD | the MOTD page |
 | Audit Log | `/log` |
 
+When Hypixel refuses a feature that runs on its own, such as auto-accept or automatic ranks, for a missing permission, `/config` shows the feature as disabled and names the permission. Hybridge tries it again a day later, when the bridge account's rank changes, or when you press Check again on its page.
+
 ### Discord bot
 
 1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications/select/bot) and copy the bot token.
@@ -110,6 +112,8 @@ Hypixel lets a rank kick, mute, promote, and demote members only up to its own r
 3. Invite the bot to your server with the OAuth2 scope `bot`.
 4. In the bridge channels, let it view the channel, send messages, read the message history, and add reactions. For the chat styles that post as the player, also give it Manage Webhooks there. Without it, Hybridge posts the lines as embeds and sends an alert.
 5. For the role sync, give it Manage Roles and Manage Nicknames, and move its role above the synced roles.
+
+When the bot lacks a permission that a feature needs, or cannot view and post in a channel that a setting names, `/config` shows the feature as disabled. The feature starts by itself once the bot has the permission.
 
 ### Hypixel API key
 
