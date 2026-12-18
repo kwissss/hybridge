@@ -216,7 +216,7 @@ fn a_join_after_an_invite_from_the_bridge_names_the_officer() {
                 head_uuid: None,
                 sections: vec![
                     "### 👋 [VIP] Steve joined the guild!".into(),
-                    "Invited by Alice (Discord)".into(),
+                    "Invited by <@7>".into(),
                 ],
                 buttons: Vec::new(),
             },

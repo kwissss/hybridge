@@ -88,8 +88,7 @@ impl Core {
                 };
                 if kind == Notification::JoinedGuild {
                     let mut sections = vec![format!("### 👋 {}", escaped(&text))];
-                    sections
-                        .extend(inviter.map(|officer| format!("Invited by {}", escaped(&officer))));
+                    sections.extend(inviter.map(|officer| format!("Invited by <@{officer}>")));
                     let card = Card::new(GREEN, player.as_deref(), sections, Vec::new());
                     let post = Action::PostCard { channel, card };
                     actions.extend(self.post_after_batches(channel, post));

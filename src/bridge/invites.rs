@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::commands::{failure_embed, guild};
@@ -15,8 +16,8 @@ const OFFLINE_INVITE_KEPT: Duration = Duration::from_secs(24 * 3600);
 // The guild invites that officers sent through the bridge, so the join notice names them.
 #[derive(Default)]
 pub(super) struct Invites {
-    // The officer's label and the end of Hypixel's invite, by the player's UUID.
-    sent: HashMap<String, (String, Instant)>,
+    // The officer's Discord user ID and the end of Hypixel's invite, by the player's UUID.
+    sent: HashMap<String, (NonZeroU64, Instant)>,
     // An invite, and the interaction whose deferred response it edits.
     pub(super) finding: Waiting<(Box<OfficerAction>, Interaction)>,
 }
@@ -120,14 +121,13 @@ impl Core {
         };
         let sent = &mut self.invites.sent;
         sent.retain(|_, (_, until)| *until > now);
-        let label = format!("{} (Discord)", action.officer.name);
-        sent.insert(uuid.clone(), (label, now + kept));
+        sent.insert(uuid.clone(), (action.officer.id, now + kept));
     }
 
     // The officer whose invite the player took, once.
-    pub(super) fn inviter_of(&mut self, player: &str, now: Instant) -> Option<String> {
+    pub(super) fn inviter_of(&mut self, player: &str, now: Instant) -> Option<NonZeroU64> {
         let uuid = self.uuid_of(player)?.to_string();
-        let (label, until) = self.invites.sent.remove(&uuid)?;
-        (now < until).then_some(label)
+        let (officer, until) = self.invites.sent.remove(&uuid)?;
+        (now < until).then_some(officer)
     }
 }
