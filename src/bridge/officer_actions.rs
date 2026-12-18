@@ -4,10 +4,11 @@ use std::time::{Duration, Instant};
 use super::cards::{RED, YELLOW};
 use super::commands::approvals::Approval;
 use super::commands::moderation::Credit;
-use super::commands::run::level_refusal;
+use super::commands::run::level_text;
 use super::commands::{self, Definition, Level, audit_entry, audit_facts, failure_card, guild};
 use super::directory::{Missing, Player, Unknown};
 use super::limits::DailyLimit;
+use super::panel::PanelInput;
 use super::rank_limits::{RankAsked, refused};
 use super::runner::{Outcome, Owner, Reader};
 use super::{Action, Card, Core, Interaction, Kick, MessageRef, Response};
@@ -58,6 +59,47 @@ pub(super) enum Lookup {
     // The player directory could not reach Mojang. Only an invite gets this far, and it goes
     // out without its checks, because an outage must not stop officers from inviting.
     Unavailable,
+}
+
+// The member who asks for an action, as the entry hands them to the first gate.
+pub(super) struct Asker {
+    pub(super) id: NonZeroU64,
+    pub(super) name: String,
+    pub(super) roles: Vec<NonZeroU64>,
+    pub(super) via: Via,
+}
+
+// The kind of entry, which decides what counts for the level besides the admin and officer
+// roles.
+#[derive(Clone, Copy)]
+pub(super) enum Via {
+    // A slash command, a command with the prefix, or a card button that runs one, where a
+    // role's command permission counts.
+    Command,
+    // A guild page of the panel, where Discord's Manage Server permission counts as admin.
+    Panel { manager: bool },
+}
+
+impl Asker {
+    pub(super) fn command(id: NonZeroU64, name: String, roles: Vec<NonZeroU64>) -> Self {
+        Self {
+            id,
+            name,
+            roles,
+            via: Via::Command,
+        }
+    }
+
+    pub(super) fn on_panel(input: &PanelInput) -> Self {
+        Self {
+            id: input.user,
+            name: input.name.clone(),
+            roles: input.roles.clone(),
+            via: Via::Panel {
+                manager: input.manager,
+            },
+        }
+    }
 }
 
 // The officer or admin who asks for an action, at their level when they ask.
@@ -211,6 +253,41 @@ impl OfficerAction {
 }
 
 impl Core {
+    // The first gate, the only place that works out an action's level. The action keeps the
+    // level across every wait. An entry may give its own refusal, which goes under the
+    // command's title.
+    pub(super) fn pass_level(
+        &self,
+        definition: &Definition,
+        asker: Asker,
+        arguments: &[String],
+        reply: Reply,
+        own: Option<&str>,
+    ) -> Result<(Officer, Reply), Vec<Action>> {
+        let level = match asker.via {
+            Via::Command => self.level_for(&asker.roles, definition),
+            Via::Panel { manager: true } => Level::Admin,
+            Via::Panel { manager: false } => self.level_of(&asker.roles),
+        };
+        if level < definition.level {
+            let (title, text) = match own {
+                Some(text) => (definition.title, text.to_string()),
+                None => ("Not allowed", level_text(definition)),
+            };
+            let answer = reply.answer(failure_card(title, &text));
+            let command = commands::written(definition, arguments);
+            let audit = audit_entry(definition.title, asker.id, &command, &text, RED);
+            return Err(answer.into_iter().chain([Action::audit(audit)]).collect());
+        }
+        let officer = Officer {
+            id: asker.id,
+            name: asker.name,
+            level,
+            roles: asker.roles,
+        };
+        Ok((officer, reply))
+    }
+
     // An action that an officer or admin asked for, with the daily limit and the approval of
     // their level.
     pub(super) fn asked(
@@ -236,10 +313,6 @@ impl Core {
         reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
-        if action.officer.level < action.definition.level {
-            let (definition, officer) = (action.definition, action.officer.id);
-            return level_refusal(definition, officer, &action.command, reply);
-        }
         let limit = action.limit;
         if let Some((text, alert)) = self.over_limit(action.officer.id, limit, &action.command, now)
         {

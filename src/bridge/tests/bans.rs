@@ -287,6 +287,23 @@ fn a_ban_needs_a_known_player_and_a_valid_duration() {
     );
 }
 
+#[test]
+fn a_member_refused_a_ban_leaves_an_audit_entry() {
+    let (mut core, now) = ready_core();
+    let mut attempt = officer_slash("ban", &["Steve", "spam"], "t1");
+    if let Event::SlashCommand(slash) = &mut attempt {
+        slash.roles.clear();
+    }
+    let text = "Only officers can use /ban.";
+    assert_eq!(
+        core.handle(attempt, now),
+        [
+            refused("Not allowed", text),
+            audit("Ban", "/ban Steve spam", text, RED),
+        ]
+    );
+}
+
 fn core_with_ban(ban: Ban) -> (Core, Instant) {
     let (mut core, now) = connected_core_with((
         settings().with_lookups(false),

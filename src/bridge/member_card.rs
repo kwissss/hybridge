@@ -3,10 +3,9 @@ use std::time::Instant;
 use super::bans::Ban;
 use super::cards::{RED, escaped, unix};
 use super::commands::Invocation;
-use super::commands::run::level_refusal;
-use super::commands::{self, Definition, bans, guild};
+use super::commands::{Definition, bans, guild};
 use super::last_seen::Presence;
-use super::officer_actions::Reply;
+use super::officer_actions::{Asker, Reply};
 use super::panel_view::BLURPLE;
 use super::{
     Action, Button, ButtonPress, Card, Core, FormField, Interaction, ModalSubmit, PanelResponse,
@@ -149,22 +148,22 @@ impl Core {
             return vec![];
         };
         let arguments = vec![player.to_string()];
-        let level = self.level_for(&press.roles, action.definition);
-        if level < action.definition.level {
-            let command = commands::written(action.definition, &arguments);
-            let reply = Reply::New(press.interaction);
-            return level_refusal(action.definition, press.user, &command, reply);
-        }
         if action.fields.is_empty() {
             let invocation = Invocation::on_discord(
                 arguments,
                 press.user,
                 &press.author,
                 &press.roles,
-                level,
                 press.interaction,
             );
             return self.run_privately(action.definition, invocation, now);
+        }
+        // A form that the first gate would refuse wastes the member's time.
+        let name = press.author.display_name.clone();
+        let asker = Asker::command(press.user, name, press.roles);
+        let reply = Reply::New(press.interaction.clone());
+        if let Err(refused) = self.pass_level(action.definition, asker, &arguments, reply, None) {
+            return refused;
         }
         let fields = action
             .fields
@@ -199,14 +198,11 @@ impl Core {
         };
         let mut arguments = vec![player.to_string()];
         arguments.extend(submit.values);
-        // The gates of the command check the level.
-        let level = self.level_for(&submit.roles, action.definition);
         let invocation = Invocation::on_discord(
             arguments,
             submit.user,
             &submit.author,
             &submit.roles,
-            level,
             submit.interaction,
         );
         self.run_privately(action.definition, invocation, now)

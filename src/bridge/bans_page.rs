@@ -6,7 +6,7 @@ use super::bans::Ban;
 use super::cards::unix;
 use super::commands::Level;
 use super::components::sections;
-use super::officer_actions::Officer;
+use super::officer_actions::Asker;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
@@ -21,15 +21,7 @@ pub(super) static PAGE: Page = Page {
         button: "Edit",
     }),
     opened: |core, _, now| core.name_banned(now),
-    control: |core, click| {
-        core.bans_control(
-            click.panel,
-            click.action,
-            click.input,
-            click.level,
-            click.now,
-        )
-    },
+    control: |core, click| core.bans_control(click.panel, click.action, click.input, click.now),
     ..Page::new(
         "bans",
         Level::Officer,
@@ -114,7 +106,6 @@ impl Core {
         panel: NonZeroU64,
         action: &str,
         input: &PanelInput,
-        level: Level,
         now: Instant,
     ) -> Answer {
         if let Some(uuid) = action.strip_prefix("remove:") {
@@ -137,14 +128,8 @@ impl Core {
                 ],
             }),
             "save" => {
-                let officer = Officer {
-                    id: input.user,
-                    name: input.name.clone(),
-                    level,
-                    roles: input.roles.clone(),
-                };
-                let started =
-                    self.start_ban(&input.values, officer, input.interaction.clone(), now);
+                let asker = Asker::on_panel(input);
+                let started = self.start_ban(&input.values, asker, input.interaction.clone(), now);
                 started.map_or_else(Answer::Refusal, Answer::Reply)
             }
             _ => Answer::Redraw(vec![]),

@@ -4,9 +4,9 @@ use std::time::{Duration, Instant};
 
 use super::answer_style::thousands;
 use super::cards::{escaped, unix};
-use super::commands::Level;
+use super::commands::guild::KICK;
 use super::last_seen::Presence;
-use super::officer_actions::{Officer, OfficerAction, Reply};
+use super::officer_actions::{Asker, Officer, OfficerAction, Reply};
 use super::panel_pages::Area;
 use super::runner::Outcome;
 use super::{Action, Core};
@@ -31,8 +31,7 @@ pub(super) struct Review {
 // Kicks go out one at a time, so Stop leaves the rest in the guild.
 pub(super) struct PurgeRun {
     panel: NonZeroU64,
-    admin: NonZeroU64,
-    admin_name: String,
+    admin: Officer,
     left: VecDeque<String>,
     // The member whose kick waits for Hypixel's reply.
     pub(super) current: Option<String>,
@@ -155,10 +154,14 @@ impl Core {
     pub(super) fn start_purge(
         &mut self,
         panel: NonZeroU64,
-        admin: NonZeroU64,
-        admin_name: String,
+        asker: Asker,
         now: Instant,
     ) -> Vec<Action> {
+        // Each kick keeps the level that the purge worked out at its start.
+        let admin = match self.pass_level(&KICK, asker, &[], Reply::Purge, None) {
+            Ok((admin, _)) => admin,
+            Err(refused) => return refused,
+        };
         let Some(review) = self.purge.review.take() else {
             return vec![];
         };
@@ -166,7 +169,6 @@ impl Core {
         self.purge.run = Some(PurgeRun {
             panel,
             admin,
-            admin_name,
             total: left.len(),
             left,
             current: None,
@@ -190,12 +192,7 @@ impl Core {
             return vec![];
         };
         run.current = Some(player.clone());
-        let admin = Officer {
-            id: run.admin,
-            name: run.admin_name.clone(),
-            level: Level::Admin,
-            roles: Vec::new(),
-        };
+        let admin = run.admin.clone();
         let line = self.kick_line(&player, REASON);
         let kick = OfficerAction::kick(&player, REASON, line, admin);
         self.pass_gates(kick, Reply::Purge, now)

@@ -2,10 +2,10 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::{Invocation, Run};
-use crate::bridge::officer_actions::{Officer, Reply};
+use crate::bridge::officer_actions::{Asker, Reply};
 use crate::bridge::{
-    Action, Caller, Core, DiscordMessage, Level, MentionNames, MessageRef, RED, Requester,
-    Response, SlashCommand, commands, in_game,
+    Action, Caller, Core, DiscordMessage, Level, MentionNames, MessageRef, Requester, Response,
+    SlashCommand, commands, in_game,
 };
 
 impl Core {
@@ -127,18 +127,9 @@ impl Core {
             channel: message.channel,
             message: message.id,
         });
-        let level = self.level_for(&message.roles, definition);
-        if level < definition.level {
-            let command = commands::written(definition, &arguments);
-            return level_refusal(definition, message.user, &command, reply);
-        }
-        let officer = Officer {
-            id: message.user,
-            name: message.author.display_name.clone(),
-            level,
-            roles: message.roles.clone(),
-        };
-        self.start_moderation(definition, arguments, officer, reply, now)
+        let name = message.author.display_name.clone();
+        let asker = Asker::command(message.user, name, message.roles.clone());
+        self.start_moderation(definition, arguments, asker, reply, now)
     }
 
     // Discord's Administrator permission counts for nothing; only the configured roles do.
@@ -174,14 +165,9 @@ impl Core {
                 else {
                     return vec![];
                 };
-                let officer = Officer {
-                    id: officer,
-                    name: invocation.display_name,
-                    level: invocation.level,
-                    roles: invocation.roles,
-                };
+                let asker = Asker::command(officer, invocation.display_name, invocation.roles);
                 let reply = Reply::New(interaction);
-                self.start_moderation(definition, invocation.arguments, officer, reply, now)
+                self.start_moderation(definition, invocation.arguments, asker, reply, now)
             }
             Run::Answer(_) | Run::Discord(_) | Run::Query(_) => vec![],
         }
@@ -213,14 +199,23 @@ impl Core {
                 format!("Hybridge has no /{name} command."),
             );
         };
+        if commands::starts_officer_action(definition) {
+            let invocation = Invocation::on_discord(arguments, user, &author, &roles, interaction);
+            return self.run_privately(definition, invocation, now);
+        }
         let level = self.level_for(&roles, definition);
         if level < definition.level {
-            let command = commands::written(definition, &arguments);
-            return level_refusal(definition, user, &command, Reply::New(interaction));
+            let card = commands::failure_card("Not allowed", &level_text(definition));
+            return vec![Action::Respond {
+                interaction,
+                response: Response::PrivateCard(card),
+            }];
         }
-        if matches!(definition.run, Run::Private(_) | Run::Guild(_)) {
-            let invocation =
-                Invocation::on_discord(arguments, user, &author, &roles, level, interaction);
+        if matches!(definition.run, Run::Private(_)) {
+            let invocation = Invocation {
+                level,
+                ..Invocation::on_discord(arguments, user, &author, &roles, interaction)
+            };
             return self.run_privately(definition, invocation, now);
         }
         let caller = Caller::Discord(user);
@@ -277,28 +272,10 @@ impl Core {
     }
 }
 
-// A guild command refused for the level leaves an audit entry too.
-pub(in crate::bridge) fn level_refusal(
-    definition: &commands::Definition,
-    user: NonZeroU64,
-    command: &str,
-    reply: Reply,
-) -> Vec<Action> {
-    let text = format!(
+pub(in crate::bridge) fn level_text(definition: &commands::Definition) -> String {
+    format!(
         "Only {} can use /{}.",
         definition.level.members(),
         definition.name
-    );
-    let answer = reply.answer(commands::failure_card("Not allowed", &text));
-    let mut actions: Vec<Action> = answer.into_iter().collect();
-    if matches!(definition.run, Run::Guild(_)) {
-        actions.push(Action::audit(commands::audit_entry(
-            definition.title,
-            user,
-            command,
-            &text,
-            RED,
-        )));
-    }
-    actions
+    )
 }

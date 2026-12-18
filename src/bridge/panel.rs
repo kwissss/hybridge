@@ -168,7 +168,6 @@ impl Core {
                     panel: id,
                     action,
                     input: &input,
-                    level,
                     now,
                 };
                 match (area.page().control)(self, &click) {

@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use super::{
     Argument, Definition, GUILD_MEMBER, Invocation, Kind, Level, PLAYER, Run, failure_card,
 };
-use crate::bridge::officer_actions::Officer;
+use crate::bridge::officer_actions::Asker;
 use crate::bridge::{Action, Caller, Core, Requester, Response};
 
 pub const BAN: Definition = Definition {
@@ -52,13 +52,8 @@ fn ban(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     else {
         return vec![];
     };
-    let officer = Officer {
-        id: officer,
-        name: invocation.display_name,
-        level: invocation.level,
-        roles: invocation.roles,
-    };
-    let started = core.start_ban(&invocation.arguments, officer, interaction.clone(), now);
+    let asker = Asker::command(officer, invocation.display_name, invocation.roles);
+    let started = core.start_ban(&invocation.arguments, asker, interaction.clone(), now);
     started.unwrap_or_else(|text| {
         vec![Action::Respond {
             interaction,

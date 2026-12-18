@@ -7,7 +7,7 @@ use super::commands::bans::BAN;
 use super::commands::guild;
 use super::commands::{self, failure_card};
 use super::directory::{Player, Unknown, Waiting};
-use super::officer_actions::{Lookup, Officer, OfficerAction, Reply, Work};
+use super::officer_actions::{Asker, Lookup, OfficerAction, Reply, Work};
 use super::panel_pages::Area;
 use super::{Action, Card, Core, Interaction, Part, Response, durations, in_game};
 
@@ -73,10 +73,15 @@ impl Core {
     pub(super) fn start_ban(
         &mut self,
         arguments: &[String],
-        officer: Officer,
+        asker: Asker,
         interaction: Interaction,
         now: Instant,
     ) -> Result<Vec<Action>, String> {
+        let reply = Reply::New(interaction);
+        let (officer, reply) = match self.pass_level(&BAN, asker, arguments, reply, None) {
+            Ok(passed) => passed,
+            Err(refused) => return Ok(refused),
+        };
         let argument = |index: usize| arguments.get(index).map_or("", |text| text.trim());
         let (player, reason, duration) = (argument(0), argument(1), argument(2));
         if !commands::valid_player_name(player) {
@@ -99,7 +104,7 @@ impl Core {
             reason: reason.into(),
             ..self.asked(&BAN, arguments, officer, Work::Ban { length })
         };
-        Ok(self.pass_gates(action, Reply::New(interaction), now))
+        Ok(self.pass_gates(action, reply, now))
     }
 
     pub(super) fn ban_check(&self, player: &Player) -> Result<(), String> {
