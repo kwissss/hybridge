@@ -10,6 +10,12 @@ use super::{Action, Button, Card, Core, MessageRef, Post, PostTag};
 // Hypixel tells the player that the guild has 5 minutes to accept, and tells the guild nothing
 // when the request expires.
 const REQUEST_TIME: Duration = Duration::from_secs(5 * 60);
+const ACCEPT: &str = "join-accept:";
+
+// The player of the request that the Accept button accepts.
+pub(super) fn accept_button(id: &str) -> Option<&str> {
+    id.strip_prefix(ACCEPT)
+}
 
 // What the bridge found out about a join request before its SkyBlock level.
 pub struct JoinCheck {
@@ -106,7 +112,7 @@ impl Core {
         sections.extend(facts.iter().cloned());
         let buttons = matches!(check.ban, Ok(None) | Err(_))
             .then(|| Button {
-                id: format!("join-accept:{player}"),
+                id: format!("{ACCEPT}{player}"),
                 label: "Accept",
                 danger: false,
             })

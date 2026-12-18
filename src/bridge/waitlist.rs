@@ -10,6 +10,12 @@ use super::{Action, Button, ButtonPress, Card, Core, MessageRef, Part, Post, Res
 
 // Each player in line fills one cell, so a longer queue shows a full bar.
 const BAR_CELLS: usize = 10;
+const SIGN_UP: &str = "waitlist:";
+
+// What a button of the sign-up message does: join or leave.
+pub(super) fn sign_up_button(id: &str) -> Option<&str> {
+    id.strip_prefix(SIGN_UP)
+}
 
 // The waitlist as the store keeps it.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -74,12 +80,12 @@ fn sign_up_card(count: usize) -> Card {
 fn sign_up_buttons() -> Vec<Button> {
     vec![
         Button {
-            id: "waitlist:join".into(),
+            id: format!("{SIGN_UP}join"),
             label: "Join",
             danger: false,
         },
         Button {
-            id: "waitlist:leave".into(),
+            id: format!("{SIGN_UP}leave"),
             label: "Leave",
             danger: false,
         },

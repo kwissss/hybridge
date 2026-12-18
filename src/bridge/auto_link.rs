@@ -2,10 +2,13 @@ use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::commands::result_embed;
+use super::commands::{self, Level, result_embed};
 use super::embeds::{GREEN, escaped};
 use super::lookups::{KeyState, LinkCheck, Purpose};
-use super::{Action, Block, Core, Link, MemberSearch, MessageRef, Panel, PanelButton, Part, Style};
+use super::{
+    Action, Block, ButtonPress, Core, Link, MemberSearch, MessageRef, Panel, PanelButton, Part,
+    Response, Style,
+};
 
 // Members set their Discord name on the profile at any time, so a profile without a match
 // gets another look after this long.
@@ -33,6 +36,13 @@ pub struct Refusal {
     pub member: NonZeroU64,
     // The name on the profile, which the first check after the unlink fills in.
     pub named: Option<String>,
+}
+
+// The Unlink button of the notice about an auto-link, with the member of the link.
+const NOTICE_UNLINK: &str = "unlink:";
+
+pub(super) fn notice_button(id: &str) -> Option<&str> {
+    id.strip_prefix(NOTICE_UNLINK)
 }
 
 impl AutoLinks {
@@ -265,7 +275,7 @@ impl Core {
                 "### Link\nYou were linked to **{player}** automatically, because that player's Hypixel profile names your Discord account. If that is not you, press Unlink."
             );
             let unlink = PanelButton {
-                id: format!("unlink:{member}"),
+                id: format!("{NOTICE_UNLINK}{member}"),
                 label: "Unlink".into(),
                 style: Style::Danger,
             };
@@ -311,5 +321,29 @@ impl Core {
             member: link.discord,
             named: None,
         })
+    }
+
+    // The auto-link notice is public, so only its member may use its button.
+    pub(super) fn notice_unlink_pressed(
+        &mut self,
+        press: ButtonPress,
+        member: &str,
+        now: Instant,
+    ) -> Vec<Action> {
+        if member != press.user.to_string() {
+            return vec![Action::Respond {
+                interaction: press.interaction,
+                response: Response::Embed {
+                    embed: commands::failure_embed(
+                        commands::link::UNLINK.title,
+                        &format!(
+                            "This button is for <@{member}>. Run /unlink to remove your own link."
+                        ),
+                    ),
+                    ephemeral: true,
+                },
+            }];
+        }
+        self.unlink(press.user, Level::Everyone, None, press.interaction, now)
     }
 }

@@ -44,6 +44,7 @@ mod posts;
 mod purge;
 mod purge_page;
 mod roles;
+mod routes;
 mod runner;
 mod send_queue;
 mod setting;

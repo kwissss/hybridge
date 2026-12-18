@@ -17,6 +17,15 @@ use crate::bridge::{
 const APPROVAL_TIME: Duration = Duration::from_secs(24 * 3600);
 const ENDED: &str = "Nobody approved it within 24 hours.";
 const RESTARTED: &str = "This request ended, because the bridge restarted.";
+const APPROVE: &str = "approve:";
+const DENY: &str = "deny:";
+
+// Whether the button approves or denies, and the ID of the request.
+pub(in crate::bridge) fn approval_button(id: &str) -> Option<(bool, &str)> {
+    id.strip_prefix(APPROVE)
+        .map(|id| (true, id))
+        .or_else(|| Some((false, id.strip_prefix(DENY)?)))
+}
 
 // Whether an action waits for a second officer before it runs.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -145,12 +154,12 @@ impl Core {
             embed: result_embed(title, &text, YELLOW),
             buttons: vec![
                 Button {
-                    id: format!("approve:{id}"),
+                    id: format!("{APPROVE}{id}"),
                     label: "Approve",
                     danger: true,
                 },
                 Button {
-                    id: format!("deny:{id}"),
+                    id: format!("{DENY}{id}"),
                     label: "Deny",
                     danger: false,
                 },

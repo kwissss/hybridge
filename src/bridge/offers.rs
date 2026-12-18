@@ -49,20 +49,27 @@ impl Held {
     }
 }
 
+const OFFER: &str = "offer:";
+
+// What a button of the offer DM does: invite, later, or decline.
+pub(super) fn offer_button(id: &str) -> Option<&str> {
+    id.strip_prefix(OFFER)
+}
+
 fn offer_buttons() -> Vec<Button> {
     vec![
         Button {
-            id: "offer:invite".into(),
+            id: format!("{OFFER}invite"),
             label: "Send the invite again",
             danger: false,
         },
         Button {
-            id: "offer:later".into(),
+            id: format!("{OFFER}later"),
             label: "Later",
             danger: false,
         },
         Button {
-            id: "offer:decline".into(),
+            id: format!("{OFFER}decline"),
             label: "No thanks",
             danger: true,
         },
