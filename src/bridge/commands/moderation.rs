@@ -151,7 +151,7 @@ impl Core {
                 Action::audit(audit_embed(definition.title, user, &command, text, RED)),
             ]
         };
-        let level = self.level_of(&roles);
+        let level = self.level_for(&roles, definition);
         if level < Level::Officer {
             return refuse("Only officers can accept join requests.");
         }

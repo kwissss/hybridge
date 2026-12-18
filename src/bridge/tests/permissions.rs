@@ -1,0 +1,222 @@
+use super::invites::{INVITED, in_channel, named, prefix_invite};
+use super::moderation::{OFFICER, audit, deferred_privately, result, slash_interaction};
+use super::panel::{audits, click, open, panel_of, text};
+use super::*;
+
+// A role that is neither an officer role nor an admin role.
+const HELPER_ROLE: u64 = 30;
+
+fn slash_invite(roles: &[u64]) -> Event {
+    Event::SlashCommand(SlashCommand {
+        interaction: slash_interaction("t1"),
+        name: "invite".into(),
+        arguments: vec!["Steve".into()],
+        channel: OTHER_CHANNEL,
+        user: OFFICER,
+        author: user("Alice"),
+        roles: roles
+            .iter()
+            .map(|&role| NonZeroU64::new(role).unwrap())
+            .collect(),
+    })
+}
+
+// An admin opens the Permissions page and picks the role to change.
+fn pick_role(core: &mut Core, role: u64, now: Instant) {
+    open(core, now);
+    core.handle(click("area:permissions", &[], "t2"), now);
+    core.handle(click("permissions:role", &[&role.to_string()], "t3"), now);
+}
+
+#[test]
+fn a_role_given_invite_on_the_page_invites_with_the_slash_command_and_the_prefix() {
+    let (mut core, now) = ready_core_with(named());
+    pick_role(&mut core, HELPER_ROLE, now);
+    core.handle(click("permissions:command:invite", &[], "t4"), now);
+    let actions = core.handle(slash_invite(&[HELPER_ROLE]), now);
+    assert_eq!(actions[..1], [deferred_privately("t1")]);
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [Action::SendInGame("g invite Steve".into())]
+    );
+    let reply = "Invited Steve, who has 5m to accept.";
+    assert_eq!(
+        core.handle(line(INVITED), now)[..2],
+        [
+            result("t1", "Invite", reply, GREEN),
+            audit("Invite", "/invite Steve", reply, GREEN),
+        ]
+    );
+    let later = now + Duration::from_secs(10);
+    let actions = core.handle(prefix_invite("Steve", &[HELPER_ROLE]), later);
+    assert_eq!(
+        sends_over_time(&mut core, actions, later),
+        [Action::SendInGame("g invite Steve".into())]
+    );
+    assert_eq!(
+        core.handle(line(INVITED), later)[..1],
+        [in_channel(answer("Invite", reply, GREEN))]
+    );
+}
+
+#[test]
+fn a_role_without_the_command_gets_the_same_refusal_as_before() {
+    let kept = Kept {
+        role_permissions: vec![RolePermissions {
+            role: NonZeroU64::new(HELPER_ROLE).unwrap(),
+            commands: vec!["kick".into()],
+            rank_ceiling: None,
+        }],
+        ..named()
+    };
+    let (mut core, now) = ready_core_with(kept);
+    let text = "Only officers can use /invite.";
+    assert_eq!(
+        core.handle(slash_invite(&[HELPER_ROLE]), now),
+        [
+            Action::Respond {
+                interaction: slash_interaction("t1"),
+                response: Response::Embed {
+                    embed: answer("Not allowed", text, RED),
+                    ephemeral: true,
+                },
+            },
+            audit("Invite", "/invite Steve", text, RED),
+        ]
+    );
+    assert_eq!(
+        core.handle(prefix_invite("Steve", &[HELPER_ROLE]), now),
+        [
+            in_channel(answer("Not allowed", text, RED)),
+            audit("Invite", "/invite Steve", text, RED),
+        ]
+    );
+    assert_eq!(sends_over_time(&mut core, vec![], now), []);
+}
+
+fn helper(commands: &[&str], rank_ceiling: Option<&str>) -> RolePermissions {
+    RolePermissions {
+        role: NonZeroU64::new(HELPER_ROLE).unwrap(),
+        commands: commands.iter().map(|&name| name.into()).collect(),
+        rank_ceiling: rank_ceiling.map(String::from),
+    }
+}
+
+fn saved(actions: &[Action]) -> Vec<&Part> {
+    actions
+        .iter()
+        .filter_map(|action| match action {
+            Action::Save(part) => Some(part),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn each_change_on_the_page_is_saved_and_audited() {
+    let (mut core, now) = ready_core();
+    pick_role(&mut core, HELPER_ROLE, now);
+    let given = core.handle(click("permissions:command:invite", &[], "t4"), now);
+    assert_eq!(
+        saved(&given),
+        [&Part::RolePermissions(vec![helper(&["invite"], None)])]
+    );
+    assert_eq!(audits(&given), ["<@7> let <@&30> use /invite."]);
+    let shown = text(panel_of(&given));
+    assert!(
+        shown.contains("<@&30> · /invite · no rank ceiling"),
+        "{shown}"
+    );
+    let ceiling = core.handle(click("permissions:rank", &["rank:Member"], "t5"), now);
+    assert_eq!(
+        saved(&ceiling),
+        [&Part::RolePermissions(vec![helper(
+            &["invite"],
+            Some("Member")
+        )])]
+    );
+    assert_eq!(
+        audits(&ceiling),
+        ["<@7> set the highest rank that <@&30> may give to Member."]
+    );
+    let taken = core.handle(click("permissions:command:invite", &[], "t6"), now);
+    assert_eq!(
+        saved(&taken),
+        [&Part::RolePermissions(vec![helper(&[], Some("Member"))])]
+    );
+    assert_eq!(audits(&taken), ["<@7> took /invite from <@&30>."]);
+    let cleared = core.handle(click("permissions:rank", &["none"], "t7"), now);
+    assert_eq!(saved(&cleared), [&Part::RolePermissions(vec![])]);
+    assert_eq!(
+        audits(&cleared),
+        ["<@7> removed the rank ceiling of <@&30>."]
+    );
+    let shown = text(panel_of(&cleared));
+    assert!(shown.contains("No role has permissions yet."), "{shown}");
+}
+
+fn select_of(panel: &Panel, id: &str) -> Select {
+    panel
+        .blocks
+        .iter()
+        .find_map(|block| match block {
+            Block::Select(
+                select @ (Select::Choice { id: found, .. } | Select::Roles { id: found, .. }),
+            ) if found == id => Some(select.clone()),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("no select {id} in {panel:?}"))
+}
+
+#[test]
+fn a_kept_rank_ceiling_shows_on_the_page_after_a_restart() {
+    let kept = Kept {
+        role_permissions: vec![helper(&["invite", "kick"], Some("Officer"))],
+        ..Kept::default()
+    };
+    let (mut core, now) = ready_core_with(kept);
+    open(&mut core, now);
+    let page = core.handle(click("area:permissions", &[], "t2"), now);
+    let shown = text(panel_of(&page));
+    assert!(
+        shown.contains("<@&30> · /invite, /kick · gives ranks up to Officer"),
+        "{shown}"
+    );
+    let picked = core.handle(click("permissions:role", &["30"], "t3"), now);
+    assert_eq!(
+        select_of(panel_of(&picked), "cfg:900:permissions:rank"),
+        Select::Choice {
+            id: "cfg:900:permissions:rank".into(),
+            placeholder: "Highest rank".into(),
+            options: vec![
+                ("No rank ceiling".into(), "none".into()),
+                ("Officer".into(), "rank:Officer".into()),
+            ],
+            selected: "rank:Officer".into(),
+        }
+    );
+}
+
+#[test]
+fn the_access_page_leads_to_the_permissions_page() {
+    let (mut core, now) = ready_core();
+    open(&mut core, now);
+    let access = core.handle(click("area:access", &[], "t2"), now);
+    let buttons: Vec<(String, String)> = panel_of(&access)
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Buttons(buttons) => Some(buttons),
+            _ => None,
+        })
+        .flatten()
+        .map(|button| (button.label.clone(), button.id.clone()))
+        .collect();
+    assert!(
+        buttons.contains(&(
+            "Command permissions".into(),
+            "cfg:900:area:permissions".into()
+        )),
+        "{buttons:?}"
+    );
+}

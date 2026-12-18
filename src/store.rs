@@ -21,6 +21,7 @@ mod join_dates;
 mod limits;
 mod links;
 mod motd;
+mod permissions;
 mod player_names;
 mod waitlist;
 
@@ -95,6 +96,11 @@ const MIGRATIONS: &[&str] = &["
         player TEXT NOT NULL
     );
     CREATE TABLE player_names (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL);
+    CREATE TABLE role_permissions (
+        role INTEGER NOT NULL UNIQUE,
+        commands TEXT NOT NULL,
+        rank_ceiling TEXT
+    );
 "];
 
 #[derive(Debug)]
@@ -301,6 +307,7 @@ impl Store {
             departures: self.departures(),
             pending_approvals: self.pending_approvals(),
             player_names: self.player_names(),
+            role_permissions: self.role_permissions(),
             history: self.history(5),
         }
     }
@@ -321,6 +328,7 @@ impl Store {
             Part::Departures(departures) => self.save_departures(departures),
             Part::PendingApprovals(pending) => self.save_pending_approvals(pending),
             Part::PlayerNames(answers) => self.save_player_names(answers),
+            Part::RolePermissions(rows) => self.save_role_permissions(rows),
         }
     }
 

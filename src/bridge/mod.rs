@@ -44,6 +44,8 @@ mod officer_actions;
 mod panel;
 mod panel_pages;
 mod panel_view;
+mod permissions;
+mod permissions_page;
 mod posts;
 mod purge;
 mod purge_page;
@@ -121,6 +123,8 @@ pub use offers::Offer;
 use panel::Panels;
 pub use panel::{BotAccess, Change, PanelInput};
 pub use panel_view::{Block, Panel, PanelButton, Select, Style};
+use permissions::Permissions;
+pub use permissions::RolePermissions;
 use posts::Posts;
 pub use posts::{Post, PostTag};
 use roles::Roster;
@@ -228,6 +232,7 @@ pub struct Core {
     waitlist: Waitlist,
     inactivity_notices: Vec<InactivityNotice>,
     limit_uses: LimitUses,
+    permissions: Permissions,
     join_dates: HashMap<String, JoinDate>,
     departures: Vec<Departure>,
     // A departure waits for the UUID with its time, kick, and the name of the kicker in the game.
@@ -256,6 +261,7 @@ impl Core {
             departures,
             pending_approvals,
             player_names,
+            role_permissions,
             history,
         } = kept;
         Self {
@@ -271,6 +277,7 @@ impl Core {
             inactivity_notices,
             motd: Motd::new(motd_schedule),
             limit_uses: LimitUses::new(limit_uses),
+            permissions: Permissions::new(role_permissions),
             join_dates: join_dates
                 .into_iter()
                 .map(|date| (date.uuid.clone(), date))
