@@ -328,11 +328,10 @@ impl Store {
     fn save_last_seen(&self, rows: &[Seen]) {
         self.write("the last seen times", |transaction| {
             transaction.execute("DELETE FROM last_seen", [])?;
+            let mut insert = transaction
+                .prepare("INSERT OR REPLACE INTO last_seen (uuid, name, at) VALUES (?1, ?2, ?3)")?;
             for seen in rows {
-                transaction.execute(
-                    "INSERT OR REPLACE INTO last_seen (uuid, name, at) VALUES (?1, ?2, ?3)",
-                    params![seen.uuid, seen.name, unix(seen.at)],
-                )?;
+                insert.execute(params![seen.uuid, seen.name, unix(seen.at)])?;
             }
             Ok(())
         });

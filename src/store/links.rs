@@ -25,11 +25,11 @@ impl Store {
     pub(super) fn save_links(&self, links: &[Link]) {
         self.write("links", |transaction| {
             transaction.execute("DELETE FROM links", [])?;
+            let mut insert = transaction.prepare(
+                "INSERT OR REPLACE INTO links (discord, uuid, minecraft) VALUES (?1, ?2, ?3)",
+            )?;
             for link in links {
-                transaction.execute(
-                    "INSERT OR REPLACE INTO links (discord, uuid, minecraft) VALUES (?1, ?2, ?3)",
-                    params![sql_id(link.discord), link.uuid, link.minecraft],
-                )?;
+                insert.execute(params![sql_id(link.discord), link.uuid, link.minecraft])?;
             }
             Ok(())
         });
@@ -54,11 +54,12 @@ impl Store {
     pub(super) fn save_link_notices(&self, notices: &[Link]) {
         self.write("link notices", |transaction| {
             transaction.execute("DELETE FROM link_notices", [])?;
+            let mut insert = transaction.prepare(
+                "INSERT OR REPLACE INTO link_notices (discord, uuid, minecraft) \
+                 VALUES (?1, ?2, ?3)",
+            )?;
             for link in notices {
-                transaction.execute(
-                    "INSERT OR REPLACE INTO link_notices (discord, uuid, minecraft) VALUES (?1, ?2, ?3)",
-                    params![sql_id(link.discord), link.uuid, link.minecraft],
-                )?;
+                insert.execute(params![sql_id(link.discord), link.uuid, link.minecraft])?;
             }
             Ok(())
         });
@@ -83,12 +84,12 @@ impl Store {
     pub(super) fn save_link_refusals(&self, refusals: &[Refusal]) {
         self.write("link refusals", |transaction| {
             transaction.execute("DELETE FROM link_refusals", [])?;
+            let mut insert = transaction.prepare(
+                "INSERT OR REPLACE INTO link_refusals (uuid, discord, named) \
+                 VALUES (?1, ?2, ?3)",
+            )?;
             for refusal in refusals {
-                transaction.execute(
-                    "INSERT OR REPLACE INTO link_refusals (uuid, discord, named) \
-                     VALUES (?1, ?2, ?3)",
-                    params![refusal.uuid, sql_id(refusal.member), refusal.named],
-                )?;
+                insert.execute(params![refusal.uuid, sql_id(refusal.member), refusal.named])?;
             }
             Ok(())
         });
@@ -116,12 +117,11 @@ impl Store {
         let now = unix(now);
         self.write("mutes", |transaction| {
             transaction.execute("DELETE FROM mutes", [])?;
+            let mut insert = transaction
+                .prepare("INSERT OR REPLACE INTO mutes (uuid, until) VALUES (?1, ?2)")?;
             for (uuid, left) in mutes {
                 let left = i64::try_from(left.as_secs()).unwrap_or(i64::MAX);
-                transaction.execute(
-                    "INSERT OR REPLACE INTO mutes (uuid, until) VALUES (?1, ?2)",
-                    params![uuid, now.saturating_add(left)],
-                )?;
+                insert.execute(params![uuid, now.saturating_add(left)])?;
             }
             Ok(())
         });
@@ -159,6 +159,10 @@ impl Store {
         let now = unix(now);
         self.write("rows from before UUIDs", |transaction| {
             transaction.execute("DELETE FROM old_rows", [])?;
+            let mut insert = transaction.prepare(
+                "INSERT INTO old_rows (name, kind, discord, until, named) \
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+            )?;
             for row in rows {
                 let (kind, discord, until, named) = match &row.kind {
                     OldKind::Link(member) => ("link", Some(sql_id(*member)), None, None),
@@ -173,11 +177,7 @@ impl Store {
                         ("mute", None, Some(now.saturating_add(left)), None)
                     }
                 };
-                transaction.execute(
-                    "INSERT INTO old_rows (name, kind, discord, until, named) \
-                     VALUES (?1, ?2, ?3, ?4, ?5)",
-                    params![row.name, kind, discord, until, named],
-                )?;
+                insert.execute(params![row.name, kind, discord, until, named])?;
             }
             Ok(())
         });
