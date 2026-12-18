@@ -32,10 +32,13 @@ pub(super) fn open_page(core: &mut Core, now: Instant) -> Vec<Action> {
     core.handle(input("open:motd", &[], &[OFFICER_ROLE], false, "t1"), now)
 }
 
+// Captured from Hypixel's /g motd list on a guild without a MOTD.
+const NO_MOTD: &str = "You do not have a MOTD! Use /guild motd add to add one!";
+
 // In the shape of the captured "| 1. Hello from Discord" under its framed title.
 pub(super) fn motd_list(lines: &[&str]) -> Vec<String> {
     if lines.is_empty() {
-        return vec!["You do not have a MOTD!".into()];
+        return vec![NO_MOTD.into()];
     }
     let mut list = vec!["----------  Guild: Message Of The Day (Preview)  ----------".to_string()];
     for (index, text) in lines.iter().enumerate() {
@@ -172,11 +175,27 @@ fn the_page_reads_the_motd_and_shows_its_lines() {
 }
 
 #[test]
-fn a_guild_without_a_motd_shows_no_motd() {
-    let (mut core, now) = ready_core();
-    open_page(&mut core, now);
-    let shown = core.handle(line("You do not have a MOTD!"), now);
-    assert!(page_text(edited(&shown)).contains("No MOTD"), "{shown:?}");
+fn a_guild_without_a_motd_shows_none_and_offers_to_set_one() {
+    for reply in [NO_MOTD, "You do not have a MOTD!"] {
+        let (mut core, now) = ready_core();
+        open_page(&mut core, now);
+        let shown = core.handle(line(reply), now);
+        let panel = edited(&shown);
+        let text = page_text(panel);
+        assert!(
+            text.contains("The guild has no MOTD yet."),
+            "{reply}: {text}"
+        );
+        assert!(!text.contains("Hypixel did not list"), "{reply}: {text}");
+        assert!(
+            panel.blocks.contains(&Block::Buttons(vec![PanelButton {
+                id: format!("cfg:{PANEL}:motd:edit"),
+                label: "Set MOTD".into(),
+                style: Style::Secondary,
+            }])),
+            "{reply}: {panel:?}"
+        );
+    }
 }
 
 #[test]

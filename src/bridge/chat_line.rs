@@ -167,7 +167,8 @@ const MOTD_TITLE: &str = "Guild: Message Of The Day (Preview)";
 // that listed no MOTD.
 pub fn motd_lines(output: &[&str]) -> Result<Vec<String>, String> {
     match output {
-        ["You do not have a MOTD!"] => Ok(Vec::new()),
+        // Hypixel adds a hint after it, as in "You do not have a MOTD! Use /guild motd add to add one!".
+        [reply] if reply.starts_with("You do not have a MOTD!") => Ok(Vec::new()),
         [title, lines @ ..] if *title == MOTD_TITLE => Ok(lines
             .iter()
             .filter_map(|line| {

@@ -207,11 +207,16 @@ impl Core {
                 )));
             }
             Some(Ok(lines)) => {
-                blocks.push(Block::Text(numbered(lines)));
+                let (text, label) = if lines.is_empty() {
+                    ("The guild has no MOTD yet.".into(), "Set MOTD")
+                } else {
+                    (numbered(lines), "Edit MOTD")
+                };
+                blocks.push(Block::Text(text));
                 blocks.push(Block::Buttons(vec![button(
                     panel,
                     Control::Page(Area::Motd, "edit".into()),
-                    "Edit MOTD",
+                    label,
                     Style::Secondary,
                 )]));
             }
