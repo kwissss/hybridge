@@ -38,6 +38,7 @@ mod purge;
 mod purge_kicks;
 mod queries;
 mod relay_counts;
+mod restarts;
 mod returning_players;
 mod roles;
 mod skyblock_lookups;
@@ -84,39 +85,23 @@ fn settings() -> Settings {
         admin_roles: vec![NonZeroU64::new(ADMIN_ROLE).unwrap()],
         sources: Vec::new(),
         lookups: true,
-        links: Vec::new(),
-        link_notices: Vec::new(),
-        link_refusals: Vec::new(),
-        old_rows: Vec::new(),
         auto_link: false,
         roles: RoleSync::default(),
-        mutes: Vec::new(),
         notifications: true,
         wall_start: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000),
-        history: Vec::new(),
-        last_seen: Vec::new(),
-        bans: Vec::new(),
         auto_accept: false,
         min_level: 0,
         waitlist_channel: None,
-        waitlist: WaitlistState::default(),
         welcome: false,
         welcome_template: "Welcome to the guild, {player}!".into(),
-        motd_schedule: None,
-        inactivity_notices: Vec::new(),
         max_inactivity: Duration::from_secs(30 * 86_400),
         kick_limit: Some(10),
         mute_limit: Some(20),
         ban_limit: Some(5),
-        limit_uses: Vec::new(),
-        join_dates: Vec::new(),
-        departures: Vec::new(),
         kick_approval: false,
         ban_approval: false,
         demote_approval: false,
-        pending_approvals: Vec::new(),
         stay: StayConditions::default(),
-        player_names: Vec::new(),
     }
 }
 
@@ -206,22 +191,17 @@ fn relay(core: &mut Core, event: Event) -> Vec<Action> {
 
 // Each member in chat or in a guild notification gets a last seen time through Mojang.
 fn without_last_seen(actions: Vec<Action>) -> Vec<Action> {
-    actions
+    without_saves(actions)
         .into_iter()
-        .filter(|action| {
-            !matches!(
-                action,
-                Action::Fetch(Fetch::Uuid(_)) | Action::SaveSeen(_) | Action::SavePlayerName(_)
-            )
-        })
+        .filter(|action| !matches!(action, Action::Fetch(Fetch::Uuid(_))))
         .collect()
 }
 
-// The player directory stores each Mojang answer, which most tests do not look at.
-fn without_saved_names(actions: Vec<Action>) -> Vec<Action> {
+// The kept state changes with most events, and a test of what members see does not look at it.
+fn without_saves(actions: Vec<Action>) -> Vec<Action> {
     actions
         .into_iter()
-        .filter(|action| !matches!(action, Action::SavePlayerName(_)))
+        .filter(|action| !matches!(action, Action::Save(_)))
         .collect()
 }
 
@@ -325,13 +305,41 @@ fn answer(author: &str, description: &str, color: u32) -> Embed {
     }
 }
 
+// What a test core starts from: its settings, the state kept from an earlier run, or both.
+trait Start {
+    fn start(self) -> (Settings, Kept);
+}
+
+impl Start for Settings {
+    fn start(self) -> (Settings, Kept) {
+        (self, Kept::default())
+    }
+}
+
+impl Start for Kept {
+    fn start(self) -> (Settings, Kept) {
+        (settings(), self)
+    }
+}
+
+impl Start for (Settings, Kept) {
+    fn start(self) -> (Settings, Kept) {
+        self
+    }
+}
+
+fn core_from(start: impl Start) -> Core {
+    let (settings, kept) = start.start();
+    Core::new(settings, kept)
+}
+
 // Both connections are up, and the bridge account is known.
 fn ready_core() -> (Core, Instant) {
     ready_core_with(settings())
 }
 
-fn ready_core_with(settings: Settings) -> (Core, Instant) {
-    let (mut core, now) = connected_core_with(settings);
+fn ready_core_with(start: impl Start) -> (Core, Instant) {
+    let (mut core, now) = connected_core_with(start);
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
     (core, now)
@@ -388,8 +396,8 @@ fn connected_core() -> (Core, Instant) {
 
 // The bridge account went to Limbo and sent its online line, a second apart, so the
 // next send goes out at once.
-fn connected_core_with(settings: Settings) -> (Core, Instant) {
-    let mut core = Core::new(settings);
+fn connected_core_with(start: impl Start) -> (Core, Instant) {
+    let mut core = core_from(start);
     let start = Instant::now();
     core.handle(Event::Connected(Side::Minecraft), start);
     core.handle(Event::Tick, start + Duration::from_secs(1));

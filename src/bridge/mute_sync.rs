@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use super::chat_line::Notification;
 use super::directory::UuidUse;
 use super::embeds::{Embed, RED};
-use super::{Action, Core};
+use super::{Action, Core, Part};
 
 #[derive(Default)]
 pub struct Mutes {
@@ -130,6 +130,6 @@ impl Core {
             .map(|(key, until)| (key.clone(), *until - now))
             .collect();
         mutes.sort();
-        Action::SaveMutes(mutes)
+        Action::Save(Part::Mutes(mutes))
     }
 }

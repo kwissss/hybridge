@@ -78,10 +78,10 @@ fn offer(left: Duration, dm: Option<MessageRef>) -> Offer {
 }
 
 fn saved_offers(queue: &[u64], offers: Vec<Offer>) -> Action {
-    Action::SaveWaitlist(WaitlistState {
+    Action::Save(Part::Waitlist(WaitlistState {
         offers,
         ..state(queue, Some(sign_up_ref()))
-    })
+    }))
 }
 
 fn audit(text: &str, color: u32) -> Action {
@@ -112,11 +112,15 @@ fn feed(core: &mut Core, events: Vec<Event>, now: Instant) -> Vec<Action> {
         .collect()
 }
 
-fn queued(queue: &[u64]) -> Settings {
-    Settings {
-        waitlist: state(queue, Some(sign_up_ref())),
-        ..open_waitlist()
-    }
+fn queued(queue: &[u64]) -> (Settings, Kept) {
+    let (settings, kept) = open_waitlist();
+    (
+        settings,
+        Kept {
+            waitlist: state(queue, Some(sign_up_ref())),
+            ..kept
+        },
+    )
 }
 
 // Steve (8) and Alex (9) wait, and the login read the guild info with one free slot.
@@ -228,7 +232,7 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
         "auto-accept is off"
     );
     assert_eq!(
-        without_last_seen(core.handle(line(JOINED), later)),
+        core.handle(line(JOINED), later),
         [
             Action::Audit {
                 channel: Some(LOG_CHANNEL),
@@ -244,11 +248,11 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
             ended("they joined the guild"),
             saved_offers(&[9], vec![]),
             // The offer found Steve's UUID, 4 seconds after the wall clock started.
-            Action::SaveJoinDate(JoinDate {
+            Action::Save(Part::JoinDates(vec![JoinDate {
                 uuid: STEVE.into(),
                 joined: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_004),
                 celebrated: None,
-            }),
+            }])),
             known(steve_joined(), STEVE),
         ]
     );
@@ -336,12 +340,18 @@ fn the_offer_ends_after_24_hours_and_its_dm_buttons_turn_off() {
 
 #[test]
 fn an_offer_survives_a_restart() {
-    let (mut core, now) = connected_core_with(Settings {
-        waitlist: WaitlistState {
-            offers: vec![offer(Duration::from_secs(3600), Some(dm_ref()))],
-            ..state(&[], Some(sign_up_ref()))
-        },
-        ..open_waitlist()
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = open_waitlist();
+        (
+            settings,
+            Kept {
+                waitlist: WaitlistState {
+                    offers: vec![offer(Duration::from_secs(3600), Some(dm_ref()))],
+                    ..state(&[], Some(sign_up_ref()))
+                },
+                ..kept
+            },
+        )
     });
     let start = now - Duration::from_secs(2);
     assert_eq!(
@@ -415,9 +425,15 @@ fn the_waitlist_reads_the_guild_info_when_a_slot_can_open() {
             "{label}"
         );
     }
-    let (mut core, now) = connected_core_with(Settings {
-        waitlist_channel: None,
-        ..queued(&[8])
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = queued(&[8]);
+        (
+            Settings {
+                waitlist_channel: None,
+                ..settings
+            },
+            kept,
+        )
     });
     assert!(sends(core.handle(Event::Tick, now)).is_empty(), "closed");
     let channel = super::waitlist::SIGN_UP_CHANNEL.to_string();
@@ -438,9 +454,15 @@ fn the_waitlist_reads_the_guild_info_when_a_slot_can_open() {
 
 #[test]
 fn the_waitlist_reads_the_guild_info_when_it_turns_on_with_nobody_waiting() {
-    let (mut core, now) = connected_core_with(Settings {
-        waitlist_channel: None,
-        ..queued(&[])
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = queued(&[]);
+        (
+            Settings {
+                waitlist_channel: None,
+                ..settings
+            },
+            kept,
+        )
     });
     core.handle(Event::Tick, now);
     let channel = super::waitlist::SIGN_UP_CHANNEL.to_string();
@@ -468,7 +490,7 @@ fn the_offer_follows_its_holder_to_a_new_name() {
         [Action::Fetch(Fetch::Uuid("stevie".into()))]
     );
     assert_eq!(
-        without_saved_names(core.handle(fetched(Fetch::Uuid("stevie".into()), mojang), later)),
+        without_saves(core.handle(fetched(Fetch::Uuid("stevie".into()), mojang), later)),
         [Action::SendInGame("g accept Stevie".into())],
         "the holder skips the queue under the new name"
     );
@@ -480,22 +502,28 @@ fn the_offer_follows_its_holder_to_a_new_name() {
 }
 
 // Alex (9) holds an offer from before offers took the UUID of the link, and nobody else waits.
-fn alex_holds_an_offer() -> Settings {
-    Settings {
-        auto_accept: true,
-        lookups: false,
-        waitlist: WaitlistState {
-            offers: vec![Offer {
-                member: id(9),
-                player: "Alex".into(),
-                uuid: None,
-                left: DAY,
-                dm: None,
-            }],
-            ..state(&[], Some(sign_up_ref()))
+fn alex_holds_an_offer() -> (Settings, Kept) {
+    let (settings, kept) = open_waitlist();
+    (
+        Settings {
+            auto_accept: true,
+            lookups: false,
+            ..settings
         },
-        ..open_waitlist()
-    }
+        Kept {
+            waitlist: WaitlistState {
+                offers: vec![Offer {
+                    member: id(9),
+                    player: "Alex".into(),
+                    uuid: None,
+                    left: DAY,
+                    dm: None,
+                }],
+                ..state(&[], Some(sign_up_ref()))
+            },
+            ..kept
+        },
+    )
 }
 
 #[test]

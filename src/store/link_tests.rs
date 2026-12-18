@@ -1,6 +1,6 @@
-use super::tests::{Folder, member};
+use super::tests::{Folder, kept, member, save};
 use super::*;
-use crate::bridge::{OldKind, OldRow};
+use crate::bridge::{Link, OldKind, OldRow, Refusal};
 
 const STEVE: &str = "5fe2d4a1b8a54e4f9d7c6b5a4f3e2d1c";
 
@@ -16,13 +16,25 @@ fn link(discord: u64, minecraft: &str) -> Link {
 fn links_survive_a_restart() {
     let folder = Folder::new("links");
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.links(), []);
+    assert_eq!(kept(&store).links, []);
     // A Discord ID above the range of a JavaScript number keeps every digit.
-    store.save_links(&[link(1_234_567_890_123_456_789, "Steve"), link(7, "Alex")]);
-    store.save_links(&[link(1_234_567_890_123_456_789, "Steve")]);
+    save(
+        &store,
+        Part::Links(vec![
+            link(1_234_567_890_123_456_789, "Steve"),
+            link(7, "Alex"),
+        ]),
+    );
+    save(
+        &store,
+        Part::Links(vec![link(1_234_567_890_123_456_789, "Steve")]),
+    );
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.links(), [link(1_234_567_890_123_456_789, "Steve")]);
+    assert_eq!(
+        kept(&store).links,
+        [link(1_234_567_890_123_456_789, "Steve")]
+    );
 }
 
 #[test]
@@ -34,12 +46,12 @@ fn a_link_keeps_its_uuid_and_name_across_a_restart() {
         uuid: STEVE.into(),
         minecraft: "Steve".into(),
     };
-    store.save_links(std::slice::from_ref(&steve));
-    store.save_link_notices(std::slice::from_ref(&steve));
+    save(&store, Part::Links(vec![steve.clone()]));
+    save(&store, Part::LinkNotices(vec![steve.clone()]));
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.links(), std::slice::from_ref(&steve));
-    assert_eq!(store.link_notices(), [steve]);
+    assert_eq!(kept(&store).links, std::slice::from_ref(&steve));
+    assert_eq!(kept(&store).link_notices, [steve]);
 }
 
 // Version 13 kept a link without a UUID, a refusal by name, and a mute by UUID or by name.
@@ -69,12 +81,12 @@ fn rows_from_before_uuids_wait_apart_for_their_conversion() {
         uuid: STEVE.into(),
         minecraft: "Alex".into(),
     };
-    assert_eq!(store.links(), [alex]);
-    assert_eq!(store.link_notices(), []);
-    assert_eq!(store.link_refusals(), []);
+    assert_eq!(kept(&store).links, [alex]);
+    assert_eq!(kept(&store).link_notices, []);
+    assert_eq!(kept(&store).link_refusals, []);
     let now = UNIX_EPOCH + Duration::from_secs(1_000_000);
     assert_eq!(
-        store.mutes(now),
+        store.kept(now).mutes,
         [(STEVE.to_string(), Duration::from_secs(3600))]
     );
     let old = |kind| OldRow {
@@ -82,7 +94,7 @@ fn rows_from_before_uuids_wait_apart_for_their_conversion() {
         kind,
     };
     assert_eq!(
-        store.old_rows(now),
+        store.kept(now).old_rows,
         [
             old(OldKind::Link(member(7))),
             old(OldKind::LinkNotice(member(7))),
@@ -96,39 +108,57 @@ fn rows_from_before_uuids_wait_apart_for_their_conversion() {
             },
         ]
     );
-    store.forget_old_rows("STEVE");
+    let rows = store.kept(now).old_rows;
+    store.save(&Part::OldRows(rows.clone()), now);
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.old_rows(now), []);
+    assert_eq!(store.kept(now).old_rows, rows);
+    store.save(&Part::OldRows(Vec::new()), now);
+    assert_eq!(store.kept(now).old_rows, []);
 }
 
 #[test]
 fn link_notices_survive_a_restart() {
     let folder = Folder::new("link-notices");
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.link_notices(), []);
-    store.save_link_notices(&[link(7, "Steve"), link(8, "Alex")]);
-    store.save_link_notices(&[link(8, "Alex")]);
+    assert_eq!(kept(&store).link_notices, []);
+    save(
+        &store,
+        Part::LinkNotices(vec![link(7, "Steve"), link(8, "Alex")]),
+    );
+    save(&store, Part::LinkNotices(vec![link(8, "Alex")]));
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.link_notices(), [link(8, "Alex")]);
+    assert_eq!(kept(&store).link_notices, [link(8, "Alex")]);
 }
 
 #[test]
 fn link_refusals_survive_a_restart() {
     let folder = Folder::new("link-refusals");
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.link_refusals(), []);
+    assert_eq!(kept(&store).link_refusals, []);
     let refusal = |uuid: &str, member: u64, named: Option<&str>| Refusal {
         uuid: uuid.into(),
         member: self::member(member),
         named: named.map(String::from),
     };
-    store.save_link_refusals(&[refusal(STEVE, 7, None), refusal("a1ex", 8, Some("alex."))]);
-    store.save_link_refusals(&[refusal("a1ex", 8, Some("alex."))]);
+    save(
+        &store,
+        Part::LinkRefusals(vec![
+            refusal(STEVE, 7, None),
+            refusal("a1ex", 8, Some("alex.")),
+        ]),
+    );
+    save(
+        &store,
+        Part::LinkRefusals(vec![refusal("a1ex", 8, Some("alex."))]),
+    );
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.link_refusals(), [refusal("a1ex", 8, Some("alex."))]);
+    assert_eq!(
+        kept(&store).link_refusals,
+        [refusal("a1ex", 8, Some("alex."))]
+    );
 }
 
 #[test]
@@ -136,18 +166,18 @@ fn mutes_keep_their_end_across_a_restart() {
     let folder = Folder::new("mutes");
     let start = UNIX_EPOCH + Duration::from_secs(1_000_000);
     let store = Store::open(&folder.database()).unwrap();
-    store.save_mutes(
-        &[
+    store.save(
+        &Part::Mutes(vec![
             (STEVE.into(), Duration::from_secs(3600)),
             ("a1ex".into(), Duration::from_secs(60)),
-        ],
+        ]),
         start,
     );
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     let later = start + Duration::from_secs(600);
     assert_eq!(
-        store.mutes(later),
+        store.kept(later).mutes,
         [(STEVE.to_string(), Duration::from_secs(3000))]
     );
 }

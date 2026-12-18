@@ -7,7 +7,7 @@ use super::chat_line::Chat;
 use super::commands::valid_player_name;
 use super::lookups::{Waiter, player_of, unavailable};
 use super::panel_pages::Area;
-use super::{Action, Core, Fetch, Fetched, Interaction, Kick, Requester, Response};
+use super::{Action, Core, Fetch, Fetched, Interaction, Kick, Part, Requester, Response};
 
 // Mojang lets another player take a changed name only after 37 days, so a stored answer
 // never points at the wrong player.
@@ -242,8 +242,10 @@ impl Core {
             };
             let answers = &mut self.directory.answers;
             answers.retain(|_, other| !other.name.eq_ignore_ascii_case(name));
-            answers.insert(uuid.clone(), answer.clone());
-            actions.push(Action::SavePlayerName(answer));
+            answers.insert(uuid.clone(), answer);
+            let mut answers: Vec<PlayerName> = answers.values().cloned().collect();
+            answers.sort_by(|a, b| a.uuid.cmp(&b.uuid));
+            actions.push(Action::Save(Part::PlayerNames(answers)));
             if matches!(fetch, Fetch::Name(_)) {
                 actions
                     .extend(self.redraw_panels(|area| matches!(area, Area::Members | Area::Purge)));

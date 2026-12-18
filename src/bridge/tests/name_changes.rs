@@ -23,27 +23,32 @@ fn member() -> NonZeroU64 {
 }
 
 // Steve was OldSteve when the bridge last saw him.
-fn name_changed_settings(linked: bool) -> Settings {
-    Settings {
-        links: if linked {
-            vec![Link {
+fn name_changed_settings(linked: bool) -> (Settings, Kept) {
+    (
+        Settings {
+            roles: RoleSync {
+                nicknames: true,
+                ..RoleSync::default()
+            },
+            ..settings()
+        },
+        Kept {
+            links: if linked {
+                vec![Link {
+                    uuid: STEVE.into(),
+                    ..link(MEMBER, "OldSteve")
+                }]
+            } else {
+                Vec::new()
+            },
+            last_seen: vec![Seen {
                 uuid: STEVE.into(),
-                ..link(MEMBER, "OldSteve")
-            }]
-        } else {
-            Vec::new()
+                name: "OldSteve".into(),
+                at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
+            }],
+            ..Kept::default()
         },
-        last_seen: vec![Seen {
-            uuid: STEVE.into(),
-            name: "OldSteve".into(),
-            at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
-        }],
-        roles: RoleSync {
-            nicknames: true,
-            ..RoleSync::default()
-        },
-        ..settings()
-    }
+    )
 }
 
 fn name_change_notice() -> Action {
@@ -67,7 +72,7 @@ fn new_nickname() -> Action {
 fn saves_links(actions: &[Action]) -> bool {
     actions
         .iter()
-        .any(|action| matches!(action, Action::SaveLinks(_)))
+        .any(|action| matches!(action, Action::Save(Part::Links(_))))
 }
 
 // The member list lacks OldSteve, so Mojang names the UUID of the unknown Steve.
@@ -129,25 +134,32 @@ fn an_unlinked_members_name_change_has_no_notice() {
     let (mut core, now) = connected_core_with(name_changed_settings(false));
     let actions = list_then_mojang(&mut core, now);
     assert!(
-        actions
-            .iter()
-            .any(|action| matches!(action, Action::SaveSeen(seen) if seen.name == "Steve")),
+        actions.iter().any(
+            |action| matches!(action, Action::Save(Part::LastSeen(rows)) if rows[0].name == "Steve")
+        ),
         "{actions:?}"
     );
     assert!(officer_posts(&actions).is_empty(), "{actions:?}");
     assert!(
-        !actions
-            .iter()
-            .any(|action| matches!(action, Action::SaveLinks(_) | Action::SyncRoles { .. })),
+        !actions.iter().any(|action| matches!(
+            action,
+            Action::Save(Part::Links(_)) | Action::SyncRoles { .. }
+        )),
         "{actions:?}"
     );
 }
 
 #[test]
 fn without_an_officer_channel_the_nickname_still_changes() {
-    let (mut core, now) = connected_core_with(Settings {
-        officer_channel: None,
-        ..name_changed_settings(true)
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = name_changed_settings(true);
+        (
+            Settings {
+                officer_channel: None,
+                ..settings
+            },
+            kept,
+        )
     });
     let actions = list_then_mojang(&mut core, now);
     assert!(
@@ -166,15 +178,21 @@ fn a_name_change_replaces_no_other_link() {
         uuid: "01d5be0e01d5be0e01d5be0e01d5be0e".into(),
         ..link(8, "Steve")
     };
-    let (mut core, now) = ready_core_with(Settings {
-        links: vec![
-            Link {
-                uuid: STEVE.into(),
-                ..link(MEMBER, "OldSteve")
+    let (mut core, now) = ready_core_with({
+        let (settings, kept) = name_changed_settings(false);
+        (
+            settings,
+            Kept {
+                links: vec![
+                    Link {
+                        uuid: STEVE.into(),
+                        ..link(MEMBER, "OldSteve")
+                    },
+                    other.clone(),
+                ],
+                ..kept
             },
-            other.clone(),
-        ],
-        ..name_changed_settings(false)
+        )
     });
     core.handle(line("Guild > [VIP] Steve [Member]: hi"), now);
     let actions = core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
@@ -193,7 +211,7 @@ fn a_name_change_replaces_no_other_link() {
     // Steve's link is still the one member 7 made, and member 8 keeps theirs.
     let unlink = core.handle(line("Guild > [VIP] Steve [Member]: !unlink"), now);
     let saved = unlink.iter().find_map(|action| match action {
-        Action::SaveLinks(links) => Some(links.clone()),
+        Action::Save(Part::Links(links)) => Some(links.clone()),
         _ => None,
     });
     assert_eq!(saved, Some(vec![other]), "{unlink:?}");

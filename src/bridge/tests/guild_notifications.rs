@@ -82,11 +82,10 @@ fn guild_notifications_becomes_compact_embeds() {
         ),
     ];
     for (text, expected) in cases {
-        let mut core = Core::new(settings());
-        let actions: Vec<Action> = core
-            .handle(line(text), Instant::now())
+        let mut core = core_from(settings());
+        let actions: Vec<Action> = without_saves(core.handle(line(text), Instant::now()))
             .into_iter()
-            .filter(|action| !matches!(action, Action::SaveMutes(_) | Action::Fetch(_)))
+            .filter(|action| !matches!(action, Action::Fetch(_)))
             .collect();
         assert_eq!(
             actions,
@@ -99,7 +98,7 @@ fn guild_notifications_becomes_compact_embeds() {
 #[test]
 fn guild_notifications_follows_the_settings() {
     let notification_channel = NonZeroU64::new(77).unwrap();
-    let mut core = Core::new(Settings {
+    let mut core = core_from(Settings {
         notification_channel: Some(notification_channel),
         ..settings()
     });
@@ -110,7 +109,7 @@ fn guild_notifications_follows_the_settings() {
             vec![notification("Steve joined.", "Steve", GREEN)]
         )]
     );
-    let mut core = Core::new(Settings {
+    let mut core = core_from(Settings {
         notifications: false,
         ..settings()
     });
@@ -122,7 +121,7 @@ fn guild_notifications_follows_the_settings() {
 
 #[test]
 fn guild_notifications_comes_after_waiting_lines() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let now = Instant::now();
     core.handle(line("Guild > [VIP] Steve: bye all"), now);
     assert_eq!(
@@ -164,7 +163,7 @@ fn a_player_who_joins_the_guild_gets_a_card_with_their_head() {
         ),
     ];
     for (text, section, player) in cases {
-        let mut core = Core::new(settings());
+        let mut core = core_from(settings());
         assert_eq!(
             without_last_seen(core.handle(line(text), Instant::now())),
             [join_card(section, player)],

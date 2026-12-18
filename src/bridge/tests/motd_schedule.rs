@@ -56,7 +56,7 @@ fn saved(actions: &[Action]) -> Vec<&Option<MotdSchedule>> {
     actions
         .iter()
         .filter_map(|action| match action {
-            Action::SaveMotdSchedule(schedule) => Some(schedule),
+            Action::Save(Part::MotdSchedule(schedule)) => Some(schedule),
             _ => None,
         })
         .collect()
@@ -275,9 +275,9 @@ fn a_schedule_without_an_end_is_done_after_the_start() {
 
 #[test]
 fn a_motd_changed_in_the_game_during_the_schedule_stays_and_officers_hear_why() {
-    let (mut core, now) = ready_core_with(Settings {
+    let (mut core, now) = ready_core_with(Kept {
         motd_schedule: Some(schedule(Some(&["Welcome!"]))),
-        ..settings()
+        ..Kept::default()
     });
     let end = wall(now, END);
     let read = core.handle(Event::Tick, end);
@@ -296,22 +296,32 @@ fn a_motd_changed_in_the_game_during_the_schedule_stays_and_officers_hear_why() 
 #[test]
 fn after_downtime_a_schedule_starts_late_or_is_skipped_when_its_end_passed() {
     // The bridge starts 10 minutes after the start.
-    let (mut core, now) = ready_core_with(Settings {
-        motd_schedule: Some(schedule(None)),
-        wall_start: unix_time(START + 600 - 2),
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with((
+        Settings {
+            wall_start: unix_time(START + 600 - 2),
+            ..settings()
+        },
+        Kept {
+            motd_schedule: Some(schedule(None)),
+            ..Kept::default()
+        },
+    ));
     feed(&mut core, &motd_list(&["Welcome!"]), now);
     let (sent, actions) = answer_steps(&mut core, &["Set line #1 to 'Event at 11!'!"], now);
     assert_eq!(sent, ["g motd set 1 Event at 11!"]);
     assert_eq!(saved(&actions), [&Some(schedule(Some(&["Welcome!"])))]);
 
     // The bridge starts a minute after the end.
-    let mut core = Core::new(Settings {
-        motd_schedule: Some(schedule(None)),
-        wall_start: unix_time(END + 60),
-        ..settings()
-    });
+    let mut core = core_from((
+        Settings {
+            wall_start: unix_time(END + 60),
+            ..settings()
+        },
+        Kept {
+            motd_schedule: Some(schedule(None)),
+            ..Kept::default()
+        },
+    ));
     let start = Instant::now();
     let actions = core.handle(Event::Connected(Side::Minecraft), start);
     assert_eq!(saved(&actions), [&None]);

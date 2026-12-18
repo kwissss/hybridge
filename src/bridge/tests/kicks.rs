@@ -68,7 +68,7 @@ fn a_kick_runs_only_after_the_officer_confirms() {
                     embed: answer("Kick", "Kicking **Steve**…", YELLOW),
                 },
             },
-            Action::SaveLimitUses(vec![counted(DailyLimit::Kick, 2)]),
+            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Kick, 2)])),
             Action::SendInGame("g kick Steve spam".into()),
         ]
     );

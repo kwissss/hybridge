@@ -4,7 +4,7 @@ use super::{Store, discord_id, sql_id, time, unix};
 use crate::bridge::Ban;
 
 impl Store {
-    pub fn bans(&self) -> Vec<Ban> {
+    pub(super) fn bans(&self) -> Vec<Ban> {
         self.rows(
             "bans",
             "SELECT uuid, player, reason, officer, at, until FROM bans ORDER BY rowid",
@@ -24,7 +24,7 @@ impl Store {
         )
     }
 
-    pub fn save_bans(&self, bans: &[Ban]) {
+    pub(super) fn save_bans(&self, bans: &[Ban]) {
         self.write("bans", |transaction| {
             transaction.execute("DELETE FROM bans", [])?;
             for ban in bans {

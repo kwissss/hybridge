@@ -21,17 +21,22 @@ fn joined(joined: u64, celebrated: Option<u64>) -> JoinDate {
 
 // The bridge starts at the wall time, and Discord connects 2 seconds later.
 fn start_on(wall: u64, join_dates: Vec<JoinDate>, filtered_words: Vec<String>) -> Started {
-    let (mut core, now) = connected_core_with(Settings {
-        wall_start: unix_time(wall),
-        last_seen: vec![Seen {
-            uuid: STEVE.into(),
-            name: "Steve".into(),
-            at: unix_time(STEVE_JOINED),
-        }],
-        join_dates,
-        filtered_words,
-        ..settings()
-    });
+    let (mut core, now) = connected_core_with((
+        Settings {
+            wall_start: unix_time(wall),
+            filtered_words,
+            ..settings()
+        },
+        Kept {
+            last_seen: vec![Seen {
+                uuid: STEVE.into(),
+                name: "Steve".into(),
+                at: unix_time(STEVE_JOINED),
+            }],
+            join_dates,
+            ..Kept::default()
+        },
+    ));
     let actions = core.handle(Event::Connected(Side::Discord), now);
     Started { core, now, actions }
 }
@@ -75,10 +80,10 @@ fn a_full_year_posts_a_card_and_a_line_in_guild_chat() {
     let text = "Steve joined the guild 1 year ago today.";
     assert!(actions.contains(&anniversary_card(text)), "{actions:?}");
     assert!(
-        actions.contains(&Action::SaveJoinDate(joined(
+        actions.contains(&Action::Save(Part::JoinDates(vec![joined(
             STEVE_JOINED,
             Some(FIRST_ANNIVERSARY + 2)
-        ))),
+        )]))),
         "{actions:?}"
     );
     let sent = sends_over_time(&mut core, actions, now);
@@ -191,7 +196,10 @@ fn a_join_line_stores_the_join_date_by_uuid() {
     );
     // The settings start the wall clock at 1,700,000,000, 2 seconds before the line.
     assert!(
-        found.contains(&Action::SaveJoinDate(joined(1_700_000_002, None))),
+        found.contains(&Action::Save(Part::JoinDates(vec![joined(
+            1_700_000_002,
+            None
+        )]))),
         "{found:?}"
     );
 }
@@ -204,7 +212,10 @@ fn the_guild_data_stores_each_join_date_by_uuid() {
         later,
     );
     assert!(
-        answer.contains(&Action::SaveJoinDate(joined(STEVE_JOINED, None))),
+        answer.iter().any(|action| matches!(
+            action,
+            Action::Save(Part::JoinDates(dates)) if dates.contains(&joined(STEVE_JOINED, None))
+        )),
         "{answer:?}"
     );
 }
@@ -214,15 +225,20 @@ const BOB_ANNIVERSARY: u64 = 1_711_627_200;
 
 #[test]
 fn a_member_whom_the_bridge_never_saw_gets_a_post_once_the_guild_data_shows_them() {
-    let (mut core, now) = ready_core_with(Settings {
-        wall_start: unix_time(BOB_ANNIVERSARY),
-        player_names: vec![PlayerName {
-            uuid: BOB.into(),
-            name: "Bob".into(),
-            at: unix_time(BOB_ANNIVERSARY),
-        }],
-        ..settings()
-    });
+    let (mut core, now) = ready_core_with((
+        Settings {
+            wall_start: unix_time(BOB_ANNIVERSARY),
+            ..settings()
+        },
+        Kept {
+            player_names: vec![PlayerName {
+                uuid: BOB.into(),
+                name: "Bob".into(),
+                at: unix_time(BOB_ANNIVERSARY),
+            }],
+            ..Kept::default()
+        },
+    ));
     let opened = officer_opens(&mut core, now);
     assert_eq!(cards(&opened), Vec::<&Card>::new());
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);

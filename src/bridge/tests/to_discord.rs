@@ -95,7 +95,7 @@ fn chat_lines() {
         ("empty message", "Guild > [VIP] Steve [Member]: ", vec![]),
     ];
     for (name, text, expected) in cases {
-        let mut core = Core::new(settings());
+        let mut core = core_from(settings());
         let mut actions = relay(&mut core, line(text));
         actions.retain(|action| !matches!(action, Action::LogUnhandled { .. }));
         assert_eq!(actions, expected, "{name}");
@@ -147,7 +147,7 @@ fn embed_color_is_the_rank_color() {
         ),
     ];
     for (name, event, channel, chat, text) in cases {
-        let mut core = Core::new(settings());
+        let mut core = core_from(settings());
         assert_eq!(
             relay(&mut core, event),
             [chat_post(
@@ -163,7 +163,7 @@ fn embed_color_is_the_rank_color() {
 
 #[test]
 fn each_post_holds_one_player() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let start = Instant::now();
     let at = |ms| start + Duration::from_millis(ms);
     let steve = |lines: &[&str]| {
@@ -218,7 +218,7 @@ fn each_post_holds_one_player() {
 
 #[test]
 fn chat_with_a_list_dot_is_still_chat() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     assert_eq!(
         relay(&mut core, line("Guild > [VIP] Steve [Member]: hi ● there")),
         [chat_post(
@@ -232,7 +232,7 @@ fn chat_with_a_list_dot_is_still_chat() {
 
 #[test]
 fn long_runs_respect_discord_text_limits() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let now = Instant::now();
     let text = "x".repeat(250);
     let chat = format!("Guild > Steve: {text}");
@@ -270,7 +270,7 @@ fn long_runs_respect_discord_text_limits() {
 
 #[test]
 fn no_officer_relay_without_an_officer_channel() {
-    let mut core = Core::new(Settings {
+    let mut core = core_from(Settings {
         officer_channel: None,
         ..settings()
     });
@@ -283,7 +283,7 @@ fn no_officer_relay_without_an_officer_channel() {
 
 #[test]
 fn bridge_account_lines_stay_in_the_game() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let now = Instant::now();
     let steps = [
         (Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), vec![]),

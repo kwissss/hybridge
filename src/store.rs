@@ -10,10 +10,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::warn;
 
-use crate::bridge::{
-    self, Ban, Change, Departure, InactivityNotice, JoinDate, LimitUse, Link, MotdSchedule,
-    PendingApproval, PlayerName, Refusal, Seen, WaitlistState,
-};
+use crate::bridge::{self, Change, Kept, Part, Seen};
 
 mod approvals;
 mod bans;
@@ -292,7 +289,7 @@ impl Store {
         });
     }
 
-    pub fn history(&self, limit: usize) -> Vec<Change> {
+    fn history(&self, limit: usize) -> Vec<Change> {
         self.rows(
             "the change history",
             "SELECT at, member, setting, old, new FROM history ORDER BY id DESC LIMIT ?1",
@@ -311,7 +308,7 @@ impl Store {
         )
     }
 
-    pub fn last_seen(&self) -> Vec<Seen> {
+    fn last_seen(&self) -> Vec<Seen> {
         self.rows(
             "the last seen times",
             "SELECT uuid, name, at FROM last_seen ORDER BY rowid",
@@ -326,21 +323,59 @@ impl Store {
         )
     }
 
-    pub fn save_seen(&self, seen: &Seen) {
-        self.write("a last seen time", |transaction| {
-            transaction.execute(
-                "INSERT OR REPLACE INTO last_seen (uuid, name, at) VALUES (?1, ?2, ?3)",
-                params![seen.uuid, seen.name, unix(seen.at)],
-            )?;
+    fn save_last_seen(&self, rows: &[Seen]) {
+        self.write("the last seen times", |transaction| {
+            transaction.execute("DELETE FROM last_seen", [])?;
+            for seen in rows {
+                transaction.execute(
+                    "INSERT OR REPLACE INTO last_seen (uuid, name, at) VALUES (?1, ?2, ?3)",
+                    params![seen.uuid, seen.name, unix(seen.at)],
+                )?;
+            }
             Ok(())
         });
     }
 
-    pub fn forget_seen(&self, uuid: &str) {
-        self.write("a last seen time", |transaction| {
-            transaction.execute("DELETE FROM last_seen WHERE uuid = ?1", [uuid])?;
-            Ok(())
-        });
+    // Mutes and waitlist offers count their time left from now.
+    pub fn kept(&self, now: SystemTime) -> Kept {
+        Kept {
+            links: self.links(),
+            link_notices: self.link_notices(),
+            link_refusals: self.link_refusals(),
+            old_rows: self.old_rows(now),
+            mutes: self.mutes(now),
+            last_seen: self.last_seen(),
+            bans: self.bans(),
+            waitlist: self.waitlist(now),
+            motd_schedule: self.motd_schedule(),
+            inactivity_notices: self.inactivity_notices(),
+            limit_uses: self.limit_uses(),
+            join_dates: self.join_dates(),
+            departures: self.departures(),
+            pending_approvals: self.pending_approvals(),
+            player_names: self.player_names(),
+            history: self.history(5),
+        }
+    }
+
+    pub fn save(&self, part: &Part, now: SystemTime) {
+        match part {
+            Part::Links(links) => self.save_links(links),
+            Part::LinkNotices(notices) => self.save_link_notices(notices),
+            Part::LinkRefusals(refusals) => self.save_link_refusals(refusals),
+            Part::OldRows(rows) => self.save_old_rows(rows, now),
+            Part::Mutes(mutes) => self.save_mutes(mutes, now),
+            Part::LastSeen(rows) => self.save_last_seen(rows),
+            Part::Bans(bans) => self.save_bans(bans),
+            Part::Waitlist(waitlist) => self.save_waitlist(waitlist, now),
+            Part::MotdSchedule(schedule) => self.save_motd_schedule(schedule.as_ref()),
+            Part::InactivityNotices(notices) => self.save_inactivity_notices(notices),
+            Part::LimitUses(uses) => self.save_limit_uses(uses),
+            Part::JoinDates(dates) => self.save_join_dates(dates),
+            Part::Departures(departures) => self.save_departures(departures),
+            Part::PendingApprovals(pending) => self.save_pending_approvals(pending),
+            Part::PlayerNames(answers) => self.save_player_names(answers),
+        }
     }
 
     // A failed read starts the bridge without that state instead of stopping it.
@@ -422,23 +457,8 @@ fn time(seconds: i64) -> SystemTime {
 }
 
 pub enum StoreJob {
-    Links(Vec<Link>),
-    LinkNotices(Vec<Link>),
-    LinkRefusals(Vec<Refusal>),
-    ForgetOldRows(String),
-    Mutes(Vec<(String, Duration)>),
     Setting(Change),
-    Seen(Seen),
-    JoinDate(JoinDate),
-    PlayerName(PlayerName),
-    Departure(Departure),
-    ForgetSeen(String),
-    Bans(Vec<Ban>),
-    LimitUses(Vec<LimitUse>),
-    PendingApprovals(Vec<PendingApproval>),
-    Waitlist(WaitlistState),
-    MotdSchedule(Option<MotdSchedule>),
-    InactivityNotices(Vec<InactivityNotice>),
+    Save(Part),
 }
 
 // SQLite blocks, so the writes leave the core's task, one at a time and in order.
@@ -448,23 +468,8 @@ pub fn spawn(store: Store) -> (mpsc::UnboundedSender<StoreJob>, JoinHandle<()>) 
         while let Some(job) = queue.recv().await {
             let store = store.clone();
             let _ = tokio::task::spawn_blocking(move || match job {
-                StoreJob::Links(links) => store.save_links(&links),
-                StoreJob::LinkNotices(notices) => store.save_link_notices(&notices),
-                StoreJob::LinkRefusals(refusals) => store.save_link_refusals(&refusals),
-                StoreJob::ForgetOldRows(name) => store.forget_old_rows(&name),
-                StoreJob::Mutes(mutes) => store.save_mutes(&mutes, SystemTime::now()),
                 StoreJob::Setting(change) => store.change_setting(&change),
-                StoreJob::Seen(seen) => store.save_seen(&seen),
-                StoreJob::ForgetSeen(uuid) => store.forget_seen(&uuid),
-                StoreJob::JoinDate(date) => store.save_join_date(&date),
-                StoreJob::PlayerName(name) => store.save_player_name(&name),
-                StoreJob::Departure(departure) => store.save_departure(&departure),
-                StoreJob::Bans(bans) => store.save_bans(&bans),
-                StoreJob::LimitUses(uses) => store.save_limit_uses(&uses),
-                StoreJob::PendingApprovals(pending) => store.save_pending_approvals(&pending),
-                StoreJob::Waitlist(waitlist) => store.save_waitlist(&waitlist, SystemTime::now()),
-                StoreJob::MotdSchedule(schedule) => store.save_motd_schedule(schedule.as_ref()),
-                StoreJob::InactivityNotices(notices) => store.save_inactivity_notices(&notices),
+                StoreJob::Save(part) => store.save(&part, SystemTime::now()),
             })
             .await;
         }

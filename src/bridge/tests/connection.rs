@@ -66,7 +66,7 @@ fn a_reconnect_that_takes_too_long_becomes_an_outage() {
 
 #[test]
 fn reconnect_while_hypixel_is_down() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let now = Instant::now();
     core.handle(Event::Connected(Side::Discord), now);
     assert_eq!(
@@ -126,7 +126,7 @@ fn shutdown_posts_waiting_lines_first() {
 
 #[test]
 fn bridge_account_goes_to_limbo_on_connect() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let start = Instant::now();
     let at = |ms| start + Duration::from_millis(ms);
     let steps = [
@@ -146,7 +146,7 @@ fn bridge_account_goes_to_limbo_on_connect() {
 
 #[test]
 fn each_login_sends_the_online_line_after_limbo() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let start = Instant::now();
     assert_eq!(
         sends(core.handle(Event::Connected(Side::Minecraft), start)),
@@ -180,7 +180,7 @@ fn the_answer_to_the_online_line_shows_the_account_state() {
         ),
     ];
     for (name, reply, state) in cases {
-        let mut core = Core::new(settings());
+        let mut core = core_from(settings());
         let start = Instant::now();
         core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), start);
         core.handle(Event::Connected(Side::Minecraft), start);
@@ -213,7 +213,7 @@ fn shutdown_announces_offline_while_ready() {
 
 #[test]
 fn connection_changes_raise_alerts() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let now = Instant::now();
     let alerts = |actions: Vec<Action>| -> Vec<Action> {
         actions
@@ -253,7 +253,7 @@ fn connection_changes_raise_alerts() {
 
 #[test]
 fn a_discord_session_that_resumes_quickly_posts_no_alerts() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let start = Instant::now();
     let at = |seconds: u64| start + Duration::from_secs(seconds);
     let alerts = |actions: Vec<Action>| -> Vec<Action> {
@@ -297,7 +297,7 @@ fn a_discord_session_that_resumes_quickly_posts_no_alerts() {
 
 #[test]
 fn the_login_prompt_goes_only_to_the_log_channel() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     assert_eq!(
         core.handle(
             Event::LoginPrompt("https://www.microsoft.com/link?otc=ABCD1234".into()),
@@ -336,7 +336,7 @@ fn shutdown_marks_queued_messages_as_not_sent() {
 
 #[test]
 fn readiness_needs_both_connections() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let start = Instant::now();
     let steps = [
         (Event::Connected(Side::Minecraft), vec![]),
@@ -381,7 +381,7 @@ fn readiness_needs_both_connections() {
 
 #[test]
 fn a_quick_discord_resume_posts_no_notice_for_members() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let start = Instant::now();
     let at = |seconds: u64| start + Duration::from_secs(seconds);
     core.handle(Event::Connected(Side::Discord), at(0));
@@ -547,7 +547,7 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
 #[test]
 fn logout_works_while_hypixel_is_down() {
     use super::moderation::{press, submit};
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let now = Instant::now();
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(Event::BridgeAccount("Bridgy".into()), now);

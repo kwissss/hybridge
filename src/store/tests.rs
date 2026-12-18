@@ -3,8 +3,8 @@ use std::path::PathBuf;
 
 use super::*;
 use crate::bridge::{
-    DailyLimit, Departure, JoinDate, Kick, MessageRef, MotdSchedule, Offer, PendingApproval,
-    PlayerName,
+    Ban, DailyLimit, Departure, InactivityNotice, JoinDate, Kick, LimitUse, MessageRef,
+    MotdSchedule, Offer, PendingApproval, PlayerName, WaitlistState,
 };
 
 // Each test gets its own folder, so the tests can run at the same time.
@@ -34,11 +34,20 @@ pub(super) fn member(id: u64) -> NonZeroU64 {
     NonZeroU64::new(id).unwrap()
 }
 
+// Only mutes, offers, and old mutes count their time from the clock, and their tests pass it.
+pub(super) fn kept(store: &Store) -> Kept {
+    store.kept(UNIX_EPOCH)
+}
+
+pub(super) fn save(store: &Store, part: Part) {
+    store.save(&part, UNIX_EPOCH);
+}
+
 #[test]
 fn bans_survive_a_restart() {
     let folder = Folder::new("bans");
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.bans(), []);
+    assert_eq!(kept(&store).bans, []);
     let ban = |uuid: &str, player: &str, until: Option<u64>| Ban {
         uuid: uuid.into(),
         player: player.into(),
@@ -53,18 +62,18 @@ fn bans_survive_a_restart() {
         "Alex",
         Some(1_702_592_000),
     );
-    store.save_bans(std::slice::from_ref(&steve));
-    store.save_bans(&[steve.clone(), alex.clone()]);
+    save(&store, Part::Bans(vec![steve.clone()]));
+    save(&store, Part::Bans(vec![steve.clone(), alex.clone()]));
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.bans(), [steve, alex]);
+    assert_eq!(kept(&store).bans, [steve, alex]);
 }
 
 #[test]
 fn inactivity_notices_survive_a_restart() {
     let folder = Folder::new("inactivity");
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.inactivity_notices(), []);
+    assert_eq!(kept(&store).inactivity_notices, []);
     let notice = |id: u64, reason: &str, until: u64| InactivityNotice {
         member: member(id),
         reason: reason.into(),
@@ -72,18 +81,21 @@ fn inactivity_notices_survive_a_restart() {
     };
     let steve = notice(1_234_567_890_123_456_789, "vacation", 1_702_592_000);
     let alex = notice(8, "", 1_702_600_000);
-    store.save_inactivity_notices(std::slice::from_ref(&steve));
-    store.save_inactivity_notices(&[steve.clone(), alex.clone()]);
+    save(&store, Part::InactivityNotices(vec![steve.clone()]));
+    save(
+        &store,
+        Part::InactivityNotices(vec![steve.clone(), alex.clone()]),
+    );
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.inactivity_notices(), [steve, alex]);
+    assert_eq!(kept(&store).inactivity_notices, [steve, alex]);
 }
 
 #[test]
 fn limit_uses_survive_a_restart() {
     let folder = Folder::new("limit-uses");
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.limit_uses(), []);
+    assert_eq!(kept(&store).limit_uses, []);
     let used = |limit: DailyLimit, seconds: u64| LimitUse {
         officer: member(1_234_567_890_123_456_789),
         limit,
@@ -92,18 +104,21 @@ fn limit_uses_survive_a_restart() {
     let kick = used(DailyLimit::Kick, 1_700_000_000);
     let mute = used(DailyLimit::Mute, 1_700_000_100);
     let ban = used(DailyLimit::Ban, 1_700_000_200);
-    store.save_limit_uses(std::slice::from_ref(&kick));
-    store.save_limit_uses(&[mute.clone(), ban.clone(), kick.clone()]);
+    save(&store, Part::LimitUses(vec![kick.clone()]));
+    save(
+        &store,
+        Part::LimitUses(vec![mute.clone(), ban.clone(), kick.clone()]),
+    );
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.limit_uses(), [mute, ban, kick]);
+    assert_eq!(kept(&store).limit_uses, [mute, ban, kick]);
 }
 
 #[test]
 fn pending_approval_requests_survive_a_restart() {
     let folder = Folder::new("approvals");
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.pending_approvals(), []);
+    assert_eq!(kept(&store).pending_approvals, []);
     let pending = |message: u64, command: &str, player: &str| PendingApproval {
         post: MessageRef {
             channel: member(1_234_567_890_123_456_789),
@@ -115,13 +130,16 @@ fn pending_approval_requests_survive_a_restart() {
     };
     let kick = pending(1, "/kick Steve spam", "Steve");
     let ban = pending(2, "/ban Alex griefing 7d", "Alex");
-    store.save_pending_approvals(std::slice::from_ref(&kick));
-    store.save_pending_approvals(&[ban.clone(), kick.clone()]);
+    save(&store, Part::PendingApprovals(vec![kick.clone()]));
+    save(
+        &store,
+        Part::PendingApprovals(vec![ban.clone(), kick.clone()]),
+    );
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.pending_approvals(), [ban, kick]);
-    store.save_pending_approvals(&[]);
-    assert_eq!(store.pending_approvals(), []);
+    assert_eq!(kept(&store).pending_approvals, [ban, kick]);
+    save(&store, Part::PendingApprovals(Vec::new()));
+    assert_eq!(kept(&store).pending_approvals, []);
 }
 
 #[test]
@@ -175,7 +193,7 @@ fn a_setting_change_keeps_the_value_and_a_history_row() {
         store.settings(),
         [("commands.prefix".to_string(), "?".to_string())]
     );
-    assert_eq!(store.history(2), [reset, prefix]);
+    assert_eq!(kept(&store).history, [reset, prefix, set]);
 }
 
 #[test]
@@ -221,10 +239,10 @@ fn only_the_bridge_user_can_read_the_database() {
 }
 
 #[test]
-fn last_seen_survives_a_restart_and_follows_the_uuid() {
+fn last_seen_survives_a_restart() {
     let folder = Folder::new("last-seen");
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.last_seen(), []);
+    assert_eq!(kept(&store).last_seen, []);
     let seen = |uuid: &str, name: &str, at: u64| Seen {
         uuid: uuid.into(),
         name: name.into(),
@@ -232,20 +250,30 @@ fn last_seen_survives_a_restart_and_follows_the_uuid() {
     };
     let steve = "8667ba71b85a4004af54457a9734eed7";
     let polarblunk = "02dc5178f7ec425484011a57a7442a2f";
-    store.save_seen(&seen(steve, "Steve", 1_700_000_000));
-    store.save_seen(&seen(polarblunk, "PolarBlunk", 1_700_000_100));
-    store.save_seen(&seen(steve, "Steve2", 1_700_000_200));
-    store.forget_seen(polarblunk);
+    save(
+        &store,
+        Part::LastSeen(vec![
+            seen(steve, "Steve", 1_700_000_000),
+            seen(polarblunk, "PolarBlunk", 1_700_000_100),
+        ]),
+    );
+    save(
+        &store,
+        Part::LastSeen(vec![seen(steve, "Steve2", 1_700_000_200)]),
+    );
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.last_seen(), [seen(steve, "Steve2", 1_700_000_200)]);
+    assert_eq!(
+        kept(&store).last_seen,
+        [seen(steve, "Steve2", 1_700_000_200)]
+    );
 }
 
 #[test]
-fn player_names_survive_a_restart_and_a_name_has_one_uuid() {
+fn player_names_survive_a_restart() {
     let folder = Folder::new("player-names");
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.player_names(), []);
+    assert_eq!(kept(&store).player_names, []);
     let named = |uuid: &str, name: &str, at: u64| PlayerName {
         uuid: uuid.into(),
         name: name.into(),
@@ -254,15 +282,24 @@ fn player_names_survive_a_restart_and_a_name_has_one_uuid() {
     let steve = "8667ba71b85a4004af54457a9734eed7";
     let polarblunk = "02dc5178f7ec425484011a57a7442a2f";
     let other = "0123456789abcdef0123456789abcdef";
-    store.save_player_name(&named(steve, "Steve", 1_700_000_000));
-    store.save_player_name(&named(polarblunk, "PolarBlunk", 1_700_000_100));
-    store.save_player_name(&named(steve, "Alex", 1_700_000_200));
-    // The name PolarBlunk moved to another player.
-    store.save_player_name(&named(other, "polarblunk", 1_700_000_300));
+    save(
+        &store,
+        Part::PlayerNames(vec![
+            named(steve, "Steve", 1_700_000_000),
+            named(polarblunk, "PolarBlunk", 1_700_000_100),
+        ]),
+    );
+    save(
+        &store,
+        Part::PlayerNames(vec![
+            named(steve, "Alex", 1_700_000_200),
+            named(other, "polarblunk", 1_700_000_300),
+        ]),
+    );
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(
-        store.player_names(),
+        kept(&store).player_names,
         [
             named(steve, "Alex", 1_700_000_200),
             named(other, "polarblunk", 1_700_000_300)
@@ -275,7 +312,7 @@ fn the_waitlist_survives_a_restart() {
     let folder = Folder::new("waitlist");
     let store = Store::open(&folder.database()).unwrap();
     let now = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
-    assert_eq!(store.waitlist(now), WaitlistState::default());
+    assert_eq!(store.kept(now).waitlist, WaitlistState::default());
     let sign_up = MessageRef {
         channel: member(50),
         message: member(1_234_567_890_123_456_789),
@@ -292,32 +329,32 @@ fn the_waitlist_survives_a_restart() {
         sign_up: Some(sign_up),
         offers: vec![offer("Steve", 3600, Some(sign_up))],
     };
-    store.save_waitlist(&waitlist, now);
+    store.save(&Part::Waitlist(waitlist.clone()), now);
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     // A restart 10 minutes later leaves 50 minutes of the offer.
     let later = now + Duration::from_secs(600);
     assert_eq!(
-        store.waitlist(later),
+        store.kept(later).waitlist,
         WaitlistState {
             offers: vec![offer("Steve", 3000, Some(sign_up))],
             ..waitlist.clone()
         }
     );
     assert_eq!(
-        store.waitlist(now + Duration::from_secs(7200)).offers,
+        store.kept(now + Duration::from_secs(7200)).waitlist.offers,
         [offer("Steve", 0, Some(sign_up))],
         "an offer that ended while the bridge was off"
     );
-    store.save_waitlist(&WaitlistState::default(), now);
-    assert_eq!(store.waitlist(now), WaitlistState::default());
+    store.save(&Part::Waitlist(WaitlistState::default()), now);
+    assert_eq!(store.kept(now).waitlist, WaitlistState::default());
 }
 
 #[test]
 fn the_motd_schedule_survives_a_restart() {
     let folder = Folder::new("motd-schedule");
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.motd_schedule(), None);
+    assert_eq!(kept(&store).motd_schedule, None);
     let at = |seconds: u64| UNIX_EPOCH + Duration::from_secs(seconds);
     let scheduled = MotdSchedule {
         lines: vec!["Event at 8!".into(), "Bring: a sword".into()],
@@ -326,33 +363,33 @@ fn the_motd_schedule_survives_a_restart() {
         officer: member(1_234_567_890_123_456_789),
         previous: None,
     };
-    store.save_motd_schedule(Some(&scheduled));
+    save(&store, Part::MotdSchedule(Some(scheduled.clone())));
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.motd_schedule().as_ref(), Some(&scheduled));
+    assert_eq!(kept(&store).motd_schedule.as_ref(), Some(&scheduled));
     // A started schedule without an end, whose MOTD before was empty.
     let started = MotdSchedule {
         end: None,
         previous: Some(Vec::new()),
         ..scheduled.clone()
     };
-    store.save_motd_schedule(Some(&started));
-    assert_eq!(store.motd_schedule(), Some(started));
+    save(&store, Part::MotdSchedule(Some(started.clone())));
+    assert_eq!(kept(&store).motd_schedule, Some(started));
     let restored = MotdSchedule {
         previous: Some(vec!["Welcome!".into()]),
         ..scheduled
     };
-    store.save_motd_schedule(Some(&restored));
-    assert_eq!(store.motd_schedule(), Some(restored));
-    store.save_motd_schedule(None);
-    assert_eq!(store.motd_schedule(), None);
+    save(&store, Part::MotdSchedule(Some(restored.clone())));
+    assert_eq!(kept(&store).motd_schedule, Some(restored));
+    save(&store, Part::MotdSchedule(None));
+    assert_eq!(kept(&store).motd_schedule, None);
 }
 
 #[test]
 fn join_dates_survive_a_restart_by_uuid() {
     let folder = Folder::new("join-dates");
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.join_dates(), []);
+    assert_eq!(kept(&store).join_dates, []);
     let date = |uuid: &str, joined: u64, celebrated: Option<u64>| JoinDate {
         uuid: uuid.into(),
         joined: UNIX_EPOCH + Duration::from_secs(joined),
@@ -360,13 +397,21 @@ fn join_dates_survive_a_restart_by_uuid() {
     };
     let steve = "8667ba71b85a4004af54457a9734eed7";
     let polarblunk = "02dc5178f7ec425484011a57a7442a2f";
-    store.save_join_date(&date(steve, 1_700_000_000, None));
-    store.save_join_date(&date(polarblunk, 1_600_000_000, None));
-    store.save_join_date(&date(steve, 1_700_000_000, Some(1_731_546_000)));
+    save(
+        &store,
+        Part::JoinDates(vec![date(steve, 1_700_000_000, None)]),
+    );
+    save(
+        &store,
+        Part::JoinDates(vec![
+            date(steve, 1_700_000_000, Some(1_731_546_000)),
+            date(polarblunk, 1_600_000_000, None),
+        ]),
+    );
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(
-        store.join_dates(),
+        kept(&store).join_dates,
         [
             date(steve, 1_700_000_000, Some(1_731_546_000)),
             date(polarblunk, 1_600_000_000, None)
@@ -378,7 +423,7 @@ fn join_dates_survive_a_restart_by_uuid() {
 fn departures_keep_every_row_across_a_restart() {
     let folder = Folder::new("departures");
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.departures(), []);
+    assert_eq!(kept(&store).departures, []);
     let steve = "8667ba71b85a4004af54457a9734eed7";
     let departure = |name: &str, at: u64, kick: Option<Kick>| Departure {
         uuid: steve.into(),
@@ -402,10 +447,9 @@ fn departures_keep_every_row_across_a_restart() {
             }),
         ),
     ];
-    for row in &rows {
-        store.save_departure(row);
-    }
+    save(&store, Part::Departures(rows[..1].to_vec()));
+    save(&store, Part::Departures(rows.to_vec()));
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.departures(), rows);
+    assert_eq!(kept(&store).departures, rows);
 }

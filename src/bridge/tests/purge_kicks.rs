@@ -11,11 +11,16 @@ const BOB_KICKED: &str = "Bob was kicked from the guild by [VIP+] KRISTIAAAAAAAA
 // Alex and Bob were last seen long ago, so both are on the list.
 fn reviewed() -> (Core, Instant) {
     let (mut core, later) = listed_without_key(
-        Settings {
-            last_seen: vec![seen("a1", "Alex", LONG_AGO), seen("b2", "Bob", LONG_AGO)],
-            stay: stay(Some(30), None),
-            ..settings()
-        },
+        (
+            Settings {
+                stay: stay(Some(30), None),
+                ..settings()
+            },
+            Kept {
+                last_seen: vec![seen("a1", "Alex", LONG_AGO), seen("b2", "Bob", LONG_AGO)],
+                ..Kept::default()
+            },
+        ),
         four_members(),
     );
     core.handle(click("purge:review", &[], "b1"), later);
@@ -167,15 +172,20 @@ fn the_kicks_stop_when_their_panel_closes() {
         listed("[MVP+] Alex ●  Bob ●  Carl ●  ", &[false, false, false]),
     ]);
     let (mut core, now) = listed_without_key(
-        Settings {
-            last_seen: vec![
-                seen("a1", "Alex", LONG_AGO),
-                seen("b2", "Bob", LONG_AGO),
-                seen("c3", "Carl", LONG_AGO),
-            ],
-            stay: stay(Some(30), None),
-            ..settings()
-        },
+        (
+            Settings {
+                stay: stay(Some(30), None),
+                ..settings()
+            },
+            Kept {
+                last_seen: vec![
+                    seen("a1", "Alex", LONG_AGO),
+                    seen("b2", "Bob", LONG_AGO),
+                    seen("c3", "Carl", LONG_AGO),
+                ],
+                ..Kept::default()
+            },
+        ),
         list,
     );
     core.handle(click("purge:review", &[], "b1"), now);

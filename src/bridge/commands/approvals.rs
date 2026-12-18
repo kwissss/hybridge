@@ -10,7 +10,7 @@ use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::directory::UuidUse;
 use crate::bridge::embeds::{RED, YELLOW, unix};
 use crate::bridge::{
-    Action, Button, ButtonPress, Card, Core, Embed, Interaction, MessageRef, Response,
+    Action, Button, ButtonPress, Card, Core, Embed, Interaction, MessageRef, Part, Response,
 };
 
 const APPROVAL_TIME: Duration = Duration::from_secs(24 * 3600);
@@ -336,7 +336,7 @@ impl Core {
             })
             .collect();
         pending.sort_by_key(|kept| kept.post.message);
-        Action::SavePendingApprovals(pending)
+        Action::Save(Part::PendingApprovals(pending))
     }
 
     // A request does not survive a restart, so the start ends each one from before it.

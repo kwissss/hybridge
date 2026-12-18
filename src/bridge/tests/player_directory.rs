@@ -41,12 +41,12 @@ fn mojangs_answer_is_stored_and_a_restart_asks_mojang_no_more() {
     assert!(fetches(&ban_steve(&mut core, now)).contains(&&Fetch::Uuid("steve".into())));
     let answered = core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
     assert!(
-        answered.contains(&Action::SavePlayerName(steve_named(wall(2)))),
+        answered.contains(&Action::Save(Part::PlayerNames(vec![steve_named(wall(2))]))),
         "{answered:?}"
     );
-    let (mut core, now) = ready_core_with(Settings {
+    let (mut core, now) = ready_core_with(Kept {
         player_names: vec![steve_named(wall(2))],
-        ..settings()
+        ..Kept::default()
     });
     let actions = ban_steve(&mut core, now);
     assert_eq!(fetches(&actions), Vec::<&Fetch>::new());
@@ -60,13 +60,13 @@ fn mojangs_answer_is_stored_and_a_restart_asks_mojang_no_more() {
 
 #[test]
 fn a_name_in_a_last_seen_row_needs_no_mojang_request() {
-    let (mut core, now) = ready_core_with(Settings {
+    let (mut core, now) = ready_core_with(Kept {
         last_seen: vec![Seen {
             uuid: STEVE.into(),
             name: "Steve".into(),
             at: wall(0),
         }],
-        ..settings()
+        ..Kept::default()
     });
     assert_eq!(fetches(&ban_steve(&mut core, now)), Vec::<&Fetch>::new());
 }
@@ -76,9 +76,9 @@ fn a_stored_answer_older_than_14_days_asks_mojang_again() {
     let start = wall(0);
     let rows = [(13 * DAY, false), (15 * DAY, true)];
     for (age, asks) in rows {
-        let (mut core, now) = ready_core_with(Settings {
+        let (mut core, now) = ready_core_with(Kept {
             player_names: vec![steve_named(start - Duration::from_secs(age))],
-            ..settings()
+            ..Kept::default()
         });
         let asked = fetches(&ban_steve(&mut core, now)).contains(&&Fetch::Uuid("steve".into()));
         assert_eq!(asked, asks, "{age}");
@@ -95,11 +95,14 @@ fn mojang_names_a_member_from_the_guild_data_whom_the_bridge_never_saw() {
     assert!(edited(&answer).contains("⚫ **Bob** · not seen yet\n"));
     let named = core.handle(fetched(Fetch::Name(BOB.into()), MOJANG_BOB), later);
     assert!(
-        named.contains(&Action::SavePlayerName(PlayerName {
-            uuid: BOB.into(),
-            name: "Bob".into(),
-            at: wall(8),
-        })),
+        named.iter().any(|action| matches!(
+            action,
+            Action::Save(Part::PlayerNames(answers)) if answers.contains(&PlayerName {
+                uuid: BOB.into(),
+                name: "Bob".into(),
+                at: wall(8),
+            })
+        )),
         "{named:?}"
     );
     let shown = edited(&named);
@@ -119,9 +122,9 @@ fn a_stored_name_needs_no_mojang_request() {
         name: "Bob".into(),
         at: wall(0),
     };
-    let (mut core, now) = ready_core_with(Settings {
+    let (mut core, now) = ready_core_with(Kept {
         player_names: vec![bob],
-        ..settings()
+        ..Kept::default()
     });
     let opened = core.handle(
         super::panel::input("open:members", &[], &[OFFICER_ROLE], false, "t1"),
@@ -187,13 +190,13 @@ fn mojang_requests_go_out_five_at_a_time_and_a_waiting_member_goes_first() {
 
 #[test]
 fn a_card_carries_the_uuid_that_the_bridge_knows() {
-    let (mut core, now) = ready_core_with(Settings {
+    let (mut core, now) = ready_core_with(Kept {
         last_seen: vec![Seen {
             uuid: STEVE.into(),
             name: "Steve".into(),
             at: wall(0),
         }],
-        ..settings()
+        ..Kept::default()
     });
     let actions = core.handle(
         super::panel::input("open:members", &[], &[OFFICER_ROLE], false, "t1"),

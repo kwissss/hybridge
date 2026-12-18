@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use super::directory::{Missing, UuidUse};
 use super::embeds::{RED, YELLOW, alert};
-use super::{Action, Core, Link, Refusal};
+use super::{Action, Core, Link, Part, Refusal};
 
 // A row from before it held the UUID, under the name that it held. Nothing matches it by that
 // name: it waits apart until the player directory finds the UUID.
@@ -62,10 +62,11 @@ impl Core {
             .extract_if(.., |row| row.name.eq_ignore_ascii_case(player))
             .collect();
         let missing = match uuid {
-            Ok(uuid) => return self.convert(rows, &uuid, player, now),
+            Ok(uuid) => return self.convert(rows, &uuid, now),
             Err(missing) => missing,
         };
         if !missing.no_player {
+            self.old_rows.extend(rows);
             let text = format!(
                 "Hybridge could not find the UUID of {player}, so the links and mutes that it kept under that name do nothing until the next start tries again. {}",
                 missing.text
@@ -81,20 +82,24 @@ impl Core {
         let text = format!(
             "Hybridge dropped {list}, which it kept under the name {player}, because Mojang knows no player of that name."
         );
-        vec![
-            Action::alert(alert(text, RED)),
-            Action::ForgetOldRows(player.into()),
-        ]
+        vec![Action::alert(alert(text, RED)), self.save_old_rows(now)]
+    }
+
+    // A mute's time left counts from the start, and the store counts it from now.
+    fn save_old_rows(&self, now: Instant) -> Action {
+        let gone = now.duration_since(self.started.unwrap_or(now));
+        let rows = self.old_rows.iter().filter_map(|row| match row.kind {
+            OldKind::Mute(left) => Some(OldRow {
+                kind: OldKind::Mute(left.checked_sub(gone)?),
+                ..row.clone()
+            }),
+            _ => Some(row.clone()),
+        });
+        Action::Save(Part::OldRows(rows.collect()))
     }
 
     // A link or notice that the member or the player got since then wins.
-    fn convert(
-        &mut self,
-        rows: Vec<OldRow>,
-        uuid: &str,
-        player: &str,
-        now: Instant,
-    ) -> Vec<Action> {
+    fn convert(&mut self, rows: Vec<OldRow>, uuid: &str, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
         let (mut links, mut notices, mut mutes) = (false, false, false);
         for row in rows {
@@ -140,12 +145,14 @@ impl Core {
             actions.push(self.save_links());
         }
         if notices {
-            actions.push(Action::SaveLinkNotices(self.auto_links.notices.clone()));
+            actions.push(Action::Save(Part::LinkNotices(
+                self.auto_links.notices.clone(),
+            )));
         }
         if mutes {
             actions.push(self.save_mutes(now));
         }
-        actions.push(Action::ForgetOldRows(player.into()));
+        actions.push(self.save_old_rows(now));
         actions
     }
 }

@@ -127,7 +127,7 @@ fn slash_online_without_an_answer() {
 
 #[test]
 fn slash_online_while_hypixel_is_down() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let now = Instant::now();
     core.handle(Event::Connected(Side::Discord), now);
     assert_eq!(
@@ -258,9 +258,9 @@ fn game_answers_hold_no_colon_with_a_space() {
     ];
     for command in commands {
         // The player directory knows Steve, so !unlink answers at once.
-        let (mut core, now) = ready_core_with(Settings {
+        let (mut core, now) = ready_core_with(Kept {
             player_names: super::auto_links::directory_knows(&["Steve"]),
-            ..settings()
+            ..Kept::default()
         });
         let mut actions = core.handle(
             line(&format!("Guild > [VIP] Steve [Member]: {command}")),

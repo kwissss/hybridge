@@ -114,10 +114,10 @@ fn a_long_online_list_goes_over_several_embeds() {
 
 #[test]
 fn linked_members_show_their_discord_name() {
-    let (mut core, now) = connected_core_with(Settings {
+    let (mut core, now) = connected_core_with(Kept {
         links: vec![super::auto_links::link(77, "steve")],
         player_names: super::auto_links::directory_knows(&["steve"]),
-        ..settings()
+        ..Kept::default()
     });
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(online_slash("officer", ""), now);
@@ -166,10 +166,10 @@ fn one_rank_too_long_for_an_embed_goes_over_several() {
         })
         .collect();
     let known: Vec<&str> = names.iter().map(String::as_str).collect();
-    let (mut core, now) = connected_core_with(Settings {
+    let (mut core, now) = connected_core_with(Kept {
         links,
         player_names: super::auto_links::directory_knows(&known),
-        ..settings()
+        ..Kept::default()
     });
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(online_slash("", ""), now);

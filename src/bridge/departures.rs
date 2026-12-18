@@ -5,7 +5,7 @@ use super::answer_style::plural;
 use super::chat_line::Notification;
 use super::directory::UuidUse;
 use super::embeds::{escaped, unix};
-use super::{Action, Core};
+use super::{Action, Core, Part};
 
 // A leave or a kick of a guild member. The UUID keeps it across name changes.
 #[derive(Debug, Clone, PartialEq)]
@@ -67,8 +67,8 @@ impl Core {
             at,
             kick,
         };
-        self.departures.push(departure.clone());
-        vec![Action::SaveDeparture(departure)]
+        self.departures.push(departure);
+        vec![Action::Save(Part::Departures(self.departures.clone()))]
     }
 
     // The join request looked up the UUID just before, so the player directory knows it.

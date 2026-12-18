@@ -4,7 +4,7 @@ use super::{Store, discord_id, sql_id, time, unix};
 use crate::bridge::{DailyLimit, LimitUse};
 
 impl Store {
-    pub fn limit_uses(&self) -> Vec<LimitUse> {
+    pub(super) fn limit_uses(&self) -> Vec<LimitUse> {
         self.rows(
             "limit uses",
             "SELECT officer, action, at FROM limit_uses ORDER BY rowid",
@@ -19,7 +19,7 @@ impl Store {
         )
     }
 
-    pub fn save_limit_uses(&self, uses: &[LimitUse]) {
+    pub(super) fn save_limit_uses(&self, uses: &[LimitUse]) {
         self.write("limit uses", |transaction| {
             transaction.execute("DELETE FROM limit_uses", [])?;
             for used in uses {

@@ -94,17 +94,22 @@ pub(super) fn edited(actions: &[Action]) -> String {
 
 #[test]
 fn an_officer_opens_the_page_and_it_lists_the_members_by_rank() {
-    let (mut core, now) = connected_core_with(Settings {
-        links: vec![link(7, "Steve")],
-        player_names: super::auto_links::directory_knows(&["Steve"]),
-        last_seen: vec![Seen {
-            uuid: "0123456789abcdef0123456789abcdef".into(),
-            name: "Alex".into(),
-            at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
-        }],
-        lookups: false,
-        ..settings()
-    });
+    let (mut core, now) = connected_core_with((
+        Settings {
+            lookups: false,
+            ..settings()
+        },
+        Kept {
+            links: vec![link(7, "Steve")],
+            player_names: super::auto_links::directory_knows(&["Steve"]),
+            last_seen: vec![Seen {
+                uuid: "0123456789abcdef0123456789abcdef".into(),
+                name: "Alex".into(),
+                at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
+            }],
+            ..Kept::default()
+        },
+    ));
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
     let opened = officer_opens(&mut core, now);
@@ -151,15 +156,15 @@ fn online_dots_in_the_member_list_set_the_last_seen_time() {
     let saved: Vec<Action> = core
         .handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), later)
         .into_iter()
-        .filter(|action| matches!(action, Action::SaveSeen(_)))
+        .filter(|action| matches!(action, Action::Save(Part::LastSeen(_))))
         .collect();
     assert_eq!(
         saved,
-        [Action::SaveSeen(Seen {
+        [Action::Save(Part::LastSeen(vec![Seen {
             uuid: STEVE.into(),
             name: "Steve".into(),
             at: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_008),
-        })]
+        }]))]
     );
 }
 
@@ -225,9 +230,9 @@ fn a_large_guild_shows_25_members_on_each_page() {
 }
 
 fn core_with_rows(rows: Vec<Seen>) -> (Core, Instant) {
-    let (mut core, now) = connected_core_with(Settings {
+    let (mut core, now) = connected_core_with(Kept {
         last_seen: rows,
-        ..settings()
+        ..Kept::default()
     });
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
@@ -276,12 +281,12 @@ fn a_member_list_drops_the_rows_of_members_who_left() {
     }]);
     let actions = feed(&mut core, steve_offline(), later);
     assert!(
-        !actions.contains(&Action::ForgetSeen(gone.into())),
+        !actions.contains(&Action::Save(Part::LastSeen(Vec::new()))),
         "Steve may be Gone under a new name: {actions:?}"
     );
     let actions = core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), later);
     assert!(
-        actions.contains(&Action::ForgetSeen(gone.into())),
+        actions.contains(&Action::Save(Part::LastSeen(Vec::new()))),
         "{actions:?}"
     );
 }
@@ -315,13 +320,13 @@ fn steve_and_bob_offline() -> Vec<Event> {
 
 // The page is open, the guild answer is on its way, and the member list came.
 pub(super) fn opened_with_key() -> (Core, Instant) {
-    let (mut core, now) = ready_core_with(Settings {
+    let (mut core, now) = ready_core_with(Kept {
         last_seen: vec![Seen {
             uuid: STEVE.into(),
             name: "Steve".into(),
             at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
         }],
-        ..settings()
+        ..Kept::default()
     });
     let opened = officer_opens(&mut core, now);
     assert_eq!(
@@ -434,7 +439,7 @@ fn a_failed_guild_answer_shows_the_game_data_with_a_note() {
 
 #[test]
 fn a_member_with_an_inactivity_notice_shows_as_away_until_its_end() {
-    let (mut core, now) = connected_core_with(Settings {
+    let (mut core, now) = connected_core_with(Kept {
         links: vec![link(7, "Steve")],
         player_names: super::auto_links::directory_knows(&["Steve"]),
         inactivity_notices: vec![InactivityNotice {
@@ -442,7 +447,7 @@ fn a_member_with_an_inactivity_notice_shows_as_away_until_its_end() {
             reason: "vacation".into(),
             until: std::time::UNIX_EPOCH + Duration::from_secs(1_701_209_600),
         }],
-        ..settings()
+        ..Kept::default()
     });
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);

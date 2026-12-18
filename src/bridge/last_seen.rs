@@ -4,7 +4,7 @@ use std::time::{Instant, SystemTime};
 use super::chat_line::Notification;
 use super::directory::UuidUse;
 use super::panel_pages::Area;
-use super::{Action, Core};
+use super::{Action, Core, Part};
 
 // When a guild member was last in the game. The UUID keeps it across name changes.
 #[derive(Debug, Clone, PartialEq)]
@@ -67,6 +67,12 @@ impl LastSeen {
         self.rows
             .values()
             .find(|row| row.name.eq_ignore_ascii_case(player))
+    }
+
+    fn saved(&self) -> Action {
+        let mut rows: Vec<Seen> = self.rows.values().cloned().collect();
+        rows.sort_by(|a, b| a.uuid.cmp(&b.uuid));
+        Action::Save(Part::LastSeen(rows))
     }
 }
 
@@ -150,8 +156,8 @@ impl Core {
             name: player.clone(),
             at,
         };
-        self.last_seen.rows.insert(uuid.clone(), row.clone());
-        let mut actions = vec![Action::SaveSeen(row)];
+        self.last_seen.rows.insert(uuid.clone(), row);
+        let mut actions = vec![self.last_seen.saved()];
         if let Some(old) = before.filter(|old| !old.eq_ignore_ascii_case(&player)) {
             actions.extend(self.name_changed(&uuid, &old, &player));
         }
@@ -234,7 +240,7 @@ impl Core {
             return vec![];
         };
         let mut actions = Vec::new();
-        let mut changes = Vec::new();
+        let (mut changes, mut forgotten) = (Vec::new(), false);
         self.last_seen.rows.retain(|uuid, row| {
             if check.listed.contains(&row.name.to_ascii_lowercase()) {
                 return true;
@@ -243,16 +249,18 @@ impl Core {
                 Some(name) => {
                     let old = std::mem::replace(&mut row.name, name.clone());
                     changes.push((uuid.clone(), old, name.clone()));
-                    actions.push(Action::SaveSeen(row.clone()));
                     true
                 }
                 None if check.failed => true,
                 None => {
-                    actions.push(Action::ForgetSeen(uuid.clone()));
+                    forgotten = true;
                     false
                 }
             }
         });
+        if forgotten || !changes.is_empty() {
+            actions.push(self.last_seen.saved());
+        }
         for (uuid, old, new) in changes {
             actions.extend(self.name_changed(&uuid, &old, &new));
         }
@@ -262,7 +270,7 @@ impl Core {
     pub(super) fn left_found(&mut self, uuid: String) -> Vec<Action> {
         self.last_seen.online.remove(&uuid);
         match self.last_seen.rows.remove(&uuid) {
-            Some(_) => vec![Action::ForgetSeen(uuid)],
+            Some(_) => vec![self.last_seen.saved()],
             None => vec![],
         }
     }

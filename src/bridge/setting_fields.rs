@@ -3,7 +3,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use super::purge::StayConditions;
 use super::roles::RoleSync;
 use super::setting::{DEFAULT_PREFIX, DEFAULT_WELCOME, KEYS, Key, SettingValue};
-use super::{LinkEncoder, Settings, WaitlistState};
+use super::{LinkEncoder, Settings};
 
 impl Default for Settings {
     // Every panel setting at its default, and nothing else known yet.
@@ -21,26 +21,14 @@ impl Default for Settings {
             admin_roles: Vec::new(),
             sources: Vec::new(),
             lookups: false,
-            links: Vec::new(),
-            link_notices: Vec::new(),
-            link_refusals: Vec::new(),
-            old_rows: Vec::new(),
             auto_link: true,
             roles: RoleSync::default(),
-            mutes: Vec::new(),
             wall_start: UNIX_EPOCH,
-            history: Vec::new(),
-            last_seen: Vec::new(),
-            bans: Vec::new(),
             auto_accept: false,
             min_level: 0,
             waitlist_channel: None,
-            waitlist: WaitlistState::default(),
             welcome: false,
             welcome_template: DEFAULT_WELCOME.into(),
-            motd_schedule: None,
-            pending_approvals: Vec::new(),
-            inactivity_notices: Vec::new(),
             max_inactivity: Duration::ZERO,
             kick_limit: None,
             mute_limit: None,
@@ -48,11 +36,7 @@ impl Default for Settings {
             kick_approval: false,
             ban_approval: false,
             demote_approval: false,
-            join_dates: Vec::new(),
-            departures: Vec::new(),
-            limit_uses: Vec::new(),
             stay: StayConditions::default(),
-            player_names: Vec::new(),
         };
         for key in KEYS {
             settings.set(key, key.default_value());

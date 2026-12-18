@@ -45,19 +45,25 @@ fn banned(uuid: &str, player: &str) -> Ban {
 #[test]
 fn only_a_player_who_is_not_banned_gets_the_welcome_message() {
     let steve = || fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE);
-    let (mut core, now) = connected_core_with(Settings {
-        bans: vec![banned("02dc5178f7ec425484011a57a7442a2f", "PolarBlunk")],
-        ..welcome_on()
-    });
+    let (mut core, now) = connected_core_with((
+        welcome_on(),
+        Kept {
+            bans: vec![banned("02dc5178f7ec425484011a57a7442a2f", "PolarBlunk")],
+            ..Kept::default()
+        },
+    ));
     core.handle(line(JOINED), now);
     assert_eq!(
         sends(core.handle(steve(), now)),
         [Action::SendInGame("gc Welcome to the guild, Steve!".into())]
     );
-    let (mut core, now) = connected_core_with(Settings {
-        bans: vec![banned(STEVE, "Steve")],
-        ..welcome_on()
-    });
+    let (mut core, now) = connected_core_with((
+        welcome_on(),
+        Kept {
+            bans: vec![banned(STEVE, "Steve")],
+            ..Kept::default()
+        },
+    ));
     core.handle(line(JOINED), now);
     let actions = core.handle(steve(), now);
     assert!(

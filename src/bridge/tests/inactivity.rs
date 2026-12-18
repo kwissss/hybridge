@@ -4,11 +4,11 @@ use super::*;
 
 const TWO_WEEKS: u64 = 14 * 86_400;
 
-fn linked() -> Settings {
-    Settings {
+fn linked() -> Kept {
+    Kept {
         links: vec![link(9, "Steve")],
         player_names: super::auto_links::directory_knows(&["Steve"]),
-        ..settings()
+        ..Kept::default()
     }
 }
 
@@ -83,7 +83,10 @@ fn a_linked_member_sets_a_notice_that_the_officers_see() {
                 "Inactivity notice",
                 "Inactivity notice set for 14d, until <t:1701209602:f>."
             ),
-            Action::SaveInactivityNotices(vec![notice("vacation", wall(2 + TWO_WEEKS))]),
+            Action::Save(Part::InactivityNotices(vec![notice(
+                "vacation",
+                wall(2 + TWO_WEEKS)
+            )])),
             away_post(&[("Until", "<t:1701209602:f>"), ("Reason", "vacation")]),
         ]
     );
@@ -97,10 +100,10 @@ fn a_notice_from_the_game_takes_the_duration_and_the_rest_as_the_reason() {
         now,
     );
     assert!(
-        actions.contains(&Action::SaveInactivityNotices(vec![notice(
+        actions.contains(&Action::Save(Part::InactivityNotices(vec![notice(
             "off to the sea",
             wall(2 + TWO_WEEKS)
-        )])),
+        )]))),
         "{actions:?}"
     );
     assert_eq!(
@@ -128,16 +131,16 @@ fn a_notice_without_a_reason_shows_only_its_end() {
 
 #[test]
 fn a_new_notice_replaces_the_old_one() {
-    let (mut core, now) = ready_core_with(Settings {
+    let (mut core, now) = ready_core_with(Kept {
         inactivity_notices: vec![notice("exams", wall(100))],
         ..linked()
     });
     let actions = core.handle(member_slash("inactivity", &["2 weeks", ""]), now);
     assert!(
-        actions.contains(&Action::SaveInactivityNotices(vec![notice(
+        actions.contains(&Action::Save(Part::InactivityNotices(vec![notice(
             "",
             wall(2 + TWO_WEEKS)
-        )])),
+        )]))),
         "{actions:?}"
     );
 }
@@ -149,10 +152,11 @@ fn a_notice_over_the_limit_is_refused_with_the_limit() {
         (Duration::from_secs(7 * 86_400), "2 weeks", "7d"),
     ];
     for (limit, duration, shown) in cases {
-        let (mut core, now) = ready_core_with(Settings {
+        let settings = Settings {
             max_inactivity: limit,
-            ..linked()
-        });
+            ..settings()
+        };
+        let (mut core, now) = ready_core_with((settings, linked()));
         let text = format!("The longest inactivity notice is {shown}. Pick a shorter one.");
         assert_eq!(
             core.handle(member_slash("inactivity", &[duration, ""]), now),
@@ -199,7 +203,7 @@ fn a_member_without_a_link_is_told_to_link_first() {
 
 #[test]
 fn the_member_ends_the_notice_early() {
-    let (mut core, now) = ready_core_with(Settings {
+    let (mut core, now) = ready_core_with(Kept {
         inactivity_notices: vec![notice("vacation", wall(TWO_WEEKS))],
         ..linked()
     });
@@ -207,7 +211,7 @@ fn the_member_ends_the_notice_early() {
         core.handle(member_slash("back", &[""]), now),
         [
             answered("Back", "Your inactivity notice ended."),
-            Action::SaveInactivityNotices(vec![]),
+            Action::Save(Part::InactivityNotices(vec![])),
             officer_post("Steve is back", GREEN),
         ]
     );
@@ -222,13 +226,13 @@ fn the_member_ends_the_notice_early() {
 
 #[test]
 fn the_member_ends_the_notice_from_the_game() {
-    let (mut core, now) = ready_core_with(Settings {
+    let (mut core, now) = ready_core_with(Kept {
         inactivity_notices: vec![notice("vacation", wall(TWO_WEEKS))],
         ..linked()
     });
     let actions = core.handle(line("Guild > [VIP] Steve [Member]: !back"), now);
     assert!(
-        actions.contains(&Action::SaveInactivityNotices(vec![])),
+        actions.contains(&Action::Save(Part::InactivityNotices(vec![]))),
         "{actions:?}"
     );
     assert_eq!(
@@ -243,7 +247,7 @@ fn the_member_ends_the_notice_from_the_game() {
 
 #[test]
 fn an_officer_removes_a_notice() {
-    let (mut core, now) = ready_core_with(Settings {
+    let (mut core, now) = ready_core_with(Kept {
         inactivity_notices: vec![notice("vacation", wall(TWO_WEEKS))],
         ..linked()
     });
@@ -251,7 +255,7 @@ fn an_officer_removes_a_notice() {
         core.handle(officer_slash("back", &["steve"], "t1"), now),
         [
             answered("Back", "Removed the inactivity notice of Steve."),
-            Action::SaveInactivityNotices(vec![]),
+            Action::Save(Part::InactivityNotices(vec![])),
             officer_post("Alice removed the inactivity notice of Steve", YELLOW),
         ]
     );
@@ -266,11 +270,11 @@ fn an_officer_removes_a_notice() {
 
 #[test]
 fn only_officers_remove_the_notice_of_another_player() {
-    let (mut core, now) = ready_core_with(Settings {
+    let (mut core, now) = ready_core_with(Kept {
         inactivity_notices: vec![notice("vacation", wall(TWO_WEEKS))],
         links: vec![link(9, "Steve"), link(10, "Alex")],
         player_names: super::auto_links::directory_knows(&["Steve", "Alex"]),
-        ..settings()
+        ..Kept::default()
     });
     let text = "Only officers can end the inactivity notice of another player.";
     let alex = Event::SlashCommand(SlashCommand {
@@ -287,7 +291,7 @@ fn only_officers_remove_the_notice_of_another_player() {
 
 #[test]
 fn a_notice_ends_by_itself_at_its_end() {
-    let (mut core, now) = ready_core_with(Settings {
+    let (mut core, now) = ready_core_with(Kept {
         inactivity_notices: vec![notice("vacation", wall(100))],
         ..linked()
     });
@@ -295,12 +299,12 @@ fn a_notice_ends_by_itself_at_its_end() {
     assert!(
         !before
             .iter()
-            .any(|action| matches!(action, Action::SaveInactivityNotices(_))),
+            .any(|action| matches!(action, Action::Save(Part::InactivityNotices(_)))),
         "{before:?}"
     );
     let after = core.handle(Event::Tick, now + Duration::from_secs(98));
     assert!(
-        after.contains(&Action::SaveInactivityNotices(vec![])),
+        after.contains(&Action::Save(Part::InactivityNotices(vec![]))),
         "{after:?}"
     );
     assert!(officer_posts(&after).is_empty(), "{after:?}");

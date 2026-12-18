@@ -9,21 +9,26 @@ fn role(id: u64) -> NonZeroU64 {
     NonZeroU64::new(id).unwrap()
 }
 
-fn synced_settings() -> Settings {
-    Settings {
-        links: vec![super::auto_links::link(7, "Steve")],
-        player_names: super::auto_links::directory_knows(&["Steve"]),
-        roles: RoleSync {
-            verified: Some(role(VERIFIED)),
-            guild_member: Some(role(MEMBER)),
-            ranks: vec![
-                ("Officer".into(), role(OFFICER)),
-                ("Member".into(), role(PLAIN)),
-            ],
-            nicknames: true,
+fn synced_settings() -> (Settings, Kept) {
+    (
+        Settings {
+            roles: RoleSync {
+                verified: Some(role(VERIFIED)),
+                guild_member: Some(role(MEMBER)),
+                ranks: vec![
+                    ("Officer".into(), role(OFFICER)),
+                    ("Member".into(), role(PLAIN)),
+                ],
+                nicknames: true,
+            },
+            ..settings()
         },
-        ..settings()
-    }
+        Kept {
+            links: vec![super::auto_links::link(7, "Steve")],
+            player_names: super::auto_links::directory_knows(&["Steve"]),
+            ..Kept::default()
+        },
+    )
 }
 
 fn sync(add: &[u64], remove: &[u64]) -> Action {
@@ -94,12 +99,18 @@ fn rank_changes_and_leaves_update_the_roles() {
 // know waits for Mojang.
 #[test]
 fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
-    let (mut core, now) = connected_core_with(Settings {
-        links: vec![
-            super::auto_links::link(7, "Steve"),
-            super::auto_links::link(8, "Alex"),
-        ],
-        ..synced_settings()
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = synced_settings();
+        (
+            settings,
+            Kept {
+                links: vec![
+                    super::auto_links::link(7, "Steve"),
+                    super::auto_links::link(8, "Alex"),
+                ],
+                ..kept
+            },
+        )
     });
     core.handle(Event::Tick, now);
     for text in MEMBERS {

@@ -39,6 +39,15 @@ pub(super) fn uuid_for(player: &str) -> String {
     }
 }
 
+// The player directory stores Mojang's answer for Steve, 2 seconds after the wall clock started.
+pub(super) fn steve_stored() -> Action {
+    Action::Save(Part::PlayerNames(vec![PlayerName {
+        uuid: STEVE.into(),
+        name: "Steve".into(),
+        at: wall(2),
+    }]))
+}
+
 // Mojang's answer for the player, with the UUID of uuid_for.
 pub(super) fn mojang(player: &str) -> Event {
     let body = format!(r#"{{"id":"{}","name":"{player}"}}"#, uuid_for(player));
@@ -66,16 +75,21 @@ pub(super) fn directory_knows(players: &[&str]) -> Vec<PlayerName> {
 }
 
 // The directory knows Steve, so only PolarBlunk's check asks Mojang.
-pub(super) fn auto_settings() -> Settings {
-    Settings {
-        auto_link: true,
-        player_names: directory_knows(&["Steve"]),
-        roles: RoleSync {
-            verified: Some(id(VERIFIED)),
-            ..RoleSync::default()
+pub(super) fn auto_settings() -> (Settings, Kept) {
+    (
+        Settings {
+            auto_link: true,
+            roles: RoleSync {
+                verified: Some(id(VERIFIED)),
+                ..RoleSync::default()
+            },
+            ..settings()
         },
-        ..settings()
-    }
+        Kept {
+            player_names: directory_knows(&["Steve"]),
+            ..Kept::default()
+        },
+    )
 }
 
 pub(super) fn named(discord: Option<&str>) -> String {
@@ -113,8 +127,8 @@ fn members(core: &mut Core, now: Instant) -> Vec<Action> {
 }
 
 // The member list goes out after login, and its answer starts the check of its first player.
-pub(super) fn core_with_members(settings: Settings) -> (Core, Instant) {
-    let (mut core, now) = connected_core_with(settings);
+pub(super) fn core_with_members(start: impl Start) -> (Core, Instant) {
+    let (mut core, now) = connected_core_with(start);
     assert_eq!(
         sends(core.handle(Event::Tick, now)),
         [Action::SendInGame("g members".into())]
@@ -145,7 +159,7 @@ pub(super) fn core_with_auto_link() -> (Core, Instant) {
 fn a_profile_that_names_a_member_links_them() {
     let (mut core, now) = core_with_members(auto_settings());
     assert_eq!(
-        without_saved_names(core.handle(
+        without_saves(core.handle(
             fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
             now
         )),
@@ -161,7 +175,7 @@ fn a_profile_that_names_a_member_links_them() {
     assert_eq!(
         core.handle(found("kwis.", Some(9)), now),
         [
-            Action::SaveLinks(vec![link(9, "PolarBlunk")]),
+            Action::Save(Part::Links(vec![link(9, "PolarBlunk")])),
             Action::SyncRoles {
                 channel: Some(GUILD_CHANNEL),
                 member: id(9),
@@ -177,7 +191,7 @@ fn a_profile_that_names_a_member_links_them() {
                     GREEN,
                 ),
             },
-            Action::SaveLinkNotices(vec![link(9, "PolarBlunk")]),
+            Action::Save(Part::LinkNotices(vec![link(9, "PolarBlunk")])),
             Action::Fetch(Fetch::Player(STEVE.into())),
         ]
     );
@@ -199,10 +213,18 @@ fn no_match_or_an_existing_link_moves_on_to_the_next_player() {
     ];
     for (name, discord, member) in cases {
         // Without role sync, the member list syncs nothing for Alex's link.
-        let (mut core, now) = core_with_members(Settings {
-            links: vec![link(7, "Alex")],
-            roles: RoleSync::default(),
-            ..auto_settings()
+        let (mut core, now) = core_with_members({
+            let (settings, kept) = auto_settings();
+            (
+                Settings {
+                    roles: RoleSync::default(),
+                    ..settings
+                },
+                Kept {
+                    links: vec![link(7, "Alex")],
+                    ..kept
+                },
+            )
         });
         core.handle(
             fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
@@ -288,17 +310,29 @@ fn auto_link_needs_its_setting_and_the_api_key() {
         ("on", auto_settings(), true),
         (
             "off",
-            Settings {
-                auto_link: false,
-                ..auto_settings()
+            {
+                let (settings, kept) = auto_settings();
+                (
+                    Settings {
+                        auto_link: false,
+                        ..settings
+                    },
+                    kept,
+                )
             },
             false,
         ),
         (
             "without the API key",
-            Settings {
-                lookups: false,
-                ..auto_settings()
+            {
+                let (settings, kept) = auto_settings();
+                (
+                    Settings {
+                        lookups: false,
+                        ..settings
+                    },
+                    kept,
+                )
             },
             false,
         ),
@@ -340,7 +374,7 @@ pub(super) fn press(button: &str, user: u64) -> Event {
 fn saves_links(actions: &[Action]) -> bool {
     actions
         .iter()
-        .any(|action| matches!(action, Action::SaveLinks(_)))
+        .any(|action| matches!(action, Action::Save(Part::Links(_))))
 }
 
 // The member list of a later day, whose check of PolarBlunk starts at the Hypixel profile,
@@ -362,9 +396,15 @@ fn check_on_day(core: &mut Core, start: Instant, day: u64, discord: Option<&str>
 #[test]
 fn an_unlinked_auto_link_comes_back_only_after_the_profile_changes() {
     // With Steve linked, each day checks only PolarBlunk.
-    let (mut core, now) = core_with_members(Settings {
-        links: vec![link(5, "Steve")],
-        ..auto_settings()
+    let (mut core, now) = core_with_members({
+        let (settings, kept) = auto_settings();
+        (
+            settings,
+            Kept {
+                links: vec![link(5, "Steve")],
+                ..kept
+            },
+        )
     });
     core.handle(
         fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
@@ -385,11 +425,11 @@ fn an_unlinked_auto_link_comes_back_only_after_the_profile_changes() {
     let actions = core.handle(found("kwis.", Some(9)), now);
     assert!(!saves_links(&actions), "{actions:?}");
     assert!(
-        actions.contains(&Action::SaveRefusals(vec![Refusal {
+        actions.contains(&Action::Save(Part::LinkRefusals(vec![Refusal {
             uuid: POLARBLUNK.into(),
             member: id(9),
             named: Some("kwis.".into()),
-        }])),
+        }]))),
         "{actions:?}"
     );
     // The same name needs no search at all.
@@ -398,7 +438,7 @@ fn an_unlinked_auto_link_comes_back_only_after_the_profile_changes() {
     // Another name ends the refusal, so a later return to kwis. links again.
     let other = check_on_day(&mut core, now, 3, Some("polar"));
     assert!(
-        other.contains(&Action::SaveRefusals(Vec::new())),
+        other.contains(&Action::Save(Part::LinkRefusals(Vec::new()))),
         "{other:?}"
     );
     assert!(other.contains(&find("polar")), "{other:?}");
@@ -498,9 +538,15 @@ fn the_bridge_account_is_never_auto_linked() {
 
 #[test]
 fn a_failed_search_keeps_the_refusal() {
-    let (mut core, now) = core_with_members(Settings {
-        links: vec![link(5, "Steve")],
-        ..auto_settings()
+    let (mut core, now) = core_with_members({
+        let (settings, kept) = auto_settings();
+        (
+            settings,
+            Kept {
+                links: vec![link(5, "Steve")],
+                ..kept
+            },
+        )
     });
     core.handle(
         fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
