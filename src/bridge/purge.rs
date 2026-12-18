@@ -3,11 +3,12 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::answer_style::thousands;
-use super::commands::moderation::{ModerationRequest, audit};
+use super::commands::Level;
 use super::embeds::{escaped, unix};
 use super::last_seen::Presence;
+use super::officer_actions::{OfficerAction, Reply};
 use super::panel_pages::Area;
-use super::runner::{Outcome, Owner};
+use super::runner::Outcome;
 use super::{Action, Core};
 
 const REASON: &str = "Did not meet the stay conditions";
@@ -162,6 +163,7 @@ impl Core {
         panel: NonZeroU64,
         admin: NonZeroU64,
         admin_name: String,
+        now: Instant,
     ) -> Vec<Action> {
         let Some(review) = self.purge.review.take() else {
             return vec![];
@@ -178,10 +180,10 @@ impl Core {
             failed: Vec::new(),
             stopped: None,
         });
-        self.purge_next()
+        self.purge_next(now)
     }
 
-    fn purge_next(&mut self) -> Vec<Action> {
+    fn purge_next(&mut self, now: Instant) -> Vec<Action> {
         let connected = self.connections.minecraft();
         let Some(run) = self.purge.run.as_mut().filter(|run| run.current.is_none()) else {
             return vec![];
@@ -196,20 +198,19 @@ impl Core {
         run.current = Some(player.clone());
         let (admin, admin_name) = (run.admin, run.admin_name.clone());
         let line = self.kick_line(&player, REASON);
-        let kick = ModerationRequest::kick(&player, REASON, line, admin, admin_name, String::new());
-        let reader = kick.reader();
-        self.run_in_game(kick.line.clone(), reader, Owner::Purge(kick));
-        vec![]
+        let kick = OfficerAction::kick(&player, REASON, line, admin, admin_name, Level::Admin);
+        self.pass_gates(kick, Reply::Purge, now)
     }
 
     pub(super) fn purge_answered(
         &mut self,
-        kick: ModerationRequest,
+        kick: OfficerAction,
         outcome: Outcome,
+        now: Instant,
     ) -> Vec<Action> {
         let success = matches!(outcome, Outcome::Answered(_));
         let (reply, color) = outcome.reply();
-        let mut actions = vec![audit(&kick, &reply, color)];
+        let mut actions = vec![kick.audit(&reply, color)];
         if let Some(run) = self.purge.run.as_mut() {
             run.current = None;
             if success {
@@ -218,7 +219,7 @@ impl Core {
                 run.failed.push(kick.player);
             }
         }
-        actions.extend(self.purge_next());
+        actions.extend(self.purge_next(now));
         actions.extend(self.redraw_panels(|area| area == Area::Purge));
         actions
     }

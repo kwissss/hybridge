@@ -1,13 +1,11 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::approvals::{Approval, ApprovalRequest};
 use super::guild::{self, LOGOUT};
-use crate::bridge::commands::moderation::{ModerationRequest, audit};
 use crate::bridge::commands::{self, Level, result_embed};
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::embeds::Embed;
 use crate::bridge::embeds::{GREEN, RED, YELLOW};
+use crate::bridge::officer_actions::{OfficerAction, Reply};
 use crate::bridge::{Action, Button, ButtonPress, Core, Interaction, ModalSubmit, Response};
 
 // An officer who does not confirm a kick in this time runs /kick again.
@@ -15,60 +13,19 @@ const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
 const EXPIRED: &str = "Nobody confirmed it within a minute.";
 
 impl Core {
+    // The question comes as the answer to the officer's command, or in place of a deferred one.
     pub(in crate::bridge) fn ask_to_confirm(
         &mut self,
-        request: ModerationRequest,
+        action: OfficerAction,
         question: &str,
-        interaction: Interaction,
+        reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
-        let (embed, buttons) = self.confirmation(request, question, interaction.id, now);
-        vec![Action::Respond {
-            interaction,
-            response: Response::Buttons { embed, buttons },
-        }]
-    }
-
-    // The slash command was deferred while Hypixel showed the guild's name.
-    pub(in crate::bridge) fn confirm_leave(
-        &mut self,
-        request: ModerationRequest,
-        interaction: Interaction,
-        now: Instant,
-    ) -> Vec<Action> {
-        let question = guild::leave_question(&request.player, "");
-        let (embed, buttons) = self.confirmation(request, &question, interaction.id, now);
-        vec![Action::EditButtons {
-            token: interaction.token,
-            embed,
-            buttons,
-        }]
-    }
-
-    // The reply was deferred while Hybridge looked something up, such as the UUID for a ban.
-    pub(in crate::bridge) fn confirm_later(
-        &mut self,
-        request: ModerationRequest,
-        question: &str,
-        interaction: Interaction,
-        now: Instant,
-    ) -> Vec<Action> {
-        let (embed, buttons) = self.confirmation(request, question, interaction.id, now);
-        vec![Action::EditButtons {
-            token: interaction.token,
-            embed,
-            buttons,
-        }]
-    }
-
-    fn confirmation(
-        &mut self,
-        request: ModerationRequest,
-        question: &str,
-        id: NonZeroU64,
-        now: Instant,
-    ) -> (Embed, Vec<Button>) {
-        let embed = result_embed(request.definition.title, question, YELLOW);
+        let Some(interaction) = reply.interaction().cloned() else {
+            return vec![];
+        };
+        let id = interaction.id;
+        let embed = result_embed(action.definition.title, question, YELLOW);
         let buttons = vec![
             Button {
                 id: format!("confirm:{id}"),
@@ -83,8 +40,18 @@ impl Core {
         ];
         self.moderation
             .confirmations
-            .insert(id, (request, now + CONFIRM_TIMEOUT));
-        (embed, buttons)
+            .insert(id, (action, now + CONFIRM_TIMEOUT));
+        vec![match reply {
+            Reply::New(_) => Action::Respond {
+                interaction,
+                response: Response::Buttons { embed, buttons },
+            },
+            _ => Action::EditButtons {
+                token: interaction.token,
+                embed,
+                buttons,
+            },
+        }]
     }
 
     pub(in crate::bridge) fn button_pressed(
@@ -119,7 +86,7 @@ impl Core {
         }
         if let Some(player) = press.button.strip_prefix("join-accept:") {
             let player = player.to_string();
-            return self.accept_pressed(press, player);
+            return self.accept_pressed(press, player, now);
         }
         if let Some(action) = press.button.strip_prefix("waitlist:") {
             let action = action.to_string();
@@ -174,12 +141,12 @@ impl Core {
                 request.definition.name
             );
             let mut actions = update(commands::failure_embed(title, &text));
-            actions.push(audit(&request, EXPIRED, YELLOW));
+            actions.push(request.audit(EXPIRED, YELLOW));
             return actions;
         }
         if !confirmed {
             let mut actions = update(result_embed(title, "Cancelled.", YELLOW));
-            actions.push(audit(&request, "Cancelled before it ran.", YELLOW));
+            actions.push(request.audit("Cancelled before it ran.", YELLOW));
             return actions;
         }
         // A kick, a leave, or a logout cannot be undone from Discord, so the member types the name.
@@ -224,7 +191,7 @@ impl Core {
         else {
             return vec![];
         };
-        let Some((mut request, expires)) = self.moderation.confirmations.remove(&id) else {
+        let Some((request, expires)) = self.moderation.confirmations.remove(&id) else {
             return vec![Action::Respond {
                 interaction,
                 response: Response::Update {
@@ -248,7 +215,7 @@ impl Core {
                 "This confirmation expired. Run /{} again.",
                 request.definition.name
             );
-            return vec![refuse(&text, interaction), audit(&request, EXPIRED, YELLOW)];
+            return vec![refuse(&text, interaction), request.audit(EXPIRED, YELLOW)];
         }
         let check = guild::of(request.definition)
             .name_check
@@ -268,41 +235,14 @@ impl Core {
         if !self.connections.minecraft() {
             return vec![
                 refuse(NOT_CONNECTED, interaction),
-                audit(&request, NOT_CONNECTED, RED),
+                request.audit(NOT_CONNECTED, RED),
             ];
         }
-        // Other actions of the officer may have run since the question.
-        if let Some((text, alert)) =
-            self.over_limit(request.officer, request.limit, &request.command, now)
-        {
-            return vec![
-                refuse(&text, interaction),
-                audit(&request, &text, RED),
-                alert,
-            ];
-        }
-        if request.approval == Approval::Needed {
-            let update = |embed| Response::Update { embed };
-            return self.ask_approval(ApprovalRequest::Guild(request), interaction, update, now);
-        }
-        let counted = self.count_use(request.officer, request.limit, now);
-        let embed = result_embed(
-            title,
-            &format!("{} **{}**…", check.doing, request.player),
-            YELLOW,
-        );
-        request.reply_token = interaction.token.clone();
-        self.queue_moderation(request);
-        let mut actions = vec![Action::Respond {
-            interaction,
-            response: Response::Update { embed },
-        }];
-        actions.extend(counted);
-        actions
+        self.pass_gates(request, Reply::NameCheck(interaction), now)
     }
 
     // The login link goes to this reply too, so the admin can stay in their channel.
-    fn log_out(&mut self, request: ModerationRequest, interaction: Interaction) -> Vec<Action> {
+    fn log_out(&mut self, request: OfficerAction, interaction: Interaction) -> Vec<Action> {
         self.connections.plan_reconnect();
         self.bridge_account.logged_out();
         self.logout_reply = Some(interaction.token.clone());
@@ -316,7 +256,7 @@ impl Core {
                 interaction,
                 response: Response::Update { embed },
             },
-            audit(&request, "Logged out. A new login starts.", GREEN),
+            request.audit("Logged out. A new login starts.", GREEN),
             Action::Logout,
         ]
     }
@@ -332,7 +272,7 @@ impl Core {
         expired
             .into_iter()
             .filter_map(|id| self.moderation.confirmations.remove(&id))
-            .map(|(request, _)| audit(&request, EXPIRED, YELLOW))
+            .map(|(request, _)| request.audit(EXPIRED, YELLOW))
             .collect()
     }
 }

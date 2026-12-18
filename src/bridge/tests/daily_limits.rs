@@ -135,6 +135,7 @@ fn a_ban_over_the_limit_is_refused_before_the_lookup() {
         core.handle(officer_slash("ban", &["alex", "griefing"], "t1"), now),
         [
             refused("Ban", text),
+            audit("Ban", "/ban alex griefing", text, RED),
             alert(
                 "<@7> reached the daily limit of 1 ban, so /ban alex griefing did not run.",
                 RED

@@ -32,9 +32,9 @@ impl DailyLimit {
             .find(|limit| limit.name() == name)
     }
 
-    // The limit of a guild command, if it has one.
+    // The limit of an officer action, if it has one.
     pub(super) fn of(definition: &Definition) -> Option<DailyLimit> {
-        [DailyLimit::Kick, DailyLimit::Mute]
+        [DailyLimit::Kick, DailyLimit::Mute, DailyLimit::Ban]
             .into_iter()
             .find(|limit| limit.name() == definition.name)
     }

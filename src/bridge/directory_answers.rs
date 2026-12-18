@@ -50,7 +50,9 @@ impl Core {
         for (finding, player, uuid) in self.bans.finding.collect(announcement) {
             let uuid = texted(&player, uuid);
             actions.extend(match finding {
-                BanFinding::Ban(request) => self.ban_found(request, &player, uuid, now),
+                BanFinding::Ban(action, interaction) => {
+                    self.ban_found(*action, interaction, &player, uuid, now)
+                }
                 BanFinding::Unban {
                     officer,
                     interaction,
