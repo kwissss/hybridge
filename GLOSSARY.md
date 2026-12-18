@@ -244,6 +244,14 @@ _Avoid_: Requirement, activity check
 A guild rank whose members are never on the purge list. Admins pick the protected ranks on the Purge page.
 _Avoid_: Exempt rank, immune rank
 
+**Automatic ranks**:
+The bridge's own promotions of guild members by the rank rules, once a day while an admin has turned them on. A member moves only up, and only from a chosen rank, so officers demote by hand. Each promotion has an audit entry and counts against no daily limit. The run reads the guild data and the member list, and while a rank rule asks for a SkyBlock level, it refreshes the levels that are a day old. If any is missing, it skips the day with an alert.
+_Avoid_: Auto-promote, rank sync
+
+**Rank rule**:
+A guild rank that an admin chose for automatic ranks, with the conditions to reach it: at least an amount of guild experience in 7 days, a number of days in the guild, or a SkyBlock level. A rule without conditions only lets its members move up. A change to the rules counts only after the preview, which lists every member that the rules would promote with the current and new rank, and an admin's Confirm. Confirm works only once the preview knows every level it needs.
+_Avoid_: Rank requirement, promotion condition
+
 **Auto-accept**:
 The bridge accepts a join request without an officer. The player must not be banned and must have a link, and an admin can ask for a minimum SkyBlock level. Admins turn it on on the Joining page.
 _Avoid_: Auto-join, auto-approve
@@ -277,8 +285,11 @@ A new Minecraft name of a guild member, which the bridge notices by UUID when Mo
 _Avoid_: Rename, name update
 
 **Verification**:
-The Discord roles and nickname that follow a link: the verified role for every linked member, the guild member role while the player is in the guild, and the rank roles.
+The Discord roles and nickname that follow a link: the verified role for every linked member, the guild member roles while the player is in the guild, the join roles, and the rank roles.
 _Avoid_: Verify, for the link itself
+
+**Join role**:
+A Discord role that the bridge gives a linked member once: when the member joins the guild, or links while in the guild. A member who removes a join role, or whose join role an admin removes, does not get it back. The bridge keeps the join roles that it gave by the player's UUID. When that member leaves the guild or unlinks, the bridge removes all join roles and forgets them, so a return gives them again. A guild member role, by contrast, is given back when removed.
 
 **Boop**:
 Hypixel's `/boop <player>`, which sends the player a private "Boop!". The boop command makes the bridge account send one for a member.

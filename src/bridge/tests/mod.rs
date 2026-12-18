@@ -4,6 +4,8 @@ mod approvals;
 mod auto_accept;
 mod auto_link_notices;
 mod auto_links;
+mod auto_rank_runs;
+mod auto_ranks;
 mod bans;
 mod boop;
 mod commands;

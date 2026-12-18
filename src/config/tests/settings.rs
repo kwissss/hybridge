@@ -24,7 +24,8 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("discord.officer_roles", "21,22"),
         ("discord.admin_roles", "23"),
         ("discord.verified_role", "31"),
-        ("discord.guild_member_role", "32"),
+        ("discord.guild_member_roles", "32,36"),
+        ("discord.join_roles", "35,37"),
         ("discord.rank_roles", "Officer=11,Guild Master=13"),
         ("discord.sync_nicknames", "true"),
         ("discord.auto_link", "false"),
@@ -49,6 +50,7 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("purge.min_experience", "75000"),
         ("purge.new_member_days", "14"),
         ("purge.protected_ranks", "Guild Master,Veteran"),
+        ("auto_ranks.enabled", "true"),
     ];
     let mut names: Vec<&str> = rows.iter().map(|(name, _)| *name).collect();
     let mut keys: Vec<&str> = KEYS.iter().map(|key| key.name()).collect();
@@ -80,6 +82,15 @@ fn each_kind_of_setting_comes_from_a_variable_the_store_or_its_default() {
         ),
         ("discord.verified_role", "31", "32", "31", "32", "none"),
         ("discord.admin_roles", "7, 8", "9", "7, 8", "9", "none"),
+        (
+            "discord.guild_member_roles",
+            "32, 35",
+            "33",
+            "32, 35",
+            "33",
+            "none",
+        ),
+        ("discord.join_roles", "36, 37", "38", "36, 37", "38", "none"),
         (
             "discord.rank_roles",
             "Officer=11, Member=12",

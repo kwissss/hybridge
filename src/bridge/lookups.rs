@@ -36,6 +36,8 @@ pub enum Purpose {
     JoinCard(JoinCheck),
     // The guild of the bridge account.
     Guild,
+    // The SkyBlock level of a guild member by UUID, for automatic ranks.
+    AutoRank(String),
 }
 
 impl Ask {
@@ -269,6 +271,14 @@ impl Lookups {
             Fetch::Profiles(uuid) => {
                 let answer = match profiles_of(body, uuid) {
                     Profiles::NotAList => Err(unavailable(fetch)),
+                    // A player without a profile has SkyBlock level 0.
+                    Profiles::NoProfile if matches!(ask.purpose, Purpose::AutoRank(_)) => {
+                        Ok(MemberProfile {
+                            player: ask.player.clone(),
+                            profile: String::new(),
+                            member: Value::Null,
+                        })
+                    }
                     Profiles::NoProfile => Err(format!("{} has no SkyBlock profile.", ask.player)),
                     Profiles::Found { member, profile } => Ok(MemberProfile {
                         player: ask.player.clone(),

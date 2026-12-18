@@ -147,9 +147,10 @@ fn roles_summary(core: &Core) -> String {
         format!("{count} of {}", ranks.len())
     };
     format!(
-        "### 🎭 Role sync\nVerified {} · Guild member {} · Ranks {rank_count}\nNicknames {} · Auto-link {}",
+        "### 🎭 Role sync\nVerified {} · Guild member {} · Join {} · Ranks {rank_count}\nNicknames {} · Auto-link {}",
         core.shown(Key::VerifiedRole),
-        core.shown(Key::GuildMemberRole),
+        core.shown(Key::GuildMemberRoles),
+        core.shown(Key::JoinRoles),
         core.shown(Key::SyncNicknames),
         core.shown(Key::AutoLink),
     )

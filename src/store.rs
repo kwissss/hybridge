@@ -23,6 +23,7 @@ mod links;
 mod motd;
 mod permissions;
 mod player_names;
+mod rank_rules;
 mod waitlist;
 
 pub const DATABASE: &str = "/config/hybridge.db";
@@ -101,6 +102,13 @@ const MIGRATIONS: &[&str] = &["
         commands TEXT NOT NULL,
         rank_ceiling TEXT
     );
+    CREATE TABLE given_join_roles (
+        uuid TEXT NOT NULL,
+        role INTEGER NOT NULL,
+        PRIMARY KEY (uuid, role)
+    );
+    CREATE TABLE rank_rules (rank TEXT PRIMARY KEY, experience INTEGER, days INTEGER, level INTEGER);
+    CREATE TABLE rank_run (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL);
 "];
 
 #[derive(Debug)]
@@ -308,6 +316,9 @@ impl Store {
             pending_approvals: self.pending_approvals(),
             player_names: self.player_names(),
             role_permissions: self.role_permissions(),
+            given_join_roles: self.given_join_roles(),
+            rank_rules: self.rank_rules(),
+            last_rank_run: self.last_rank_run(),
             history: self.history(5),
         }
     }
@@ -329,6 +340,9 @@ impl Store {
             Part::PendingApprovals(pending) => self.save_pending_approvals(pending),
             Part::PlayerNames(answers) => self.save_player_names(answers),
             Part::RolePermissions(rows) => self.save_role_permissions(rows),
+            Part::GivenJoinRoles(given) => self.save_given_join_roles(given),
+            Part::RankRules(rules) => self.save_rank_rules(rules),
+            Part::LastRankRun(at) => self.save_last_rank_run(*at),
         }
     }
 
