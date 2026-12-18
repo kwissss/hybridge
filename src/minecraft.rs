@@ -117,7 +117,7 @@ pub async fn run(
             }
             None => warn!("no Minecraft client to stop"),
         }
-        store.clear_microsoft_token();
+        blocking(&store, Store::clear_microsoft_token).await;
         info!("logged out of Minecraft, starting a new login");
         let _ = events.send(Event::Disconnected(Side::Minecraft));
     }
@@ -149,14 +149,20 @@ pub async fn refresh_token_cache(events: mpsc::UnboundedSender<Event>, store: St
     let http = login_client();
     loop {
         tokio::time::sleep(TOKEN_REFRESH_INTERVAL).await;
-        let Some(stored) = store.microsoft_token() else {
+        let Some(stored) = blocking(&store, Store::microsoft_token).await else {
             continue;
         };
         let Some(cached) = parse_token_cache(&stored).filter(ExpiringValue::is_expired) else {
             continue;
         };
         match auth::refresh_ms_auth_token(&http, &cached.data.refresh_token, None, None).await {
-            Ok(fresh) => store.replace_microsoft_token(&stored, &token_json(&fresh)),
+            Ok(fresh) => {
+                let fresh = token_json(&fresh);
+                blocking(&store, move |store| {
+                    store.replace_microsoft_token(&stored, &fresh);
+                })
+                .await;
+            }
             Err(err) => {
                 warn!(error = %err, "cannot refresh the cached Microsoft token");
                 let _ = events.send(Event::Problem(format!(
@@ -315,13 +321,13 @@ async fn microsoft_token(
     events: &mpsc::UnboundedSender<Event>,
     store: &Store,
 ) -> Result<ExpiringValue<AccessTokenResponse>, String> {
-    if let Some(cached) = read_token_cache(store) {
+    if let Some(cached) = read_token_cache(store).await {
         if !cached.is_expired() {
             return Ok(cached);
         }
         match auth::refresh_ms_auth_token(http, &cached.data.refresh_token, None, None).await {
             Ok(fresh) => {
-                write_token_cache(store, &fresh);
+                write_token_cache(store, &fresh).await;
                 return Ok(fresh);
             }
             Err(err) => {
@@ -343,12 +349,12 @@ async fn microsoft_token(
     let token = auth::get_ms_auth_token(http, code, None)
         .await
         .map_err(|err| err.to_string())?;
-    write_token_cache(store, &token);
+    write_token_cache(store, &token).await;
     Ok(token)
 }
 
-fn read_token_cache(store: &Store) -> Option<ExpiringValue<AccessTokenResponse>> {
-    parse_token_cache(&store.microsoft_token()?)
+async fn read_token_cache(store: &Store) -> Option<ExpiringValue<AccessTokenResponse>> {
+    parse_token_cache(&blocking(store, Store::microsoft_token).await?)
 }
 
 fn parse_token_cache(stored: &str) -> Option<ExpiringValue<AccessTokenResponse>> {
@@ -357,8 +363,20 @@ fn parse_token_cache(stored: &str) -> Option<ExpiringValue<AccessTokenResponse>>
         .ok()
 }
 
-fn write_token_cache(store: &Store, token: &ExpiringValue<AccessTokenResponse>) {
-    store.save_microsoft_token(&token_json(token));
+async fn write_token_cache(store: &Store, token: &ExpiringValue<AccessTokenResponse>) {
+    let token = token_json(token);
+    blocking(store, move |store| store.save_microsoft_token(&token)).await;
+}
+
+// SQLite blocks, so a store call leaves the async worker threads.
+async fn blocking<T: Send + 'static>(
+    store: &Store,
+    call: impl FnOnce(&Store) -> T + Send + 'static,
+) -> T {
+    let store = store.clone();
+    tokio::task::spawn_blocking(move || call(&store))
+        .await
+        .expect("a store call does not panic")
 }
 
 fn token_json(token: &ExpiringValue<AccessTokenResponse>) -> String {
