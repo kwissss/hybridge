@@ -9,7 +9,7 @@ pub const INACTIVITY: Definition = Definition {
     name: "inactivity",
     aliases: &[],
     title: "Inactivity notice",
-    description: "Tell the officers that you are away, for how long, and why",
+    description: "Tell the officers you're away",
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
     arguments: &[
@@ -35,7 +35,7 @@ pub const BACK: Definition = Definition {
     name: "back",
     aliases: &[],
     title: "Back",
-    description: "End your inactivity notice, or as an officer a player's notice",
+    description: "End your inactivity notice, or as an officer a player's",
     level: Level::Everyone,
     cooldown: Duration::ZERO,
     arguments: &[OPTIONAL_PLAYER],

@@ -28,7 +28,7 @@ pub const ONLINE: Definition = Definition {
         },
         Argument {
             name: "count",
-            description: "Only the number of online members",
+            description: "Show only the count",
             max_length: 5,
             required: false,
             kind: Kind::Flag,

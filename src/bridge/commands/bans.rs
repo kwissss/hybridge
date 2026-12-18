@@ -17,14 +17,14 @@ pub const BAN: Definition = Definition {
         GUILD_MEMBER,
         Argument {
             name: "reason",
-            description: "Why the player is banned",
+            description: "The reason",
             max_length: 100,
             required: true,
             kind: Kind::Text,
         },
         Argument {
             name: "duration",
-            description: "How long, for example 12h or 2 weeks. Without it, the ban has no end",
+            description: "How long, such as 12h or 2 weeks. Empty for forever",
             max_length: 32,
             required: false,
             kind: Kind::Text,

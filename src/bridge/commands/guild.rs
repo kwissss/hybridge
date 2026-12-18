@@ -119,7 +119,7 @@ pub const LOGOUT: Definition = Definition {
     ..officer(
         "logout",
         "Log out",
-        "Log the bridge account out and start a new Microsoft login",
+        "Log the bridge account out and get a new login link",
         &[],
         Guild {
             question: Some(logout_question),
@@ -170,7 +170,7 @@ pub const INVITE: Definition = officer(
         PLAYER,
         Argument {
             name: "rank",
-            description: "The guild rank that the player gets when they join",
+            description: "Their rank once they join",
             max_length: 32,
             required: false,
             kind: Kind::Rank,
@@ -194,7 +194,7 @@ pub const KICK: Definition = officer(
         GUILD_MEMBER,
         Argument {
             name: "reason",
-            description: "Why the member is kicked",
+            description: "The reason",
             max_length: 100,
             required: true,
             kind: Kind::Text,
@@ -245,7 +245,7 @@ pub const SETRANK: Definition = officer(
         GUILD_MEMBER,
         Argument {
             name: "rank",
-            description: "The name of the guild rank",
+            description: "The guild rank",
             max_length: 32,
             required: true,
             kind: Kind::Text,
@@ -312,7 +312,7 @@ pub const JOIN: Definition = Definition {
 pub const SLOW: Definition = officer(
     "slow",
     "Slow Chat",
-    "Turn slow chat on or off, so members wait 10 seconds between messages",
+    "Turn slow chat on or off, with 10 seconds between messages",
     &[],
     plain(slow_line, slowed),
 );

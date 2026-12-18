@@ -9,7 +9,7 @@ pub const STATUS: Definition = Definition {
     name: "status",
     aliases: &[],
     title: "Status",
-    description: "Show whether the bridge is connected to Hypixel and Discord",
+    description: "Show if the bridge is connected to Hypixel and Discord",
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
     arguments: &[],
