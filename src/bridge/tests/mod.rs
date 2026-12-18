@@ -25,6 +25,7 @@ mod links;
 mod login_notices;
 mod lookups;
 mod member_card;
+mod member_list;
 mod members_page;
 mod membership;
 mod moderation;

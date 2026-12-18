@@ -333,6 +333,10 @@ impl Poster {
                     ..card::response_data(&card, self.head(&card).await)
                 }),
             },
+            Response::Card(card) => InteractionResponse {
+                kind: InteractionResponseType::ChannelMessageWithSource,
+                data: Some(card::response_data(&card, self.head(&card).await)),
+            },
             Response::Update { embed } => InteractionResponse {
                 kind: InteractionResponseType::UpdateMessage,
                 data: Some(InteractionResponseData {
