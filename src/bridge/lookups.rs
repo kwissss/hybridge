@@ -176,9 +176,10 @@ impl Lookups {
                     Fetch::Guild(_) => (GUILD_TTL, members_of(&response.body).is_some()),
                     // A member may have just set their Discord name in the game.
                     // The player directory takes Mojang's answers.
-                    Fetch::Player(_) | Fetch::KeyCheck | Fetch::Uuid(_) | Fetch::Name(_) => {
-                        (Duration::ZERO, false)
-                    }
+                    Fetch::Player(_)
+                    | Fetch::KeyCheck
+                    | Fetch::UuidOfName(_)
+                    | Fetch::NameOfUuid(_) => (Duration::ZERO, false),
                 };
                 if usable {
                     self.cache
@@ -218,7 +219,7 @@ impl Lookups {
 
     fn use_body(&self, fetch: &Fetch, body: &str, ask: Ask) -> Vec<Outcome> {
         match fetch {
-            Fetch::Uuid(_) | Fetch::Name(_) => vec![],
+            Fetch::UuidOfName(_) | Fetch::NameOfUuid(_) => vec![],
             // Nobody waits for a key check, so it has no body to use.
             Fetch::KeyCheck => vec![],
             Fetch::Guild(account) => vec![Outcome::Guild(

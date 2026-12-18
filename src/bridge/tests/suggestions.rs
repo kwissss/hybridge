@@ -97,7 +97,10 @@ fn discord_shows_at_most_25_names() {
 fn a_member_seen_since_the_start_is_suggested() {
     let (mut core, now) = ready_core();
     core.handle(line("Guild > [VIP] Steve [Member]: hi"), now);
-    core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
+    core.handle(
+        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+        now,
+    );
     let actions = core.handle(typing("kick", "player", "st"), now);
     assert_eq!(suggestions(actions), names(&["Steve"]));
 }

@@ -92,7 +92,10 @@ fn ban_takes_plain_durations_without_a_limit() {
             officer_slash("ban", &["Steve", "spam", duration], "t1"),
             now,
         );
-        let actions = core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
+        let actions = core.handle(
+            fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+            now,
+        );
         // ready_core starts 2 seconds after the wall clock of settings().
         let at = std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_002);
         let saved = Action::Save(Part::Bans(vec![Ban {

@@ -129,7 +129,10 @@ fn a_ban_over_the_limit_is_refused_before_the_lookup() {
         ..settings()
     });
     core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now);
-    core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
+    core.handle(
+        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+        now,
+    );
     let text = "You reached your daily limit of 1 ban. You can ban again <t:1700086402:R>.";
     assert_eq!(
         core.handle(officer_slash("ban", &["alex", "griefing"], "t1"), now),
@@ -153,7 +156,10 @@ fn the_kick_after_a_ban_is_outside_the_kick_limit() {
         ..settings()
     });
     core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now);
-    core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
+    core.handle(
+        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+        now,
+    );
     core.handle(press("confirm:600", "b1"), now);
     let actions = core.handle(submit("Steve"), now);
     assert_eq!(

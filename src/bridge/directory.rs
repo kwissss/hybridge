@@ -44,7 +44,7 @@ impl Missing {
         match self {
             Missing::Invalid => "That is not a valid player name.".into(),
             Missing::NoPlayer => format!("No player is named {asked}."),
-            Missing::Unavailable => unavailable(&Fetch::Uuid(asked.into())),
+            Missing::Unavailable => unavailable(&Fetch::UuidOfName(asked.into())),
         }
     }
 }
@@ -175,7 +175,7 @@ impl Core {
                 name: name.into(),
             }),
             None if !valid_player_name(player) => Err(Missing::Invalid),
-            None => return self.fetch(Fetch::Uuid(name), now),
+            None => return self.fetch(Fetch::UuidOfName(name), now),
         };
         self.announce(&Announcement { name, answer }, now)
     }
@@ -185,7 +185,7 @@ impl Core {
         if self.name_of(uuid).is_some() || !valid_uuid(uuid) {
             return vec![];
         }
-        self.fetch(Fetch::Name(uuid.into()), now)
+        self.fetch(Fetch::NameOfUuid(uuid.into()), now)
     }
 
     pub(super) fn directory_tick(&mut self, now: Instant) {
@@ -223,7 +223,7 @@ impl Core {
             None => Err(Missing::Unavailable),
         };
         actions.extend(match (fetch, answer) {
-            (Fetch::Uuid(name), answer) => self.announce(&Announcement { name, answer }, now),
+            (Fetch::UuidOfName(name), answer) => self.announce(&Announcement { name, answer }, now),
             (_, Ok(_)) => self.name_announced(),
             (_, Err(_)) => vec![],
         });

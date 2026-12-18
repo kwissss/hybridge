@@ -9,7 +9,7 @@ use super::panel::{PANEL, input, panel_of};
 use super::*;
 
 pub(super) fn steve() -> Event {
-    fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE)
+    fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE)
 }
 
 pub(super) fn ban(reason: &str, until: Option<SystemTime>) -> Ban {
@@ -60,7 +60,7 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
         core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now),
         [
             deferred_privately("t1"),
-            Action::Fetch(Fetch::Uuid("steve".into())),
+            Action::Fetch(Fetch::UuidOfName("steve".into())),
         ]
     );
     // Without a member list, Steve may still be in the guild.
@@ -191,7 +191,7 @@ fn a_ban_from_the_page_of_a_player_outside_the_guild_asks_nothing() {
                 interaction: click_interaction("f1"),
                 response: Response::Deferred { ephemeral: true },
             },
-            Action::Fetch(Fetch::Uuid("steve".into())),
+            Action::Fetch(Fetch::UuidOfName("steve".into())),
         ]
     );
     // 30 days after 1_700_000_002.
@@ -279,7 +279,7 @@ fn a_ban_needs_a_known_player_and_a_valid_duration() {
         now,
     );
     let unknown = include_str!("fixtures/mojang_unknown.json");
-    let fetch = Fetch::Uuid("nosuchplayer123".into());
+    let fetch = Fetch::UuidOfName("nosuchplayer123".into());
     assert_eq!(
         core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
         [result(
@@ -318,7 +318,7 @@ fn a_banned_players_join_request_comes_without_an_accept_button() {
     let (mut core, now) = core_with_ban(ban("griefing", None));
     assert_eq!(
         core.handle(line(REQUEST), now),
-        [Action::Fetch(Fetch::Uuid("steve".into()))]
+        [Action::Fetch(Fetch::UuidOfName("steve".into()))]
     );
     assert_eq!(
         untagged(without_saves(core.handle(steve(), now))),
@@ -356,7 +356,7 @@ fn a_banned_player_who_joins_anyway_is_kicked_with_an_alert() {
     let (mut core, now) = core_with_ban(ban("griefing", None));
     let actions = core.handle(line(JOINED), now);
     assert!(
-        actions.contains(&Action::Fetch(Fetch::Uuid("steve".into()))),
+        actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
         "{actions:?}"
     );
     assert_eq!(

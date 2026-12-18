@@ -117,7 +117,7 @@ fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
     let promoted = "[VIP] Alex was promoted from Member to Officer";
     let actions = core.handle(line(promoted), now);
     assert!(
-        actions.contains(&Action::Fetch(Fetch::Uuid("alex".into()))),
+        actions.contains(&Action::Fetch(Fetch::UuidOfName("alex".into()))),
         "{actions:?}"
     );
     let actions = core.handle(super::auto_links::mojang("Alex"), now);

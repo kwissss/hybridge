@@ -65,7 +65,7 @@ impl Heads {
             None => {
                 let fetched = self
                     .api
-                    .fetch(Fetch::Uuid(player.to_ascii_lowercase()))
+                    .fetch(Fetch::UuidOfName(player.to_ascii_lowercase()))
                     .await;
                 let found = fetched.result.ok();
                 found.and_then(|response| player_of(&response.body).map(|(uuid, _)| uuid))

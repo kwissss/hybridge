@@ -45,11 +45,14 @@ fn old_rows_get_their_uuid_from_mojang_at_start() {
     let start = Instant::now();
     let actions = core.handle(Event::Tick, start);
     assert!(
-        actions.contains(&Action::Fetch(Fetch::Uuid("steve".into()))),
+        actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
         "{actions:?}"
     );
     let later = start + Duration::from_secs(60);
-    let actions = core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), later);
+    let actions = core.handle(
+        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+        later,
+    );
     assert_eq!(
         saves(&actions),
         [
@@ -98,7 +101,10 @@ fn an_old_refusal_gets_the_uuid() {
     });
     let now = Instant::now();
     core.handle(Event::Tick, now);
-    let actions = core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
+    let actions = core.handle(
+        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+        now,
+    );
     assert_eq!(
         saves(&actions),
         [
@@ -123,7 +129,10 @@ fn an_old_link_does_not_replace_a_newer_link() {
     });
     let now = Instant::now();
     core.handle(Event::Tick, now);
-    let actions = core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
+    let actions = core.handle(
+        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+        now,
+    );
     assert!(
         !actions
             .iter()
@@ -138,7 +147,7 @@ fn an_old_link_does_not_replace_a_newer_link() {
 fn an_old_row_of_a_name_without_a_player_is_dropped_with_an_alert() {
     let (mut core, now) = connected_core_with(old("Ghost"));
     let actions = core.handle(
-        fetched_with_limit(Fetch::Uuid("ghost".into()), 404, "", None),
+        fetched_with_limit(Fetch::UuidOfName("ghost".into()), 404, "", None),
         now,
     );
     assert_eq!(
@@ -160,7 +169,7 @@ fn an_old_row_of_a_name_without_a_player_is_dropped_with_an_alert() {
 fn an_old_row_without_an_answer_waits_for_the_next_start() {
     let (mut core, now) = connected_core_with(old("Ghost"));
     let actions = core.handle(
-        fetched_with_limit(Fetch::Uuid("ghost".into()), 500, "", None),
+        fetched_with_limit(Fetch::UuidOfName("ghost".into()), 500, "", None),
         now,
     );
     assert_eq!(
@@ -184,11 +193,11 @@ fn rows_without_an_answer_stay_when_other_rows_go() {
     });
     let (mut core, now) = connected_core_with(kept);
     core.handle(
-        fetched_with_limit(Fetch::Uuid("ghost".into()), 500, "", None),
+        fetched_with_limit(Fetch::UuidOfName("ghost".into()), 500, "", None),
         now,
     );
     let actions = core.handle(
-        fetched_with_limit(Fetch::Uuid("nobody".into()), 404, "", None),
+        fetched_with_limit(Fetch::UuidOfName("nobody".into()), 404, "", None),
         now,
     );
     let mut waiting = old("Ghost").old_rows;

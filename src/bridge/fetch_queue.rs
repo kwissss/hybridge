@@ -13,9 +13,9 @@ const THROTTLE_PAUSE: Duration = Duration::from_secs(60);
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Fetch {
     // A player name in lowercase, for the Mojang API.
-    Uuid(String),
+    UuidOfName(String),
     // A player UUID without dashes, for the player's name from the Mojang API.
-    Name(String),
+    NameOfUuid(String),
     // A player UUID without dashes, for the Hypixel API.
     Profiles(String),
     // A player UUID without dashes, for the Discord name on the player's Hypixel profile.
@@ -28,7 +28,7 @@ pub enum Fetch {
 
 impl Fetch {
     fn mojang(&self) -> bool {
-        matches!(self, Fetch::Uuid(_) | Fetch::Name(_))
+        matches!(self, Fetch::UuidOfName(_) | Fetch::NameOfUuid(_))
     }
 }
 
@@ -91,10 +91,10 @@ impl FetchQueue {
         } else {
             let held = &mut self.mojang.held;
             let at = match fetch {
-                Fetch::Name(_) => held.len(),
+                Fetch::NameOfUuid(_) => held.len(),
                 _ => held
                     .iter()
-                    .position(|held| matches!(held, Fetch::Name(_)))
+                    .position(|held| matches!(held, Fetch::NameOfUuid(_)))
                     .unwrap_or(held.len()),
             };
             held.insert(at, fetch);

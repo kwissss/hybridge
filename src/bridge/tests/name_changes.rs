@@ -81,10 +81,13 @@ fn list_then_mojang(core: &mut Core, now: Instant) -> Vec<Action> {
         .flat_map(|text| core.handle(line(text), now))
         .collect();
     assert!(
-        listed.contains(&Action::Fetch(Fetch::Uuid("steve".into()))),
+        listed.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
         "{listed:?}"
     );
-    core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now)
+    core.handle(
+        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+        now,
+    )
 }
 
 fn officer_posts(actions: &[Action]) -> Vec<&Action> {
@@ -109,7 +112,10 @@ fn a_linked_members_name_change_tells_the_officers_and_keeps_the_link() {
     assert!(actions.contains(&new_nickname()), "{actions:?}");
     // A later sighting under the new name is no new name change.
     core.handle(line("Guild > [VIP] Steve [Member]: hi"), now);
-    let actions = core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
+    let actions = core.handle(
+        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+        now,
+    );
     assert!(officer_posts(&actions).is_empty(), "{actions:?}");
 }
 
@@ -117,7 +123,10 @@ fn a_linked_members_name_change_tells_the_officers_and_keeps_the_link() {
 fn a_name_change_seen_in_chat_tells_the_officers() {
     let (mut core, now) = ready_core_with(name_changed_settings(true));
     core.handle(line("Guild > [VIP] Steve [Member]: hi"), now);
-    let actions = core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
+    let actions = core.handle(
+        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+        now,
+    );
     assert_eq!(
         officer_posts(&actions),
         [&name_change_notice()],
@@ -192,7 +201,10 @@ fn a_name_change_replaces_no_other_link() {
         )
     });
     core.handle(line("Guild > [VIP] Steve [Member]: hi"), now);
-    let actions = core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
+    let actions = core.handle(
+        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+        now,
+    );
     assert_eq!(
         officer_posts(&actions),
         [&name_change_notice()],

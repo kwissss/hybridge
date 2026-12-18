@@ -166,11 +166,11 @@ fn with_a_key_the_card_shows_the_skyblock_level_from_one_lookup() {
     });
     assert_eq!(
         core.handle(polarblunk_request(), now),
-        [Action::Fetch(Fetch::Uuid("polarblunk".into()))]
+        [Action::Fetch(Fetch::UuidOfName("polarblunk".into()))]
     );
     assert_eq!(
         without_saves(core.handle(
-            fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
+            fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
             now
         )),
         [Action::Fetch(Fetch::Profiles(POLARBLUNK.into()))]
@@ -195,7 +195,7 @@ fn a_level_that_cannot_be_found_says_why_on_the_card() {
     let (mut core, now) = connected_core();
     core.handle(line(REQUEST), now);
     let unknown = Event::Fetched(Fetched {
-        fetch: Fetch::Uuid("steve".into()),
+        fetch: Fetch::UuidOfName("steve".into()),
         result: Err("timed out".into()),
     });
     assert_eq!(
@@ -320,7 +320,7 @@ fn an_officer_accepts_a_join_request_with_the_button() {
         [
             result("b1", "Accept", JOINED, GREEN),
             audit("Accept", "/accept Steve", JOINED, GREEN),
-            Action::Fetch(Fetch::Uuid("steve".into())),
+            Action::Fetch(Fetch::UuidOfName("steve".into())),
             steve_joined(),
         ]
     );

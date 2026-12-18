@@ -51,7 +51,7 @@ pub(super) fn steve_stored() -> Action {
 // Mojang's answer for the player, with the UUID of uuid_for.
 pub(super) fn mojang(player: &str) -> Event {
     let body = format!(r#"{{"id":"{}","name":"{player}"}}"#, uuid_for(player));
-    fetched(Fetch::Uuid(player.to_ascii_lowercase()), &body)
+    fetched(Fetch::UuidOfName(player.to_ascii_lowercase()), &body)
 }
 
 pub(super) fn link(discord: u64, minecraft: &str) -> Link {
@@ -132,7 +132,7 @@ pub(super) fn core_with_members(start: impl Start) -> (Core, Instant) {
     );
     assert_eq!(
         members(&mut core, now),
-        [Action::Fetch(Fetch::Uuid("polarblunk".into()))]
+        [Action::Fetch(Fetch::UuidOfName("polarblunk".into()))]
     );
     (core, now)
 }
@@ -141,7 +141,7 @@ pub(super) fn core_with_members(start: impl Start) -> (Core, Instant) {
 pub(super) fn core_with_auto_link() -> (Core, Instant) {
     let (mut core, now) = core_with_members(auto_settings());
     core.handle(
-        fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
+        fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
         now,
     );
     core.handle(
@@ -157,7 +157,7 @@ fn a_profile_that_names_a_member_links_them() {
     let (mut core, now) = core_with_members(auto_settings());
     assert_eq!(
         without_saves(core.handle(
-            fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
+            fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
             now
         )),
         [Action::Fetch(Fetch::Player(POLARBLUNK.into()))]
@@ -227,7 +227,7 @@ fn no_match_or_an_existing_link_moves_on_to_the_next_player() {
             )
         });
         core.handle(
-            fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
+            fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
             now,
         );
         let actions = core.handle(
@@ -249,7 +249,7 @@ fn no_match_or_an_existing_link_moves_on_to_the_next_player() {
 fn a_checked_player_waits_a_day_for_the_next_check() {
     let (mut core, now) = core_with_members(auto_settings());
     core.handle(
-        fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
+        fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
         now,
     );
     core.handle(fetched(Fetch::Player(POLARBLUNK.into()), &named(None)), now);
@@ -274,7 +274,7 @@ fn a_checked_player_waits_a_day_for_the_next_check() {
 fn a_refused_api_key_stops_the_checks() {
     let (mut core, now) = core_with_members(auto_settings());
     core.handle(
-        fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
+        fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
         now,
     );
     let refused = Event::Fetched(Fetched {
@@ -342,7 +342,7 @@ fn auto_link_needs_its_setting_and_the_api_key() {
         core.handle(Event::Tick, now);
         let mut actions = members(&mut core, now);
         // The member list asks Mojang for each member's UUID either way.
-        let mojang = fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK);
+        let mojang = fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK);
         actions.extend(core.handle(mojang, now));
         let checked = actions.contains(&Action::Fetch(Fetch::Player(POLARBLUNK.into())));
         assert_eq!(checked, checks, "{name}: {actions:?}");
@@ -407,7 +407,7 @@ fn an_unlinked_auto_link_comes_back_only_after_the_profile_changes() {
         )
     });
     core.handle(
-        fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
+        fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
         now,
     );
     core.handle(
@@ -485,7 +485,7 @@ fn turning_auto_link_off_stops_the_checks_in_the_queue() {
         now,
     );
     core.handle(
-        fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
+        fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
         now,
     );
     let actions = core.handle(
@@ -505,7 +505,7 @@ fn turning_auto_link_off_stops_the_checks_in_the_queue() {
 fn the_next_member_list_tries_a_refused_key_again() {
     let (mut core, now) = core_with_members(auto_settings());
     core.handle(
-        fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
+        fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
         now,
     );
     let refused = Event::Fetched(Fetched {
@@ -549,7 +549,7 @@ fn a_failed_search_keeps_the_refusal() {
         )
     });
     core.handle(
-        fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
+        fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
         now,
     );
     core.handle(

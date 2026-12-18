@@ -216,12 +216,12 @@ fn the_hypixel_profile_links_when_it_names_the_member() {
                 interaction: interaction("t1"),
                 response: Response::Deferred { ephemeral: true },
             },
-            Action::Fetch(Fetch::Uuid("polarblunk".into())),
+            Action::Fetch(Fetch::UuidOfName("polarblunk".into())),
         ]
     );
     assert_eq!(
         without_saves(core.handle(
-            fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
+            fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
             now
         )),
         [Action::Fetch(Fetch::Player(POLARBLUNK.into()))]
@@ -258,7 +258,7 @@ fn the_hypixel_profile_refuses_another_or_no_discord_account() {
         let (mut core, now) = ready_core();
         core.handle(profile_link("alice"), now);
         core.handle(
-            fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
+            fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
             now,
         );
         assert_eq!(
@@ -454,7 +454,7 @@ fn an_admin_force_links_and_replaces_both_old_links() {
                 interaction: interaction("t9"),
                 response: Response::Deferred { ephemeral: true },
             },
-            Action::Fetch(Fetch::Uuid("steve".into())),
+            Action::Fetch(Fetch::UuidOfName("steve".into())),
         ]
     );
     let answered = core.handle(mojang("Steve"), now);
@@ -550,7 +550,7 @@ fn unlink_in_the_game_waits_for_the_senders_uuid() {
     });
     let actions = core.handle(line("Guild > [VIP] Steve [Member]: !unlink"), now);
     assert!(
-        actions.contains(&Action::Fetch(Fetch::Uuid("steve".into()))),
+        actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
         "{actions:?}"
     );
     let actions = core.handle(super::auto_links::mojang("Steve"), now);

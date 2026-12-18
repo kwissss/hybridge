@@ -38,8 +38,11 @@ pub(super) fn guild_with(members: &[(&str, u64)]) -> String {
 #[test]
 fn mojangs_answer_is_stored_and_a_restart_asks_mojang_no_more() {
     let (mut core, now) = ready_core();
-    assert!(fetches(&ban_steve(&mut core, now)).contains(&&Fetch::Uuid("steve".into())));
-    let answered = core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
+    assert!(fetches(&ban_steve(&mut core, now)).contains(&&Fetch::UuidOfName("steve".into())));
+    let answered = core.handle(
+        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+        now,
+    );
     assert!(
         answered.contains(&Action::Save(Part::PlayerNames(vec![steve_named(wall(2))]))),
         "{answered:?}"
@@ -80,7 +83,8 @@ fn a_stored_answer_older_than_14_days_asks_mojang_again() {
             player_names: vec![steve_named(start - Duration::from_secs(age))],
             ..Kept::default()
         });
-        let asked = fetches(&ban_steve(&mut core, now)).contains(&&Fetch::Uuid("steve".into()));
+        let asked =
+            fetches(&ban_steve(&mut core, now)).contains(&&Fetch::UuidOfName("steve".into()));
         assert_eq!(asked, asks, "{age}");
     }
 }
@@ -91,9 +95,9 @@ fn mojang_names_a_member_from_the_guild_data_whom_the_bridge_never_saw() {
     let guild = guild_with(&[(BRIDGE_ACCOUNT, 0), (STEVE, 12_345), (BOB, 500)]);
     let answer = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), &guild), later);
     // The bridge account's UUID came from Mojang before, and Steve's from his last seen row.
-    assert_eq!(fetches(&answer), [&Fetch::Name(BOB.into())]);
+    assert_eq!(fetches(&answer), [&Fetch::NameOfUuid(BOB.into())]);
     assert!(edited(&answer).contains("⚫ **Bob** · not seen yet\n"));
-    let named = core.handle(fetched(Fetch::Name(BOB.into()), MOJANG_BOB), later);
+    let named = core.handle(fetched(Fetch::NameOfUuid(BOB.into()), MOJANG_BOB), later);
     assert!(
         named.iter().any(|action| matches!(
             action,
@@ -133,7 +137,7 @@ fn a_stored_name_needs_no_mojang_request() {
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
     core.handle(
         fetched(
-            Fetch::Uuid("kristiaaaaaaaaan".into()),
+            Fetch::UuidOfName("kristiaaaaaaaaan".into()),
             super::members_page::MOJANG_BRIDGE_ACCOUNT,
         ),
         now,
@@ -142,7 +146,7 @@ fn a_stored_name_needs_no_mojang_request() {
     let later = now + Duration::from_secs(6);
     super::members_page::feed(&mut core, bob_listed(), later);
     let answer = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT.into()), &guild), later);
-    assert_eq!(fetches(&answer), [&Fetch::Name(STEVE.into())]);
+    assert_eq!(fetches(&answer), [&Fetch::NameOfUuid(STEVE.into())]);
     assert!(
         edited(&answer).contains("⚫ **Bob** · not seen yet · 500 guild experience in 7 days"),
         "{answer:?}"
@@ -170,7 +174,7 @@ fn mojang_requests_go_out_five_at_a_time_and_a_waiting_member_goes_first() {
     let names = |range: std::ops::Range<usize>| -> Vec<Fetch> {
         uuids[range]
             .iter()
-            .map(|uuid| Fetch::Name(uuid.clone()))
+            .map(|uuid| Fetch::NameOfUuid(uuid.clone()))
             .collect()
     };
     let owned =
@@ -182,7 +186,7 @@ fn mojang_requests_go_out_five_at_a_time_and_a_waiting_member_goes_first() {
     let soon = core.handle(Event::Tick, later + Duration::from_secs(4));
     assert_eq!(fetches(&soon), Vec::<&Fetch>::new());
     let next = owned(&core.handle(Event::Tick, later + Duration::from_secs(5)));
-    assert_eq!(next[0], Fetch::Uuid("alex".into()));
+    assert_eq!(next[0], Fetch::UuidOfName("alex".into()));
     let mut all: Vec<Fetch> = first.into_iter().chain(next.into_iter().skip(1)).collect();
     all.sort_by_key(|fetch| format!("{fetch:?}"));
     assert_eq!(all, names(0..7));
@@ -230,7 +234,7 @@ fn a_card_carries_the_uuid_that_the_bridge_knows() {
 #[test]
 fn two_features_waiting_on_one_name_cause_one_mojang_request() {
     let (mut core, now) = ready_core();
-    let steve = Fetch::Uuid("steve".into());
+    let steve = Fetch::UuidOfName("steve".into());
     assert_eq!(fetches(&ban_steve(&mut core, now)), [&steve]);
     let lookup = core.handle(line("Guild > [VIP] Alex [Member]: !level Steve"), now);
     assert!(!fetches(&lookup).contains(&&steve), "{lookup:?}");

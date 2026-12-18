@@ -139,7 +139,7 @@ fn a_mute_of_a_player_whom_the_directory_does_not_know_waits_for_it() {
     });
     let actions = core.handle(line("[MVP++] Boss has muted [VIP] Steve for 1h"), now);
     assert!(
-        actions.contains(&Action::Fetch(Fetch::Uuid("steve".into()))),
+        actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
         "{actions:?}"
     );
     let actions = core.handle(super::auto_links::mojang("Steve"), now);

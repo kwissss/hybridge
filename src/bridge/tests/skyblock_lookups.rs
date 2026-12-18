@@ -29,8 +29,8 @@ fn game_answer(command: &str, profiles: &str) -> String {
         line(&format!("Guild > [VIP] Steve [Member]: {command}")),
         now,
     );
-    if actions.contains(&Action::Fetch(Fetch::Uuid("polarblunk".into()))) {
-        let fetch = Fetch::Uuid("polarblunk".into());
+    if actions.contains(&Action::Fetch(Fetch::UuidOfName("polarblunk".into()))) {
+        let fetch = Fetch::UuidOfName("polarblunk".into());
         actions.extend(core.handle(fetched(fetch, MOJANG_POLARBLUNK), now));
         let fetch = Fetch::Profiles(POLARBLUNK.into());
         actions.extend(core.handle(fetched(fetch, profiles), now));
@@ -198,7 +198,7 @@ fn slash_skills_answers_with_an_embed() {
     });
     core.handle(event, now);
     core.handle(
-        fetched(Fetch::Uuid("polarblunk".into()), MOJANG_POLARBLUNK),
+        fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
         now,
     );
     let actions = core.handle(

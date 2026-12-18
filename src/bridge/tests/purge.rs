@@ -321,7 +321,7 @@ fn listed_with_guild(stay: Settings, guild: &str) -> (Core, Instant) {
     ));
     let opened = admin_opens(&mut core, now);
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
-    let uuid = Fetch::Uuid("kristiaaaaaaaaan".into());
+    let uuid = Fetch::UuidOfName("kristiaaaaaaaaan".into());
     core.handle(fetched(uuid, MOJANG_BRIDGE_ACCOUNT), now);
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
@@ -361,7 +361,7 @@ fn with_a_key_the_list_holds_the_members_under_the_guild_experience() {
 fn guild_experience_judges_a_member_whom_the_bridge_never_saw() {
     let guild = guild_with(&[(BRIDGE_ACCOUNT, 0), (STEVE, 12_345), (BOB, 500)]);
     let (mut core, later) = listed_with_guild(stay(None, Some(20_000)), &guild);
-    core.handle(fetched(Fetch::Name(BOB.into()), MOJANG_BOB), later);
+    core.handle(fetched(Fetch::NameOfUuid(BOB.into()), MOJANG_BOB), later);
     let shown = review(&mut core, later);
     assert!(
         shown.ends_with(
