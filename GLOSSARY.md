@@ -211,7 +211,7 @@ A number that the bridge gives a post whose message ID it needs later, such as a
 _Avoid_: Post ID, nonce
 
 **Status card**:
-The alert that the bridge posts once in a log channel that an admin just set: the connections to Hypixel and Discord, the bridge account, its guild, and any current problem.
+The alert that the bridge posts in the log channel when an admin sets it, and again when the bot can view and post in it after it could not: the connections to Hypixel and Discord, the bridge account, its guild, and any current problem.
 _Avoid_: Status message, welcome card
 
 **Alert**:
