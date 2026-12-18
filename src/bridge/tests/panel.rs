@@ -481,28 +481,6 @@ fn the_role_sync_page_reads_the_ranks_and_shows_them_when_they_arrive() {
 }
 
 #[test]
-fn the_notifications_page_names_its_channel() {
-    let (mut core, now) = ready_core();
-    open(&mut core, now);
-    let shown = text(panel_of(
-        &core.handle(click("area:notifications", &[], "b1"), now),
-    ));
-    assert!(
-        shown.contains("**Posting** · in <#42>, set under Channels"),
-        "{shown}"
-    );
-    core.handle(click("set:guild_notifications.channel", &[], "b2"), now);
-    core.handle(click("set:discord.guild_channel", &[], "b3"), now);
-    let shown = text(panel_of(
-        &core.handle(click("area:notifications", &[], "b4"), now),
-    ));
-    assert!(
-        shown.contains("but no guild channel is set, so nothing is posted"),
-        "{shown}"
-    );
-}
-
-#[test]
 fn the_api_key_is_checked_at_start_and_open_panels_show_the_result() {
     let (mut core, now) = ready_core();
     assert!(text(&open(&mut core, now)).contains("API key set, checking it with Hypixel"));

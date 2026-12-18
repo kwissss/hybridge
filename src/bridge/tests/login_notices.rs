@@ -124,13 +124,3 @@ fn off_posts_no_login_notices_and_other_guild_notifications_still_post() {
         )]
     );
 }
-
-#[test]
-fn login_notices_follow_their_own_setting_without_other_guild_notifications() {
-    let mut core = core_from((settings().with_notifications(false), members()));
-    let login = without_saves(core.handle(line("Guild > Steve joined."), Instant::now()));
-    assert_eq!(
-        untagged(login),
-        [login_post("Steve joined.", "Steve", GREEN)]
-    );
-}

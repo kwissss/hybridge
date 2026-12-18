@@ -137,14 +137,6 @@ macro_rules! builders {
 const LIMITS: &str = "### Daily limits\nEach officer can kick, mute, and ban this often in 24 hours. Admins have no limit.";
 const APPROVALS: &str = "### Approval requests\nAn officer's action waits in the officer channel until another officer or an admin approves it. Admins need no approval.";
 
-fn posting_place(settings: &Settings) -> String {
-    match (settings.notification_channel(), settings.guild_channel()) {
-        (Some(own), _) => format!("in <#{own}>, set under Channels"),
-        (None, Some(guild)) => format!("in the guild channel <#{guild}>"),
-        (None, None) => "but no guild channel is set, so nothing is posted".into(),
-    }
-}
-
 settings! {
     GuildChannel guild_channel with_guild_channel: Channel(Option<NonZeroU64>) = None,
         "discord.guild_channel", "guild chat channel", Channels, None,
@@ -225,9 +217,6 @@ settings! {
             "hidden here, only you see them in the form",
             "Edit filtered words",
         );
-    Notifications notifications with_notifications: Flag(bool) = true,
-        "guild_notifications.enabled", "guild notifications posts", Notifications, None,
-        field("Posting", "", "Posting").noted(posting_place);
     LoginNotices login_notices with_login_notices: Logins(LoginNotices) = LoginNotices::Latest,
         "guild_notifications.logins", "login notices", Notifications, None,
         field(

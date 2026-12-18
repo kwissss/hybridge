@@ -6,7 +6,7 @@ use super::*;
 const JOINED: &str = "[VIP] Steve joined the guild!";
 
 fn welcome_on() -> Settings {
-    settings().with_welcome(true).with_notifications(false)
+    settings().with_welcome(true)
 }
 
 #[test]
@@ -20,7 +20,7 @@ fn a_player_who_joins_gets_the_welcome_message_in_guild_chat() {
 
 #[test]
 fn the_welcome_message_is_off_by_default() {
-    let (mut core, now) = connected_core_with(settings().with_notifications(false));
+    let (mut core, now) = connected_core();
     assert_eq!(sends(core.handle(line(JOINED), now)), []);
 }
 
@@ -82,7 +82,7 @@ fn the_bridge_account_does_not_welcome_itself() {
 
 #[test]
 fn an_admin_turns_the_welcome_message_on_and_writes_it_in_config() {
-    let (mut core, now) = ready_core_with(settings().with_notifications(false));
+    let (mut core, now) = ready_core();
     let opened = core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
     let shown = text(panel_of(&opened));
     assert!(shown.contains("**Welcome message**"), "{shown}");

@@ -68,8 +68,7 @@ pub(super) static NOTIFICATIONS: Page = Page {
     summary: Some(Summary {
         text: |core| {
             format!(
-                "### 📣 Guild notifications\nPosting {} · Logins {}",
-                core.shown(Key::Notifications),
+                "### 📣 Guild notifications\nLogins {}",
                 core.shown(Key::LoginNotices)
             )
         },

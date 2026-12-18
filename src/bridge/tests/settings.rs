@@ -409,7 +409,6 @@ fn each_page_shows_each_of_its_settings() {
         (Key::Prefix, "relay"),
         (Key::LinkEncoder, "relay"),
         (Key::FilteredWords, "relay"),
-        (Key::Notifications, "notifications"),
         (Key::LoginNotices, "notifications"),
         (Key::AutoAccept, "joining"),
         (Key::MinLevel, "joining"),

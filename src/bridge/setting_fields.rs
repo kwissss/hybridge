@@ -4,28 +4,23 @@ use super::Core;
 use super::components::MENU_OPTIONS;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Select, Style, button};
-use super::setting::{Key, SettingValue, Settings};
+use super::setting::{Key, SettingValue};
 
 // How a page shows a setting: a title, a note after it, and the word on its control, which is
 // the menu's placeholder, the toggle's name, or the form button's label. The setting's kind
 // picks the control. "{value}" in the title or the note becomes the setting's value.
 pub(super) struct Field {
     title: &'static str,
-    note: Note,
+    note: &'static str,
     control: &'static str,
     // A heading and text over the settings of a group on the page.
     group: Option<&'static str>,
 }
 
-enum Note {
-    Text(&'static str),
-    Of(fn(&Settings) -> String),
-}
-
 pub(super) const fn field(title: &'static str, note: &'static str, control: &'static str) -> Field {
     Field {
         title,
-        note: Note::Text(note),
+        note,
         control,
         group: None,
     }
@@ -35,13 +30,6 @@ impl Field {
     pub(super) const fn in_group(self, group: &'static str) -> Field {
         Field {
             group: Some(group),
-            ..self
-        }
-    }
-
-    pub(super) const fn noted(self, note: fn(&Settings) -> String) -> Field {
-        Field {
-            note: Note::Of(note),
             ..self
         }
     }
@@ -74,10 +62,7 @@ impl Core {
                 "**{title}** 🔒 {described}\n-# Set by `{variable}`, so it cannot change here."
             ))];
         }
-        let note = match field.note {
-            Note::Text(text) => text.replace("{value}", &described),
-            Note::Of(note) => note(&self.settings),
-        };
+        let note = field.note.replace("{value}", &described);
         let mut blocks = vec![Block::Text(format!("**{title}** · {note}"))];
         let id = Control::Set(key).id(panel);
         let placeholder = field.control.to_string();
