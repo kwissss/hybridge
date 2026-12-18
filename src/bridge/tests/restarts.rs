@@ -39,23 +39,13 @@ fn a_ban_a_link_and_a_pending_approval_survive_a_restart() {
     let mut actions = core.handle(forcelink(3, &[ADMIN_ROLE], "7", "Steve"), now);
     actions.extend(core.handle(mojang("Steve"), now));
     actions.extend(core.handle(officer_slash("ban", &["Steve", "spam"], "t1"), now));
-    actions.extend(core.handle(officer_slash("demote", &["Steve"], "t2"), now));
-    let request = actions
-        .iter()
-        .find_map(|action| match action {
-            Action::PostApprovalRequest { request, .. } => Some(*request),
-            _ => None,
-        })
-        .expect("the demotion waits for a second officer");
+    let asked = core.handle(officer_slash("demote", &["Steve"], "t2"), now);
     let post = MessageRef {
         channel: OFFICER_CHANNEL,
         message: NonZeroU64::new(5000).unwrap(),
     };
-    let posted = Event::ApprovalRequestPosted {
-        request,
-        message: Some(post),
-    };
-    actions.extend(core.handle(posted, now));
+    actions.extend(core.handle(posted(&asked, Some(post)), now));
+    actions.extend(asked);
     let store = Store::open(&database).unwrap();
     for action in actions {
         if let Action::Save(part) = action {

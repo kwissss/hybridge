@@ -41,8 +41,7 @@ fn pressed(token: &str, response: Response) -> Action {
 }
 
 fn waits(id: u64, title: &str, command: &str) -> Action {
-    Action::PostApprovalRequest {
-        request: NonZeroU64::new(id).unwrap(),
+    untagged_post(Post::Embed {
         channel: OFFICER_CHANNEL,
         embed: answer(
             title,
@@ -63,7 +62,7 @@ fn waits(id: u64, title: &str, command: &str) -> Action {
                 danger: false,
             },
         ],
-    }
+    })
 }
 
 fn told_to_wait(title: &str) -> Action {
@@ -102,7 +101,7 @@ fn audit_by_two(title: &str, command: &str, reply: &str, color: u32) -> Action {
 fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
     let (mut core, now) = ready_core_with(with_approval());
     assert_eq!(
-        core.handle(officer_slash("demote", &["Steve"], "t1"), now),
+        untagged(core.handle(officer_slash("demote", &["Steve"], "t1"), now)),
         [
             told_to_wait("Demote"),
             waits(600, "Demote", "/demote Steve")
@@ -319,7 +318,7 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
     });
     // The officer confirms the kick first, as without approval.
     assert_eq!(
-        kick_with_name_check(&mut core, "Steve", 600, now),
+        untagged(kick_with_name_check(&mut core, "Steve", 600, now)),
         [
             Action::Respond {
                 interaction: Interaction {
@@ -429,7 +428,7 @@ fn kick_buttons(id: u64) -> Vec<Button> {
 fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
     let (mut core, now) = ready_core_with(with_approval());
     assert_eq!(
-        core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now),
+        untagged(core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now)),
         [
             told_to_wait("Ban"),
             waits(600, "Ban", "/ban steve griefing")
@@ -519,7 +518,10 @@ fn the_kick_after_a_ban_without_approval_needs_its_own() {
     core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
     core.handle(press("confirm:600", "b1"), now);
     let submitted = core.handle(name_check(600, 800, "m1", "Steve"), now);
-    assert_eq!(submitted[1], waits(800, "Kick", "/kick Steve griefing"));
+    assert_eq!(
+        untagged(submitted)[1],
+        waits(800, "Kick", "/kick Steve griefing")
+    );
 }
 
 #[test]
@@ -541,14 +543,17 @@ fn admins_turn_approval_on_for_each_action_on_the_access_page() {
         ["<@7> changed the approval of kicks from off to on."]
     );
     let submitted = kick_with_name_check(&mut core, "Steve", 600, now);
-    assert_eq!(submitted[1], waits(800, "Kick", "/kick Steve spam"));
+    assert_eq!(
+        untagged(submitted)[1],
+        waits(800, "Kick", "/kick Steve spam")
+    );
 }
 
 #[test]
 fn a_demote_from_the_member_card_waits_for_approval_too() {
     let (mut core, now) = ready_core_with(with_approval());
     assert_eq!(
-        core.handle(press("member:demote:Steve", "b1"), now),
+        untagged(core.handle(press("member:demote:Steve", "b1"), now)),
         [
             pressed(
                 "b1",

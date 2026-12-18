@@ -9,8 +9,9 @@ use crate::bridge::bans::BanFinding;
 use crate::bridge::bans::BanRequest;
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::embeds::{RED, YELLOW, unix};
+use crate::bridge::posts::Owner;
 use crate::bridge::{
-    Action, Button, ButtonPress, Card, Core, Embed, Interaction, MessageRef, Part, Response,
+    Action, Button, ButtonPress, Card, Core, Embed, Interaction, MessageRef, Part, Post, Response,
 };
 
 const APPROVAL_TIME: Duration = Duration::from_secs(24 * 3600);
@@ -139,8 +140,7 @@ impl Core {
             request.officer(),
             request.command()
         );
-        let post = Action::PostApprovalRequest {
-            request: id,
+        let post = Post::Embed {
             channel,
             embed: result_embed(title, &text, YELLOW),
             buttons: vec![
@@ -156,6 +156,7 @@ impl Core {
                 },
             ],
         };
+        let (_, post) = self.posts.post(Owner::Approval(id), post);
         self.moderation
             .approvals
             .insert(id, (request, now + APPROVAL_TIME, None));

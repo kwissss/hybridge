@@ -3,8 +3,9 @@ use std::time::{Duration, Instant};
 use super::commands;
 use super::embeds::{GREEN, RED, YELLOW, escaped};
 use super::lookups::Purpose;
+use super::posts::Owner;
 use super::waitlist::waiting;
-use super::{Action, Button, Card, Core, MessageRef};
+use super::{Action, Button, Card, Core, MessageRef, Post, PostTag};
 
 // Hypixel tells the player that the guild has 5 minutes to accept, and tells the guild nothing
 // when the request expires.
@@ -41,10 +42,9 @@ struct Posted {
     // The sections after the header.
     facts: Vec<String>,
     until: Instant,
+    tag: PostTag,
     // Discord names the message after the post.
     message: Option<MessageRef>,
-    // The request ended before Discord named the message.
-    ended: Option<End>,
 }
 
 #[derive(Default)]
@@ -113,19 +113,19 @@ impl Core {
             .into_iter()
             .collect();
         let uuid = self.uuid_of(player).map(String::from);
+        let card = Card::new(YELLOW, Some(player), sections, buttons);
+        let (tag, post) = self
+            .posts
+            .post(Owner::JoinCard, Post::Card { channel, card });
         self.join_cards.posted.push(Posted {
             player: player.into(),
             uuid,
             facts,
             until: now + REQUEST_TIME,
+            tag,
             message: None,
-            ended: None,
         });
-        vec![Action::PostJoinRequest {
-            channel,
-            player: player.into(),
-            card: Card::new(YELLOW, Some(player), sections, buttons),
-        }]
+        vec![post]
     }
 
     fn request_facts(
@@ -168,28 +168,15 @@ impl Core {
         lines.join("\n")
     }
 
-    pub(super) fn join_request_posted(
-        &mut self,
-        player: &str,
-        message: Option<MessageRef>,
-    ) -> Vec<Action> {
+    pub(super) fn join_card_posted(&mut self, tag: PostTag, message: Option<MessageRef>) {
         let posted = &mut self.join_cards.posted;
-        let Some(index) = posted
-            .iter()
-            .position(|card| card.message.is_none() && card.player == player)
-        else {
-            return vec![];
-        };
-        let Some(message) = message else {
-            posted.remove(index);
-            return vec![];
-        };
-        match posted[index].ended {
-            Some(end) => vec![edit(&posted.remove(index), message, end)],
-            None => {
-                posted[index].message = Some(message);
-                vec![]
+        match message {
+            Some(message) => {
+                if let Some(card) = posted.iter_mut().find(|card| card.tag == tag) {
+                    card.message = Some(message);
+                }
             }
+            None => posted.retain(|card| card.tag != tag),
         }
     }
 
@@ -202,22 +189,17 @@ impl Core {
     }
 
     fn end_join_requests(&mut self, end: End, ends: impl Fn(&Posted) -> bool) -> Vec<Action> {
+        let (ended, open) = std::mem::take(&mut self.join_cards.posted)
+            .into_iter()
+            .partition(ends);
+        self.join_cards.posted = open;
         let mut actions = Vec::new();
-        self.join_cards.posted.retain_mut(|card| {
-            if card.ended.is_some() || !ends(card) {
-                return true;
-            }
+        for card in ended {
             match card.message {
-                Some(message) => {
-                    actions.push(edit(card, message, end));
-                    false
-                }
-                None => {
-                    card.ended = Some(end);
-                    true
-                }
+                Some(message) => actions.push(edit(&card, message, end)),
+                None => self.posts.ended(card.tag, ended_card(&card, end)),
             }
-        });
+        }
         actions
     }
 }

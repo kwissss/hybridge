@@ -50,11 +50,10 @@ pub(super) fn request_card(player: &str, facts: &[&str], note: &str, accept: boo
 }
 
 pub(super) fn request_post(player: &str, facts: &[&str], note: &str, accept: bool) -> Action {
-    Action::PostJoinRequest {
+    untagged_post(Post::Card {
         channel: OFFICER_CHANNEL,
-        player: player.into(),
         card: request_card(player, facts, note, accept),
-    }
+    })
 }
 
 // The player directory knows Steve, so his request needs no Mojang.
@@ -74,11 +73,10 @@ fn without_key() -> (Settings, Kept) {
 #[test]
 fn a_join_request_goes_to_the_officers_with_an_accept_button() {
     let post = |channel| {
-        let post = Action::PostJoinRequest {
+        let post = untagged_post(Post::Card {
             channel,
-            player: "Steve".into(),
             card: request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true),
-        };
+        });
         known(post, STEVE)
     };
     let cases = [
@@ -109,7 +107,7 @@ fn a_join_request_goes_to_the_officers_with_an_accept_button() {
             )
         });
         assert_eq!(
-            core.handle(line(REQUEST), Instant::now()),
+            untagged(core.handle(line(REQUEST), Instant::now())),
             expected,
             "{label}"
         );
@@ -120,7 +118,7 @@ fn a_join_request_goes_to_the_officers_with_an_accept_button() {
         !core
             .handle(line(chat), Instant::now())
             .iter()
-            .any(|action| matches!(action, Action::PostJoinRequest { .. })),
+            .any(|action| matches!(action, Action::Post { .. })),
         "a chat line is no join request"
     );
 }
@@ -143,7 +141,7 @@ fn without_a_key_the_card_has_no_skyblock_level() {
     let mut actions = core.handle(line(REQUEST), now);
     actions.retain(|action| *action != Action::SendInGame("g info".into()));
     assert_eq!(
-        actions,
+        untagged(actions),
         [known(
             request_post(
                 "Steve",
@@ -179,7 +177,7 @@ fn with_a_key_the_card_shows_the_skyblock_level_from_one_lookup() {
     );
     let profiles = fetched(Fetch::Profiles(POLARBLUNK.into()), HYPIXEL_POLARBLUNK);
     assert_eq!(
-        core.handle(profiles, now),
+        untagged(core.handle(profiles, now)),
         [known(
             request_post(
                 "PolarBlunk",
@@ -201,7 +199,7 @@ fn a_level_that_cannot_be_found_says_why_on_the_card() {
         result: Err("timed out".into()),
     });
     assert_eq!(
-        core.handle(unknown, now),
+        untagged(core.handle(unknown, now)),
         [request_post(
             "Steve",
             &[
@@ -215,15 +213,9 @@ fn a_level_that_cannot_be_found_says_why_on_the_card() {
     );
 }
 
-fn posted(core: &mut Core, now: Instant) -> Vec<Action> {
-    core.handle(line(REQUEST), now);
-    core.handle(
-        Event::JoinRequestPosted {
-            player: "Steve".into(),
-            message: Some(CARD),
-        },
-        now,
-    )
+fn request_posted(core: &mut Core, now: Instant) -> Vec<Action> {
+    let post = core.handle(line(REQUEST), now);
+    core.handle(posted(&post, Some(CARD)), now)
 }
 
 const CARD: MessageRef = MessageRef {
@@ -232,8 +224,12 @@ const CARD: MessageRef = MessageRef {
 };
 
 fn ended(header: &str, color: u32) -> Action {
+    ended_at(CARD, header, color)
+}
+
+fn ended_at(message: MessageRef, header: &str, color: u32) -> Action {
     Action::EditMessage {
-        message: CARD,
+        message,
         card: Card {
             color,
             head_uuid: Some(STEVE.into()),
@@ -255,7 +251,7 @@ fn edits(actions: Vec<Action>) -> Vec<Action> {
 #[test]
 fn the_card_says_that_the_player_joined_and_loses_its_button() {
     let (mut core, now) = connected_core_with(without_key());
-    assert_eq!(posted(&mut core, now), []);
+    assert_eq!(request_posted(&mut core, now), []);
     assert_eq!(
         edits(core.handle(line(JOINED), now)),
         [ended(
@@ -273,7 +269,7 @@ fn the_card_says_that_the_player_joined_and_loses_its_button() {
 #[test]
 fn the_card_says_that_the_request_expired_after_five_minutes() {
     let (mut core, now) = connected_core_with(without_key());
-    posted(&mut core, now);
+    request_posted(&mut core, now);
     assert_eq!(
         edits(core.handle(Event::Tick, now + Duration::from_secs(299))),
         []
@@ -292,16 +288,10 @@ fn the_card_says_that_the_request_expired_after_five_minutes() {
 #[test]
 fn a_player_who_joins_before_discord_names_the_card_still_gets_it_changed() {
     let (mut core, now) = connected_core_with(without_key());
-    core.handle(line(REQUEST), now);
+    let post = core.handle(line(REQUEST), now);
     core.handle(line(JOINED), now);
     assert_eq!(
-        core.handle(
-            Event::JoinRequestPosted {
-                player: "Steve".into(),
-                message: Some(CARD),
-            },
-            now
-        ),
+        core.handle(posted(&post, Some(CARD)), now),
         [ended(
             "## ✅ Join request\n**Steve** joined the guild.",
             GREEN
@@ -395,12 +385,8 @@ fn accepting_without_a_request_says_who_has_none() {
 #[test]
 fn a_card_that_discord_refused_is_not_changed_later() {
     let (mut core, now) = connected_core_with(without_key());
-    core.handle(line(REQUEST), now);
-    let refused = Event::JoinRequestPosted {
-        player: "Steve".into(),
-        message: None,
-    };
-    assert_eq!(core.handle(refused, now), []);
+    let post = core.handle(line(REQUEST), now);
+    assert_eq!(core.handle(posted(&post, None), now), []);
     assert_eq!(edits(core.handle(line(JOINED), now)), []);
     assert_eq!(
         edits(core.handle(Event::Tick, now + Duration::from_secs(300))),
@@ -411,11 +397,34 @@ fn a_card_that_discord_refused_is_not_changed_later() {
 #[test]
 fn a_card_that_ended_before_discord_refused_it_has_nothing_to_change() {
     let (mut core, now) = connected_core_with(without_key());
-    core.handle(line(REQUEST), now);
+    let post = core.handle(line(REQUEST), now);
     core.handle(line(JOINED), now);
-    let refused = Event::JoinRequestPosted {
-        player: "Steve".into(),
-        message: None,
+    assert_eq!(core.handle(posted(&post, None), now), []);
+}
+
+#[test]
+fn two_requests_from_one_player_keep_their_own_cards() {
+    let (mut core, now) = connected_core_with(without_key());
+    let first = core.handle(line(REQUEST), now);
+    let minute = Duration::from_secs(60);
+    let second = core.handle(line(REQUEST), now + minute);
+    let second_card = MessageRef {
+        channel: OFFICER_CHANNEL,
+        message: NonZeroU64::new(71).unwrap(),
     };
-    assert_eq!(core.handle(refused, now), []);
+    // Discord may name the second card first.
+    core.handle(posted(&second, Some(second_card)), now + minute);
+    core.handle(posted(&first, Some(CARD)), now + minute);
+    let expired = |message| {
+        let header = "## ⌛ Join request\nThe request from **Steve** expired.";
+        ended_at(message, header, RED)
+    };
+    assert_eq!(
+        edits(core.handle(Event::Tick, now + 5 * minute)),
+        [expired(CARD)]
+    );
+    assert_eq!(
+        edits(core.handle(Event::Tick, now + 6 * minute)),
+        [expired(second_card)]
+    );
 }

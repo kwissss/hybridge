@@ -2,7 +2,8 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 
 use super::{
-    BotAccess, Card, Change, Chat, Embed, Fetch, Fetched, Link, MessageRef, Panel, PanelInput, Part,
+    BotAccess, Card, Change, Chat, Embed, Fetch, Fetched, Link, MessageRef, Panel, PanelInput,
+    Part, Post, PostTag,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -42,24 +43,9 @@ pub enum Event {
         username: String,
         search: MemberSearch,
     },
-    // The waitlist's sign-up message is in this channel now, or None when Discord refused it.
-    SignUpPosted {
-        channel: NonZeroU64,
-        message: Option<NonZeroU64>,
-    },
-    // The card of this player's join request, or None when Discord refused it.
-    JoinRequestPosted {
-        player: String,
-        message: Option<MessageRef>,
-    },
-    // The post of this approval request, or None when Discord refused it.
-    ApprovalRequestPosted {
-        request: NonZeroU64,
-        message: Option<MessageRef>,
-    },
-    // The DM to this member, or None when Discord refused it.
-    DirectMessageSent {
-        member: NonZeroU64,
+    // The message of the post with this tag, or None when Discord refused it.
+    Posted {
+        tag: PostTag,
         message: Option<MessageRef>,
     },
 }
@@ -313,26 +299,12 @@ pub enum Action {
         remove: Vec<NonZeroU64>,
         nickname: Option<String>,
     },
-    // An approval request, by the ID of the asking interaction. Event::ApprovalRequestPosted
-    // gives the post's ID back.
-    PostApprovalRequest {
-        request: NonZeroU64,
-        channel: NonZeroU64,
-        embed: Embed,
-        buttons: Vec<Button>,
+    // A post whose message ID the core needs. Event::Posted gives it back with the same tag.
+    Post {
+        tag: PostTag,
+        post: Post,
     },
-    // The card of a join request. Event::JoinRequestPosted gives its ID back.
-    PostJoinRequest {
-        channel: NonZeroU64,
-        player: String,
-        card: Card,
-    },
-    // The waitlist's sign-up message. Event::SignUpPosted gives its ID back.
-    PostSignUp {
-        channel: NonZeroU64,
-        card: Card,
-    },
-    // A DM with a card. Event::DirectMessageSent gives its ID back.
+    // A DM with a card, whose message ID nobody needs.
     DirectMessage {
         member: NonZeroU64,
         card: Card,

@@ -107,7 +107,11 @@ fn a_request_that_fails_a_check_goes_to_the_officers() {
                 ..Kept::default()
             },
         ));
-        assert_eq!(steve_requests(&mut core, now), expected, "{label}");
+        assert_eq!(
+            untagged(steve_requests(&mut core, now)),
+            expected,
+            "{label}"
+        );
     }
 }
 
@@ -149,7 +153,7 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
             "{label}"
         );
         let profiles = fetched(Fetch::Profiles(POLARBLUNK.into()), HYPIXEL_POLARBLUNK);
-        assert_eq!(core.handle(profiles, now), expected, "{label}");
+        assert_eq!(untagged(core.handle(profiles, now)), expected, "{label}");
     }
     let (mut core, now) = connected_core_with(auto_accept(500));
     core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
@@ -187,7 +191,7 @@ fn a_level_that_cannot_be_checked_leaves_the_request_to_the_officers() {
         )
     });
     assert_eq!(
-        steve_requests(&mut core, now),
+        untagged(steve_requests(&mut core, now)),
         [known(
             request_post(
                 "Steve",
@@ -206,7 +210,7 @@ fn a_level_that_cannot_be_checked_leaves_the_request_to_the_officers() {
     });
     // Without the UUID, the link cannot be found either.
     assert_eq!(
-        core.handle(unknown, now),
+        untagged(core.handle(unknown, now)),
         [request_post(
             "Steve",
             &[
@@ -240,7 +244,9 @@ fn auto_accept_never_takes_a_banned_player() {
         [Action::Fetch(Fetch::Uuid("steve".into()))]
     );
     assert_eq!(
-        without_saves(core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now)),
+        untagged(without_saves(
+            core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now)
+        )),
         [known(
             request_post(
                 "Steve",

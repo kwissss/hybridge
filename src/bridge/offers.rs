@@ -5,8 +5,9 @@ use super::chat_line::{self, Notification};
 use super::commands::result_embed;
 use super::embeds::{GREEN, RED, YELLOW, alert, escaped, unix};
 use super::panel_pages::Area;
+use super::posts::Owner;
 use super::runner::Outcome;
-use super::{Action, Button, ButtonPress, Card, Core, MessageRef, Response};
+use super::{Action, Button, ButtonPress, Card, Core, MessageRef, Post, Response};
 
 // An offer holds the slot this long, because the player can be offline at the invite.
 const OFFER_TIME: Duration = Duration::from_secs(24 * 3600);
@@ -196,15 +197,12 @@ impl Core {
                 .into(),
         ];
         let audit = format!("Offered <@{member}> ({}) a slot until {ends}.", held.player);
-        let player = held.player.clone();
+        let card = Card::new(GREEN, Some(&held.player), sections, offer_buttons());
         self.waitlist.offers.push(held);
-        vec![
-            Action::DirectMessage {
-                member,
-                card: Card::new(GREEN, Some(&player), sections, offer_buttons()),
-            },
-            Action::audit(result_embed("Waitlist", &audit, GREEN)),
-        ]
+        let (_, dm) = self
+            .posts
+            .post(Owner::Offer(member), Post::Dm { member, card });
+        vec![dm, Action::audit(result_embed("Waitlist", &audit, GREEN))]
     }
 
     // The offer holds the slot either way, so the officers can reach the player another way.
