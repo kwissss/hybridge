@@ -38,7 +38,7 @@ fn offer_buttons() -> Vec<Button> {
 }
 
 fn offer_dm() -> Action {
-    Action::DirectMessage {
+    untagged_post(Post::Dm {
         member: id(8),
         card: Card {
             color: GREEN,
@@ -53,7 +53,7 @@ fn offer_dm() -> Action {
             ],
             buttons: offer_buttons(),
         },
-    }
+    })
 }
 
 // The offer DM after the offer ended, with Steve's head by the UUID that the offer found.
@@ -125,11 +125,17 @@ fn queued(queue: &[u64]) -> (Settings, Kept) {
 
 // Steve (8) and Alex (9) wait, and the login read the guild info with one free slot.
 fn core_with_offer() -> (Core, Instant) {
+    let (core, now, _) = core_with_offer_dm();
+    (core, now)
+}
+
+// With the actions that hold the DM of the offer.
+fn core_with_offer_dm() -> (Core, Instant, Vec<Action>) {
     let (mut core, now) = connected_core_with(queued(&[8, 9]));
     core.handle(Event::Connected(Side::Discord), now);
-    feed(&mut core, info("Members: 124/125"), now);
+    let dm = feed(&mut core, info("Members: 124/125"), now);
     core.handle(Event::Tick, now + Duration::from_secs(1));
-    (core, now)
+    (core, now, dm)
 }
 
 #[test]
@@ -140,8 +146,10 @@ fn a_free_slot_gives_the_first_player_an_offer() {
         [Action::SendInGame("g info".into())],
         "each login reads the guild info"
     );
+    let dm = feed(&mut core, info("Members: 124/125"), now);
+    let sent = posted(&dm, Some(dm_ref()));
     assert_eq!(
-        feed(&mut core, info("Members: 124/125"), now),
+        untagged(dm),
         [
             offer_dm(),
             audit(
@@ -157,10 +165,6 @@ fn a_free_slot_gives_the_first_player_an_offer() {
         sends(core.handle(Event::Tick, now + Duration::from_secs(1))),
         [Action::SendInGame("g invite Steve".into())]
     );
-    let sent = Event::DirectMessageSent {
-        member: id(8),
-        message: Some(dm_ref()),
-    };
     assert_eq!(
         core.handle(sent, now + Duration::from_secs(1)),
         [saved_offers(
@@ -188,7 +192,7 @@ fn a_full_guild_makes_no_offer() {
     assert!(
         !actions
             .iter()
-            .any(|action| matches!(action, Action::DirectMessage { .. })),
+            .any(|action| matches!(action, Action::Post { .. })),
         "the offer holds the only free slot: {actions:?}"
     );
 }
@@ -209,7 +213,7 @@ fn an_invite_without_an_answer_alerts_the_officers() {
 
 #[test]
 fn a_refused_invite_and_a_failed_dm_alert_the_officers() {
-    let (mut core, now) = core_with_offer();
+    let (mut core, now, dm) = core_with_offer_dm();
     let later = now + Duration::from_secs(1);
     assert_eq!(
         core.handle(line("Your guild is full!"), later),
@@ -220,12 +224,8 @@ fn a_refused_invite_and_a_failed_dm_alert_the_officers() {
             RED
         )]
     );
-    let failed = Event::DirectMessageSent {
-        member: id(8),
-        message: None,
-    };
     assert_eq!(
-        core.handle(failed, later),
+        core.handle(posted(&dm, None), later),
         [alert(
             &format!(
                 "Hybridge could not send <@8> a DM about their waitlist offer. Tell them that Steve has a slot until {OFFER_END}."
@@ -320,12 +320,8 @@ fn later_moves_the_player_to_the_end_and_no_thanks_drops_them() {
 
 #[test]
 fn the_offer_ends_after_24_hours_and_its_dm_buttons_turn_off() {
-    let (mut core, now) = core_with_offer();
-    let sent = Event::DirectMessageSent {
-        member: id(8),
-        message: Some(dm_ref()),
-    };
-    core.handle(sent, now);
+    let (mut core, now, dm) = core_with_offer_dm();
+    core.handle(posted(&dm, Some(dm_ref())), now);
     let before = core.handle(Event::Tick, now + DAY - Duration::from_secs(1));
     assert!(
         !before
@@ -553,7 +549,7 @@ fn an_offer_without_a_uuid_takes_the_one_of_the_link() {
 fn an_open_offer_keeps_its_slot_from_a_player_outside_the_waitlist() {
     let (mut core, now) = connected_core_with(alex_holds_an_offer());
     assert_eq!(
-        core.handle(line(REQUEST), now),
+        untagged(core.handle(line(REQUEST), now)),
         [known(
             request_post(
                 "Steve",

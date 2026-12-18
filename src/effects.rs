@@ -5,7 +5,7 @@ use tokio::sync::mpsc;
 use tracing::{Instrument, info, warn};
 
 use crate::api::Api;
-use crate::bridge::{Action, Event, MessageRef, Relayed, Side};
+use crate::bridge::{Action, Event, MessageRef, Post, Relayed, Side};
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
 use crate::discord::post::Poster;
@@ -99,39 +99,29 @@ impl Effects {
                     self.poster.post(channel, &[embed], &[], None).await;
                 }
             }
-            Action::PostJoinRequest {
-                channel,
-                player,
-                card,
-            } => {
-                let message = self.poster.post_card(channel, &card).await;
-                let message = message.map(|message| MessageRef { channel, message });
-                let _ = self
-                    .fetched
-                    .send(Event::JoinRequestPosted { player, message });
-            }
-            Action::PostApprovalRequest {
-                request,
-                channel,
-                embed,
-                buttons,
-            } => {
-                let message = self.poster.post_buttons(channel, &embed, &buttons).await;
-                let message = message.map(|message| MessageRef { channel, message });
-                let _ = self
-                    .fetched
-                    .send(Event::ApprovalRequestPosted { request, message });
+            Action::Post { tag, post } => {
+                let message = match post {
+                    Post::Card { channel, card } => self
+                        .poster
+                        .post_card(channel, &card)
+                        .await
+                        .map(|message| MessageRef { channel, message }),
+                    Post::Embed {
+                        channel,
+                        embed,
+                        buttons,
+                    } => self
+                        .poster
+                        .post_buttons(channel, &embed, &buttons)
+                        .await
+                        .map(|message| MessageRef { channel, message }),
+                    Post::Dm { member, card } => self.poster.direct_message(member, &card).await,
+                };
+                let _ = self.fetched.send(Event::Posted { tag, message });
             }
             Action::EditPost { message, embed } => self.poster.edit_post(message, &embed).await,
-            Action::PostSignUp { channel, card } => {
-                let message = self.poster.post_card(channel, &card).await;
-                let _ = self.fetched.send(Event::SignUpPosted { channel, message });
-            }
             Action::DirectMessage { member, card } => {
-                let message = self.poster.direct_message(member, &card).await;
-                let _ = self
-                    .fetched
-                    .send(Event::DirectMessageSent { member, message });
+                self.poster.direct_message(member, &card).await;
             }
             Action::EditMessage {
                 message,

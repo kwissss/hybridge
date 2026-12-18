@@ -50,6 +50,10 @@ pub(super) enum LinkFinding {
     Unlink(Requester),
 }
 
+// The buttons under the link hint, which anyone in the channel can press.
+pub(super) const LINK_CODE_BUTTON: &str = "link-code";
+pub(super) const UNLINK_BUTTON: &str = "unlink";
+
 impl Links {
     pub fn new(links: Vec<Link>) -> Self {
         Self {
@@ -228,12 +232,12 @@ impl Core {
             );
             let buttons = vec![
                 Button {
-                    id: "link-code".into(),
+                    id: LINK_CODE_BUTTON.into(),
                     label: "Link another account",
                     danger: false,
                 },
                 Button {
-                    id: "unlink".into(),
+                    id: UNLINK_BUTTON.into(),
                     label: "Unlink",
                     danger: true,
                 },
@@ -249,7 +253,7 @@ impl Core {
             self.outside_guild_way()
         );
         let button = Button {
-            id: "link-code".into(),
+            id: LINK_CODE_BUTTON.into(),
             label: "Get a link code",
             danger: false,
         };

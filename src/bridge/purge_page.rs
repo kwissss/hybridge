@@ -180,7 +180,7 @@ impl Core {
                 Answer::Redraw(vec![])
             }
             "kick" if !self.connections.minecraft() => Answer::Refusal(NOT_CONNECTED.into()),
-            "kick" => Answer::Redraw(self.start_purge(panel, input.user, input.name.clone())),
+            "kick" => Answer::Redraw(self.start_purge(panel, input.user, input.name.clone(), now)),
             "stop" => {
                 self.stop_purge("Stopped.");
                 Answer::Redraw(vec![])

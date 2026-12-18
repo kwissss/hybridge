@@ -111,13 +111,12 @@ fn a_join_request_shows_the_leaves_and_kicks_of_the_player() {
     let mut card = request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true);
     card.sections.push(history.join("\n"));
     assert_eq!(
-        without_saves(core.handle(mojang_steve(), now)),
+        untagged(without_saves(core.handle(mojang_steve(), now))),
         [known(
-            Action::PostJoinRequest {
+            untagged_post(Post::Card {
                 channel: OFFICER_CHANNEL,
-                player: "Steve".into(),
                 card,
-            },
+            }),
             STEVE
         )]
     );
@@ -148,13 +147,12 @@ fn a_long_history_shows_the_latest_five_departures() {
     let mut card = request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true);
     card.sections.push(history.join("\n"));
     assert_eq!(
-        without_saves(core.handle(mojang_steve(), now)),
+        untagged(without_saves(core.handle(mojang_steve(), now))),
         [known(
-            Action::PostJoinRequest {
+            untagged_post(Post::Card {
                 channel: OFFICER_CHANNEL,
-                player: "Steve".into(),
                 card,
-            },
+            }),
             STEVE
         )]
     );
@@ -176,7 +174,7 @@ fn a_player_without_departures_gets_no_history() {
     ));
     core.handle(line(REQUEST), now);
     assert_eq!(
-        without_saves(core.handle(mojang_steve(), now)),
+        untagged(without_saves(core.handle(mojang_steve(), now))),
         [known(
             request_post("Steve", &[NOT_LINKED, NOT_BANNED], "", true),
             STEVE
@@ -194,13 +192,12 @@ fn a_new_name_after_the_leave_keeps_the_history() {
     card.sections
         .push("🚪 Left the guild on <t:1700000002:f> as **OldSteve**.".into());
     assert_eq!(
-        without_saves(core.handle(mojang("Steve"), now)),
+        untagged(without_saves(core.handle(mojang("Steve"), now))),
         [known(
-            Action::PostJoinRequest {
+            untagged_post(Post::Card {
                 channel: OFFICER_CHANNEL,
-                player: "Steve".into(),
                 card,
-            },
+            }),
             STEVE
         )]
     );

@@ -321,7 +321,7 @@ fn a_banned_players_join_request_comes_without_an_accept_button() {
         [Action::Fetch(Fetch::Uuid("steve".into()))]
     );
     assert_eq!(
-        without_saves(core.handle(steve(), now)),
+        untagged(without_saves(core.handle(steve(), now))),
         [known(
             request_post(
                 "Steve",
@@ -343,7 +343,7 @@ fn a_banned_players_join_request_comes_without_an_accept_button() {
     });
     core.handle(line(REQUEST), now);
     assert_eq!(
-        without_saves(core.handle(steve(), now)),
+        untagged(without_saves(core.handle(steve(), now))),
         [known(
             request_post("Steve", &[NOT_LINKED, NOT_BANNED], "", true),
             STEVE

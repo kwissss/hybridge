@@ -30,6 +30,7 @@ mod motd_schedule;
 mod mute_sync;
 mod name_changes;
 mod offers;
+mod officer_actions;
 mod online;
 mod panel;
 mod panel_access;
@@ -241,7 +242,10 @@ fn join_card(section: &str, player: &str) -> Action {
 fn known(mut action: Action, uuid: &str) -> Action {
     match &mut action {
         Action::PostCard { card, .. }
-        | Action::PostJoinRequest { card, .. }
+        | Action::Post {
+            post: Post::Card { card, .. },
+            ..
+        }
         | Action::EditMessage { card, .. }
         | Action::Respond {
             response: Response::UpdateCard(card) | Response::PrivateCard(card),
@@ -250,6 +254,42 @@ fn known(mut action: Action, uuid: &str) -> Action {
         _ => panic!("{action:?} has no card"),
     }
     action
+}
+
+// The tag of the one post among the actions whose message ID the core waits for.
+fn tag_of(actions: &[Action]) -> PostTag {
+    let mut tags = actions.iter().filter_map(|action| match action {
+        Action::Post { tag, .. } => Some(*tag),
+        _ => None,
+    });
+    let tag = tags.next().expect("a post");
+    assert_eq!(tags.next(), None, "one post");
+    tag
+}
+
+// The core makes the tag of each post, so a test of what it posts leaves the tag out.
+fn untagged(mut actions: Vec<Action>) -> Vec<Action> {
+    for action in &mut actions {
+        if let Action::Post { tag, .. } = action {
+            *tag = PostTag::default();
+        }
+    }
+    actions
+}
+
+fn untagged_post(post: Post) -> Action {
+    Action::Post {
+        tag: PostTag::default(),
+        post,
+    }
+}
+
+// Discord's answer to the one post among the actions.
+fn posted(actions: &[Action], message: Option<MessageRef>) -> Event {
+    Event::Posted {
+        tag: tag_of(actions),
+        message,
+    }
 }
 
 // The card for the line "[VIP] Steve joined the guild!".

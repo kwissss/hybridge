@@ -111,17 +111,15 @@ fn an_admin_opens_the_waitlist_with_a_sign_up_channel() {
         click("set:joining.waitlist_channel", &[&channel], "b1"),
         now,
     );
+    let posted = posted(&actions, Some(sign_up_ref()));
+    let actions = untagged(actions);
     assert!(
-        actions.contains(&Action::PostSignUp {
+        actions.contains(&untagged_post(Post::Card {
             channel: id(SIGN_UP_CHANNEL),
             card: sign_up(EMPTY, "Nobody is waiting."),
-        }),
+        })),
         "{actions:?}"
     );
-    let posted = Event::SignUpPosted {
-        channel: id(SIGN_UP_CHANNEL),
-        message: Some(id(SIGN_UP_MESSAGE)),
-    };
     assert_eq!(core.handle(posted, now), [saved(&[], Some(sign_up_ref()))]);
     let actions = core.handle(click("set:joining.waitlist_channel", &[], "b2"), now);
     assert!(
@@ -143,22 +141,26 @@ fn an_admin_opens_the_waitlist_with_a_sign_up_channel() {
 
 #[test]
 fn a_refused_sign_up_message_alerts_the_admins() {
-    let (mut core, now) = ready_core();
-    let refused = Event::SignUpPosted {
-        channel: id(SIGN_UP_CHANNEL),
-        message: None,
+    let start = || {
+        let mut core = core_from(Settings {
+            waitlist_channel: Some(id(SIGN_UP_CHANNEL)),
+            ..settings()
+        });
+        let now = Instant::now();
+        let post = core.handle(Event::Tick, now);
+        (core, now, post)
     };
-    assert_eq!(core.handle(refused, now), []);
-    let (mut core, now) = connected_core_with(Settings {
-        waitlist_channel: Some(id(SIGN_UP_CHANNEL)),
-        ..settings()
-    });
-    let refused = Event::SignUpPosted {
-        channel: id(SIGN_UP_CHANNEL),
-        message: None,
-    };
+    let (mut core, now, post) = start();
+    core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
+    core.handle(click("set:joining.waitlist_channel", &[], "b1"), now);
     assert_eq!(
-        core.handle(refused, now),
+        core.handle(posted(&post, None), now),
+        [],
+        "the waitlist closed meanwhile"
+    );
+    let (mut core, now, post) = start();
+    assert_eq!(
+        core.handle(posted(&post, None), now),
         [alert(
             "Hybridge could not post the waitlist sign-up message in <#50>. Check that the bot can view and post in that channel.",
             RED
@@ -173,11 +175,11 @@ fn the_sign_up_message_is_posted_at_start_when_it_is_missing() {
         ..settings()
     });
     assert_eq!(
-        core.handle(Event::Tick, Instant::now()),
-        [Action::PostSignUp {
+        untagged(core.handle(Event::Tick, Instant::now())),
+        [untagged_post(Post::Card {
             channel: id(SIGN_UP_CHANNEL),
             card: sign_up(EMPTY, "Nobody is waiting."),
-        }]
+        })]
     );
     let mut core = core_from(open_waitlist());
     assert_eq!(core.handle(Event::Tick, Instant::now()), []);
@@ -327,7 +329,7 @@ fn join_requests_show_the_place_on_the_waitlist() {
         // The login read of the guild info goes out with the first event.
         let mut actions = core.handle(line(REQUEST), now);
         actions.retain(|action| *action != Action::SendInGame("g info".into()));
-        assert_eq!(actions, [expected], "{label}");
+        assert_eq!(untagged(actions), [expected], "{label}");
     }
 }
 

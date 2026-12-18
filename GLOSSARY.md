@@ -162,6 +162,10 @@ _Avoid_: Announcement, status message
 A post for players in Discord's layout components: a box with the player's head, sections, and buttons. The join request, the sign-up message, the DM about an offer, and the post about a player who joined the guild are cards.
 _Avoid_: Embed (the older layout), panel (the `/config` screen)
 
+**Post tag**:
+A number that the bridge gives a post whose message ID it needs later, such as a join request, an approval request, the sign-up message, or the DM about an offer. Discord's answer carries the tag back, so the ID reaches the feature that made the post, even when one player has two join requests.
+_Avoid_: Post ID, nonce
+
 **Alert**:
 A message in the log channel that tells staff about the state of the bridge, such as a connect, a kick, or a login prompt.
 _Avoid_: Log message, guild notification
@@ -207,6 +211,10 @@ _Avoid_: Quota, rate limit, cooldown
 **Approval request**:
 An officer's kick, ban, or demotion that waits in the officer channel until another officer or an admin approves or denies it. The officer who asked cannot answer it, and it ends unanswered after 24 hours or when the bridge restarts. Admins choose on the Access page which actions need approval. An admin's action needs none.
 _Avoid_: Vote, sign-off, second approval
+
+**Officer action**:
+One run of a moderation command or a ban, from a slash command, the member card, the Bans page, or the purge. It passes its gates in a fixed order: the officer's level, the daily limit, the name check, the approval request, the UUID lookup of a ban, the count against the daily limit, and the run. After each wait, the action goes on at the next gate, and it checks the daily limit again. In the code, it is an `OfficerAction`.
+_Avoid_: Moderation request, ban request
 
 **Purge**:
 The kicks of all guild members who fail a stay condition. An admin starts it on the Purge page, which is reached from the Members page, checks the list, and confirms. The kicks then run one at a time until the list ends or the admin presses Stop. Each kick has an audit entry, and no kick counts against a daily limit, because only admins purge.
