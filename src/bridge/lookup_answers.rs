@@ -7,7 +7,7 @@ use super::commands::skyblock::{
 };
 use super::commands::{self, Definition};
 use super::embeds::{RED, alert};
-use super::lookups::{MemberProfile, Outcome, Purpose, Waiter};
+use super::lookups::{Ask, MemberProfile, Outcome, Purpose};
 use super::{Action, Caller, Core, Requester, Response};
 
 // What a lookup answers from the selected profile.
@@ -85,12 +85,12 @@ impl Core {
         purpose: Purpose,
         now: Instant,
     ) -> Vec<Action> {
-        let waiter = Waiter {
+        let ask = Ask {
             requester,
             player: player.clone(),
             purpose,
         };
-        self.lookups.finding.push(&player, waiter);
+        self.lookups.finding.push(&player, ask);
         self.find_uuid(&player, now)
     }
 
@@ -127,16 +127,14 @@ impl Core {
                 Outcome::Guild(members) => {
                     actions.extend(self.members_guild_read(members, now));
                 }
-                Outcome::Linked(waiter, uuid) => {
-                    actions.extend(self.linked_by_profile(waiter, uuid));
+                Outcome::Linked(ask, uuid) => {
+                    actions.extend(self.linked_by_profile(ask, uuid));
                 }
-                Outcome::Named(waiter, uuid, named) => {
-                    actions.extend(self.auto_link_named(waiter.player, uuid, named, now));
+                Outcome::Named(ask, uuid, named) => {
+                    actions.extend(self.auto_link_named(ask.player, uuid, named, now));
                 }
-                Outcome::Answer(waiter, Err(text))
-                    if matches!(waiter.purpose, Purpose::Link(_)) =>
-                {
-                    match waiter.requester {
+                Outcome::Answer(ask, Err(text)) if matches!(ask.purpose, Purpose::Link(_)) => {
+                    match ask.requester {
                         Some(Requester::Slash(interaction, _)) => {
                             actions.push(Action::EditResponse {
                                 token: interaction.token,
@@ -148,7 +146,7 @@ impl Core {
                     }
                 }
                 Outcome::Answer(
-                    Waiter {
+                    Ask {
                         player,
                         purpose: Purpose::JoinCard(check),
                         ..
@@ -158,14 +156,11 @@ impl Core {
                     let level = answer.map(|profile| skyblock_level(&profile));
                     actions.extend(self.join_request(&player, check, Some(level), now));
                 }
-                Outcome::Answer(waiter, answer)
-                    if matches!(waiter.purpose, Purpose::AutoAccept) =>
-                {
-                    actions.extend(self.join_level_found(&waiter.player, answer, now));
+                Outcome::Answer(ask, answer) if matches!(ask.purpose, Purpose::AutoAccept) => {
+                    actions.extend(self.join_level_found(&ask.player, answer, now));
                 }
-                Outcome::Answer(waiter, profile) => {
-                    let (Some(requester), Purpose::Lookup(lookup)) =
-                        (waiter.requester, waiter.purpose)
+                Outcome::Answer(ask, profile) => {
+                    let (Some(requester), Purpose::Lookup(lookup)) = (ask.requester, ask.purpose)
                     else {
                         continue;
                     };

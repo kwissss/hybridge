@@ -7,7 +7,7 @@ use super::chat_line::Chat;
 use super::commands::{self, Level, result_embed};
 use super::directory::{Player, Unknown, Waiting};
 use super::embeds::{Embed, GREEN, YELLOW};
-use super::lookups::{LinkCheck, Purpose, Waiter};
+use super::lookups::{Ask, LinkCheck, Purpose};
 use super::{Action, Button, Core, Interaction, Part, Requester, Response};
 
 // A link code works once, and only for this long.
@@ -446,18 +446,18 @@ impl Core {
     }
 
     // The UUID is the one that the Hypixel profile was fetched by.
-    pub(super) fn linked_by_profile(&mut self, waiter: Waiter, uuid: String) -> Vec<Action> {
+    pub(super) fn linked_by_profile(&mut self, ask: Ask, uuid: String) -> Vec<Action> {
         let (
             Purpose::Link(LinkCheck::Member { member, .. }),
             Some(Requester::Slash(interaction, _)),
-        ) = (waiter.purpose, waiter.requester)
+        ) = (ask.purpose, ask.requester)
         else {
             return vec![];
         };
         let link = Link {
             discord: member,
             uuid,
-            minecraft: waiter.player.clone(),
+            minecraft: ask.player.clone(),
         };
         let replaced = self.links.set(link.clone());
         let mut actions = vec![
@@ -465,7 +465,7 @@ impl Core {
                 token: interaction.token,
                 embed: result_embed(
                     commands::link::LINK.title,
-                    &format!("You are linked to {}.", waiter.player),
+                    &format!("You are linked to {}.", ask.player),
                     GREEN,
                 ),
             },
