@@ -70,7 +70,7 @@ pub(super) fn open(core: &mut Core, now: Instant) -> Panel {
     panel_of(&core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t1"), now)).clone()
 }
 
-fn audits(actions: &[Action]) -> Vec<String> {
+pub(super) fn audits(actions: &[Action]) -> Vec<String> {
     actions
         .iter()
         .filter_map(|action| match action {

@@ -42,6 +42,7 @@ mod relay_counts;
 mod restarts;
 mod returning_players;
 mod roles;
+mod settings;
 mod skyblock_lookups;
 mod stored_names;
 mod suggestions;
