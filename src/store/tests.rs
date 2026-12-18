@@ -497,6 +497,18 @@ fn rank_rules_in_their_order_and_the_last_run_survive_a_restart() {
 }
 
 #[test]
+fn the_last_skyblock_version_survives_a_restart() {
+    let folder = Folder::new("skyblock-version");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).skyblock_version, None);
+    save(&store, Part::SkyBlockVersion(Some("0.28.0.11".into())));
+    save(&store, Part::SkyBlockVersion(Some("0.28.0.12".into())));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).skyblock_version.as_deref(), Some("0.28.0.12"));
+}
+
+#[test]
 fn departures_keep_every_row_across_a_restart() {
     let folder = Folder::new("departures");
     let store = Store::open(&folder.database()).unwrap();

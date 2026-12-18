@@ -24,6 +24,7 @@ mod motd;
 mod permissions;
 mod player_names;
 mod rank_rules;
+mod skyblock_version;
 mod waitlist;
 
 pub const DATABASE: &str = "/config/hybridge.db";
@@ -116,6 +117,7 @@ const MIGRATIONS: &[&str] = &["
         rank TEXT,
         until INTEGER NOT NULL
     );
+    CREATE TABLE skyblock_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL);
 "];
 
 #[derive(Debug)]
@@ -327,6 +329,7 @@ impl Store {
             rank_rules: self.rank_rules(),
             last_rank_run: self.last_rank_run(),
             invites: self.invites(now),
+            skyblock_version: self.skyblock_version(),
             history: self.history(5),
         }
     }
@@ -352,6 +355,7 @@ impl Store {
             Part::RankRules(rules) => self.save_rank_rules(rules),
             Part::LastRankRun(at) => self.save_last_rank_run(*at),
             Part::Invites(invites) => self.save_invites(invites, now),
+            Part::SkyBlockVersion(version) => self.save_skyblock_version(version.as_deref()),
         }
     }
 

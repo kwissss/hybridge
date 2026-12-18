@@ -135,6 +135,7 @@ macro_rules! builders {
 }
 
 const LIMITS: &str = "### Daily limits\nEach officer can kick, mute, and ban this often in 24 hours. Admins have no limit.";
+const NEWS: &str = "### Hypixel news\nIn guild chat and the guild channel.";
 const APPROVALS: &str = "### Approval requests\nAn officer's action waits in the officer channel until another officer or an admin approves it. Admins need no approval.";
 
 settings! {
@@ -340,6 +341,13 @@ settings! {
             "promotes members once a day by the confirmed rules below",
             "Automatic ranks",
         );
+    HypixelStatus hypixel_status with_hypixel_status: Flag(bool) = true,
+        "hypixel_news.status", "Hypixel status news", Notifications, None,
+        field("Hypixel status", "each incident and update on status.hypixel.net", "Hypixel status")
+            .in_group(NEWS);
+    SkyBlockUpdates skyblock_updates with_skyblock_updates: Flag(bool) = true,
+        "hypixel_news.skyblock_updates", "SkyBlock update news", Notifications, None,
+        field("SkyBlock updates", "each new SkyBlock version", "SkyBlock updates").in_group(NEWS);
 }
 
 impl Settings {

@@ -410,6 +410,8 @@ fn each_page_shows_each_of_its_settings() {
         (Key::LinkEncoder, "relay"),
         (Key::FilteredWords, "relay"),
         (Key::LoginNotices, "notifications"),
+        (Key::HypixelStatus, "notifications"),
+        (Key::SkyBlockUpdates, "notifications"),
         (Key::AutoAccept, "joining"),
         (Key::MinLevel, "joining"),
         (Key::WaitlistChannel, "joining"),

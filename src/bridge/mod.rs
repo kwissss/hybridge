@@ -24,6 +24,7 @@ mod events;
 mod fetch_queue;
 mod guild_api;
 mod guild_ranks;
+mod hypixel_news;
 mod in_game;
 mod inactivity;
 mod invites;
@@ -111,6 +112,7 @@ pub use events::{
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit};
+use hypixel_news::HypixelNews;
 pub use inactivity::InactivityNotice;
 pub use invites::Invite;
 use invites::Invites;
@@ -252,6 +254,7 @@ pub struct Core {
     // A saved departure, by UUID and time, waits for the UUID of the kicker in the game.
     kicking: Waiting<(String, SystemTime)>,
     unhandled: Unhandled,
+    news: HypixelNews,
     // The last write to the database failed.
     writes_failing: bool,
 }
@@ -278,6 +281,7 @@ impl Core {
             rank_rules,
             last_rank_run,
             invites,
+            skyblock_version,
             history,
         } = kept;
         Self {
@@ -324,6 +328,7 @@ impl Core {
             posts: Posts::default(),
             login_notices: LoginNoticeState::default(),
             unhandled: Unhandled::default(),
+            news: HypixelNews::new(skyblock_version),
             writes_failing: false,
         }
     }
@@ -356,6 +361,7 @@ impl Core {
         actions.extend(self.motd_schedule_tick(now));
         actions.extend(self.anniversaries_tick(now));
         actions.extend(self.auto_ranks_tick(now));
+        actions.extend(self.news_tick(now));
         actions.extend(self.unhandled.due(now));
 
         actions.extend(self.waitlist_tick(now));

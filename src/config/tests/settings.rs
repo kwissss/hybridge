@@ -50,6 +50,8 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("purge.new_member_days", "14"),
         ("purge.protected_ranks", "Guild Master,Veteran"),
         ("auto_ranks.enabled", "true"),
+        ("hypixel_news.status", "false"),
+        ("hypixel_news.skyblock_updates", "false"),
     ];
     let mut names: Vec<&str> = rows.iter().map(|(name, _)| *name).collect();
     let mut keys: Vec<&str> = KEYS.iter().map(|key| key.name()).collect();

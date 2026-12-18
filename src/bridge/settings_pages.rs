@@ -68,8 +68,10 @@ pub(super) static NOTIFICATIONS: Page = Page {
     summary: Some(Summary {
         text: |core| {
             format!(
-                "### 📣 Guild notifications\nLogins {}",
-                core.shown(Key::LoginNotices)
+                "### 📣 Guild notifications\nLogins {}\nHypixel status {} · SkyBlock updates {}",
+                core.shown(Key::LoginNotices),
+                core.shown(Key::HypixelStatus),
+                core.shown(Key::SkyBlockUpdates),
             )
         },
         button: EDIT,

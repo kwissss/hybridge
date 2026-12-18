@@ -178,6 +178,8 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `purge.new_member_days` | `HYBRIDGE__PURGE__NEW_MEMBER_DAYS` | `off`, or the days that keep a new member off the purge list, with the Hypixel API key |
 | `purge.protected_ranks` | `HYBRIDGE__PURGE__PROTECTED_RANKS` | none, written as `Guild Master,Officer` |
 | `auto_ranks.enabled` | `HYBRIDGE__AUTO_RANKS__ENABLED` | `false` |
+| `hypixel_news.status` | `HYBRIDGE__HYPIXEL_NEWS__STATUS` | `true`, which posts each incident and update on Hypixel's status page in guild chat and the guild channel |
+| `hypixel_news.skyblock_updates` | `HYBRIDGE__HYPIXEL_NEWS__SKYBLOCK_UPDATES` | `true`, which posts each new SkyBlock version in guild chat and the guild channel |
 | `hypixel.api_key` | `HYBRIDGE__HYPIXEL__API_KEY` | none |
 | `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!`, written as 1 to 5 characters without spaces |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |
