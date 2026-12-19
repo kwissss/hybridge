@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use super::cards::RED;
+use super::cards::{RED, escaped};
 use super::commands::guild::{DEMOTE, RankChange};
 use super::commands::{Level, failure_card};
 use super::guild_ranks::{Place, Rank};
@@ -42,10 +42,11 @@ impl Core {
         reply: Reply,
         text: &str,
     ) -> Vec<Action> {
-        let answer = self.answer_officer(reply, failure_card(action.definition.title, text));
+        let text = escaped(text);
+        let answer = self.answer_officer(reply, failure_card(action.definition.title, &text));
         answer
             .into_iter()
-            .chain([action.audit(text, RED)])
+            .chain([action.audit(&text, RED)])
             .collect()
     }
 

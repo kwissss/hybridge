@@ -2,6 +2,7 @@ use std::time::Instant;
 
 use serde_json::Value;
 
+use super::cards::escaped;
 use super::commands::level::{LEVEL, level_answer};
 use super::commands::skyblock::{
     Answer, CATACOMBS, SKILLS, SLAYER, Skill, Slayer, catacombs_answer, skills_answer,
@@ -193,7 +194,7 @@ impl Core {
         let (text, card) = match profile.and_then(|profile| lookup.answer(&profile)) {
             Ok(answer) => answer,
             Err(text) => {
-                let card = commands::failure_card(lookup.definition().title, &text);
+                let card = commands::failure_card(lookup.definition().title, &escaped(&text));
                 (text, card)
             }
         };

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::cards::RED;
+use super::cards::{RED, escaped};
 use super::chat_line::Notification;
 use super::directory::Player;
 use super::{Action, Card, Core, Part, PlayerUuid};
@@ -101,7 +101,8 @@ impl Core {
 
     pub(super) fn muted_notice(name: &str, display: &str, left_for: Duration) -> Card {
         let text = format!(
-            "{display}, {name} is muted in guild chat for {} more, so this message didn't reach the game.",
+            "{display}, {} is muted in guild chat for {} more, so this message didn't reach the game.",
+            escaped(name),
             left(left_for)
         );
         Card::new(RED, None, vec![text], Vec::new())

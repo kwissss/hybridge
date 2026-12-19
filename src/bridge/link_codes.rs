@@ -4,7 +4,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::accounts::{Link, Links};
-use super::cards::{GREEN, YELLOW};
+use super::cards::{GREEN, YELLOW, escaped};
 use super::chat_line::Chat;
 use super::commands;
 use super::directory::Player;
@@ -64,7 +64,7 @@ impl Core {
         let text = match self.links.of_discord(member) {
             Some(link) => format!(
                 "You're linked to {}. To link another account instead, type `{prefix}link {code}` in guild chat within 10 minutes.",
-                self.link_name(link)
+                escaped(self.link_name(link))
             ),
             None => format!(
                 "Type `{prefix}link {code}` in guild chat within 10 minutes to link your Minecraft account.{}",
@@ -114,7 +114,7 @@ impl Core {
             token,
             card: Card::titled(
                 commands::link::LINK.title,
-                &format!("You are linked to {player}."),
+                &format!("You are linked to {}.", escaped(&player)),
                 GREEN,
             ),
         });
@@ -132,7 +132,7 @@ impl Core {
         let token = self.links.take_code(code, now)?.token;
         Some(Action::EditResponse {
             token,
-            card: commands::failure_card(commands::link::LINK.title, text),
+            card: commands::failure_card(commands::link::LINK.title, &escaped(text)),
         })
     }
 }

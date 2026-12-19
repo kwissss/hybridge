@@ -193,6 +193,7 @@ impl OfficerAction {
         at: SystemTime,
     ) -> (Option<Reply>, Card, Action) {
         let (reply, color) = outcome.reply();
+        let reply = super::cards::escaped(&reply);
         let audit = self.entry(&reply, color, Some(at));
         let card = Card::titled(self.definition.title, &reply, color);
         (self.reply, card, audit)
@@ -204,6 +205,9 @@ impl OfficerAction {
             Approval::By(approver) => format!("<@{approver}>"),
             _ => String::new(),
         };
-        format!("{approver} approved it. Running {}…", self.command)
+        format!(
+            "{approver} approved it. Running {}…",
+            super::cards::escaped(&self.command)
+        )
     }
 }

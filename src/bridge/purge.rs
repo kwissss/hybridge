@@ -208,7 +208,7 @@ impl Core {
     ) -> Vec<Action> {
         let success = matches!(outcome, Outcome::Answered(_));
         let (reply, color) = outcome.reply();
-        let mut actions = vec![kick.audit(&reply, color)];
+        let mut actions = vec![kick.audit(&escaped(&reply), color)];
         if let Some(run) = self.purge.run.as_mut() {
             let current = run.current.take();
             if success {
