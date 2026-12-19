@@ -87,8 +87,53 @@ fn no_two_commands_share_a_name_or_an_alias() {
         }
     }
     // A change to the layout of help must not leave names unread.
-    let names: usize = crate::bridge::commands::all()
-        .map(|definition| 1 + definition.aliases.len())
-        .sum();
-    assert_eq!(seen.len(), names, "help names only {seen:?}");
+    let mut names: Vec<&str> = seen.keys().map(String::as_str).collect();
+    names.sort_unstable();
+    assert_eq!(
+        names,
+        [
+            "accept",
+            "back",
+            "ban",
+            "boop",
+            "bp",
+            "cata",
+            "catacombs",
+            "demote",
+            "dungeons",
+            "forcelink",
+            "guildinfo",
+            "help",
+            "history",
+            "inactivity",
+            "invite",
+            "join",
+            "kick",
+            "leave",
+            "level",
+            "link",
+            "list",
+            "log",
+            "logout",
+            "lvl",
+            "member",
+            "mute",
+            "online",
+            "promote",
+            "quest",
+            "reconnect",
+            "sa",
+            "setrank",
+            "skill",
+            "skills",
+            "slayer",
+            "slayers",
+            "slow",
+            "status",
+            "top",
+            "unban",
+            "unlink",
+            "unmute",
+        ]
+    );
 }
