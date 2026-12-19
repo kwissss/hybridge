@@ -38,7 +38,7 @@ const MEMBER: [&str; 4] = [
     FRAME,
 ];
 
-const DISABLED: &str = "> ⚠️ **Auto-accept is off** until the Guild Master gives the bridge account's rank the Invite members permission.";
+const DISABLED: &str = "> ⚠️ **Auto-accept is off** until the bridge account's rank has the Invite members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.";
 
 fn reads(actions: &[Action]) -> bool {
     actions.contains(&Action::SendInGame(READ.into()))

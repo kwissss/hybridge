@@ -50,12 +50,12 @@ Waitlist is off until the bot can view and post in #channel.
 Role sync is off until the bot has Manage Roles.
 Nickname sync is off until the bot has Manage Nicknames.
 The chat style is off until the bot has Manage Webhooks in #channel.
-Auto-accept is off until the Guild Master gives the bridge account's rank the Invite members permission.
-Waitlist is off until the Guild Master gives the bridge account's rank the Invite members permission.
-Automatic ranks are off until the Guild Master gives the bridge account's rank the Change ranks permission.
-Kicking banned players is off until the Guild Master gives the bridge account's rank the Kick Members permission.
+Auto-accept is off until the bridge account's rank has the Invite members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.
+Waitlist is off until the bridge account's rank has the Invite members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.
+Automatic ranks are off until the bridge account's rank has the Change ranks permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.
+Kicking banned players is off until the bridge account's rank has the Kick Members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.
 Move the bot's role above @role.
 Nobody can move up to Elite, because it is not below the bridge account's rank.
 Guild chat is off
-Steve joined the guild but is banned. Hybridge can't kick them until the Guild Master gives the bridge account's rank the Kick Members permission.
+Steve joined the guild but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.
 ```

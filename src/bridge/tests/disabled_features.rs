@@ -212,7 +212,7 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "joining",
-        line: "> ⚠️ **Auto-accept is off** until the Guild Master gives the bridge account's rank the Invite members permission.",
+        line: "> ⚠️ **Auto-accept is off** until the bridge account's rank has the Invite members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.",
         under: Some("Auto-accept"),
         withheld: || {
             let (mut core, now) = connected_core_with(auto_accept(0));
@@ -229,7 +229,7 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "joining",
-        line: "> ⚠️ **Waitlist is off** until the Guild Master gives the bridge account's rank the Invite members permission.",
+        line: "> ⚠️ **Waitlist is off** until the bridge account's rank has the Invite members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.",
         under: Some("Waitlist"),
         withheld: || {
             let (mut core, now) = core_with_offer();
@@ -245,7 +245,7 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "bans",
-        line: "> ⚠️ **Kicking banned players is off** until the Guild Master gives the bridge account's rank the Kick Members permission.",
+        line: "> ⚠️ **Kicking banned players is off** until the bridge account's rank has the Kick Members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.",
         under: None,
         withheld: || {
             let (mut core, now) = core_with_ban(ban("griefing", None));
@@ -265,7 +265,7 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "auto_ranks",
-        line: "> ⚠️ **Automatic ranks are off** until the Guild Master gives the bridge account's rank the Change ranks permission.",
+        line: "> ⚠️ **Automatic ranks are off** until the bridge account's rank has the Change ranks permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.",
         under: Some("Automatic ranks"),
         withheld: || {
             let rules = vec![
