@@ -22,7 +22,7 @@ fn steve_known() -> Kept {
     seen_members(&[(STEVE, "Steve", 1_600_000_000)])
 }
 
-const HEAD: &str = "https://mc-heads.net/avatar/Steve";
+const HEAD: &str = "https://nmsr.nickac.dev/face/Steve?width=128";
 
 fn lines_card(text: &str) -> Card {
     Card {
@@ -321,7 +321,7 @@ fn a_name_that_discord_refuses_for_a_webhook_posts_an_embed() {
             channel: GUILD_CHANNEL,
             lines: RelayedLines::Embeds(vec![ChatEmbed {
                 name: "DiscordFan".into(),
-                head: "https://mc-heads.net/avatar/DiscordFan".into(),
+                head: "https://nmsr.nickac.dev/face/DiscordFan?width=128".into(),
                 color: GRAY,
                 text: "hi".into(),
             }]),

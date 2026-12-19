@@ -96,7 +96,7 @@ fn stickers_become_a_placeholder() {
 fn replies_name_the_target() {
     let chat = |name: &str| PostedEmbed {
         author: name.into(),
-        icon_url: Some(format!("https://mc-heads.net/avatar/{name}")),
+        icon_url: Some(format!("https://nmsr.nickac.dev/face/{name}?width=128")),
     };
     let bridge_post = |embeds: Vec<PostedEmbed>| Reply {
         author: DiscordUser {
@@ -152,7 +152,7 @@ fn replies_name_the_target() {
             "reply to guild notifications of the bridge",
             bridge_post(vec![PostedEmbed {
                 author: "Steve joined.".into(),
-                icon_url: Some("https://mc-heads.net/avatar/Steve".into()),
+                icon_url: Some("https://nmsr.nickac.dev/face/Steve?width=128".into()),
             }]),
             "Alice: hi",
         ),

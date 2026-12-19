@@ -213,7 +213,7 @@ fn a_card_carries_the_uuid_that_the_bridge_knows() {
         super::panel::panel_of(&picked).blocks.first(),
         Some(&Block::Header {
             text: "## Steve\nRank **not known yet**\n⚫ Seen <t:1700000000:R>\nNot linked".into(),
-            avatar: Some(format!("https://mc-heads.net/avatar/{STEVE}")),
+            avatar: Some(format!("https://nmsr.nickac.dev/face/{STEVE}?width=128")),
         }),
     );
 }

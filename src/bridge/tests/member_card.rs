@@ -167,7 +167,7 @@ pub(super) fn card_panel(facts: &str, head: Option<PlayerUuid>, ban: &str) -> Ve
     let mut blocks = vec![
         Block::Header {
             text: facts.into(),
-            avatar: head.map(|uuid| format!("https://mc-heads.net/avatar/{uuid}")),
+            avatar: head.map(|uuid| format!("https://nmsr.nickac.dev/face/{uuid}?width=128")),
         },
         Block::Divider { big: false },
         Block::Text(ban.into()),
