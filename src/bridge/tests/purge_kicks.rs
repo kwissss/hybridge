@@ -60,8 +60,11 @@ fn the_kicks_run_one_by_one_after_the_confirmation_each_with_an_audit_entry() {
         text(panel)
     );
     assert_eq!(
-        buttons(panel)[..1],
-        [("Stop", "cfg:900:purge:stop", Style::Danger)]
+        buttons(panel),
+        [
+            ("Stop", "cfg:900:purge:stop", Style::Danger),
+            ("Back", "cfg:900:area:members_topic", Style::Secondary),
+        ]
     );
     assert_eq!(
         sends_over_time(&mut core, actions, now),
@@ -105,13 +108,19 @@ fn the_kicks_run_one_by_one_after_the_confirmation_each_with_an_audit_entry() {
         text(panel)
     );
     assert_eq!(
-        buttons(panel)[..1],
-        [("Done", "cfg:900:purge:done", Style::Secondary)]
+        buttons(panel),
+        [("Back", "cfg:900:purge:done", Style::Secondary)]
     );
     assert!(
         !sends_over_time(&mut core, actions, last)
             .iter()
             .any(|action| matches!(action, Action::SendInGame(text) if text.starts_with("g kick")))
+    );
+    let back = core.handle(click("purge:done", &[], "b3"), last);
+    assert!(
+        text(panel_of(&back)).contains("**Find members to purge**"),
+        "{}",
+        text(panel_of(&back))
     );
 }
 
@@ -125,6 +134,10 @@ fn stop_ends_the_kicks_after_the_one_that_already_went_out() {
     assert!(
         text(panel_of(&stopped)).ends_with("Stopping after the kick of **Alex**…"),
         "{stopped:?}"
+    );
+    assert_eq!(
+        buttons(panel_of(&stopped)),
+        [("Back", "cfg:900:area:members_topic", Style::Secondary)]
     );
     let actions = core.handle(line(ALEX_KICKED), later);
     assert!(

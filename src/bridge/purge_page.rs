@@ -23,11 +23,12 @@ pub(super) static PAGE: Page = Page {
     opened: |core, _, now| core.read_guild_data(now),
     control: |core, click| core.purge_control(click.panel, click.action, click.input, click.now),
     closed: |core, panel| core.purge_closed(panel),
-    back: |core, _| {
-        core.purge
-            .review
-            .is_some()
-            .then(|| Control::Page(Area::Purge, "cancel".into()))
+    // A running purge goes on after the panel leaves the page, so its Back leads above the page.
+    back: |core, _| match (&core.purge.run, &core.purge.review) {
+        (Some(run), _) if run.current.is_some() => Some(Control::Area(Area::Purge.parent())),
+        (Some(_), _) => Some(Control::Page(Area::Purge, "done".into())),
+        (None, Some(_)) => Some(Control::Page(Area::Purge, "cancel".into())),
+        (None, None) => None,
     },
     ..Page::new(
         "purge",
@@ -229,15 +230,6 @@ impl Core {
                 .collect();
             text.push_str(&format!("\n-# Hypixel did not kick {}.", failed.join(", ")));
         }
-        vec![
-            Block::Text(text),
-            Block::Buttons(vec![page_button(
-                panel,
-                Area::Purge,
-                "done",
-                "Done",
-                Style::Secondary,
-            )]),
-        ]
+        vec![Block::Text(text)]
     }
 }
