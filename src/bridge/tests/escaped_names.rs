@@ -1,6 +1,7 @@
 // An underscore in a Minecraft name starts italics on Discord, so each name in Discord text shows
 // escaped. A webhook's username and a menu option's label are plain text and stay as they are.
 use super::members_page::{edited, list_of, listed};
+use super::moderation::{officer_slash, result};
 use super::panel::{click, input, panel_of, text};
 use super::purge::{LONG_AGO, listed_without_key, stay};
 use super::*;
@@ -78,5 +79,33 @@ fn the_purge_escapes_the_names_of_its_kicks() {
     assert!(
         shown.ends_with("\n-# Hypixel did not kick \\_Alex\\_1\\_."),
         "{shown}"
+    );
+}
+
+fn steve_named(name: &str) -> Kept {
+    Kept {
+        player_names: vec![PlayerName {
+            uuid: STEVE,
+            name: name.into(),
+            at: wall(0),
+        }],
+        ..Kept::default()
+    }
+}
+
+// Hypixel's reply names the player, and the answer and the audit entry show it.
+#[test]
+fn an_officers_answer_and_audit_entry_escape_the_reply() {
+    let (mut core, now) = ready_core_with(steve_named("_Steve_K_"));
+    core.handle(officer_slash("invite", &["_Steve_K_"], "t1"), now);
+    let answer = "You invited [VIP] _Steve_K_ to your guild. They have 5 minutes to accept.";
+    let reply = "Invited \\_Steve\\_K\\_, who has 5m to accept.";
+    let facts = [("Player", "\\_Steve\\_K\\_"), ("By", "<@7>")];
+    assert_eq!(
+        core.handle(line(answer), now)[..2],
+        [
+            result("t1", "Invite", reply, GREEN),
+            entry("Player invited", reply, GREEN, Some(STEVE), &facts),
+        ]
     );
 }

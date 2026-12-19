@@ -192,6 +192,7 @@ impl OfficerAction {
         at: SystemTime,
     ) -> (Option<Reply>, Card, Action) {
         let (reply, color) = outcome.reply();
+        let reply = super::cards::escaped(&reply);
         let audit = self.entry(&reply, color, Some(at));
         let card = Card::titled(self.definition.title, &reply, color);
         (self.reply, card, audit)
