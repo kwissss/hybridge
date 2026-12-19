@@ -68,6 +68,7 @@ mod name_changes;
 mod offers;
 mod officer_action_gates;
 mod officer_actions;
+mod officer_replies;
 mod panel;
 mod panel_pages;
 mod panel_view;
@@ -246,7 +247,7 @@ pub struct Core {
     runner: Runner,
     started: Option<Instant>,
     // The reply to a confirmed /logout, which gets the login link too.
-    logout_reply: Option<String>,
+    logout_reply: Option<officer_replies::Reply>,
     fetches: FetchQueue,
     lookups: Lookups,
     lookup_commands: LookupCommands,
@@ -416,7 +417,6 @@ impl Core {
         self.speak_check_tick(now);
         actions.extend(self.send_next(now));
         actions.extend(self.send_queue.waiting());
-        self.show_on_cards(&mut actions);
         actions.extend(self.redraw_changed_panels(now));
         self.address(&mut actions, now);
         let mut actions = self.place_head_emojis(actions, stopping, now);

@@ -1,22 +1,22 @@
 use std::time::Instant;
 
-use super::cards::{RED, YELLOW};
+use super::cards::RED;
 use super::commands::approvals::Approval;
 use super::commands::run::level_text;
 use super::commands::{self, Definition, Level, audit_entry, failure_card, guild};
 use super::directory::{Missing, Player, Unknown};
 use super::limits::DailyLimit;
-use super::officer_actions::{Asker, Lookup, Officer, OfficerAction, Reply, Via, Work};
-use super::rank_limits::refused;
+use super::officer_actions::{Asker, Lookup, Officer, OfficerAction, Via, Work};
+use super::officer_replies::Reply;
 use super::runner::Owner;
-use super::{Action, Card, Core, Interaction, Response};
+use super::{Action, Core};
 
 impl Core {
     // The first gate, the only place that works out an action's level. The action keeps the
     // level across every wait. An entry may give its own refusal, which goes under the
     // command's title.
     pub(super) fn pass_level(
-        &self,
+        &mut self,
         definition: &Definition,
         asker: Asker,
         arguments: &[String],
@@ -33,7 +33,7 @@ impl Core {
                 Some(text) => (definition.title, text.to_string()),
                 None => ("Not allowed", level_text(definition)),
             };
-            let answer = reply.answer(failure_card(title, &text));
+            let answer = self.answer_officer(reply, failure_card(title, &text));
             let command = commands::written(definition, arguments);
             let audit = audit_entry(definition.title, asker.id, &command, &text, RED);
             return Err(answer.into_iter().chain([Action::audit(audit)]).collect());
@@ -73,7 +73,7 @@ impl Core {
         if let Some((text, alert)) =
             self.over_limit(action.officer.asker.id, limit, &action.command, now)
         {
-            let mut actions = over_limit(&action, reply, &text);
+            let mut actions = self.refused_over_limit(&action, reply, &text);
             actions.push(alert);
             return actions;
         }
@@ -120,7 +120,7 @@ impl Core {
                 // A known name answers at once, so only a wait for Mojang needs the deferral.
                 let (deferred, reply) = match self.known_player(&name) {
                     Some(_) => (None, reply),
-                    None => reply.deferred(),
+                    None => reply.waits(),
                 };
                 let waiting = (Box::new(action), reply);
                 self.moderation.finding.push(&name, waiting);
@@ -138,7 +138,7 @@ impl Core {
         };
         match checked {
             Ok(()) => Ok((action, reply)),
-            Err(text) => Err(refused(&action, reply, &text)),
+            Err(text) => Err(self.refused(&action, reply, &text)),
         }
     }
 
@@ -166,66 +166,45 @@ impl Core {
             }) if matches!(action.work, Work::Invite { .. }) => {
                 action.lookup = Lookup::Unavailable;
             }
-            Err(unknown) => return refused(&action, reply, &unknown.text()),
+            Err(unknown) => return self.refused(&action, reply, &unknown.text()),
         }
         self.pass_gates(action, reply, now)
     }
 
     fn run_guild_command(&mut self, mut action: OfficerAction, reply: Reply) -> Vec<Action> {
-        let title = action.definition.title;
-        let update = |interaction: &Interaction, text: &str| Action::Respond {
-            interaction: interaction.clone(),
-            response: Response::UpdateCard(Card::titled(title, text, YELLOW)),
-        };
-        let answer = match &reply {
-            Reply::New(interaction) => Some(Action::Respond {
-                interaction: interaction.clone(),
-                response: Response::Deferred { ephemeral: true },
-            }),
-            Reply::NameCheck(interaction) => {
-                let check = guild::of(action.definition)
-                    .name_check
-                    .as_ref()
-                    .expect("only commands with a name check ask first");
-                let text = format!("{} **{}**…", check.doing, action.player);
-                Some(update(interaction, &text))
-            }
-            Reply::Approved(interaction) => Some(update(interaction, &action.running())),
-            Reply::Deferred(_) | Reply::Message(_) | Reply::Purge | Reply::Card { .. } => None,
-        };
-        action.reply = match reply {
-            Reply::New(interaction)
-            | Reply::NameCheck(interaction)
-            | Reply::Approved(interaction)
-            | Reply::Deferred(interaction) => Some(Reply::Deferred(interaction)),
-            Reply::Message(origin) => Some(Reply::Message(origin)),
-            Reply::Purge => None,
-            card @ Reply::Card { .. } => Some(card),
-        };
+        let (running, reply) = reply.runs(&action, true);
+        let purge = matches!(reply, Reply::Purge);
+        action.reply = Some(reply);
         let (Work::InGame(line) | Work::Invite { line, .. }) = &action.work else {
             unreachable!("only a guild command runs in the game")
         };
         let (line, reader) = (line.clone(), action.reader());
-        let owner = match action.reply {
-            None => Owner::Purge(action),
-            Some(_) => Owner::Officer(action),
+        // The purge hears each outcome itself.
+        let owner = if purge {
+            Owner::Purge(action)
+        } else {
+            Owner::Officer(action)
         };
         self.run_in_game(line, reader, owner);
-        answer.into_iter().collect()
+        running.into_iter().collect()
     }
-}
 
-fn over_limit(action: &OfficerAction, reply: Reply, text: &str) -> Vec<Action> {
-    let title = action.definition.title;
-    let answer = match reply {
+    fn refused_over_limit(
+        &mut self,
+        action: &OfficerAction,
+        reply: Reply,
+        text: &str,
+    ) -> Vec<Action> {
+        let title = action.definition.title;
         // The second officer did not ask, so the answer names the officer who did.
-        Reply::Approved(_) => {
-            let text = format!("<@{}> reached their daily limit.", action.officer.asker.id);
-            reply.answer(failure_card(title, &text))
-        }
-        _ => reply.answer(failure_card(title, text)),
-    };
-    // The action did not run, so the audit entry names no second officer.
-    let audit = audit_entry(title, action.officer.asker.id, &action.command, text, RED);
-    answer.into_iter().chain([Action::audit(audit)]).collect()
+        let answered = if reply.to_approver() {
+            format!("<@{}> reached their daily limit.", action.officer.asker.id)
+        } else {
+            text.to_string()
+        };
+        let answer = self.answer_officer(reply, failure_card(title, &answered));
+        // The action did not run, so the audit entry names no second officer.
+        let audit = audit_entry(title, action.officer.asker.id, &action.command, text, RED);
+        answer.into_iter().chain([Action::audit(audit)]).collect()
+    }
 }

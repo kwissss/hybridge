@@ -21,7 +21,8 @@ use std::time::{Duration, Instant};
 
 use super::cards::RED;
 pub use super::directory::valid_player_name;
-use super::officer_actions::{Asker, Reply};
+use super::officer_actions::Asker;
+use super::officer_replies::Reply;
 use super::{Action, Caller, Card, Chat, Core, DiscordUser, Interaction, Requester};
 use guild::Guild;
 

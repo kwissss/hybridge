@@ -57,12 +57,10 @@ impl Core {
             Event::LoginPrompt(link) => {
                 let mut actions = vec![Action::alert(login_prompt(&link))];
                 self.bridge_account.prompted(link.clone());
-                if let Some(token) = self.logout_reply.take() {
+                if let Some(reply) = self.logout_reply.take() {
                     let text = format!("Open {link} and log in with the bridge account.");
-                    actions.push(Action::EditResponse {
-                        token,
-                        card: Card::titled(commands::guild::LOGOUT.title, &text, YELLOW),
-                    });
+                    let card = Card::titled(commands::guild::LOGOUT.title, &text, YELLOW);
+                    actions.extend(self.answer_officer(reply, card));
                 }
                 actions
             }

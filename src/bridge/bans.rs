@@ -8,7 +8,8 @@ use super::commands::bans::BAN;
 use super::commands::guild::{self, RankChange};
 use super::commands::{self, Level, failure_card};
 use super::directory::{Player, Unknown, Waiting};
-use super::officer_actions::{Asker, Lookup, OfficerAction, Reply, Work};
+use super::officer_actions::{Asker, Lookup, OfficerAction, Work};
+use super::officer_replies::Reply;
 use super::rank_limits::RankAsked;
 use super::{Action, Card, Core, Interaction, Part, PlayerUuid, Response, durations, in_game};
 
@@ -142,17 +143,7 @@ impl Core {
     ) -> Vec<Action> {
         // The kick's question edits the second officer's request, so the request says first
         // that the ban runs.
-        let (running, reply) = match reply {
-            Reply::Approved(interaction) => {
-                let card = Card::titled(BAN.title, &action.running(), YELLOW);
-                let running = Action::Respond {
-                    interaction: interaction.clone(),
-                    response: Response::UpdateCard(card),
-                };
-                (Some(running), Reply::Deferred(interaction))
-            }
-            other => (None, other),
-        };
+        let (running, reply) = reply.runs(&action, false);
         let (Work::Ban { length }, Lookup::Found(uuid)) = (action.work, action.lookup) else {
             unreachable!("a ban runs once the player directory gave the UUID")
         };
@@ -173,7 +164,7 @@ impl Core {
         let mut actions: Vec<Action> = running.into_iter().collect();
         // Without a member list, the player may still be in the guild.
         if self.listed(ban.uuid) == Some(false) {
-            actions.extend(reply.answer(Card::titled("Ban", &text, GREEN)));
+            actions.extend(self.answer_officer(reply, Card::titled("Ban", &text, GREEN)));
         } else {
             let line = self.kick_line(&player, &ban.reason);
             let level = action.officer.level;

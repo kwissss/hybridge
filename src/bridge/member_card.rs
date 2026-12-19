@@ -10,11 +10,12 @@ use super::game_permissions::GamePermission;
 use super::guild_ranks::GUILD_MASTER;
 use super::last_seen::Presence;
 use super::member_card_control::CardControl;
-use super::officer_actions::{Asker, Reply};
+use super::officer_actions::Asker;
+use super::officer_replies::Reply;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, PanelButton, Style, button};
-use super::{Action, Core, FormField, PanelResponse, PlayerUuid, Rank};
+use super::{Action, Card, Core, FormField, PanelResponse, PlayerUuid, Rank};
 
 // A member card that a panel shows in place of the member list.
 pub(super) struct ShownCard {
@@ -381,9 +382,7 @@ impl Core {
             return self.run_from_card(panel, action.definition, arguments, asker, reply, now);
         }
         // A form that the first gate would refuse wastes the member's time.
-        if let Err(mut refused) = self.pass_level(action.definition, asker, &arguments, reply, None)
-        {
-            self.show_on_cards(&mut refused);
+        if let Err(refused) = self.pass_level(action.definition, asker, &arguments, reply, None) {
             return Answer::Redraw(refused);
         }
         let fields = action
@@ -424,9 +423,7 @@ impl Core {
             asker,
             reply,
         };
-        let mut actions = self.start_officer_action(command, now);
-        self.show_on_cards(&mut actions);
-        Answer::Redraw(actions)
+        Answer::Redraw(self.start_officer_action(command, now))
     }
 
     // The question of an action from the card, such as a kick's, with Confirm and Cancel.
@@ -436,13 +433,22 @@ impl Core {
         card: NonZeroU64,
         id: NonZeroU64,
         title: &'static str,
-        question: &str,
+        question: &Card,
     ) {
+        self.card_answered(panel, card, question);
         if let Some(shown) = self.members.cards.get_mut(&panel)
             && shown.id == card
         {
-            shown.line = Some(format!("**{title}** · {question}"));
             shown.asks = Some((id, title));
+        }
+    }
+
+    // Each answer to an action from the card becomes the card's line.
+    pub(super) fn card_answered(&mut self, panel: NonZeroU64, card: NonZeroU64, answer: &Card) {
+        if let Some(shown) = self.members.cards.get_mut(&panel)
+            && shown.id == card
+        {
+            shown.line = Some(answer.sections.join("\n").replacen('\n', " · ", 1));
         }
     }
 
@@ -473,35 +479,14 @@ impl Core {
             shown.line = None;
             shown.asks.take()
         });
-        let mut actions = self.check_name(id, value, reply, now);
+        let actions = self.check_name(id, value, reply, now);
         // A wrong name keeps the question.
         if self.moderation.confirmations.contains_key(&id)
             && let Some(shown) = self.members.cards.get_mut(&panel)
         {
             shown.asks = asks;
         }
-        self.show_on_cards(&mut actions);
         Answer::Redraw(actions)
-    }
-
-    // Each answer to an action from a card becomes the card's line.
-    pub(super) fn show_on_cards(&mut self, actions: &mut Vec<Action>) {
-        actions.retain(|action| {
-            let Action::ShowOnCard {
-                panel,
-                card,
-                answer,
-            } = action
-            else {
-                return true;
-            };
-            if let Some(shown) = self.members.cards.get_mut(panel)
-                && shown.id == *card
-            {
-                shown.line = Some(answer.sections.join("\n").replacen('\n', " · ", 1));
-            }
-            false
-        });
     }
 
     // The card keeps to the roles, so Manage Server, which opens the panel, counts for nothing.

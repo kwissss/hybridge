@@ -55,7 +55,12 @@ pub(super) fn officer_presses(core: &mut Core, action: &str, now: Instant) -> Ve
     )
 }
 
-fn officer_submits(core: &mut Core, action: &str, values: &[&str], now: Instant) -> Vec<Action> {
+pub(super) fn officer_submits(
+    core: &mut Core,
+    action: &str,
+    values: &[&str],
+    now: Instant,
+) -> Vec<Action> {
     let control = format!("run:{action}:901");
     core.handle(card_input(&control, values, &[OFFICER_ROLE]), now)
 }

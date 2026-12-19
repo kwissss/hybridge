@@ -356,8 +356,6 @@ fn card_of(action: &mut Action) -> Option<&mut Card> {
             | Response::Suggestions(_)
             | Response::Unchanged => None,
         },
-        // Core::handle turns its card into a line on a member card first.
-        Action::ShowOnCard { .. } => None,
         Action::SetReadiness(_)
         | Action::SendInGame(_)
         | Action::AddReaction { .. }
