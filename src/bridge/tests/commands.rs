@@ -262,7 +262,7 @@ fn slash_online_in_a_bridge_channel_also_answers_in_game() {
         [
             gc("Alice: /online"),
             Action::SendInGame(ONLINE_QUERY.into()),
-            gc("1 of 1 online, KRISTIAAAAAAAAAN."),
+            gc("1 of 1 online. List sent to Discord."),
         ]
     );
 }
