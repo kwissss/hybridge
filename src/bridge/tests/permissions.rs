@@ -1,6 +1,6 @@
 use super::invites::{INVITED, in_channel, named, prefix_invite};
 use super::moderation::{OFFICER, audit, deferred_privately, result, slash_interaction};
-use super::panel::{click, open, panel_of, text};
+use super::panel::{AVATAR, click, open, panel_of, text};
 use super::setting_entries::audits;
 use super::*;
 
@@ -125,7 +125,20 @@ fn each_change_on_the_page_is_saved_and_audited() {
         saved(&given),
         [&Part::RolePermissions(vec![helper(&["invite"], None)])]
     );
-    assert_eq!(audits(&given), ["<@7> let <@&30> use /invite."]);
+    let entry = Card {
+        color: YELLOW,
+        head: Some(CardHead::Picture(AVATAR.into())),
+        sections: vec![
+            "**Setting changed**\n\
+            Commands for <@&30> · Members › Staff › Permissions\n\
+            **Before:** none\n\
+            **After:** /invite\n\
+            -# By <@7> · <t:1700000002:f>"
+                .into(),
+        ],
+        buttons: Vec::new(),
+    };
+    assert!(given.contains(&audited(entry)), "{given:?}");
     let shown = text(panel_of(&given));
     assert!(
         shown.contains("<@&30> · /invite · no rank ceiling"),
@@ -141,19 +154,28 @@ fn each_change_on_the_page_is_saved_and_audited() {
     );
     assert_eq!(
         audits(&ceiling),
-        ["<@7> set the highest rank that <@&30> may give to Member."]
+        [
+            "Highest rank that <@&30> may give · Members › Staff › Permissions\n**Before:** none\n**After:** Member"
+        ]
     );
     let taken = core.handle(click("permissions:command:invite", &[], "t6"), now);
     assert_eq!(
         saved(&taken),
         [&Part::RolePermissions(vec![helper(&[], Some("Member"))])]
     );
-    assert_eq!(audits(&taken), ["<@7> took /invite from <@&30>."]);
+    assert_eq!(
+        audits(&taken),
+        [
+            "Commands for <@&30> · Members › Staff › Permissions\n**Before:** /invite\n**After:** none"
+        ]
+    );
     let cleared = core.handle(click("permissions:rank", &["none"], "t7"), now);
     assert_eq!(saved(&cleared), [&Part::RolePermissions(vec![])]);
     assert_eq!(
         audits(&cleared),
-        ["<@7> removed the rank ceiling of <@&30>."]
+        [
+            "Highest rank that <@&30> may give · Members › Staff › Permissions\n**Before:** Member\n**After:** none"
+        ]
     );
     let shown = text(panel_of(&cleared));
     assert!(shown.contains("No role has permissions yet."), "{shown}");

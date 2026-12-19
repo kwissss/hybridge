@@ -61,8 +61,15 @@ impl Core {
                 }
                 Requester::Game(_) => vec![],
             },
-            // Officer actions start from the slash command, which names the officer.
-            Run::Guild(_) | Run::Officer(_) => vec![],
+            // Officer actions start on Discord, which names the officer.
+            Run::Guild(_) | Run::Officer(_) => match requester {
+                Requester::Game(chat) => {
+                    let prefix = self.settings.command_prefix();
+                    let text = format!("Use {prefix}{} in Discord.", definition.name);
+                    self.reply_in_game(chat, text, now)
+                }
+                Requester::Slash(..) => vec![],
+            },
         }
     }
 

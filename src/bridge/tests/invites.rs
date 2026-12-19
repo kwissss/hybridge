@@ -396,8 +396,16 @@ fn a_non_officer_is_refused_and_the_game_never_sees_the_invite() {
         ]
     );
     assert_eq!(sends_over_time(&mut core, vec![], now), []);
+}
+
+#[test]
+fn an_invite_with_the_prefix_in_the_game_answers_to_use_it_in_discord() {
+    let (mut core, now) = ready_core_with(named());
     let actions = core.handle(line("Guild > [VIP] Steve: !invite Alex"), now);
-    assert_eq!(sends_over_time(&mut core, actions, now), []);
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [gc("Use !invite in Discord.")]
+    );
 }
 
 #[test]

@@ -1,14 +1,14 @@
 use std::num::NonZeroU64;
 
 use super::answer_style::plural;
-use super::cards::YELLOW;
 use super::commands::{self, Definition, Level};
 use super::components::BUTTONS_IN_A_ROW;
 use super::member_list::ListWanted;
+use super::panel::setting_entry;
 use super::panel_pages::{Answer, Area, Blocks, Click, Control, Page, Summary};
 use super::panel_view::{Block, PanelButton, Select, Style, page_button};
 use super::permissions::RolePermissions;
-use super::{Action, Card, Core};
+use super::{Action, Core};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
@@ -57,8 +57,12 @@ fn role_line(row: &RolePermissions, ceiling: Option<&str>) -> String {
     format!("<@&{}> · {commands} · {ranks}", row.role)
 }
 
-fn audit(text: String) -> Action {
-    Action::audit(Card::titled("Permissions", &text, YELLOW))
+fn commands_text(commands: &[String]) -> String {
+    if commands.is_empty() {
+        return "none".into();
+    }
+    let names: Vec<String> = commands.iter().map(|name| format!("/{name}")).collect();
+    names.join(", ")
 }
 
 impl Core {
@@ -152,26 +156,23 @@ impl Core {
         let Some(&role) = self.permissions.picked.get(&click.panel) else {
             return Answer::Redraw(Vec::new());
         };
-        let admin = click.input.user;
         if let Some(name) = click.action.strip_prefix("command:") {
             let Some(definition) = moderation_commands().find(|d| d.name == name) else {
                 return Answer::Redraw(Vec::new());
             };
-            let mut given = false;
+            let mut facts = Vec::new();
             let part = self.permissions.change(role, |row| {
-                given = !row.commands.iter().any(|c| c == definition.name);
-                if given {
-                    row.commands.push(definition.name.into());
-                } else {
+                let before = commands_text(&row.commands);
+                if row.commands.iter().any(|c| c == definition.name) {
                     row.commands.retain(|c| c != definition.name);
+                } else {
+                    row.commands.push(definition.name.into());
                 }
+                facts = vec![("Before", before), ("After", commands_text(&row.commands))];
             });
-            let text = if given {
-                format!("<@{admin}> let <@&{role}> use /{name}.")
-            } else {
-                format!("<@{admin}> took /{name} from <@&{role}>.")
-            };
-            return Answer::Redraw(vec![Action::Save(part), audit(text)]);
+            let setting = format!("Commands for <@&{role}>");
+            let audit = setting_entry(click.input, &setting, Area::Permissions, facts);
+            return Answer::Redraw(vec![Action::Save(part), audit]);
         }
         if click.action == "rank" {
             let ceiling = picked
@@ -184,16 +185,16 @@ impl Core {
             if ceiling == old {
                 return Answer::Redraw(Vec::new());
             }
-            let text = match &ceiling {
-                Some(rank) => {
-                    format!("<@{admin}> set the highest rank that <@&{role}> may give to {rank}.")
-                }
-                None => format!("<@{admin}> removed the rank ceiling of <@&{role}>."),
-            };
+            let facts = vec![
+                ("Before", old.unwrap_or_else(|| "none".into())),
+                ("After", ceiling.clone().unwrap_or_else(|| "none".into())),
+            ];
+            let setting = format!("Highest rank that <@&{role}> may give");
+            let audit = setting_entry(click.input, &setting, Area::Permissions, facts);
             let part = self
                 .permissions
                 .change(role, |row| row.rank_ceiling = ceiling);
-            return Answer::Redraw(vec![Action::Save(part), audit(text)]);
+            return Answer::Redraw(vec![Action::Save(part), audit]);
         }
         Answer::Redraw(Vec::new())
     }

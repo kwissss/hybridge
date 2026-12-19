@@ -248,6 +248,7 @@ fn game_answers_hold_no_colon_with_a_space() {
         "!unlink",
         "!inactivity 2 weeks off to the sea",
         "!back",
+        "!invite Alex",
     ];
     for command in commands {
         // The player directory knows Steve, so !unlink answers at once.
