@@ -130,13 +130,14 @@ impl BridgeAccount {
     }
 
     // Hypixel reads /guild accept as a join request inside a guild and as an invitation
-    // outside one, so an accept runs only where the game reads it as meant.
+    // outside one, so an accept runs only where the game reads it as meant. While Hypixel has
+    // not shown where the account stands, no accept can tell.
     pub(super) fn may_accept(&self, meant: Accept) -> Result<(), &'static str> {
         match (self.state, meant) {
-            (None, Accept::Invitation) => Err(NOT_KNOWN),
+            (None, _) => Err(NOT_KNOWN),
             (Some(AccountState::OutsideGuild), Accept::JoinRequest) => Err(NO_JOIN_REQUESTS),
             (Some(AccountState::OutsideGuild), Accept::Invitation) => Ok(()),
-            (_, Accept::JoinRequest) => Ok(()),
+            (Some(_), Accept::JoinRequest) => Ok(()),
             (Some(_), Accept::Invitation) => Err(ALREADY_IN_GUILD),
         }
     }

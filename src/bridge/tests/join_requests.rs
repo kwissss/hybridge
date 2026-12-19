@@ -19,6 +19,17 @@ pub(super) fn polarblunk_request() -> Event {
 pub(super) const NOT_LINKED: &str = "🔗 Not linked to a Discord account.";
 pub(super) const NOT_BANNED: &str = "✅ Not banned.";
 
+// Hypixel reads /guild accept as a join request only inside a guild, so an accept waits until
+// the online line came back from guild chat.
+fn in_guild_core() -> (Core, Instant) {
+    let (mut core, now) = ready_core();
+    core.handle(
+        line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online."),
+        now,
+    );
+    (core, now)
+}
+
 fn accept_button(player: &str) -> Button {
     Button {
         id: format!("join-accept:{player}"),
@@ -325,7 +336,7 @@ fn a_player_who_joins_before_discord_names_the_card_still_gets_it_changed() {
 
 #[test]
 fn an_officer_accepts_a_join_request_with_the_button() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = in_guild_core();
     assert_eq!(
         core.handle(press("join-accept:Steve", "b1"), now),
         [
@@ -381,7 +392,7 @@ fn only_officers_can_accept() {
 
 #[test]
 fn accept_also_works_as_a_slash_command() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = in_guild_core();
     assert_eq!(
         core.handle(officer_slash("accept", &["Steve"], "t1"), now),
         [
@@ -396,7 +407,7 @@ fn accept_also_works_as_a_slash_command() {
 
 #[test]
 fn accepting_without_a_request_says_who_has_none() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = in_guild_core();
     core.handle(officer_slash("accept", &["KRISTIAAAAAAAAAN"], "t1"), now);
     // Captured from Hypixel, which reads the command as accepting an invitation.
     let reply = "KRISTIAAAAAAAAAN has no request to join the guild.";
