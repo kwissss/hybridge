@@ -2,7 +2,7 @@ use std::time::Instant;
 
 use super::cards::unformatted;
 use super::chat_authors::Author;
-use super::chat_line::ClassifiedLine;
+use super::chat_line::{ClassifiedLine, frame};
 use super::chat_look::{LineAuthor, NameColors};
 use super::commands::{officer_prefix, works_in_game};
 use super::{
@@ -33,7 +33,8 @@ impl Core {
             Some(ChatLine::Rejected(rejection)) => {
                 let rejected = self.send_queue.rejected(rejection == Rejection::Repeat);
                 let mut actions = rejected.reactions;
-                actions.extend(self.account_rejected(rejection, rejected.online_line, &line, now));
+                let reply = shown(&line);
+                actions.extend(self.account_rejected(rejection, rejected.online_line, &reply, now));
                 actions
             }
             Some(ChatLine::JoinRequest { player }) => self.join_requested(&player, now),
@@ -44,7 +45,7 @@ impl Core {
                 text,
                 player,
                 tone,
-            }) => self.guild_notification(kind, text, player, tone, officer, now),
+            }) => self.guild_notification(kind, shown(&text), player, tone, officer, now),
             Some(ChatLine::AccountJoined { guild }) => {
                 self.account_joined(Some(guild));
                 vec![]
@@ -92,6 +93,21 @@ impl Core {
         };
         self.add_to_batch(channel, line, Some(chat), now)
     }
+}
+
+// Hypixel's text as Discord shows it. Hypixel spaces and frames its output with empty and dashed
+// lines, which the readers need to find where an answer starts and ends, but which say nothing.
+// A frame's title stays. Hypixel at times glues the frame to the end of a line.
+pub(super) fn shown(text: &str) -> String {
+    text.lines()
+        .map(|line| {
+            let line = frame(line).unwrap_or(line).trim_end();
+            line.strip_suffix("----------")
+                .map_or(line, |rest| rest.trim_end_matches('-'))
+        })
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 // The colors start at byte offsets of the line, and the rank and the tag at their brackets. The +
