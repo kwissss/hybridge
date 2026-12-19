@@ -147,13 +147,13 @@ impl Core {
     fn member_row(&self, member: &Member) -> String {
         let shown = escaped(member.name);
         let Some(uuid) = member.uuid else {
-            return format!("⚫ **{shown}** · not seen yet");
+            return format!("⚫ **{shown}**");
         };
         let facts = self.member_facts(uuid);
         let mut row = match facts.presence {
             Presence::Online => format!("🟢 **{shown}** · online now"),
             Presence::Seen(at) => format!("⚫ **{shown}** · seen <t:{}:R>", unix(at)),
-            Presence::NotSeen => format!("⚫ **{shown}** · not seen yet"),
+            Presence::NotSeen => format!("⚫ **{shown}**"),
         };
         if let Some(link) = facts.link {
             row.push_str(&format!(" · <@{}>", link.discord));
