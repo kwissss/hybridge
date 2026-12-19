@@ -161,7 +161,7 @@ A card in the guild channel and a line in guild chat about Hypixel itself: each 
 _Avoid_: Alert (an alert is for staff in the log channel), announcement, notice
 
 **Change history**:
-The record of each setting change made on Discord: who changed which setting, from what, to what, and when.
+The record of each change made on the `/config` panel: a setting, a role's command permissions or rank ceiling, or the rank rules. It holds who changed what, from what, to what, and when.
 _Avoid_: Settings log
 
 ## Delivery and status

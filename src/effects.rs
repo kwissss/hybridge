@@ -80,6 +80,9 @@ impl Effects {
             Action::SaveSetting(change) => {
                 let _ = self.store_jobs.send(StoreJob::Setting(change)).await;
             }
+            Action::RecordChange(change) => {
+                let _ = self.store_jobs.send(StoreJob::History(change)).await;
+            }
             Action::PostChat(ChatPost {
                 channel,
                 lines,
