@@ -8,6 +8,7 @@ use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::officer_actions::{OfficerAction, Reply};
 use crate::bridge::runner::{NO_ANSWER, Outcome, Owner, Read, Reader};
+use crate::bridge::to_discord;
 use crate::bridge::{Action, Card, Core, Interaction, Response, commands::replies};
 
 const fn query(
@@ -331,7 +332,7 @@ impl Core {
         }
         let text = match lines.as_slice() {
             [] => "Hypixel showed nothing.".to_string(),
-            [line] => (*line).to_string(),
+            [line] => to_discord::shown(line),
             _ => {
                 let mut text = lines.join("\n");
                 if text.len() > MAX_OUTPUT {

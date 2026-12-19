@@ -145,6 +145,26 @@ fn a_one_line_answer_or_no_answer_ends_a_query() {
     );
 }
 
+// Hypixel glued its frame to a refusal in the captured "You can only demote up to your own
+// rank!-----".
+#[test]
+fn a_one_line_answer_shows_without_the_frame_glued_to_it() {
+    let (mut core, now) = ready_core();
+    core.handle(slash_with_roles("history", 7, "t1", &[OFFICER_ROLE]), now);
+    assert_eq!(
+        core.handle(
+            line(
+                "There is no recent history to display.----------------------------------------------------"
+            ),
+            now
+        ),
+        [shown(
+            "Guild History",
+            "There is no recent history to display."
+        )]
+    );
+}
+
 #[test]
 fn queries_run_only_as_slash_commands() {
     let (mut core, now) = ready_core();
