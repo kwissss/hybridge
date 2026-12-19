@@ -59,7 +59,11 @@ fn a_protected_rank_in_another_case_shows_once_as_chosen_and_its_button_removes_
     let page = core.handle(click("area:purge", &[], "b1"), now);
     assert_eq!(
         rank_buttons(panel_of(&page), ":protect:"),
-        [("Officer", Style::Success), ("Member", Style::Secondary)]
+        [
+            ("Guild Master", Style::Secondary),
+            ("Officer", Style::Success),
+            ("Member", Style::Secondary)
+        ]
     );
     let actions = core.handle(click("purge:protect:Officer", &[], "b2"), now);
     assert_eq!(
@@ -191,7 +195,7 @@ fn while_offline_the_rank_pages_wait_for_the_connection() {
 
 // The bridge account is Staff in a guild of six ranks.
 #[test]
-fn the_purge_permissions_and_automatic_ranks_pages_offer_only_ranks_below_the_bridge_account() {
+fn the_permissions_and_automatic_ranks_pages_offer_only_ranks_below_the_bridge_account() {
     let (mut core, now) = ranks_read_from(settings(), ranked_guild());
     let below = [
         ("Officer", Style::Secondary),
@@ -199,8 +203,6 @@ fn the_purge_permissions_and_automatic_ranks_pages_offer_only_ranks_below_the_br
         ("Senior Member", Style::Secondary),
         ("Member", Style::Secondary),
     ];
-    let purge = core.handle(click("area:purge", &[], "b1"), now);
-    assert_eq!(rank_buttons(panel_of(&purge), ":protect:"), below);
     let auto_ranks = core.handle(click("area:auto_ranks", &[], "b2"), now);
     assert_eq!(rank_buttons(panel_of(&auto_ranks), ":choose:"), below);
     assert_eq!(
@@ -257,17 +259,19 @@ fn a_stored_rank_that_is_no_longer_offered_still_shows_as_chosen() {
         }],
         ..Kept::default()
     };
-    let start = settings().with_protected_ranks(vec!["Guild Master".into()]);
+    let start = settings().with_protected_ranks(vec!["Elder".into()]);
     let (mut core, now) = ranks_read_from((start, kept), ranked_guild());
     let purge = core.handle(click("area:purge", &[], "b1"), now);
     assert_eq!(
         rank_buttons(panel_of(&purge), ":protect:"),
         [
+            ("Guild Master", Style::Secondary),
+            ("Staff", Style::Secondary),
             ("Officer", Style::Secondary),
             ("Veteran", Style::Secondary),
             ("Senior Member", Style::Secondary),
             ("Member", Style::Secondary),
-            ("Guild Master", Style::Success),
+            ("Elder", Style::Success),
         ]
     );
     assert_eq!(
