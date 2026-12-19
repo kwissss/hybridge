@@ -139,7 +139,7 @@ pub(super) enum Reply {
     Card {
         interaction: Interaction,
         panel: NonZeroU64,
-        // The pick that opened the card.
+        // An answer that comes after another pick on the panel stays off the new card.
         card: NonZeroU64,
     },
 }
