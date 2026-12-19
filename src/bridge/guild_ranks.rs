@@ -62,22 +62,53 @@ impl PartialOrd for Place {
     }
 }
 
-// The guild's ranks in the order of the member list, highest first.
+const GUILD_MASTER: &str = "Guild Master";
+
+// The guild's ranks, highest first. The member list names only the ranks that members hold,
+// and the guild data names every rank but the Guild Master, so the two come together.
 #[derive(Default)]
-pub(super) struct GuildRanks(Vec<Rank>);
+pub(super) struct GuildRanks {
+    all: Vec<Rank>,
+    listed: Vec<Rank>,
+    api: Vec<Rank>,
+}
 
 impl GuildRanks {
-    pub(super) fn new(ranks: Vec<Rank>) -> Self {
-        Self(ranks)
+    pub(super) fn listed(&mut self, ranks: Vec<Rank>) {
+        self.listed = ranks;
+        self.merge();
+    }
+
+    pub(super) fn api(&mut self, ranks: Vec<Rank>) {
+        self.api = ranks;
+        self.merge();
+    }
+
+    // A rank that only the guild data names goes above the next lower rank of the guild data,
+    // or at the bottom. A rank that only the member list names, such as one newer than the
+    // guild data, keeps its place.
+    fn merge(&mut self) {
+        let mut all = self.listed.clone();
+        if all.is_empty() && !self.api.is_empty() {
+            all.push(GUILD_MASTER.into());
+        }
+        let mut at = all.len();
+        for rank in self.api.iter().rev() {
+            match all.iter().position(|known| known == rank) {
+                Some(place) => at = place,
+                None => all.insert(at, rank.clone()),
+            }
+        }
+        self.all = all;
     }
 
     pub(super) fn place(&self, rank: &Rank) -> Option<Place> {
-        self.0.iter().position(|known| known == rank).map(Place)
+        self.all.iter().position(|known| known == rank).map(Place)
     }
 
     // The guild's spelling of the rank at a place.
     pub(super) fn rank(&self, place: Place) -> &Rank {
-        &self.0[place.0]
+        &self.all[place.0]
     }
 
     // The rank in the guild's spelling, or as given when the guild does not have it.
@@ -91,16 +122,16 @@ impl GuildRanks {
     }
 
     pub(super) fn below(&self, place: Place) -> Option<Place> {
-        Some(Place(place.0 + 1)).filter(|below| below.0 < self.0.len())
+        Some(Place(place.0 + 1)).filter(|below| below.0 < self.all.len())
     }
 
     // Highest first.
     pub(super) fn ranks(&self) -> &[Rank] {
-        &self.0
+        &self.all
     }
 
     // The ranks below a place, highest first.
     pub(super) fn under(&self, place: Place) -> &[Rank] {
-        &self.0[place.0 + 1..]
+        &self.all[place.0 + 1..]
     }
 }

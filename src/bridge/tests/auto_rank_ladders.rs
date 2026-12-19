@@ -1,5 +1,5 @@
 use super::auto_ranks::{members, opened, opened_with, rule};
-use super::members_page::{list_of, listed};
+use super::members_page::{BRIDGE_ACCOUNT, HYPIXEL_GUILD, feed, list_of, listed};
 use super::panel::{input, panel_of, text};
 use super::purge::buttons;
 use super::*;
@@ -51,6 +51,7 @@ fn after_list(core: &mut Core, listed: Vec<Action>, now: Instant) -> Vec<Action>
     actions
 }
 
+// The guild data of `opened_with` lists no rank either.
 #[test]
 fn a_guild_with_only_the_guild_master_has_no_ranks_to_climb() {
     let list = list_of(vec![
@@ -137,5 +138,69 @@ fn outside_a_guild_the_ladder_offers_no_rank_but_still_shows_the_rules() {
         "The bridge account isn't in a guild. The guild's ranks show here once it joins one.\n\
          **Member** · Start\n\
          **Elite** · 1 guild experience in 7 days",
+    );
+}
+
+// The member list names only the ranks that members hold, and the guild data names them all.
+#[test]
+fn the_ladder_offers_the_ranks_that_nobody_holds_from_the_guild_data() {
+    let (mut core, now) = ready_core();
+    let opened = admin_opens(&mut core, now);
+    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
+    sends_over_time(&mut core, opened, now);
+    let later = now + Duration::from_secs(6);
+    let mut actions = feed(
+        &mut core,
+        list_of(vec![
+            line("                             -- Guild Master --"),
+            listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        ]),
+        later,
+    );
+    actions.extend(core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), later));
+    let actions = after_list(&mut core, actions, later);
+    let panel = last_panel(&actions);
+    let shown = text(panel);
+    assert!(
+        shown.contains("### Ladder\nPress a rank to add it."),
+        "{shown}"
+    );
+    let labels: Vec<&str> = buttons(panel).iter().map(|(label, ..)| *label).collect();
+    assert_eq!(
+        labels,
+        ["Off", "Officer", "Member", "Save", "Back"],
+        "{shown}"
+    );
+}
+
+// The guild data may be older than a rank that the member list names.
+#[test]
+fn a_rank_that_only_the_member_list_names_stays_on_the_ladder() {
+    let (mut core, now) = ready_core();
+    let opened = admin_opens(&mut core, now);
+    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
+    sends_over_time(&mut core, opened, now);
+    let later = now + Duration::from_secs(6);
+    let mut actions = feed(
+        &mut core,
+        list_of(vec![
+            line("                             -- Guild Master --"),
+            listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+            line("                             -- officer --"),
+            listed("[VIP] Steve ●  ", &[false]),
+            line("                             -- Elite --"),
+            listed("[MVP] Carl ●  ", &[false]),
+        ]),
+        later,
+    );
+    actions.extend(core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), later));
+    let actions = after_list(&mut core, actions, later);
+    let panel = last_panel(&actions);
+    let labels: Vec<&str> = buttons(panel).iter().map(|(label, ..)| *label).collect();
+    assert_eq!(
+        labels,
+        ["Off", "officer", "Elite", "Member", "Save", "Back"],
+        "{}",
+        text(panel)
     );
 }
