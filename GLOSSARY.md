@@ -149,7 +149,7 @@ What the bridge knows about one guild member, gathered in one place: the rank fr
 _Avoid_: Member info, member data, member profile
 
 **Member card**:
-The private card that an officer opens for one guild member from the Members page. It shows the member's rank, last seen, link, inactivity notice, and ban, and its buttons run the commands for that member, such as /promote, /mute, /kick, and /ban, with the same checks.
+The private card that an officer opens for one guild member from the Members page. It shows the member's rank, last seen, link, inactivity notice, and ban, and its buttons run the commands for that member, such as /promote, /mute, /kick, and /ban, with the same checks. Each button has an emoji. A button that can't work is grey, and a line under the buttons says why: the viewer's roles don't give the command's level, with Manage Server counting for nothing; the bridge account's rank lacks the guild permission, such as Change ranks for Promote, Demote, and Set rank, Mute Members for Mute and Unmute, or Kick Members for Kick, by the same state that disables a feature; or the member is the Guild Master or at or above the bridge account's rank. Ban only records Hybridge's own ban, so only the viewer's roles turn it grey.
 _Avoid_: Member panel, profile (a profile is a SkyBlock save)
 
 **Inactivity notice**:
@@ -203,7 +203,7 @@ A post in a bridge channel about the bridge itself, such as that it is online, o
 _Avoid_: Announcement, status message
 
 **Card**:
-A message of the bot in Discord's layout components: a box in a color, with sections and buttons. A card that names a player shows the player's head emoji before the bold name, and a card about one player in depth, such as the member card, a lookup answer, or a join request, shows the head large beside its first section instead. A card names its player by UUID for the head, and a card whose player has no UUID goes without a head. Every post, answer, alert, and audit entry of the bridge is a card, such as the join request, the answer to a slash command, and the post about a player who joined the guild. A card holds at most 4,000 characters of text.
+A message of the bot in Discord's layout components: a box in a color, with sections, buttons, and at times a line under the buttons. A card that names a player shows the player's head emoji before the bold name, and a card about one player in depth, such as the member card, a lookup answer, or a join request, shows the head large beside its first section instead. A card names its player by UUID for the head, and a card whose player has no UUID goes without a head. Every post, answer, alert, and audit entry of the bridge is a card, such as the join request, the answer to a slash command, and the post about a player who joined the guild. A card holds at most 4,000 characters of text.
 _Avoid_: Embed (only the `embed` chat style uses one), panel (the `/config` screen)
 
 **Head emoji**:

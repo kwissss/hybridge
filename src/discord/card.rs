@@ -40,6 +40,9 @@ pub fn components(card: &Card, head: &Head, enabled: bool) -> Vec<Component> {
                 .map(|buttons| row_of(buttons, enabled)),
         );
     }
+    if let Some(footnote) = &card.footnote {
+        inner.push(text(footnote));
+    }
     vec![Component::Container(Container {
         accent_color: Some(Some(card.color)),
         components: inner,

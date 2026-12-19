@@ -20,7 +20,7 @@ pub(super) const ONE: &str = "🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜";
 pub(super) const TWO: &str = "🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜";
 
 pub(super) fn sign_up(bar: &str, waiting: &str) -> Card {
-    Card {
+    Card { footnote: None,
         color: GREEN,
         head: None,
         sections: vec![
@@ -38,11 +38,15 @@ fn sign_up_buttons() -> Vec<Button> {
             id: "waitlist:join".into(),
             label: "Join",
             danger: false,
+            emoji: None,
+            disabled: false,
         },
         Button {
             id: "waitlist:leave".into(),
             label: "Leave",
             danger: false,
+            emoji: None,
+            disabled: false,
         },
     ]
 }
@@ -119,6 +123,7 @@ fn an_admin_opens_the_waitlist_with_a_sign_up_channel() {
         actions.contains(&Action::EditMessage {
             message: sign_up_ref(),
             card: Card {
+                footnote: None,
                 color: RED,
                 head: None,
                 sections: vec!["## ⏳ Waitlist\nThe waitlist is closed.".into()],

@@ -13,7 +13,7 @@ use twilight_model::channel::message::component::{
 };
 use twilight_model::channel::message::embed::EmbedAuthor;
 use twilight_model::channel::message::{
-    AllowedMentions, Embed as DiscordEmbed, Message, MessageFlags,
+    AllowedMentions, Embed as DiscordEmbed, EmojiReactionType, Message, MessageFlags,
 };
 use twilight_model::http::attachment::Attachment;
 use twilight_model::id::Id;
@@ -87,8 +87,10 @@ pub(super) fn row_of(buttons: &[Button], enabled: bool) -> Component {
 fn discord_button(button: &Button, enabled: bool) -> Component {
     Component::Button(DiscordButton {
         custom_id: Some(button.id.clone()),
-        disabled: !enabled,
-        emoji: None,
+        disabled: !enabled || button.disabled,
+        emoji: button
+            .emoji
+            .map(|name| EmojiReactionType::Unicode { name: name.into() }),
         id: None,
         label: Some(button.label.into()),
         sku_id: None,

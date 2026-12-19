@@ -102,11 +102,15 @@ impl Core {
                     id: LINK_CODE_BUTTON.into(),
                     label: "Link another account",
                     danger: false,
+                    emoji: None,
+                    disabled: false,
                 },
                 Button {
                     id: UNLINK_BUTTON.into(),
                     label: "Unlink",
                     danger: true,
+                    emoji: None,
+                    disabled: false,
                 },
             ];
             return Card {
@@ -123,6 +127,8 @@ impl Core {
             id: LINK_CODE_BUTTON.into(),
             label: "Get a link code",
             danger: false,
+            emoji: None,
+            disabled: false,
         };
         Card {
             buttons: vec![button],

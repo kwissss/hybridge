@@ -284,6 +284,7 @@ fn slash_skills_answers_with_a_card() {
         [Action::EditResponse {
             token: "t1".into(),
             card: Card {
+                footnote: None,
                 color: GREEN,
                 head: Some(CardHead::Thumbnail(POLARBLUNK)),
                 sections: vec!["**PolarBlunk**".into(), facts],

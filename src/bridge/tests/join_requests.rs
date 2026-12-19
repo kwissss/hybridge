@@ -37,6 +37,8 @@ fn accept_button(player: &str) -> Button {
         id: format!("join-accept:{player}"),
         label: "Accept",
         danger: false,
+        emoji: None,
+        disabled: false,
     }
 }
 
@@ -50,6 +52,7 @@ pub(super) fn request_card(player: &str, facts: &[&str], note: &str, accept: boo
         sections.push(note.into());
     }
     Card {
+        footnote: None,
         color: YELLOW,
         head: None,
         sections,
@@ -269,6 +272,7 @@ fn ended_at(message: MessageRef, header: &str, color: u32) -> Action {
     Action::EditMessage {
         message,
         card: Card {
+            footnote: None,
             color,
             head: Some(CardHead::Thumbnail(STEVE)),
             sections: vec![header.into(), format!("{NOT_LINKED}\n{NOT_BANNED}")],

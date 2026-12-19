@@ -70,6 +70,7 @@ pub(super) fn polarblunk_level() -> Card {
         ("Profile", "Apple"),
     ]);
     Card {
+        footnote: None,
         color: GREEN,
         head: Some(CardHead::Thumbnail(POLARBLUNK)),
         sections: vec!["**PolarBlunk**".into(), facts],

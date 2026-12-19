@@ -58,6 +58,8 @@ fn invitation_alert() -> Action {
                 id: "invitation-accept:Steve".into(),
                 label: "Accept",
                 danger: false,
+                emoji: None,
+                disabled: false,
             }],
             ..answer(
                 "Invitation",
@@ -344,6 +346,8 @@ fn other_invitation_alert() -> Action {
                 id: "invitation-accept:Alex_2".into(),
                 label: "Accept",
                 danger: false,
+                emoji: None,
+                disabled: false,
             }],
             ..answer(
                 "Invitation",

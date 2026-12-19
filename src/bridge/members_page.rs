@@ -55,10 +55,15 @@ impl Core {
             return match PlayerUuid::parse(value) {
                 Some(uuid) => {
                     let player = self.shown_name(&uuid).to_string();
-                    Answer::Reply(self.member_picked(Some(uuid), &player, interaction))
+                    Answer::Reply(self.member_picked(
+                        Some(uuid),
+                        &player,
+                        &input.roles,
+                        interaction,
+                    ))
                 }
                 None if valid_player_name(value) => {
-                    Answer::Reply(self.member_picked(None, value, interaction))
+                    Answer::Reply(self.member_picked(None, value, &input.roles, interaction))
                 }
                 None => Answer::Redraw(vec![]),
             };

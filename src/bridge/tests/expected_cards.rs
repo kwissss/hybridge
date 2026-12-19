@@ -9,6 +9,7 @@ pub(super) fn alert(text: &str, color: u32) -> Action {
     Action::Alert {
         channel: Some(LOG_CHANNEL),
         card: Card {
+            footnote: None,
             color,
             head: None,
             sections: vec![text.into()],
@@ -50,6 +51,7 @@ pub(super) fn entry_at(
         None => format!("-# {time}"),
     });
     audited(Card {
+        footnote: None,
         color,
         head: player.map(CardHead::Thumbnail),
         sections: vec![lines.join("\n")],
@@ -84,6 +86,7 @@ pub(super) fn titled(title: &str, text: &str, color: u32, facts: &[(&str, &str)]
         sections.push(facts_section(facts));
     }
     Card {
+        footnote: None,
         color,
         head: None,
         sections,
@@ -153,6 +156,7 @@ pub(super) fn facts_of(card: &Card) -> Vec<(String, String)> {
 // Without the list of head emojis, a notification shows no head.
 pub(super) fn notification(text: &str, color: u32) -> Card {
     Card {
+        footnote: None,
         color,
         head: None,
         sections: vec![format!("**{}**", text.replace('_', "\\_"))],

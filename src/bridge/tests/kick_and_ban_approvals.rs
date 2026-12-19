@@ -140,11 +140,15 @@ fn kick_buttons(id: u64) -> Vec<Button> {
             id: format!("confirm:{id}"),
             label: "Confirm",
             danger: true,
+            emoji: None,
+            disabled: false,
         },
         Button {
             id: format!("cancel:{id}"),
             label: "Cancel",
             danger: false,
+            emoji: None,
+            disabled: false,
         },
     ]
 }

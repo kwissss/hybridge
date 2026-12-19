@@ -26,6 +26,7 @@ const HEAD: &str = "https://mc-heads.net/avatar/Steve";
 
 fn lines_card(text: &str) -> Card {
     Card {
+        footnote: None,
         color: VIP_GREEN,
         head: None,
         sections: vec![text.into()],

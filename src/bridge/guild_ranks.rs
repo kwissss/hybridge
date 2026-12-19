@@ -62,7 +62,7 @@ impl PartialOrd for Place {
     }
 }
 
-const GUILD_MASTER: &str = "Guild Master";
+pub(super) const GUILD_MASTER: &str = "Guild Master";
 
 // The guild's ranks, highest first. The member list names only the ranks that members hold,
 // and the guild data names every rank but the Guild Master, so the two come together.

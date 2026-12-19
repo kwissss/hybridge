@@ -137,11 +137,15 @@ impl Core {
                         id: format!("{APPROVE}{id}"),
                         label: "Approve",
                         danger: true,
+                        emoji: None,
+                        disabled: false,
                     },
                     Button {
                         id: format!("{DENY}{id}"),
                         label: "Deny",
                         danger: false,
+                        emoji: None,
+                        disabled: false,
                     },
                 ],
                 ..Card::titled(title, &text, YELLOW)

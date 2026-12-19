@@ -6,14 +6,18 @@ use super::*;
 
 // The Members page lists four members, and its select menu picks a known member by UUID. Steve is linked to <@7>, Alex was seen, and Bob is banned.
 fn page_open() -> (Core, Instant) {
-    page_open_with(Vec::new())
+    page_open_with(Vec::new(), Vec::new())
 }
 
-fn page_open_with(inactivity_notices: Vec<InactivityNotice>) -> (Core, Instant) {
+fn page_open_with(
+    inactivity_notices: Vec<InactivityNotice>,
+    role_permissions: Vec<RolePermissions>,
+) -> (Core, Instant) {
     let (mut core, now) = ready_core_with((
         settings().with_lookups(false),
         Kept {
             inactivity_notices,
+            role_permissions,
             links: vec![super::auto_links::link(7, "Steve")],
             player_names: vec![
                 PlayerName {
@@ -127,23 +131,25 @@ fn picks(core: &mut Core, value: &str, now: Instant) -> Vec<Action> {
     )
 }
 
-fn card_button(command: &str, player: &str, label: &'static str, danger: bool) -> Button {
+fn card_button(command: &str, player: &str, label: &'static str, emoji: &'static str) -> Button {
     Button {
         id: format!("member:{command}:{player}"),
         label,
-        danger,
+        danger: matches!(command, "kick" | "ban"),
+        emoji: Some(emoji),
+        disabled: false,
     }
 }
 
 fn card_buttons(player: &str) -> Vec<Button> {
     vec![
-        card_button("promote", player, "Promote", false),
-        card_button("demote", player, "Demote", false),
-        card_button("setrank", player, "Set rank", false),
-        card_button("mute", player, "Mute", false),
-        card_button("unmute", player, "Unmute", false),
-        card_button("kick", player, "Kick", true),
-        card_button("ban", player, "Ban", true),
+        card_button("promote", player, "Promote", "⬆️"),
+        card_button("demote", player, "Demote", "⬇️"),
+        card_button("setrank", player, "Set rank", "🎖️"),
+        card_button("mute", player, "Mute", "🔇"),
+        card_button("unmute", player, "Unmute", "🔊"),
+        card_button("kick", player, "Kick", "👢"),
+        card_button("ban", player, "Ban", "🔨"),
     ]
 }
 
@@ -170,6 +176,7 @@ fn picking_a_member_opens_a_private_card() {
                 "Not banned".into(),
             ],
             buttons: card_buttons("Steve"),
+            footnote: None,
         })]
     );
     assert_eq!(
@@ -182,6 +189,7 @@ fn picking_a_member_opens_a_private_card() {
                 "Not banned".into(),
             ],
             buttons: card_buttons("Alex"),
+            footnote: None,
         })]
     );
 }
@@ -217,11 +225,14 @@ fn the_card_of_a_member_whom_the_directory_does_not_know_yet_shows_no_rank() {
 
 #[test]
 fn the_card_of_a_member_who_is_away_shows_the_inactivity_notice() {
-    let (mut core, later) = page_open_with(vec![InactivityNotice {
-        member: NonZeroU64::new(7).unwrap(),
-        reason: "vacation".into(),
-        until: unix_time(1_701_000_000),
-    }]);
+    let (mut core, later) = page_open_with(
+        vec![InactivityNotice {
+            member: NonZeroU64::new(7).unwrap(),
+            reason: "vacation".into(),
+            until: unix_time(1_701_000_000),
+        }],
+        Vec::new(),
+    );
     let actions = picks(&mut core, STEVE.as_str(), later);
     let [
         Action::Respond {
@@ -252,6 +263,7 @@ fn the_card_of_a_banned_member_shows_the_ban() {
                 "🚫 **Banned**, ends <t:1800000000:R>\n-# griefing · by <@8>".into(),
             ],
             buttons: card_buttons("Bob"),
+            footnote: None,
         })]
     );
 }
@@ -274,5 +286,206 @@ fn the_card_of_a_member_whom_the_directory_does_not_know_says_so() {
     assert_eq!(
         card.sections[1],
         "Can't show bans yet, because Hybridge is still looking up this player. Pick them again in a minute."
+    );
+}
+
+fn card_picked(core: &mut Core, value: &str, roles: &[u64], now: Instant) -> Card {
+    let pick = super::panel::input(
+        &format!("cfg:{}:members:card", super::panel::PANEL),
+        &[value],
+        roles,
+        true,
+        "s1",
+    );
+    let mut actions = core.handle(pick, now);
+    match actions.pop() {
+        Some(Action::Respond {
+            response: Response::PrivateCard(card),
+            ..
+        }) if actions.is_empty() => card,
+        other => panic!("{other:?}"),
+    }
+}
+
+// The labels of the grey buttons, and the line under the buttons.
+fn grey(card: &Card) -> (Vec<&str>, Option<&str>) {
+    let labels = card.buttons.iter().filter(|button| button.disabled);
+    let labels = labels.map(|button| button.label).collect();
+    (labels, card.footnote.as_deref())
+}
+
+const GAME_BUTTONS: [&str; 6] = ["Promote", "Demote", "Set rank", "Mute", "Unmute", "Kick"];
+const ALL_BUTTONS: [&str; 7] = [
+    "Promote", "Demote", "Set rank", "Mute", "Unmute", "Kick", "Ban",
+];
+const NEEDS_A_ROLE: &str = "-# You need an officer role for the grey buttons.";
+const TOO_HIGH: &str = "-# Their rank is too high for the bridge account.";
+
+// Manage Server opens the panel, but only the roles give the level of the card's commands.
+#[test]
+fn a_viewer_without_an_officer_role_sees_every_button_grey() {
+    let (mut core, later) = page_open();
+    let card = card_picked(&mut core, ALEX.as_str(), &[], later);
+    assert_eq!(grey(&card), (ALL_BUTTONS.to_vec(), Some(NEEDS_A_ROLE)));
+    let card = card_picked(&mut core, ALEX.as_str(), &[OFFICER_ROLE], later);
+    assert_eq!(grey(&card), (vec![], None));
+}
+
+const KICKER_ROLE: u64 = 55;
+
+#[test]
+fn a_role_with_a_command_permission_turns_on_that_button() {
+    let (mut core, later) = page_open_with(
+        Vec::new(),
+        vec![RolePermissions {
+            role: NonZeroU64::new(KICKER_ROLE).unwrap(),
+            commands: vec!["kick".into()],
+            rank_ceiling: None,
+        }],
+    );
+    let card = card_picked(&mut core, ALEX.as_str(), &[KICKER_ROLE], later);
+    assert_eq!(
+        grey(&card),
+        (
+            vec!["Promote", "Demote", "Set rank", "Mute", "Unmute", "Ban"],
+            Some(NEEDS_A_ROLE)
+        )
+    );
+}
+
+// The bridge account reads its rank's permissions after the login, once it shows in a guild.
+fn permissions_read(core: &mut Core, permissions: &[&str], now: Instant) {
+    let back = core.handle(line(super::own_permissions::ONLINE_LINE_BACK), now);
+    sends_over_time(core, back, now);
+    let lines = [
+        "-----------------------------------------------------",
+        "Recruit Rank Permissions",
+    ]
+    .into_iter()
+    .map(String::from)
+    .chain(permissions.iter().map(|name| format!(" - {name}")))
+    .chain(["-----------------------------------------------------".to_string()]);
+    for text in lines {
+        core.handle(line(&text), now);
+    }
+}
+
+// Each row is a read of the bridge account's rank with these permissions.
+#[test]
+fn a_button_that_needs_a_guild_permission_of_the_bridge_account_is_grey_without_it() {
+    let rows: [(&[&str], Vec<&str>, Option<&str>); 3] = [
+        (
+            &[
+                "Change ranks",
+                "Invite members",
+                "Kick Members",
+                "Mute Members",
+            ],
+            vec![],
+            None,
+        ),
+        (
+            &["Change ranks", "Invite members", "Kick Members"],
+            vec!["Mute", "Unmute"],
+            Some(
+                "-# Mute and Unmute are off until the bridge account's rank has the Mute Members permission.",
+            ),
+        ),
+        (
+            &["Modify Guild MOTD"],
+            GAME_BUTTONS.to_vec(),
+            Some(
+                "-# Promote, Demote, Set rank, Mute, Unmute, and Kick are off until the bridge account's rank has the Change ranks, Mute Members, and Kick Members permissions.",
+            ),
+        ),
+    ];
+    for (permissions, buttons, footnote) in rows {
+        let (mut core, later) = page_open();
+        permissions_read(&mut core, permissions, later);
+        let card = card_picked(&mut core, ALEX.as_str(), &[OFFICER_ROLE], later);
+        assert_eq!(grey(&card), (buttons, footnote), "{permissions:?}");
+    }
+}
+
+// The page opens again and reads this member list.
+fn relisted(core: &mut Core, rows: Vec<Event>, now: Instant) -> Instant {
+    let opened = officer_opens(core, now);
+    sends_over_time(core, opened, now);
+    let later = now + Duration::from_secs(6);
+    feed(core, list_of(rows), later);
+    later
+}
+
+// The bridge account is an Officer under Bob, the Guild Master.
+fn account_an_officer(core: &mut Core, now: Instant) -> Instant {
+    let rows = vec![
+        line("                             -- Guild Master --"),
+        listed("[MVP+] Bob ●  ", &[false]),
+        line(""),
+        line("                             -- Officer --"),
+        listed(&format!("{}Steve ●  ", ONLINE_LIST[4]), &[true, true]),
+        line(""),
+        line("                             -- Member --"),
+        listed("[MVP+] Alex ●  ", &[false]),
+    ];
+    relisted(core, rows, now)
+}
+
+#[test]
+fn a_game_button_for_a_member_at_or_above_the_bridge_account_is_grey() {
+    let (mut core, now) = page_open();
+    let later = account_an_officer(&mut core, now);
+    for player in [BOB, STEVE] {
+        let card = card_picked(&mut core, player.as_str(), &[OFFICER_ROLE], later);
+        assert_eq!(
+            grey(&card),
+            (GAME_BUTTONS.to_vec(), Some(TOO_HIGH)),
+            "{player}"
+        );
+    }
+    let card = card_picked(&mut core, ALEX.as_str(), &[OFFICER_ROLE], later);
+    assert_eq!(grey(&card), (vec![], None));
+}
+
+// Without the bridge account in the member list, its rank is not known, but nobody acts on the
+// Guild Master.
+#[test]
+fn a_game_button_for_the_guild_master_is_grey_while_the_bridge_accounts_rank_is_not_known() {
+    let (mut core, now) = page_open();
+    let rows = vec![
+        line("                             -- Guild Master --"),
+        listed("[MVP+] Bob ●  ", &[false]),
+        line(""),
+        line("                             -- Member --"),
+        listed("[MVP+] Alex ●  ", &[false]),
+    ];
+    let later = relisted(&mut core, rows, now);
+    let card = card_picked(&mut core, BOB.as_str(), &[OFFICER_ROLE], later);
+    assert_eq!(grey(&card), (GAME_BUTTONS.to_vec(), Some(TOO_HIGH)));
+    let card = card_picked(&mut core, ALEX.as_str(), &[OFFICER_ROLE], later);
+    assert_eq!(grey(&card), (vec![], None));
+}
+
+// Each grey button gives its first reason: the viewer's level, then the member's rank.
+#[test]
+fn the_line_under_the_buttons_gives_each_reason_once() {
+    let (mut core, later) = page_open_with(
+        Vec::new(),
+        vec![RolePermissions {
+            role: NonZeroU64::new(KICKER_ROLE).unwrap(),
+            commands: vec!["kick".into()],
+            rank_ceiling: None,
+        }],
+    );
+    let later = account_an_officer(&mut core, later);
+    let card = card_picked(&mut core, BOB.as_str(), &[KICKER_ROLE], later);
+    assert_eq!(
+        grey(&card),
+        (
+            ALL_BUTTONS.to_vec(),
+            Some(
+                "-# You need an officer role for the grey buttons. Their rank is too high for the bridge account."
+            )
+        )
     );
 }

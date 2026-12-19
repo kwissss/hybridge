@@ -24,6 +24,7 @@ fn card(color: u32, section: &str) -> Action {
     Action::PostCard {
         channel: GUILD_CHANNEL,
         card: Card {
+            footnote: None,
             color,
             head: None,
             sections: vec![section.into()],

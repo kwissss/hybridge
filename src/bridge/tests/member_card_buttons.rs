@@ -210,11 +210,15 @@ fn a_kick_from_the_card_asks_for_the_confirmation_and_the_name() {
                         id: "confirm:800".into(),
                         label: "Confirm",
                         danger: true,
+                        emoji: None,
+                        disabled: false,
                     },
                     Button {
                         id: "cancel:800".into(),
                         label: "Cancel",
                         danger: false,
+                        emoji: None,
+                        disabled: false,
                     },
                 ],
                 ..answer("Kick", "Kick Steve? Reason: spam", YELLOW)

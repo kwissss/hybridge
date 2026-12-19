@@ -46,11 +46,15 @@ impl Core {
                 id: format!("{CONFIRM}{id}"),
                 label: "Confirm",
                 danger: true,
+                emoji: None,
+                disabled: false,
             },
             Button {
                 id: format!("{CANCEL}{id}"),
                 label: "Cancel",
                 danger: false,
+                emoji: None,
+                disabled: false,
             },
         ];
         self.moderation
