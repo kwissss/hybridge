@@ -104,6 +104,10 @@ _Avoid_: Restored state, persisted state, saved data
 One screen of the `/config` panel, such as Channels or MOTD. The first page, the overview, shows the bridge's status and a section for each of three topic pages: Members, Chat, and Bridge. A topic page holds a section for each of its sub-pages, and a sub-page can have sub-pages of its own, such as Staff under Members with Access, Command permissions, and Limits. Each page other than the overview has a Back button to the page above it. Only admins use the settings pages. Officers use the guild pages, such as the MOTD page, and see only the topics and sections of the pages that they can use. In the code, a page is an `Area`, its `Page` describes it, and `pages!` names the page above each one.
 _Avoid_: Tab, screen
 
+**Overview**:
+The first page of the `/config` panel. While the bridge account is in a guild whose name the member list gave, the overview's title is the guild's name, with one small line under it: Hybridge settings, the guild's members out of Hypixel's limit of 125, and how many are online. Otherwise the title is Hybridge settings. The Discord server's icon shows beside the title, and while the server has no icon, nothing does. Under the title come the setup checklist or the status lines, the problems under a NEEDS ATTENTION heading, a section for each topic page, and for an admin the last change. Each read of the member list updates the title on an open overview. The status card keeps its own title.
+_Avoid_: Home page, dashboard
+
 **Setup checklist**:
 The steps of a first run at the top of the overview, each done or not done. Three are required: the bridge account logged in, the bridge account in a guild, with the guild's name and the account's rank from the member list, and the guild channel set. The log channel, the officer roles, the admin roles, and the Hypixel API key show as optional. While the bridge account is not logged in, an admin's panel has a Log in button there. The panel is a public message, so a press answers an admin with the Microsoft login link and its code in a reply that only that admin sees. Once the required steps are done, the overview shows only the bridge's status.
 _Avoid_: Wizard, onboarding, setup guide
@@ -125,7 +129,7 @@ A MOTD that the bridge writes at a start time that an officer sets on the MOTD p
 _Avoid_: Timed MOTD, MOTD event
 
 **Member list**:
-The guild's members and their ranks, which the bridge reads in the game with `/g members`. The bridge holds each member by UUID: a listed name that the player directory does not know yet waits as pending until the directory answers, or until the next list when the directory finds no UUID for the name. While role sync or auto-link is on, the bridge reads the list after a login and every 6 hours. It also reads the list when a feature waits for the first one or needs a fresh one, and at once after the bridge account's own join. It does not read the list on its own while the bridge account is outside a guild, because Hypixel refuses it. Joins, leaves, kicks, and rank changes update it between reads.
+The guild's members and their ranks, which the bridge reads in the game with `/g members`. The bridge holds each member by UUID: a listed name that the player directory does not know yet waits as pending until the directory answers, or until the next list when the directory finds no UUID for the name. While role sync or auto-link is on, the bridge reads the list after a login and every 6 hours. It also reads the list when a feature waits for the first one or needs a fresh one, and at once after the bridge account's own join. It does not read the list on its own while the bridge account is outside a guild, because Hypixel refuses it. Joins, leaves, kicks, and rank changes update it between reads. The list also gives the guild's name, how many members it has, and how many are online, which the overview shows.
 _Avoid_: Roster
 
 **Last seen**:

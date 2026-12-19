@@ -50,6 +50,7 @@ mod limits;
 mod link_codes;
 mod links;
 mod list_announcements;
+mod listed_guild;
 mod login_notices;
 mod lookup_answers;
 mod lookups;
@@ -165,6 +166,7 @@ use last_seen::LastSeen;
 pub use last_seen::Seen;
 use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
+use listed_guild::ListedGuild;
 use login_notices::LoginNoticeState;
 pub use login_notices::LoginNotices;
 use lookup_answers::LookupCommands;
@@ -250,6 +252,7 @@ pub struct Core {
     links: Links,
     auto_links: AutoLinks,
     member_list: MemberList,
+    listed_guild: Option<ListedGuild>,
     role_sync: RoleSync,
     mutes: Mutes,
     moderation: Moderation,
@@ -317,6 +320,7 @@ impl Core {
             links: Links::new(links),
             auto_links: AutoLinks::new(link_notices, link_refusals),
             member_list: MemberList::default(),
+            listed_guild: None,
             role_sync: RoleSync::new(given_join_roles),
             mutes: Mutes::new(mutes),
             panels: Panels::new(history),

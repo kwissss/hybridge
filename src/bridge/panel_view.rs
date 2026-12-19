@@ -270,7 +270,7 @@ impl Core {
         }
         let mut blocks = vec![
             Block::Header {
-                text: "## Hybridge settings".into(),
+                text: self.overview_title(),
                 avatar: self.access().icon(),
             },
             Block::Divider { big: false },

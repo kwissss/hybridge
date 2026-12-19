@@ -84,6 +84,16 @@ No member matches "Herobrine".
 30 members match "player". The menu shows the first 25. Type more of the name to find the other 5.
 ```
 
+## The overview's title
+
+While the bridge account is in a guild whose name the member list gave, the overview's title is the guild's name. One small line under it says what the panel is and how big the guild is, with Hypixel's limit of 125 members. A later fact about the guild joins that line after another "·". The Discord server's icon shows beside the title. Outside a guild, or before the member list names the guild, the title is "Hybridge settings" with no line under it. The status card in the log channel keeps its own title. These are the texts:
+
+```text
+## Lunar Foxes
+-# Hybridge settings · 75/125 members · 16 online
+## Hybridge settings
+```
+
 ## Problems on the panel
 
 A problem is a sentence that starts with ⚠️ and puts its first words in bold. A page shows it as a block quote, such as "> ⚠️ **Role sync is off** until the bot has Manage Roles." Where a fix exists, the sentence says what to do. Under its title, the overview shows one status line for the connection to Hypixel and one for guild chat. A status line fits on one line of a phone screen. While it works, it is a plain sentence with no emoji, such as "Connected to Hypixel as Steve" or "Guild chat goes to #channel", because the panel's accent already shows whether something needs attention. Otherwise it starts with 🔴 and gives the reason, such as "🔴 Not connected to Hypixel" or "🔴 Guild chat is off: " and the reason. Until the required setup steps are done, the setup checklist shows in their place. While there is a problem, the next block lists each problem on its own line under a "**⚠️ NEEDS ATTENTION**" heading. A small divider sets each block apart. A disabled feature's sentence says what is off first, then what it needs, such as "Role sync is off until the bot has Manage Roles." Its page shows the sentence once, with what is off in bold. Only problems are quotes: a setting's description never is. A feature of one setting, such as nickname sync, shows it under that setting, and puts ⚠️ before the setting's title. A feature of the whole page, such as role sync on the Role sync page, shows it right under the page's title and description. So does a feature whose setting the reader does not see, such as the waitlist for an officer. While MOTD changes are off, the MOTD page also greys out its Set or Edit button and its Schedule button. For a permission in the game, the page adds who can grant it: "The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it." The overview and the status card list the same sentences without that addition, each after ↳ under the heading, except MOTD changes while no MOTD is scheduled, because then nothing waits for them, such as "↳ ⚠️ **Role sync is off** until the bot has Manage Roles." A feature that lacks a guild permission has a "Check again" button beside its sentence. The "Bridge status" card in the log channel shows the same status lines, and the same heading over the same sentences. The panel's accent is yellow while its page shows a problem, or while guild chat is off. These are the texts:
