@@ -7,7 +7,7 @@ use super::members_page::{feed, list_of, listed};
 use super::moderation::OFFICER;
 use super::*;
 
-fn auto_accept(min_level: u16) -> (Settings, Kept) {
+pub(super) fn auto_accept(min_level: u16) -> (Settings, Kept) {
     (
         settings().with_auto_accept(true).with_min_level(min_level),
         Kept {
@@ -27,7 +27,7 @@ pub(super) fn accept_audit(player: &str, reason: &str, reply: &str, color: u32) 
 }
 
 // The bans and the links go by UUID, so Steve's request waits for Mojang.
-fn steve_requests(core: &mut Core, now: Instant) -> Vec<Action> {
+pub(super) fn steve_requests(core: &mut Core, now: Instant) -> Vec<Action> {
     assert_eq!(
         core.handle(line(REQUEST), now),
         [Action::Fetch(Fetch::UuidOfName("steve".into()))]
@@ -297,7 +297,7 @@ fn hypixels_refusal_of_an_auto_accept_goes_into_the_audit_entry() {
 }
 
 // From Hypixel's rejections of a guild command, not captured for /g accept.
-const NO_INVITES: &str = "You do not have permission to invite players!";
+pub(super) const NO_INVITES: &str = "You do not have permission to invite players!";
 const DISABLED: &str =
     "Give the bridge account Invite members in `/g permissions` to turn on auto-accept.";
 
@@ -316,7 +316,7 @@ fn joining_page(core: &mut Core, now: Instant) -> String {
     super::panel::text(panel.expect("the page"))
 }
 
-fn accepts(actions: &[Action]) -> bool {
+pub(super) fn accepts(actions: &[Action]) -> bool {
     actions.contains(&Action::SendInGame("g accept Steve".into()))
 }
 

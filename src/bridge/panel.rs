@@ -263,7 +263,7 @@ impl Core {
         if old == new {
             return vec![];
         }
-        let managed_before: Vec<NonZeroU64> = self.settings.managed_roles().collect();
+        let able = self.able();
         let (summary, audit) = change_texts(key, member, &old, &new);
         let (old_text, new_text) = (key.stored(&old), key.stored(&new));
         self.settings.set(key, new);
@@ -287,20 +287,7 @@ impl Core {
         self.settings.set_source(key, source);
         let mut actions = vec![Action::SaveSetting(change)];
         actions.push(settings_audit(audit));
-        if key == Key::LogChannel && self.settings.log_channel().is_some() {
-            actions.push(Action::alert(self.status_card()));
-        }
-        if key == Key::WaitlistChannel {
-            actions.extend(self.waitlist_moved(now));
-            self.read_slots(now);
-        }
-        if key.role_sync() {
-            let dropped: Vec<NonZeroU64> = managed_before
-                .into_iter()
-                .filter(|role| !self.settings.managed_roles().any(|now| now == *role))
-                .collect();
-            actions.extend(self.resync_all(&dropped));
-        }
+        actions.extend(self.start_able(able, now));
         actions
     }
 

@@ -19,7 +19,7 @@ pub(super) fn logged_in(start: (Settings, Kept)) -> (Core, Instant, Vec<Action>)
 }
 
 // The run read the guild from the API and the member list in the game.
-fn read(core: &mut Core, started: Vec<Action>, now: Instant) -> (Instant, Vec<Action>) {
+pub(super) fn read(core: &mut Core, started: Vec<Action>, now: Instant) -> (Instant, Vec<Action>) {
     read_list(core, started, now, ranked_list())
 }
 

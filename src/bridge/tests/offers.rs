@@ -124,7 +124,7 @@ fn queued(queue: &[u64]) -> (Settings, Kept) {
 }
 
 // Steve (8) and Alex (9) wait, and the login read the guild info with one free slot.
-fn core_with_offer() -> (Core, Instant) {
+pub(super) fn core_with_offer() -> (Core, Instant) {
     let (core, now, _) = core_with_offer_dm();
     (core, now)
 }

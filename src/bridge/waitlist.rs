@@ -2,6 +2,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::cards::{GREEN, RED, YELLOW, alert};
+use super::disabled::Feature;
 use super::offers::{Held, Offer};
 use super::panel_pages::Area;
 use super::posts::Owner;
@@ -104,7 +105,7 @@ fn closed(message: MessageRef) -> Action {
 
 impl Core {
     pub(super) fn waitlist_open(&self) -> bool {
-        self.postable(self.settings.waitlist_channel()).is_some()
+        self.can_run(Feature::Waitlist)
     }
 
     pub(super) fn waitlist_sign_up(&self) -> Option<NonZeroU64> {

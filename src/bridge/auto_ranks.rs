@@ -5,7 +5,7 @@ use super::answer_style::thousands;
 use super::cards::{YELLOW, alert, escaped};
 use super::commands::guild::SETRANK;
 use super::directory::Player;
-use super::game_permissions::GamePermission;
+use super::disabled::Feature;
 use super::lookups::{Ask, Purpose};
 use super::panel_pages::Area;
 use super::runner::Owner;
@@ -273,7 +273,7 @@ impl Core {
         if !self.auto_ranks.running {
             let wall = self.wall_time(now);
             let due = rules.len() > 1
-                && self.may_in_game(GamePermission::ChangeRanks)
+                && self.can_run(Feature::AutoRanks)
                 && self.connections.ready()
                 && self.bridge_account.name().is_some()
                 && self
@@ -334,9 +334,9 @@ impl Core {
                 title: "Automatic rank",
                 player: promotion.name.clone(),
                 reason,
-                needs: GamePermission::ChangeRanks,
             };
-            self.run_on_own(&SETRANK, &promotion.name, &promotion.to, owner);
+            let feature = Some(Feature::AutoRanks);
+            self.run_on_own(&SETRANK, &promotion.name, &promotion.to, owner, feature);
         }
         actions
     }

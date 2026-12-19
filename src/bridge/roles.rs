@@ -1,5 +1,6 @@
 use std::num::NonZeroU64;
 
+use super::disabled::Feature;
 use super::{Action, Core, Link, MemberRoles, Part, PlayerUuid, Settings};
 
 // Each role and the nicknames of role sync are off without their setting.
@@ -73,7 +74,7 @@ impl Core {
     // The roles that a linked member should have, against the roles that the bridge manages.
     // A join role goes to a member in the guild only once, and leaves with them.
     fn link_sync(&mut self, link: &Link, dropped: &[NonZeroU64]) -> Vec<Action> {
-        let roles = self.bot_has(|access| access.manage_roles);
+        let roles = self.can_run(Feature::RoleSync);
         let dropped = if roles { dropped } else { &[] };
         if !self.settings.role_sync_on() {
             return (!dropped.is_empty())
@@ -114,7 +115,7 @@ impl Core {
         }
         remove.extend(dropped.iter().filter(|role| !add.contains(role)));
         let renamed = self.settings.sync_nicknames()
-            && self.bot_has(|access| access.manage_nicknames)
+            && self.can_run(Feature::NicknameSync)
             && !self.role_sync.refused.contains(&link.discord);
         // An exempt role can come with this sync, so the roles are read after it.
         let read_roles = renamed && !self.settings.nickname_exempt_roles().is_empty();
@@ -142,7 +143,7 @@ impl Core {
         };
         let exempt = self.settings.nickname_exempt_roles();
         if !self.settings.sync_nicknames()
-            || !self.bot_has(|access| access.manage_nicknames)
+            || !self.can_run(Feature::NicknameSync)
             || self.role_sync.refused.contains(&member)
             || roles.iter().any(|role| exempt.contains(role))
         {
@@ -201,26 +202,36 @@ impl Core {
     }
 
     // After a role sync setting changes, roles that the bridge no longer manages leave too.
-    pub(super) fn resync_all(&mut self, dropped: &[NonZeroU64]) -> Vec<Action> {
-        if !self.bot_has(|access| access.manage_roles) {
+    fn resync_all(&mut self, dropped: &[NonZeroU64]) -> Vec<Action> {
+        if !self.can_run(Feature::RoleSync) {
             self.role_sync.dropped.extend(dropped);
         }
         let links: Vec<Link> = self.links.all().to_vec();
         self.sync_links(&links, dropped)
     }
 
-    pub(super) fn manage_roles_granted(&mut self) -> Vec<Action> {
-        let mut actions: Vec<Action> = std::mem::take(&mut self.role_sync.unlinked)
-            .into_iter()
-            .map(|(member, remove)| Action::SyncRoles {
-                channel: None,
-                member,
-                add: Vec::new(),
-                remove,
-                nickname: None,
-            })
+    // Role sync starts again with the settings that it runs with now. With Manage Roles, the
+    // roles that waited for it leave.
+    pub(super) fn resync(&mut self, before: &Settings) -> Vec<Action> {
+        let mut dropped: Vec<NonZeroU64> = before
+            .managed_roles()
+            .filter(|role| !self.settings.managed_roles().any(|now| now == *role))
             .collect();
-        let dropped = std::mem::take(&mut self.role_sync.dropped);
+        let mut actions = Vec::new();
+        if self.can_run(Feature::RoleSync) {
+            actions.extend(
+                std::mem::take(&mut self.role_sync.unlinked)
+                    .into_iter()
+                    .map(|(member, remove)| Action::SyncRoles {
+                        channel: None,
+                        member,
+                        add: Vec::new(),
+                        remove,
+                        nickname: None,
+                    }),
+            );
+            dropped.append(&mut self.role_sync.dropped);
+        }
         actions.extend(self.resync_all(&dropped));
         actions
     }
@@ -237,7 +248,7 @@ impl Core {
             remove.extend(self.settings.join_roles());
         }
         let mut actions = Vec::new();
-        if self.bot_has(|access| access.manage_roles) {
+        if self.can_run(Feature::RoleSync) {
             actions.push(Action::SyncRoles {
                 channel: None,
                 member: link.discord,

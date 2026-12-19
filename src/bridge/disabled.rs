@@ -1,9 +1,84 @@
 use std::num::NonZeroU64;
+use std::time::Instant;
 
-use super::Core;
+use super::discord_access::BotAccess;
 use super::game_permissions::GamePermission;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Style, button};
+use super::setting::{KEYS, Key, Settings};
+use super::{Action, Core};
+
+// A feature that the bridge runs only while it has what the feature needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Feature {
+    GuildChannel,
+    OfficerChannel,
+    Notifications,
+    LogChannel,
+    Waitlist,
+    RoleSync,
+    ChatStyle,
+    NicknameSync,
+    AutoAccept,
+    WaitlistOffers,
+    AutoRanks,
+    BanKicks,
+}
+
+// What a feature needs. A Discord need clears with the next access that grants it. A game need
+// clears a day after Hypixel refused it, on Check again, or when the bridge account's rank
+// changes.
+enum Need {
+    // A channel that the bot can view and post in.
+    Post(Option<NonZeroU64>),
+    // A permission of the bot on the Discord server, by its name.
+    Discord(&'static str, fn(&BotAccess) -> bool),
+    // Manage Webhooks in each bridge channel.
+    Webhooks(Vec<NonZeroU64>),
+    // A guild permission of the bridge account's rank.
+    Game(GamePermission),
+}
+
+// What a feature does when it can start. Starts run in this order, each once.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Start {
+    StatusCard,
+    SignUp,
+    ForgetWebhookRefusals,
+    ForgetNicknameRefusals,
+    Resync,
+    CheckSlots,
+    RunRanksAgain,
+}
+
+struct Row {
+    feature: Feature,
+    area: Area,
+    // Whether an admin has the feature on, so that its page shows it as disabled.
+    on: bool,
+    need: Need,
+    // For a channel, the feature. Else what the permission is for.
+    what: &'static str,
+    // The settings that the feature runs with. A new value starts it again.
+    keys: fn(Key) -> bool,
+    starts: &'static [Start],
+}
+
+fn row(feature: Feature, area: Area, on: bool, need: Need, what: &'static str) -> Row {
+    Row {
+        feature,
+        area,
+        on,
+        need,
+        what,
+        keys: |_| false,
+        starts: &[],
+    }
+}
+
+fn channel(feature: Feature, area: Area, channel: Option<NonZeroU64>, what: &'static str) -> Row {
+    row(feature, area, channel.is_some(), Need::Post(channel), what)
+}
 
 // A feature that the bridge does not run until it has a permission that the feature needs.
 // Admins can still set it up.
@@ -15,11 +90,170 @@ pub(super) struct Disabled {
     pub(super) permission: Option<GamePermission>,
 }
 
+// What each feature had before a change, so that the features that it lets run can start.
+pub(super) struct Able {
+    settings: Settings,
+    met: Vec<bool>,
+}
+
 impl Core {
+    fn rows(&self) -> Vec<Row> {
+        use Feature::*;
+        let settings = &self.settings;
+        let guild = settings.guild_channel();
+        let officer = settings.officer_channel();
+        let notifications = settings
+            .notification_channel()
+            .filter(|&own| Some(own) != guild);
+        let waitlist = settings.waitlist_channel();
+        let synced = settings.managed_roles().next().is_some() || !settings.join_roles().is_empty();
+        let roles = Need::Discord("Manage Roles", |access| access.manage_roles);
+        let nicknames = Need::Discord("Manage Nicknames", |access| access.manage_nicknames);
+        let webhooks = Need::Webhooks([guild, officer].into_iter().flatten().collect());
+        let invite = || Need::Game(GamePermission::Invite);
+        vec![
+            channel(GuildChannel, Area::Channels, guild, "The guild channel is"),
+            channel(
+                OfficerChannel,
+                Area::Channels,
+                officer,
+                "The officer channel is",
+            ),
+            channel(
+                Notifications,
+                Area::Channels,
+                notifications,
+                "Guild notifications are",
+            ),
+            Row {
+                keys: |key| key == Key::LogChannel,
+                starts: &[Start::StatusCard],
+                ..channel(
+                    LogChannel,
+                    Area::BridgeTopic,
+                    settings.log_channel(),
+                    "The log channel is",
+                )
+            },
+            Row {
+                keys: |key| key == Key::WaitlistChannel,
+                starts: &[Start::SignUp],
+                ..channel(Waitlist, Area::Joining, waitlist, "Waitlist is")
+            },
+            Row {
+                keys: Key::role_sync,
+                starts: &[Start::Resync],
+                ..row(RoleSync, Area::Roles, synced, roles, "turn on role sync")
+            },
+            Row {
+                starts: &[Start::ForgetWebhookRefusals],
+                ..row(
+                    ChatStyle,
+                    Area::Relay,
+                    settings.chat_style().as_player(),
+                    webhooks,
+                    "use the chat style",
+                )
+            },
+            Row {
+                starts: &[Start::ForgetNicknameRefusals, Start::Resync],
+                ..row(
+                    NicknameSync,
+                    Area::Nicknames,
+                    settings.sync_nicknames(),
+                    nicknames,
+                    "turn on nickname sync",
+                )
+            },
+            row(
+                AutoAccept,
+                Area::Joining,
+                settings.auto_accept(),
+                invite(),
+                "turn on auto-accept",
+            ),
+            Row {
+                starts: &[Start::CheckSlots],
+                ..row(
+                    WaitlistOffers,
+                    Area::Joining,
+                    waitlist.is_some(),
+                    invite(),
+                    "turn on the waitlist",
+                )
+            },
+            Row {
+                starts: &[Start::RunRanksAgain],
+                ..row(
+                    AutoRanks,
+                    Area::AutoRanks,
+                    settings.auto_ranks(),
+                    Need::Game(GamePermission::ChangeRanks),
+                    "turn on automatic ranks",
+                )
+            },
+            row(
+                BanKicks,
+                Area::Bans,
+                !self.bans.all().is_empty(),
+                Need::Game(GamePermission::Kick),
+                "kick banned players",
+            ),
+        ]
+    }
+
+    fn met(&self, need: &Need) -> bool {
+        match need {
+            Need::Post(channel) => self.postable(*channel).is_some(),
+            Need::Discord(_, held) => self.bot_has(*held),
+            Need::Webhooks(channels) => channels
+                .iter()
+                .all(|&channel| self.may_use_webhooks(channel)),
+            Need::Game(permission) => self.may_in_game(*permission),
+        }
+    }
+
+    // Whether the feature has what it needs. Its guard still checks that it is on.
+    pub(super) fn can_run(&self, feature: Feature) -> bool {
+        self.rows()
+            .iter()
+            .find(|row| row.feature == feature)
+            .is_some_and(|row| self.met(&row.need))
+    }
+
     pub(super) fn disabled(&self) -> Vec<Disabled> {
-        let mut disabled = self.discord_disabled();
-        disabled.extend(self.game_disabled());
-        disabled
+        self.rows()
+            .into_iter()
+            .filter(|row| row.on && !self.met(&row.need))
+            .filter_map(|row| {
+                Some(Disabled {
+                    area: row.area,
+                    line: self.disabled_line(&row)?,
+                    permission: match row.need {
+                        Need::Game(permission) => Some(permission),
+                        _ => None,
+                    },
+                })
+            })
+            .collect()
+    }
+
+    fn disabled_line(&self, row: &Row) -> Option<String> {
+        let what = row.what;
+        match &row.need {
+            Need::Post(channel) => channel.map(|channel| {
+                format!("{what} off until the bot can view and post in <#{channel}>.")
+            }),
+            Need::Discord(permission, _) => Some(format!("Give the bot {permission} to {what}.")),
+            Need::Webhooks(channels) => channels
+                .iter()
+                .find(|&&channel| !self.may_use_webhooks(channel))
+                .map(|channel| format!("Give the bot Manage Webhooks in <#{channel}> to {what}.")),
+            Need::Game(permission) => Some(format!(
+                "Give the bridge account {} in `/g permissions` to {what}.",
+                permission.name()
+            )),
+        }
     }
 
     pub(super) fn disabled_lines(&self) -> Vec<String> {
@@ -27,6 +261,87 @@ impl Core {
             .into_iter()
             .map(|disabled| disabled.line)
             .collect()
+    }
+
+    // Hypixel refused the feature a permission of the bridge account's rank.
+    pub(super) fn refused_in_game(&mut self, feature: Feature, now: Instant) -> Vec<Action> {
+        let permission = self.rows().into_iter().find_map(|row| match row.need {
+            Need::Game(permission) if row.feature == feature => Some(permission),
+            _ => None,
+        });
+        permission.map_or_else(Vec::new, |permission| {
+            self.forbidden_in_game(permission, now)
+        })
+    }
+
+    pub(super) fn able(&self) -> Able {
+        Able {
+            settings: self.settings.clone(),
+            met: self.rows().iter().map(|row| self.met(&row.need)).collect(),
+        }
+    }
+
+    // A feature starts once it has what it needs, and again when a setting that it runs with
+    // changes. A granted permission, a new setting, and a game permission tried again are
+    // the same change.
+    pub(super) fn start_able(&mut self, before: Able, now: Instant) -> Vec<Action> {
+        let mut starts: Vec<Start> = self
+            .rows()
+            .into_iter()
+            .zip(before.met)
+            .filter(|(row, met)| {
+                (!met && self.met(&row.need))
+                    || KEYS.into_iter().any(|key| {
+                        (row.keys)(key) && before.settings.get(key) != self.settings.get(key)
+                    })
+            })
+            .flat_map(|(row, _)| row.starts.iter().copied())
+            .collect();
+        starts.sort();
+        starts.dedup();
+        starts
+            .into_iter()
+            .flat_map(|start| self.start(start, &before.settings, now))
+            .collect()
+    }
+
+    fn start(&mut self, start: Start, before: &Settings, now: Instant) -> Vec<Action> {
+        match start {
+            Start::StatusCard if self.settings.log_channel().is_some() => {
+                vec![Action::alert(self.status_card())]
+            }
+            Start::SignUp if self.waitlist_sign_up() != self.settings.waitlist_channel() => {
+                let actions = self.waitlist_moved(now);
+                self.read_slots(now);
+                actions
+            }
+            Start::ForgetWebhookRefusals => {
+                let bridge = [
+                    self.settings.guild_channel(),
+                    self.settings.officer_channel(),
+                ];
+                for channel in bridge.into_iter().flatten() {
+                    self.forget_webhook_refusal(channel);
+                }
+                vec![]
+            }
+            // Without Manage Nicknames, Discord refused every rename, so the refusals say
+            // nothing.
+            Start::ForgetNicknameRefusals => {
+                self.forget_nickname_refusals();
+                vec![]
+            }
+            Start::Resync => self.resync(before),
+            Start::CheckSlots => {
+                self.check_slots(now);
+                vec![]
+            }
+            Start::RunRanksAgain => {
+                self.run_ranks_again();
+                vec![]
+            }
+            Start::StatusCard | Start::SignUp => vec![],
+        }
     }
 
     // The disabled features of a page, over its bottom row.
