@@ -2,7 +2,7 @@ use std::time::Instant;
 
 use super::cards::{RED, YELLOW, alert, login_prompt};
 use super::chat_line::ClassifiedLine;
-use super::{Action, Card, ChatText, Core, Event, OFFLINE, commands};
+use super::{Action, Card, ChatText, Core, Event, OFFLINE, Response, commands};
 
 impl Core {
     pub(super) fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
@@ -20,7 +20,18 @@ impl Core {
             Event::SlashCommand(command) => self
                 .refuse_other_server(command.server, &command.interaction)
                 .unwrap_or_else(|| self.slash_command(command, now)),
-            Event::Autocomplete(request) => self.suggest(request),
+            Event::Autocomplete(request) => {
+                if request
+                    .server
+                    .is_some_and(|server| self.is_other_server(server))
+                {
+                    return vec![Action::Respond {
+                        interaction: request.interaction,
+                        response: Response::Suggestions(Vec::new()),
+                    }];
+                }
+                self.suggest(request)
+            }
             Event::Connected(side) => self.set_connection(side, true, now),
             Event::Disconnected(side) => self.set_connection(side, false, now),
             Event::BridgeAccount { name, uuid } => {

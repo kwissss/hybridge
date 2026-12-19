@@ -42,15 +42,11 @@ impl Core {
                 ]),
             ];
         }
-        vec![
-            Block::Text("**Discord server**\nThe bridge works in this server only.".into()),
-            Block::Buttons(vec![button(
-                panel,
-                Control::Move,
-                "Move to another server",
-                Style::Danger,
-            )]),
-        ]
+        vec![Block::Section {
+            text: "**Move to another server**\nLets the bridge start over in another server."
+                .into(),
+            button: button(panel, Control::Move, "Move", Style::Danger),
+        }]
     }
 
     // The panel closes, because the next /config in any server opens a new one there. None

@@ -139,7 +139,7 @@ fn refusal(text: &str) -> Vec<Action> {
             interaction: press_interaction(),
             response: Response::PrivateCard(answer("Accept invitation", text, RED)),
         },
-        audit_at("Accept invitation", "/accept Steve", text, RED, 2),
+        audit_at("Accept invitation", "/g accept Steve", text, RED, 2),
     ]
 }
 

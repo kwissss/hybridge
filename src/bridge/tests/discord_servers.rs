@@ -1,4 +1,4 @@
-use super::panel::{click, input, labels, panel_of, rows, text};
+use super::panel::{click, input, panel_of, rows, text, values};
 use super::setting_entries::audits;
 use super::*;
 
@@ -277,7 +277,7 @@ fn moving_to_another_server_asks_first_and_forgets_the_server() {
     core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t1"), now);
     let page = core.handle(click("area:bridge_topic", &[], "b1"), now);
     assert!(
-        labels(panel_of(&page)).contains(&"Move to another server"),
+        values(panel_of(&page)).contains(&("Move to another server", "Move")),
         "{page:?}"
     );
     let by_officer = input("cfg:900:move:server", &[], &[OFFICER_ROLE], false, "b2");
@@ -290,7 +290,7 @@ fn moving_to_another_server_asks_first_and_forgets_the_server() {
     assert!(rows(panel_of(&asked)).contains(&vec!["Move", "Cancel"]));
     let cancelled = core.handle(click("cancel_move:server", &[], "b4"), now);
     assert!(!text(panel_of(&cancelled)).contains(MOVE_QUESTION));
-    assert!(labels(panel_of(&cancelled)).contains(&"Move to another server"));
+    assert!(values(panel_of(&cancelled)).contains(&("Move to another server", "Move")));
     core.handle(click("move:server", &[], "b5"), now);
     let moved = core.handle(click("confirm_move:server", &[], "b6"), now);
     assert_eq!(
@@ -360,7 +360,7 @@ fn the_server_from_a_variable_wins_and_never_moves() {
     assert_eq!(pins(&opened), Vec::<&Action>::new());
     let page = core.handle(click("area:bridge_topic", &[], "b1"), now);
     assert!(
-        !labels(panel_of(&page)).contains(&"Move to another server"),
+        !values(panel_of(&page)).contains(&("Move to another server", "Move")),
         "{page:?}"
     );
     for server in [SERVER, OTHER_SERVER] {
@@ -383,7 +383,7 @@ fn a_guild_channel_from_a_variable_hides_the_move() {
     core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t1"), now);
     let page = core.handle(click("area:bridge_topic", &[], "b1"), now);
     assert!(
-        !labels(panel_of(&page)).contains(&"Move to another server"),
+        !values(panel_of(&page)).contains(&("Move to another server", "Move")),
         "{page:?}"
     );
     let pressed = core.handle(click("confirm_move:server", &[], "b2"), now);

@@ -521,6 +521,9 @@ fn offline_invitations(line: &str) -> Option<Vec<(String, String)>> {
         .collect()
 }
 
+// What Hypixel shows the bridge account after it leaves its guild.
+pub(super) const LEFT_GUILD: &str = "You left the guild!";
+
 // Hypixel writes player names without colons, so a line with one is chat. "You left the
 // guild!" would otherwise read as the leave of a player named You.
 fn account_left(line: &str) -> Option<ChatLine> {
@@ -530,7 +533,7 @@ fn account_left(line: &str) -> Option<ChatLine> {
     line.lines()
         .map(str::trim)
         .find(|part| {
-            *part == "You left the guild!"
+            *part == LEFT_GUILD
                 || part
                     .strip_prefix("You were kicked from the guild by ")
                     .is_some_and(|kicker| !kicker.is_empty())

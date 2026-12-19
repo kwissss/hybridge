@@ -8,7 +8,7 @@ use super::{
     Argument, Definition, GUILD_MEMBER, Kind, Level, PLAYER, PLAYER_OR_EVERYONE, valid_player_name,
 };
 use crate::bridge::cards::unix;
-use crate::bridge::chat_line::ChatLine;
+use crate::bridge::chat_line::{ChatLine, LEFT_GUILD};
 use crate::bridge::directory::{Missing, Player};
 use crate::bridge::{Core, answer_style, durations, in_game};
 
@@ -186,23 +186,6 @@ pub const ACCEPT: Definition = officer(
     },
 );
 
-// Hypixel's invitation of the bridge account, from the Accept button in the log channel. It is
-// no slash command, and it has /accept's name because the game line is the same.
-pub const ACCEPT_INVITATION: Definition = Definition {
-    level: Level::Admin,
-    ..officer(
-        "accept",
-        "Accept invitation",
-        "Make the bridge account join the guild that invited it",
-        &[PLAYER],
-        Guild {
-            credit: false,
-            done: Some("Invitation accepted"),
-            ..plain(accept_line, joined)
-        },
-    )
-};
-
 pub const LEAVE: Definition = Definition {
     level: Level::Admin,
     ..officer(
@@ -359,7 +342,7 @@ fn setrank_line(input: &mut GuildInput) -> Result<String, &'static str> {
     Ok(format!("g setrank {player} {}", input.second))
 }
 
-fn accept_line(input: &mut GuildInput) -> Result<String, &'static str> {
+pub(super) fn accept_line(input: &mut GuildInput) -> Result<String, &'static str> {
     Ok(format!("g accept {}", player(input)?))
 }
 
@@ -434,13 +417,12 @@ fn accepted(reply: &Reply) -> bool {
 }
 
 // The guild announces the bridge account's own join, and Hypixel shows it to the account.
-fn joined(reply: &Reply) -> bool {
-    matches!(reply.chat, Some(ChatLine::AccountJoined { .. }))
-        || reply.by_bridge && reply.line.contains(" joined the guild!")
+pub(super) fn joined(reply: &Reply) -> bool {
+    matches!(reply.chat, Some(ChatLine::AccountJoined { .. })) || reply.own_join
 }
 
 fn left(reply: &Reply) -> bool {
-    reply.line == "You left the guild!"
+    reply.line == LEFT_GUILD
 }
 
 fn slowed(reply: &Reply) -> bool {

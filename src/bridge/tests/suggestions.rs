@@ -17,6 +17,7 @@ pub(super) fn typing(command: &str, option: &str, typed: &str) -> Event {
         command: command.into(),
         option: option.into(),
         typed: typed.into(),
+        server: None,
     })
 }
 
@@ -125,4 +126,30 @@ fn the_bridge_account_is_not_suggested() {
     feed(&mut core, four_members(), now + Duration::from_secs(6));
     let actions = core.handle(typing("kick", "player", ""), now + Duration::from_secs(7));
     assert_eq!(suggestions(actions), names(&["Alex", "Bob", "Steve"]));
+}
+
+#[test]
+fn another_server_gets_no_suggestions() {
+    let kept = Kept {
+        bridge_server: Some(SERVER),
+        ..stored(&["Steve"])
+    };
+    let (mut core, now) = ready_core_with(kept);
+    let on = |server| match typing("kick", "player", "st") {
+        Event::Autocomplete(request) => Event::Autocomplete(Autocomplete { server, ..request }),
+        event => event,
+    };
+    let actions = core.handle(on(Some(OTHER_SERVER)), now);
+    assert_eq!(
+        actions,
+        [Action::Respond {
+            interaction: interaction("a1"),
+            response: Response::Suggestions(Vec::new()),
+        }]
+    );
+    // A DM has no server.
+    for server in [Some(SERVER), None] {
+        let actions = core.handle(on(server), now);
+        assert_eq!(suggestions(actions), names(&["Steve"]), "{server:?}");
+    }
 }

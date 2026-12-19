@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use super::cards::escaped;
 use super::chat_line::Rejection;
+use super::commands::guild;
 use super::commands::moderation::invitation_alert;
 use super::directory::valid_player_name;
 use super::{AccountState, Action, Core, GREEN, ONLINE_LINE, Part, PlayerUuid, RED, YELLOW, alert};
@@ -280,12 +281,13 @@ impl Core {
     }
 
     // The member list and the online line show the new guild at once, ahead of the next retry
-    // and speak check. The daily rank run starts on a tick once Hypixel shows the account in
-    // the guild.
+    // and speak check and of the waiting messages. Each goes in first, so the member list goes
+    // in last to come before the online line. The daily rank run starts on a tick once Hypixel
+    // shows the account in the guild.
     pub(super) fn account_joined(&mut self, guild: Option<String>) {
         if self.bridge_account.joined(guild) {
+            self.probe(Probe::First);
             self.member_list_joined();
-            self.probe(Probe::Last);
         }
     }
 
@@ -309,7 +311,8 @@ impl Core {
                 Invited::AskAdmins => actions.push(invitation_alert(inviter, guild)),
                 Invited::Accept => {
                     self.bridge_account.accepting = true;
-                    self.send_queue.push(format!("g accept {inviter}"));
+                    let line = self.guild_line(&guild::ACCEPT, inviter, "");
+                    self.send_queue.push(line);
                     // The online line right after shows at once whether the account joined.
                     self.probe(Probe::Last);
                     actions.push(Action::alert(alert(

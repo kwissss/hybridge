@@ -218,6 +218,32 @@ fn join_answers_with_the_accounts_own_join() {
     );
 }
 
+// The join line counts by the player's UUID, so another player's rank that spells the
+// bridge account's name does not answer.
+#[test]
+fn join_answers_only_with_the_join_line_of_the_bridge_accounts_uuid() {
+    let (mut core, now) = connected_core();
+    core.handle(Event::Connected(Side::Discord), now);
+    core.handle(account_login("VIP"), now);
+    core.handle(line("You must be in a guild to use this command!"), now);
+    let asked = core.handle(admin_slash("join", &["MyGuild"]), now);
+    sends_over_time(&mut core, asked, now);
+    let later = now + Duration::from_secs(5);
+    let answered = |actions: &[Action]| {
+        actions
+            .iter()
+            .any(|action| matches!(action, Action::EditResponse { .. }))
+    };
+    let other = core.handle(line("[VIP] Steve joined the guild!"), later);
+    assert!(!answered(&other), "{other:?}");
+    let own = "[MVP+] VIP joined the guild!";
+    let joined = core.handle(line(own), later);
+    assert!(
+        joined.contains(&super::moderation::result("t1", "Join", own, GREEN)),
+        "{joined:?}"
+    );
+}
+
 // Hypixel shows the join to the guild and to the account, in either order.
 #[test]
 fn join_answers_once_with_the_first_of_the_two_join_lines() {

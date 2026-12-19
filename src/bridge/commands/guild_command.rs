@@ -24,6 +24,8 @@ pub struct Reply<'a> {
     pub(in crate::bridge) by_bridge: bool,
     // The whole chat line as the bridge classified it, which can hold more than the part.
     pub(in crate::bridge) chat: Option<&'a ChatLine>,
+    // The line is the guild's join line of the bridge account, by the player's UUID.
+    pub(in crate::bridge) own_join: bool,
 }
 
 // A command that cannot be undone from Discord, so the member types the name first.
