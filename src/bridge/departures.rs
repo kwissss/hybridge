@@ -4,7 +4,7 @@ use std::time::{Instant, SystemTime};
 use super::answer_style::plural;
 use super::cards::{escaped, unix};
 use super::chat_line::Notification;
-use super::directory::Player;
+use super::directory::{Player, Waiting};
 use super::{Action, Core, Part, PlayerUuid};
 
 // A leave or a kick of a guild member. The UUID keeps it across name changes.
@@ -22,6 +22,26 @@ pub enum Kick {
     // A player in the game, by UUID, or None while or when the player directory finds no
     // UUID for the name. Hypixel's kick line shows no reason.
     Game { by: Option<PlayerUuid> },
+}
+
+#[derive(Default)]
+pub struct Departures {
+    list: Vec<Departure>,
+    // A saved departure, by UUID and time, waits for the UUID of the kicker in the game.
+    pub(super) finding: Waiting<(PlayerUuid, SystemTime)>,
+}
+
+impl Departures {
+    pub fn new(list: Vec<Departure>) -> Self {
+        Self {
+            list,
+            finding: Waiting::default(),
+        }
+    }
+
+    fn save(&self) -> Action {
+        Action::Save(Part::Departures(self.list.clone()))
+    }
 }
 
 // Discord allows 4,000 characters of text in one card, and a reason can be long.
@@ -75,13 +95,13 @@ impl Core {
         if let Some(kicker) = kicker {
             let by = self.uuid_of(&kicker);
             if by.is_none() {
-                self.kicking.push(&kicker, (uuid, at));
+                self.departures.finding.push(&kicker, (uuid, at));
                 actions = self.find_uuid(&kicker, now);
             }
             kick = Some(Kick::Game { by });
         }
-        self.departures.push(Departure { uuid, at, kick });
-        actions.push(Action::Save(Part::Departures(self.departures.clone())));
+        self.departures.list.push(Departure { uuid, at, kick });
+        actions.push(self.departures.save());
         actions
     }
 
@@ -93,17 +113,19 @@ impl Core {
     ) -> Vec<Action> {
         let Some(departure) = self
             .departures
+            .list
             .iter_mut()
             .rfind(|departure| departure.uuid == uuid && departure.at == at)
         else {
             return vec![];
         };
         departure.kick = Some(Kick::Game { by: Some(by) });
-        vec![Action::Save(Part::Departures(self.departures.clone()))]
+        vec![self.departures.save()]
     }
 
     pub(super) fn kicker_uuids(&self) -> impl Iterator<Item = PlayerUuid> {
         self.departures
+            .list
             .iter()
             .filter_map(|departure| match &departure.kick {
                 Some(Kick::Game { by }) => *by,
@@ -114,6 +136,7 @@ impl Core {
     pub(super) fn history(&self, uuid: PlayerUuid) -> Option<String> {
         let departures: Vec<&Departure> = self
             .departures
+            .list
             .iter()
             .filter(|departure| departure.uuid == uuid)
             .collect();

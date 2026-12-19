@@ -80,6 +80,8 @@ mod welcome;
 mod writes;
 
 use super::*;
+use std::time::SystemTime;
+
 use crate::config::Source;
 use expected_cards::{
     alert, audited, card_text, card_to, entry, entry_at, entry_refusals, facts_of, facts_section,

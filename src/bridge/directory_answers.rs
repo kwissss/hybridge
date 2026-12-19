@@ -24,7 +24,7 @@ impl Core {
             actions.extend(self.notification_found(line, found, now));
         }
         // A kicker without a UUID leaves the kick without a kicker.
-        for ((uuid, at), found) in self.kicking.collect(announcement) {
+        for ((uuid, at), found) in self.departures.finding.collect(announcement) {
             if let Ok(kicker) = found {
                 actions.extend(self.kicker_found(uuid, at, kicker.uuid));
             }
