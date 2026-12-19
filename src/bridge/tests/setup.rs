@@ -63,6 +63,7 @@ fn an_admin_sees_a_log_in_button_and_no_one_sees_the_link_on_the_panel() {
                 id: format!("cfg:{PANEL}:login:account"),
                 label: "Log in".into(),
                 style: Style::Secondary,
+                disabled: false,
             },
         }),
         "{by_admin:?}"

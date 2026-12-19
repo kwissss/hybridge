@@ -96,7 +96,7 @@ fn mojang_names_a_member_from_the_guild_data_whom_the_bridge_never_saw() {
     );
     // The bridge account's UUID came from Mojang before, and Steve's from his last seen row.
     assert_eq!(fetches(&answer), [&Fetch::NameOfUuid(BOB)]);
-    assert!(edited(&answer).contains("⚫ **Bob** · not seen yet\n"));
+    assert!(edited(&answer).contains("⚫ **Bob**\n"));
     let named = core.handle(
         fetched(Fetch::NameOfUuid(BOB), MOJANG_BOB),
         later + Duration::from_secs(4),
@@ -114,9 +114,7 @@ fn mojang_names_a_member_from_the_guild_data_whom_the_bridge_never_saw() {
     );
     let shown = edited(&named);
     assert!(
-        shown.contains(
-            "⚫ **Bob** · not seen yet · 500 guild experience in 7 days · joined <t:1680000000:D>"
-        ),
+        shown.contains("⚫ **Bob** · 500 guild experience in 7 days · joined <t:1680000000:D>"),
         "{shown}"
     );
 }
@@ -148,7 +146,7 @@ fn a_stored_name_needs_no_mojang_request() {
     );
     assert_eq!(fetches(&answer), [&Fetch::NameOfUuid(STEVE)]);
     assert!(
-        edited(&answer).contains("⚫ **Bob** · not seen yet · 500 guild experience in 7 days"),
+        edited(&answer).contains("⚫ **Bob** · 500 guild experience in 7 days"),
         "{answer:?}"
     );
 }

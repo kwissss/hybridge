@@ -99,7 +99,7 @@ fn a_kicked_account_asks_admins_about_an_invitation() {
     assert_eq!(sends_over_time(&mut core, actions, now), []);
 }
 
-// From research of Hypixel's join notification, not captured, with the bridge account as the
+// Shaped like a join notification captured on 2026-12-19, with the bridge account as the
 // player.
 const JOINED: &str = "[VIP+] KRISTIAAAAAAAAAN joined the guild!";
 

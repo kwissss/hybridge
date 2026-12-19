@@ -288,6 +288,7 @@ impl Core {
                 id: format!("{NOTICE_UNLINK}{member}"),
                 label: "Unlink".into(),
                 style: Style::Danger,
+                disabled: false,
             };
             // A DM shows no server, so a link to the member's message says where it comes from.
             let below = server.map(|server| {

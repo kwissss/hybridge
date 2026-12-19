@@ -306,6 +306,7 @@ fn the_news_page_says_what_each_setting_does_beside_its_value() {
             id: format!("cfg:{}:toggle:{key}", super::panel::PANEL),
             label: "On".into(),
             style: Style::Success,
+            disabled: false,
         },
     };
     let expected = [

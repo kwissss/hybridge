@@ -16,6 +16,7 @@ fn the_member_hears_about_the_auto_link_once_when_they_next_speak() {
                     id: "unlink:9".into(),
                     label: "Unlink".into(),
                     style: Style::Danger,
+                    disabled: false,
                 }]),
             ],
         },

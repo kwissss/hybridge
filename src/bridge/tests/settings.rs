@@ -7,6 +7,7 @@ fn panel_button(id: &str, label: &str, style: Style) -> PanelButton {
         id: format!("cfg:{PANEL}:{id}"),
         label: label.into(),
         style,
+        disabled: false,
     }
 }
 

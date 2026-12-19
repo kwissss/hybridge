@@ -35,7 +35,8 @@ fn panel_in(actions: &[Action]) -> Panel {
         .expect("a panel")
 }
 
-fn turns(panel: &Panel) -> Vec<(&str, &str)> {
+// Each paging button with its ID and whether it is disabled.
+fn turns(panel: &Panel) -> Vec<(&str, &str, bool)> {
     panel
         .blocks
         .iter()
@@ -45,7 +46,7 @@ fn turns(panel: &Panel) -> Vec<(&str, &str)> {
         })
         .flatten()
         .filter(|button| matches!(button.label.as_str(), "Previous" | "Next"))
-        .map(|button| (button.label.as_str(), button.id.as_str()))
+        .map(|button| (button.label.as_str(), button.id.as_str(), button.disabled))
         .collect()
 }
 
@@ -87,15 +88,29 @@ fn a_long_list_shows_25_rows_on_each_page() {
         assert!(shown.contains("**Player\\_25**"), "{page}: {shown}");
         assert!(!shown.contains("Player\\_26"), "{page}: {shown}");
         assert!(shown.ends_with("-# Page 1 of 2"), "{page}: {shown}");
+        let first_page = format!("cfg:900:{page}:page:0");
         let next = format!("cfg:900:{page}:page:1");
-        assert_eq!(turns(&first), [("Next", next.as_str())], "{page}");
+        assert_eq!(
+            turns(&first),
+            [
+                ("Previous", first_page.as_str(), true),
+                ("Next", next.as_str(), false)
+            ],
+            "{page}"
+        );
         let second = panel_in(&core.handle(input(&next, &[], &[ADMIN_ROLE], false, "b2"), now));
         let shown = text(&second);
         assert!(shown.contains("**Player\\_26**"), "{page}: {shown}");
         assert!(!shown.contains("Player\\_25"), "{page}: {shown}");
         assert!(shown.ends_with("-# Page 2 of 2"), "{page}: {shown}");
-        let previous = format!("cfg:900:{page}:page:0");
-        assert_eq!(turns(&second), [("Previous", previous.as_str())], "{page}");
+        assert_eq!(
+            turns(&second),
+            [
+                ("Previous", first_page.as_str(), false),
+                ("Next", next.as_str(), true)
+            ],
+            "{page}"
+        );
     }
 }
 

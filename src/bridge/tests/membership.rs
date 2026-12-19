@@ -196,7 +196,7 @@ fn join_sends_a_request_to_the_guild() {
     );
 }
 
-// From research of Hypixel's join notification, not captured, with the bridge account as the
+// Shaped like a join notification captured on 2026-12-19, with the bridge account as the
 // player.
 const JOINED: &str = "[VIP+] KRISTIAAAAAAAAAN joined the guild!";
 

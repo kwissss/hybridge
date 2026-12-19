@@ -19,7 +19,7 @@ fn with_a_key_the_page_shows_guild_experience_and_the_join_date() {
          **Guild Master**\n\
          🟢 **KRISTIAAAAAAAAAN** · online now · 0 guild experience in 7 days · joined <t:1690000000:D>\n\
          **Member**\n\
-         ⚫ **Bob** · not seen yet\n\
+         ⚫ **Bob**\n\
          ⚫ **Steve** · seen <t:1690000000:R> · 12,345 guild experience in 7 days · joined <t:1700000000:D>"
     );
 }
@@ -62,7 +62,7 @@ fn without_a_key_the_page_asks_no_api() {
     let listed = feed(&mut core, steve_offline(), now + Duration::from_secs(6));
     // Only Mojang hears of Steve, whose name the directory does not know.
     assert_eq!(fetches(&listed), [&Fetch::UuidOfName("steve".into())]);
-    assert!(edited(&listed).ends_with("⚫ **Steve** · not seen yet"));
+    assert!(edited(&listed).ends_with("⚫ **Steve**"));
 }
 
 #[test]
@@ -78,7 +78,7 @@ fn a_failed_guild_answer_shows_the_game_data_with_a_note() {
          **Guild Master**\n\
          🟢 **KRISTIAAAAAAAAAN** · online now\n\
          **Member**\n\
-         ⚫ **Bob** · not seen yet\n\
+         ⚫ **Bob**\n\
          ⚫ **Steve** · seen <t:1690000000:R>\n\
          -# The Hypixel API didn't answer, so the guild data is missing."
     );
