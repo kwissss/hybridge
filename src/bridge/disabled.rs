@@ -278,7 +278,7 @@ impl Core {
                 .find(|&&channel| !self.access().manage_webhooks(channel))
                 .map(|channel| format!("until the bot has Manage Webhooks in <#{channel}>.")),
             Need::Game(permission) => Some(format!(
-                "until the bridge account has {} in `/g permissions`.",
+                "until the Guild Master gives the bridge account's rank the {} permission.",
                 permission.name()
             )),
         }

@@ -5,7 +5,7 @@ use super::member_list::ListAnnouncement;
 use super::panel_pages::Area;
 use super::{Action, Core};
 
-// A guild permission that a feature which runs on its own needs, as `/g permissions` names it.
+// A guild permission that a feature which runs on its own needs, as Hypixel names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum GamePermission {
     Invite,

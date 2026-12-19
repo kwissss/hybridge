@@ -165,7 +165,7 @@ impl Core {
         };
         if !self.can_run(Feature::BanKicks) {
             let text = format!(
-                "{player} joined the guild but is banned. Hybridge can't kick them until the bridge account has Kick Members in /g permissions."
+                "{player} joined the guild but is banned. Hybridge can't kick them until the Guild Master gives the bridge account's rank the Kick Members permission."
             );
             actions.push(Action::alert(alert(text, RED)));
             return actions;
