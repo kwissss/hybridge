@@ -255,7 +255,7 @@ impl HttpRequest {
 
     // On the span only, because a size would give the metric a series for each request.
     pub fn body_size(&self, bytes: usize) {
-        self.span.record("http.request.body.size", bytes);
+        self.span.record("http.request.body.size", bytes as i64);
     }
 
     // The components of a panel, which Discord limits to 40. An i64, because tracing-opentelemetry
@@ -271,7 +271,8 @@ impl HttpRequest {
         // metric alike.
         let failure = match outcome {
             Outcome::Status(status) => {
-                self.span.record("http.response.status_code", status);
+                self.span
+                    .record("http.response.status_code", i64::from(status));
                 self.attributes.push(KeyValue::new(
                     "http.response.status_code",
                     i64::from(status),
