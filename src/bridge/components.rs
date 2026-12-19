@@ -36,7 +36,7 @@ fn block_count(blocks: &[Block]) -> usize {
         .sum()
 }
 
-pub(super) fn component_count(panel: &Panel) -> usize {
+pub fn component_count(panel: &Panel) -> usize {
     // The container around the blocks.
     1 + block_count(&panel.blocks)
 }

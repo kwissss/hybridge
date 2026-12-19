@@ -136,7 +136,7 @@ pub use commands::approvals::PendingApproval;
 use commands::moderation::Moderation;
 use commands::online::OnlineList;
 pub use commands::{Argument, Definition, Kind, all as all_commands};
-pub use components::BUTTONS_IN_A_ROW;
+pub use components::{BUTTONS_IN_A_ROW, component_count};
 use connection::Connections;
 use departures::Departures;
 pub use departures::{Departure, Kick};

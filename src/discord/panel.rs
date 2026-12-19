@@ -18,8 +18,10 @@ use twilight_model::user::User;
 
 use super::application::Application;
 use super::http::{send, send_counted};
-use super::panel_components::{components, count, form_data, panel_data, text};
-use crate::bridge::{BotAccess, Event, InputKind, Interaction, Panel, PanelInput, PanelResponse};
+use super::panel_components::{components, form_data, panel_data, text};
+use crate::bridge::{
+    BotAccess, Event, InputKind, Interaction, Panel, PanelInput, PanelResponse, component_count,
+};
 use crate::telemetry;
 
 // The bot's access needs its own member and roles, and the panel needs the server's icon.
@@ -243,24 +245,28 @@ impl PanelPoster {
         let Some(application_id) = self.application_id().await else {
             return;
         };
-        let (kind, data) = match response {
+        let (kind, data, counted) = match response {
             PanelResponse::Open(panel) => (
                 InteractionResponseType::ChannelMessageWithSource,
                 panel_data(&panel),
+                Some(component_count(&panel)),
             ),
-            PanelResponse::Update(panel) => {
-                (InteractionResponseType::UpdateMessage, panel_data(&panel))
-            }
-            PanelResponse::Form { id, title, fields } => {
-                (InteractionResponseType::Modal, form_data(id, title, fields))
-            }
+            PanelResponse::Update(panel) => (
+                InteractionResponseType::UpdateMessage,
+                panel_data(&panel),
+                Some(component_count(&panel)),
+            ),
+            PanelResponse::Form { id, title, fields } => (
+                InteractionResponseType::Modal,
+                form_data(id, title, fields),
+                None,
+            ),
         };
         debug!(
             interaction = interaction.id.get(),
             callback = ?kind,
             "answering in a settings panel"
         );
-        let counted = data.components.as_deref().map(count);
         let response = InteractionResponse {
             kind,
             data: Some(data),
@@ -288,6 +294,7 @@ impl PanelPoster {
         panel: &Panel,
         below: Option<&str>,
     ) -> bool {
+        let counted = component_count(panel) + usize::from(below.is_some());
         let mut components = components(panel);
         components.extend(below.map(text));
         let sent = async {
@@ -305,7 +312,7 @@ impl PanelPoster {
                     .flags(MessageFlags::IS_COMPONENTS_V2 | MessageFlags::SUPPRESS_NOTIFICATIONS)
                     .components(&components)
                     .allowed_mentions(Some(&AllowedMentions::default())),
-                Some(count(&components)),
+                Some(counted),
             )
             .await?;
             Ok::<_, Box<dyn std::error::Error + Send + Sync>>(())
@@ -326,7 +333,7 @@ impl PanelPoster {
                 .components(&components)
                 .allowed_mentions(Some(&AllowedMentions::default()))
                 .reply(Id::from(message)),
-            Some(count(&components)),
+            Some(component_count(panel)),
         )
         .await;
         result
@@ -342,7 +349,7 @@ impl PanelPoster {
             return;
         };
         let components = components(panel);
-        let counted = count(&components);
+        let counted = component_count(panel);
         debug!(
             interaction = interaction.id.get(),
             components = counted,
