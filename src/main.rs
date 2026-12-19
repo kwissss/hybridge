@@ -30,6 +30,7 @@ use tracing::{Instrument, Span, error, info, info_span, warn};
 use crate::api::Api;
 use crate::bridge::{Core, Event, Key, SettingValue, Settings};
 use crate::config::{Config, HEALTH_PORT};
+use crate::discord::application::Application;
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
 use crate::discord::post::Poster;
@@ -111,11 +112,16 @@ async fn main() -> ExitCode {
     let api = Api::new(api_key.clone());
     // One client holds one rate limiter, so calls to the same route wait for each other.
     let discord = Arc::new(twilight_http::Client::new(token.clone()));
-    let poster = Arc::new(Poster::new(discord.clone(), Heads::new()));
+    let application = Arc::new(Application::new(discord.clone()));
+    let poster = Arc::new(Poster::new(
+        discord.clone(),
+        Heads::new(),
+        application.clone(),
+    ));
     let (posts, mut post_worker) = effects::spawn_queue();
     let (edits, mut edit_worker) = effects::spawn_queue();
     let (role_jobs, mut role_worker) = discord::role_sync::spawn(discord.clone(), priority.clone());
-    let panel_poster = Arc::new(PanelPoster::new(discord.clone()));
+    let panel_poster = Arc::new(PanelPoster::new(discord.clone(), application));
     let member_finder = Arc::new(MemberFinder::new(discord.clone()));
     let wall_start = SystemTime::now();
     let settings = Settings::new(

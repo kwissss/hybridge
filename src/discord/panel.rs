@@ -1,7 +1,6 @@
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
-use tokio::sync::OnceCell;
 use tracing::{debug, warn};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_http::Client;
@@ -17,6 +16,7 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, GuildMarker, UserMarker};
 use twilight_model::user::User;
 
+use super::application::Application;
 use super::http::send;
 use super::panel_components::{components, count, form_data, panel_data, text};
 use crate::bridge::{BotAccess, Event, Interaction, Panel, PanelInput, PanelResponse};
@@ -218,32 +218,19 @@ fn access(
 // Panels need no heads, so they get a poster of their own.
 pub struct PanelPoster {
     client: Arc<Client>,
-    application_id: OnceCell<Id<ApplicationMarker>>,
+    application: Arc<Application>,
 }
 
 impl PanelPoster {
-    pub fn new(client: Arc<Client>) -> Self {
+    pub fn new(client: Arc<Client>, application: Arc<Application>) -> Self {
         Self {
             client,
-            application_id: OnceCell::new(),
+            application,
         }
     }
 
     async fn application_id(&self) -> Option<Id<ApplicationMarker>> {
-        let fetched = self
-            .application_id
-            .get_or_try_init(|| async {
-                let application = send(&self.client, self.client.current_user_application())
-                    .await?
-                    .model()
-                    .await?;
-                Ok::<_, Box<dyn std::error::Error + Send + Sync>>(application.id)
-            })
-            .await;
-        fetched
-            .inspect_err(|err| warn!(error = %err, "cannot read the Discord application"))
-            .ok()
-            .copied()
+        self.application.id().await
     }
 
     pub async fn respond(&self, interaction: Interaction, response: PanelResponse) {

@@ -3,7 +3,6 @@ use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use tokio::sync::OnceCell;
 use tracing::warn;
 use twilight_http::request::channel::reaction::RequestReactionType;
 use twilight_http::{Client, Response as Posted};
@@ -19,6 +18,7 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::ApplicationMarker;
 use twilight_model::util::Timestamp;
 
+use super::application::Application;
 use super::card;
 use super::http::send;
 use super::retries::retried;
@@ -104,17 +104,17 @@ fn discord_button(button: &Button, enabled: bool) -> Component {
 
 pub struct Poster {
     pub(super) client: Arc<Client>,
-    application_id: OnceCell<Id<ApplicationMarker>>,
+    application: Arc<Application>,
     heads: Heads,
     webhooks: Webhooks,
 }
 
 impl Poster {
-    pub fn new(client: Arc<Client>, heads: Heads) -> Self {
+    pub fn new(client: Arc<Client>, heads: Heads, application: Arc<Application>) -> Self {
         Self {
             webhooks: Webhooks::new(client.clone()),
             client,
-            application_id: OnceCell::new(),
+            application,
             heads,
         }
     }
@@ -289,21 +289,7 @@ impl Poster {
     }
 
     pub(super) async fn application_id(&self) -> Option<Id<ApplicationMarker>> {
-        let fetched = self
-            .application_id
-            .get_or_try_init(|| async {
-                let response = send(&self.client, self.client.current_user_application()).await?;
-                let application = response.model().await?;
-                Ok::<_, Box<dyn std::error::Error + Send + Sync>>(application.id)
-            })
-            .await;
-        match fetched {
-            Ok(id) => Some(*id),
-            Err(err) => {
-                warn!(error = %err, "cannot read the Discord application");
-                None
-            }
-        }
+        self.application.id().await
     }
 
     pub async fn add_reaction(&self, channel: NonZeroU64, message: NonZeroU64, emoji: &str) {
