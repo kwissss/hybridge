@@ -38,6 +38,7 @@ mod last_seen;
 mod links;
 mod login_notices;
 mod logout;
+mod lookup_fetches;
 mod lookups;
 mod member_card;
 mod member_list;
