@@ -80,7 +80,7 @@ impl Core {
         let reason = reason.split_whitespace().collect::<Vec<_>>().join(" ");
         if reason.chars().count() > usize::from(LONGEST_REASON) {
             return Err(format!(
-                "The reason is too long. It fits {LONGEST_REASON} characters."
+                "The reason is too long. Shorten it to {LONGEST_REASON} characters or fewer."
             ));
         }
         // The purge skips members who are away, so a notice needs an end that admins accept.

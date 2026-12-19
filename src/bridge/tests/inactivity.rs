@@ -138,10 +138,9 @@ fn a_reason_over_100_characters_is_refused() {
             .any(|action| matches!(action, Action::Save(Part::InactivityNotices(_)))),
         "{actions:?}"
     );
-    assert!(
-        sends_over_time(&mut core, actions, now)
-            .contains(&gc("The reason is too long. It fits 100 characters.")),
-    );
+    assert!(sends_over_time(&mut core, actions, now).contains(&gc(
+        "The reason is too long. Shorten it to 100 characters or fewer."
+    )),);
 }
 
 #[test]
