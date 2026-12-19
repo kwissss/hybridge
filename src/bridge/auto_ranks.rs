@@ -348,14 +348,14 @@ impl Core {
         }
     }
 
-    // The confirmed rules take effect, and while automatic ranks are on, a run starts at once.
-    pub(super) fn confirm_rules(&mut self) -> Action {
-        self.auto_ranks.rules = self.auto_ranks.draft.clone();
+    // The confirmed rules take effect. None when they are the rules already.
+    pub(super) fn confirm_rules(&mut self) -> Option<Part> {
         self.auto_ranks.preview = None;
-        if self.settings.auto_ranks() && !self.auto_ranks.running {
-            self.auto_ranks.last_run = None;
+        if self.auto_ranks.draft == self.auto_ranks.rules {
+            return None;
         }
-        Action::Save(Part::RankRules(self.auto_ranks.rules.clone()))
+        self.auto_ranks.rules = self.auto_ranks.draft.clone();
+        Some(Part::RankRules(self.auto_ranks.rules.clone()))
     }
 
     // The UUIDs and the SkyBlock levels that the rules need and nobody asked for yet.

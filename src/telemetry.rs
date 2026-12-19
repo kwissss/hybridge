@@ -426,6 +426,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::PanelRespond { .. } => "panel_respond",
         Action::EditPanel { .. } => "edit_panel",
         Action::SaveSetting(_) => "save_setting",
+        Action::RecordChange(_) => "record_change",
         Action::ReconnectMinecraft => "reconnect_minecraft",
         Action::Logout => "logout",
         Action::Fetch(_) => "fetch",

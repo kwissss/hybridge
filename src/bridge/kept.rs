@@ -15,8 +15,9 @@ macro_rules! kept_state {
         #[cfg_attr(test, derive(Default))]
         pub struct Kept {
             $(pub $field: $type,)*
-            // The latest setting changes, newest first. Action::SaveSetting writes each one
-            // with its setting, so the change history is no part.
+            // The latest changes on /config, newest first. Action::SaveSetting writes a
+            // setting's change with the setting, and Action::RecordChange a change of kept
+            // state, so the change history is no part.
             pub history: Vec<Change>,
         }
 

@@ -326,7 +326,7 @@ fn history_line(change: &Change) -> String {
             key.label(),
             describe(key, change.new.as_deref())
         ),
-        None => format!("changed {}", change.setting),
+        None => format!("changed the {}", change.setting),
     };
     format!("-# <@{}> {what} · <t:{when}:R>", change.member)
 }
