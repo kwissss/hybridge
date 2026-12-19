@@ -35,6 +35,8 @@ pub struct Card {
     pub head: Option<CardHead>,
     pub sections: Vec<String>,
     pub buttons: Vec<Button>,
+    // A line under the buttons.
+    pub footnote: Option<String>,
 }
 
 // The player whose head a card shows. The card's text names the player.
@@ -66,6 +68,7 @@ impl Card {
             head: player.map(CardHead::Emoji),
             sections,
             buttons,
+            footnote: None,
         }
     }
 

@@ -25,11 +25,15 @@ fn a_kick_runs_only_after_the_officer_confirms() {
                         id: "confirm:600".into(),
                         label: "Confirm",
                         danger: true,
+                        emoji: None,
+                        disabled: false,
                     },
                     Button {
                         id: "cancel:600".into(),
                         label: "Cancel",
                         danger: false,
+                        emoji: None,
+                        disabled: false,
                     },
                 ],
                 ..answer("Kick", "Kick Steve? Reason: spam", YELLOW)

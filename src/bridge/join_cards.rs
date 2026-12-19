@@ -123,6 +123,8 @@ impl Core {
                 id: format!("{ACCEPT}{player}"),
                 label: "Accept",
                 danger: false,
+                emoji: None,
+                disabled: false,
             })
             .into_iter()
             .collect();

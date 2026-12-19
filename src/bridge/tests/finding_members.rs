@@ -87,6 +87,7 @@ fn a_name_that_one_member_has_opens_their_card() {
                 "Not banned".into(),
             ],
             buttons: card_buttons("Steve"),
+            footnote: None,
         })]
     );
 }
@@ -128,6 +129,7 @@ fn a_name_that_several_members_have_shows_a_menu_of_them() {
                 "Not banned".into(),
             ],
             buttons: card_buttons("Alex"),
+            footnote: None,
         })]
     );
 }

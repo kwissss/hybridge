@@ -52,6 +52,8 @@ pub(in crate::bridge) fn invitation_alert(invitation: &Invitation) -> Action {
         id: format!("{INVITATION_ACCEPT}{}", invitation.accept_as),
         label: "Accept",
         danger: false,
+        emoji: None,
+        disabled: false,
     };
     let card = Card {
         buttons: vec![button],

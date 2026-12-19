@@ -22,6 +22,8 @@ fn an_invitation_shows_the_inviter_and_its_button_accepts_the_hinted_name() {
                     id: "invitation-accept:Steve".into(),
                     label: "Accept",
                     danger: false,
+                    emoji: None,
+                    disabled: false,
                 }],
                 ..answer(
                     "Invitation",

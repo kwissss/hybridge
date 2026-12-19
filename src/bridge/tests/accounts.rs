@@ -158,6 +158,8 @@ fn a_link_attempt_without_a_code_or_from_discord_explains_the_way() {
                 id: "link-code".into(),
                 label: "Get a link code",
                 danger: false,
+                emoji: None,
+                disabled: false,
             }], ..answer(
                 "Link",
                 "To link, run /link here, then type `!link <code>` in guild chat. Not in the guild? Run /link with your Minecraft name. It checks your Hypixel profile for your Discord name.",
@@ -212,11 +214,15 @@ fn a_linked_member_hears_about_their_link() {
                     id: "link-code".into(),
                     label: "Link another account",
                     danger: false,
+                    emoji: None,
+                    disabled: false,
                 },
                 Button {
                     id: "unlink".into(),
                     label: "Unlink",
                     danger: true,
+                    emoji: None,
+                    disabled: false,
                 },
             ], ..answer(
                 "Link",

@@ -48,11 +48,15 @@ pub(super) fn waits(id: u64, title: &str, command: &str) -> Action {
                     id: format!("approve:{id}"),
                     label: "Approve",
                     danger: true,
+                    emoji: None,
+                    disabled: false,
                 },
                 Button {
                     id: format!("deny:{id}"),
                     label: "Deny",
                     danger: false,
+                    emoji: None,
+                    disabled: false,
                 },
             ],
             ..answer(
@@ -182,6 +186,7 @@ pub(super) fn told(text: &str) -> Action {
     Action::DirectMessage {
         member: OFFICER,
         card: Card {
+            footnote: None,
             color: RED,
             head: None,
             sections: vec![text.into()],

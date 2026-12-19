@@ -86,11 +86,15 @@ fn sign_up_buttons() -> Vec<Button> {
             id: format!("{SIGN_UP}join"),
             label: "Join",
             danger: false,
+            emoji: None,
+            disabled: false,
         },
         Button {
             id: format!("{SIGN_UP}leave"),
             label: "Leave",
             danger: false,
+            emoji: None,
+            disabled: false,
         },
     ]
 }

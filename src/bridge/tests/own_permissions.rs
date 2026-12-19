@@ -4,7 +4,8 @@ use super::join_requests::REQUEST;
 use super::panel::{click, text};
 use super::*;
 
-const ONLINE_LINE_BACK: &str = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
+pub(super) const ONLINE_LINE_BACK: &str =
+    "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
 const READ: &str = "g mypermissions";
 const FRAME: &str = "-----------------------------------------------------";
 

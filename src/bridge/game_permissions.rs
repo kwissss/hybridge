@@ -5,18 +5,21 @@ use super::member_list::ListAnnouncement;
 use super::panel_pages::Area;
 use super::{Action, Core};
 
-// A guild permission that a feature which runs on its own needs, as Hypixel names it.
+// A guild permission that a feature which runs on its own, or a button of the member card,
+// needs, as Hypixel names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum GamePermission {
     Invite,
     ChangeRanks,
+    MuteMembers,
     Kick,
 }
 
 impl GamePermission {
-    const ALL: [GamePermission; 3] = [
+    const ALL: [GamePermission; 4] = [
         GamePermission::Invite,
         GamePermission::ChangeRanks,
+        GamePermission::MuteMembers,
         GamePermission::Kick,
     ];
 
@@ -24,6 +27,7 @@ impl GamePermission {
         match self {
             GamePermission::Invite => "Invite members",
             GamePermission::ChangeRanks => "Change ranks",
+            GamePermission::MuteMembers => "Mute Members",
             GamePermission::Kick => "Kick Members",
         }
     }

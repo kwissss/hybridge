@@ -127,6 +127,7 @@ fn each_change_on_the_page_is_saved_and_audited() {
         [&Part::RolePermissions(vec![helper(&["invite"], None)])]
     );
     let entry = Card {
+        footnote: None,
         color: YELLOW,
         head: Some(CardHead::Picture(AVATAR.into())),
         sections: vec![

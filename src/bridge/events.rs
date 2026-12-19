@@ -199,6 +199,9 @@ pub struct Button {
     pub id: String,
     pub label: &'static str,
     pub danger: bool,
+    pub emoji: Option<&'static str>,
+    // A grey button, which Discord shows but does not let anyone press.
+    pub disabled: bool,
 }
 
 // A chat line as the game shows it: the text, and the colors that start at

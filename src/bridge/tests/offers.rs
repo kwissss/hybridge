@@ -25,16 +25,22 @@ pub(super) fn offer_buttons() -> Vec<Button> {
             id: "offer:invite".into(),
             label: "Send the invite again",
             danger: false,
+            emoji: None,
+            disabled: false,
         },
         Button {
             id: "offer:later".into(),
             label: "Later",
             danger: false,
+            emoji: None,
+            disabled: false,
         },
         Button {
             id: "offer:decline".into(),
             label: "No thanks",
             danger: true,
+            emoji: None,
+            disabled: false,
         },
     ]
 }
@@ -47,7 +53,7 @@ fn offer_dm() -> Action {
 fn offer_dm_with(head: &str) -> Action {
     untagged_post(Post::Dm {
         member: id(8),
-        card: Card {
+        card: Card { footnote: None,
             color: GREEN,
             head: None,
             sections: vec![
@@ -65,6 +71,7 @@ fn offer_dm_with(head: &str) -> Action {
 // The offer DM after the offer ended, with Steve's head by the UUID that the offer found.
 pub(super) fn offer_card(text: &str, color: u32, buttons: Vec<Button>) -> Card {
     Card {
+        footnote: None,
         color,
         head: None,
         sections: vec![format!("## 🎟️ Waitlist offer\n{text}")],

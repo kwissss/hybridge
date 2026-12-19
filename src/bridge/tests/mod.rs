@@ -281,6 +281,7 @@ fn join_card(section: &str) -> Action {
     Action::PostCard {
         channel: GUILD_CHANNEL,
         card: Card {
+            footnote: None,
             color: GREEN,
             head: None,
             sections: vec![section.into()],

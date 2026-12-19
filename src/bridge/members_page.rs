@@ -59,10 +59,15 @@ impl Core {
             return match PlayerUuid::parse(value) {
                 Some(uuid) => {
                     let player = self.shown_name(&uuid).to_string();
-                    Answer::Reply(self.member_picked(Some(uuid), &player, interaction))
+                    Answer::Reply(self.member_picked(
+                        Some(uuid),
+                        &player,
+                        &input.roles,
+                        interaction,
+                    ))
                 }
                 None if valid_player_name(value) => {
-                    Answer::Reply(self.member_picked(None, value, interaction))
+                    Answer::Reply(self.member_picked(None, value, &input.roles, interaction))
                 }
                 None => Answer::Redraw(vec![]),
             };
@@ -86,7 +91,7 @@ impl Core {
                 let interaction = input.interaction.clone();
                 let (uuid, player) = (member.uuid, member.name.to_string());
                 self.members.found.remove(&panel);
-                return Answer::Reply(self.member_picked(uuid, &player, interaction));
+                return Answer::Reply(self.member_picked(uuid, &player, &input.roles, interaction));
             }
             self.members.found.insert(panel, part.into());
         }

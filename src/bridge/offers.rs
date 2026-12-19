@@ -56,16 +56,22 @@ fn offer_buttons() -> Vec<Button> {
             id: format!("{OFFER}invite"),
             label: "Send the invite again",
             danger: false,
+            emoji: None,
+            disabled: false,
         },
         Button {
             id: format!("{OFFER}later"),
             label: "Later",
             danger: false,
+            emoji: None,
+            disabled: false,
         },
         Button {
             id: format!("{OFFER}decline"),
             label: "No thanks",
             danger: true,
+            emoji: None,
+            disabled: false,
         },
     ]
 }

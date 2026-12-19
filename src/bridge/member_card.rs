@@ -1,8 +1,11 @@
+use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::bans::Ban;
 use super::cards::{RED, escaped, unix};
 use super::commands::{Definition, ModerationCommand, bans, guild};
+use super::game_permissions::GamePermission;
+use super::guild_ranks::GUILD_MASTER;
 use super::last_seen::Presence;
 use super::officer_actions::{Asker, Reply};
 use super::panel_view::BLURPLE;
@@ -23,7 +26,11 @@ pub(super) fn card_button(id: &str) -> Option<&str> {
 struct CardAction {
     definition: &'static Definition,
     label: &'static str,
+    emoji: &'static str,
     danger: bool,
+    // The bridge account's guild permission for the command in the game. None for a ban, which
+    // only Hybridge keeps.
+    permission: Option<GamePermission>,
     // A form asks for the arguments after the player, with these labels.
     fields: &'static [&'static str],
 }
@@ -32,46 +39,109 @@ const ACTIONS: [CardAction; 7] = [
     CardAction {
         definition: &guild::PROMOTE,
         label: "Promote",
+        emoji: "⬆️",
         danger: false,
+        permission: Some(GamePermission::ChangeRanks),
         fields: &[],
     },
     CardAction {
         definition: &guild::DEMOTE,
         label: "Demote",
+        emoji: "⬇️",
         danger: false,
+        permission: Some(GamePermission::ChangeRanks),
         fields: &[],
     },
     CardAction {
         definition: &guild::SETRANK,
         label: "Set rank",
+        emoji: "🎖️",
         danger: false,
+        permission: Some(GamePermission::ChangeRanks),
         fields: &["Rank"],
     },
     CardAction {
         definition: &guild::MUTE,
         label: "Mute",
+        emoji: "🔇",
         danger: false,
+        permission: Some(GamePermission::MuteMembers),
         fields: &["Duration, such as 30m or 2 weeks"],
     },
     CardAction {
         definition: &guild::UNMUTE,
         label: "Unmute",
+        emoji: "🔊",
         danger: false,
+        permission: Some(GamePermission::MuteMembers),
         fields: &[],
     },
     CardAction {
         definition: &guild::KICK,
         label: "Kick",
+        emoji: "👢",
         danger: true,
+        permission: Some(GamePermission::Kick),
         fields: &["Reason"],
     },
     CardAction {
         definition: &bans::BAN,
         label: "Ban",
+        emoji: "🔨",
         danger: true,
+        permission: None,
         fields: &["Reason", "Duration, such as 30d. Empty for forever"],
     },
 ];
+
+// Why a button of the card is grey, in the order that a button gives its reason.
+#[derive(Clone, Copy, PartialEq)]
+enum Grey {
+    Level,
+    Rank,
+    Permission(GamePermission),
+}
+
+// The line under the buttons, with each reason once.
+fn footnote(greys: &[(&CardAction, Grey)]) -> Option<String> {
+    let mut lines = Vec::new();
+    let has = |reason| greys.iter().any(|&(_, grey)| grey == reason);
+    if has(Grey::Level) {
+        lines.push("You need an officer role for the grey buttons.".to_string());
+    }
+    if has(Grey::Rank) {
+        lines.push("Their rank is too high for the bridge account.".into());
+    }
+    let mut labels = Vec::new();
+    let mut permissions = Vec::new();
+    for &(action, grey) in greys {
+        if let Grey::Permission(permission) = grey {
+            labels.push(action.label);
+            if !permissions.contains(&permission.name()) {
+                permissions.push(permission.name());
+            }
+        }
+    }
+    if !labels.is_empty() {
+        let verb = if labels.len() == 1 { "is" } else { "are" };
+        let plural = if permissions.len() == 1 { "" } else { "s" };
+        lines.push(format!(
+            "{} {verb} off until the bridge account's rank has the {} permission{plural}.",
+            and_list(&labels),
+            and_list(&permissions)
+        ));
+    }
+    (!lines.is_empty()).then(|| format!("-# {}", lines.join(" ")))
+}
+
+fn and_list(items: &[&str]) -> String {
+    match items {
+        [] => String::new(),
+        [one] => (*one).into(),
+        [first, second] => format!("{first} and {second}"),
+        [others @ .., last] => format!("{}, and {last}", others.join(", ")),
+    }
+}
 
 fn ban_text(ban: &Ban) -> String {
     let ends = match ban.until {
@@ -91,6 +161,7 @@ impl Core {
         &self,
         uuid: Option<PlayerUuid>,
         player: &str,
+        roles: &[NonZeroU64],
         interaction: Interaction,
     ) -> Vec<Action> {
         let facts = uuid.map(|uuid| self.member_facts(uuid));
@@ -119,27 +190,64 @@ impl Core {
             (Some(_), Some(ban)) => ban_text(ban),
             (Some(_), None) => "Not banned".into(),
         };
+        let beyond_reach = self.beyond_reach(uuid);
+        let mut greys = Vec::new();
         let buttons = ACTIONS
             .iter()
-            .map(|action| Button {
-                id: format!("{CARD}{}:{player}", action.definition.name),
-                label: action.label,
-                danger: action.danger,
+            .map(|action| {
+                let grey = self.grey(action, roles, beyond_reach);
+                greys.extend(grey.map(|grey| (action, grey)));
+                Button {
+                    id: format!("{CARD}{}:{player}", action.definition.name),
+                    label: action.label,
+                    danger: action.danger,
+                    emoji: Some(action.emoji),
+                    disabled: grey.is_some(),
+                }
             })
             .collect();
-        let card = Card::in_depth(
-            if ban.is_some() { RED } else { BLURPLE },
-            uuid,
-            vec![
-                format!("## {}\nRank **{rank}**\n{seen}\n{link}", escaped(player)),
-                ban_line,
-            ],
-            buttons,
-        );
+        let card = Card {
+            footnote: footnote(&greys),
+            ..Card::in_depth(
+                if ban.is_some() { RED } else { BLURPLE },
+                uuid,
+                vec![
+                    format!("## {}\nRank **{rank}**\n{seen}\n{link}", escaped(player)),
+                    ban_line,
+                ],
+                buttons,
+            )
+        };
         vec![Action::Respond {
             interaction,
             response: Response::PrivateCard(card),
         }]
+    }
+
+    // The card keeps to the roles, so Manage Server, which opens the panel, counts for nothing.
+    fn grey(&self, action: &CardAction, roles: &[NonZeroU64], beyond_reach: bool) -> Option<Grey> {
+        if self.level_for(roles, action.definition) < action.definition.level {
+            return Some(Grey::Level);
+        }
+        let permission = action.permission?;
+        if beyond_reach {
+            return Some(Grey::Rank);
+        }
+        (!self.may_in_game(permission)).then_some(Grey::Permission(permission))
+    }
+
+    // Hypixel acts on no member at or above the bridge account's rank, and on no Guild Master.
+    // A member or a bridge account of an unknown rank is in reach until the gates find out.
+    fn beyond_reach(&self, uuid: Option<PlayerUuid>) -> bool {
+        let Some(uuid) = uuid else {
+            return false;
+        };
+        let Some(place) = self.member_place(uuid) else {
+            return false;
+        };
+        let reach = self.rank_reach();
+        reach.account().is_some() && !reach.reaches(place)
+            || self.listed_rank(uuid) == Some(&GUILD_MASTER.into())
     }
 
     // The button's ID names the command and the player, such as member:kick:Steve.

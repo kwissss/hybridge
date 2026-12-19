@@ -33,11 +33,15 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
                         id: "confirm:600".into(),
                         label: "Confirm",
                         danger: true,
+                        emoji: None,
+                        disabled: false,
                     },
                     Button {
                         id: "cancel:600".into(),
                         label: "Cancel",
                         danger: false,
+                        emoji: None,
+                        disabled: false,
                     },
                 ],
                 ..answer(
