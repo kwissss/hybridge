@@ -13,14 +13,16 @@ pub(super) enum GamePermission {
     ChangeRanks,
     MuteMembers,
     Kick,
+    ModifyMotd,
 }
 
 impl GamePermission {
-    const ALL: [GamePermission; 4] = [
+    const ALL: [GamePermission; 5] = [
         GamePermission::Invite,
         GamePermission::ChangeRanks,
         GamePermission::MuteMembers,
         GamePermission::Kick,
+        GamePermission::ModifyMotd,
     ];
 
     pub(super) fn name(self) -> &'static str {
@@ -29,6 +31,7 @@ impl GamePermission {
             GamePermission::ChangeRanks => "Change ranks",
             GamePermission::MuteMembers => "Mute Members",
             GamePermission::Kick => "Kick Members",
+            GamePermission::ModifyMotd => "Modify Guild MOTD",
         }
     }
 }

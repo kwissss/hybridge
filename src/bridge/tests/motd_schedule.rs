@@ -7,15 +7,15 @@ use super::*;
 // The wall clock at ready_core's now: 2023-11-14 22:13:22 UTC.
 const NOW: u64 = 1_700_000_002;
 // 2023-11-14 23:00 UTC.
-const START: u64 = 1_700_002_800;
+pub(super) const START: u64 = 1_700_002_800;
 // 2023-11-15 00:00 UTC.
-const END: u64 = 1_700_006_400;
+pub(super) const END: u64 = 1_700_006_400;
 
-fn wall(now: Instant, unix: u64) -> Instant {
+pub(super) fn wall(now: Instant, unix: u64) -> Instant {
     now + Duration::from_secs(unix - NOW)
 }
 
-fn schedule(previous: Option<&[&str]>) -> MotdSchedule {
+pub(super) fn schedule(previous: Option<&[&str]>) -> MotdSchedule {
     MotdSchedule {
         lines: vec!["Event at 11!".into()],
         start: unix_time(START),
@@ -38,7 +38,7 @@ fn scheduled(core: &mut Core, end: &str, now: Instant) -> Vec<Action> {
     core.handle(officer("motd:confirm", &[], "b2"), now)
 }
 
-fn officer_posts(actions: &[Action]) -> Vec<String> {
+pub(super) fn officer_posts(actions: &[Action]) -> Vec<String> {
     actions
         .iter()
         .filter_map(|action| match action {
@@ -51,7 +51,7 @@ fn officer_posts(actions: &[Action]) -> Vec<String> {
         .collect()
 }
 
-fn saved(actions: &[Action]) -> Vec<&Option<MotdSchedule>> {
+pub(super) fn saved(actions: &[Action]) -> Vec<&Option<MotdSchedule>> {
     actions
         .iter()
         .filter_map(|action| match action {

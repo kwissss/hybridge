@@ -3,11 +3,12 @@ use std::time::Instant;
 
 use super::commands::Level;
 use super::connection::NOT_CONNECTED;
+use super::disabled::Feature;
 use super::motd::{MAX_LINES, Purpose, numbered};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
-use super::{Core, FormField, PanelResponse};
+use super::{Core, FormField, PanelButton, PanelResponse};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
@@ -66,12 +67,15 @@ impl Core {
                 blocks.push(Block::Text(text));
                 blocks.push(Block::Section {
                     text: format!("**{name}**\nChanges the guild's MOTD now."),
-                    button: button(
-                        panel,
-                        Control::Page(Area::Motd, "edit".into()),
-                        label,
-                        Style::Secondary,
-                    ),
+                    button: PanelButton {
+                        disabled: !self.can_run(Feature::MotdChanges),
+                        ..button(
+                            panel,
+                            Control::Page(Area::Motd, "edit".into()),
+                            label,
+                            Style::Secondary,
+                        )
+                    },
                 });
             }
         }

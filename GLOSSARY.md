@@ -109,7 +109,7 @@ The steps of a first run at the top of the overview, each done or not done. Thre
 _Avoid_: Wizard, onboarding, setup guide
 
 **Disabled feature**:
-A feature that the bridge does not run because it lacks a permission: on Discord, a channel that the bot cannot view and post in, or Manage Roles, Manage Nicknames, or Manage Webhooks; in the game, a guild permission of the bridge account's rank that a feature which runs on its own needs, such as auto-accept, the waitlist offers, automatic ranks, or the kick of a banned player. The bridge reads its rank's permissions with `/g mypermissions` after a login once Hypixel shows the account in a guild, after the account's own join, and on Check again. A permission that the read does not list disables its features before anything fails, and a read that lists it ends that. A refusal from Hypixel disables the feature too. Admins can still set the feature up. Its page and the overview name the permission. A Discord feature starts once the bot has the permission, which the bridge learns from each change on the Discord server. A game feature tries again a day after the refusal or the read, at once on Check again on its page, and when the bridge account's rank changes. A command that an officer runs once, such as /kick, is never disabled and answers with Hypixel's refusal.
+A feature that the bridge does not run because it lacks a permission: on Discord, a channel that the bot cannot view and post in, or Manage Roles, Manage Nicknames, or Manage Webhooks; in the game, a guild permission of the bridge account's rank that a feature which runs on its own needs, such as auto-accept, the waitlist offers, automatic ranks, or the kick of a banned player, or Modify Guild MOTD for MOTD changes. The bridge reads its rank's permissions with `/g mypermissions` after a login once Hypixel shows the account in a guild, after the account's own join, and on Check again. A permission that the read does not list disables its features before anything fails, and a read that lists it ends that. A refusal from Hypixel disables the feature too. Admins can still set the feature up. Its page and the overview name the permission. A Discord feature starts once the bot has the permission, which the bridge learns from each change on the Discord server. A game feature tries again a day after the refusal or the read, at once on Check again on its page, and when the bridge account's rank changes. A command that an officer runs once, such as /kick, is never disabled and answers with Hypixel's refusal. MOTD changes are the exception: while they are off, the MOTD page greys out its Set or Edit button and its Schedule button.
 _Avoid_: Warning, broken feature, missing permission alert
 
 **Rank picker**:
@@ -117,11 +117,11 @@ The guild's ranks on a page, for an admin to choose from: the protected ranks, t
 _Avoid_: Rank selector, rank menu
 
 **MOTD**:
-The guild's message of the day: up to 9 lines that Hypixel shows to guild members when they log in. Officers edit it on the MOTD page.
+The guild's message of the day: up to 9 lines that Hypixel shows to guild members when they log in. Officers edit it on the MOTD page. MOTD changes, from the page or from a scheduled MOTD, are a disabled feature while the bridge account's rank lacks the Modify Guild MOTD permission.
 _Avoid_: Welcome message (the line for a player who joins), guild description
 
 **Scheduled MOTD**:
-A MOTD that the bridge writes at a start time that an officer sets on the MOTD page. At the optional end time, the bridge writes the MOTD from before again, unless someone changed the MOTD in the game in between. There is one schedule at a time.
+A MOTD that the bridge writes at a start time that an officer sets on the MOTD page. At the optional end time, the bridge writes the MOTD from before again, unless someone changed the MOTD in the game in between. There is one schedule at a time. While MOTD changes are off, a start or an end that comes due waits until they are on again, and Hypixel's refusal of the permission leaves the schedule waiting too. A schedule whose end passes before it starts ends, and officers hear why.
 _Avoid_: Timed MOTD, MOTD event
 
 **Member list**:
