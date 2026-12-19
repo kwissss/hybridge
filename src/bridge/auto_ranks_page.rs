@@ -41,6 +41,8 @@ const OUTSIDE_GUILD: &str =
 const RANKS_FAILED: &str = "Hypixel didn't send the guild's ranks. Open the page again.";
 const NO_RANKS: &str =
     "The guild has no ranks to climb yet. Add ranks in the game, then open this page again.";
+// Without a key, only the member list names ranks, and it names only the ranks that members hold.
+const NO_HELD_RANKS: &str = "No member holds a rank to climb yet. Ranks that nobody holds show here with a Hypixel API key, or once a member holds one.";
 const NONE_BELOW: &str = "Nobody can move up, because no rank is below the bridge account's rank.";
 
 const OFF: &str = "Write a whole number above 0, such as 30, or off.";
@@ -186,8 +188,9 @@ impl Core {
         } else {
             match reach.account() {
                 None => RANK_UNKNOWN,
-                Some(own) if self.guild_ranks().above(own).is_none() => NO_RANKS,
-                Some(_) => NONE_BELOW,
+                Some(own) if self.guild_ranks().above(own).is_some() => NONE_BELOW,
+                Some(_) if !self.settings.lookups() => NO_HELD_RANKS,
+                Some(_) => NO_RANKS,
             }
         })
     }

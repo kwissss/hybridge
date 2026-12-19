@@ -304,10 +304,8 @@ fn hypixels_refusal_of_an_auto_accept_goes_into_the_audit_entry() {
 
 // From Hypixel's rejections of a guild command, not captured for /g accept.
 pub(super) const NO_INVITES: &str = "You do not have permission to invite players!";
-const DISABLED: &str =
-    "> ⚠️ **Auto-accept is off** until the bridge account has Invite members in `/g permissions`.";
-const PROBLEM: &str =
-    "Auto-accept is off until the bridge account has Invite members in `/g permissions`.";
+const DISABLED: &str = "> ⚠️ **Auto-accept is off** until the Guild Master gives the bridge account's rank the Invite members permission.";
+const PROBLEM: &str = "Auto-accept is off until the Guild Master gives the bridge account's rank the Invite members permission.";
 
 fn joining_page(core: &mut Core, now: Instant) -> String {
     let opened = core.handle(
@@ -359,7 +357,8 @@ fn auto_accept_refused_for_a_permission_stops_until_checked_again() {
         !super::panel::text(super::panel::panel_of(&checked)).contains("Disabled"),
         "{checked:?}"
     );
-    assert!(accepts(&core.handle(line(REQUEST), later)));
+    let request = core.handle(line(REQUEST), later);
+    assert!(accepts(&sends_over_time(&mut core, request, later)));
 }
 
 #[test]

@@ -280,6 +280,8 @@ pub struct Core {
     // The last write to the database failed.
     writes_failing: bool,
     game_refusals: GameRefusals,
+    // A login or a join of the bridge account waits to read its permissions.
+    permissions_read_due: bool,
 }
 
 impl Core {
@@ -361,6 +363,7 @@ impl Core {
             head_emojis: HeadEmojis::default(),
             writes_failing: false,
             game_refusals: GameRefusals::default(),
+            permissions_read_due: false,
         }
     }
 

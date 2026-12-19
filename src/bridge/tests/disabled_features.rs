@@ -212,7 +212,7 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "joining",
-        line: "> ⚠️ **Auto-accept is off** until the bridge account has Invite members in `/g permissions`.",
+        line: "> ⚠️ **Auto-accept is off** until the Guild Master gives the bridge account's rank the Invite members permission.",
         under: Some("Auto-accept"),
         withheld: || {
             let (mut core, now) = connected_core_with(auto_accept(0));
@@ -222,11 +222,14 @@ const GATED: [Gated; 12] = [
             (core, now + Duration::from_secs(60), actions)
         },
         grant: || check_again("joining"),
-        runs: |core, _, now| accepts(&core.handle(line(REQUEST), now)),
+        runs: |core, _, now| {
+            let request = core.handle(line(REQUEST), now);
+            accepts(&sent(core, request, now))
+        },
     },
     Gated {
         page: "joining",
-        line: "> ⚠️ **Waitlist is off** until the bridge account has Invite members in `/g permissions`.",
+        line: "> ⚠️ **Waitlist is off** until the Guild Master gives the bridge account's rank the Invite members permission.",
         under: Some("Waitlist"),
         withheld: || {
             let (mut core, now) = core_with_offer();
@@ -242,7 +245,7 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "bans",
-        line: "> ⚠️ **Kicking banned players is off** until the bridge account has Kick Members in `/g permissions`.",
+        line: "> ⚠️ **Kicking banned players is off** until the Guild Master gives the bridge account's rank the Kick Members permission.",
         under: None,
         withheld: || {
             let (mut core, now) = core_with_ban(ban("griefing", None));
@@ -262,7 +265,7 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "auto_ranks",
-        line: "> ⚠️ **Automatic ranks are off** until the bridge account has Change ranks in `/g permissions`.",
+        line: "> ⚠️ **Automatic ranks are off** until the Guild Master gives the bridge account's rank the Change ranks permission.",
         under: Some("Automatic ranks"),
         withheld: || {
             let rules = vec![

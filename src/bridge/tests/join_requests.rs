@@ -1,5 +1,6 @@
 use super::auto_links::{MOJANG_POLARBLUNK, directory_knows, link};
 use super::moderation::{audit, officer_slash, press, result, slash_interaction};
+use super::own_permissions::all_permissions;
 use super::waitlist::{open_waitlist, state};
 use super::*;
 
@@ -27,7 +28,8 @@ fn in_guild_core() -> (Core, Instant) {
         line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online."),
         now,
     );
-    (core, now)
+    all_permissions(&mut core, now);
+    (core, now + Duration::from_secs(1))
 }
 
 fn accept_button(player: &str) -> Button {
@@ -354,12 +356,13 @@ fn an_officer_accepts_a_join_request_with_the_button() {
         after_the_wait(&mut core, line(JOINED), now),
         [
             result("b1", "Accept", JOINED, GREEN),
-            entry(
+            entry_at(
                 "Join request accepted",
                 JOINED,
                 GREEN,
                 None,
-                &[("Player", "Steve"), ("By", "<@7>")]
+                &[("Player", "Steve"), ("By", "<@7>")],
+                3
             ),
             Action::Fetch(Fetch::UuidOfName("steve".into())),
             steve_joined(),
@@ -415,12 +418,13 @@ fn accepting_without_a_request_says_who_has_none() {
         core.handle(line("Already in a guild!"), now),
         [
             result("t1", "Accept", reply, RED),
-            entry(
+            entry_at(
                 "Accept",
                 reply,
                 RED,
                 Some(members_page::BRIDGE_ACCOUNT),
-                &[("Player", "KRISTIAAAAAAAAAN"), ("By", "<@7>")]
+                &[("Player", "KRISTIAAAAAAAAAN"), ("By", "<@7>")],
+                3
             ),
         ]
     );

@@ -74,6 +74,7 @@ mod offer_endings;
 mod offers;
 mod officer_actions;
 mod online;
+mod own_permissions;
 mod panel;
 mod panel_access;
 mod panel_components;

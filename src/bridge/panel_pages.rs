@@ -167,7 +167,8 @@ pub(super) enum Control {
     Set(Key),
     Toggle(Key),
     Rank(Rank),
-    // Features of the page that Hypixel refused for a permission try again.
+    // Features of the page that lack a permission in the game try again, and the bridge reads its
+    // permissions.
     CheckAgain(Area),
     // A control of a guild page, which the page reads, such as cfg:{panel}:motd:edit.
     Page(Area, String),

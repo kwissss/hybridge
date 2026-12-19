@@ -16,6 +16,7 @@ pub(super) fn logged_in(start: (Settings, Kept)) -> (Core, Instant, Vec<Action>)
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(account_login("KRISTIAAAAAAAAAN"), now);
     let actions = core.handle(line(ONLINE_LINE_BACK), now);
+    super::own_permissions::all_permissions(&mut core, now);
     (core, now, actions)
 }
 
@@ -275,7 +276,7 @@ fn a_run_refused_for_change_ranks_stops_until_checked_again() {
     let page = super::panel::text(super::panel::panel_of(&opened));
     assert!(
         page.contains(
-            "> ⚠️ **Automatic ranks are off** until the bridge account has Change ranks in `/g permissions`."
+            "> ⚠️ **Automatic ranks are off** until the Guild Master gives the bridge account's rank the Change ranks permission."
         ),
         "{page}"
     );

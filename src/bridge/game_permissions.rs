@@ -5,7 +5,7 @@ use super::member_list::ListAnnouncement;
 use super::panel_pages::Area;
 use super::{Action, Core};
 
-// A guild permission that a feature which runs on its own needs, as `/g permissions` names it.
+// A guild permission that a feature which runs on its own needs, as Hypixel names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum GamePermission {
     Invite,
@@ -14,6 +14,12 @@ pub(super) enum GamePermission {
 }
 
 impl GamePermission {
+    const ALL: [GamePermission; 3] = [
+        GamePermission::Invite,
+        GamePermission::ChangeRanks,
+        GamePermission::Kick,
+    ];
+
     pub(super) fn name(self) -> &'static str {
         match self {
             GamePermission::Invite => "Invite members",
@@ -23,10 +29,23 @@ impl GamePermission {
     }
 }
 
+// Hypixel's answer to g mypermissions: "{rank} Rank Permissions", then " - {name}" for each
+// permission of the rank. None for any other answer.
+fn listed<'a>(lines: &[&'a str]) -> Option<Vec<&'a str>> {
+    let (heading, permissions) = lines.split_first()?;
+    if !heading.ends_with(" Rank Permissions") {
+        return None;
+    }
+    permissions
+        .iter()
+        .map(|line| line.strip_prefix("- "))
+        .collect()
+}
+
 const RETRY: Duration = Duration::from_secs(86_400);
 
-// When Hypixel refused each permission to a feature that runs on its own. The feature stays off
-// until it tries again.
+// When Hypixel or a read of the permissions refused each permission to a feature that runs on its
+// own. The feature stays off until it tries again.
 #[derive(Default)]
 pub(super) struct GameRefusals(HashMap<GamePermission, Instant>);
 
@@ -66,6 +85,35 @@ impl Core {
         self.game_refusals.refuse(permission, now);
     }
 
+    // After a login or a join, the permissions are read once Hypixel shows the account in a
+    // guild, since Hypixel refuses the read outside one.
+    pub(super) fn read_permissions_once_in_guild(&mut self) {
+        self.permissions_read_due = true;
+    }
+
+    pub(super) fn read_permissions_if_due(&mut self) {
+        if self.bridge_account.in_guild() && std::mem::take(&mut self.permissions_read_due) {
+            self.read_permissions();
+        }
+    }
+
+    // A listed permission is granted, and a missing one is refused, so its feature stays off
+    // before anything fails.
+    pub(super) fn permissions_listed(&mut self, lines: &[&str], now: Instant) -> Vec<Action> {
+        let Some(listed) = listed(lines) else {
+            return vec![];
+        };
+        let before = self.able();
+        for permission in GamePermission::ALL {
+            if listed.contains(&permission.name()) {
+                self.game_refusals.forget(permission);
+            } else {
+                self.game_refusals.refuse(permission, now);
+            }
+        }
+        self.start_able(before, now)
+    }
+
     pub(super) fn game_refusals_tick(&mut self, now: Instant) -> Vec<Action> {
         let due = self.game_refusals.due(now);
         self.try_again_in_game(&due, now)
@@ -102,6 +150,9 @@ impl Core {
         let before = self.able();
         for permission in permissions {
             self.game_refusals.forget(permission);
+        }
+        if self.connections.minecraft() {
+            self.read_permissions();
         }
         self.start_able(before, now)
     }

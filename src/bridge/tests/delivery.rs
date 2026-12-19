@@ -1,3 +1,4 @@
+use super::own_permissions::{all_permissions_packet, read_sent};
 use super::*;
 
 #[test]
@@ -166,10 +167,12 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
             ],
         ),
         (line(repeat), 2, vec![]),
-        (discord_with_id(2, "two"), 3, vec![gc("Alice: two")]),
-        (line(repeat), 3, vec![rejected(two)]),
-        (line(repeat), 3, vec![]),
-        (Event::Tick, 4, vec![]),
+        (Event::Tick, 3, vec![read_sent()]),
+        (all_permissions_packet(), 3, vec![]),
+        (discord_with_id(2, "two"), 4, vec![gc("Alice: two")]),
+        (line(repeat), 4, vec![rejected(two)]),
+        (line(repeat), 4, vec![]),
+        (Event::Tick, 5, vec![]),
     ];
     for (step, (event, s, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
@@ -303,7 +306,7 @@ fn a_muted_bridge_account_raises_one_alert() {
             vec![],
         ),
         (
-            discord_with_id(2, "two"),
+            Event::Tick,
             3,
             vec![
                 chat_post(
@@ -312,14 +315,16 @@ fn a_muted_bridge_account_raises_one_alert() {
                     Chat::Guild,
                     1,
                 ),
-                gc("Alice: two"),
+                read_sent(),
             ],
         ),
-        (line(mute), 3, vec![rejected(two)]),
-        (discord_with_id(3, "three"), 4, vec![gc("Alice: three")]),
+        (all_permissions_packet(), 3, vec![]),
+        (discord_with_id(2, "two"), 4, vec![gc("Alice: two")]),
+        (line(mute), 4, vec![rejected(two)]),
+        (discord_with_id(3, "three"), 5, vec![gc("Alice: three")]),
         (
             line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: three"),
-            4,
+            5,
             vec![
                 Action::RelayedToGame(Chat::Guild),
                 alert("The bridge account can speak again.", GREEN),
@@ -346,6 +351,8 @@ fn a_muted_bridge_account_checks_again_every_five_minutes() {
     core.handle(Event::Connected(Side::Minecraft), at(0));
     core.handle(Event::Tick, at(1));
     core.handle(line(mute), at(1));
+    assert_eq!(sends(core.handle(Event::Tick, at(2))), [read_sent()]);
+    core.handle(all_permissions_packet(), at(2));
     assert_eq!(sends(core.handle(Event::Tick, at(300))), []);
     assert_eq!(sends(core.handle(Event::Tick, at(301))), [online_line()]);
     core.handle(line(mute), at(301));

@@ -45,8 +45,8 @@ impl Feature {
 }
 
 // What a feature needs. A Discord need clears with the next access that grants it. A game need
-// clears a day after Hypixel refused it, on Check again, or when the bridge account's rank
-// changes.
+// clears with a read of the permissions that lists it, a day after Hypixel or a read refused it,
+// on Check again, or when the bridge account's rank changes.
 enum Need {
     // A channel that the bot can view and post in.
     Post(Option<NonZeroU64>),
@@ -278,7 +278,7 @@ impl Core {
                 .find(|&&channel| !self.access().manage_webhooks(channel))
                 .map(|channel| format!("until the bot has Manage Webhooks in <#{channel}>.")),
             Need::Game(permission) => Some(format!(
-                "until the bridge account has {} in `/g permissions`.",
+                "until the Guild Master gives the bridge account's rank the {} permission.",
                 permission.name()
             )),
         }
