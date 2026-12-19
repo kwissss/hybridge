@@ -134,6 +134,14 @@ impl SettingKind {
                 if text.is_empty() || text.len() > 5 || text.contains(char::is_whitespace) {
                     return Err(PREFIX.into());
                 }
+                // Hypixel takes a word, a dot and a word in chat for a link, and blocks the line.
+                let mut end = text.chars().rev();
+                if end.next() == Some('.') && end.next().is_some_and(char::is_alphanumeric) {
+                    return Err(format!(
+                        "Hypixel blocks a command such as {text}help as a link, so the prefix \
+                         can't end in a dot after a letter or digit."
+                    ));
+                }
                 Some(SettingValue::Prefix(text.into()))
             }
             SettingKind::Links
@@ -191,7 +199,9 @@ impl SettingKind {
             SettingKind::Roles => "a list of Discord role IDs",
             SettingKind::Ranks => "rank names with role IDs, such as Officer=123,Member=456",
             SettingKind::Flag => "true or false",
-            SettingKind::Prefix => "1 to 5 characters without spaces, such as !",
+            SettingKind::Prefix => {
+                "1 to 5 characters without spaces that don't end in a dot after a letter or digit, such as !"
+            }
             SettingKind::Links => &LINK_WORDS,
             SettingKind::Logins => &LOGIN_WORDS,
             SettingKind::Look => &LOOK_WORDS,

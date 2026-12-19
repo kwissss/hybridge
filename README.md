@@ -184,7 +184,7 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `hypixel_news.status` | `HYBRIDGE__HYPIXEL_NEWS__STATUS` | `true` |
 | `hypixel_news.skyblock_updates` | `HYBRIDGE__HYPIXEL_NEWS__SKYBLOCK_UPDATES` | `true` |
 | `hypixel.api_key` | `HYBRIDGE__HYPIXEL__API_KEY` | none |
-| `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!`, 1 to 5 characters without spaces |
+| `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!`, 1 to 5 characters without spaces that don't end in a dot after a letter or digit |
 | `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |
 | `metrics.port` | `HYBRIDGE__METRICS__PORT` | `9090` |
 

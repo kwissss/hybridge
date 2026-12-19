@@ -92,6 +92,15 @@ fn errors() {
             }],
         ),
         (
+            "a prefix that Hypixel takes for a link",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__COMMANDS__PREFIX", "hb.")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__COMMANDS__PREFIX"),
+                expected: "1 to 5 characters without spaces that don't end in a dot after a letter or digit, such as !",
+            }],
+        ),
+        (
             "all errors at once",
             &[
                 CHANNEL,
@@ -286,7 +295,7 @@ fn errors() {
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__COMMANDS__PREFIX"),
-                expected: "1 to 5 characters without spaces, such as !",
+                expected: "1 to 5 characters without spaces that don't end in a dot after a letter or digit, such as !",
             }],
         ),
         (
@@ -296,7 +305,7 @@ fn errors() {
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__COMMANDS__PREFIX"),
-                expected: "1 to 5 characters without spaces, such as !",
+                expected: "1 to 5 characters without spaces that don't end in a dot after a letter or digit, such as !",
             }],
         ),
         (
