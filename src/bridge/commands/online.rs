@@ -8,7 +8,8 @@ use crate::bridge::components::grouped;
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::runner::{NO_ANSWER, Outcome, Owner, Reader};
 use crate::bridge::{
-    Action, Card, Core, ONLINE_QUERY, OnlineRequest, Rank, Requester, Response, commands,
+    Action, Card, Core, MessageRef, ONLINE_QUERY, OnlineRequest, Rank, Requester, Response,
+    commands,
 };
 
 pub const ONLINE: Definition = Definition {
@@ -168,6 +169,12 @@ pub fn online_card(
     Card::titled(&title, &text, GREEN)
 }
 
+// Where the list for a prefix command goes.
+enum ListTo {
+    Reply(MessageRef),
+    Channel(NonZeroU64),
+}
+
 // The lines of Hypixel's /g online output, its boundaries included.
 pub(in crate::bridge) fn is_output(line: &ClassifiedLine) -> bool {
     line.starts_at_boundary() || matches!(line.chat, Some(ChatLine::List(_)))
@@ -190,15 +197,23 @@ impl Core {
             }
             actions.extend(match requester {
                 Requester::Game(chat) => {
-                    // A list for a prefix command from a bridge channel goes to Discord too.
-                    let sent = origin.filter(|_| has_list(&request.list, &options));
+                    // The list answers a prefix command from a bridge channel there, and goes to
+                    // the guild channel for one from the game.
+                    let sent = match origin {
+                        Some(origin) => Some(ListTo::Reply(origin)),
+                        None => self.access().guild_channel().map(ListTo::Channel),
+                    }
+                    .filter(|_| has_list(&request.list, &options));
                     let line = game_line(&request.list, &options, sent.is_some());
                     let mut actions = self.reply_in_game(chat, line, now);
-                    if let Some(origin) = sent {
+                    if let Some(sent) = sent {
                         let card = online_card(&request.list, &options, |name| {
                             self.link_of_player(name).map(|link| link.discord)
                         });
-                        actions.push(origin.reply(card));
+                        actions.push(match sent {
+                            ListTo::Reply(origin) => origin.reply(card),
+                            ListTo::Channel(channel) => Action::PostCard { channel, card },
+                        });
                     }
                     actions
                 }
