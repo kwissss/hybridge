@@ -137,6 +137,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::SetReadiness(_) => "set_readiness",
         Action::SendInGame(_) => "send_in_game",
         Action::SentFromQueue { .. } => "sent_from_queue",
+        Action::PrepareWebhook(_) => "prepare_webhook",
         Action::Reply { .. } => "reply",
         Action::AddReaction { .. } => "add_reaction",
         Action::RemoveReaction { .. } => "remove_reaction",

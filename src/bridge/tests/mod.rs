@@ -95,6 +95,7 @@ mod panel_topics;
 mod pending_approvals;
 mod permissions;
 mod player_directory;
+mod player_post_webhooks;
 mod purge;
 mod purge_kicks;
 mod purge_list;

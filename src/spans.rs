@@ -125,6 +125,7 @@ pub fn action(action: &Action) -> Option<Span> {
             span.record("hybridge.messages", i64::from(messages));
         }
         Action::PostCard { channel, .. }
+        | Action::PrepareWebhook(channel)
         | Action::Reply { channel, .. }
         | Action::Post {
             post: Post::Card { channel, .. },

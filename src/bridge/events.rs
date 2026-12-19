@@ -288,6 +288,8 @@ pub enum Action {
     },
     SetReadiness(bool),
     SendInGame(String),
+    // Finds or makes the webhook of a bridge channel ahead of its first post as the player.
+    PrepareWebhook(NonZeroU64),
     // The line sent in this event waited in the send queue since the event at this time, which
     // the adapter links to.
     SentFromQueue {

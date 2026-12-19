@@ -114,6 +114,11 @@ impl Webhooks {
         }
     }
 
+    // A refusal or a failure leaves the lookup to the first post.
+    pub async fn prepare(&self, application: Id<ApplicationMarker>, channel: NonZeroU64) {
+        let _ = self.webhook(application, channel).await;
+    }
+
     async fn webhook(
         &self,
         application: Id<ApplicationMarker>,

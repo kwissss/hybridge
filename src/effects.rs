@@ -185,6 +185,14 @@ impl Effects {
                     .await;
             }
             Action::SendInGame(text) => self.to_game(ToMinecraft::Send(text, Span::current())),
+            // The posts must not wait for the lookup. The lock of the webhooks keeps a post to the
+            // same channel from making a second webhook meanwhile.
+            Action::PrepareWebhook(channel) => {
+                let poster = self.poster.clone();
+                tokio::spawn(
+                    async move { poster.prepare_webhook(channel).await }.in_current_span(),
+                );
+            }
             // A full queue holds a /logout already, so a second adds nothing.
             Action::Logout => {
                 let _ = self.logout.try_send(());
