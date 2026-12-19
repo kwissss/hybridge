@@ -175,18 +175,23 @@ impl Core {
             actions.extend(pinned);
             return actions;
         }
+        let lost = |interaction| {
+            vec![Action::PanelRespond {
+                interaction,
+                response: PanelResponse::Update(super::panel_view::closed(&[])),
+            }]
+        };
+        // A panel from an older build can hold a control whose setting or page has another
+        // name now.
         let Some((id, control)) = Control::parse(&input.control) else {
-            return vec![];
+            return lost(input.interaction);
         };
         if level < control.level() {
             return private(input.interaction, refusal(control.level()));
         }
         // After a restart, the old panel's controls lead nowhere.
         let Some(open) = self.panels.open.get_mut(&id) else {
-            return vec![Action::PanelRespond {
-                interaction: input.interaction,
-                response: PanelResponse::Update(super::panel_view::closed(&[])),
-            }];
+            return lost(input.interaction);
         };
         let mut actions = Vec::new();
         match &control {
