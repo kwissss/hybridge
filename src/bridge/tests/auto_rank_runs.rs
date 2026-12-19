@@ -178,7 +178,7 @@ fn the_run_waits_for_the_uuid_of_each_member_and_skips_the_day_without_one() {
     let found = fetched(dave.clone(), MOJANG_DAVE);
     let no_player = fetched_with_limit(dave, 404, "", None);
     let skipped = alert(
-        "Automatic ranks skipped today's run. Mojang didn't give the UUID of every member.",
+        "Automatic ranks skipped today's run. Hybridge couldn't look up every member.",
         YELLOW,
     );
     for (answer, promoted) in [(found, true), (no_player, false)] {

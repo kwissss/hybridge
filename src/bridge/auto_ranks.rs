@@ -316,9 +316,7 @@ impl Core {
         if !judgement.complete() {
             let why = match judgement.waiting {
                 Some(why) => why,
-                None if !judgement.unknown.is_empty() => {
-                    "Mojang didn't give the UUID of every member."
-                }
+                None if !judgement.unknown.is_empty() => "Hybridge couldn't look up every member.",
                 None => "Hypixel didn't send every SkyBlock level.",
             };
             let text = format!("Automatic ranks skipped today's run. {why}");
