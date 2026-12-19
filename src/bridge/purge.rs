@@ -70,9 +70,8 @@ impl Core {
         if reach.account().is_none() {
             return Err(RANK_UNKNOWN);
         }
-        let guild = match (min_experience.or(new_member_days), self.guild_data.guild()) {
-            (None, _) => None,
-            (Some(_), Some(Ok(guild))) => Some(guild),
+        match (min_experience.or(new_member_days), self.guild_data.guild()) {
+            (None, _) | (Some(_), Some(Ok(_))) => {}
             (Some(_), Some(Err(_))) => {
                 return Err(
                     "The Hypixel API didn't answer, so guild experience and join dates are missing. Open the page again.",
@@ -83,7 +82,7 @@ impl Core {
                     "Still reading the guild data from the Hypixel API. Try again in a moment.",
                 );
             }
-        };
+        }
         let wall = self.wall_time(now);
         let since = |at| wall.duration_since(at).unwrap_or_default();
         let mut members = Vec::new();
@@ -101,27 +100,26 @@ impl Core {
                 unseen += 1;
                 continue;
             };
-            let away = self
-                .link_of_uuid(uuid)
-                .is_some_and(|link| self.inactivity_notice(link.discord).is_some());
-            if protected || away || self.bridge_account.is(uuid) {
+            let facts = self.member_facts(uuid);
+            if protected || facts.away.is_some() || facts.bridge_account {
                 continue;
             }
-            let api = guild.and(self.guild_data.member(uuid));
-            let presence = self.presence(uuid);
+            let experience = facts.experience.filter(|_| min_experience.is_some());
             let judged = (stay.last_seen_days().is_some()
-                && !matches!(presence, Presence::NotSeen))
-                || (min_experience.is_some() && api.is_some());
+                && !matches!(facts.presence, Presence::NotSeen))
+                || experience.is_some();
             if !judged {
                 unseen += 1;
                 continue;
             }
             if let Some(count) = new_member_days
-                && api.is_none_or(|member| since(member.joined) < days(count))
+                && facts
+                    .days_in_guild(wall)
+                    .is_none_or(|days| days < u64::from(count))
             {
                 continue;
             }
-            let seen = match presence {
+            let seen = match facts.presence {
                 Presence::Seen(at) => Some(at),
                 _ => None,
             };
@@ -130,8 +128,8 @@ impl Core {
                 .zip(seen)
                 .is_some_and(|(count, at)| since(at) > days(count));
             let idle = min_experience
-                .zip(api)
-                .is_some_and(|(least, member)| member.experience < u64::from(least));
+                .zip(experience)
+                .is_some_and(|(least, experience)| experience < u64::from(least));
             if !gone && !idle {
                 continue;
             }
@@ -139,10 +137,10 @@ impl Core {
             if let Some(at) = seen {
                 row.push_str(&format!(" · seen <t:{}:R>", unix(at)));
             }
-            if let Some(member) = api.filter(|_| min_experience.is_some()) {
+            if let Some(experience) = experience {
                 row.push_str(&format!(
                     " · {} guild experience in 7 days",
-                    thousands(member.experience)
+                    thousands(experience)
                 ));
             }
             members.push((uuid, row));

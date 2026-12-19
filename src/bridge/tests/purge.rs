@@ -362,6 +362,61 @@ fn a_member_who_joined_fewer_days_ago_than_the_protection_is_never_on_the_list()
     assert!(review(&mut core, day_later).contains("**Steve** · Member"));
 }
 
+// The page is open, and the member list and a guild without Alex came. The bridge keeps Alex's
+// join date, 231 days before the tests' wall clock, from before.
+fn opened_without_alex_in_the_guild(page: &str, start: (Settings, Kept)) -> (Core, Instant) {
+    let (settings, kept) = start;
+    let kept = Kept {
+        join_dates: vec![JoinDate {
+            uuid: ALEX,
+            joined: unix_time(1_680_000_000),
+            celebrated: None,
+        }],
+        ..kept
+    };
+    let (mut core, now) = ready_core_with((settings, kept));
+    let opened = core.handle(input(page, &[], &[ADMIN_ROLE], false, "t1"), now);
+    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
+    sends_over_time(&mut core, opened, now);
+    let later = now + Duration::from_secs(6);
+    feed(&mut core, four_members(), later);
+    let guild = guild_with(&[(BRIDGE_ACCOUNT, 0), (STEVE, 12_345)]);
+    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild), later);
+    (core, later)
+}
+
+#[test]
+fn purge_and_automatic_ranks_count_days_in_the_guild_from_the_same_join_date() {
+    let seen = || seen_members(&[(ALEX, "Alex", LONG_AGO), (STEVE, "Steve", LONG_AGO)]);
+    let protected = stay(Some(30), None).with_new_member_days(Some(200));
+    let (mut core, later) = opened_without_alex_in_the_guild("open:purge", (protected, seen()));
+    let shown = review(&mut core, later);
+    assert!(
+        shown.contains(
+            "**1 member fails the stay conditions.** Check the list first.\n\
+             **Alex** · Member · seen <t:1690000000:R>"
+        ),
+        "{shown}"
+    );
+    let rules = vec![
+        super::auto_ranks::rule("Member", None, None, None),
+        super::auto_ranks::rule("Officer", None, Some(200), None),
+    ];
+    let kept = Kept {
+        rank_rules: rules,
+        ..seen()
+    };
+    let (mut core, later) = opened_without_alex_in_the_guild("open:auto_ranks", (settings(), kept));
+    let shown = super::auto_ranks::preview(&mut core, later);
+    assert!(
+        shown.contains(
+            "**1 member would move up now.** Check the list, then confirm.\n\
+             **Alex** · Member → Officer"
+        ),
+        "{shown}"
+    );
+}
+
 #[test]
 fn with_a_key_the_list_waits_for_the_guild_from_the_api() {
     let (mut core, now) = ready_core_with(stay(None, Some(20_000)));

@@ -153,22 +153,23 @@ impl Core {
         let Some(uuid) = member.uuid else {
             return format!("⚫ **{shown}** · not seen yet");
         };
-        let mut row = match self.presence(uuid) {
+        let facts = self.member_facts(uuid);
+        let mut row = match facts.presence {
             Presence::Online => format!("🟢 **{shown}** · online now"),
             Presence::Seen(at) => format!("⚫ **{shown}** · seen <t:{}:R>", unix(at)),
             Presence::NotSeen => format!("⚫ **{shown}** · not seen yet"),
         };
-        if let Some(link) = self.link_of_uuid(uuid) {
+        if let Some(link) = facts.link {
             row.push_str(&format!(" · <@{}>", link.discord));
-            if let Some(notice) = self.inactivity_notice(link.discord) {
-                row.push_str(&format!(" · away until <t:{}:f>", unix(notice.until)));
-            }
         }
-        if let Some(member) = self.guild_data.member(uuid) {
+        if let Some(notice) = facts.away {
+            row.push_str(&format!(" · away until <t:{}:f>", unix(notice.until)));
+        }
+        if let Some((experience, joined)) = facts.experience.zip(facts.joined) {
             row.push_str(&format!(
                 " · {} guild experience in 7 days · joined <t:{}:D>",
-                thousands(member.experience),
-                unix(member.joined)
+                thousands(experience),
+                unix(joined)
             ));
         }
         row

@@ -183,18 +183,12 @@ impl Core {
             judgement.waiting = Some(READING_LIST);
             return judgement;
         }
-        let guild = match self.guild_data.guild() {
-            Some(Ok(guild)) => Some(guild),
-            _ if !experience_rule => None,
-            Some(Err(_)) => {
-                judgement.waiting = Some(NO_GUILD);
-                None
-            }
-            None => {
-                judgement.waiting = Some(READING_GUILD);
-                None
-            }
-        };
+        match self.guild_data.guild() {
+            Some(Ok(_)) => {}
+            _ if !experience_rule => {}
+            Some(Err(_)) => judgement.waiting = Some(NO_GUILD),
+            None => judgement.waiting = Some(READING_GUILD),
+        }
         let wall = self.wall_time(now);
         let ranks = self.guild_ranks();
         let reach = self.rank_reach();
@@ -211,7 +205,8 @@ impl Core {
                 }
                 continue;
             };
-            if !chosen || self.bridge_account.is(uuid) {
+            let facts = self.member_facts(uuid);
+            if !chosen || facts.bridge_account {
                 continue;
             }
             let higher: Vec<(Place, &RankRule)> = rules
@@ -225,21 +220,13 @@ impl Core {
                 level = self.auto_ranks.level(uuid);
                 judgement.known += usize::from(level.is_some());
             }
-            let experience = guild
-                .and_then(|guild| guild.members.get(&uuid))
-                .map(|member| member.experience);
-            let days = self.join_dates.of(uuid).map(|date| {
-                wall.duration_since(date.joined)
-                    .unwrap_or_default()
-                    .as_secs()
-                    / DAY.as_secs()
-            });
+            let days = facts.days_in_guild(wall);
             if days.is_none() && higher.iter().any(|(_, rule)| rule.days.is_some()) {
                 judgement.no_join_date += 1;
             }
             let best = higher
                 .into_iter()
-                .filter(|(_, rule)| rule.meets(experience, days, level))
+                .filter(|(_, rule)| rule.meets(facts.experience, days, level))
                 .max_by_key(|&(to, _)| to);
             if let Some((to, rule)) = best {
                 judgement.promotions.push(Promotion {
