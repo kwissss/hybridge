@@ -314,6 +314,18 @@ fn the_last_skyblock_version_survives_a_restart() {
 }
 
 #[test]
+fn that_the_bridge_account_was_in_a_guild_survives_a_restart() {
+    let folder = Folder::new("been-in-guild");
+    let store = Store::open(&folder.database()).unwrap();
+    assert!(!kept(&store).been_in_guild);
+    save(&store, Part::BeenInGuild(true));
+    save(&store, Part::BeenInGuild(true));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert!(kept(&store).been_in_guild);
+}
+
+#[test]
 fn the_bridge_server_survives_a_restart() {
     let folder = Folder::new("bridge-server");
     let store = Store::open(&folder.database()).unwrap();

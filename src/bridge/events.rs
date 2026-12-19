@@ -128,6 +128,8 @@ pub struct ButtonPress {
     pub user: NonZeroU64,
     pub author: DiscordUser,
     pub roles: Vec<NonZeroU64>,
+    // Discord's Manage Server permission, which makes the member an admin as on /config.
+    pub manager: bool,
     // None in a DM, such as on a waitlist offer.
     pub server: Option<NonZeroU64>,
 }

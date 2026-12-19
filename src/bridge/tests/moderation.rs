@@ -40,6 +40,7 @@ pub(super) fn press(button: &str, token: &str) -> Event {
         user: OFFICER,
         author: user("Alice"),
         roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
+        manager: false,
         server: Some(SERVER),
     })
 }

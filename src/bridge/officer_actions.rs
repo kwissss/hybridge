@@ -78,7 +78,8 @@ pub(super) enum Via {
     // A slash command, a command with the prefix, or a card button that runs one, where a
     // role's command permission counts.
     Command,
-    // A guild page of the panel, where Discord's Manage Server permission counts as admin.
+    // A guild page of the panel, or the Accept button of an invitation, where Discord's Manage
+    // Server permission counts as admin, as on /config.
     Panel { manager: bool },
 }
 

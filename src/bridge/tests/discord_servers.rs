@@ -147,6 +147,7 @@ fn slash_commands_and_buttons_from_another_server_are_refused() {
         user: NonZeroU64::new(9).unwrap(),
         author: user("Alice"),
         roles: Vec::new(),
+        manager: false,
         server: Some(OTHER_SERVER),
     });
     assert_eq!(core.handle(press, now), refusal("b1"));

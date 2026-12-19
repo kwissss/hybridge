@@ -5,6 +5,7 @@ use super::auto_link::notice_button;
 use super::commands::Level;
 use super::commands::approvals::approval_button;
 use super::commands::confirmations::{check_form, confirmation_button};
+use super::commands::moderation::invitation_button;
 use super::join_cards::accept_button;
 use super::member_card::card_button;
 use super::offers::offer_button;
@@ -26,6 +27,9 @@ impl Core {
         }
         if let Some(player) = accept_button(&id) {
             return self.accept_pressed(press, player.into(), now);
+        }
+        if let Some(inviter) = invitation_button(&id) {
+            return self.invitation_pressed(press, inviter.into(), now);
         }
         if let Some(action) = sign_up_button(&id) {
             return self.waitlist_pressed(press, action, now);

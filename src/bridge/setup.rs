@@ -35,11 +35,16 @@ impl Core {
         lines.push(match guild {
             Some(guild) => format!("✅ In the guild **{}**{}", escaped(guild), self.rank_note()),
             None => format!(
-                "❌ Invite {} to your guild",
+                "❌ Invite {} to your guild{}",
                 account.map_or("the bridge account".into(), |name| format!(
                     "**{}**",
                     escaped(name)
-                ))
+                )),
+                if self.bridge_account.been_in_guild() {
+                    ", then press Accept on the invitation in the log channel"
+                } else {
+                    ""
+                }
             ),
         });
         lines.push(match channel {

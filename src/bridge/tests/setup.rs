@@ -412,3 +412,19 @@ fn the_overview_reads_the_member_list_for_the_guild() {
         "the member list was not read"
     );
 }
+
+#[test]
+fn after_a_guild_the_checklist_points_to_the_invitation_in_the_log_channel() {
+    let kept = Kept {
+        been_in_guild: true,
+        ..ranked_kept()
+    };
+    let (mut core, now) = ready_core_with((settings(), kept));
+    let shown = top(&open(&mut core, now));
+    assert!(
+        shown.contains(
+            "❌ Invite **KRISTIAAAAAAAAAN** to your guild, then press Accept on the invitation in the log channel\n"
+        ),
+        "{shown}"
+    );
+}
