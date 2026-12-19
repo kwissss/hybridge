@@ -16,8 +16,8 @@ const LIST_END: [&str; 3] = [
 ];
 
 // A line of the member list, whose dot is green for an online member and red for the others.
-// The texts follow the captured /g members output. The dot colors are Minecraft's green and
-// red, which no capture shows yet.
+// The texts follow the captured /g members output, where an online member's dot is §a (green)
+// and the others' §c (red), as captured from a real guild on 2026-12-19.
 pub(super) fn listed(text: &str, online: &[bool]) -> Event {
     let mut colors = vec![(0, 0xFFFFFF)];
     for ((at, _), &on) in text.match_indices('●').zip(online) {
