@@ -9,7 +9,7 @@ use super::components::{MENU_OPTIONS, Paging, Parts};
 use super::guild_data::GuildDataState;
 use super::last_seen::Presence;
 use super::member_card::ShownCard;
-use super::member_list::Member;
+use super::member_list::{ListWanted, Member};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, button};
@@ -44,7 +44,8 @@ impl Core {
         self.members.pages.insert(panel, 0);
         self.members.found.remove(&panel);
         self.members.cards.remove(&panel);
-        self.read_guild_data(now)
+        self.want_member_list(ListWanted::Recent, now);
+        self.ask_guild_data(now)
     }
 
     pub(super) fn members_closed(&mut self, panel: NonZeroU64) {
@@ -133,15 +134,18 @@ impl Core {
     }
 
     fn member_list(&self, panel: NonZeroU64) -> Vec<Block> {
-        if self.guild_data.listing() {
-            return vec![Block::Text(
-                "## Member list\n-# Reading the member list from Hypixel…".into(),
-            )];
-        }
+        let mut blocks = vec![
+            Block::Text("## Member list".into()),
+            Block::Divider { big: false },
+        ];
         if !self.member_list_known() {
-            return vec![Block::Text(
-                "## Member list\nHypixel didn't send the member list. Open the page again.".into(),
-            )];
+            let text = if self.member_list_reading() {
+                "-# Reading the member list from Hypixel…"
+            } else {
+                "Hypixel didn't send the member list. Open the page again."
+            };
+            blocks.push(Block::Text(text.into()));
+            return blocks;
         }
         let members = self.members_by_rank();
         let online = members
@@ -153,10 +157,7 @@ impl Core {
             members.len(),
             self.members.pages.get(&panel).copied().unwrap_or(0),
         );
-        let mut lines = vec![
-            "## Member list".to_string(),
-            format!("{} members · {online} online now", members.len()),
-        ];
+        let mut lines = vec![format!("{} members · {online} online now", members.len())];
         let mut heading = None;
         let shown = paging.shown(&members);
         for member in shown {
@@ -176,7 +177,7 @@ impl Core {
             lines.push(format!("-# {why}"));
         }
         lines.extend(paging.line());
-        let mut blocks = vec![Block::Text(lines.join("\n"))];
+        blocks.push(Block::Text(lines.join("\n")));
         if !shown.is_empty() {
             blocks.push(picker(panel, "card", "Pick a member on this page", shown));
         }

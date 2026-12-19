@@ -90,7 +90,13 @@ impl Core {
     // never another timer. A read asks for a fresh member list too.
     pub(super) fn read_guild_data(&mut self, now: Instant) -> Vec<Action> {
         self.guild_data.listing = true;
-        self.want_member_list(ListWanted::Fresh);
+        self.want_member_list(ListWanted::Fresh, now);
+        self.ask_guild_data(now)
+    }
+
+    // The Members page shows the member list that the bridge keeps, so it reads only the guild
+    // data.
+    pub(super) fn ask_guild_data(&mut self, now: Instant) -> Vec<Action> {
         let account = self.bridge_account.uuid();
         let Some(uuid) = account.filter(|_| self.settings.lookups()) else {
             self.guild_data.last = None;

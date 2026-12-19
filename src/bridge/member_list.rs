@@ -10,12 +10,18 @@ use super::{Action, Core, PlayerUuid};
 // A full look at the member list catches changes that guild notifications missed.
 const REFRESH: Duration = Duration::from_secs(6 * 3600);
 const RETRY: Duration = Duration::from_secs(60);
+// Guild notifications keep the members and ranks current between reads, but not the online
+// dots, which change most often. A page that shows them reads the list again after a minute,
+// so a burst of page opens sends one /g members.
+const RECENT: Duration = Duration::from_secs(60);
 
 // What a feature asks of the member list.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum ListWanted {
     // A list read after the request.
     Fresh,
+    // A list read in the last minute.
+    Recent,
 }
 
 // What the member list tells the features that read it.
@@ -62,6 +68,8 @@ pub(super) struct MemberList {
     known: bool,
     ranks: GuildRanks,
     reading: bool,
+    // When the last full list came.
+    read_at: Option<Instant>,
     next_refresh: Option<Instant>,
 }
 
@@ -100,11 +108,15 @@ impl Core {
         }
     }
 
-    // A fresh request joins a read that is already on its way.
-    pub(super) fn want_member_list(&mut self, wanted: ListWanted) {
-        match wanted {
-            ListWanted::Fresh if !self.member_list.reading => self.read_member_list(),
-            ListWanted::Fresh => {}
+    // A request joins a read that is already on its way.
+    pub(super) fn want_member_list(&mut self, wanted: ListWanted, now: Instant) {
+        let list = &self.member_list;
+        let read = match wanted {
+            ListWanted::Fresh => true,
+            ListWanted::Recent => list.read_at.is_none_or(|at| now - at >= RECENT),
+        };
+        if read && !list.reading {
+            self.read_member_list();
         }
     }
 
@@ -189,6 +201,7 @@ impl Core {
         list.ranks.listed(ranks);
         list.known = true;
         list.reading = false;
+        list.read_at = Some(now);
         let mut names: Vec<String> = pending.values().map(|(name, _)| name.clone()).collect();
         names.sort_by_key(|name| name.to_ascii_lowercase());
         list.pending = pending;
@@ -283,6 +296,10 @@ impl Core {
     // Until the first full list, no member counts as listed or not.
     pub(super) fn member_list_known(&self) -> bool {
         self.member_list.known
+    }
+
+    pub(super) fn member_list_reading(&self) -> bool {
+        self.member_list.reading
     }
 
     // Lookups of pending names that have not answered yet.
