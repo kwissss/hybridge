@@ -93,6 +93,10 @@ impl Poster {
                     ..InteractionResponseData::default()
                 }),
             },
+            Response::Unchanged => InteractionResponse {
+                kind: InteractionResponseType::DeferredUpdateMessage,
+                data: None,
+            },
         };
         let result = send(
             &self.client,

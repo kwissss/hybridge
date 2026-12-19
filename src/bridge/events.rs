@@ -169,6 +169,8 @@ pub enum Response {
     },
     // The names that Discord offers under an option while the member types.
     Suggestions(Vec<String>),
+    // Ends Discord's wait on a pressed button, menu, or form, and leaves its message as it is.
+    Unchanged,
 }
 
 #[derive(Debug, PartialEq)]

@@ -9,7 +9,7 @@ use super::commands::moderation::invitation_button;
 use super::join_cards::accept_button;
 use super::offers::offer_button;
 use super::waitlist::sign_up_button;
-use super::{Action, ButtonPress, Core, ModalSubmit};
+use super::{Action, ButtonPress, Core, Event, Interaction, ModalSubmit, Response};
 
 // Each feature reads the IDs of its own buttons and forms, so the router asks each in turn.
 impl Core {
@@ -51,5 +51,37 @@ impl Core {
             return self.name_check_submitted(submit, confirmation, now);
         }
         vec![]
+    }
+}
+
+// A press, a menu pick, or a form. /config opens a panel, which is no press.
+pub(super) fn pressed(event: &Event) -> Option<Interaction> {
+    match event {
+        Event::ButtonPress(ButtonPress { interaction, .. })
+        | Event::ModalSubmit(ModalSubmit { interaction, .. }) => Some(interaction.clone()),
+        Event::PanelInput(input) if !input.control.starts_with("open:") => {
+            Some(input.interaction.clone())
+        }
+        _ => None,
+    }
+}
+
+// Discord shows "This interaction failed" under a press without an answer within 3 seconds,
+// such as a button from an older build whose ID no feature reads.
+pub(super) fn answer_unanswered(actions: &mut Vec<Action>, pressed: Option<Interaction>) {
+    let Some(pressed) = pressed else {
+        return;
+    };
+    let answered = actions.iter().any(|action| match action {
+        Action::Respond { interaction, .. } | Action::PanelRespond { interaction, .. } => {
+            interaction.id == pressed.id
+        }
+        _ => false,
+    });
+    if !answered {
+        actions.push(Action::Respond {
+            interaction: pressed,
+            response: Response::Unchanged,
+        });
     }
 }

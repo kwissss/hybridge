@@ -15,14 +15,16 @@ use std::sync::Arc;
 
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
-use tracing::{error, info, warn};
+use tracing::{debug, error, info, warn};
 use twilight_cache_inmemory::DefaultInMemoryCache;
 use twilight_gateway::{
     Event as GatewayEvent, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _,
 };
 use twilight_http::Client;
 use twilight_model::application::interaction::modal::ModalInteractionComponent;
-use twilight_model::application::interaction::{InteractionData, InteractionType};
+use twilight_model::application::interaction::{
+    Interaction as DiscordInteraction, InteractionData, InteractionType,
+};
 use twilight_model::channel::Message;
 use twilight_model::channel::message::component::Component;
 use twilight_model::channel::message::{MessageFlags, MessageType};
@@ -67,6 +69,9 @@ pub async fn run_gateway(
     let mut own_id = None;
     let mut application_id = None;
     while let Some(item) = shard.next_event(wanted).await {
+        if let Ok(GatewayEvent::InteractionCreate(interaction)) = &item {
+            log_interaction(interaction);
+        }
         if let Ok(event) = &item {
             cache.update(event);
             // A disabled feature starts once the bot gets its permission, without a panel.
@@ -228,6 +233,23 @@ pub async fn run_gateway(
     // A restart would meet the same refusal, such as a wrong token, so the process stays up
     // and keeps the rest of the bridge running.
     std::future::pending::<()>().await;
+}
+
+// A line for each interaction that arrives, so that one without an answer shows in the log. The
+// token stays out, because it can answer the interaction.
+fn log_interaction(interaction: &DiscordInteraction) {
+    let control = match &interaction.data {
+        Some(InteractionData::ApplicationCommand(data)) => data.name.as_str(),
+        Some(InteractionData::MessageComponent(data)) => data.custom_id.as_str(),
+        Some(InteractionData::ModalSubmit(data)) => data.custom_id.as_str(),
+        _ => "",
+    };
+    debug!(
+        kind = interaction.kind.kind(),
+        id = interaction.id.get(),
+        control,
+        "Discord interaction"
+    );
 }
 
 // The server whose change can change what the bot may do there.
