@@ -223,6 +223,7 @@ impl HttpRequest {
             http.request.method = method,
             server.address = host,
             url.template = %template,
+            http.request.body.size = Empty,
             http.response.status_code = Empty,
             error.type = Empty,
         );
@@ -240,6 +241,11 @@ impl HttpRequest {
 
     pub fn span(&self) -> Span {
         self.span.clone()
+    }
+
+    // On the span only, because a size would give the metric a series for each request.
+    pub fn body_size(&self, bytes: usize) {
+        self.span.record("http.request.body.size", bytes);
     }
 
     // The request's duration, which the metric records.
