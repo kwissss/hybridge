@@ -64,7 +64,7 @@ fn the_waitlist_reads_the_guild_info_when_a_slot_can_open() {
         feed(&mut core, info("Members: 125/125"), now);
         let permissions = now + Duration::from_secs(1);
         core.handle(Event::Tick, permissions);
-        super::own_permissions::all_permissions(&mut core, permissions);
+        all_permissions(&mut core, permissions);
         let sent = sends(core.handle(event, now + Duration::from_secs(2) + wait));
         assert_eq!(
             sent.contains(&Action::SendInGame("g info".into())),

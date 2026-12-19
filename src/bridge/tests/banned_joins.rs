@@ -79,7 +79,7 @@ fn the_kick_of_a_banned_player_who_joins_waits_for_its_answer_and_is_audited() {
 fn after_a_kick_refused_for_its_permission_a_banned_player_who_joins_only_alerts() {
     let (mut core, now) = core_with_ban(ban("griefing", None));
     feed_online_list(&mut core, now);
-    own_permissions::all_permissions(&mut core, now);
+    all_permissions(&mut core, now);
     core.handle(line(JOINED), now);
     core.handle(steve(), now);
     let kicked = now + Duration::from_secs(1);

@@ -10,11 +10,11 @@ fn id(n: u64) -> NonZeroU64 {
     NonZeroU64::new(n).unwrap()
 }
 
-// The bot has an avatar, which the overview shows in a thumbnail.
-fn with_avatar(core: &mut Core, now: Instant) {
+// The Discord server has an icon, which the overview shows in a thumbnail.
+fn with_icon(core: &mut Core, now: Instant) {
     core.handle(
         bot_access(BotAccess {
-            avatar: Some("https://cdn.discordapp.com/avatars/1/a.png".into()),
+            icon: Some("https://cdn.discordapp.com/icons/40/a.png".into()),
             ..BotAccess::default()
         }),
         now,
@@ -111,7 +111,7 @@ fn over_the_limit(core: &mut Core, now: Instant, roles: &[u64], manager: bool) -
 fn a_fresh_install_draws_every_page_within_discords_component_limit() {
     let mut core = core_from(Settings::default());
     let now = Instant::now();
-    with_avatar(&mut core, now);
+    with_icon(&mut core, now);
     assert_eq!(
         over_the_limit(&mut core, now, &[], true),
         Vec::<String>::new()
@@ -209,7 +209,7 @@ fn read_many_ranks(core: &mut Core, now: Instant) {
 fn a_configured_bridge_draws_every_page_within_discords_component_limit() {
     let (mut core, now) = settled_core_with(configured());
     read_many_ranks(&mut core, now);
-    with_avatar(&mut core, now);
+    with_icon(&mut core, now);
     assert_eq!(
         over_the_limit(&mut core, now, &[ADMIN_ROLE], false),
         Vec::<String>::new(),
@@ -354,7 +354,7 @@ fn a_bridge_with_disabled_features_draws_every_page_within_discords_component_li
     let closed = [GUILD_CHANNEL, OFFICER_CHANNEL, OTHER_CHANNEL, LOG_CHANNEL];
     core.handle(
         bot_access(BotAccess {
-            avatar: Some("https://cdn.discordapp.com/avatars/1/a.png".into()),
+            icon: Some("https://cdn.discordapp.com/icons/40/a.png".into()),
             channels: closed.iter().map(|&channel| (channel, false)).collect(),
             webhooks: closed.iter().map(|&channel| (channel, false)).collect(),
             ..BotAccess::default()

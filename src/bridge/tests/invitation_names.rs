@@ -1,4 +1,3 @@
-use super::account_joins::JOINED;
 use super::auto_links::directory_knows;
 use super::invitations::{OUTSIDE_GUILD, admin_press, was_in_a_guild};
 use super::moderation::result;
@@ -87,11 +86,11 @@ fn the_accepted_invitations_entry_names_the_inviter_and_the_guild() {
     core.handle(line(OTHER_NAME), now);
     let pressed = core.handle(other_name_press(), now);
     sends_over_time(&mut core, pressed, now);
-    let answered = core.handle(line(JOINED), now);
+    let answered = core.handle(line(ACCOUNT_JOINED), now);
     assert!(
         answered.contains(&entry_at(
             "Invitation accepted",
-            JOINED,
+            ACCOUNT_JOINED,
             GREEN,
             None,
             &[("Inviter", "Alex"), ("Guild", "MyGuild"), ("By", "<@7>")],

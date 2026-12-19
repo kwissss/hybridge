@@ -205,11 +205,16 @@ fn one_rank_too_long_for_a_card_ends_with_the_number_left_out() {
     assert_eq!(left_out(&actions, "Linked_Player_"), 125);
 }
 
+// Members in the game can run /g online themselves, so the game never gets the names.
 #[test]
-fn the_game_gets_the_same_online_facts_as_discord() {
+fn the_game_gets_the_online_count_and_where_the_list_went() {
     let cases = [
-        ("Officer", "", "1 with the rank Officer online, Steve."),
-        ("", "", "2 of 2 online, KRISTIAAAAAAAAAN, Steve."),
+        (
+            "Officer",
+            "",
+            "1 with the rank Officer online. List sent to Discord.",
+        ),
+        ("", "", "2 of 2 online. List sent to Discord."),
         ("Officer", "true", "1 with the rank Officer online."),
         ("", "true", "2 of 2 online."),
         ("Member", "", "Nobody with the rank Member is online."),
@@ -224,67 +229,28 @@ fn the_game_gets_the_same_online_facts_as_discord() {
         actions.extend(feed(&mut core, now + Duration::from_secs(1)));
         let sent = sends_over_time(&mut core, actions, now + Duration::from_secs(1));
         assert!(sent.contains(&gc(expected)), "{rank} {count}: {sent:?}");
-    }
-}
-
-#[test]
-fn names_that_do_not_fit_the_game_line_become_a_count() {
-    let names: Vec<String> = (0..40).map(|n| format!("Player_{n:02}")).collect();
-    let (mut core, now) = settled_core_with(knows_steve());
-    let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);
-    actions.extend(feed_lines(
-        &mut core,
-        &big_list(&names, "Member"),
-        now + Duration::from_secs(1),
-    ));
-    let sent = sends_over_time(&mut core, actions, now + Duration::from_secs(1));
-    // 252 bytes of room after "gc ": 15 for the count, 11 for each name with its comma,
-    // and 13 for " and 20 more.".
-    let shown = names[..20].join(", ");
-    assert!(
-        sent.contains(&gc(&format!("40 of 40 online, {shown} and 20 more."))),
-        "{sent:?}"
-    );
-}
-
-#[test]
-fn a_line_that_the_filter_guard_lengthens_still_fits() {
-    // Twelve digits are a valid name, and the guard writes them with commas.
-    let names: Vec<String> = (0..60).map(|n| format!("1234567890{n:02}")).collect();
-    let (mut core, now) = settled_core_with(knows_steve());
-    let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);
-    actions.extend(feed_lines(
-        &mut core,
-        &big_list(&names, "Member"),
-        now + Duration::from_secs(1),
-    ));
-    for second in 1..=5 {
-        actions.extend(core.handle(Event::Tick, now + Duration::from_secs(second)));
-    }
-    let online = actions
-        .iter()
-        .find_map(|action| match action {
-            Action::SendInGame(text) if text.starts_with("gc 60 of 60 online, ") => {
-                Some(text.clone())
-            }
-            _ => None,
-        })
-        .expect("the answer goes to the game");
-    assert!(online.contains("123,456,789,0"), "{online}");
-    assert!(online.len() <= 255, "{} bytes: {online}", online.len());
-    // The bridge channel shows the answer as the game got it.
-    let shown = actions
-        .iter()
-        .find_map(|action| match action {
-            Action::PostChat(ChatPost {
-                lines: RelayedLines::Embeds(embeds),
-                ..
-            }) => embeds
+        assert!(
+            !sent
                 .iter()
-                .find(|embed| embed.text.starts_with("60 of 60 online, "))
-                .map(|embed| embed.text.clone()),
-            _ => None,
-        })
-        .expect("the answer reaches the bridge channel");
-    assert_eq!(shown, online["gc ".len()..]);
+                .any(|action| matches!(action, Action::SendInGame(text) if text.contains("Steve"))),
+            "{rank} {count}: {sent:?}"
+        );
+    }
+}
+
+// Only the game line reaches the bridge channel, so it does not claim that Discord has the list.
+#[test]
+fn the_prefix_from_a_bridge_channel_gets_only_the_count() {
+    let (mut core, now) = settled_core();
+    let mut actions = core.handle(discord("Alice", "!online"), now);
+    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+    actions.extend(feed(&mut core, now + Duration::from_secs(1)));
+    assert_eq!(
+        sends_over_time(&mut core, actions, now + Duration::from_secs(1)),
+        [
+            gc("Alice: !online"),
+            Action::SendInGame(ONLINE_QUERY.into()),
+            gc("2 of 2 online."),
+        ]
+    );
 }

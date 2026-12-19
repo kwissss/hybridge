@@ -5,8 +5,9 @@ use super::guild::{self, LOGOUT};
 use crate::bridge::cards::{GREEN, RED, YELLOW};
 use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::officer_actions::{OfficerAction, Reply};
-use crate::bridge::{Action, Button, ButtonPress, Card, Core, Interaction, ModalSubmit, Response};
+use crate::bridge::officer_actions::OfficerAction;
+use crate::bridge::officer_replies::Reply;
+use crate::bridge::{Action, Button, ButtonPress, Card, Core, ModalSubmit, Response};
 
 // An officer who does not confirm a kick in this time runs /kick again.
 const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
@@ -37,19 +38,10 @@ impl Core {
         reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
-        let Some(interaction) = reply.interaction().cloned() else {
+        let Some(id) = reply.asks() else {
             return vec![];
         };
-        let id = interaction.id;
         let title = action.definition.title;
-        if let Reply::Card { panel, card, .. } = reply {
-            self.moderation
-                .confirmations
-                .insert(id, (action, now + CONFIRM_TIMEOUT));
-            self.card_asks(panel, card, id, title, question);
-            return vec![];
-        }
-        let card = Card::titled(title, question, YELLOW);
         let buttons = vec![
             Button {
                 id: format!("{CONFIRM}{id}"),
@@ -69,16 +61,13 @@ impl Core {
         self.moderation
             .confirmations
             .insert(id, (action, now + CONFIRM_TIMEOUT));
-        vec![match reply {
-            Reply::New(_) => Action::Respond {
-                interaction,
-                response: Response::PrivateCard(Card { buttons, ..card }),
-            },
-            _ => Action::EditResponse {
-                token: interaction.token,
-                card: Card { buttons, ..card },
-            },
-        }]
+        let card = Card {
+            buttons,
+            ..Card::titled(title, question, YELLOW)
+        };
+        self.ask_officer(reply, id, title, card)
+            .into_iter()
+            .collect()
     }
 
     pub(in crate::bridge) fn confirmation_pressed(
@@ -167,13 +156,15 @@ impl Core {
             return vec![];
         };
         let title = request.definition.title;
-        let refuse = |text: &str| reply.clone().answer(commands::failure_card(title, text));
+        let refuse = |core: &mut Core, text: &str| {
+            core.answer_officer(reply.clone(), commands::failure_card(title, text))
+        };
         if now >= expires {
             let text = format!(
                 "This confirmation expired. Run /{} again.",
                 request.definition.name
             );
-            let refused = refuse(&text);
+            let refused = refuse(self, &text);
             return refused
                 .into_iter()
                 .chain([request.audit(EXPIRED, YELLOW)])
@@ -188,17 +179,15 @@ impl Core {
                 "That is not the {}. Type **{}** to {}.",
                 check.wrong, request.player, check.action
             );
-            let refused = refuse(&text);
+            let refused = refuse(self, &text);
             self.moderation.confirmations.insert(id, (request, expires));
             return refused.into_iter().collect();
         }
-        if request.definition.name == LOGOUT.name
-            && let Reply::NameCheck(interaction) = reply
-        {
-            return self.log_out(request, interaction);
+        if request.definition.name == LOGOUT.name {
+            return self.log_out(request, reply);
         }
         if !self.connections.minecraft() {
-            let refused = refuse(NOT_CONNECTED);
+            let refused = refuse(self, NOT_CONNECTED);
             return refused
                 .into_iter()
                 .chain([request.audit(NOT_CONNECTED, RED)])
@@ -208,23 +197,23 @@ impl Core {
     }
 
     // The login link goes to this reply too, so the admin can stay in their channel.
-    fn log_out(&mut self, request: OfficerAction, interaction: Interaction) -> Vec<Action> {
+    fn log_out(&mut self, request: OfficerAction, reply: Reply) -> Vec<Action> {
         self.connections.plan_reconnect();
         self.bridge_account.logged_out();
-        self.logout_reply = Some(interaction.token.clone());
         let text = format!(
             "Logging out **{}**. The login link follows here and in the log channel.",
             request.player
         );
         let card = Card::titled(request.definition.title, &text, YELLOW);
-        vec![
-            Action::Respond {
-                interaction,
-                response: Response::UpdateCard(card),
-            },
-            request.audit("Logged out. A new login starts.", GREEN),
-            Action::Logout,
-        ]
+        let (answer, reply) = self.answer_in_place(reply, card);
+        self.logout_reply = Some(reply);
+        answer
+            .into_iter()
+            .chain([
+                request.audit("Logged out. A new login starts.", GREEN),
+                Action::Logout,
+            ])
+            .collect()
     }
 
     pub(in crate::bridge) fn expired_confirmations(&mut self, now: Instant) -> Vec<Action> {

@@ -50,10 +50,12 @@ mod limits;
 mod link_codes;
 mod links;
 mod list_announcements;
+mod listed_guild;
 mod login_notices;
 mod lookup_answers;
 mod lookups;
 mod member_card;
+mod member_card_control;
 mod member_facts;
 mod member_list;
 mod members_page;
@@ -66,6 +68,7 @@ mod name_changes;
 mod offers;
 mod officer_action_gates;
 mod officer_actions;
+mod officer_replies;
 mod panel;
 mod panel_pages;
 mod panel_view;
@@ -165,6 +168,7 @@ use last_seen::LastSeen;
 pub use last_seen::Seen;
 use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
+use listed_guild::ListedGuild;
 use login_notices::LoginNoticeState;
 pub use login_notices::LoginNotices;
 use lookup_answers::LookupCommands;
@@ -243,13 +247,14 @@ pub struct Core {
     runner: Runner,
     started: Option<Instant>,
     // The reply to a confirmed /logout, which gets the login link too.
-    logout_reply: Option<String>,
+    logout_reply: Option<officer_replies::Reply>,
     fetches: FetchQueue,
     lookups: Lookups,
     lookup_commands: LookupCommands,
     links: Links,
     auto_links: AutoLinks,
     member_list: MemberList,
+    listed_guild: Option<ListedGuild>,
     role_sync: RoleSync,
     mutes: Mutes,
     moderation: Moderation,
@@ -317,6 +322,7 @@ impl Core {
             links: Links::new(links),
             auto_links: AutoLinks::new(link_notices, link_refusals),
             member_list: MemberList::default(),
+            listed_guild: None,
             role_sync: RoleSync::new(given_join_roles),
             mutes: Mutes::new(mutes),
             panels: Panels::new(history),
@@ -411,7 +417,6 @@ impl Core {
         self.speak_check_tick(now);
         actions.extend(self.send_next(now));
         actions.extend(self.send_queue.waiting());
-        self.show_on_cards(&mut actions);
         actions.extend(self.redraw_changed_panels(now));
         self.address(&mut actions, now);
         let mut actions = self.place_head_emojis(actions, stopping, now);

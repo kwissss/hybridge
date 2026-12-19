@@ -198,7 +198,6 @@ fn join_sends_a_request_to_the_guild() {
 
 // Shaped like a join notification captured on 2026-12-19, with the bridge account as the
 // player.
-const JOINED: &str = "[VIP+] KRISTIAAAAAAAAAN joined the guild!";
 
 #[test]
 fn join_answers_with_the_accounts_own_join() {
@@ -207,13 +206,18 @@ fn join_answers_with_the_accounts_own_join() {
     let asked = core.handle(admin_slash("join", &["MyGuild"]), now);
     sends_over_time(&mut core, asked, now);
     let later = now + Duration::from_secs(5);
-    let joined = core.handle(line(JOINED), later);
+    let joined = core.handle(line(ACCOUNT_JOINED), later);
     assert!(
-        joined.contains(&super::moderation::result("t1", "Join", JOINED, GREEN)),
+        joined.contains(&super::moderation::result(
+            "t1",
+            "Join",
+            ACCOUNT_JOINED,
+            GREEN
+        )),
         "{joined:?}"
     );
     assert!(
-        joined.contains(&audit_at("Join", "/join MyGuild", JOINED, GREEN, 7)),
+        joined.contains(&audit_at("Join", "/join MyGuild", ACCOUNT_JOINED, GREEN, 7)),
         "{joined:?}"
     );
 }
@@ -247,13 +251,9 @@ fn join_answers_only_with_the_join_line_of_the_bridge_accounts_uuid() {
 // Hypixel shows the join to the guild and to the account, in either order.
 #[test]
 fn join_answers_once_with_the_first_of_the_two_join_lines() {
-    let you_joined = "You joined MyGuild!";
     for (lines, reply) in [
-        (
-            [super::account_joins::you_joined(), line(JOINED)],
-            you_joined,
-        ),
-        ([line(JOINED), super::account_joins::you_joined()], JOINED),
+        ([you_joined(), line(ACCOUNT_JOINED)], "You joined MyGuild!"),
+        ([line(ACCOUNT_JOINED), you_joined()], ACCOUNT_JOINED),
     ] {
         let (mut core, now) = ready_core();
         core.handle(line("You must be in a guild to use this command!"), now);

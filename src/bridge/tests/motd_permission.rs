@@ -1,7 +1,7 @@
 use super::feature_permissions::page;
 use super::motd::{after, answer_steps, edited, feed, motd_list, officer, open_page, submit};
 use super::motd_schedule::{END, START, officer_posts, saved, schedule, wall};
-use super::own_permissions::{GUILD_MASTER, NO_PERMISSIONS, read_sent};
+use super::own_permissions::{NO_PERMISSIONS, read_sent};
 use super::panel::{PANEL, panel_of, text};
 use super::*;
 
@@ -118,7 +118,7 @@ fn a_refused_motd_change_turns_motd_changes_off() {
 }
 
 #[test]
-fn a_schedule_that_comes_due_without_the_permission_waits_for_it() {
+fn a_schedule_that_comes_due_without_the_permission_waits_and_officers_hear_why_once() {
     let no_end = MotdSchedule {
         end: None,
         ..schedule(None)
@@ -129,7 +129,16 @@ fn a_schedule_that_comes_due_without_the_permission_waits_for_it() {
     });
     let start = wall(now, START);
     let due = core.handle(Event::Tick, start);
+    assert_eq!(
+        officer_posts(&due),
+        [
+            "The scheduled MOTD didn't start at <t:1700002800:f>, because the bridge account's rank doesn't have the Modify Guild MOTD permission. It starts once the rank has it."
+        ]
+    );
+    assert_eq!(saved(&due), Vec::<&Option<MotdSchedule>>::new());
     assert_eq!(sends_over_time(&mut core, due, start), []);
+    let later = core.handle(Event::Tick, start + Duration::from_secs(60));
+    assert_eq!(officer_posts(&later), Vec::<String>::new());
     // A day after the read, the bridge tries the permission again.
     let retry = start + Duration::from_secs(86_400);
     let tried = core.handle(Event::Tick, retry);

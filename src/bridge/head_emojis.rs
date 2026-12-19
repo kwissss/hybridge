@@ -55,7 +55,22 @@ struct Emoji {
 struct Held {
     place: Place,
     action: Action,
+    waits: Option<HeadWait>,
     until: Instant,
+}
+
+// What a card waits for before it goes out, which only the core sees.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum HeadWait {
+    // The player's head emoji at the start of the first section. The core puts it in the text
+    // before the card goes out, or leaves it out.
+    Emoji(PlayerUuid),
+    // The card of the guild notification with this number, which waits for its player's UUID.
+    Notification(u64),
+    // The card of relayed lines whose chat line with this number waits for its author's UUID.
+    ChatLine(u64),
+    // Like ChatLine, for a card of the card look with the large head, as its thumbnail.
+    ChatLineThumbnail(u64),
 }
 
 // Where a post goes, so posts to one place keep their order.
@@ -110,18 +125,27 @@ impl Core {
     // sections that needed the UUID. A card that went out after the 5 seconds goes without them.
     pub(super) fn held_card_found(
         &mut self,
-        waits: CardHead,
-        head: Option<CardHead>,
+        waits: HeadWait,
+        player: Option<PlayerUuid>,
         sections: Vec<String>,
     ) {
-        let waits = Some(waits);
         let mut held = self.head_emojis.held.iter_mut();
-        let card =
-            held.find_map(|held| card_of(&mut held.action).filter(|card| card.head == waits));
-        if let Some(card) = card {
-            card.head = head;
-            card.sections.extend(sections);
-        }
+        let Some(held) = held.find(|held| held.waits == Some(waits)) else {
+            return;
+        };
+        let Some(card) = card_of(&mut held.action) else {
+            return;
+        };
+        held.waits = match waits {
+            HeadWait::ChatLineThumbnail(_) => {
+                card.head = player.map(CardHead::Thumbnail);
+                None
+            }
+            HeadWait::Emoji(_) | HeadWait::Notification(_) | HeadWait::ChatLine(_) => {
+                player.map(HeadWait::Emoji)
+            }
+        };
+        card.sections.extend(sections);
     }
 
     // A post, DM, or relayed card goes out once its player's head emoji is in its text, or
@@ -137,7 +161,9 @@ impl Core {
         let mut blocked = Vec::new();
         for mut held in std::mem::take(&mut self.head_emojis.held) {
             let late = stopping || now >= held.until;
-            if !blocked.contains(&held.place) && self.ready(&mut held.action, late, now, &mut out) {
+            if !blocked.contains(&held.place)
+                && self.ready(&mut held.action, held.waits, late, now, &mut out)
+            {
                 out.push(held.action);
                 continue;
             }
@@ -145,13 +171,15 @@ impl Core {
             self.head_emojis.held.push_back(held);
         }
         for mut action in actions {
+            let waits = card_of(&mut action).and_then(|card| card.waits.take());
             let Some(place) = place_of(&action) else {
                 // Without a place, the action has a deadline or edits a post that went out.
-                self.ready(&mut action, true, now, &mut out);
+                self.ready(&mut action, waits, true, now, &mut out);
                 out.push(action);
                 continue;
             };
-            if !blocked.contains(&place) && self.ready(&mut action, stopping, now, &mut out) {
+            if !blocked.contains(&place) && self.ready(&mut action, waits, stopping, now, &mut out)
+            {
                 out.push(action);
                 continue;
             }
@@ -159,6 +187,7 @@ impl Core {
             self.head_emojis.held.push_back(Held {
                 place,
                 action,
+                waits,
                 until: now + WAIT,
             });
         }
@@ -170,6 +199,7 @@ impl Core {
     fn ready(
         &mut self,
         action: &mut Action,
+        waits: Option<HeadWait>,
         late: bool,
         now: Instant,
         out: &mut Vec<Action>,
@@ -177,41 +207,28 @@ impl Core {
         let Some(card) = card_of(action) else {
             return true;
         };
-        match self.head_for(card, now, out) {
+        match self.head_for(waits, now, out) {
             Ready::Head(uuid, id) => put_head(card, uuid, id),
-            Ready::Waiting if !late => return false,
-            Ready::Without | Ready::Waiting => {
-                if !matches!(
-                    card.head,
-                    Some(CardHead::Thumbnail(_) | CardHead::Picture(_))
-                ) {
-                    card.head = None;
-                }
-            }
+            Ready::Waiting => return late,
+            Ready::Without => {}
         }
         true
     }
 
-    fn head_for(&mut self, card: &Card, now: Instant, out: &mut Vec<Action>) -> Ready {
+    fn head_for(&mut self, waits: Option<HeadWait>, now: Instant, out: &mut Vec<Action>) -> Ready {
         // A notification card waits for its lookup, which also gives sections such as
         // "Invited by", with or without the list of emojis, and a card of the card look with the
         // large head waits for the UUID of its thumbnail.
-        if let Some(CardHead::Notification(_) | CardHead::ChatLineThumbnail(_)) = card.head {
+        if let Some(HeadWait::Notification(_) | HeadWait::ChatLineThumbnail(_)) = waits {
             return Ready::Waiting;
         }
         if self.head_emojis.listed.is_none() {
             return Ready::Without;
         }
-        let uuid = match &card.head {
-            Some(CardHead::ChatLine(_)) => return Ready::Waiting,
-            Some(CardHead::Emoji(uuid)) => *uuid,
-            Some(
-                CardHead::Thumbnail(_)
-                | CardHead::Notification(_)
-                | CardHead::ChatLineThumbnail(_)
-                | CardHead::Picture(_),
-            )
-            | None => {
+        let uuid = match waits {
+            Some(HeadWait::ChatLine(_)) => return Ready::Waiting,
+            Some(HeadWait::Emoji(uuid)) => uuid,
+            Some(HeadWait::Notification(_) | HeadWait::ChatLineThumbnail(_)) | None => {
                 return Ready::Without;
             }
         };
@@ -270,7 +287,6 @@ fn made(id: NonZeroU64) -> SystemTime {
 
 // A heading keeps its marks at the start of the line, so the head goes after them.
 fn put_head(card: &mut Card, uuid: PlayerUuid, id: NonZeroU64) {
-    card.head = None;
     let Some(first) = card.sections.first_mut() else {
         return;
     };
@@ -309,6 +325,7 @@ fn place_of(action: &Action) -> Option<Place> {
     }
 }
 
+// Every card that leaves the core passes here, so a new action names its card or says it has none.
 fn card_of(action: &mut Action) -> Option<&mut Card> {
     match action {
         Action::PostCard { card, .. }
@@ -321,24 +338,45 @@ fn card_of(action: &mut Action) -> Option<&mut Card> {
         | Action::Post {
             post: Post::Card { card, .. } | Post::Dm { card, .. },
             ..
-        }
-        | Action::Respond {
-            response:
-                Response::Card(card) | Response::UpdateCard(card) | Response::PrivateCard(card),
-            ..
         } => Some(card),
-        Action::PostChat(ChatPost {
-            lines: RelayedLines::Card(card),
-            ..
-        })
+        Action::PostChat(ChatPost { lines, .. })
         | Action::Post {
-            post:
-                Post::Chat(ChatPost {
-                    lines: RelayedLines::Card(card),
-                    ..
-                }),
+            post: Post::Chat(ChatPost { lines, .. }),
             ..
-        } => Some(card),
-        _ => None,
+        } => match lines {
+            RelayedLines::Card(card) | RelayedLines::PlayerCard { card, .. } => Some(card),
+            RelayedLines::Embeds(_) | RelayedLines::Player { .. } => None,
+        },
+        Action::Respond { response, .. } => match response {
+            Response::Card(card) | Response::UpdateCard(card) | Response::PrivateCard(card) => {
+                Some(card)
+            }
+            Response::Deferred { .. }
+            | Response::Modal { .. }
+            | Response::Suggestions(_)
+            | Response::Unchanged => None,
+        },
+        Action::SetReadiness(_)
+        | Action::SendInGame(_)
+        | Action::AddReaction { .. }
+        | Action::RemoveReaction { .. }
+        | Action::Save(_)
+        | Action::LinkNotice { .. }
+        | Action::FindMember { .. }
+        | Action::SyncRoles { .. }
+        | Action::ReadMemberRoles { .. }
+        | Action::UploadHeadEmoji { .. }
+        | Action::DeleteMessage { .. }
+        | Action::SetAccountState(_)
+        | Action::RelayedToGame(_)
+        | Action::LogUnhandled { .. }
+        | Action::PanelRespond { .. }
+        | Action::EditPanel { .. }
+        | Action::SaveSetting(_)
+        | Action::ForgetSettings(_)
+        | Action::RecordChange(_)
+        | Action::ReconnectMinecraft
+        | Action::Logout
+        | Action::Fetch(_) => None,
     }
 }

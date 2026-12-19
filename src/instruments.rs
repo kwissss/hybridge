@@ -157,7 +157,6 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::Respond { .. } => "respond",
         Action::EditResponse { .. } => "edit_response",
         Action::PanelRespond { .. } => "panel_respond",
-        Action::ShowOnCard { .. } => "show_on_card",
         Action::EditPanel { .. } => "edit_panel",
         Action::SaveSetting(_) => "save_setting",
         Action::ForgetSettings(_) => "forget_settings",

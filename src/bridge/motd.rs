@@ -4,7 +4,6 @@ use std::num::NonZeroU64;
 use super::cards::{GREEN, RED, YELLOW};
 use super::chat_line::{self, ClassifiedLine, MotdReply};
 use super::commands::replies;
-use super::disabled::Feature;
 use super::runner::{NO_ANSWER, Outcome, Owner, Reader};
 use super::{Action, Card, Core, MotdSchedule, in_game};
 
@@ -24,6 +23,8 @@ pub(super) struct Motd {
     pub(super) notes: HashMap<NonZeroU64, String>,
     save: Option<Save>,
     pub(super) schedule: Option<MotdSchedule>,
+    // Officers heard that the schedule's start waits for the permission.
+    pub(super) told_waiting: bool,
     // The schedule that each panel shows for the officer to confirm.
     pub(super) drafts: HashMap<NonZeroU64, MotdSchedule>,
 }
@@ -271,7 +272,7 @@ impl Core {
     fn next_motd_step(&mut self) {
         if let Some(step) = self.motd.save.as_ref().and_then(|save| save.steps.front()) {
             let (line, reader) = (step.line(), step.reader());
-            self.run_for(line, reader, Owner::MotdStep, Some(Feature::MotdChanges));
+            self.run_in_game(line, reader, Owner::MotdStep);
         }
     }
 

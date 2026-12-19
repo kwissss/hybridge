@@ -182,7 +182,7 @@ pub(super) fn listed_without_key(start: (Settings, Kept), list: Vec<Event>) -> (
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
     feed(&mut core, list, later);
-    own_permissions::all_permissions(&mut core, later);
+    all_permissions(&mut core, later);
     (core, later)
 }
 

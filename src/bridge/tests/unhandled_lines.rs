@@ -44,6 +44,12 @@ fn only_lines_that_the_bridge_does_not_handle_are_logged() {
             "Guild > [MVP+] Steve [Officer]: hi",
             vec![],
         ),
+        // An empty message is still a chat line, which relays nothing.
+        (
+            "empty guild chat message",
+            "Guild > [MVP+] Steve [Officer]: ",
+            vec![],
+        ),
         (
             "captured: repeated message rejection",
             "You cannot say the same message twice!",
@@ -57,9 +63,19 @@ fn only_lines_that_the_bridge_does_not_handle_are_logged() {
             "-----------------------------------------------------",
             vec![],
         ),
+        (
+            "captured: dashes glued on",
+            "You can only demote up to your own rank!----------------------------------------------------",
+            vec![unhandled("You can only demote up to your own rank!", 1)],
+        ),
+        (
+            "an empty line and a closing frame line in the packet",
+            "[MVP+] KnightBoxer joined the lobby!\n\n-----------------------------------------------------",
+            vec![unhandled("[MVP+] KnightBoxer joined the lobby!", 1)],
+        ),
     ];
     for (label, text, expected) in cases {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = settled_core();
         assert_eq!(logged(core.handle(line(text), now)), expected, "{label}");
     }
 }

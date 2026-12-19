@@ -1,4 +1,4 @@
-use super::own_permissions::{all_permissions_packet, read_sent};
+use super::own_permissions::read_sent;
 use super::*;
 
 // The login's member list, which goes ahead of the waiting messages.
@@ -143,6 +143,24 @@ fn rejections_inside_a_framed_reply() {
         });
         assert_eq!(set, state, "{name}");
     }
+}
+
+#[test]
+fn the_alert_quotes_a_framed_rejection_without_its_frame_and_empty_lines() {
+    let dashes = "-----------------------------------------------------";
+    let packet = format!(
+        "{dashes}\nYou are currently muted for Inappropriate Content.\nYour mute will expire in 6d 23h 59m\n\nFind out more here: www.hypixel.net/mutes\nMute ID: #12345678\n{dashes}"
+    );
+    let (mut core, now) = settled_core();
+    core.handle(discord("Alice", "hi"), now);
+    let actions = core.handle(line(&packet), now);
+    assert!(
+        actions.contains(&alert(
+            "The bridge account is muted, so Discord messages don't reach the game. Hypixel says: You are currently muted for Inappropriate Content.\nYour mute will expire in 6d 23h 59m\nFind out more here: www.hypixel.net/mutes\nMute ID: #12345678",
+            RED
+        )),
+        "{actions:?}"
+    );
 }
 
 #[test]

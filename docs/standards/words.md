@@ -17,6 +17,7 @@ These rules cover every text that someone reads on Discord or in the game: panel
 7. The same thing has the same name everywhere, and the name comes from `GLOSSARY.md`.
 8. Each setting and each action of a page is a section: its name, one line that says what it does, and its value or action on the button at the right. A click on the button changes the setting or runs the action. A page with many settings of one kind, such as the daily limits, can keep one shared row of buttons such as "Kicks: 10 a day", with one line above the row that explains the group. A menu cannot sit in a section, so a setting with a menu shows its name and line above the menu.
 9. A setting that belongs to a switch shows right under the switch's row. Discord cannot indent a row, so its title starts with "↳ ", and its line starts with "For" and the switch's name, also when a variable sets it. The settings of the chat look belong to its menu in the same way, but the chat look has a page of its own, so their lines leave its name out and start with a capital letter.
+10. Hypixel's text on Discord, such as a command answer, an alert that quotes Hypixel, a notice, or an unhandled line, leaves out the empty lines and the dashed frame lines that space it in the game. A frame's title, such as "Guild Log (Page 1 of 1)", stays.
 
 ## Examples
 
@@ -36,7 +37,9 @@ These rules cover every text that someone reads on Discord or in the game: panel
 | 🟢 Hypixel: Steve | Connected to Hypixel as Steve |
 | 🔴 Not relaying: no guild channel is set | 🔴 Guild chat is off: no guild channel is set |
 | Hypixel did not list the MOTD: You do not have a MOTD! Use /guild motd add to add one! | The guild has no MOTD yet. Under it, a "Set MOTD" section with a "Set" button, which become "Edit MOTD" and "Edit" once the MOTD has lines |
-| ⚫ **Bob** · not seen yet | ⚫ **Bob**, with no last seen text until the bridge sees Bob online |
+| ⚫ **Bob** · not seen yet | ⚫ Bob, with no last seen text until the bridge sees Bob online |
+| 🟢 **Steve** · online now | 🟢 Steve, with only the rank headings of the member list in bold |
+| **Alex** · Member · seen 2 months ago, in the purge list | Alex · Member · seen 2 months ago, with plain names as in the member list |
 | A "Pick a member" menu, and only a "Next" button on the first page | A "Pick a member on this page" menu, and "Previous" and "Next" on one row on every page, with "Previous" disabled on the first page and "Next" disabled on the last |
 
 ## Chat look
@@ -80,8 +83,19 @@ The Members page has a "Find a member" button under its menu and its Previous an
 
 ```text
 No member matches "Herobrine".
+1 member matches "a".
 2 members match "a".
 30 members match "player". The menu shows the first 25. Type more of the name to find the other 5.
+```
+
+## The overview's title
+
+While the bridge account is in a guild whose name the member list gave, the overview's title is the guild's name. One small line under it says what the panel is and how big the guild is, with Hypixel's limit of 125 members. A later fact about the guild joins that line after another "·". The Discord server's icon shows beside the title. Outside a guild, or before the member list names the guild, the title is "Hybridge settings" with no line under it. The status card in the log channel keeps its own title. These are the texts:
+
+```text
+## Lunar Foxes
+-# Hybridge settings · 75/125 members · 16 online
+## Hybridge settings
 ```
 
 ## Problems on the panel
@@ -110,7 +124,7 @@ Steve joined the guild but is banned. Hybridge can't kick them until the bridge 
 
 ## Grey buttons on the member card
 
-The member card shows each of its buttons, with its emoji at the start of its label. A button that can't work for this officer and this member is grey, and one small line under the buttons says why. The line gives each reason once, in this order: the officer's roles, the member's rank, and the bridge account's guild permissions. A button gives only its first reason. These are the texts:
+The member card shows each of its buttons, with its emoji at the start of its label. A button that can't work for this officer and this member is grey, and one small line under the buttons says why. The line gives each reason once, in this order: the officer's roles, the member's rank, and the bridge account's guild permissions. A button gives only its first reason. A line that names a guild permission has a "Check again" button at its right. These are the texts:
 
 ```text
 You need an officer role for the grey buttons.

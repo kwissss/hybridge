@@ -308,7 +308,7 @@ fn after_downtime_a_schedule_starts_late_or_is_skipped_when_its_end_passed() {
     feed(&mut core, &motd_list(&["Welcome!"]), now);
     let now = now + Duration::from_secs(1);
     assert_eq!(sends(core.handle(Event::Tick, now)), [read_sent()]);
-    own_permissions::all_permissions(&mut core, now);
+    all_permissions(&mut core, now);
     let (sent, actions) = answer_steps(&mut core, &["Set line #1 to 'Event at 11!'!"], now);
     assert_eq!(sent, ["g motd set 1 Event at 11!"]);
     assert_eq!(saved(&actions), [&Some(schedule(Some(&["Welcome!"])))]);

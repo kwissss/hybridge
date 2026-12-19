@@ -1,7 +1,6 @@
 use super::moderation::{
     OFFICER, audit, audit_at, officer_slash, press, result, slash_interaction,
 };
-use super::own_permissions::all_permissions;
 use super::*;
 
 // Shaped like a guild invitation captured on 2026-12-19, with made-up names.
@@ -79,7 +78,7 @@ fn the_bridge_keeps_that_the_account_was_in_a_guild() {
     let saved = Action::Save(Part::BeenInGuild(true));
     assert!(feed_online_list(&mut core, now).contains(&saved));
     core.handle(line(super::account_leaves::LEFT), now);
-    let joined = core.handle(line(JOINED), now);
+    let joined = core.handle(line(ACCOUNT_JOINED), now);
     sends_over_time(&mut core, joined, now);
     let later = now + Duration::from_secs(6);
     let again = feed_online_list(&mut core, later);
@@ -99,7 +98,6 @@ fn a_kicked_account_asks_admins_about_an_invitation() {
 
 // Shaped like a join notification captured on 2026-12-19, with the bridge account as the
 // player.
-const JOINED: &str = "[VIP+] KRISTIAAAAAAAAAN joined the guild!";
 
 fn invitation_press(roles: Vec<NonZeroU64>, manager: bool) -> Event {
     Event::ButtonPress(ButtonPress {
@@ -163,15 +161,15 @@ fn an_admin_accepts_an_invitation_with_the_button() {
         sends_over_time(&mut core, pressed, now),
         [Action::SendInGame("g accept Steve".into())]
     );
-    let answered = core.handle(line(JOINED), now);
+    let answered = core.handle(line(ACCOUNT_JOINED), now);
     assert!(
-        answered.contains(&result("b1", "Accept invitation", JOINED, GREEN)),
+        answered.contains(&result("b1", "Accept invitation", ACCOUNT_JOINED, GREEN)),
         "{answered:?}"
     );
     assert!(
         answered.contains(&entry_at(
             "Invitation accepted",
-            JOINED,
+            ACCOUNT_JOINED,
             GREEN,
             None,
             &[("Inviter", "Steve"), ("Guild", "MyGuild"), ("By", "<@7>")],
@@ -186,13 +184,17 @@ fn the_accounts_own_join_line_answers_the_accept_button() {
     let (mut core, now) = kicked_core();
     let pressed = core.handle(admin_press(), now);
     sends_over_time(&mut core, pressed, now);
-    let you_joined = "You joined MyGuild!";
-    let answered = core.handle(super::account_joins::you_joined(), now);
+    let answered = core.handle(you_joined(), now);
     assert!(
-        answered.contains(&result("b1", "Accept invitation", you_joined, GREEN)),
+        answered.contains(&result(
+            "b1",
+            "Accept invitation",
+            "You joined MyGuild!",
+            GREEN
+        )),
         "{answered:?}"
     );
-    let again = core.handle(line(JOINED), now);
+    let again = core.handle(line(ACCOUNT_JOINED), now);
     assert!(
         !again
             .iter()
@@ -223,7 +225,7 @@ fn only_admins_can_accept_an_invitation() {
 #[test]
 fn an_invitation_is_not_accepted_once_the_account_is_in_a_guild() {
     let (mut core, now) = kicked_core();
-    core.handle(line(JOINED), now);
+    core.handle(line(ACCOUNT_JOINED), now);
     feed_online_list(&mut core, now);
     let pressed = core.handle(admin_press(), now);
     assert_eq!(

@@ -157,6 +157,7 @@ impl Core {
                     return Answer::Redraw(vec![]);
                 };
                 self.motd.schedule = Some(draft.clone());
+                self.motd.told_waiting = false;
                 Answer::Redraw(vec![Action::Save(Part::MotdSchedule(Some(draft)))])
             }
             "discard" => {
@@ -211,14 +212,17 @@ impl Core {
         };
         let ended = schedule.end.filter(|&end| wall >= end);
         let permitted = self.can_run(Feature::MotdChanges);
+        let without = || {
+            format!(
+                "the bridge account's rank doesn't have the {} permission",
+                GamePermission::ModifyMotd.name()
+            )
+        };
         if let (None, Some(end)) = (&schedule.previous, ended) {
             let why = if permitted {
                 "the bridge was offline the whole time".into()
             } else {
-                format!(
-                    "the bridge account's rank doesn't have the {} permission",
-                    GamePermission::ModifyMotd.name()
-                )
+                without()
             };
             let text = format!(
                 "The scheduled MOTD from <t:{}:f> to <t:{}:f> didn't start, because {why}.",
@@ -226,6 +230,16 @@ impl Core {
                 unix(end)
             );
             return self.schedule_over(&text);
+        }
+        let due = schedule.previous.is_none() && wall >= schedule.start;
+        if due && !permitted && !self.motd.told_waiting {
+            self.motd.told_waiting = true;
+            let text = format!(
+                "The scheduled MOTD didn't start at <t:{}:f>, because {}. It starts once the rank has it.",
+                unix(schedule.start),
+                without()
+            );
+            return self.tell_officers(&text);
         }
         if self.motd_saving() || !self.connections.minecraft() || !permitted {
             return vec![];
@@ -285,14 +299,18 @@ impl Core {
         (text.into(), vec![Action::Save(Part::MotdSchedule(None))])
     }
 
-    // Officers hear it where they talk, or else where alerts go.
     fn schedule_over(&mut self, text: &str) -> Vec<Action> {
         self.motd.schedule = None;
         let mut actions = vec![Action::Save(Part::MotdSchedule(None))];
-        let channel = self.access().officer_or_log_channel();
-        if let Some(channel) = channel {
-            actions.extend(self.post_now(channel, Card::titled("MOTD", text, YELLOW)));
-        }
+        actions.extend(self.tell_officers(text));
         actions
+    }
+
+    // Officers hear it where they talk, or else where alerts go.
+    fn tell_officers(&mut self, text: &str) -> Vec<Action> {
+        match self.access().officer_or_log_channel() {
+            Some(channel) => self.post_now(channel, Card::titled("MOTD", text, YELLOW)),
+            None => vec![],
+        }
     }
 }

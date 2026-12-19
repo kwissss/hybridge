@@ -57,6 +57,7 @@ fn offer_dm_with(head: &str) -> Action {
 spaced: false,
             color: Some(GREEN),
             head: None,
+            waits: None,
             sections: vec![
                 format!(
                     "## {head}🎟️ A slot is yours\nA slot in **TEST Guild Pls Ignore** is free for you until {OFFER_END}."
@@ -76,6 +77,7 @@ pub(super) fn offer_card(text: &str, color: u32, buttons: Vec<Button>) -> Card {
         spaced: false,
         color: Some(color),
         head: None,
+        waits: None,
         sections: vec![format!("## 🎟️ Waitlist offer\n{text}")],
         buttons,
     }
@@ -148,7 +150,7 @@ pub(super) fn core_with_offer_dm() -> (Core, Instant, Vec<Action>) {
     let dm = feed(&mut core, info("Members: 124/125"), now);
     let read = now + Duration::from_secs(1);
     core.handle(Event::Tick, read);
-    super::own_permissions::all_permissions(&mut core, read);
+    all_permissions(&mut core, read);
     core.handle(Event::Tick, now + Duration::from_secs(2));
     (core, now, dm)
 }
@@ -183,7 +185,7 @@ fn a_free_slot_gives_the_first_player_an_offer() {
         sends(core.handle(Event::Tick, read)),
         [super::own_permissions::read_sent()]
     );
-    super::own_permissions::all_permissions(&mut core, read);
+    all_permissions(&mut core, read);
     assert_eq!(
         sends(core.handle(Event::Tick, now + Duration::from_secs(2))),
         [Action::SendInGame("g invite Steve".into())]

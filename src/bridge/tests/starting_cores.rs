@@ -65,7 +65,7 @@ pub(super) fn ready_core_with(start: impl Start) -> (Core, Instant) {
 pub(super) fn settled_core_with(start: impl Start) -> (Core, Instant) {
     let (mut core, now) = ready_core_with(start);
     feed_online_list(&mut core, now);
-    own_permissions::all_permissions(&mut core, now);
+    all_permissions(&mut core, now);
     (core, now + Duration::from_secs(1))
 }
 
@@ -137,6 +137,6 @@ pub(super) fn read_ranks(core: &mut Core, now: Instant) {
 pub(super) fn ranked_core_with(start: impl Start) -> (Core, Instant) {
     let (mut core, now) = ready_core_with(start);
     read_ranks(&mut core, now);
-    own_permissions::all_permissions(&mut core, now);
+    all_permissions(&mut core, now);
     (core, now + Duration::from_secs(1))
 }

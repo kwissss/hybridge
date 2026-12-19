@@ -1,4 +1,4 @@
-use super::panel::{click, open, panel_of, text};
+use super::panel::{click, input, open, panel_of, text};
 use super::*;
 
 #[test]
@@ -60,7 +60,7 @@ fn the_overview_names_the_features_that_lack_a_bot_permission() {
             top_role: 5,
             role_positions: [(NonZeroU64::new(31).unwrap(), 9)].into(),
             channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, false)].into(),
-            avatar: None,
+            icon: None,
             webhooks: HashMap::new(),
         }),
         now,
@@ -87,7 +87,7 @@ fn the_overview_warns_about_a_join_role_above_the_bot_and_the_members_topic_show
             top_role: 5,
             role_positions: [(join, 9)].into(),
             channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, true)].into(),
-            avatar: None,
+            icon: None,
             webhooks: HashMap::new(),
         }),
         now,
@@ -101,4 +101,80 @@ fn the_overview_warns_about_a_join_role_above_the_bot_and_the_members_topic_show
         &core.handle(click("area:members_topic", &[], "b1"), now),
     ));
     assert!(topic.contains(" · Join <@&36> · "), "{topic}");
+}
+
+// The member list of a made-up guild, in the shape of a captured /g members.
+const FOXES_LIST: [&str; 10] = [
+    "-----------------------------------------------------",
+    "Guild Name: Lunar Foxes",
+    "",
+    "                             -- Guild Master --",
+    "[VIP+] KRISTIAAAAAAAAAN ●  ",
+    "",
+    "Total Members: 75",
+    "Online Members: 16",
+    "Offline Members: 59",
+    "-----------------------------------------------------",
+];
+
+fn header(panel: &Panel) -> (&str, Option<&str>) {
+    match panel.blocks.first() {
+        Some(Block::Header { text, avatar }) => (text, avatar.as_deref()),
+        other => panic!("no header: {other:?}"),
+    }
+}
+
+// The overview asks for the member list, which comes 6 seconds later.
+fn list_comes(core: &mut Core, opened: Vec<Action>, now: Instant) -> Vec<Action> {
+    sends_over_time(core, opened, now);
+    let later = now + Duration::from_secs(6);
+    FOXES_LIST
+        .iter()
+        .flat_map(|text| core.handle(line(text), later))
+        .collect()
+}
+
+#[test]
+fn an_open_overview_takes_the_guilds_name_and_size_from_the_member_list() {
+    let (mut core, now) = ready_core();
+    let opened = core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t1"), now);
+    assert_eq!(header(panel_of(&opened)).0, "## Hybridge settings");
+    let listed = list_comes(&mut core, opened, now);
+    let edits: Vec<&Action> = listed
+        .iter()
+        .filter(|action| matches!(action, Action::EditPanel { .. }))
+        .collect();
+    let [Action::EditPanel { token, panel }] = &edits[..] else {
+        panic!("{listed:?}");
+    };
+    assert_eq!(token, "t1");
+    assert_eq!(
+        header(panel).0,
+        "## Lunar Foxes\n-# Hybridge settings · 75/125 members · 16 online"
+    );
+}
+
+#[test]
+fn the_overview_is_hybridge_settings_again_once_the_account_leaves_its_guild() {
+    let (mut core, now) = ready_core();
+    let opened = core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t1"), now);
+    list_comes(&mut core, opened, now);
+    let later = now + Duration::from_secs(7);
+    core.handle(line(super::account_leaves::LEFT), later);
+    assert_eq!(header(&open(&mut core, later)).0, "## Hybridge settings");
+}
+
+#[test]
+fn the_overview_shows_the_discord_servers_icon_and_no_picture_without_one() {
+    let (mut core, now) = ready_core();
+    assert_eq!(header(&open(&mut core, now)).1, None);
+    let icon = "https://cdn.discordapp.com/icons/40/0123456789abcdef0123456789abcdef.png";
+    core.handle(
+        bot_access(BotAccess {
+            icon: Some(icon.into()),
+            ..BotAccess::default()
+        }),
+        now,
+    );
+    assert_eq!(header(&open(&mut core, now)).1, Some(icon));
 }

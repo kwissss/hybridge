@@ -1,4 +1,6 @@
 use super::daily_limits::counted;
+use super::feature_permissions::page;
+use super::member_card::grey;
 use super::members_page::{feed, list_of, listed, officer_opens};
 use super::moderation::{KICKED, audit_at};
 use super::panel::{PANEL, input, panel_of, text};
@@ -55,7 +57,12 @@ pub(super) fn officer_presses(core: &mut Core, action: &str, now: Instant) -> Ve
     )
 }
 
-fn officer_submits(core: &mut Core, action: &str, values: &[&str], now: Instant) -> Vec<Action> {
+pub(super) fn officer_submits(
+    core: &mut Core,
+    action: &str,
+    values: &[&str],
+    now: Instant,
+) -> Vec<Action> {
     let control = format!("run:{action}:901");
     core.handle(card_input(&control, values, &[OFFICER_ROLE]), now)
 }
@@ -422,7 +429,7 @@ fn an_answer_shows_only_on_the_card_that_asked() {
     officer_presses(&mut core, "promote", later);
     let other = input(
         &format!("cfg:{PANEL}:members:card"),
-        &["Alex"],
+        &[ALEX.as_str()],
         &[OFFICER_ROLE],
         false,
         "b2",
@@ -441,5 +448,37 @@ fn an_answer_shows_only_on_the_card_that_asked() {
             .iter()
             .any(|action| matches!(action, Action::EditPanel { .. })),
         "{answered:?}"
+    );
+}
+
+// Hypixel's refusal of an officer's command counts as the refusal of a feature: the buttons and
+// the features that need the permission turn off. An officer can still run the command.
+#[test]
+fn a_refusal_for_a_permission_greys_the_buttons_and_features_that_need_it() {
+    let start = (settings().with_auto_ranks(true), ranked_kept());
+    let (mut core, now) = ranked_core_with(start);
+    let later = steve_picked(&mut core, now);
+    officer_presses(&mut core, "promote", later);
+    let refusal = "Your guild rank does not have permission to use this!";
+    let refused = core.handle(line(refusal), later + Duration::from_secs(2));
+    let card = edited_panel(&refused);
+    assert_eq!(card_line(card), format!("**Promote** · {refusal}"));
+    assert_eq!(
+        grey(card),
+        (
+            vec!["Promote", "Demote", "Set rank"],
+            Some(
+                "-# Promote, Demote, and Set rank are off until the bridge account's rank has the Change ranks permission."
+            )
+        )
+    );
+    assert!(page(&mut core, "auto_ranks", later).contains(
+        "⚠️ **Automatic ranks are off** until the bridge account's rank has Change ranks."
+    ));
+    let again = later + Duration::from_secs(4);
+    let pressed = officer_presses(&mut core, "promote", again);
+    assert!(
+        sends_over_time(&mut core, pressed, again)
+            .contains(&Action::SendInGame("g promote Steve".into()))
     );
 }

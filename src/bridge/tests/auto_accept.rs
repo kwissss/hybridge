@@ -405,7 +405,7 @@ fn auto_accept_tries_again_when_a_member_list_read_shows_a_new_rank() {
     let (mut core, now) = connected_core_with((synced, kept));
     core.handle(account_login("KRISTIAAAAAAAAAN"), now);
     feed(&mut core, ranked_guild(), now);
-    super::own_permissions::all_permissions(&mut core, now);
+    all_permissions(&mut core, now);
     let refused = now + Duration::from_secs(60);
     steve_requests(&mut core, refused);
     core.handle(line(NO_INVITES), refused);

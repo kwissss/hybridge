@@ -2,7 +2,8 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::{Invocation, ModerationCommand, Run};
-use crate::bridge::officer_actions::{Asker, Reply};
+use crate::bridge::officer_actions::Asker;
+use crate::bridge::officer_replies::Reply;
 use crate::bridge::{
     Action, Caller, CooldownOwner, Core, DiscordMessage, Level, MentionNames, MessageRef,
     Requester, Response, SlashCommand, commands, in_game,

@@ -2,8 +2,8 @@ use std::time::Instant;
 
 use super::cards::unformatted;
 use super::chat_authors::Author;
-use super::chat_line::ClassifiedLine;
-use super::chat_look::{NameColors, Speaker};
+use super::chat_line::{ClassifiedLine, frame};
+use super::chat_look::{LineAuthor, NameColors};
 use super::commands::{officer_prefix, works_in_game};
 use super::{
     Action, Chat, ChatLine, Core, NO_RANK_COLOR, Rejection, RelayLine, commands::moderation::Credit,
@@ -33,7 +33,8 @@ impl Core {
             Some(ChatLine::Rejected(rejection)) => {
                 let rejected = self.send_queue.rejected(rejection == Rejection::Repeat);
                 let mut actions = rejected.reactions;
-                actions.extend(self.account_rejected(rejection, &line, now));
+                let reply = shown(&line);
+                actions.extend(self.account_rejected(rejection, &reply, now));
                 actions
             }
             Some(ChatLine::JoinRequest { player }) => self.join_requested(&player, now),
@@ -44,7 +45,7 @@ impl Core {
                 text,
                 player,
                 tone,
-            }) => self.guild_notification(kind, text, player, tone, officer, now),
+            }) => self.guild_notification(kind, shown(&text), player, tone, officer, now),
             Some(ChatLine::AccountJoined { guild }) => {
                 self.account_joined(Some(guild));
                 vec![]
@@ -61,18 +62,22 @@ impl Core {
                 tag,
                 message,
             }) => {
+                // Discord takes no post without text.
+                if message.is_empty() {
+                    return vec![];
+                }
                 let command =
                     self.prefix_command(&message, |d| works_in_game(d) || officer_prefix(d));
                 let number = self.next_chat_line();
                 let line = RelayLine {
-                    speaker: Box::new(Speaker {
+                    author: Box::new(LineAuthor {
                         name: name.clone(),
                         colors: name_colors(&rank, &tag, &colors),
                         rank: rank.map(|(rank, _)| rank),
                         tag: tag.map(|(tag, _)| tag),
+                        lookup: Author::Finding(number),
                     }),
                     text: message,
-                    author: Author::Finding(number),
                 };
                 let mut actions = self.relay_line(chat, line, now);
                 actions.extend(self.find_author(&name, number, chat, command, now));
@@ -88,6 +93,21 @@ impl Core {
         };
         self.add_to_batch(channel, line, Some(chat), now)
     }
+}
+
+// Hypixel's text as Discord shows it. Hypixel spaces and frames its output with empty and dashed
+// lines, which the readers need to find where an answer starts and ends, but which say nothing.
+// A frame's title stays. Hypixel at times glues the frame to the end of a line.
+pub(super) fn shown(text: &str) -> String {
+    text.lines()
+        .map(|line| {
+            let line = frame(line).unwrap_or(line).trim_end();
+            line.strip_suffix("----------")
+                .map_or(line, |rest| rest.trim_end_matches('-'))
+        })
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 // The colors start at byte offsets of the line, and the rank and the tag at their brackets. The +

@@ -122,12 +122,12 @@ fn an_officer_opens_the_page_and_it_lists_the_members_by_rank() {
         shown,
         "## Member list\n4 members · 2 online now\n\
          **Guild Master**\n\
-         🟢 **KRISTIAAAAAAAAAN** · online now\n\
+         🟢 KRISTIAAAAAAAAAN\n\
          **Officer**\n\
-         🟢 **Steve** · online now · <@7>\n\
+         🟢 Steve · <@7>\n\
          **Member**\n\
-         ⚫ **Alex** · seen <t:1690000000:R>\n\
-         ⚫ **Bob**"
+         ⚫ Alex · seen <t:1690000000:R>\n\
+         ⚫ Bob"
     );
 }
 
@@ -182,7 +182,7 @@ fn a_logout_after_the_list_shows_the_time_in_place_of_online_now() {
         later,
     )));
     assert!(
-        shown.contains("1 online now") && shown.contains("⚫ **Steve** · seen <t:1700000008:R>"),
+        shown.contains("1 online now") && shown.contains("⚫ Steve · seen <t:1700000008:R>"),
         "{shown}"
     );
 }
@@ -220,7 +220,7 @@ fn a_member_who_changed_their_name_keeps_their_time() {
     );
     let shown = edited(&actions);
     assert!(
-        shown.contains("⚫ **Steve** · seen <t:1690000000:R>"),
+        shown.contains("⚫ Steve · seen <t:1690000000:R>"),
         "{shown}"
     );
 }
@@ -310,10 +310,10 @@ fn a_member_with_an_inactivity_notice_shows_as_away_until_its_end() {
         now + Duration::from_secs(6),
     ));
     assert!(
-        shown.contains("🟢 **Steve** · online now · <@7> · away until <t:1701209600:f>"),
+        shown.contains("🟢 Steve · <@7> · away until <t:1701209600:f>"),
         "{shown}"
     );
-    assert!(shown.contains("⚫ **Alex**\n"), "{shown}");
+    assert!(shown.contains("⚫ Alex\n"), "{shown}");
 }
 
 #[test]

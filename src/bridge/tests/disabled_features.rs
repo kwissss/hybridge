@@ -249,7 +249,7 @@ const GATED: [Gated; 12] = [
         withheld: || {
             let (mut core, now) = core_with_ban(ban("griefing", None));
             feed_online_list(&mut core, now);
-            own_permissions::all_permissions(&mut core, now);
+            all_permissions(&mut core, now);
             core.handle(line(JOINED), now);
             core.handle(super::bans::steve(), now);
             let kicked = now + Duration::from_secs(1);

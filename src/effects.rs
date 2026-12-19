@@ -9,7 +9,7 @@ use tracing::{Instrument, info, warn};
 
 use crate::api::Api;
 use crate::bridge::{
-    Action, ChatPost, Event, MessageRef, PanelResponse, Post, Relayed, Response, Side,
+    Action, ChatPost, Event, Interaction, MessageRef, PanelResponse, Post, Relayed, Response, Side,
 };
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
@@ -80,8 +80,25 @@ impl Effects {
     // message is a deferred update, and its new content waits in the queue of edits, so the
     // edits of one message keep their order. Each later edit with the interaction's token
     // waits there behind the first answer.
-    fn answer(&self, first: impl Future<Output = ()> + Send + 'static) -> JoinHandle<()> {
-        tokio::spawn(first.in_current_span())
+    fn answer(
+        &self,
+        first: impl Future<Output = ()> + Send + 'static,
+        then: impl Future<Output = ()> + Send + 'static,
+    ) {
+        let answered = tokio::spawn(first.in_current_span());
+        self.edit(async move {
+            let _ = answered.await;
+            then.await;
+        });
+    }
+
+    fn update(&self, interaction: Interaction, edit: impl Future<Output = ()> + Send + 'static) {
+        let poster = self.poster.clone();
+        // A deferred update, which leaves the message in Discord's loading state until the edit.
+        self.answer(
+            async move { poster.respond(interaction, Response::Unchanged).await },
+            edit,
+        );
     }
 
     fn edit(&self, job: impl Future<Output = ()> + Send + 'static) {
@@ -90,42 +107,32 @@ impl Effects {
         }
     }
 
-    fn after(&self, answered: JoinHandle<()>, job: impl Future<Output = ()> + Send + 'static) {
-        self.edit(async move {
-            let _ = answered.await;
-            job.await;
-        });
-    }
-
     pub async fn apply(&self, action: Action) {
         match action {
             Action::PanelRespond {
                 interaction,
                 response: PanelResponse::Update(panel),
             } => {
-                let (poster, panel_poster) = (self.poster.clone(), self.panel_poster.clone());
+                let panel_poster = self.panel_poster.clone();
                 let token = interaction.token.clone();
-                let answered = self.answer(async move { poster.defer_update(interaction).await });
-                self.after(
-                    answered,
-                    async move { panel_poster.edit(&token, &panel).await },
-                );
+                self.update(interaction, async move {
+                    panel_poster.edit(&token, &panel).await
+                });
             }
             Action::PanelRespond {
                 interaction,
                 response,
             } => {
                 let panel_poster = self.panel_poster.clone();
-                let answered =
-                    self.answer(async move { panel_poster.respond(interaction, response).await });
-                self.after(answered, async {});
+                self.answer(
+                    async move { panel_poster.respond(interaction, response).await },
+                    async {},
+                );
             }
             Action::EditPanel { token, panel } => {
                 let panel_poster = self.panel_poster.clone();
                 self.edit(async move { panel_poster.edit(&token, &panel).await });
             }
-            // Core::handle keeps it.
-            Action::ShowOnCard { .. } => {}
             Action::SaveSetting(change) => {
                 let _ = self.store_jobs.send(StoreJob::Setting(change)).await;
             }
@@ -345,11 +352,10 @@ impl Effects {
                 interaction,
                 response: Response::UpdateCard(card),
             } => {
-                let (poster, editor) = (self.poster.clone(), self.poster.clone());
+                let poster = self.poster.clone();
                 let token = interaction.token.clone();
-                let answered = self.answer(async move { poster.defer_update(interaction).await });
-                self.after(answered, async move {
-                    editor.edit_response(&token, &card).await
+                self.update(interaction, async move {
+                    poster.edit_response(&token, &card).await
                 });
             }
             Action::Respond {
@@ -357,9 +363,10 @@ impl Effects {
                 response,
             } => {
                 let poster = self.poster.clone();
-                let answered =
-                    self.answer(async move { poster.respond(interaction, response).await });
-                self.after(answered, async {});
+                self.answer(
+                    async move { poster.respond(interaction, response).await },
+                    async {},
+                );
             }
             Action::EditResponse { token, card } => {
                 let poster = self.poster.clone();

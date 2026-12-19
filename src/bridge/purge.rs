@@ -7,7 +7,8 @@ use super::cards::{escaped, unix};
 use super::commands::guild::KICK;
 use super::guild_data::GuildDataState;
 use super::last_seen::Presence;
-use super::officer_actions::{Asker, Officer, OfficerAction, Reply};
+use super::officer_actions::{Asker, Officer, OfficerAction};
+use super::officer_replies::Reply;
 use super::rank_reach::RANK_UNKNOWN;
 use super::runner::Outcome;
 use super::{Action, Core, PlayerUuid};
@@ -131,7 +132,7 @@ impl Core {
             if !gone && !idle {
                 continue;
             }
-            let mut row = format!("**{}** · {rank}", escaped(member.name));
+            let mut row = format!("{} · {rank}", escaped(member.name));
             if let Some(at) = seen {
                 row.push_str(&format!(" · seen <t:{}:R>", unix(at)));
             }

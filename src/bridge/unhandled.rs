@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use super::Action;
 use super::chat_line::ClassifiedLine;
+use super::to_discord::shown;
 
 // Lobby lines repeat all day, so each distinct line gets at most one entry a day.
 const PERIOD: Duration = Duration::from_secs(24 * 60 * 60);
@@ -26,14 +27,16 @@ pub(super) struct Unhandled {
 
 impl Unhandled {
     pub(super) fn came(&mut self, line: ClassifiedLine, now: Instant) -> Option<Action> {
-        // Hypixel spaces and frames its output with blank and dashed lines, which say nothing.
-        if line.text.trim().is_empty() || line.framed {
+        if line.framed {
             return None;
         }
-        if LIMBO_GREETING.contains(&line.text.trim()) {
+        let line = shown(&line.text);
+        if line.is_empty() {
             return None;
         }
-        let line = line.text;
+        if LIMBO_GREETING.contains(&line.as_str()) {
+            return None;
+        }
         if let Some(entry) = self.lines.get_mut(&line) {
             entry.count += 1;
             return None;

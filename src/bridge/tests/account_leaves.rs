@@ -1,5 +1,3 @@
-use super::account_joins::MC_GREEN;
-use super::own_permissions::all_permissions;
 use super::*;
 
 // Reported, not captured: what Hypixel shows the bridge account after /g leave.
@@ -141,19 +139,18 @@ fn after_its_own_kick_the_account_asks_admins_about_an_invitation() {
 
 // Shaped like a join notification captured on 2026-12-19, with the bridge account as the
 // player.
-const JOINED: &str = "[VIP+] KRISTIAAAAAAAAAN joined the guild!";
 
 // A kick before the account spoke in its new guild still ends that join.
 #[test]
 fn a_join_after_a_kick_reads_the_member_list_again() {
     let (mut core, now) = ready_core();
     core.handle(line("You must be in a guild to use this command!"), now);
-    let joined = core.handle(line(JOINED), now);
+    let joined = core.handle(line(ACCOUNT_JOINED), now);
     sends_over_time(&mut core, joined, now);
     let later = now + Duration::from_secs(10);
     core.handle(line(KICKED), later);
     feed_online_list(&mut core, later);
-    let again = core.handle(line(JOINED), later);
+    let again = core.handle(line(ACCOUNT_JOINED), later);
     assert_eq!(
         sends_over_time(&mut core, again, later),
         [Action::SendInGame("g members".into()), online_line()]
