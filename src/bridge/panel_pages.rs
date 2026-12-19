@@ -171,6 +171,8 @@ pub(super) enum Control {
     CheckAgain(Area),
     // A control of a guild page, which the page reads, such as cfg:{panel}:motd:edit.
     Page(Area, String),
+    // Log in on the setup checklist, which answers with the login link.
+    Login,
 }
 
 impl Control {
@@ -187,6 +189,7 @@ impl Control {
             Control::Rank(rank) => ("rank", rank.as_str()),
             Control::CheckAgain(area) => ("check_again", area.page().name),
             Control::Page(area, argument) => (area.page().name, argument.as_str()),
+            Control::Login => ("login", "account"),
         };
         format!("cfg:{panel}:{verb}:{argument}")
     }
@@ -206,6 +209,7 @@ impl Control {
             "toggle" => Control::Toggle(key()?),
             "rank" => Control::Rank(argument.into()),
             "check_again" => Control::CheckAgain(Area::find(argument)?),
+            "login" => Control::Login,
             page => Control::Page(Area::find(page)?, argument.into()),
         };
         Some((panel.parse().ok()?, control))

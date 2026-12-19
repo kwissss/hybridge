@@ -312,3 +312,14 @@ fn the_last_skyblock_version_survives_a_restart() {
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).skyblock_version.as_deref(), Some("0.28.0.12"));
 }
+
+#[test]
+fn the_bridge_server_survives_a_restart() {
+    let folder = Folder::new("bridge-server");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).bridge_server, None);
+    save(&store, Part::BridgeServer(Some(member(800))));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).bridge_server, Some(member(800)));
+}

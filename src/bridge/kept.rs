@@ -67,4 +67,6 @@ kept_state! {
     Invites invites: Vec<Invite>,
     // The last SkyBlock version that the bridge read.
     SkyBlockVersion skyblock_version: Option<String>,
+    // The bridge's Discord server, where /config was first used.
+    BridgeServer bridge_server: Option<NonZeroU64>,
 }
