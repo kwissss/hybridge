@@ -59,9 +59,14 @@ fn only_lines_that_the_bridge_does_not_handle_are_logged() {
         ("captured: Limbo hint", LIMBO_GREETING[1], vec![]),
         ("blank line", "  ", vec![]),
         (
-            "frame line",
+            "boundary",
             "-----------------------------------------------------",
             vec![],
+        ),
+        (
+            "a line between boundaries in the packet",
+            "-----------------------------------------------------\n[MVP+] KnightBoxer joined the lobby!\n-----------------------------------------------------",
+            vec![unhandled("[MVP+] KnightBoxer joined the lobby!", 1)],
         ),
         (
             "captured: dashes glued on",
@@ -69,7 +74,7 @@ fn only_lines_that_the_bridge_does_not_handle_are_logged() {
             vec![unhandled("You can only demote up to your own rank!", 1)],
         ),
         (
-            "an empty line and a closing frame line in the packet",
+            "an empty line and a closing boundary in the packet",
             "[MVP+] KnightBoxer joined the lobby!\n\n-----------------------------------------------------",
             vec![unhandled("[MVP+] KnightBoxer joined the lobby!", 1)],
         ),
