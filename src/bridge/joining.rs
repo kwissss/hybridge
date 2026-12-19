@@ -6,7 +6,6 @@ use super::commands::guild::{ACCEPT, INVITE, KICK};
 use super::commands::level::skyblock_level;
 use super::directory::{Player, Unknown, Waiting};
 use super::disabled::Feature;
-use super::game_permissions::GamePermission;
 use super::join_cards::JoinCheck;
 use super::lookups::{MemberProfile, Purpose};
 use super::runner::{Outcome, Owner};
@@ -188,9 +187,8 @@ impl Core {
             title: KICK.title,
             player: player.into(),
             reason: format!("Banned: {}", ban.reason),
-            needs: GamePermission::Kick,
         };
-        self.run_on_own(&KICK, player, &ban.reason, owner);
+        self.run_on_own(&KICK, player, &ban.reason, owner, Some(Feature::BanKicks));
         let text = format!(
             "{player} joined the guild but is banned, so Hybridge kicks them. Reason: {}",
             ban.reason
@@ -279,7 +277,7 @@ impl Core {
             player: player.into(),
             member,
         };
-        self.run_on_own(&INVITE, player, "", owner);
+        self.run_on_own(&INVITE, player, "", owner, Some(Feature::WaitlistOffers));
     }
 
     fn accept_on_own(&mut self, player: &str, reason: String) {
@@ -287,9 +285,8 @@ impl Core {
             title: "Auto-accept",
             player: player.into(),
             reason,
-            needs: GamePermission::Invite,
         };
-        self.run_on_own(&ACCEPT, player, "", owner);
+        self.run_on_own(&ACCEPT, player, "", owner, Some(Feature::AutoAccept));
     }
 
     fn not_taken(

@@ -6,7 +6,6 @@ use super::cards::{YELLOW, alert};
 use super::commands::guild::SETRANK;
 use super::directory::Player;
 use super::disabled::Feature;
-use super::game_permissions::GamePermission;
 use super::lookups::{Ask, Purpose};
 use super::panel_pages::Area;
 use super::runner::Owner;
@@ -315,9 +314,9 @@ impl Core {
                 title: "Automatic rank",
                 player: promotion.name.clone(),
                 reason,
-                needs: GamePermission::ChangeRanks,
             };
-            self.run_on_own(&SETRANK, &promotion.name, &promotion.to, owner);
+            let feature = Some(Feature::AutoRanks);
+            self.run_on_own(&SETRANK, &promotion.name, &promotion.to, owner, feature);
         }
         actions
     }

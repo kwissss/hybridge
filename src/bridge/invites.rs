@@ -121,7 +121,7 @@ impl Core {
                 officer: invite.officer,
                 rank: rank.clone(),
             };
-            self.run_on_own(&guild::SETRANK, player, rank, owner);
+            self.run_on_own(&guild::SETRANK, player, rank, owner, None);
         }
         Some((invite, self.save_invites(now)))
     }
