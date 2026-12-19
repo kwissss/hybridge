@@ -154,7 +154,7 @@ impl Core {
                 let player = &unknown.name;
                 let text = unknown.text();
                 let text = format!("Hybridge could not check whether {player} is banned. {text}");
-                actions.push(Action::alert(alert(text, YELLOW)));
+                actions.push(Action::alert(alert(escaped(&text), YELLOW)));
                 (unknown.name, None)
             }
         };
@@ -165,7 +165,8 @@ impl Core {
         };
         if !self.can_run(Feature::BanKicks) {
             let text = format!(
-                "{player} joined the guild but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it."
+                "{} joined the guild but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.",
+                escaped(player)
             );
             actions.push(Action::alert(alert(text, RED)));
             return actions;

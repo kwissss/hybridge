@@ -161,3 +161,26 @@ fn the_kick_of_a_banned_player_who_joins_escapes_the_alert_and_the_audit_entry()
     let actions = core.handle(line(kicked), now);
     assert!(actions.contains(&audit), "{actions:?}");
 }
+
+#[test]
+fn a_banned_player_who_joins_while_kicks_are_off_escapes_the_alert() {
+    let (mut core, now) = core_with_ban(ban("griefing", None));
+    core.handle(line("[VIP] _Steve_K_ joined the guild!"), now);
+    core.handle(steve_k_found(), now);
+    core.handle(
+        line("You do not have permission to kick people from the guild!"),
+        now,
+    );
+    let actions = core.handle(line("[VIP] _Steve_K_ joined the guild!"), now);
+    let text = "\\_Steve\\_K\\_ joined the guild but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.";
+    assert!(actions.contains(&alert(text, RED)), "{actions:?}");
+}
+
+#[test]
+fn a_join_that_the_ban_check_cannot_check_escapes_the_alert() {
+    let (mut core, now) = core_with_ban(ban("griefing", None));
+    core.handle(line("[VIP] _Steve_K_ joined the guild!"), now);
+    let actions = core.handle(no_player("_steve_k_"), now);
+    let text = "Hybridge could not check whether \\_Steve\\_K\\_ is banned. No player is named \\_Steve\\_K\\_.";
+    assert!(actions.contains(&alert(text, YELLOW)), "{actions:?}");
+}
