@@ -160,11 +160,11 @@ impl Core {
             return (None, vec![]);
         };
         if !matches!(kind, Notification::LoggedIn | Notification::LoggedOut) {
-            return (None, self.post_now(channel, card));
+            return (None, self.post_card(channel, card));
         }
         match self.settings.login_notices() {
             LoginNotices::Off => (None, vec![]),
-            LoginNotices::On => (None, self.post_now(channel, card)),
+            LoginNotices::On => (None, self.post_card(channel, card)),
             LoginNotices::Latest => {
                 let (tag, actions) = self.login_notice(channel, card, now);
                 (Some(tag), actions)

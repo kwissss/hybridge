@@ -221,7 +221,7 @@ impl Core {
     pub(super) fn notice(&mut self, text: &str, color: u32) -> Vec<Action> {
         self.connections.noticed(text);
         match self.settings.guild_channel() {
-            Some(channel) => self.post_now(channel, notice(text, color)),
+            Some(channel) => self.post_card(channel, notice(text, color)),
             None => vec![],
         }
     }

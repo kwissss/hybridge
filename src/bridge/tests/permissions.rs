@@ -45,7 +45,7 @@ fn a_role_given_invite_on_the_page_invites_with_the_slash_command_and_the_prefix
     assert_eq!(
         core.handle(line(INVITED), now)[..2],
         [
-            result("t1", "Invite", reply, GREEN),
+            result(slash_interaction("t1"), "Invite", reply, GREEN),
             entry(
                 "Player invited",
                 reply,

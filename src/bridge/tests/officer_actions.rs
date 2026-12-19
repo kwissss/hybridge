@@ -3,7 +3,7 @@ use super::auto_links::uuid_for;
 use super::bans::ban;
 use super::daily_limits::counted;
 use super::invite_ranks::{linked_officer, listed_core};
-use super::moderation::{audit, officer_slash, press, refused, result, submit};
+use super::moderation::{audit, officer_slash, press, refused, result, slash_interaction, submit};
 use super::panel::{PANEL, input};
 use super::*;
 
@@ -303,7 +303,7 @@ fn ban_invite_and_promote_refuse_a_player_with_an_audit_entry() {
             actions = core.handle(answer, now);
         }
         let reply = |text: &str| match waited {
-            true => result("t1", title, text, RED),
+            true => result(slash_interaction("t1"), title, text, RED),
             false => refused(title, text),
         };
         match refusal {

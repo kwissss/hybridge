@@ -93,7 +93,7 @@ const NOTHING_TO_SHOW: [&str; 3] = [
 ];
 
 // A guild command or a page that waits for a query's output.
-enum Then {
+pub(in crate::bridge) enum Then {
     // The MOTD page shows the lines.
     ShowMotd,
     // The waitlist reads the free slots.
@@ -104,12 +104,13 @@ enum Then {
     Permissions,
     // The overview shows the guild's level and age.
     Overview,
+    // The member who ran the query sees the output.
+    Answer(Interaction),
 }
 
 pub(in crate::bridge) struct QueryRequest {
     // None for a query of the bridge itself, such as the read of the MOTD, which no member runs.
     definition: Option<&'static Definition>,
-    reply_token: String,
     line: String,
     then: Option<Then>,
     // The member list, which no member asked for.
@@ -120,7 +121,6 @@ impl QueryRequest {
     fn new(definition: Option<&'static Definition>, line: String, then: Option<Then>) -> Self {
         Self {
             definition,
-            reply_token: String::new(),
             line,
             then,
             member_list: false,
@@ -150,15 +150,21 @@ impl Output {
     pub(in crate::bridge) fn read(&mut self, line: &ClassifiedLine) -> Option<Read> {
         // Only the dot's color shows whether a member is online.
         let online = chat_line::online_members(&line.text, &line.colors);
-        let lines = line.text.lines().map(|text| text.trim_end().to_string());
-        if let Some(start) = line.boundaries.first().filter(|_| line.framed()) {
+        let mut lines: Vec<String> = (line.text.lines())
+            .map(|text| text.trim_end().to_string())
+            .collect();
+        if let Some(start) = line
+            .boundaries
+            .first()
+            .filter(|_| line.starts_at_boundary())
+        {
             // A packet that opens the output with lines in it holds the whole output.
-            if !line.text.is_empty() {
+            if !lines.is_empty() {
                 self.online.extend(online);
                 let end = line.boundaries.get(1);
                 self.whole = end.is_some();
-                let end = end.map_or(usize::MAX, |end| end.after);
-                self.lines = start.title.iter().cloned().chain(lines.take(end)).collect();
+                lines.truncate(end.map_or(usize::MAX, |end| end.after));
+                self.lines = start.title.iter().cloned().chain(lines).collect();
                 return Some(self.done());
             }
             if !self.open {
@@ -224,10 +230,8 @@ impl Core {
             }
             format!("{base} {player}")
         };
-        self.push_query(QueryRequest {
-            reply_token: interaction.token.clone(),
-            ..QueryRequest::new(Some(definition), line, None)
-        });
+        let then = Some(Then::Answer(interaction.clone()));
+        self.push_query(QueryRequest::new(Some(definition), line, then));
         // Officers' queries can show the guild's internals, so only they see them.
         vec![Action::Respond {
             interaction,
@@ -256,35 +260,14 @@ impl Core {
         }
     }
 
-    // Hypixel's guild info starts with the guild's name, which the /leave confirmation shows.
-    pub(in crate::bridge) fn look_up_guild_then_leave(
-        &mut self,
-        leave: OfficerAction,
-        reply: Reply,
-    ) {
-        let line = "g info".to_string();
-        let then = Some(Then::Leave(Box::new(leave), reply));
-        self.push_query(QueryRequest::new(Some(&GUILD_INFO), line, then));
-    }
-
     pub(in crate::bridge) fn read_permissions(&mut self) {
         let line = "g mypermissions".to_string();
         self.push_query(QueryRequest::new(None, line, Some(Then::Permissions)));
     }
 
-    pub(in crate::bridge) fn query_guild_info(&mut self) {
+    pub(in crate::bridge) fn query_guild_info(&mut self, then: Then) {
         let line = "g info".to_string();
-        let then = Some(Then::Overview);
-        self.push_query(QueryRequest::new(Some(&GUILD_INFO), line, then));
-    }
-
-    pub(in crate::bridge) fn query_slots(&mut self) {
-        let line = "g info".to_string();
-        self.push_query(QueryRequest::new(
-            Some(&GUILD_INFO),
-            line,
-            Some(Then::FreeSlots),
-        ));
+        self.push_query(QueryRequest::new(Some(&GUILD_INFO), line, Some(then)));
     }
 
     fn push_query(&mut self, request: QueryRequest) {
@@ -347,8 +330,11 @@ impl Core {
             leave.player = guild;
             return self.pass_gates(*leave, reply, now);
         }
+        let Some(Then::Answer(interaction)) = request.then else {
+            return vec![];
+        };
         vec![Action::EditResponse {
-            token: request.reply_token,
+            interaction,
             card: Card::titled(title(request.definition), &text, GREEN),
         }]
     }
@@ -369,11 +355,11 @@ impl Core {
             Some(Then::ShowMotd) => self.motd_listed(Err(NO_ANSWER)),
             Some(Then::FreeSlots) => self.slots_read(&[], now),
             Some(Then::Leave(leave, reply)) => self.no_guild_name(&leave, reply),
-            Some(Then::Permissions | Then::Overview) => vec![],
-            None => vec![Action::EditResponse {
-                token: request.reply_token,
+            Some(Then::Answer(interaction)) => vec![Action::EditResponse {
+                interaction,
                 card: Card::titled(title(request.definition), NO_ANSWER, YELLOW),
             }],
+            Some(Then::Permissions | Then::Overview) | None => vec![],
         }
     }
 }

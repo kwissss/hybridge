@@ -32,7 +32,7 @@ pub(super) enum LinkFinding {
     Force {
         admin: NonZeroU64,
         member: NonZeroU64,
-        token: String,
+        interaction: Interaction,
     },
     // An unlink by player name.
     Unlink(Requester),
@@ -171,7 +171,7 @@ impl Core {
         let finding = LinkFinding::Force {
             admin,
             member,
-            token: interaction.token,
+            interaction,
         };
         self.links.finding.push(&player, finding);
         actions.extend(self.find_uuid(&player, now));
@@ -183,7 +183,7 @@ impl Core {
         &mut self,
         admin: NonZeroU64,
         member: NonZeroU64,
-        token: String,
+        interaction: Interaction,
         found: Result<Player, Unknown>,
     ) -> Vec<Action> {
         let title = commands::link::FORCELINK.title;
@@ -191,7 +191,7 @@ impl Core {
             Ok(player) => player,
             Err(unknown) => {
                 return vec![Action::EditResponse {
-                    token,
+                    interaction,
                     card: commands::failure_card(title, &escaped(&unknown.text())),
                 }];
             }
@@ -218,7 +218,7 @@ impl Core {
         }
         let mut actions = vec![
             Action::EditResponse {
-                token,
+                interaction,
                 card: Card::titled(title, &text, GREEN),
             },
             self.save_links(),
@@ -329,14 +329,14 @@ impl Core {
                     .map_or_else(|| "There is no such link.".into(), |unknown| unknown.text());
                 let text = escaped(&text);
                 vec![Action::EditResponse {
-                    token: interaction.token,
+                    interaction,
                     card: Card::titled(commands::link::UNLINK.title, &text, super::cards::RED),
                 }]
             }
             (Requester::Slash(interaction, _), Some(link)) => {
                 let text = format!("The link to {} is removed.", escaped(self.link_name(&link)));
                 let mut actions = vec![Action::EditResponse {
-                    token: interaction.token,
+                    interaction,
                     card: Card::titled(commands::link::UNLINK.title, &text, GREEN),
                 }];
                 actions.extend(self.remove_link(&link));

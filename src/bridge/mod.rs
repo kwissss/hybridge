@@ -34,6 +34,7 @@ mod game_permissions;
 mod game_text;
 mod guild_api;
 mod guild_data;
+mod guild_info;
 mod guild_notifications;
 mod guild_ranks;
 mod head_emojis;
@@ -135,7 +136,7 @@ pub use commands::approvals::PendingApproval;
 use commands::moderation::Moderation;
 use commands::online::OnlineList;
 pub use commands::{Argument, Definition, Kind, all as all_commands};
-pub use components::BUTTONS_IN_A_ROW;
+pub use components::{BUTTONS_IN_A_ROW, component_count};
 use connection::Connections;
 use departures::Departures;
 pub use departures::{Departure, Kick};
@@ -153,6 +154,7 @@ use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
 use game_permissions::GameRefusals;
 use guild_data::GuildData;
+use guild_info::GuildInfo;
 use guild_notifications::GuildNotifications;
 pub use guild_ranks::Rank;
 pub use head_emojis::HeadEmoji;
@@ -260,6 +262,7 @@ pub struct Core {
     auto_links: AutoLinks,
     member_list: MemberList,
     listed_guild: ListedGuild,
+    guild_info: GuildInfo,
     role_sync: RoleSync,
     mutes: Mutes,
     moderation: Moderation,
@@ -328,6 +331,7 @@ impl Core {
             auto_links: AutoLinks::new(link_notices, link_refusals),
             member_list: MemberList::default(),
             listed_guild: ListedGuild::default(),
+            guild_info: GuildInfo::default(),
             role_sync: RoleSync::new(given_join_roles),
             mutes: Mutes::new(mutes),
             panels: Panels::new(history),

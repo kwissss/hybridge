@@ -31,7 +31,7 @@ fn feed(core: &mut Core, now: Instant) -> Vec<Action> {
 
 fn edited(description: &str) -> Action {
     Action::EditResponse {
-        token: "t1".into(),
+        interaction: interaction("t1"),
         card: answer("Online Members: 2 of 2", description, GREEN),
     }
 }
@@ -79,7 +79,7 @@ fn a_private_message_with_dots_adds_nobody_to_the_online_answer() {
     assert_eq!(
         actions,
         [Action::EditResponse {
-            token: "t1".into(),
+            interaction: interaction("t1"),
             card: answer(
                 "Online Members: 1 of 1",
                 "**Guild Master**\n`[VIP+] KRISTIAAAAAAAAAN`",
@@ -286,4 +286,64 @@ fn the_prefix_from_a_bridge_channel_gets_the_list_card_as_a_reply() {
             "{content}"
         );
     }
+}
+
+// The game never gets the names, so a player in the game gets the count, and the guild channel
+// gets the list.
+#[test]
+fn online_in_the_game_posts_the_list_to_the_guild_channel() {
+    let (mut core, now) = settled_core_with(knows_steve());
+    let later = now + Duration::from_secs(1);
+    let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);
+    actions.extend(feed(&mut core, later));
+    let card = answer(
+        "Online Members: 2 of 2",
+        "**Guild Master**\n`[VIP+] KRISTIAAAAAAAAAN`\n**Officer**\n`[MVP] Steve`",
+        GREEN,
+    );
+    assert!(
+        actions.contains(&Action::PostCard {
+            channel: GUILD_CHANNEL,
+            card
+        }),
+        "{actions:?}"
+    );
+    assert_eq!(
+        sends_over_time(&mut core, actions, later),
+        [
+            Action::SendInGame(ONLINE_QUERY.into()),
+            gc("2 of 2 online. List sent to Discord.")
+        ]
+    );
+}
+
+#[test]
+fn online_in_the_game_says_only_the_count_while_the_guild_channel_is_closed() {
+    let (mut core, now) = settled_core_with(knows_steve());
+    let later = now + Duration::from_secs(1);
+    core.handle(
+        access_on(
+            SERVER,
+            BotAccess {
+                channels: HashMap::from([(GUILD_CHANNEL, false)]),
+                ..BotAccess::default()
+            },
+        ),
+        now,
+    );
+    let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);
+    actions.extend(feed(&mut core, later));
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, Action::PostCard { .. })),
+        "{actions:?}"
+    );
+    assert_eq!(
+        sends_over_time(&mut core, actions, later),
+        [
+            Action::SendInGame(ONLINE_QUERY.into()),
+            gc("2 of 2 online.")
+        ]
+    );
 }

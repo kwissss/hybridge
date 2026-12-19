@@ -1,5 +1,5 @@
 use super::moderation::{
-    OFFICER, audit, audit_at, officer_slash, press, result, slash_interaction,
+    OFFICER, audit, audit_at, button_interaction, officer_slash, press, result, slash_interaction,
 };
 use super::*;
 
@@ -160,7 +160,12 @@ fn an_admin_accepts_an_invitation_with_the_button() {
     );
     let answered = core.handle(line(ACCOUNT_JOINED), now);
     assert!(
-        answered.contains(&result("b1", "Accept invitation", ACCOUNT_JOINED, GREEN)),
+        answered.contains(&result(
+            button_interaction("b1"),
+            "Accept invitation",
+            ACCOUNT_JOINED,
+            GREEN
+        )),
         "{answered:?}"
     );
     assert!(
@@ -184,7 +189,7 @@ fn the_accounts_own_join_line_answers_the_accept_button() {
     let answered = core.handle(you_joined(), now);
     assert!(
         answered.contains(&result(
-            "b1",
+            button_interaction("b1"),
             "Accept invitation",
             "You joined MyGuild!",
             GREEN
@@ -258,7 +263,7 @@ fn an_old_invitation_shows_that_hypixel_did_not_answer() {
     let answered = core.handle(Event::Tick, later);
     assert!(
         answered.contains(&result(
-            "b1",
+            button_interaction("b1"),
             "Accept invitation",
             "Hypixel did not answer.",
             YELLOW

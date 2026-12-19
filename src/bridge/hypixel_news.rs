@@ -218,6 +218,6 @@ impl Core {
         let Some(channel) = self.settings.guild_channel() else {
             return vec![];
         };
-        self.post_now(channel, card)
+        self.post_card(channel, card)
     }
 }

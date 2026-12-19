@@ -2,7 +2,7 @@ use super::auto_links::{MOJANG_STEVE, steve_stored};
 use super::daily_limits::counted;
 use super::moderation::{
     KICKED, OFFICER, audit, deferred_privately, modal_interaction, officer_slash, press, refused,
-    result, submit,
+    result, slash_interaction, submit,
 };
 use super::panel::{PANEL, input, panel_of};
 use super::*;
@@ -78,7 +78,7 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
                 removed: Vec::new(),
             })),
             Action::EditResponse {
-                token: "t1".into(),
+                interaction: slash_interaction("t1"),
                 card: Card {
                     buttons: confirm_buttons(600),
                     ..answer(
@@ -110,7 +110,7 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
     );
     assert_eq!(
         core.handle(line(KICKED), later)[0],
-        result("m1", "Kick", KICKED, GREEN)
+        result(modal_interaction(), "Kick", KICKED, GREEN)
     );
 }
 
@@ -220,7 +220,7 @@ fn a_ban_from_the_page_of_a_player_outside_the_guild_asks_nothing() {
         [
             steve_stored(),
             Action::EditResponse {
-                token: "f1".into(),
+                interaction: click_interaction("f1"),
                 card: answer(
                     "Ban",
                     "Banned **Steve** until <t:1702592002:f>. Reason: spam",
@@ -261,7 +261,12 @@ fn an_officer_lifts_a_ban_on_the_page_or_with_unban() {
         actions[..4],
         [
             deferred_privately("t3"),
-            result("t3", "Unban", "Lifted the ban of **Steve**.", GREEN),
+            result(
+                slash_interaction("t3"),
+                "Unban",
+                "Lifted the ban of **Steve**.",
+                GREEN
+            ),
             Action::Save(Part::Bans(vec![])),
             unban_audit(),
         ]
@@ -270,7 +275,12 @@ fn an_officer_lifts_a_ban_on_the_page_or_with_unban() {
         core.handle(officer_slash("unban", &["steve"], "t4"), now),
         [
             deferred_privately("t4"),
-            result("t4", "Unban", "Steve is not banned.", RED),
+            result(
+                slash_interaction("t4"),
+                "Unban",
+                "Steve is not banned.",
+                RED
+            ),
         ]
     );
 }
@@ -295,7 +305,7 @@ fn a_ban_needs_a_known_player_and_a_valid_duration() {
     assert_eq!(
         core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
         [
-            result("t2", "Ban", reply, RED),
+            result(slash_interaction("t2"), "Ban", reply, RED),
             entry(
                 "Ban",
                 reply,

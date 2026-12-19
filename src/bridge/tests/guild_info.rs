@@ -4,12 +4,12 @@ use super::panel_overview::{FOXES_LIST, header};
 use super::*;
 
 const READ: &str = "g info";
-const FRAME: &str = "-----------------------------------------------------";
+const BOUNDARY: &str = "-----------------------------------------------------";
 
 // A /g info captured on 2026-12-19 in another guild, one chat line each, with a made-up guild
 // and player.
 const INFO: [&str; 19] = [
-    FRAME,
+    BOUNDARY,
     "                       Lunar Foxes",
     "",
     "Created: 2025-03-27 18:14 GMT",
@@ -27,7 +27,7 @@ const INFO: [&str; 19] = [
     "    Dec 15 2026:   209171 Guild Experience",
     "    Dec 14 2026:   211291 Guild Experience",
     "    Dec 13 2026:   234175 Guild Experience",
-    FRAME,
+    BOUNDARY,
 ];
 
 const LISTED: &str = "## Lunar Foxes\n-# Hybridge settings · 75/125 members · 16 online";

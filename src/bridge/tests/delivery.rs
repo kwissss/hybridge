@@ -131,7 +131,7 @@ fn rejected_messages_get_a_cross() {
 }
 
 #[test]
-fn rejections_inside_a_framed_reply() {
+fn rejections_between_boundaries() {
     let dashes = "-----------------------------------------------------";
     let cases = [
         (
@@ -166,7 +166,7 @@ fn rejections_inside_a_framed_reply() {
 }
 
 #[test]
-fn the_alert_quotes_a_framed_rejection_without_its_frame_and_empty_lines() {
+fn the_alert_quotes_a_rejection_without_its_boundaries_and_empty_lines() {
     let dashes = "-----------------------------------------------------";
     let packet = format!(
         "{dashes}\nYou are currently muted for Inappropriate Content.\nYour mute will expire in 6d 23h 59m\n\nFind out more here: www.hypixel.net/mutes\nMute ID: #12345678\n{dashes}"

@@ -1,6 +1,6 @@
 use super::head_emojis::{head, listed};
 use super::member_card_buttons::{card_line, officer_presses, steve_picked};
-use super::moderation::{OFFICER, officer_slash, press};
+use super::moderation::{OFFICER, button_interaction, officer_slash, press};
 use super::panel::{click, input, panel_of, text};
 use super::*;
 
@@ -134,7 +134,7 @@ fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
         without_last_seen(core.handle(line(DEMOTED), now))[..2],
         [
             Action::EditResponse {
-                token: "b9".into(),
+                interaction: button_interaction("b9"),
                 card: answer("Demote", DEMOTED, GREEN)
             },
             approved_entry("Member demoted", DEMOTED, Some(STEVE), "", 4),

@@ -5,6 +5,7 @@ use std::time::Instant;
 use super::approvals::PendingApproval;
 use super::guild::{self, Guild, GuildInput, RankChange, Second};
 use super::guild_command::{officer, plain};
+use super::queries::Then;
 use crate::bridge::bridge_account::Accept;
 use crate::bridge::cards::{RED, YELLOW, escaped};
 use crate::bridge::chat_line::Invitation;
@@ -126,7 +127,7 @@ impl Core {
         if !self.connections.minecraft() && !guild.offline {
             return refuse(self, reply, NOT_CONNECTED);
         }
-        if definition.name == guild::ACCEPT.name
+        if guild.accepts_join_request
             && let Err(text) = self.bridge_account.may_accept(Accept::JoinRequest)
         {
             return refuse(self, reply, text);
@@ -187,7 +188,8 @@ impl Core {
         };
         if guild.names_guild && action.player.is_empty() {
             let (deferred, reply) = reply.waits();
-            self.look_up_guild_then_leave(action, reply);
+            // Hypixel's guild info starts with the guild's name, which the confirmation shows.
+            self.query_guild_info(Then::Leave(Box::new(action), reply));
             return deferred.into_iter().collect();
         }
         self.pass_gates(action, reply, now)

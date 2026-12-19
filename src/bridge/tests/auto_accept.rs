@@ -450,6 +450,6 @@ fn a_lookup_and_auto_accept_of_one_player_share_one_fetch() {
     assert!(
         actions
             .iter()
-            .any(|action| matches!(action, Action::EditResponse { token, .. } if token == "t1"))
+            .any(|action| matches!(action, Action::EditResponse { interaction, .. } if interaction.token == "t1"))
     );
 }

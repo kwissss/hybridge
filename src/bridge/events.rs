@@ -392,7 +392,7 @@ pub enum Action {
     },
     // Replaces a deferred reply with a card.
     EditResponse {
-        token: String,
+        interaction: Interaction,
         card: Card,
     },
     PanelRespond {

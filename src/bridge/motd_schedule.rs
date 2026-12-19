@@ -309,7 +309,7 @@ impl Core {
     // Officers hear it where they talk, or else where alerts go.
     fn tell_officers(&mut self, text: &str) -> Vec<Action> {
         match self.access().officer_or_log_channel() {
-            Some(channel) => self.post_now(channel, Card::titled("MOTD", text, YELLOW)),
+            Some(channel) => self.post_card(channel, Card::titled("MOTD", text, YELLOW)),
             None => vec![],
         }
     }

@@ -31,6 +31,7 @@ pub const LOGOUT: Definition = Definition {
                 doing: "Logging out",
             }),
             offline: true,
+            logs_out: true,
             ..plain(logout_line, never)
         },
     )
@@ -197,6 +198,7 @@ pub const ACCEPT: Definition = officer(
         credit: false,
         done: Some("Join request accepted"),
         permission: Some(GamePermission::Invite),
+        accepts_join_request: true,
         ..plain(accept_line, accepted)
     },
 );

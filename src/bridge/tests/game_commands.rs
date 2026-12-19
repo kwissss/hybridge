@@ -44,7 +44,9 @@ fn game_online_answers_with_the_count() {
     feed_online_list(&mut core, now);
     assert_eq!(
         sends(core.handle(Event::Tick, now + Duration::from_secs(1))),
-        [Action::SendInGame("gc 1 of 1 online.".into())]
+        [Action::SendInGame(
+            "gc 1 of 1 online. List sent to Discord.".into()
+        )]
     );
 }
 
@@ -91,7 +93,7 @@ fn a_reply_that_hypixel_calls_a_repeat_goes_again_once_with_a_mark() {
     let repeat = "You cannot say the same message twice!";
     core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);
     feed_online_list(&mut core, now);
-    let reply = "gc 1 of 1 online.";
+    let reply = "gc 1 of 1 online. List sent to Discord.";
     assert_eq!(
         sends(core.handle(Event::Tick, at(1))),
         [Action::SendInGame(reply.into())]

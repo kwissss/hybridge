@@ -1,7 +1,9 @@
 use super::bans::{ban, steve};
 use super::join_requests::JOINED;
 use super::members_page::BRIDGE_ACCOUNT;
-use super::moderation::{OFFICER, audit, deferred_privately, officer_slash, refused, result};
+use super::moderation::{
+    OFFICER, audit, deferred_privately, officer_slash, refused, result, slash_interaction,
+};
 use super::*;
 
 // From research of Hypixel's replies to /g invite, not captured, because the test guild has no
@@ -164,7 +166,7 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
         assert_eq!(
             core.handle(line(answer), now)[..2],
             [
-                result("t1", "Invite", reply, color),
+                result(slash_interaction("t1"), "Invite", reply, color),
                 invite_entry_at(player, uuid, reply, color, 12),
             ],
             "{label}"
@@ -231,7 +233,7 @@ fn an_invite_waits_for_the_uuid_and_an_unknown_name_sends_nothing() {
     assert_eq!(
         core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
         [
-            result("t1", "Invite", reply, RED),
+            result(slash_interaction("t1"), "Invite", reply, RED),
             invite_entry("NoSuchPlayer123", None, reply, RED),
         ]
     );
@@ -328,7 +330,7 @@ fn an_invite_goes_out_unchecked_when_mojang_cannot_answer() {
         assert_eq!(
             core.handle(line(INVITED), now)[..2],
             [
-                result("t1", "Invite", reply, GREEN),
+                result(slash_interaction("t1"), "Invite", reply, GREEN),
                 invite_entry("steve", None, reply, GREEN),
             ],
             "{label}"

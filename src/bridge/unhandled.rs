@@ -26,9 +26,8 @@ pub(super) struct Unhandled {
 
 impl Unhandled {
     pub(super) fn came(&mut self, line: ClassifiedLine, now: Instant) -> Option<Action> {
-        if line.framed() {
-            return None;
-        }
+        // A packet of boundaries only has no line to log.
+        line.parts().next()?;
         let line = line.text;
         if LIMBO_GREETING.contains(&line.as_str()) {
             return None;

@@ -282,7 +282,7 @@ fn slash_skills_answers_with_a_card() {
     assert_eq!(
         actions,
         [Action::EditResponse {
-            token: "t1".into(),
+            interaction: interaction("t1"),
             card: Card {
                 footnote: None,
                 spaced: false,

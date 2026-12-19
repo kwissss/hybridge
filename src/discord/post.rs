@@ -3,7 +3,6 @@ use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use tracing::warn;
 use twilight_http::request::channel::reaction::RequestReactionType;
 use twilight_http::{Client, Response as Posted};
 use twilight_model::channel::message::component::{
@@ -15,7 +14,6 @@ use twilight_model::channel::message::{
 };
 use twilight_model::http::attachment::Attachment;
 use twilight_model::id::Id;
-use twilight_model::id::marker::ApplicationMarker;
 use twilight_model::util::Timestamp;
 
 use super::application::Application;
@@ -65,8 +63,7 @@ pub async fn create_message(
     .await;
     posted
         .inspect_err(|err| {
-            warn!(error = %err, "cannot post to Discord");
-            telemetry::failed(err);
+            telemetry::warn_failed!(err, "cannot post to Discord");
         })
         .ok()
 }
@@ -74,8 +71,7 @@ pub async fn create_message(
 async fn message_id(posted: Posted<Message>) -> Option<NonZeroU64> {
     let message = posted.model().await;
     let message = message.inspect_err(|err| {
-        warn!(error = %err, "cannot read a post");
-        telemetry::failed(err);
+        telemetry::warn_failed!(err, "cannot read a post");
     });
     Some(message.ok()?.id.into_nonzero())
 }
@@ -111,7 +107,7 @@ fn discord_button(button: &Button, enabled: bool) -> Component {
 
 pub struct Poster {
     pub(super) client: Arc<Client>,
-    application: Arc<Application>,
+    pub(super) application: Arc<Application>,
     heads: Heads,
     webhooks: Webhooks,
 }
@@ -169,7 +165,7 @@ impl Poster {
     }
 
     async fn as_player(&self, channel: NonZeroU64, player: &AsPlayer, body: Body<'_>) -> Sent {
-        let Some(application) = self.application_id().await else {
+        let Some(application) = self.application.id().await else {
             return Sent::Failed;
         };
         (self.webhooks)
@@ -178,7 +174,7 @@ impl Poster {
     }
 
     pub async fn prepare_webhook(&self, channel: NonZeroU64) {
-        if let Some(application) = self.application_id().await {
+        if let Some(application) = self.application.id().await {
             self.webhooks.prepare(application, channel).await;
         }
     }
@@ -187,8 +183,7 @@ impl Poster {
         let request =
             (self.client).delete_message(Id::from(message.channel), Id::from(message.message));
         if let Err(err) = send(&self.client, request).await {
-            warn!(error = %err, "cannot delete a message");
-            telemetry::failed(&err);
+            telemetry::warn_failed!(err, "cannot delete a message");
         }
     }
 
@@ -233,8 +228,7 @@ impl Poster {
         let channel = channel
             .await
             .inspect_err(|err| {
-                warn!(error = %err, "cannot open a DM");
-                telemetry::failed(err);
+                telemetry::warn_failed!(err, "cannot open a DM");
             })
             .ok()?
             .into_nonzero();
@@ -257,21 +251,19 @@ impl Poster {
         }
         let result = send(&self.client, request).await;
         if let Err(err) = result {
-            warn!(error = %err, "cannot edit a message");
-            telemetry::failed(&err);
+            telemetry::warn_failed!(err, "cannot edit a message");
         }
     }
     // None when Discord did not answer, so the bridge cannot tell which heads exist.
     pub async fn head_emojis(&self) -> Option<Vec<HeadEmoji>> {
-        let application = self.application_id().await?;
+        let application = self.application.id().await?;
         let listed = async {
             let request = self.client.get_application_emojis(application);
             Ok::<_, Failure>(send(&self.client, request).await?.model().await?)
         };
         let listed = listed.await;
         let listed = listed.inspect_err(|err| {
-            warn!(error = %err, "cannot list the app's emojis");
-            telemetry::failed(err);
+            telemetry::warn_failed!(err, "cannot list the app's emojis");
         });
         let emojis = listed.ok()?.items.into_iter();
         let emojis = emojis.map(|emoji| HeadEmoji {
@@ -288,14 +280,13 @@ impl Poster {
         uuid: PlayerUuid,
         replaces: Option<NonZeroU64>,
     ) -> Option<NonZeroU64> {
-        let application = self.application_id().await?;
+        let application = self.application.id().await?;
         if let Some(old) = replaces {
             let request = self
                 .client
                 .delete_application_emoji(application, Id::from(old));
             if let Err(err) = send(&self.client, request).await {
-                warn!(error = %err, "cannot delete a head emoji");
-                telemetry::failed(&err);
+                telemetry::warn_failed!(err, "cannot delete a head emoji");
             }
         }
         let image = self.heads.emoji_image(uuid).await?;
@@ -306,14 +297,9 @@ impl Poster {
         };
         let uploaded = uploaded.await;
         let uploaded = uploaded.inspect_err(|err| {
-            warn!(error = %err, "cannot upload a head emoji");
-            telemetry::failed(err);
+            telemetry::warn_failed!(err, "cannot upload a head emoji");
         });
         Some(uploaded.ok()?.id.into_nonzero())
-    }
-
-    pub(super) async fn application_id(&self) -> Option<Id<ApplicationMarker>> {
-        self.application.id().await
     }
 
     pub async fn add_reaction(&self, channel: NonZeroU64, message: NonZeroU64, emoji: &str) {
@@ -325,8 +311,7 @@ impl Poster {
         )
         .await;
         if let Err(err) = result {
-            warn!(error = %err, "cannot add a reaction");
-            telemetry::failed(&err);
+            telemetry::warn_failed!(err, "cannot add a reaction");
         }
     }
 
@@ -339,8 +324,7 @@ impl Poster {
         )
         .await;
         if let Err(err) = result {
-            warn!(error = %err, "cannot remove a reaction");
-            telemetry::failed(&err);
+            telemetry::warn_failed!(err, "cannot remove a reaction");
         }
     }
 }

@@ -108,6 +108,11 @@ pub struct Guild {
     // The first argument is the bridge account's guild, which Hypixel's guild info names before
     // the question when the bridge does not know it yet.
     pub(in crate::bridge) names_guild: bool,
+    // The core logs the bridge account out after the name check, and no game line goes out.
+    pub(in crate::bridge) logs_out: bool,
+    // Hypixel reads the line as accepting a join request only inside a guild, and as accepting
+    // an invitation outside one.
+    pub(in crate::bridge) accepts_join_request: bool,
 }
 
 // What the player must be for the command to run, checked once the player directory gives the
@@ -134,6 +139,8 @@ pub(super) const fn plain(
         second: Second::None,
         everyone: false,
         names_guild: false,
+        logs_out: false,
+        accepts_join_request: false,
     }
 }
 

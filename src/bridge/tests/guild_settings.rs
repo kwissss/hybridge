@@ -1,4 +1,4 @@
-use super::moderation::officer_slash;
+use super::moderation::{officer_slash, slash_interaction};
 use super::*;
 
 #[test]
@@ -30,7 +30,7 @@ fn slow_chat_answers_and_names_the_officer_in_the_notice() {
         assert_eq!(
             actions[0],
             Action::EditResponse {
-                token: "t1".into(),
+                interaction: slash_interaction("t1"),
                 card: answer(
                     "Slow Chat",
                     reply.strip_prefix("Guild > ").unwrap_or(reply),

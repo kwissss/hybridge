@@ -1,4 +1,4 @@
-use super::moderation::{HIGHER_RANK, MUTED, officer_slash, result, title};
+use super::moderation::{HIGHER_RANK, MUTED, officer_slash, result, slash_interaction, title};
 use super::rank_limits::slash_as;
 use super::*;
 
@@ -14,7 +14,7 @@ fn a_refusal_comes_back_to_the_officer_and_the_audit() {
     assert_eq!(
         core.handle(line(HIGHER_RANK), now),
         [
-            result("t1", "Mute", HIGHER_RANK, RED),
+            result(slash_interaction("t1"), "Mute", HIGHER_RANK, RED),
             entry_at(
                 "Mute",
                 HIGHER_RANK,
@@ -35,7 +35,7 @@ fn a_refusal_with_a_glued_divider_comes_back_without_it() {
     let glued = format!("{HIGHER_RANK}----------------------------------------------------");
     assert_eq!(
         core.handle(line(&glued), now)[0],
-        result("t1", "Mute", HIGHER_RANK, RED)
+        result(slash_interaction("t1"), "Mute", HIGHER_RANK, RED)
     );
 }
 
@@ -52,7 +52,7 @@ fn a_late_refusal_answers_the_command_sent_before_a_query() {
     assert_eq!(
         core.handle(line(HIGHER_RANK), later),
         [
-            result("t1", "Mute", HIGHER_RANK, RED),
+            result(slash_interaction("t1"), "Mute", HIGHER_RANK, RED),
             entry_at(
                 "Mute",
                 HIGHER_RANK,
@@ -102,7 +102,12 @@ fn hypixel_has_ten_seconds_after_the_send() {
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(11)),
         [
-            result("t1", "Unmute", "Hypixel did not answer.", YELLOW),
+            result(
+                slash_interaction("t1"),
+                "Unmute",
+                "Hypixel did not answer.",
+                YELLOW
+            ),
             entry_at(
                 "Unmute",
                 NO_ANSWER,
@@ -116,7 +121,12 @@ fn hypixel_has_ten_seconds_after_the_send() {
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(12)),
         [
-            result("t2", "Unmute", "Hypixel did not answer.", YELLOW),
+            result(
+                slash_interaction("t2"),
+                "Unmute",
+                "Hypixel did not answer.",
+                YELLOW
+            ),
             entry_at(
                 "Unmute",
                 NO_ANSWER,
@@ -174,7 +184,7 @@ fn hypixels_refusals_come_back_to_the_officer() {
         assert_eq!(
             actions.first(),
             Some(&Action::EditResponse {
-                token: "t1".into(),
+                interaction: slash_interaction("t1"),
                 card: answer(&title(command), refusal.trim_end_matches('-'), RED)
             }),
             "{label}"
@@ -190,7 +200,7 @@ fn a_line_that_rejects_any_send_also_rejects_the_command() {
     assert_eq!(
         core.handle(line(rejection), now)[..2],
         [
-            result("t1", "Unmute", rejection, RED),
+            result(slash_interaction("t1"), "Unmute", rejection, RED),
             entry_at(
                 "Unmute",
                 rejection,

@@ -66,10 +66,18 @@ impl Reply {
         }
     }
 
+    // As runs_now, but a new slash command defers, because the outcome comes later from the
+    // game.
+    pub(super) fn runs_in_game(self, action: &OfficerAction) -> (Option<Action>, Reply) {
+        if let Reply::New(_) = self {
+            return self.waits();
+        }
+        self.runs_now(action)
+    }
+
     // The line while the action runs, which replaces the name check's question or the approval
-    // request, and the reply that its outcome goes to. A new slash command defers when the
-    // outcome comes `later`, from the game.
-    pub(super) fn runs(self, action: &OfficerAction, later: bool) -> (Option<Action>, Reply) {
+    // request, and the reply that its outcome goes to.
+    pub(super) fn runs_now(self, action: &OfficerAction) -> (Option<Action>, Reply) {
         let title = action.definition.title;
         let replace = |interaction: Interaction, text: &str| {
             let running = Action::Respond {
@@ -79,7 +87,6 @@ impl Reply {
             (Some(running), Reply::Deferred(interaction))
         };
         match self {
-            Reply::New(_) if later => self.waits(),
             Reply::NameCheck(interaction) => {
                 let check = guild::of(action.definition)
                     .name_check
@@ -137,7 +144,7 @@ impl Core {
                 response: Response::UpdateCard(question),
             }),
             Reply::Deferred(interaction) => Some(Action::EditResponse {
-                token: interaction.token,
+                interaction,
                 card: question,
             }),
             Reply::Card { panel, card, .. } => {
@@ -168,7 +175,7 @@ impl Core {
             ),
             Reply::Deferred(interaction) => (
                 Some(Action::EditResponse {
-                    token: interaction.token.clone(),
+                    interaction: interaction.clone(),
                     card,
                 }),
                 Reply::Deferred(interaction),
@@ -198,10 +205,7 @@ impl Core {
                 interaction,
                 response: Response::UpdateCard(card),
             }),
-            Reply::Deferred(interaction) => Some(Action::EditResponse {
-                token: interaction.token,
-                card,
-            }),
+            Reply::Deferred(interaction) => Some(Action::EditResponse { interaction, card }),
             Reply::Message(origin) => Some(origin.reply(card)),
             Reply::Purge => None,
             Reply::Card {

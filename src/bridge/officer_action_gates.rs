@@ -172,7 +172,7 @@ impl Core {
     }
 
     fn run_guild_command(&mut self, mut action: OfficerAction, reply: Reply) -> Vec<Action> {
-        let (running, reply) = reply.runs(&action, true);
+        let (running, reply) = reply.runs_in_game(&action);
         let purge = matches!(reply, Reply::Purge);
         action.reply = Some(reply);
         let (Work::InGame(line) | Work::Invite { line, .. }) = &action.work else {

@@ -55,7 +55,7 @@ fn members_unlink_themselves_and_admins_anyone() {
                 response: Response::Deferred { ephemeral: true },
             },
             Action::EditResponse {
-                token: "t9".into(),
+                interaction: interaction("t9"),
                 card: answer("Unlink", "The link to Alex is removed.", GREEN)
             },
             Action::Save(Part::Links(vec![link(7, "Steve")])),

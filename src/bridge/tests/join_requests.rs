@@ -1,5 +1,7 @@
 use super::auto_links::{MOJANG_POLARBLUNK, directory_knows, link};
-use super::moderation::{audit, officer_slash, press, result, slash_interaction};
+use super::moderation::{
+    audit, button_interaction, officer_slash, press, result, slash_interaction,
+};
 use super::waitlist::{open_waitlist, state};
 use super::*;
 
@@ -359,7 +361,7 @@ fn an_officer_accepts_a_join_request_with_the_button() {
     assert_eq!(
         after_the_wait(&mut core, line(JOINED), now),
         [
-            result("b1", "Accept", JOINED, GREEN),
+            result(button_interaction("b1"), "Accept", JOINED, GREEN),
             entry_at(
                 "Join request accepted",
                 JOINED,
@@ -421,7 +423,7 @@ fn accepting_without_a_request_says_who_has_none() {
     assert_eq!(
         core.handle(line("Already in a guild!"), now),
         [
-            result("t1", "Accept", reply, RED),
+            result(slash_interaction("t1"), "Accept", reply, RED),
             entry_at(
                 "Accept",
                 reply,

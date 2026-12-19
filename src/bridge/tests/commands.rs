@@ -103,7 +103,7 @@ fn slash_online_waits_for_the_guild_list() {
     assert_eq!(
         feed_online_list(&mut core, now),
         [Action::EditResponse {
-            token: "t1".into(),
+            interaction: interaction("t1"),
             card: answer(
                 "Online Members: 1 of 1",
                 "**Guild Master**\n`[VIP+] KRISTIAAAAAAAAAN`",
@@ -124,7 +124,7 @@ fn slash_online_without_an_answer() {
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(10)),
         [Action::EditResponse {
-            token: "t1".into(),
+            interaction: interaction("t1"),
             card: answer("Online Members", "Hypixel did not answer.", RED)
         }]
     );

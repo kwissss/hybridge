@@ -133,7 +133,7 @@ The guild's members and their ranks, which the bridge reads in the game with `/g
 _Avoid_: Roster
 
 **Guild info**:
-Hypixel's answer to `/g info`: the guild's name, when it was created, its members out of the limit, its guild experience and level, and its experience of the last 7 days. The bridge reads it once after each login and after the bridge account's own join, as soon as the member list shows the account in a guild, because Hypixel refuses it outside one. Each read of it, also a member's /guildinfo and the waitlist's read of the free slots, gives the overview the guild's level and the date when the guild was created.
+Hypixel's answer to `/g info`: the guild's name, when it was created, its members out of the limit, its guild experience and level, and its experience of the last 7 days. The bridge reads it once after each login and after the bridge account's own join, as soon as the member list shows the account in a guild, because Hypixel refuses it outside one. Each read of it, also a member's /guildinfo and the waitlist's read of the free slots, gives the overview the guild's level and the date when the guild was created. In the code, `GuildInfo` keeps them.
 _Avoid_: Guild data (that is the Hypixel API's), guild stats
 
 **Last seen**:
@@ -243,7 +243,7 @@ A message in the log channel that tells staff about the state of the bridge, suc
 _Avoid_: Log message, guild notification
 
 **Unhandled line**:
-A chat line from the game that the bridge does not understand and that no waiting guild command takes, such as a lobby line or a message that Hypixel changed. A packet that starts with a boundary does not count, and neither does the MOTD that Hypixel shows the bridge account when it logs in. The bridge logs each one once a day with the number of times it came, so operators can send them in as feedback. It keeps at most 1,000 lines, and forgets the oldest first.
+A chat line from the game that the bridge does not understand and that no waiting guild command takes, such as a lobby line or a message that Hypixel changed. A packet of boundaries only does not count, and neither does the MOTD that Hypixel shows the bridge account when it logs in. The bridge logs each one once a day with the number of times it came, so operators can send them in as feedback. It keeps at most 1,000 lines, and forgets the oldest first.
 _Avoid_: Unknown message, unparsed line
 
 ## Commands

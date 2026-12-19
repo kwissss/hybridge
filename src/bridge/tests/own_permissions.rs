@@ -5,22 +5,22 @@ use super::panel::{click, text};
 use super::*;
 
 const READ: &str = "g mypermissions";
-const FRAME: &str = "-----------------------------------------------------";
+const BOUNDARY: &str = "-----------------------------------------------------";
 
 // captured 2026-12-19 as a Member of another guild, in the frame of the capture above.
 const MEMBER: [&str; 4] = [
-    FRAME,
+    BOUNDARY,
     "Member Rank Permissions",
     " - Modify Guild MOTD",
-    FRAME,
+    BOUNDARY,
 ];
 
 // captured 2026-12-19 in a real guild, with a made-up rank: a rank without any permission.
 pub(super) const NO_PERMISSIONS: [&str; 4] = [
-    FRAME,
+    BOUNDARY,
     "                     Recruit Rank Permissions",
     "Your rank does not have any permissions!",
-    FRAME,
+    BOUNDARY,
 ];
 
 const DISABLED: &str = "> ⚠️ **Auto-accept is off** until the bridge account's rank has Invite members. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.";

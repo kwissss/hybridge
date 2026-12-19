@@ -1,7 +1,6 @@
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
-use tracing::warn;
 use twilight_http::Client;
 
 use super::http::send;
@@ -45,8 +44,7 @@ impl MemberFinder {
         let members = match members {
             Ok(members) => members,
             Err(err) => {
-                warn!(error = %err, "cannot search the Discord members");
-                telemetry::failed(&err);
+                telemetry::warn_failed!(err, "cannot search the Discord members");
                 return MemberSearch::Failed;
             }
         };

@@ -38,7 +38,7 @@ fn card_of(actions: &[Action]) -> &Card {
 }
 
 #[test]
-fn list_shows_every_member_by_rank_with_the_online_members_in_bold() {
+fn list_shows_every_member_by_rank_with_a_dot_on_the_online_members() {
     let (mut core, now) = steve_known();
     let later = read_list(&mut core, four_members(), now);
     let actions = core.handle(slash("list", 9, "t1"), later);
@@ -46,8 +46,8 @@ fn list_shows_every_member_by_rank_with_the_online_members_in_bold() {
         card_of(&actions).sections,
         [
             "## Guild Members\n4 members, 2 online.".to_string(),
-            "### Guild Master\n**KRISTIAAAAAAAAAN**\n\
-             ### Officer\n**Steve**\n\
+            "### Guild Master\n🟢 KRISTIAAAAAAAAAN\n\
+             ### Officer\n🟢 Steve\n\
              ### Member\nAlex, Bob"
                 .to_string(),
         ]
@@ -129,7 +129,7 @@ fn a_guild_of_125_members_with_the_longest_names_fits_in_one_message() {
         "## Guild Members\n125 members, 125 online."
     );
     for name in &names {
-        assert!(card.sections[1].contains(&format!("**{name}**")), "{name}");
+        assert!(card.sections[1].contains(&format!("🟢 {name}")), "{name}");
     }
     // Discord allows 4000 characters of text in a message with layout components.
     assert!(text_length(card) <= 4000, "{}", text_length(card));
@@ -141,9 +141,10 @@ fn names_past_the_text_limit_end_in_a_count_of_the_rest() {
     let (mut core, later) = full_guild_core(&names, list);
     let actions = core.handle(slash("list", 9, "t1"), later);
     let card = card_of(&actions);
-    // Each name escapes its underscores, so it takes 32 characters in bold. After the 41 of
-    // the summary, the heading, and room for the last line, 115 names fit in 4000.
-    let last = format!("**{}0114**\nand 10 more.", "\\_".repeat(12));
+    // Each name escapes its underscores and has the online dot, which counts as its 4 bytes, so
+    // it takes 33 bytes. After the 41 of the summary, the heading, and room for the last line,
+    // 112 names fit in 4000.
+    let last = format!("🟢 {}0111\nand 13 more.", "\\_".repeat(12));
     assert!(card.sections[1].ends_with(&last), "{}", card.sections[1]);
     assert!(text_length(card) <= 4000, "{}", text_length(card));
 }
@@ -225,8 +226,8 @@ fn a_player_whom_mojang_cannot_name_shows_by_the_name_of_the_join() {
         card_of(&actions).sections,
         [
             "## Guild Members\n5 members, 2 online.".to_string(),
-            "### Guild Master\n**KRISTIAAAAAAAAAN**\n\
-             ### Officer\n**Steve**\n\
+            "### Guild Master\n🟢 KRISTIAAAAAAAAAN\n\
+             ### Officer\n🟢 Steve\n\
              ### Member\nAlex, Bob\n\
              ### Rank not known yet\nStevie"
                 .to_string(),

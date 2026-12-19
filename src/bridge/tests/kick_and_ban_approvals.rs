@@ -3,7 +3,9 @@ use super::approvals::{
     told_to_wait, waits, with_approval,
 };
 use super::daily_limits::counted;
-use super::moderation::{KICKED, OFFICER, officer_slash, press, refused, result};
+use super::moderation::{
+    KICKED, OFFICER, button_interaction, officer_slash, press, refused, result, slash_interaction,
+};
 use super::*;
 
 #[test]
@@ -53,7 +55,7 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
         without_last_seen(core.handle(line(KICKED), now))[..2],
         [
             Action::EditResponse {
-                token: "b9".into(),
+                interaction: button_interaction("b9"),
                 card: answer("Kick", KICKED, GREEN)
             },
             approved_entry("Member kicked", KICKED, Some(STEVE), "spam", 4),
@@ -117,7 +119,7 @@ fn a_ban_of_an_unknown_player_is_refused_before_the_approval_request() {
     assert_eq!(
         core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
         [
-            result("t1", "Ban", reply, RED),
+            result(slash_interaction("t1"), "Ban", reply, RED),
             entry(
                 "Ban",
                 reply,
@@ -185,7 +187,7 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
                 ))
             ),
             Action::EditResponse {
-                token: "b9".into(),
+                interaction: button_interaction("b9"),
                 card: Card {
                     buttons: kick_buttons(700),
                     ..answer(

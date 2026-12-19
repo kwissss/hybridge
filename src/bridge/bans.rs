@@ -143,7 +143,7 @@ impl Core {
     ) -> Vec<Action> {
         // The kick's question edits the second officer's request, so the request says first
         // that the ban runs.
-        let (running, reply) = reply.runs(&action, false);
+        let (running, reply) = reply.runs_now(&action);
         let (Work::Ban { length }, Lookup::Found(uuid)) = (action.work, action.lookup) else {
             unreachable!("a ban runs once the player directory gave the UUID")
         };
@@ -190,7 +190,7 @@ impl Core {
     pub(super) fn unban_found(
         &mut self,
         officer: NonZeroU64,
-        token: String,
+        interaction: Interaction,
         found: Result<Player, Unknown>,
     ) -> Vec<Action> {
         let found = found.map_err(|unknown| unknown.text()).and_then(|player| {
@@ -205,7 +205,7 @@ impl Core {
             Ok(index) => index,
             Err(text) => {
                 return vec![Action::EditResponse {
-                    token,
+                    interaction,
                     card: failure_card("Unban", &escaped(&text)),
                 }];
             }
@@ -213,7 +213,7 @@ impl Core {
         let uuid = &self.bans.list[index].uuid;
         let text = format!("Lifted the ban of **{}**.", escaped(self.shown_name(uuid)));
         let mut actions = vec![Action::EditResponse {
-            token,
+            interaction,
             card: Card::titled("Unban", &text, GREEN),
         }];
         actions.extend(self.lift_ban(index, officer));

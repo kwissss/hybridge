@@ -49,7 +49,7 @@ fn a_code_in_guild_chat_links_the_accounts() {
     actions.extend(core.handle(mojang("Steve"), now + Duration::from_secs(5)));
     assert!(
         actions.contains(&Action::EditResponse {
-            token: "t1".into(),
+            interaction: interaction("t1"),
             card: answer("Link", "You are linked to Steve.", GREEN)
         }),
         "{actions:?}"
@@ -77,7 +77,7 @@ fn a_code_from_an_author_whom_mojang_cannot_name_answers_the_member_so() {
     let actions = core.handle(no_player("steve"), later);
     assert!(
         actions.contains(&Action::EditResponse {
-            token: "t1".into(),
+            interaction: interaction("t1"),
             card: answer("Link", "No player is named Steve.", RED)
         }),
         "{actions:?}"
@@ -300,7 +300,7 @@ fn an_admin_force_links_and_replaces_both_old_links() {
         answered[1..4],
         [
             Action::EditResponse {
-                token: "t9".into(),
+                interaction: interaction("t9"),
                 card: answer("Force link", text, GREEN)
             },
             Action::Save(Part::Links(vec![link(7, "Steve")])),
@@ -346,7 +346,7 @@ fn force_linking_the_same_player_in_other_case_replaces_nothing() {
     assert_eq!(
         actions[1],
         Action::EditResponse {
-            token: "t9".into(),
+            interaction: interaction("t9"),
             card: answer("Force link", "<@7> is linked to Steve.", GREEN)
         },
         "{actions:?}"

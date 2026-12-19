@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use super::cards::{GREEN, RED, YELLOW, alert, escaped, unix};
 use super::chat_line::{self, Notification};
+use super::commands::queries::Then;
 use super::disabled::Feature;
 use super::posts::Owner;
 use super::runner::Outcome;
@@ -120,7 +121,7 @@ impl Core {
         }
         self.waitlist.checking = true;
         self.waitlist.last_check = Some(now);
-        self.query_slots();
+        self.query_guild_info(Then::FreeSlots);
     }
 
     // A leave or a kick frees a slot.
