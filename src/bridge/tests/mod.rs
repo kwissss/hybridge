@@ -28,6 +28,7 @@ mod help;
 mod hypixel_filters;
 mod hypixel_news;
 mod inactivity;
+mod invite_rank_limits;
 mod invite_ranks;
 mod invites;
 mod join_requests;
