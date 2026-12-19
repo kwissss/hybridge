@@ -62,7 +62,7 @@ pub(super) fn without_alerts(actions: Vec<Action>) -> Vec<Action> {
 pub(super) fn without_sends(actions: Vec<Action>) -> Vec<Action> {
     actions
         .into_iter()
-        .filter(|action| !matches!(action, Action::SendInGame(_)))
+        .filter(|action| !matches!(action, Action::SendInGame(_) | Action::SentFromQueue { .. }))
         .collect()
 }
 

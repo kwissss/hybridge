@@ -344,7 +344,10 @@ fn join_requests_show_the_place_on_the_waitlist() {
         let (mut core, now) = connected_core_with(settings);
         // The login read of the guild info goes out with the first event.
         let mut actions = core.handle(line(REQUEST), now);
-        actions.retain(|action| *action != Action::SendInGame("g info".into()));
+        actions.retain(|action| {
+            *action != Action::SendInGame("g info".into())
+                && !matches!(action, Action::SentFromQueue { .. })
+        });
         assert_eq!(untagged(actions), [expected], "{label}");
     }
 }

@@ -22,12 +22,20 @@ fn send_queue_keeps_a_second_between_commands() {
         (discord_with_id(1, "one"), 10, vec![waiting(one)]),
         (discord_with_id(2, "two"), 20, vec![waiting(two)]),
         (Event::Tick, 999, vec![]),
-        (Event::Tick, 1000, vec![online_line()]),
+        (Event::Tick, 1000, vec![online_line(), from_queue(at(0))]),
         (Event::Tick, 1999, vec![]),
-        (Event::Tick, 2000, vec![members()]),
+        (Event::Tick, 2000, vec![members(), from_queue(at(0))]),
         (Event::Tick, 2500, vec![]),
-        (Event::Tick, 3100, vec![gc("Alice: one"), not_waiting(one)]),
-        (Event::Tick, 4100, vec![gc("Alice: two"), not_waiting(two)]),
+        (
+            Event::Tick,
+            3100,
+            vec![gc("Alice: one"), from_queue(at(10)), not_waiting(one)],
+        ),
+        (
+            Event::Tick,
+            4100,
+            vec![gc("Alice: two"), from_queue(at(20)), not_waiting(two)],
+        ),
         (Event::Tick, 6000, vec![]),
         (discord_with_id(3, "three"), 6000, vec![gc("Alice: three")]),
     ];
@@ -50,9 +58,13 @@ fn send_queue_waits_for_minecraft() {
         (discord_with_id(1, "one"), 0, vec![waiting(one)]),
         (Event::Tick, 2000, vec![]),
         (Event::Connected(Side::Minecraft), 3000, vec![limbo()]),
-        (Event::Tick, 4000, vec![online_line()]),
-        (Event::Tick, 5000, vec![members()]),
-        (Event::Tick, 6000, vec![gc("Alice: one"), not_waiting(one)]),
+        (Event::Tick, 4000, vec![online_line(), from_queue(at(3000))]),
+        (Event::Tick, 5000, vec![members(), from_queue(at(3000))]),
+        (
+            Event::Tick,
+            6000,
+            vec![gc("Alice: one"), from_queue(at(0)), not_waiting(one)],
+        ),
         (Event::Disconnected(Side::Minecraft), 6100, vec![]),
         (discord_with_id(2, "two"), 7000, vec![waiting(two)]),
         (Event::Tick, 8000, vec![]),
@@ -74,7 +86,11 @@ fn waiting_messages_get_an_hourglass() {
     let steps = [
         (discord_with_id(1, "one"), 0, vec![gc("Alice: one")]),
         (discord_with_id(2, "two"), 10, vec![waiting(two)]),
-        (Event::Tick, 1000, vec![gc("Alice: two"), not_waiting(two)]),
+        (
+            Event::Tick,
+            1000,
+            vec![gc("Alice: two"), from_queue(at(10)), not_waiting(two)],
+        ),
     ];
     for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
         assert_eq!(core.handle(event, at(ms)), expected, "step {step}");
@@ -92,7 +108,11 @@ fn hourglass_stays_until_the_last_part_is_sent() {
     );
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(1)),
-        [gc(&format!("➩{b}")), not_waiting(MESSAGE_ID)]
+        [
+            gc(&format!("➩{b}")),
+            from_queue(now),
+            not_waiting(MESSAGE_ID)
+        ]
     );
 }
 
@@ -186,16 +206,16 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
         (account_login("KRISTIAAAAAAAAAN"), 0, vec![]),
         (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
         (line(repeat), 0, vec![]),
-        (Event::Tick, 1, vec![online_line()]),
-        (Event::Tick, 2, vec![members()]),
+        (Event::Tick, 1, vec![online_line(), from_queue(at(0))]),
+        (Event::Tick, 2, vec![members(), from_queue(at(0))]),
         (
             member_list_packet(),
             2,
             vec![Action::SetAccountState(AccountState::Speaking)],
         ),
-        (Event::Tick, 3, vec![read_sent()]),
+        (Event::Tick, 3, vec![read_sent(), from_queue(at(2))]),
         (all_permissions_packet(), 3, vec![]),
-        (Event::Tick, 4, vec![guild_info_read()]),
+        (Event::Tick, 4, vec![guild_info_read(), from_queue(at(2))]),
         (guild_info_packet(), 4, vec![]),
         (discord_with_id(1, "one"), 5, vec![gc("Alice: one")]),
         (
@@ -319,16 +339,16 @@ fn a_muted_bridge_account_raises_one_alert() {
     let steps = [
         (account_login("KRISTIAAAAAAAAAN"), 0, vec![]),
         (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
-        (Event::Tick, 1, vec![online_line()]),
-        (Event::Tick, 2, vec![members()]),
+        (Event::Tick, 1, vec![online_line(), from_queue(at(0))]),
+        (Event::Tick, 2, vec![members(), from_queue(at(0))]),
         (
             member_list_packet(),
             2,
             vec![Action::SetAccountState(AccountState::Speaking)],
         ),
-        (Event::Tick, 3, vec![read_sent()]),
+        (Event::Tick, 3, vec![read_sent(), from_queue(at(2))]),
         (all_permissions_packet(), 3, vec![]),
-        (Event::Tick, 4, vec![guild_info_read()]),
+        (Event::Tick, 4, vec![guild_info_read(), from_queue(at(2))]),
         (guild_info_packet(), 4, vec![]),
         (discord_with_id(1, "one"), 5, vec![gc("Alice: one")]),
         (

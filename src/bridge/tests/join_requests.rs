@@ -141,7 +141,10 @@ fn without_a_key_the_card_has_no_skyblock_level() {
         )
     });
     let mut actions = core.handle(line(REQUEST), now);
-    actions.retain(|action| *action != Action::SendInGame("g info".into()));
+    actions.retain(|action| {
+        *action != Action::SendInGame("g info".into())
+            && !matches!(action, Action::SentFromQueue { .. })
+    });
     assert_eq!(
         untagged(actions),
         [known(

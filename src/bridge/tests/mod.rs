@@ -99,6 +99,7 @@ mod purge;
 mod purge_kicks;
 mod purge_list;
 mod queries;
+mod queued_sends;
 mod rank_limits;
 mod rank_picker;
 mod rank_reach;
@@ -432,6 +433,11 @@ fn gc(text: &str) -> Action {
 
 fn limbo() -> Action {
     Action::SendInGame("limbo".into())
+}
+
+// Follows a send from the send queue that an earlier event queued.
+fn from_queue(queued: Instant) -> Action {
+    Action::SentFromQueue { queued }
 }
 
 // Made with a Java port of UrlFormatter.kt from shrimple-guild/pridge at 480d447.

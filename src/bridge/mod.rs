@@ -384,6 +384,7 @@ impl Core {
         let stopping = event == Event::ShuttingDown;
         let pressed = routes::pressed(&event);
         let first = self.started.is_none();
+        self.send_queue.event(now);
         if first {
             self.start_mutes(now);
             self.start_invites(now);
