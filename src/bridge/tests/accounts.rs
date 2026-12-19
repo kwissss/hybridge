@@ -460,16 +460,13 @@ fn an_admin_force_links_and_replaces_both_old_links() {
                 card: answer("Force link", text, GREEN)
             },
             Action::Save(Part::Links(vec![link(7, "Steve")])),
-            audited(titled(
+            entry(
                 "Force link",
-                "",
+                text,
                 GREEN,
-                &[
-                    ("Member", "<@3>"),
-                    ("Command", "/forcelink <@7> Steve"),
-                    ("Reply", text)
-                ]
-            )),
+                None,
+                &[("By", "<@3>"), ("Command", "/forcelink <@7> Steve")]
+            ),
         ]
     );
 }

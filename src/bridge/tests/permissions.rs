@@ -1,6 +1,7 @@
 use super::invites::{INVITED, in_channel, named, prefix_invite};
 use super::moderation::{OFFICER, audit, deferred_privately, result, slash_interaction};
-use super::panel::{audits, click, open, panel_of, text};
+use super::panel::{click, open, panel_of, text};
+use super::setting_entries::audits;
 use super::*;
 
 // A role that is neither an officer role nor an admin role.
@@ -44,7 +45,13 @@ fn a_role_given_invite_on_the_page_invites_with_the_slash_command_and_the_prefix
         core.handle(line(INVITED), now)[..2],
         [
             result("t1", "Invite", reply, GREEN),
-            audit("Invite", "/invite Steve", reply, GREEN),
+            entry(
+                "Player invited",
+                reply,
+                GREEN,
+                Some(STEVE),
+                &[("Player", "Steve"), ("By", "<@7>")]
+            ),
         ]
     );
     let later = now + Duration::from_secs(10);

@@ -1,9 +1,14 @@
 use super::daily_limits::counted;
 use super::moderation::{
-    KICKED, audit, modal_interaction, officer_slash, press, result, slash_interaction, submit,
-    updated,
+    KICKED, modal_interaction, officer_slash, press, result, slash_interaction, submit, updated,
 };
 use super::*;
+
+// The audit entry of the kick of Steve for spam, whose UUID the bridge does not know.
+fn steve_kick(title: &str, reply: &str, color: u32, at: u64) -> Action {
+    let facts = [("Player", "Steve"), ("By", "<@7>"), ("Reason", "spam")];
+    entry_at(title, reply, color, None, &facts, at)
+}
 
 #[test]
 fn a_kick_runs_only_after_the_officer_confirms() {
@@ -71,7 +76,7 @@ fn a_kick_runs_only_after_the_officer_confirms() {
         without_last_seen(after_the_wait(&mut core, line(KICKED), now)),
         [
             result("m1", "Kick", KICKED, GREEN),
-            audit("Kick", "/kick Steve spam", KICKED, GREEN),
+            steve_kick("Member kicked", KICKED, GREEN, 2),
             card_to(
                 GUILD_CHANNEL,
                 notification(
@@ -92,12 +97,7 @@ fn a_cancelled_or_expired_kick_sends_nothing_but_leaves_an_audit_entry() {
         core.handle(press("cancel:600", "b1"), now),
         [
             updated(answer("Kick", "Cancelled.", YELLOW)),
-            audit(
-                "Kick",
-                "/kick Steve spam",
-                "Cancelled before it ran.",
-                YELLOW
-            ),
+            steve_kick("Kick", "Cancelled before it ran.", YELLOW, 2),
         ]
     );
     let gone = updated(answer(
@@ -119,7 +119,7 @@ fn a_cancelled_or_expired_kick_sends_nothing_but_leaves_an_audit_entry() {
                 "This confirmation expired. Run /kick again.",
                 RED
             )),
-            audit("Kick", "/kick Steve spam", expired, YELLOW),
+            steve_kick("Kick", expired, YELLOW, 62),
         ]
     );
 
@@ -129,7 +129,7 @@ fn a_cancelled_or_expired_kick_sends_nothing_but_leaves_an_audit_entry() {
     assert_eq!(core.handle(Event::Tick, now + Duration::from_secs(59)), []);
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(60)),
-        [audit("Kick", "/kick Steve spam", expired, YELLOW)]
+        [steve_kick("Kick", expired, YELLOW, 62)]
     );
 }
 
@@ -161,7 +161,17 @@ fn a_confirmed_kick_of_the_bridge_account_is_refused() {
         core.handle(line(refusal), now),
         [
             result("m1", "Kick", refusal, RED),
-            audit("Kick", "/kick KRISTIAAAAAAAAAN test", refusal, RED),
+            entry(
+                "Kick",
+                refusal,
+                RED,
+                Some(members_page::BRIDGE_ACCOUNT),
+                &[
+                    ("Player", "KRISTIAAAAAAAAAN"),
+                    ("By", "<@7>"),
+                    ("Reason", "test")
+                ]
+            ),
         ]
     );
 }

@@ -17,13 +17,16 @@ pub(super) fn auto_accept(min_level: u16) -> (Settings, Kept) {
     )
 }
 
-pub(super) fn accept_audit(player: &str, reason: &str, reply: &str, color: u32) -> Action {
-    audited(titled(
-        "Auto-accept",
-        "",
-        color,
-        &[("Player", player), ("Reason", reason), ("Reply", reply)],
-    ))
+// The audit entry of an auto-accept of Steve or PolarBlunk, `at` seconds after the start.
+pub(super) fn accept_audit(player: &str, reason: &str, reply: &str, color: u32, at: u64) -> Action {
+    let title = if color == GREEN {
+        "Join request accepted"
+    } else {
+        "Auto-accept"
+    };
+    let uuid = if player == "Steve" { STEVE } else { POLARBLUNK };
+    let facts = [("Player", player), ("Reason", reason)];
+    entry_at(title, reply, color, Some(uuid), &facts, at)
 }
 
 // The bans and the links go by UUID, so Steve's request waits for Mojang.
@@ -47,7 +50,7 @@ fn auto_accept_takes_a_linked_player_and_writes_an_audit_entry() {
     assert_eq!(
         core.handle(line(JOINED), now),
         [
-            accept_audit("Steve", "Linked to <@8>, and not banned.", JOINED, GREEN),
+            accept_audit("Steve", "Linked to <@8>, and not banned.", JOINED, GREEN, 2),
             Action::Save(Part::JoinDates(vec![JoinDate {
                 uuid: STEVE,
                 joined: wall(2),
@@ -162,7 +165,8 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
             "PolarBlunk",
             "Linked to <@9>, not banned, and SkyBlock level 539 of at least 500.",
             joined,
-            GREEN
+            GREEN,
+            2
         )
     );
 }
@@ -280,7 +284,8 @@ fn hypixels_refusal_of_an_auto_accept_goes_into_the_audit_entry() {
             "Steve",
             "Linked to <@8>, and not banned.",
             full,
-            RED
+            RED,
+            2
         )]
     );
     core.handle(line(REQUEST), now);
@@ -291,7 +296,8 @@ fn hypixels_refusal_of_an_auto_accept_goes_into_the_audit_entry() {
             "Steve",
             "Linked to <@8>, and not banned.",
             "Hypixel did not answer.",
-            YELLOW
+            YELLOW,
+            13
         )]
     );
 }
@@ -332,7 +338,8 @@ fn auto_accept_refused_for_a_permission_stops_until_checked_again() {
             "Steve",
             "Linked to <@8>, and not banned.",
             NO_INVITES,
-            RED
+            RED,
+            2
         )]
     );
     let later = now + Duration::from_secs(60);

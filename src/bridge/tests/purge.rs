@@ -1,9 +1,10 @@
-use super::joining_page::{audit_texts, private_text};
+use super::joining_page::private_text;
 use super::members_page::{
     BRIDGE_ACCOUNT, HYPIXEL_GUILD, edited, feed, four_members, list_of, listed,
 };
 use super::panel::{click, input, linked_pages, panel_of, text, values};
 use super::player_directory::{MOJANG_BOB, guild_with};
+use super::setting_entries::audits;
 use super::*;
 
 pub(super) fn admin_opens(core: &mut Core, now: Instant) -> Vec<Action> {
@@ -84,30 +85,27 @@ fn with_a_key_admins_set_each_condition_in_a_form() {
         (
             "purge.last_seen_days",
             "30",
-            "last seen condition from off to 30 days",
+            "Last seen condition · Members › Purge\n**Before:** off\n**After:** 30 days",
         ),
         (
             "purge.min_experience",
             "50000",
-            "guild experience condition from off to 50,000",
+            "Guild experience condition · Members › Purge\n**Before:** off\n**After:** 50,000",
         ),
         (
             "purge.new_member_days",
             "1",
-            "new member protection from off to 1 day",
+            "New member protection · Members › Purge\n**Before:** off\n**After:** 1 day",
         ),
         (
             "purge.new_member_days",
             "OFF",
-            "new member protection from 1 day to off",
+            "New member protection · Members › Purge\n**Before:** 1 day\n**After:** off",
         ),
     ];
     for (key, value, change) in changes {
         let actions = core.handle(click(&format!("text:{key}"), &[value], "b3"), now);
-        assert_eq!(
-            audit_texts(&actions),
-            [format!("<@7> changed the {change}.")]
-        );
+        assert_eq!(audits(&actions), [change]);
     }
     let page = core.handle(click("area:purge", &[], "b4"), now);
     assert_eq!(
@@ -147,8 +145,8 @@ fn admins_protect_a_rank_with_its_button() {
     assert!(page.contains("**Protected ranks**"), "{page}");
     let actions = core.handle(click("purge:protect:Officer", &[], "b1"), later);
     assert_eq!(
-        audit_texts(&actions),
-        ["<@7> changed the protected ranks from none to Officer."]
+        audits(&actions),
+        ["Protected ranks · Members › Purge\n**Before:** none\n**After:** Officer"]
     );
     let panel = panel_of(&actions);
     let ranks: Vec<_> = buttons(panel)
@@ -164,8 +162,8 @@ fn admins_protect_a_rank_with_its_button() {
     );
     let actions = core.handle(click("purge:protect:Officer", &[], "b2"), later);
     assert_eq!(
-        audit_texts(&actions),
-        ["<@7> changed the protected ranks from Officer to none."]
+        audits(&actions),
+        ["Protected ranks · Members › Purge\n**Before:** Officer\n**After:** none"]
     );
 }
 

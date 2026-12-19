@@ -1,9 +1,9 @@
 use super::auto_ranks::{members, rule};
 use super::invite_ranks::ranked_guild;
-use super::joining_page::audit_texts;
 use super::members_page::{feed, four_members};
 use super::panel::{click, panel_of, text};
 use super::purge::{admin_opens, buttons};
+use super::setting_entries::audits;
 use super::*;
 
 // The Purge page is open, and the member list with Guild Master, Officer, and Member came.
@@ -63,13 +63,13 @@ fn a_protected_rank_in_another_case_shows_once_as_chosen_and_its_button_removes_
     );
     let actions = core.handle(click("purge:protect:Officer", &[], "b2"), now);
     assert_eq!(
-        audit_texts(&actions),
-        ["<@7> changed the protected ranks from officer to none."]
+        audits(&actions),
+        ["Protected ranks · Members › Purge\n**Before:** officer\n**After:** none"]
     );
     let actions = core.handle(click("purge:protect:member", &[], "b3"), now);
     assert_eq!(
-        audit_texts(&actions),
-        ["<@7> changed the protected ranks from none to Member."]
+        audits(&actions),
+        ["Protected ranks · Members › Purge\n**Before:** none\n**After:** Member"]
     );
 }
 
@@ -102,8 +102,10 @@ fn a_rank_role_in_another_case_shows_once_and_a_new_role_replaces_it() {
     );
     let actions = core.handle(click("rank:Officer", &["6"], "b2"), now);
     assert_eq!(
-        audit_texts(&actions),
-        ["<@7> changed the rank roles from officer <@&5> to Officer <@&6>."]
+        audits(&actions),
+        [
+            "Rank roles · Members › Role sync › Rank roles\n**Before:** officer <@&5>\n**After:** Officer <@&6>"
+        ]
     );
 }
 

@@ -1,4 +1,5 @@
-use super::panel::{PANEL, audits, click, input, open, panel_of, text};
+use super::panel::{PANEL, click, input, open, panel_of, text};
+use super::setting_entries::audits;
 use super::*;
 
 fn form(title: &str, label: &str, value: &str, long: bool, max_length: u16) -> PanelResponse {
@@ -181,108 +182,6 @@ fn a_setting_without_text_opens_no_form() {
 }
 
 #[test]
-fn each_kind_of_setting_shows_its_change_in_the_audit_entry() {
-    let cases: &[(&str, &[&str], &str)] = &[
-        (
-            "set:discord.officer_channel",
-            &["99"],
-            "<@7> changed the officer channel from <#43> to <#99>.",
-        ),
-        (
-            "set:guild_notifications.channel",
-            &[],
-            "<@7> changed the guild notifications channel from <#42> to the guild channel.",
-        ),
-        (
-            "set:discord.verified_role",
-            &["5"],
-            "<@7> changed the verified role from none to <@&5>.",
-        ),
-        (
-            "set:discord.admin_roles",
-            &["22", "23"],
-            "<@7> changed the admin roles from <@&22> to <@&22>, <@&23>.",
-        ),
-        (
-            "rank:Officer",
-            &["5"],
-            "<@7> changed the rank roles from none to Officer <@&5>.",
-        ),
-        (
-            "toggle:approval.kick",
-            &[],
-            "<@7> changed the approval of kicks from off to on.",
-        ),
-        (
-            "set:relay.link_encoder",
-            &["none"],
-            "<@7> changed the link format from Pridge to [link] and [image].",
-        ),
-        (
-            "set:guild_notifications.logins",
-            &["off"],
-            "<@7> changed the login notices from latest only to off.",
-        ),
-        (
-            "text:commands.prefix",
-            &[" ? "],
-            "<@7> changed the command prefix from `!` to `?`.",
-        ),
-        (
-            "text:relay.filtered_words",
-            &["bad, worse\nworst"],
-            "<@7> changed the filtered words: 3 added, 0 removed.",
-        ),
-        (
-            "text:joining.min_level",
-            &[" 100 "],
-            "<@7> changed the minimum SkyBlock level from none to 100.",
-        ),
-        (
-            "text:joining.welcome_template",
-            &["Hi {player}"],
-            "<@7> changed the welcome template from `Welcome to the guild, {player}!` to `Hi {player}`.",
-        ),
-        (
-            "text:inactivity.max_duration",
-            &["2 weeks"],
-            "<@7> changed the longest inactivity notice from 30d to 14d.",
-        ),
-        (
-            "text:limits.mutes",
-            &["OFF"],
-            "<@7> changed the mute limit from 20 a day to off.",
-        ),
-        (
-            "text:limits.kicks",
-            &["3"],
-            "<@7> changed the kick limit from 10 a day to 3 a day.",
-        ),
-        (
-            "text:purge.last_seen_days",
-            &["1"],
-            "<@7> changed the last seen condition from off to 1 day.",
-        ),
-        (
-            "text:purge.new_member_days",
-            &["14"],
-            "<@7> changed the new member protection from off to 14 days.",
-        ),
-        (
-            "text:purge.min_experience",
-            &["75000"],
-            "<@7> changed the guild experience condition from off to 75,000.",
-        ),
-    ];
-    for (control, values, expected) in cases {
-        let (mut core, now) = ready_core();
-        open(&mut core, now);
-        let actions = core.handle(click(control, values, "b1"), now);
-        assert_eq!(audits(&actions), [*expected], "{control}");
-    }
-}
-
-#[test]
 fn off_in_any_case_turns_a_limit_or_a_condition_off_in_the_form() {
     for (control, setting) in [
         ("text:limits.mutes", "limits.mutes"),
@@ -393,9 +292,9 @@ fn reset_to_defaults_asks_first_and_resets_every_setting_of_its_page_on_reset() 
     assert_eq!(
         audits(&actions),
         [
-            "<@7> changed the auto-accept from on to off.",
-            "<@7> changed the welcome message from on to off.",
-            "<@7> changed the welcome template from `Hi {player}` to `Welcome to the guild, {player}!`.",
+            "Auto-accept · Members › Joining\n**Before:** on\n**After:** off",
+            "Welcome message · Members › Joining\n**Before:** on\n**After:** off",
+            "Welcome template · Members › Joining\n**Before:** `Hi {player}`\n**After:** `Welcome to the guild, {player}!`",
         ]
     );
 }
@@ -501,18 +400,21 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
                 ("Text as the player", "player"),
             ],
             &[
-                ("card", "<@7> changed the chat style from embed to card."),
+                (
+                    "card",
+                    "Chat style · Chat › Messages\n**Before:** embed\n**After:** card",
+                ),
                 (
                     "player_card",
-                    "<@7> changed the chat style from card to card as the player.",
+                    "Chat style · Chat › Messages\n**Before:** card\n**After:** card as the player",
                 ),
                 (
                     "player",
-                    "<@7> changed the chat style from card as the player to text as the player.",
+                    "Chat style · Chat › Messages\n**Before:** card as the player\n**After:** text as the player",
                 ),
                 (
                     "embed",
-                    "<@7> changed the chat style from text as the player to embed.",
+                    "Chat style · Chat › Messages\n**Before:** text as the player\n**After:** embed",
                 ),
             ],
         ),
@@ -524,11 +426,11 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
             &[
                 (
                     "none",
-                    "<@7> changed the link format from Pridge to [link] and [image].",
+                    "Link format · Chat › Messages\n**Before:** Pridge\n**After:** [link] and [image]",
                 ),
                 (
                     "pridge",
-                    "<@7> changed the link format from [link] and [image] to Pridge.",
+                    "Link format · Chat › Messages\n**Before:** [link] and [image]\n**After:** Pridge",
                 ),
             ],
         ),
@@ -544,12 +446,15 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
             &[
                 (
                     "on",
-                    "<@7> changed the login notices from latest only to all.",
+                    "Login notices · Chat › Guild notifications\n**Before:** latest only\n**After:** all",
                 ),
-                ("off", "<@7> changed the login notices from all to off."),
+                (
+                    "off",
+                    "Login notices · Chat › Guild notifications\n**Before:** all\n**After:** off",
+                ),
                 (
                     "latest",
-                    "<@7> changed the login notices from off to latest only.",
+                    "Login notices · Chat › Guild notifications\n**Before:** off\n**After:** latest only",
                 ),
             ],
         ),

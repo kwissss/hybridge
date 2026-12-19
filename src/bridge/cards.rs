@@ -49,6 +49,8 @@ pub enum CardHead {
     Notification(u64),
     // The card of relayed lines whose chat line with this number waits for its author's UUID.
     ChatLine(u64),
+    // A picture from this URL beside the first section, such as a Discord member's avatar.
+    Picture(String),
 }
 
 impl Card {
@@ -90,8 +92,7 @@ impl Card {
         Self::new(color, None, vec![section], Vec::new())
     }
 
-    // Facts such as the member and the reply of an audit entry, one a line, in a section of
-    // their own.
+    // Facts such as the MOTD before and after, one a line, in a section of their own.
     pub fn with_facts(mut self, facts: Vec<(String, String)>) -> Self {
         let lines: Vec<String> = facts
             .into_iter()
@@ -107,6 +108,46 @@ impl Card {
             self.sections.push(lines.join("\n"));
         }
         self
+    }
+}
+
+impl Card {
+    // An audit entry in one section beside its picture: the title in bold, a line about what
+    // happened, a labeled line for each fact, and a footer in small text.
+    pub fn entry(
+        color: u32,
+        head: Option<CardHead>,
+        title: &str,
+        text: &str,
+        facts: &[(&str, String)],
+        footer: &str,
+    ) -> Self {
+        let mut lines = vec![format!("**{title}**")];
+        if !text.is_empty() {
+            lines.push(text.into());
+        }
+        lines.extend(
+            facts
+                .iter()
+                .map(|(label, value)| format!("**{label}:** {value}")),
+        );
+        lines.push(format!("-# {footer}"));
+        Self {
+            head,
+            ..Self::new(color, None, vec![lines.join("\n")], Vec::new())
+        }
+    }
+
+    // The footer of an entry from `entry` ends with the time.
+    pub fn stamp(&mut self, at: SystemTime) {
+        let Some(last) = self.sections.last_mut() else {
+            return;
+        };
+        let footer = last.rsplit('\n').next().unwrap_or_default();
+        if footer.starts_with("-# ") {
+            let gap = if footer == "-# " { "" } else { " · " };
+            last.push_str(&format!("{gap}<t:{}:f>", unix(at)));
+        }
     }
 }
 

@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use super::cards::escaped;
 use super::{
     Action, Card, Core, GREEN, OFFLINE, ONLINE, ONLINE_LINE, RED, Side, YELLOW, alert, notice,
 };
@@ -32,6 +33,9 @@ pub(super) struct Connections {
     discord_down_alerted: bool,
     // The last notice that members saw in the guild channel said the bridge is online.
     announced_online: bool,
+    // The sides that were up since the start. The first connect of each waits for the other,
+    // and both get one alert.
+    came_up: Vec<Side>,
 }
 
 impl Connections {
@@ -92,8 +96,16 @@ impl Connections {
             }
             (Side::Minecraft, _) => false,
         };
+        let first = up && !self.came_up.contains(&side);
+        if first {
+            self.came_up.push(side);
+        }
         let mut transition = Transition::default();
-        if !quiet {
+        if first {
+            if self.came_up.len() == 2 {
+                transition.alert = Some(back_online(account));
+            }
+        } else if !quiet {
             transition.alert = Some(if up {
                 let text = match (side, account) {
                     (Side::Minecraft, Some(account)) => {
@@ -156,6 +168,14 @@ impl Connections {
     fn noticed(&mut self, text: &str) {
         self.announced_online = text == ONLINE;
     }
+}
+
+fn back_online(account: Option<&str>) -> Card {
+    let hypixel = match account {
+        Some(account) => format!("🟢 Hypixel: {}", escaped(account)),
+        None => "🟢 Hypixel".into(),
+    };
+    Card::titled("Back online", &format!("🟢 Discord\n{hypixel}"), GREEN)
 }
 
 impl Core {

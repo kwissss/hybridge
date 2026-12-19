@@ -249,7 +249,7 @@ A guild member's name that Discord offers under a player option of a slash comma
 _Avoid_: Completion, hint
 
 **Audit entry**:
-A record in Discord of one moderation command: who ran it, what it did, and how Hypixel replied.
+A record in Discord of one moderation command: who ran it, what it did, and how Hypixel replied. It has a title, such as "Member kicked", labeled facts, such as the player, who ran it, and the reason, and a footer with the player's UUID and the time, beside the player's head. A setting change on the panel has an audit entry too, beside the avatar of the admin who changed it. An audit entry has no buttons.
 _Avoid_: Mod log, action log
 
 **Join request**:

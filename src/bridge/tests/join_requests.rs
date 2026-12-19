@@ -343,7 +343,13 @@ fn an_officer_accepts_a_join_request_with_the_button() {
         after_the_wait(&mut core, line(JOINED), now),
         [
             result("b1", "Accept", JOINED, GREEN),
-            audit("Accept", "/accept Steve", JOINED, GREEN),
+            entry(
+                "Join request accepted",
+                JOINED,
+                GREEN,
+                None,
+                &[("Player", "Steve"), ("By", "<@7>")]
+            ),
             Action::Fetch(Fetch::UuidOfName("steve".into())),
             steve_joined(),
         ]
@@ -398,7 +404,13 @@ fn accepting_without_a_request_says_who_has_none() {
         core.handle(line("Already in a guild!"), now),
         [
             result("t1", "Accept", reply, RED),
-            audit("Accept", "/accept KRISTIAAAAAAAAAN", reply, RED),
+            entry(
+                "Accept",
+                reply,
+                RED,
+                Some(members_page::BRIDGE_ACCOUNT),
+                &[("Player", "KRISTIAAAAAAAAAN"), ("By", "<@7>")]
+            ),
         ]
     );
 }

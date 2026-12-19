@@ -208,6 +208,34 @@ fn shutdown_announces_offline_while_ready() {
     );
 }
 
+fn back_online(text: &str) -> Action {
+    Action::Alert {
+        channel: Some(LOG_CHANNEL),
+        card: titled("Back online", text, GREEN, &[]),
+    }
+}
+
+#[test]
+fn a_start_posts_one_back_online_alert_for_both_sides() {
+    let mut core = core_from(settings());
+    let now = Instant::now();
+    let alerts = |actions: Vec<Action>| -> Vec<Action> {
+        actions
+            .into_iter()
+            .filter(|action| matches!(action, Action::Alert { .. }))
+            .collect()
+    };
+    assert_eq!(alerts(core.handle(account_login("Steve_1"), now)), []);
+    assert_eq!(
+        alerts(core.handle(Event::Connected(Side::Minecraft), now)),
+        []
+    );
+    assert_eq!(
+        alerts(core.handle(Event::Connected(Side::Discord), now)),
+        [back_online("🟢 Discord\n🟢 Hypixel: Steve\\_1")]
+    );
+}
+
 #[test]
 fn connection_changes_raise_alerts() {
     let mut core = core_from(settings());
@@ -219,14 +247,11 @@ fn connection_changes_raise_alerts() {
             .collect()
     };
     let steps = [
-        (
-            Event::Connected(Side::Discord),
-            vec![alert("Connected to Discord.", GREEN)],
-        ),
+        (Event::Connected(Side::Discord), vec![]),
         (Event::Connected(Side::Discord), vec![]),
         (
             Event::Connected(Side::Minecraft),
-            vec![alert("Connected to Hypixel.", GREEN)],
+            vec![back_online("🟢 Discord\n🟢 Hypixel")],
         ),
         (
             Event::Problem("Hypixel closed the connection: You were kicked for spam.".into()),
@@ -240,6 +265,10 @@ fn connection_changes_raise_alerts() {
             vec![alert("Disconnected from Hypixel.", RED)],
         ),
         (Event::Disconnected(Side::Minecraft), vec![]),
+        (
+            Event::Connected(Side::Minecraft),
+            vec![alert("Connected to Hypixel.", GREEN)],
+        ),
         // Discord resumes most closed sessions within a second, so its alert waits.
         (Event::Disconnected(Side::Discord), vec![]),
     ];
@@ -260,11 +289,7 @@ fn a_discord_session_that_resumes_quickly_posts_no_alerts() {
             .collect()
     };
     let steps = [
-        (
-            Event::Connected(Side::Discord),
-            0,
-            vec![alert("Connected to Discord.", GREEN)],
-        ),
+        (Event::Connected(Side::Discord), 0, vec![]),
         (Event::Disconnected(Side::Discord), 10, vec![]),
         (Event::Tick, 39, vec![]),
         (Event::Connected(Side::Discord), 39, vec![]),

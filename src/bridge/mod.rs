@@ -2,6 +2,7 @@ mod access_page;
 mod accounts;
 mod anniversaries;
 mod answer_style;
+mod audit_entries;
 mod auto_link;
 mod auto_ranks;
 mod auto_ranks_page;
@@ -423,16 +424,21 @@ impl Core {
         actions.extend(self.send_next(now));
         actions.extend(self.send_queue.waiting());
         actions.extend(self.redraw_changed_panels(now));
-        self.address(&mut actions);
+        self.address(&mut actions, now);
         self.place_head_emojis(actions, stopping, now)
     }
 
-    // The core knows the channels, so it addresses what the adapter posts for it.
-    fn address(&self, actions: &mut [Action]) {
+    // The core knows the channels, so it addresses what the adapter posts for it, and it
+    // stamps the time on the footer of each audit entry.
+    fn address(&self, actions: &mut [Action], now: Instant) {
         for action in actions {
             match action {
-                Action::Alert { channel, .. } | Action::Audit { channel, .. } => {
+                Action::Alert { channel, .. } => {
                     *channel = self.access().log_channel();
+                }
+                Action::Audit { channel, card } => {
+                    *channel = self.access().log_channel();
+                    card.stamp(self.wall_time(now));
                 }
                 Action::SyncRoles { channel, .. }
                 | Action::ReadMemberRoles { channel, .. }

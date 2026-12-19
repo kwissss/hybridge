@@ -23,17 +23,13 @@ pub(super) fn ban(reason: &str, until: Option<SystemTime>) -> Ban {
 }
 
 fn ban_audit(reason: &str, ends: &str) -> Action {
-    audited(titled(
-        "Ban",
-        "",
-        GREEN,
-        &[
-            ("Member", "<@7>"),
-            ("Player", "Steve"),
-            ("Reason", reason),
-            ("Ends", ends),
-        ],
-    ))
+    let facts = [
+        ("Player", "Steve"),
+        ("By", "<@7>"),
+        ("Reason", reason),
+        ("Until", ends),
+    ];
+    entry("Player banned", "", GREEN, Some(STEVE), &facts)
 }
 
 fn confirm_buttons(id: u64) -> Vec<Button> {
@@ -214,12 +210,8 @@ fn a_ban_from_the_page_of_a_player_outside_the_guild_asks_nothing() {
 }
 
 fn unban_audit() -> Action {
-    audited(titled(
-        "Unban",
-        "",
-        GREEN,
-        &[("Member", "<@7>"), ("Player", "Steve")],
-    ))
+    let facts = [("Player", "Steve"), ("By", "<@7>")];
+    entry("Ban lifted", "", GREEN, Some(STEVE), &facts)
 }
 
 #[test]
@@ -276,7 +268,17 @@ fn a_ban_needs_a_known_player_and_a_valid_duration() {
         core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
         [
             result("t2", "Ban", reply, RED),
-            audit("Ban", "/ban NoSuchPlayer123 spam", reply, RED),
+            entry(
+                "Ban",
+                reply,
+                RED,
+                None,
+                &[
+                    ("Player", "NoSuchPlayer123"),
+                    ("By", "<@7>"),
+                    ("Reason", "spam")
+                ]
+            ),
         ]
     );
     // A banned member is kicked with the reason, which must fit into the kick.
@@ -368,27 +370,24 @@ fn a_banned_player_who_joins_anyway_is_kicked_with_an_alert() {
 }
 
 // The audit entry of the kick of Steve, banned for griefing, after he joined.
-pub(super) fn banned_kick_audit(reply: &str, color: u32) -> Action {
-    audited(titled(
-        "Kick",
-        "",
-        color,
-        &[
-            ("Player", "Steve"),
-            ("Reason", "Banned: griefing"),
-            ("Reply", reply),
-        ],
-    ))
+pub(super) fn banned_kick_audit(reply: &str, color: u32, at: u64) -> Action {
+    let title = if color == GREEN {
+        "Member kicked"
+    } else {
+        "Kick"
+    };
+    let facts = [("Player", "Steve"), ("Reason", "Banned: griefing")];
+    entry_at(title, reply, color, Some(STEVE), &facts, at)
 }
 
 #[test]
 fn the_kick_of_a_banned_player_who_joins_waits_for_its_answer_and_is_audited() {
     let cases = [
-        ("kicked", Some(KICKED), banned_kick_audit(KICKED, GREEN)),
+        ("kicked", Some(KICKED), banned_kick_audit(KICKED, GREEN, 2)),
         (
             "no answer",
             None,
-            banned_kick_audit("Hypixel did not answer.", YELLOW),
+            banned_kick_audit("Hypixel did not answer.", YELLOW, 12),
         ),
     ];
     for (label, reply, expected) in cases {
@@ -408,17 +407,26 @@ fn a_timed_ban_ends_with_one_audit_entry() {
     let (mut core, now) = core_with_member_list();
     core.handle(officer_slash("ban", &["Steve", "spam", "1h"], "t1"), now);
     core.handle(steve(), now);
-    let ended = vec![
-        Action::Save(Part::Bans(vec![])),
-        audited(titled("Ban", "The ban of Steve ended.", YELLOW, &[])),
-    ];
+    let ended = |at| {
+        vec![
+            Action::Save(Part::Bans(vec![])),
+            entry_at(
+                "Ban ended",
+                "",
+                YELLOW,
+                Some(STEVE),
+                &[("Player", "Steve"), ("Reason", "spam")],
+                at,
+            ),
+        ]
+    };
     let mut actions = Vec::new();
     for second in [3599, 3600, 3601] {
         actions.extend(without_sends(
             core.handle(Event::Tick, now + Duration::from_secs(second)),
         ));
     }
-    assert_eq!(actions, ended);
+    assert_eq!(actions, ended(3602));
     // A ban that ended while the bridge was off ends at the start.
     let mut core = core_from(Kept {
         bans: vec![ban("spam", Some(wall(0) - Duration::from_secs(1)))],
@@ -429,7 +437,7 @@ fn a_timed_ban_ends_with_one_audit_entry() {
         }],
         ..Kept::default()
     });
-    assert_eq!(core.handle(Event::Tick, Instant::now()), ended);
+    assert_eq!(core.handle(Event::Tick, Instant::now()), ended(0));
 }
 
 #[test]
@@ -441,7 +449,7 @@ fn after_a_kick_refused_for_its_permission_a_banned_player_who_joins_only_alerts
     let refusal = "You do not have permission to kick people from the guild!";
     assert_eq!(
         core.handle(line(refusal), now),
-        [banned_kick_audit(refusal, RED)]
+        [banned_kick_audit(refusal, RED, 2)]
     );
     let later = now + Duration::from_secs(60);
     assert_eq!(

@@ -8,8 +8,8 @@ use super::directory::{Player, Unknown, Waiting};
 use super::disabled::Feature;
 use super::join_cards::JoinCheck;
 use super::lookups::{MemberProfile, Purpose};
-use super::runner::{Outcome, Owner};
-use super::{Action, Card, Chat, Core, PlayerUuid, in_game};
+use super::runner::Owner;
+use super::{Action, Chat, Core, PlayerUuid, in_game};
 
 // The placeholder in the welcome template for the name of the player who joined.
 pub const PLAYER: &str = "{player}";
@@ -44,20 +44,6 @@ pub struct Joining {
 pub(super) enum JoinFinding {
     // A join request, which a banned player makes without an Accept button.
     Request,
-}
-
-pub(super) fn own_audit(
-    title: &'static str,
-    player: String,
-    reason: String,
-    outcome: Outcome,
-) -> Action {
-    let (reply, color) = outcome.reply();
-    Action::audit(Card::titled(title, "", color).with_facts(vec![
-        ("Player".into(), player),
-        ("Reason".into(), reason),
-        ("Reply".into(), reply),
-    ]))
 }
 
 impl Core {
@@ -184,8 +170,9 @@ impl Core {
             return actions;
         }
         let owner = Owner::Audit {
-            title: KICK.title,
+            titles: (KICK.title, "Member kicked"),
             player: player.into(),
+            uuid: Some(ban.uuid),
             reason: format!("Banned: {}", ban.reason),
         };
         self.run_on_own(&KICK, player, &ban.reason, owner, Some(Feature::BanKicks));
@@ -201,7 +188,7 @@ impl Core {
     fn join_unbanned(&mut self, player: &str, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
         // The waitlist already let the offer holder in, so auto-accept need not be on.
         if self.offer_of(uuid).is_some() {
-            self.accept_on_own(player, "Holds an offer from the waitlist.".into());
+            self.accept_on_own(player, uuid, "Holds an offer from the waitlist.".into());
             return vec![];
         }
         let queue = self.waitlist.queue.len();
@@ -268,7 +255,7 @@ impl Core {
             ),
             None => format!("Linked to <@{member}>, and not banned."),
         };
-        self.accept_on_own(player, reason);
+        self.accept_on_own(player, uuid, reason);
         vec![]
     }
 
@@ -280,10 +267,11 @@ impl Core {
         self.run_on_own(&INVITE, player, "", owner, Some(Feature::WaitlistOffers));
     }
 
-    fn accept_on_own(&mut self, player: &str, reason: String) {
+    fn accept_on_own(&mut self, player: &str, uuid: PlayerUuid, reason: String) {
         let owner = Owner::Audit {
-            title: "Auto-accept",
+            titles: ("Auto-accept", "Join request accepted"),
             player: player.into(),
+            uuid: Some(uuid),
             reason,
         };
         self.run_on_own(&ACCEPT, player, "", owner, Some(Feature::AutoAccept));

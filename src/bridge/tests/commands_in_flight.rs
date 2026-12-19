@@ -58,10 +58,11 @@ fn each_answer_goes_to_its_command_in_the_order_they_went_out() {
             "Linked to <@9>, and not banned.",
             POLARBLUNK_JOINED,
             GREEN,
+            13,
         );
         let answers = [
-            (first, kick_audit("Alex", first, color)),
-            (KICKED, banned_kick_audit(KICKED, GREEN)),
+            (first, kick_audit("Alex", first, color, 13)),
+            (KICKED, banned_kick_audit(KICKED, GREEN, 13)),
             (POLARBLUNK_JOINED, accepted),
         ];
         for (answer, audit) in answers {
@@ -77,13 +78,14 @@ fn each_command_without_an_answer_hears_so_once_its_ten_seconds_end() {
     let no_answer = "Hypixel did not answer.";
     let actions = core.handle(Event::Tick, now + Duration::from_secs(10));
     for audit in [
-        kick_audit("Alex", no_answer, YELLOW),
-        banned_kick_audit(no_answer, YELLOW),
+        kick_audit("Alex", no_answer, YELLOW, 23),
+        banned_kick_audit(no_answer, YELLOW, 23),
         accept_audit(
             "PolarBlunk",
             "Linked to <@9>, and not banned.",
             no_answer,
             YELLOW,
+            23,
         ),
     ] {
         assert!(actions.contains(&audit), "{audit:?}: {actions:?}");

@@ -277,16 +277,17 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
     assert_eq!(
         core.handle(line(JOINED), later),
         [
-            audited(titled(
-                "Auto-accept",
-                "",
+            entry_at(
+                "Join request accepted",
+                JOINED,
                 GREEN,
+                Some(STEVE),
                 &[
                     ("Player", "Steve"),
-                    ("Reason", "Holds an offer from the waitlist."),
-                    ("Reply", JOINED)
-                ]
-            )),
+                    ("Reason", "Holds an offer from the waitlist.")
+                ],
+                4
+            ),
             ended("they joined the guild"),
             saved_offers(&[9], vec![]),
             // The offer found Steve's UUID, 4 seconds after the wall clock started.

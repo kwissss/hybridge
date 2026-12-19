@@ -24,6 +24,50 @@ pub(super) fn audited(card: Card) -> Action {
     }
 }
 
+// An audit entry in one section beside the player's head: the title, the text, a labeled line
+// for each fact, and the footer with the player's UUID and the time, `at` seconds after the
+// tests' wall start.
+pub(super) fn entry_at(
+    title: &str,
+    text: &str,
+    color: u32,
+    player: Option<PlayerUuid>,
+    facts: &[(&str, &str)],
+    at: u64,
+) -> Action {
+    let mut lines = vec![format!("**{title}**")];
+    if !text.is_empty() {
+        lines.push(text.into());
+    }
+    lines.extend(
+        facts
+            .iter()
+            .map(|(label, value)| format!("**{label}:** {value}")),
+    );
+    let time = format!("<t:{}:f>", 1_700_000_000 + at);
+    lines.push(match player {
+        Some(uuid) => format!("-# {uuid} · {time}"),
+        None => format!("-# {time}"),
+    });
+    audited(Card {
+        color,
+        head: player.map(CardHead::Thumbnail),
+        sections: vec![lines.join("\n")],
+        buttons: Vec::new(),
+    })
+}
+
+// An audit entry 2 seconds after the start, when the ready core takes its first command.
+pub(super) fn entry(
+    title: &str,
+    text: &str,
+    color: u32,
+    player: Option<PlayerUuid>,
+    facts: &[(&str, &str)],
+) -> Action {
+    entry_at(title, text, color, player, facts, 2)
+}
+
 pub(super) fn card_to(channel: NonZeroU64, card: Card) -> Action {
     Action::PostCard { channel, card }
 }
@@ -59,6 +103,21 @@ pub(super) fn facts_section(facts: &[(&str, &str)]) -> String {
         })
         .collect();
     lines.join("\n")
+}
+
+// The title and the first line under it of each audit entry, for tables of refusals.
+pub(super) fn entry_refusals(actions: &[Action]) -> Vec<(String, String)> {
+    actions
+        .iter()
+        .filter_map(|action| match action {
+            Action::Audit { card, .. } => {
+                let mut lines = card.sections.first()?.lines();
+                let title = lines.next()?.trim_matches('*').to_string();
+                Some((title, lines.next().unwrap_or_default().to_string()))
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 // The text under the title of a card from `titled`.

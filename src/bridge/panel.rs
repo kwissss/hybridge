@@ -9,7 +9,7 @@ use super::panel_pages::{AREAS, Answer, Area, Click, Control};
 use super::panel_view::{Panel, REOPEN};
 use super::rank_picker::same_rank;
 use super::setting::{Key, SettingValue};
-use super::{Action, Card, Core, Interaction, PanelResponse, Response};
+use super::{Action, Card, CardHead, Core, Interaction, PanelResponse, Response};
 use crate::config::Source;
 
 // A panel without use for this long closes, before Discord's 15-minute interaction token
@@ -34,6 +34,8 @@ pub struct PanelInput {
     pub user: NonZeroU64,
     // The member's name as the server shows it, for a guild notification notice.
     pub name: String,
+    // The URL of the member's avatar, for the picture of an audit entry.
+    pub avatar: String,
     pub roles: Vec<NonZeroU64>,
     // Discord's Manage Server permission, which opens /config before any role is set.
     pub manager: bool,
@@ -208,7 +210,7 @@ impl Core {
             Control::CheckAgain(area) => actions.extend(self.check_again(*area, now)),
             Control::ConfirmReset(area) => {
                 for key in area.keys() {
-                    actions.extend(self.change(id, key, key.default_value(), input.user, now));
+                    actions.extend(self.change(id, key, key.default_value(), &input, now));
                 }
             }
             Control::Rank(rank) => {
@@ -218,14 +220,14 @@ impl Core {
                     ranks.push((self.guild_spelling(rank), role));
                 }
                 let new = SettingValue::Ranks(ranks);
-                actions.extend(self.change(id, Key::RankRoles, new, input.user, now));
+                actions.extend(self.change(id, Key::RankRoles, new, &input, now));
             }
             Control::Set(key) | Control::Toggle(key) | Control::Text(key) => {
                 let new = match self.new_value(&control, *key, &input.values) {
                     Ok(new) => new,
                     Err(problem) => return private(input.interaction, &problem),
                 };
-                actions.extend(self.change(id, *key, new, input.user, now));
+                actions.extend(self.change(id, *key, new, &input, now));
             }
         }
         // Only a token whose answer updated the panel can edit it later. A form's modal and a
@@ -263,7 +265,7 @@ impl Core {
         panel: NonZeroU64,
         key: Key,
         new: SettingValue,
-        member: NonZeroU64,
+        by: &PanelInput,
         now: Instant,
     ) -> Vec<Action> {
         if self.settings.locked(key).is_some() {
@@ -274,7 +276,7 @@ impl Core {
             return vec![];
         }
         let able = self.able();
-        let (summary, audit) = change_texts(key, member, &old, &new);
+        let (summary, facts) = change_texts(key, by.user, &old, &new);
         let (old_text, new_text) = (key.stored(&old), key.stored(&new));
         self.settings.set(key, new);
         if let Some(open) = self.panels.open.get_mut(&panel) {
@@ -282,7 +284,7 @@ impl Core {
         }
         let change = Change {
             at: self.wall_time(now),
-            member,
+            member: by.user,
             setting: key.name().into(),
             old: old_text,
             new: new_text.clone(),
@@ -296,7 +298,9 @@ impl Core {
         };
         self.settings.set_source(key, source);
         let mut actions = vec![Action::SaveSetting(change)];
-        actions.push(settings_audit(audit));
+        let mut name = key.label().to_string();
+        name[..1].make_ascii_uppercase();
+        actions.push(setting_entry(by, &name, key.page(), facts));
         actions.extend(self.start_able(able, now));
         actions
     }
@@ -369,13 +373,13 @@ impl Core {
     }
 }
 
-// The line for the closed panel's summary, and the audit entry.
+// The line for the closed panel's summary, and the facts of the audit entry.
 fn change_texts(
     key: Key,
     member: NonZeroU64,
     old: &SettingValue,
     new: &SettingValue,
-) -> (String, String) {
+) -> (String, Vec<(&'static str, String)>) {
     if let (SettingValue::Words(before), SettingValue::Words(after)) = (old, new) {
         let added = after.iter().filter(|word| !before.contains(word)).count();
         let removed = before.iter().filter(|word| !after.contains(word)).count();
@@ -383,19 +387,32 @@ fn change_texts(
             "<@{member}> changed the {}: {added} added, {removed} removed",
             key.label()
         );
-        return (changed.clone(), format!("{changed}."));
+        let facts = vec![
+            ("Added", added.to_string()),
+            ("Removed", removed.to_string()),
+        ];
+        return (changed, facts);
     }
     let (old, new) = (old.describe(), new.describe());
     (
         format!("<@{member}> changed the {}: {old} → {new}", key.label()),
-        format!(
-            "<@{member}> changed the {} from {old} to {new}.",
-            key.label()
-        ),
+        vec![("Before", old), ("After", new)],
     )
 }
 
-// The audit entry of an admin's change on the panel.
-pub(super) fn settings_audit(text: String) -> Action {
-    Action::audit(Card::titled("Settings", &text, YELLOW))
+// The audit entry of an admin's change on the panel, beside the admin's avatar.
+pub(super) fn setting_entry(
+    by: &PanelInput,
+    setting: &str,
+    page: Area,
+    facts: Vec<(&str, String)>,
+) -> Action {
+    Action::audit(Card::entry(
+        YELLOW,
+        Some(CardHead::Picture(by.avatar.clone())),
+        "Setting changed",
+        &format!("{setting} · {}", page.path()),
+        &facts,
+        &format!("By <@{}>", by.user),
+    ))
 }

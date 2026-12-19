@@ -2,6 +2,7 @@ use std::collections::VecDeque;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::audit_entries::own_entry;
 use super::cards::{GREEN, RED, YELLOW};
 use super::chat_line::{self, ChatLine, ListLine, MotdReply};
 use super::commands::moderation::Credit;
@@ -10,7 +11,7 @@ use super::commands::queries::{Output, QueryRequest};
 use super::commands::{Definition, boop, guild, replies};
 use super::disabled::Feature;
 use super::officer_actions::OfficerAction;
-use super::{Action, Core, Requester, motd};
+use super::{Action, Core, PlayerUuid, Requester, motd};
 
 // Hypixel answers a guild command at once, so a longer wait means no answer.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -110,15 +111,18 @@ pub(super) enum Owner {
     // An officer's command, whose outcome edits the officer's response.
     Officer(OfficerAction),
     Purge(OfficerAction),
-    // A guild command that the bridge runs on its own and only audits, such as an auto-accept.
+    // A guild command that the bridge runs on its own and only audits, such as an auto-accept,
+    // with the titles of its audit entry, and of a success.
     Audit {
-        title: &'static str,
+        titles: (&'static str, &'static str),
         player: String,
+        uuid: Option<PlayerUuid>,
         reason: String,
     },
     // The rank of an officer's invite, once the player joined.
     InviteRank {
         player: String,
+        uuid: PlayerUuid,
         officer: NonZeroU64,
         rank: String,
     },
@@ -294,22 +298,24 @@ impl Core {
         match owner {
             Owner::Officer(request) => {
                 let saved = self.keep_invite(&request, &outcome, now);
-                let mut actions = request.answered(outcome);
+                let mut actions = request.answered(outcome, self.wall_time(now));
                 actions.extend(saved);
                 actions
             }
             Owner::Purge(kick) => self.purge_answered(kick, outcome, now),
             Owner::Audit {
-                title,
+                titles,
                 player,
+                uuid,
                 reason,
-            } => vec![super::joining::own_audit(title, player, reason, outcome)],
+            } => vec![own_entry(titles, &player, uuid, reason, outcome)],
             Owner::InviteRank {
                 player,
+                uuid,
                 officer,
                 rank,
             } => vec![super::invites::invite_rank_audit(
-                player, officer, &rank, outcome,
+                player, uuid, officer, &rank, outcome,
             )],
             Owner::Offer { player, member } => self.invite_answered(member, &player, outcome),
             Owner::MotdStep => self.motd_step_answered(outcome),

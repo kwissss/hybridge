@@ -176,7 +176,10 @@ impl Core {
             Ready::Head(uuid, id) => put_head(card, uuid, id),
             Ready::Waiting if !late => return false,
             Ready::Without | Ready::Waiting => {
-                if !matches!(card.head, Some(CardHead::Thumbnail(_))) {
+                if !matches!(
+                    card.head,
+                    Some(CardHead::Thumbnail(_) | CardHead::Picture(_))
+                ) {
                     card.head = None;
                 }
             }
@@ -196,7 +199,8 @@ impl Core {
         let uuid = match &card.head {
             Some(CardHead::ChatLine(_)) => return Ready::Waiting,
             Some(CardHead::Emoji(uuid)) => *uuid,
-            Some(CardHead::Thumbnail(_) | CardHead::Notification(_)) | None => {
+            Some(CardHead::Thumbnail(_) | CardHead::Notification(_) | CardHead::Picture(_))
+            | None => {
                 return Ready::Without;
             }
         };

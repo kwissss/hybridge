@@ -82,18 +82,20 @@ fn told_to_wait(title: &str) -> Action {
     }
 }
 
-fn audit_by_two(title: &str, command: &str, reply: &str, color: u32) -> Action {
-    audited(titled(
-        title,
-        "",
-        color,
-        &[
-            ("Member", "<@7>"),
-            ("Command", command),
-            ("Reply", reply),
-            ("Approved by", "<@9>"),
-        ],
-    ))
+// The audit entry of an action on Steve that a second officer approved.
+fn approved_entry(
+    title: &str,
+    reply: &str,
+    player: Option<PlayerUuid>,
+    reason: &str,
+    at: u64,
+) -> Action {
+    let mut facts = vec![("Player", "Steve"), ("By", "<@7>")];
+    if !reason.is_empty() {
+        facts.push(("Reason", reason));
+    }
+    facts.push(("Approved by", "<@9>"));
+    entry_at(title, reply, GREEN, player, &facts, at)
 }
 
 #[test]
@@ -133,7 +135,7 @@ fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
                 token: "b9".into(),
                 card: answer("Demote", DEMOTED, GREEN)
             },
-            audit_by_two("Demote", "/demote Steve", DEMOTED, GREEN),
+            approved_entry("Member demoted", DEMOTED, Some(STEVE), "", 3),
         ]
     );
 }
@@ -191,12 +193,18 @@ pub(super) fn told(text: &str) -> Action {
 }
 
 pub(super) fn audit_of(title: &str, command: &str, reply: &str, color: u32) -> Action {
-    audited(titled(
+    entry(
         title,
-        "",
+        reply,
         color,
-        &[("Member", "<@7>"), ("Command", command), ("Reply", reply)],
-    ))
+        None,
+        &[("By", "<@7>"), ("Command", command)],
+    )
+}
+
+fn steve_entry(title: &str, reply: &str, color: u32, at: u64) -> Action {
+    let facts = [("Player", "Steve"), ("By", "<@7>")];
+    entry_at(title, reply, color, Some(STEVE), &facts, at)
 }
 
 #[test]
@@ -214,7 +222,7 @@ fn a_denied_request_tells_the_officer_who_asked() {
                 "b9",
                 Response::UpdateCard(answer("Demote", "<@9> denied /demote Steve.", RED))
             ),
-            audit_of("Demote", "/demote Steve", "Denied by <@9>.", RED),
+            steve_entry("Demote", "Denied by <@9>.", RED, 2),
             told("<@9> denied your request for /demote Steve."),
         ]
     );
@@ -269,11 +277,11 @@ fn a_request_ends_unanswered_after_24_hours() {
                 "b9",
                 Response::UpdateCard(answer("Approval", "This request ended.", RED))
             ),
-            audit_of(
+            steve_entry(
                 "Demote",
-                "/demote Steve",
                 "Nobody approved it within 24 hours.",
-                YELLOW
+                YELLOW,
+                86_402
             ),
             told("Nobody approved your request for /demote Steve within 24 hours."),
         ]
@@ -371,7 +379,7 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
                 token: "b9".into(),
                 card: answer("Kick", KICKED, GREEN)
             },
-            audit_by_two("Kick", "/kick Steve spam", KICKED, GREEN),
+            approved_entry("Member kicked", KICKED, None, "spam", 2),
         ]
     );
     // The second request waited while the first used up the limit.
@@ -426,7 +434,17 @@ fn a_ban_of_an_unknown_player_is_refused_before_the_approval_request() {
         core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
         [
             result("t1", "Ban", reply, RED),
-            audit_of("Ban", "/ban NoSuchPlayer123 spam", reply, RED),
+            entry(
+                "Ban",
+                reply,
+                RED,
+                None,
+                &[
+                    ("Player", "NoSuchPlayer123"),
+                    ("By", "<@7>"),
+                    ("Reason", "spam")
+                ]
+            ),
         ]
     );
 }
@@ -503,18 +521,19 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
                 }
             },
             Action::Save(Part::Bans(vec![ban])),
-            audited(titled(
-                "Ban",
+            entry(
+                "Player banned",
                 "",
                 GREEN,
+                Some(STEVE),
                 &[
-                    ("Member", "<@7>"),
                     ("Player", "Steve"),
+                    ("By", "<@7>"),
                     ("Reason", "griefing"),
-                    ("Ends", "No end"),
+                    ("Until", "No end"),
                     ("Approved by", "<@9>")
                 ]
-            )),
+            ),
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Ban, 2)])),
         ]
     );
@@ -530,7 +549,7 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
     );
     assert_eq!(
         core.handle(line(KICKED), now)[1],
-        audit_by_two("Kick", "/kick Steve griefing", KICKED, GREEN)
+        approved_entry("Member kicked", KICKED, Some(STEVE), "griefing", 2)
     );
 }
 
@@ -557,16 +576,9 @@ fn admins_turn_approval_on_for_each_action_on_the_limits_page() {
     let shown = text(panel_of(&opened));
     assert!(shown.contains("### Approval requests"), "{shown}");
     let actions = core.handle(click("toggle:approval.kick", &[], "b1"), now);
-    let audits: Vec<String> = actions
-        .iter()
-        .filter_map(|action| match action {
-            Action::Audit { card, .. } => Some(card_text(card)),
-            _ => None,
-        })
-        .collect();
     assert_eq!(
-        audits,
-        ["<@7> changed the approval of kicks from off to on."]
+        super::setting_entries::audits(&actions),
+        ["Approval of kicks · Members › Staff › Limits\n**Before:** off\n**After:** on"]
     );
     let submitted = kick_with_name_check(&mut core, "Steve", 600, now);
     assert_eq!(

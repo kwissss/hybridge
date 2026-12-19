@@ -1,7 +1,9 @@
+use super::setting_entries::audits;
 use super::*;
 
 pub(super) const PANEL: u64 = 900;
 const MEMBER: u64 = 7;
+pub(super) const AVATAR: &str = "https://cdn.discordapp.com/embed/avatars/1.png";
 
 pub(super) fn input(
     control: &str,
@@ -24,6 +26,7 @@ pub(super) fn input(
         values: values.iter().map(|&value| value.into()).collect(),
         user: NonZeroU64::new(MEMBER).unwrap(),
         name: "Alice".into(),
+        avatar: AVATAR.into(),
         roles: roles
             .iter()
             .map(|&role| NonZeroU64::new(role).unwrap())
@@ -128,16 +131,6 @@ pub(super) fn open(core: &mut Core, now: Instant) -> Panel {
     panel_of(&core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t1"), now)).clone()
 }
 
-pub(super) fn audits(actions: &[Action]) -> Vec<String> {
-    actions
-        .iter()
-        .filter_map(|action| match action {
-            Action::Audit { card, .. } => Some(card_text(card)),
-            _ => None,
-        })
-        .collect()
-}
-
 #[test]
 fn manage_server_or_an_admin_role_opens_the_panel() {
     let (mut core, now) = ready_core();
@@ -174,7 +167,7 @@ fn a_new_officer_channel_applies_at_once_and_is_saved_and_audited() {
     );
     assert_eq!(
         audits(&actions),
-        ["<@7> changed the officer channel from <#43> to <#99>."]
+        ["Officer channel · Chat › Channels\n**Before:** <#43>\n**After:** <#99>"]
     );
     let relayed = core.handle(line("Officer > [MVP+] Steve [Officer]: hi"), now);
     let later = core.handle(Event::Tick, now + Duration::from_secs(2));
@@ -268,7 +261,7 @@ fn filtered_words_stay_out_of_the_panel_and_the_audit_entry() {
     );
     assert_eq!(
         audits(&actions),
-        ["<@7> changed the filtered words: 1 added, 1 removed."]
+        ["Filtered words · Chat › Messages\n**Added:** 1\n**Removed:** 1"]
     );
     let relay = core.handle(click("area:messages", &[], "b4"), now);
     let shown = text(panel_of(&relay));
@@ -303,7 +296,7 @@ fn a_prefix_with_spaces_is_refused_privately() {
     let actions = core.handle(click("text:commands.prefix", &["?"], "b2"), now);
     assert_eq!(
         audits(&actions),
-        ["<@7> changed the command prefix from `!` to `?`."]
+        ["Command prefix · Chat › Messages\n**Before:** `!`\n**After:** `?`"]
     );
 }
 

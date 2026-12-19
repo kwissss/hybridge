@@ -10,7 +10,9 @@ use crate::bridge::commands::{self, Definition, audit_entry};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::officer_actions::{Asker, Lookup, OfficerAction, Reply, Work};
 use crate::bridge::rank_limits::RankAsked;
-use crate::bridge::{Action, ButtonPress, Core, Kick, MessageRef, ONLINE_LINE, Response, in_game};
+use crate::bridge::{
+    Action, ButtonPress, Core, Kick, MessageRef, ONLINE_LINE, Response, durations, in_game,
+};
 
 // The officer that the guild notification of a guild command names instead of the bridge
 // account.
@@ -89,12 +91,16 @@ impl Core {
         };
         let lookup = match guild.player_check {
             Some(_) => Lookup::NotLookedUp,
-            None => Lookup::NotNeeded(None),
+            None => Lookup::NotNeeded(self.uuid_of(&player)),
         };
         let rank = guild.rank.as_ref().map(|change| RankAsked {
             change,
             named: second.clone(),
         });
+        let length = match definition.name == guild::MUTE.name {
+            true => durations::parse(&second),
+            false => None,
+        };
         let reason = match definition.name == guild::KICK.name {
             true => second,
             false => String::new(),
@@ -103,6 +109,7 @@ impl Core {
             player,
             lookup,
             reason,
+            length,
             question,
             rank,
             ..self.asked(definition, &arguments, officer, work)

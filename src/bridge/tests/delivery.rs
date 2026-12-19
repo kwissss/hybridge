@@ -280,14 +280,7 @@ fn a_muted_bridge_account_raises_one_alert() {
     let mute = "Your mute will expire in 6d 23h 59m";
     let steps = [
         (account_login("KRISTIAAAAAAAAAN"), 0, vec![]),
-        (
-            Event::Connected(Side::Minecraft),
-            0,
-            vec![
-                alert("Connected to Hypixel as KRISTIAAAAAAAAAN.", GREEN),
-                limbo(),
-            ],
-        ),
+        (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
         (Event::Tick, 1, vec![online_line()]),
         (discord_with_id(1, "one"), 2, vec![gc("Alice: one")]),
         (

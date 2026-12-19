@@ -23,6 +23,7 @@ use twilight_model::http::interaction::{
 };
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, GuildMarker, UserMarker};
+use twilight_model::user::User;
 
 use super::http::send;
 use crate::bridge::{
@@ -98,6 +99,7 @@ pub fn events(
         values,
         user: user.id.into_nonzero(),
         name: super::discord_user(user, member, false).display_name,
+        avatar: avatar(user),
         roles: member
             .map(|member| {
                 member
@@ -148,6 +150,23 @@ pub fn server_access(
 
 fn granted(permissions: Permissions, wanted: Permissions) -> bool {
     permissions.intersects(Permissions::ADMINISTRATOR | wanted)
+}
+
+// Discord's own picture for a member without an avatar comes from the ID, or from the
+// discriminator of an account that still has one.
+fn avatar(user: &User) -> String {
+    let id = user.id;
+    match (user.avatar, user.discriminator) {
+        (Some(hash), _) => format!("https://cdn.discordapp.com/avatars/{id}/{hash}.png?size=128"),
+        (None, 0) => format!(
+            "https://cdn.discordapp.com/embed/avatars/{}.png",
+            (id.get() >> 22) % 6
+        ),
+        (None, discriminator) => format!(
+            "https://cdn.discordapp.com/embed/avatars/{}.png",
+            discriminator % 5
+        ),
+    }
 }
 
 fn access(

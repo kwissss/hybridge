@@ -1,6 +1,5 @@
 use super::joining_page::private_text;
 use super::members_page::{four_members, list_of, listed};
-use super::moderation::audit;
 use super::panel::{click, panel_of, text};
 use super::purge::{LONG_AGO, admin_opens, buttons, listed_without_key, stay};
 use super::*;
@@ -34,13 +33,20 @@ fn edited_panel(actions: &[Action]) -> &Panel {
     }
 }
 
-pub(super) fn kick_audit(player: &str, reply: &str, color: u32) -> Action {
-    audit(
-        "Kick",
-        &format!("/kick {player} Did not meet the stay conditions"),
-        reply,
-        color,
-    )
+// The audit entry of the purge's kick of Alex or Bob, `at` seconds after the start.
+pub(super) fn kick_audit(player: &str, reply: &str, color: u32, at: u64) -> Action {
+    let title = if color == GREEN {
+        "Member kicked"
+    } else {
+        "Kick"
+    };
+    let uuid = if player == "Alex" { ALEX } else { BOB };
+    let facts = [
+        ("Player", player),
+        ("By", "<@7>"),
+        ("Reason", "Did not meet the stay conditions"),
+    ];
+    entry_at(title, reply, color, Some(uuid), &facts, at)
 }
 
 #[test]
@@ -66,7 +72,7 @@ fn the_kicks_run_one_by_one_after_the_confirmation_each_with_an_audit_entry() {
     let later = now + Duration::from_secs(6);
     let actions = core.handle(line(ALEX_KICKED), later);
     assert!(
-        actions.contains(&kick_audit("Alex", ALEX_KICKED, GREEN)),
+        actions.contains(&kick_audit("Alex", ALEX_KICKED, GREEN, 14)),
         "{actions:?}"
     );
     assert!(
@@ -89,7 +95,7 @@ fn the_kicks_run_one_by_one_after_the_confirmation_each_with_an_audit_entry() {
     let last = later + Duration::from_secs(6);
     let actions = core.handle(line(BOB_KICKED), last);
     assert!(
-        actions.contains(&kick_audit("Bob", BOB_KICKED, GREEN)),
+        actions.contains(&kick_audit("Bob", BOB_KICKED, GREEN, 20)),
         "{actions:?}"
     );
     let panel = edited_panel(&actions);
@@ -122,7 +128,7 @@ fn stop_ends_the_kicks_after_the_one_that_already_went_out() {
     );
     let actions = core.handle(line(ALEX_KICKED), later);
     assert!(
-        actions.contains(&kick_audit("Alex", ALEX_KICKED, GREEN)),
+        actions.contains(&kick_audit("Alex", ALEX_KICKED, GREEN, 14)),
         "{actions:?}"
     );
     assert!(text(edited_panel(&actions)).ends_with("Stopped. Kicked 1 of 2 members."));
@@ -136,7 +142,7 @@ fn a_kick_without_an_answer_is_audited_and_the_next_one_follows() {
     sends_over_time(&mut core, actions, now);
     let actions = core.handle(Event::Tick, now + Duration::from_secs(11));
     assert!(
-        actions.contains(&kick_audit("Alex", "Hypixel did not answer.", YELLOW)),
+        actions.contains(&kick_audit("Alex", "Hypixel did not answer.", YELLOW, 19)),
         "{actions:?}"
     );
     let later = now + Duration::from_secs(12);
@@ -196,7 +202,7 @@ fn the_kicks_stop_when_their_panel_closes() {
     let later = closed + Duration::from_secs(1);
     let actions = core.handle(line(BOB_KICKED), later);
     assert!(
-        actions.contains(&kick_audit("Bob", BOB_KICKED, GREEN)),
+        actions.contains(&kick_audit("Bob", BOB_KICKED, GREEN, 609)),
         "{actions:?}"
     );
     assert_eq!(sends_over_time(&mut core, actions, later), []);

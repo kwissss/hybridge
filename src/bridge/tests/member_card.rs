@@ -322,25 +322,25 @@ fn a_button_without_more_arguments_runs_its_command_at_once() {
             "member:promote:Steve",
             "g promote Steve",
             "Promote",
-            "/promote Steve",
+            "Member promoted",
             "[VIP] Steve was promoted from Member to Officer",
         ),
         (
             "member:demote:Steve",
             "g demote Steve",
             "Demote",
-            "/demote Steve",
+            "Member demoted",
             "[VIP] Steve was demoted from Officer to Member",
         ),
         (
             "member:unmute:Steve",
             "g unmute Steve",
             "Unmute",
-            "/unmute Steve",
+            "Member unmuted",
             "[MVP+] KRISTIAAAAAAAAAN has unmuted [VIP] Steve",
         ),
     ];
-    for (button, game_line, title, command, reply) in rows {
+    for (button, game_line, title, done, reply) in rows {
         let (mut core, now) = ranked_core_with(ranked_kept());
         assert_eq!(
             core.handle(press(button, "b1"), now),
@@ -355,7 +355,14 @@ fn a_button_without_more_arguments_runs_its_command_at_once() {
             answered[..2],
             [
                 result("b1", title, reply, GREEN),
-                audit(title, command, reply, GREEN)
+                entry_at(
+                    done,
+                    reply,
+                    GREEN,
+                    Some(STEVE),
+                    &[("Player", "Steve"), ("By", "<@7>")],
+                    3
+                )
             ],
             "{button}"
         );
@@ -505,7 +512,13 @@ fn a_kick_from_the_card_asks_for_the_confirmation_and_the_name() {
         core.handle(line(KICKED), now)[..2],
         [
             result("m1", "Kick", KICKED, GREEN),
-            audit("Kick", "/kick Steve spam", KICKED, GREEN)
+            entry(
+                "Member kicked",
+                KICKED,
+                GREEN,
+                None,
+                &[("Player", "Steve"), ("By", "<@7>"), ("Reason", "spam")]
+            )
         ]
     );
 }

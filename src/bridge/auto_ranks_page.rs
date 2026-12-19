@@ -5,7 +5,7 @@ use super::auto_ranks::{Judgement, Preview, RankRule, has_conditions};
 use super::cards::escaped;
 use super::commands::Level;
 use super::components::{Paging, turned};
-use super::panel::{PanelInput, settings_audit};
+use super::panel::{PanelInput, setting_entry};
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, page_button};
 use super::rank_picker::same_rank;
@@ -250,13 +250,12 @@ impl Core {
                 "The preview isn't done yet. Confirm once it shows every member.".into(),
             ),
             "confirm" => {
-                let audit = format!(
-                    "<@{}> changed the rank rules from {} to {}.",
-                    input.user,
-                    rules_text(&self.auto_ranks.rules),
-                    rules_text(&self.auto_ranks.draft)
-                );
-                Answer::Redraw(vec![self.confirm_rules(), settings_audit(audit)])
+                let facts = vec![
+                    ("Before", rules_text(&self.auto_ranks.rules)),
+                    ("After", rules_text(&self.auto_ranks.draft)),
+                ];
+                let audit = setting_entry(input, "Rank rules", Area::AutoRanks, facts);
+                Answer::Redraw(vec![self.confirm_rules(), audit])
             }
             _ => Answer::Redraw(vec![]),
         }
