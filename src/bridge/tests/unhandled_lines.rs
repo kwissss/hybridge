@@ -43,6 +43,12 @@ fn only_lines_that_the_bridge_does_not_handle_are_logged() {
             "Guild > [MVP+] Steve [Officer]: hi",
             vec![],
         ),
+        // An empty message is still a chat line, which relays nothing.
+        (
+            "empty guild chat message",
+            "Guild > [MVP+] Steve [Officer]: ",
+            vec![],
+        ),
         (
             "captured: repeated message rejection",
             "You cannot say the same message twice!",

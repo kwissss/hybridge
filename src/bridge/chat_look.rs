@@ -2,7 +2,9 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::Core;
+use super::chat_authors::Author;
 use super::disabled::Feature;
+use super::setting::{Key, Settings};
 
 // How relayed lines from the game look in Discord.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -54,14 +56,16 @@ pub struct NameColors {
     pub tag: Option<u32>,
 }
 
-// The player of a line, as the game shows them.
-#[derive(Debug, Clone)]
-pub struct Speaker {
-    pub name: String,
+// The author of relayed lines, as the game shows them, and as far as the lookup of their UUID
+// has come.
+#[derive(Clone)]
+pub(super) struct LineAuthor {
+    pub(super) name: String,
     // The Hypixel rank and the guild rank's tag without brackets, such as "MVP+" and "SWEAT".
-    pub rank: Option<String>,
-    pub tag: Option<String>,
-    pub colors: NameColors,
+    pub(super) rank: Option<String>,
+    pub(super) tag: Option<String>,
+    pub(super) colors: NameColors,
+    pub(super) lookup: Author,
 }
 
 // The look of one post with the settings that apply to it, as they were at its first line.
@@ -88,6 +92,38 @@ const INSTEAD_OF_WEBHOOK: Shape = Shape::Embed {
     time: false,
 };
 
+impl Shape {
+    // Whether a post of this shape shows a setting of the chat look.
+    pub(super) fn shows(self, key: Key) -> bool {
+        match key {
+            Key::CardHead => matches!(self, Shape::Card { .. }),
+            Key::EmbedHead => matches!(self, Shape::Embed { .. }),
+            Key::PlayerPost => matches!(self, Shape::AsPlayer { .. }),
+            Key::ChatTime => !matches!(self, Shape::AsPlayer { .. }),
+            Key::ChatColor => self != Shape::AsPlayer { card: false },
+            _ => true,
+        }
+    }
+}
+
+impl Settings {
+    pub(super) fn chat_shape(&self) -> Shape {
+        match self.chat_look() {
+            ChatLook::Card => Shape::Card {
+                head: self.card_head(),
+                time: self.chat_time(),
+            },
+            ChatLook::Embed => Shape::Embed {
+                head: self.embed_head(),
+                time: self.chat_time(),
+            },
+            ChatLook::AsPlayer => Shape::AsPlayer {
+                card: self.player_post() == PlayerPost::Card,
+            },
+        }
+    }
+}
+
 impl Look {
     pub(super) fn instead_of_webhook(self) -> Look {
         Look {
@@ -97,23 +133,23 @@ impl Look {
     }
 
     // The name in the post, such as "[MVP+] Steve".
-    pub(super) fn name(&self, speaker: &Speaker) -> String {
-        match speaker.rank.as_ref().filter(|_| self.hypixel_rank) {
-            Some(rank) => format!("[{rank}] {}", speaker.name),
-            None => speaker.name.clone(),
+    pub(super) fn name(&self, author: &LineAuthor) -> String {
+        match author.rank.as_ref().filter(|_| self.hypixel_rank) {
+            Some(rank) => format!("[{rank}] {}", author.name),
+            None => author.name.clone(),
         }
     }
 
     // The guild rank's tag, which a card and an embed show under the lines.
-    pub(super) fn tag<'a>(&self, speaker: &'a Speaker) -> Option<&'a str> {
-        speaker.tag.as_deref().filter(|_| self.guild_rank)
+    pub(super) fn tag<'a>(&self, author: &'a LineAuthor) -> Option<&'a str> {
+        author.tag.as_deref().filter(|_| self.guild_rank)
     }
 
     // The name of a webhook's post, such as "[MVP+] Steve [SWEAT]".
-    pub(super) fn webhook_name(&self, speaker: &Speaker) -> String {
-        match self.tag(speaker) {
-            Some(tag) => format!("{} [{tag}]", self.name(speaker)),
-            None => self.name(speaker),
+    pub(super) fn webhook_name(&self, author: &LineAuthor) -> String {
+        match self.tag(author) {
+            Some(tag) => format!("{} [{tag}]", self.name(author)),
+            None => self.name(author),
         }
     }
 
@@ -127,8 +163,8 @@ impl Look {
     }
 
     // What a post shows of its player, the same for each of its lines.
-    pub(super) fn shown(&self, speaker: &Speaker) -> (String, Option<u32>) {
-        (self.webhook_name(speaker), self.color(speaker.colors))
+    pub(super) fn shown(&self, author: &LineAuthor) -> (String, Option<u32>) {
+        (self.webhook_name(author), self.color(author.colors))
     }
 
     pub(super) fn as_player(&self) -> bool {
@@ -139,28 +175,15 @@ impl Look {
 impl Core {
     // Discord refuses a webhook whose name holds "discord" or "clyde", so such a player's lines
     // go as embeds.
-    pub(super) fn look(&self, channel: NonZeroU64, speaker: &Speaker, now: Instant) -> Look {
+    pub(super) fn look(&self, channel: NonZeroU64, author: &LineAuthor, now: Instant) -> Look {
         let settings = &self.settings;
-        let shape = match settings.chat_look() {
-            ChatLook::Card => Shape::Card {
-                head: settings.card_head(),
-                time: settings.chat_time(),
-            },
-            ChatLook::Embed => Shape::Embed {
-                head: settings.embed_head(),
-                time: settings.chat_time(),
-            },
-            ChatLook::AsPlayer => Shape::AsPlayer {
-                card: settings.player_post() == PlayerPost::Card,
-            },
-        };
         let look = Look {
-            shape,
+            shape: settings.chat_shape(),
             hypixel_rank: settings.chat_hypixel_rank(),
             guild_rank: settings.chat_guild_rank(),
             color: settings.chat_color(),
         };
-        let lower = look.webhook_name(speaker).to_ascii_lowercase();
+        let lower = look.webhook_name(author).to_ascii_lowercase();
         let refused = self.chat_posts.refused(channel, now)
             || !self.can_run(Feature::ChatLook)
             || lower.contains("discord")

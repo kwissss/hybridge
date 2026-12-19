@@ -80,6 +80,7 @@ The Members page has a "Find a member" button under its menu and its Previous an
 
 ```text
 No member matches "Herobrine".
+1 member matches "a".
 2 members match "a".
 30 members match "player". The menu shows the first 25. Type more of the name to find the other 5.
 ```
@@ -120,7 +121,7 @@ Steve joined the guild but is banned. Hybridge can't kick them until the bridge 
 
 ## Grey buttons on the member card
 
-The member card shows each of its buttons, with its emoji at the start of its label. A button that can't work for this officer and this member is grey, and one small line under the buttons says why. The line gives each reason once, in this order: the officer's roles, the member's rank, and the bridge account's guild permissions. A button gives only its first reason. These are the texts:
+The member card shows each of its buttons, with its emoji at the start of its label. A button that can't work for this officer and this member is grey, and one small line under the buttons says why. The line gives each reason once, in this order: the officer's roles, the member's rank, and the bridge account's guild permissions. A button gives only its first reason. A line that names a guild permission has a "Check again" button at its right. These are the texts:
 
 ```text
 You need an officer role for the grey buttons.

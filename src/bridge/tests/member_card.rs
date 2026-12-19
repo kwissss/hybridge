@@ -224,29 +224,6 @@ fn back_returns_to_the_member_list() {
     assert_eq!(selects(panel_of(&list)).len(), 1);
 }
 
-// A pick names the member, and the rank is found only by UUID, so the card of a member whose
-// UUID the directory does not know yet shows no rank.
-#[test]
-fn the_card_of_a_member_whom_the_directory_does_not_know_yet_shows_no_rank() {
-    let (mut core, now) = ready_core();
-    let opened = officer_opens(&mut core, now);
-    sends_over_time(&mut core, opened, now);
-    let later = now + Duration::from_secs(6);
-    let list = vec![
-        line("                             -- Member --"),
-        listed("[VIP] Alex ●  ", &[false]),
-    ];
-    feed(&mut core, list_of(list), later);
-    let picked = picks(&mut core, "Alex", later);
-    assert_eq!(
-        panel_of(&picked).blocks[0],
-        Block::Header {
-            text: "## Alex\nRank **not known yet**\nNot linked".into(),
-            avatar: None,
-        }
-    );
-}
-
 #[test]
 fn the_card_of_a_member_who_is_away_shows_the_inactivity_notice() {
     let (mut core, later) = page_open_with(
@@ -280,18 +257,20 @@ fn the_card_of_a_banned_member_shows_the_ban() {
     );
 }
 
-// A ban follows the UUID, so a name alone cannot show whether the player is banned. The login
-// names the bridge account, so the pick is a name that the directory never heard.
+// The card follows the UUID, so a member whom the directory has not named yet gets no card. The
+// pick is a name that the directory never heard.
 #[test]
-fn the_card_of_a_member_whom_the_directory_does_not_know_says_so() {
+fn picking_a_member_whom_the_directory_does_not_know_opens_no_card() {
     let (mut core, later) = page_open();
     let picked = picks(&mut core, "Notch", later);
     assert_eq!(
-        panel_of(&picked).blocks[2],
-        Block::Text(
-            "Can't show bans yet, because Hybridge is still looking up this player. Pick them again in a minute."
-                .into()
-        )
+        super::joining_page::private_text(&picked),
+        "Hybridge is still looking up Notch. Pick them again in a minute."
+    );
+    let page = officer_clicks(&mut core, "members:page:0", later);
+    assert!(
+        !matches!(panel_of(&page).blocks.first(), Some(Block::Header { .. })),
+        "{page:?}"
     );
 }
 
@@ -319,7 +298,9 @@ fn grey(card: &Panel) -> (Vec<&str>, Option<&str>) {
                     .filter_map(|button| button.label.split_once(' '))
                     .map(|(_, label)| label),
             ),
-            Block::Text(text) if text.starts_with("-# ") => footnote = Some(text.as_str()),
+            Block::Text(text) | Block::Section { text, .. } if text.starts_with("-# ") => {
+                footnote = Some(text.as_str())
+            }
             _ => {}
         }
     }
@@ -367,7 +348,7 @@ fn a_role_with_a_command_permission_turns_on_that_button() {
 
 // The bridge account reads its rank's permissions after the login, once it shows in a guild.
 fn permissions_read(core: &mut Core, permissions: &[&str], now: Instant) {
-    let back = core.handle(line(super::own_permissions::ONLINE_LINE_BACK), now);
+    let back = core.handle(line(ONLINE_LINE_BACK), now);
     sends_over_time(core, back, now);
     let lines = [
         "-----------------------------------------------------",
@@ -417,6 +398,38 @@ fn a_button_that_needs_a_guild_permission_of_the_bridge_account_is_grey_without_
         let card = card_picked(&mut core, ALEX.as_str(), &[OFFICER_ROLE], later);
         assert_eq!(grey(&card), (buttons, footnote), "{permissions:?}");
     }
+}
+
+// Like a page with a game permission notice, the card tries the permission again at once and
+// reads the permissions.
+#[test]
+fn check_again_under_the_buttons_turns_them_back_on_and_reads_the_permissions() {
+    let (mut core, later) = page_open();
+    permissions_read(
+        &mut core,
+        &["Change ranks", "Invite members", "Kick Members"],
+        later,
+    );
+    let card = card_picked(&mut core, ALEX.as_str(), &[OFFICER_ROLE], later);
+    let check_again = format!("cfg:{}:check_again:members", super::panel::PANEL);
+    let footnote = Block::Section {
+        text: "-# Mute and Unmute are off until the bridge account's rank has the Mute Members permission."
+            .into(),
+        button: PanelButton {
+            id: check_again.clone(),
+            label: "Check again".into(),
+            style: Style::Secondary,
+            disabled: false,
+        },
+    };
+    assert!(card.blocks.contains(&footnote), "{card:#?}");
+    let pressed = super::panel::input(&check_again, &[], &[OFFICER_ROLE], false, "b1");
+    let checked = core.handle(pressed, later);
+    assert_eq!(grey(panel_of(&checked)), (vec![], None));
+    assert!(
+        sends_over_time(&mut core, checked, later)
+            .contains(&Action::SendInGame("g mypermissions".into()))
+    );
 }
 
 // The page opens again and reads this member list.

@@ -1,4 +1,4 @@
-use super::own_permissions::{all_permissions_packet, read_sent};
+use super::own_permissions::read_sent;
 use super::*;
 
 #[test]

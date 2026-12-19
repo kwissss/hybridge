@@ -422,7 +422,7 @@ fn an_answer_shows_only_on_the_card_that_asked() {
     officer_presses(&mut core, "promote", later);
     let other = input(
         &format!("cfg:{PANEL}:members:card"),
-        &["Alex"],
+        &[ALEX.as_str()],
         &[OFFICER_ROLE],
         false,
         "b2",

@@ -82,24 +82,6 @@ pub const LOG: Definition = query(
 
 pub(super) const COMMANDS: &[Definition] = &[GUILD_INFO, QUEST, TOP, MEMBER, HISTORY, LOG];
 
-// The MOTD page reads the MOTD with this query. It is not in COMMANDS, so no member runs it.
-const MOTD_LIST: Definition = query(
-    "motd list",
-    "MOTD",
-    "List the lines of the MOTD",
-    Level::Officer,
-    "g motd list",
-);
-
-// The bridge reads its own permissions with this query, which no member runs.
-const MY_PERMISSIONS: Definition = query(
-    "mypermissions",
-    "Permissions",
-    "List the permissions of the bridge account's rank",
-    Level::Officer,
-    "g mypermissions",
-);
-
 // A card shows at most 4000 characters, and the title needs some of them.
 const MAX_OUTPUT: usize = 3900;
 // Hypixel's one-line answers when a query has nothing to show.
@@ -122,7 +104,8 @@ enum Then {
 }
 
 pub(in crate::bridge) struct QueryRequest {
-    definition: &'static Definition,
+    // None for a query of the bridge itself, such as the read of the MOTD, which no member runs.
+    definition: Option<&'static Definition>,
     reply_token: String,
     line: String,
     then: Option<Then>,
@@ -131,7 +114,7 @@ pub(in crate::bridge) struct QueryRequest {
 }
 
 impl QueryRequest {
-    fn new(definition: &'static Definition, line: String, then: Option<Then>) -> Self {
+    fn new(definition: Option<&'static Definition>, line: String, then: Option<Then>) -> Self {
         Self {
             definition,
             reply_token: String::new(),
@@ -244,7 +227,7 @@ impl Core {
         };
         self.push_query(QueryRequest {
             reply_token: interaction.token.clone(),
-            ..QueryRequest::new(definition, line, None)
+            ..QueryRequest::new(Some(definition), line, None)
         });
         // Officers' queries can show the guild's internals, so only they see them.
         vec![Action::Respond {
@@ -257,14 +240,14 @@ impl Core {
 
     pub(in crate::bridge) fn query_motd(&mut self) {
         let line = "g motd list".to_string();
-        self.push_query(QueryRequest::new(&MOTD_LIST, line, Some(Then::ShowMotd)));
+        self.push_query(QueryRequest::new(None, line, Some(Then::ShowMotd)));
     }
 
     pub(in crate::bridge) fn query_member_list(&mut self, first: bool) {
         let line = "g members".to_string();
         let request = QueryRequest {
             member_list: true,
-            ..QueryRequest::new(&ONLINE, line, None)
+            ..QueryRequest::new(Some(&ONLINE), line, None)
         };
         if first {
             let reader = Reader::Output(Output::default());
@@ -282,18 +265,21 @@ impl Core {
     ) {
         let line = "g info".to_string();
         let then = Some(Then::Leave(Box::new(leave), interaction));
-        self.push_query(QueryRequest::new(&GUILD_INFO, line, then));
+        self.push_query(QueryRequest::new(Some(&GUILD_INFO), line, then));
     }
 
     pub(in crate::bridge) fn read_permissions(&mut self) {
         let line = "g mypermissions".to_string();
-        let request = QueryRequest::new(&MY_PERMISSIONS, line, Some(Then::Permissions));
-        self.push_query(request);
+        self.push_query(QueryRequest::new(None, line, Some(Then::Permissions)));
     }
 
     pub(in crate::bridge) fn query_slots(&mut self) {
         let line = "g info".to_string();
-        self.push_query(QueryRequest::new(&GUILD_INFO, line, Some(Then::FreeSlots)));
+        self.push_query(QueryRequest::new(
+            Some(&GUILD_INFO),
+            line,
+            Some(Then::FreeSlots),
+        ));
     }
 
     fn push_query(&mut self, request: QueryRequest) {
@@ -322,7 +308,9 @@ impl Core {
             return self.permissions_listed(&lines, now);
         }
         // Hypixel centers the guild's name at the top of its info.
-        if request.definition.name == GUILD_INFO.name
+        if request
+            .definition
+            .is_some_and(|definition| definition.name == GUILD_INFO.name)
             && let Some(name) = lines.first()
         {
             self.bridge_account.found_guild((*name).to_string());
@@ -356,7 +344,7 @@ impl Core {
         }
         vec![Action::EditResponse {
             token: request.reply_token,
-            card: Card::titled(request.definition.title, &text, GREEN),
+            card: Card::titled(title(request.definition), &text, GREEN),
         }]
     }
 
@@ -379,10 +367,15 @@ impl Core {
             Some(Then::Permissions) => vec![],
             None => vec![Action::EditResponse {
                 token: request.reply_token,
-                card: Card::titled(request.definition.title, NO_ANSWER, YELLOW),
+                card: Card::titled(title(request.definition), NO_ANSWER, YELLOW),
             }],
         }
     }
+}
+
+// Only a member's query has an answer card.
+fn title(definition: Option<&'static Definition>) -> &'static str {
+    definition.map_or("", |definition| definition.title)
 }
 
 fn no_guild_name(leave: &OfficerAction, interaction: Interaction) -> Vec<Action> {

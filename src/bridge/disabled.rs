@@ -24,6 +24,8 @@ pub(super) enum Feature {
     AutoRanks,
     BanKicks,
     MotdChanges,
+    // The Mute and Unmute buttons of the member card.
+    MemberMutes,
 }
 
 impl Feature {
@@ -40,7 +42,7 @@ impl Feature {
             NicknameSync => Some(Key::SyncNicknames),
             AutoAccept => Some(Key::AutoAccept),
             AutoRanks => Some(Key::AutoRanks),
-            RoleSync | BanKicks | MotdChanges => None,
+            RoleSync | BanKicks | MotdChanges | MemberMutes => None,
         }
     }
 }
@@ -234,6 +236,15 @@ impl Core {
                 Need::Game(GamePermission::ModifyMotd),
                 "MOTD changes are",
             ),
+            // An officer runs a mute once, so it is never disabled, and only the member card
+            // shows it.
+            row(
+                MemberMutes,
+                Area::Members,
+                false,
+                Need::Game(GamePermission::MuteMembers),
+                "Mute and Unmute are",
+            ),
         ]
     }
 
@@ -301,6 +312,18 @@ impl Core {
                 disabled.feature != Feature::MotdChanges || self.motd.schedule.is_some()
             })
             .map(|disabled| notice(&format!("{} off", disabled.what), &disabled.until))
+            .collect()
+    }
+
+    // The game permissions that the features of the page lack, also of a feature that is off.
+    pub(super) fn lacked_in_game(&self, area: Area) -> Vec<GamePermission> {
+        self.rows()
+            .into_iter()
+            .filter(|row| row.area == area && !self.met(&row.need))
+            .filter_map(|row| match row.need {
+                Need::Game(permission) => Some(permission),
+                _ => None,
+            })
             .collect()
     }
 

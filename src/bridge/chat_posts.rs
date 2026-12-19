@@ -4,7 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::cards::{RED, alert, chat_line_head, escaped, unix};
 use super::chat_authors::Author;
-use super::chat_look::{HeadSize, Look, Shape, Speaker};
+use super::chat_look::{HeadSize, LineAuthor, Look, Shape};
 use super::components::COMPONENTS;
 use super::directory::valid_player_name;
 use super::head_emojis::{HEAD_GAP, HEAD_ROOM};
@@ -61,11 +61,10 @@ pub struct ChatPost {
     pub relayed: Vec<Relayed>,
 }
 
-// A line for Discord and its player, who is boxed to keep a refused line small.
+// A line for Discord and its author, who is boxed to keep a refused line small.
 pub struct RelayLine {
-    pub speaker: Box<Speaker>,
+    pub(super) author: Box<LineAuthor>,
     pub text: String,
-    pub author: Author,
 }
 
 // The name without the Hypixel rank before it, as in "[MVP+] Steve".
@@ -96,10 +95,8 @@ pub fn webhook_player(name: &str) -> Option<&str> {
 }
 
 // Reads the player name back from a card of the card look, whose first text is only the name in
-// bold, after the player's head emoji if it has one. A card from before the name had a text of
-// its own holds the lines under it.
-pub fn carded_player(text: &str) -> Option<String> {
-    let first = text.lines().next()?;
+// bold, after the player's head emoji if it has one.
+pub fn carded_player(first: &str) -> Option<String> {
     let first = match first.split_once(HEAD_GAP) {
         Some((head, name)) if head.starts_with("<:") && head.ends_with('>') => name,
         _ => first,
@@ -136,9 +133,8 @@ pub struct Batch {
     pub channel: NonZeroU64,
     pub opened: Instant,
     pub(super) look: Look,
-    // A post holds one player, so its first line names the speaker and the author.
-    speaker: Box<Speaker>,
-    author: Author,
+    // A post holds one player, so its first line names the author.
+    author: Box<LineAuthor>,
     parts: Vec<String>,
     relayed: Vec<Relayed>,
 }
@@ -149,8 +145,7 @@ impl Batch {
             channel,
             opened,
             look,
-            speaker: line.speaker.clone(),
-            author: line.author,
+            author: line.author.clone(),
             parts: Vec::new(),
             relayed: Vec::new(),
         }
@@ -170,7 +165,7 @@ impl Batch {
 
     // A post holds one player, so a reply to it names that player.
     fn join(&mut self, look: Look, line: RelayLine) -> Result<(), RelayLine> {
-        if look != self.look || look.shown(&line.speaker) != look.shown(&self.speaker) {
+        if look != self.look || look.shown(&line.author) != look.shown(&self.author) {
             return Err(line);
         }
         if let Some(last) = self.parts.last() {
@@ -202,8 +197,8 @@ impl Batch {
         let text: usize = parts.iter().map(|part| length(part)).sum();
         match self.look.shape {
             Shape::Embed { .. } => {
-                let name = length(&self.look.name(&self.speaker));
-                let footer = self.look.tag(&self.speaker).map_or(0, length);
+                let name = length(&self.look.name(&self.author));
+                let footer = self.look.tag(&self.author).map_or(0, length);
                 parts.len() <= 10
                     && parts.iter().all(|part| length(part) <= 4096)
                     && text + (name + footer) * parts.len() <= 6000
@@ -223,14 +218,14 @@ impl Batch {
             }
             Shape::AsPlayer { card } => {
                 let most = if card { 4000 } else { 2000 };
-                let name = length(&self.look.webhook_name(&self.speaker));
+                let name = length(&self.look.webhook_name(&self.author));
                 parts.len() == 1 && text <= most && name <= 80
             }
         }
     }
 
     fn title(&self) -> String {
-        format!("**{}**", escaped(&self.look.name(&self.speaker)))
+        format!("**{}**", escaped(&self.look.name(&self.author)))
     }
 
     // The small line under a card's lines, such as "-# SWEAT · <t:1700000000:t>".
@@ -238,14 +233,14 @@ impl Batch {
         let Shape::Card { time: timed, .. } = self.look.shape else {
             return None;
         };
-        let tag = self.look.tag(&self.speaker).map(escaped);
+        let tag = self.look.tag(&self.author).map(escaped);
         let parts: Vec<String> = tag.into_iter().chain(timed.then(|| time.into())).collect();
         (!parts.is_empty()).then(|| format!("-# {}", parts.join(" · ")))
     }
 
     fn card(&self, sections: Vec<String>) -> Card {
         Card {
-            color: self.look.color(self.speaker.colors),
+            color: self.look.color(self.author.colors),
             head: None,
             waits: None,
             sections,
@@ -257,24 +252,24 @@ impl Batch {
 
     fn as_player(&self, avatar: String) -> AsPlayer {
         AsPlayer {
-            name: self.look.webhook_name(&self.speaker),
+            name: self.look.webhook_name(&self.author),
             avatar,
         }
     }
 
     fn lines(&self, at: SystemTime) -> RelayedLines {
         let text = self.parts.join("\n");
-        let avatar = chat_line_head(&self.speaker.name);
+        let avatar = chat_line_head(&self.author.name);
         match self.look.shape {
             Shape::Embed { head, time } => RelayedLines::Embeds(
                 self.parts
                     .iter()
                     .map(|part| ChatEmbed {
-                        name: self.look.name(&self.speaker),
+                        name: self.look.name(&self.author),
                         head: head.then(|| avatar.clone()),
-                        color: self.look.color(self.speaker.colors),
+                        color: self.look.color(self.author.colors),
                         text: part.clone(),
-                        footer: self.look.tag(&self.speaker).map(String::from),
+                        footer: self.look.tag(&self.author).map(String::from),
                         time: time.then(|| unix(at)),
                     })
                     .collect(),
@@ -286,7 +281,7 @@ impl Batch {
                     spaced: true,
                     ..self.card(sections)
                 };
-                self.author.show_head(head, &mut card);
+                self.author.lookup.show_head(head, &mut card);
                 RelayedLines::Card(card)
             }
             Shape::AsPlayer { card: true } => RelayedLines::PlayerCard {
@@ -338,7 +333,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         line.text = shown_as_typed(&line.text);
-        let look = self.look(channel, &line.speaker, now);
+        let look = self.look(channel, &line.author, now);
         let index = match self
             .chat_posts
             .batches
@@ -424,7 +419,7 @@ impl Core {
         if players.len() == REMEMBERED_POSTS {
             players.pop_front();
         }
-        players.push_back((message.message, batch.author));
+        players.push_back((message.message, batch.author.lookup));
     }
 
     pub(super) fn chat_post_author_found(&mut self, line: u64, author: Author) {
@@ -434,7 +429,7 @@ impl Core {
             .batches
             .iter_mut()
             .chain(self.posts.chat_batches());
-        let authors = batches.map(|batch| &mut batch.author);
+        let authors = batches.map(|batch| &mut batch.author.lookup);
         let posted = self.chat_posts.players.iter_mut().map(|(_, author)| author);
         for waiting in authors.chain(posted) {
             if *waiting == finding {

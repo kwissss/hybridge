@@ -55,6 +55,7 @@ mod login_notices;
 mod lookup_answers;
 mod lookups;
 mod member_card;
+mod member_card_control;
 mod member_facts;
 mod member_list;
 mod members_page;

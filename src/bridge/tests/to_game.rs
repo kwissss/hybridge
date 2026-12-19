@@ -158,13 +158,18 @@ fn replies_name_the_target() {
         ),
         (
             "reply to a relayed line in the card look",
-            bridge_card("**Steve\\_99**\nhi all\nanyone?"),
+            bridge_card("**Steve\\_99**"),
             "Alice [to] Steve_99: hi",
         ),
         (
             "reply to a relayed line in the card look with the player's head",
-            bridge_card("<:8667ba71b85a4004af54457a9734eed7:77>\u{2002}**Steve**\nhi all"),
+            bridge_card("<:8667ba71b85a4004af54457a9734eed7:77>\u{2002}**Steve**"),
             "Alice [to] Steve: hi",
+        ),
+        (
+            "reply to a card whose first text holds more than a name",
+            bridge_card("**Steve**\nhi all"),
+            "Alice: hi",
         ),
         (
             "reply to a notice card of the bridge",

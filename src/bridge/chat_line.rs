@@ -585,8 +585,8 @@ fn parse_message(line: &str) -> Option<ChatLine> {
     let rest = skip_bracketed(rest);
     // A player cannot type a line break, so a later line is Hypixel's, such as its warning after
     // a message that mentions Discord.
-    let message = rest.strip_prefix(": ")?.lines().next()?;
-    if name.is_empty() || message.is_empty() {
+    let message = rest.strip_prefix(": ")?.lines().next().unwrap_or_default();
+    if name.is_empty() {
         return None;
     }
     Some(ChatLine::Message {

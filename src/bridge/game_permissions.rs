@@ -151,12 +151,7 @@ impl Core {
     }
 
     pub(super) fn check_again(&mut self, area: Area, now: Instant) -> Vec<Action> {
-        let permissions: Vec<GamePermission> = self
-            .disabled()
-            .into_iter()
-            .filter(|disabled| disabled.area == area)
-            .filter_map(|disabled| disabled.permission)
-            .collect();
+        let permissions = self.lacked_in_game(area);
         let before = self.able();
         for permission in permissions {
             self.game_refusals.forget(permission);

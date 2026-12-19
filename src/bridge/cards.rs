@@ -50,7 +50,6 @@ pub fn chat_line_head(name: &str) -> String {
 // in the color, the player's head, a divider between sections, and the buttons at the bottom.
 #[derive(Debug, PartialEq)]
 pub struct Card {
-    // None leaves the box without a side color.
     pub color: Option<u32>,
     pub head: Option<CardHead>,
     // What the card waits for before it goes out. Core::handle takes it out of every card that
@@ -58,7 +57,6 @@ pub struct Card {
     pub(super) waits: Option<HeadWait>,
     pub sections: Vec<String>,
     pub buttons: Vec<Button>,
-    // A line under the buttons.
     pub footnote: Option<String>,
     // The sections sit apart with a small gap, as an embed's lines do, instead of a divider.
     pub spaced: bool,
