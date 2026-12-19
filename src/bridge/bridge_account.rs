@@ -24,6 +24,9 @@ pub(super) struct BridgeAccount {
     been_in_guild: bool,
     // The account's own join line came, and the account has not spoken in the guild since.
     joining: bool,
+    // The bridge accepted an invitation on its own, and Hypixel has not shown since where the
+    // account stands.
+    accepting: bool,
 }
 
 impl BridgeAccount {
@@ -100,6 +103,14 @@ impl BridgeAccount {
         new
     }
 
+    pub(super) fn invitation_accepted(&mut self) {
+        self.accepting = true;
+    }
+
+    pub(super) fn join_in_progress(&self) -> bool {
+        self.joining || self.accepting
+    }
+
     pub(super) fn can_speak(&self) -> bool {
         !matches!(
             self.state,
@@ -155,6 +166,7 @@ impl BridgeAccount {
     fn set(&mut self, state: AccountState, reply: &str, now: Instant) -> Vec<Action> {
         self.next_speak_check =
             (state != AccountState::Speaking).then(|| now + SPEAK_CHECK_INTERVAL);
+        self.accepting = false;
         // A join that ends before the account spoke in the guild is over.
         if state == AccountState::OutsideGuild {
             self.joining = false;

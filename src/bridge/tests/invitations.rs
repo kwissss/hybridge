@@ -311,7 +311,11 @@ const OFFLINE_INVITATIONS: &str = "You have been invited to these guilds while o
 fn invitations_from_while_offline_ask_admins_one_by_one() {
     let (mut core, now) = ready_core_with(was_in_a_guild());
     let actions = core.handle(line(OFFLINE_INVITATIONS), now);
-    let other = Action::Alert {
+    assert_eq!(actions, [invitation_alert(), other_invitation_alert()]);
+}
+
+fn other_invitation_alert() -> Action {
+    Action::Alert {
         channel: Some(LOG_CHANNEL),
         card: Card {
             buttons: vec![Button {
@@ -325,8 +329,41 @@ fn invitations_from_while_offline_ask_admins_one_by_one() {
                 YELLOW,
             )
         },
-    };
-    assert_eq!(actions, [invitation_alert(), other]);
+    }
+}
+
+// After the first accept, Hypixel could read another accept as accepting a join request.
+#[test]
+fn an_account_never_in_a_guild_accepts_only_the_first_invitation_from_while_offline() {
+    let (mut core, now) = ready_core();
+    let (sent, rest): (Vec<Action>, Vec<Action>) = core
+        .handle(line(OFFLINE_INVITATIONS), now)
+        .into_iter()
+        .partition(|action| matches!(action, Action::SendInGame(_)));
+    assert_eq!(
+        rest,
+        [
+            alert(
+                "The bridge account accepts Steve's invitation to join MyGuild.",
+                YELLOW
+            ),
+            other_invitation_alert(),
+        ]
+    );
+    assert_eq!(
+        sends_over_time(&mut core, sent, now),
+        [Action::SendInGame("g accept Steve".into()), online_line()]
+    );
+}
+
+#[test]
+fn an_invitation_during_the_accounts_first_join_asks_admins() {
+    let other = INVITATION
+        .replace("Steve", "Alex_2")
+        .replace("MyGuild", "Other Guild");
+    let (mut core, now) = ready_core();
+    core.handle(line(INVITATION), now);
+    assert_eq!(core.handle(line(&other), now), [other_invitation_alert()]);
 }
 
 #[test]
