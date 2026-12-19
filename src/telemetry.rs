@@ -70,7 +70,10 @@ pub struct Telemetry {
 
 // JSON logs on stdout only, for the time before the configuration says where else to export.
 pub fn stdout() -> impl Subscriber + Send + Sync {
-    tracing_subscriber::registry().with(filter()).with(json())
+    tracing_subscriber::registry()
+        .with(filter())
+        .with(filter_fn(not_the_rate_limiter))
+        .with(json())
 }
 
 // At info the SDK only says that the log bridge has no logger name, which the bridge chooses.
@@ -83,6 +86,12 @@ fn json<S: Subscriber + for<'a> LookupSpan<'a>>() -> impl Layer<S> {
     tracing_subscriber::fmt::layer()
         .json()
         .with_filter(filter_fn(not_twilight_span))
+}
+
+// twilight's rate limiter logs the raw request path, which holds the webhook or interaction token,
+// so this filter sits in front of every output and no RUST_LOG directive can turn it back on.
+fn not_the_rate_limiter(metadata: &Metadata) -> bool {
+    !metadata.target().starts_with("twilight_http_ratelimiting")
 }
 
 // The exporter's own logs and HTTP calls would export again with each batch, without end.
@@ -156,6 +165,7 @@ impl Telemetry {
         global::set_meter_provider(meter.clone());
         tracing_subscriber::registry()
             .with(filter())
+            .with(filter_fn(not_the_rate_limiter))
             .with(json())
             .with(traces)
             .with(logs)
