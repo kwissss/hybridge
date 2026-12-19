@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use super::cards::RED;
-use super::commands::guild::RankChange;
+use super::commands::guild::{DEMOTE, RankChange};
 use super::commands::{Level, failure_card};
 use super::guild_ranks::{Place, Rank};
 use super::member_list::ListWanted;
@@ -54,9 +54,13 @@ impl Core {
             return Ok((action, reply));
         };
         match self.rank_given(&action, &asked) {
-            Ok(given) => {
+            Ok((given, lower)) => {
                 if let Work::Invite { rank, .. } = &mut action.work {
                     *rank = given;
+                }
+                // A setrank to a lower rank is a demotion.
+                if lower {
+                    action.approval = self.approval(&DEMOTE, action.officer.level);
                 }
                 return Ok((action, reply));
             }
@@ -71,21 +75,21 @@ impl Core {
     }
 
     // The guild's spelling of the rank that the action gives, for a rank that the officer
-    // named.
+    // named, and whether the rank is lower than the member's.
     fn rank_given(
         &self,
         action: &OfficerAction,
         asked: &RankAsked,
-    ) -> Result<Option<Rank>, Blocked> {
+    ) -> Result<(Option<Rank>, bool), Blocked> {
         if *asked.change == RankChange::OnJoining && asked.named.is_empty() {
-            return Ok(None);
+            return Ok((None, false));
         }
         let kept = *asked.change == RankChange::Kept;
         // A ban of a player outside the guild acts on no member.
         let outside =
             matches!(action.lookup, Lookup::Found(uuid) if self.listed(uuid) == Some(false));
         if kept && outside {
-            return Ok(None);
+            return Ok((None, false));
         }
         if !self.member_list_known() {
             return Err(Blocked::List);
@@ -128,7 +132,7 @@ impl Core {
             }
         };
         if kept {
-            return Ok(None);
+            return Ok((None, false));
         }
         let given = match (asked.change, current) {
             (RankChange::Up, Some(place)) => ranks.above(place),
@@ -143,7 +147,7 @@ impl Core {
         };
         // Hypixel answers a demotion of a member at the lowest rank itself.
         let Some(given) = given else {
-            return Ok(None);
+            return Ok((None, false));
         };
         if !reach.reaches(given) {
             return Err(beyond_reach());
@@ -155,7 +159,8 @@ impl Core {
             )));
         }
         let named = matches!(asked.change, RankChange::OnJoining | RankChange::Named);
-        Ok(named.then(|| ranks.rank(given).clone()))
+        let lower = current.is_some_and(|place| given < place);
+        Ok((named.then(|| ranks.rank(given).clone()), lower))
     }
 
     // The highest rank that the officer may give and change. Admins have no limit but the
