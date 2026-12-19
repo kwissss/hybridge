@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use super::chat_authors::Author;
-use super::commands::works_in_game;
+use super::commands::{officer_prefix, works_in_game};
 use super::{
     Action, Chat, ChatLine, Core, NO_RANK_COLOR, ONLINE_LINE, Rejection, RelayLine, YELLOW, alert,
     chat_line, commands::moderation::Credit,
@@ -63,7 +63,8 @@ impl Core {
                 name,
                 message,
             }) => {
-                let command = self.prefix_command(&message, works_in_game);
+                let command =
+                    self.prefix_command(&message, |d| works_in_game(d) || officer_prefix(d));
                 let number = self.next_chat_line();
                 let line = RelayLine {
                     name: name.clone(),
