@@ -66,6 +66,7 @@ pub(super) enum Lookup {
 }
 
 // The member who asks for an action, as the entry hands them to the first gate.
+#[derive(Clone)]
 pub(crate) struct Asker {
     pub(super) id: NonZeroU64,
     pub(super) name: String,
@@ -106,17 +107,16 @@ impl Asker {
     }
 }
 
-// The officer or admin who asks for an action, at their level when they ask.
+// The officer or admin who asks for an action, at their level when they ask. Their roles'
+// rank ceilings count for a rank that they give.
 #[derive(Clone)]
 pub(super) struct Officer {
-    pub(super) id: NonZeroU64,
-    pub(super) name: String,
+    pub(super) asker: Asker,
     pub(super) level: Level,
-    // The officer's Discord roles, whose rank ceilings count for a rank that they give.
-    pub(super) roles: Vec<NonZeroU64>,
 }
 
 // Where the officer hears how one pass through the gates ended.
+#[derive(Clone)]
 pub(super) enum Reply {
     // A slash command, a member card button or form, or the Bans page, with no answer yet.
     New(Interaction),
@@ -232,9 +232,9 @@ impl OfficerAction {
 
     pub(super) fn credit(&self) -> Option<Credit> {
         guild::of(self.definition).credit.then(|| Credit {
-            label: format!("{} (Discord)", self.officer.name),
+            label: format!("{} (Discord)", self.officer.asker.name),
             kick: (self.definition.name == guild::KICK.name).then(|| Kick::Discord {
-                officer: self.officer.id,
+                officer: self.officer.asker.id,
                 reason: self.reason.clone(),
             }),
         })
@@ -285,13 +285,7 @@ impl Core {
             let audit = audit_entry(definition.title, asker.id, &command, &text, RED);
             return Err(answer.into_iter().chain([Action::audit(audit)]).collect());
         }
-        let officer = Officer {
-            id: asker.id,
-            name: asker.name,
-            level,
-            roles: asker.roles,
-        };
-        Ok((officer, reply))
+        Ok((Officer { asker, level }, reply))
     }
 
     // An action that an officer or admin asked for, with the daily limit and the approval of
@@ -323,7 +317,8 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let limit = action.limit;
-        if let Some((text, alert)) = self.over_limit(action.officer.id, limit, &action.command, now)
+        if let Some((text, alert)) =
+            self.over_limit(action.officer.asker.id, limit, &action.command, now)
         {
             let mut actions = over_limit(&action, reply, &text);
             actions.push(alert);
@@ -344,7 +339,7 @@ impl Core {
         if action.approval == Approval::Needed {
             return self.ask_approval(action, reply, now);
         }
-        let counted = self.count_use(action.officer.id, action.limit, now);
+        let counted = self.count_use(action.officer.asker.id, action.limit, now);
         let mut actions = match action.work {
             Work::InGame(_) | Work::Invite { .. } => self.run_guild_command(action, reply),
             Work::Ban { .. } => self.run_ban(action, reply, now),
@@ -471,12 +466,12 @@ fn over_limit(action: &OfficerAction, reply: Reply, text: &str) -> Vec<Action> {
     let answer = match reply {
         // The second officer did not ask, so the answer names the officer who did.
         Reply::Approved(_) => {
-            let text = format!("<@{}> reached their daily limit.", action.officer.id);
+            let text = format!("<@{}> reached their daily limit.", action.officer.asker.id);
             reply.answer(failure_card(title, &text))
         }
         _ => reply.answer(failure_card(title, text)),
     };
     // The action did not run, so the audit entry names no second officer.
-    let audit = audit_entry(title, action.officer.id, &action.command, text, RED);
+    let audit = audit_entry(title, action.officer.asker.id, &action.command, text, RED);
     answer.into_iter().chain([Action::audit(audit)]).collect()
 }

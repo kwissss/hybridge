@@ -12,6 +12,7 @@ mod chat_authors;
 mod chat_styles;
 mod commands;
 mod commands_in_flight;
+mod config_changes;
 mod connection;
 mod daily_limits;
 mod delivery;

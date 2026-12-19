@@ -73,10 +73,9 @@ impl Core {
         &mut self,
         arguments: &[String],
         asker: Asker,
-        interaction: Interaction,
+        reply: Reply,
         now: Instant,
     ) -> Result<Vec<Action>, String> {
-        let reply = Reply::New(interaction);
         let (officer, reply) = match self.pass_level(&BAN, asker, arguments, reply, None) {
             Ok(passed) => passed,
             Err(refused) => return Ok(refused),
@@ -156,7 +155,7 @@ impl Core {
         let ban = Ban {
             uuid,
             reason: action.reason,
-            officer: action.officer.id,
+            officer: action.officer.asker.id,
             at,
             until: length.map(|length| at + length),
         };

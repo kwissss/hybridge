@@ -259,3 +259,38 @@ fn a_run_refused_for_change_ranks_stops_until_checked_again() {
     );
     assert!(ran(&checked), "{checked:?}");
 }
+
+#[test]
+fn confirmed_rules_start_a_run_at_once_while_automatic_ranks_are_on() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", Some(50_000), None, None),
+    ];
+    let (settings, kept) = on(rules);
+    // The last run was an hour before the start.
+    let kept = Kept {
+        last_rank_run: Some(wall(2) - Duration::from_secs(3_600)),
+        ..kept
+    };
+    let (mut core, now, started) = logged_in((settings, kept));
+    assert_eq!(fetches(&started), Vec::<&Fetch>::new());
+    let opened = core.handle(
+        input("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    let (later, _) = read(&mut core, opened, now);
+    core.handle(
+        super::panel::click(
+            "auto_ranks:conditions:Elite",
+            &["40000", "off", "off"],
+            "b0",
+        ),
+        later,
+    );
+    core.handle(super::panel::click("auto_ranks:save", &[], "b1"), later);
+    let confirmed = core.handle(super::panel::click("auto_ranks:confirm", &[], "b2"), later);
+    assert!(
+        confirmed.contains(&Action::Save(Part::LastRankRun(Some(wall(8))))),
+        "{confirmed:?}"
+    );
+}

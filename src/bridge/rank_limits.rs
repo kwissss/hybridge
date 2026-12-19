@@ -155,11 +155,11 @@ impl Core {
         let ranks = self.guild_ranks();
         let own = self
             .links
-            .of_discord(officer.id)
+            .of_discord(officer.asker.id)
             .and_then(|link| self.member_place(link.uuid))
             .and_then(|own| ranks.below(own));
         let ceiling = self
-            .rank_ceiling(&officer.roles)
+            .rank_ceiling(&officer.asker.roles)
             .and_then(|rank| ranks.place(rank));
         own.into_iter()
             .chain(ceiling)

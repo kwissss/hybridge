@@ -21,14 +21,7 @@ pub const LEVEL: Definition = Definition {
 pub(super) const COMMANDS: &[Definition] = &[LEVEL];
 
 fn level(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let player = invocation.arguments.first().cloned();
-    core.start_lookup(
-        Lookup::Level,
-        player,
-        invocation.caller,
-        invocation.requester,
-        now,
-    )
+    core.start_lookup(Lookup::Level, invocation, now)
 }
 
 // SkyBlock levels each need 100 experience.

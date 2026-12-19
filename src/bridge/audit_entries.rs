@@ -49,7 +49,7 @@ impl OfficerAction {
         let Some(done) = done else {
             let card = audit_entry(
                 self.definition.title,
-                self.officer.id,
+                self.officer.asker.id,
                 &self.command,
                 reply,
                 color,
@@ -63,7 +63,7 @@ impl OfficerAction {
         };
         let mut facts = vec![
             ("Player", escaped(&self.player)),
-            ("By", format!("<@{}>", self.officer.id)),
+            ("By", format!("<@{}>", self.officer.asker.id)),
         ];
         if !self.reason.is_empty() {
             facts.push(("Reason", self.reason.clone()));

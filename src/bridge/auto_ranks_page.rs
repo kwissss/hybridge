@@ -6,7 +6,7 @@ use super::cards::escaped;
 use super::commands::Level;
 use super::components::{Paging, turned};
 use super::guild_ranks::Rank;
-use super::panel::{PanelInput, setting_entry};
+use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, page_button};
 use super::setting::Key;
@@ -252,12 +252,14 @@ impl Core {
                 "The preview isn't done yet. Confirm once it shows every member.".into(),
             ),
             "confirm" => {
-                let facts = vec![
-                    ("Before", rules_text(&self.auto_ranks.rules)),
-                    ("After", rules_text(&self.auto_ranks.draft)),
-                ];
-                let audit = setting_entry(input, "Rank rules", Area::AutoRanks, facts);
-                Answer::Redraw(vec![self.confirm_rules(), audit])
+                let what = "rank rules".into();
+                Answer::Redraw(
+                    self.change_kept(panel, input, now, what, Area::AutoRanks, |core| {
+                        let before = rules_text(&core.auto_ranks.rules);
+                        let part = core.confirm_rules()?;
+                        Some((before, rules_text(&core.auto_ranks.rules), part))
+                    }),
+                )
             }
             _ => Answer::Redraw(vec![]),
         }

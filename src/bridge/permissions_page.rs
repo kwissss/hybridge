@@ -4,11 +4,10 @@ use super::answer_style::plural;
 use super::commands::{self, Definition, Level};
 use super::components::BUTTONS_IN_A_ROW;
 use super::member_list::ListWanted;
-use super::panel::setting_entry;
 use super::panel_pages::{Answer, Area, Blocks, Click, Control, Page, Summary};
 use super::panel_view::{Block, PanelButton, Select, Style, page_button};
 use super::permissions::RolePermissions;
-use super::{Action, Core, Rank};
+use super::{Core, Rank};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
@@ -160,49 +159,60 @@ impl Core {
             let Some(definition) = moderation_commands().find(|d| d.name == name) else {
                 return Answer::Redraw(Vec::new());
             };
-            let mut facts = Vec::new();
-            let part = self.permissions.change(role, |row| {
-                let before = commands_text(&row.commands);
-                if row.commands.iter().any(|c| c == definition.name) {
-                    row.commands.retain(|c| c != definition.name);
-                } else {
-                    row.commands.push(definition.name.into());
-                }
-                facts = vec![("Before", before), ("After", commands_text(&row.commands))];
-            });
-            let setting = format!("Commands for <@&{role}>");
-            let audit = setting_entry(click.input, &setting, Area::Permissions, facts);
-            return Answer::Redraw(vec![Action::Save(part), audit]);
+            let what = format!("commands for <@&{role}>");
+            let (panel, by, now) = (click.panel, click.input, click.now);
+            return Answer::Redraw(self.change_kept(
+                panel,
+                by,
+                now,
+                what,
+                Area::Permissions,
+                |core| {
+                    let mut texts = (String::new(), String::new());
+                    let part = core.permissions.change(role, |row| {
+                        texts.0 = commands_text(&row.commands);
+                        if row.commands.iter().any(|c| c == definition.name) {
+                            row.commands.retain(|c| c != definition.name);
+                        } else {
+                            row.commands.push(definition.name.into());
+                        }
+                        texts.1 = commands_text(&row.commands);
+                    });
+                    Some((texts.0, texts.1, part))
+                },
+            ));
         }
         if click.action == "rank" {
             let ceiling = picked
                 .and_then(|value| value.strip_prefix("rank:"))
                 .map(Rank::from);
-            let old = self
-                .permissions
-                .of(role)
-                .and_then(|row| row.rank_ceiling.clone());
-            if ceiling == old {
-                return Answer::Redraw(Vec::new());
-            }
-            let facts = vec![
-                (
-                    "Before",
-                    old.map_or_else(|| "none".into(), |old| old.to_string()),
-                ),
-                (
-                    "After",
-                    ceiling
-                        .as_ref()
-                        .map_or_else(|| "none".into(), ToString::to_string),
-                ),
-            ];
-            let setting = format!("Highest rank that <@&{role}> may give");
-            let audit = setting_entry(click.input, &setting, Area::Permissions, facts);
-            let part = self
-                .permissions
-                .change(role, |row| row.rank_ceiling = ceiling);
-            return Answer::Redraw(vec![Action::Save(part), audit]);
+            let what = format!("highest rank that <@&{role}> may give");
+            let (panel, by, now) = (click.panel, click.input, click.now);
+            return Answer::Redraw(self.change_kept(
+                panel,
+                by,
+                now,
+                what,
+                Area::Permissions,
+                |core| {
+                    let old = core
+                        .permissions
+                        .of(role)
+                        .and_then(|row| row.rank_ceiling.clone());
+                    if ceiling == old {
+                        return None;
+                    }
+                    let text = |rank: &Option<Rank>| {
+                        rank.as_ref()
+                            .map_or_else(|| "none".into(), ToString::to_string)
+                    };
+                    let (before, after) = (text(&old), text(&ceiling));
+                    let part = core
+                        .permissions
+                        .change(role, |row| row.rank_ceiling = ceiling);
+                    Some((before, after, part))
+                },
+            ));
         }
         Answer::Redraw(Vec::new())
     }

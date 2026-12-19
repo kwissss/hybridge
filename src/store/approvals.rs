@@ -7,7 +7,7 @@ impl Store {
     pub(super) fn pending_approvals(&self) -> Vec<PendingApproval> {
         self.rows(
             "the approval requests",
-            "SELECT channel, message, officer, command, player FROM approvals ORDER BY rowid",
+            "SELECT channel, message, officer, command, player_uuid FROM approvals ORDER BY rowid",
             [],
             |row| {
                 let command = row.get(3)?;
@@ -34,7 +34,7 @@ impl Store {
         self.write("the approval requests", |transaction| {
             transaction.execute("DELETE FROM approvals", [])?;
             let mut insert = transaction.prepare(
-                "INSERT INTO approvals (channel, message, officer, command, player) \
+                "INSERT INTO approvals (channel, message, officer, command, player_uuid) \
                  VALUES (?1, ?2, ?3, ?4, ?5)",
             )?;
             for request in pending {

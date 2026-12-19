@@ -95,7 +95,7 @@ const MIGRATIONS: &[&str] = &["
         message INTEGER NOT NULL,
         officer INTEGER NOT NULL,
         command TEXT NOT NULL,
-        player TEXT
+        player_uuid TEXT
     );
     CREATE TABLE player_names (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE role_permissions (role INTEGER NOT NULL UNIQUE, rank_ceiling TEXT);
@@ -248,17 +248,14 @@ impl Store {
                     transaction.execute("DELETE FROM settings WHERE key = ?1", [&change.setting])?
                 }
             };
-            transaction.execute(
-                "INSERT INTO history (at, member, setting, old, new) VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![
-                    unix(change.at),
-                    sql_id(change.member),
-                    change.setting,
-                    change.old,
-                    change.new
-                ],
-            )?;
-            Ok(())
+            add_history(transaction, change)
+        })
+    }
+
+    // A change of kept state, whose part saves on its own.
+    pub fn record_change(&self, change: &Change) -> rusqlite::Result<()> {
+        self.write("the change history", |transaction| {
+            add_history(transaction, change)
         })
     }
 
@@ -464,6 +461,20 @@ impl ToSql for PlayerUuid {
     }
 }
 
+fn add_history(transaction: &rusqlite::Transaction<'_>, change: &Change) -> rusqlite::Result<()> {
+    transaction.execute(
+        "INSERT INTO history (at, member, setting, old, new) VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![
+            unix(change.at),
+            sql_id(change.member),
+            change.setting,
+            change.old,
+            change.new
+        ],
+    )?;
+    Ok(())
+}
+
 fn unix(time: SystemTime) -> i64 {
     i64::try_from(bridge::unix(time)).unwrap_or(i64::MAX)
 }
@@ -474,6 +485,7 @@ fn time(seconds: i64) -> SystemTime {
 
 pub enum StoreJob {
     Setting(Change),
+    History(Change),
     Save(Part),
 }
 
@@ -493,6 +505,7 @@ pub fn spawn(
             let store = store.clone();
             let Ok(written) = tokio::task::spawn_blocking(move || match job {
                 StoreJob::Setting(change) => store.change_setting(&change),
+                StoreJob::History(change) => store.record_change(&change),
                 StoreJob::Save(part) => store.save(&part, SystemTime::now()),
             })
             .await

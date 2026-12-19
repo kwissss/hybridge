@@ -363,6 +363,11 @@ fn the_preview_fills_in_as_levels_arrive_and_confirm_waits_for_every_level() {
     let mut asked = fetches(&listed);
     asked.sort_by_key(|fetch| format!("{fetch:?}"));
     assert_eq!(asked, [&Fetch::Profiles(ALEX), &Fetch::Profiles(BOB)]);
+    // Confirm records only a change.
+    core.handle(
+        click("auto_ranks:conditions:Elite", &["off", "off", "150"], "b0"),
+        now,
+    );
     let shown = preview(&mut core, now);
     assert!(
         shown.ends_with(
@@ -421,6 +426,11 @@ fn a_member_whom_the_directory_does_not_know_keeps_the_preview_from_complete() {
         rule("Elite", None, Some(200), None),
     ];
     let (mut core, now, _) = opened_with((settings(), members(rules)), list_with_dave());
+    // Confirm records only a change.
+    core.handle(
+        click("auto_ranks:conditions:Elite", &["off", "100", "off"], "b0"),
+        now,
+    );
     let saved = core.handle(click("auto_ranks:save", &[], "b1"), now);
     let panel = panel_of(&saved);
     assert!(

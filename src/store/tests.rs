@@ -224,6 +224,14 @@ fn a_setting_change_keeps_the_value_and_a_history_row() {
             ("discord.officer_channel".to_string(), "55".to_string()),
         ]
     );
+    // A change of kept state leaves the settings alone.
+    let rules = Change {
+        setting: "rank rules".into(),
+        old: Some("none".into()),
+        new: Some("Member".into()),
+        ..set.clone()
+    };
+    store.record_change(&rules).unwrap();
     store.change_setting(&reset).unwrap();
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
@@ -231,7 +239,7 @@ fn a_setting_change_keeps_the_value_and_a_history_row() {
         store.settings(),
         [("commands.prefix".to_string(), "?".to_string())]
     );
-    assert_eq!(kept(&store).history, [reset, prefix, set]);
+    assert_eq!(kept(&store).history, [reset, rules, prefix, set]);
 }
 
 #[test]

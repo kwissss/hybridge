@@ -383,6 +383,8 @@ pub enum Action {
         panel: Panel,
     },
     SaveSetting(Change),
+    // The change history's row of a change of kept state, which saves with Action::Save.
+    RecordChange(Change),
     ReconnectMinecraft,
     // Log the bridge account out and start a new Microsoft login.
     Logout,

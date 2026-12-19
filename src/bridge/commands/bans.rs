@@ -1,10 +1,10 @@
 use std::time::{Duration, Instant};
 
 use super::{
-    Argument, Definition, GUILD_MEMBER, Invocation, Kind, Level, PLAYER, Run, failure_card,
+    Argument, Definition, GUILD_MEMBER, Invocation, Kind, Level, ModerationCommand, PLAYER, Run,
+    failure_card,
 };
-use crate::bridge::officer_actions::Asker;
-use crate::bridge::{Action, Caller, Core, Interaction, Requester, Response};
+use crate::bridge::{Action, Caller, Core, Requester};
 
 pub const BAN: Definition = Definition {
     name: "ban",
@@ -46,19 +46,18 @@ pub const UNBAN: Definition = Definition {
 
 pub(super) const COMMANDS: &[Definition] = &[BAN, UNBAN];
 
-fn ban(
-    core: &mut Core,
-    arguments: Vec<String>,
-    asker: Asker,
-    interaction: Interaction,
-    now: Instant,
-) -> Vec<Action> {
-    let started = core.start_ban(&arguments, asker, interaction.clone(), now);
+fn ban(core: &mut Core, command: ModerationCommand, now: Instant) -> Vec<Action> {
+    let ModerationCommand {
+        arguments,
+        asker,
+        reply,
+        ..
+    } = command;
+    let refused = reply.clone();
+    let started = core.start_ban(&arguments, asker, reply, now);
     started.unwrap_or_else(|text| {
-        vec![Action::Respond {
-            interaction,
-            response: Response::PrivateCard(failure_card(BAN.title, &text)),
-        }]
+        let answer = refused.answer(failure_card(BAN.title, &text));
+        answer.into_iter().collect()
     })
 }
 
