@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
-use tracing::{debug, error, info, warn};
+use tracing::{Span, debug, error, info, warn};
 use twilight_cache_inmemory::DefaultInMemoryCache;
 use twilight_gateway::{
     Event as GatewayEvent, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _,
@@ -250,6 +250,51 @@ fn log_interaction(interaction: &DiscordInteraction) {
         control,
         "Discord interaction"
     );
+}
+
+// The span must declare the fields. The ID is text, because a trace viewer in a browser rounds a
+// number above 2^53. A panel input does not say whether it came from a button, a menu, or a form,
+// so only the one from /config, whose control the adapter writes as open:{area}, gets a kind.
+pub fn record_interaction(span: &Span, event: &Event) {
+    let (interaction, kind, control) = match event {
+        Event::SlashCommand(command) => (
+            &command.interaction,
+            Some(InteractionType::ApplicationCommand),
+            command.name.as_str(),
+        ),
+        Event::Autocomplete(autocomplete) => (
+            &autocomplete.interaction,
+            Some(InteractionType::ApplicationCommandAutocomplete),
+            autocomplete.command.as_str(),
+        ),
+        Event::ButtonPress(press) => (
+            &press.interaction,
+            Some(InteractionType::MessageComponent),
+            press.button.as_str(),
+        ),
+        Event::ModalSubmit(submit) => (
+            &submit.interaction,
+            Some(InteractionType::ModalSubmit),
+            submit.modal.as_str(),
+        ),
+        Event::PanelInput(input) => (
+            &input.interaction,
+            input
+                .control
+                .starts_with("open:")
+                .then_some(InteractionType::ApplicationCommand),
+            input.control.as_str(),
+        ),
+        _ => return,
+    };
+    span.record(
+        "hybridge.discord.interaction.id",
+        interaction.id.to_string(),
+    );
+    if let Some(kind) = kind {
+        span.record("hybridge.discord.interaction.kind", kind.kind());
+    }
+    span.record("hybridge.discord.interaction.control", control);
 }
 
 // The server whose change can change what the bot may do there.

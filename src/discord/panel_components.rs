@@ -28,6 +28,24 @@ pub(super) fn components(panel: &Panel) -> Vec<Component> {
     })]
 }
 
+// Discord's limit of 40 counts the nested components too.
+pub(super) fn count(components: &[Component]) -> usize {
+    components
+        .iter()
+        .map(|component| {
+            1 + match component {
+                Component::ActionRow(row) => count(&row.components),
+                Component::Container(container) => count(&container.components),
+                Component::Section(section) => {
+                    count(&section.components) + count(std::slice::from_ref(&section.accessory))
+                }
+                Component::Label(label) => count(std::slice::from_ref(&label.component)),
+                _ => 0,
+            }
+        })
+        .sum()
+}
+
 pub(super) fn text(content: &str) -> Component {
     Component::TextDisplay(TextDisplay {
         content: content.into(),
