@@ -68,6 +68,33 @@ fn a_setting_change_keeps_the_value_and_a_history_row() {
 }
 
 #[test]
+fn forgotten_settings_leave_without_a_history_row() {
+    let folder = Folder::new("forgotten-settings");
+    let store = Store::open(&folder.database()).unwrap();
+    let set = |setting: &str, value: &str| Change {
+        at: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+        member: member(42),
+        setting: setting.into(),
+        old: None,
+        new: Some(value.into()),
+    };
+    let channel = set("discord.guild_channel", "55");
+    let prefix = set("commands.prefix", "?");
+    store.change_setting(&channel).unwrap();
+    store.change_setting(&prefix).unwrap();
+    store
+        .forget_settings(&["discord.guild_channel", "discord.verified_role"])
+        .unwrap();
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(
+        store.settings(),
+        [("commands.prefix".to_string(), "?".to_string())]
+    );
+    assert_eq!(kept(&store).history, [prefix, channel]);
+}
+
+#[test]
 fn a_refreshed_token_replaces_only_the_token_it_came_from() {
     let folder = Folder::new("token-refresh");
     let store = Store::open(&folder.database()).unwrap();

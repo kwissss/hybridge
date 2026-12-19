@@ -41,6 +41,8 @@ pub enum Event {
         server: NonZeroU64,
         access: BotAccess,
     },
+    // The bot is no longer in this Discord server, and not because of an outage there.
+    RemovedFromServer(NonZeroU64),
     Fetched(Fetched),
     // Sent once at start, so the config panel knows whether Hypixel accepts the API key.
     CheckKey,
@@ -389,6 +391,8 @@ pub enum Action {
         panel: Panel,
     },
     SaveSetting(Change),
+    // Removes these settings from the store, with no row in the change history.
+    ForgetSettings(Vec<&'static str>),
     // The change history's row of a change of kept state, which saves with Action::Save.
     RecordChange(Change),
     ReconnectMinecraft,

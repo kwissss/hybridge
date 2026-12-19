@@ -25,9 +25,9 @@ pub struct BotAccess {
 
 // The bot's access on each server that it is in. Only the bridge's server counts.
 pub(super) struct DiscordAccess {
-    servers: HashMap<NonZeroU64, BotAccess>,
+    pub(super) servers: HashMap<NonZeroU64, BotAccess>,
     // Where /config was first used.
-    pinned: Option<NonZeroU64>,
+    pub(super) pinned: Option<NonZeroU64>,
 }
 
 impl DiscordAccess {

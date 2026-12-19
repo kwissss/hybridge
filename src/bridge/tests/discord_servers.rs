@@ -162,3 +162,103 @@ fn slash_commands_and_buttons_from_another_server_are_refused() {
         assert_eq!(actions[0], reply("t2", status, false), "{server:?}");
     }
 }
+
+const SIGN_UP_CHANNEL: NonZeroU64 = NonZeroU64::new(46).unwrap();
+
+// The stored settings that hold a channel or a role, which belong to one server.
+const SERVER_SETTINGS: [&str; 12] = [
+    "discord.guild_channel",
+    "discord.officer_channel",
+    "discord.log_channel",
+    "guild_notifications.channel",
+    "discord.officer_roles",
+    "discord.admin_roles",
+    "discord.verified_role",
+    "discord.guild_member_roles",
+    "discord.join_roles",
+    "discord.rank_roles",
+    "discord.nickname_exempt_roles",
+    "joining.waitlist_channel",
+];
+
+// A bridge pinned to SERVER, with the officer channel from a variable, a sign-up message, role
+// permissions, and a given join role.
+fn pinned_core() -> Core {
+    let role = |id| NonZeroU64::new(id).unwrap();
+    let settings = settings()
+        .with_waitlist_channel(Some(SIGN_UP_CHANNEL))
+        .with_verified_role(Some(role(31)))
+        .with_join_roles(vec![role(32)])
+        .with_sources(vec![(
+            Key::OfficerChannel,
+            Source::Env {
+                var: "HYBRIDGE__DISCORD__OFFICER_CHANNEL".into(),
+            },
+        )]);
+    let kept = Kept {
+        bridge_server: Some(SERVER),
+        role_permissions: vec![RolePermissions {
+            role: role(OFFICER_ROLE),
+            commands: vec!["kick".into()],
+            rank_ceiling: None,
+        }],
+        given_join_roles: vec![(STEVE, role(32))],
+        waitlist: WaitlistState {
+            sign_up: Some(MessageRef {
+                channel: SIGN_UP_CHANNEL,
+                message: MESSAGE_ID,
+            }),
+            ..WaitlistState::default()
+        },
+        ..Kept::default()
+    };
+    core_from((settings, kept))
+}
+
+#[test]
+fn removal_from_the_bridge_server_forgets_the_server() {
+    let mut core = pinned_core();
+    let now = Instant::now();
+    core.handle(manager_on(SERVER, "t1"), now);
+    let actions = core.handle(Event::RemovedFromServer(SERVER), now);
+    assert_eq!(
+        actions,
+        [
+            Action::Save(Part::BridgeServer(None)),
+            Action::ForgetSettings(SERVER_SETTINGS.to_vec()),
+            Action::Save(Part::RolePermissions(Vec::new())),
+            Action::Save(Part::GivenJoinRoles(Vec::new())),
+            Action::Save(Part::Waitlist(WaitlistState::default())),
+            Action::EditPanel {
+                token: "t1".into(),
+                panel: panel_view::closed(&[]),
+            },
+        ]
+    );
+    // The officer channel from a variable stays, and the guild channel is gone.
+    assert_eq!(
+        relay(&mut core, line("Officer > [VIP] Steve [Officer]: hi")).len(),
+        1
+    );
+    assert_eq!(
+        relay(&mut core, line("Guild > [VIP] Steve [Member]: hi")),
+        []
+    );
+    let next = core.handle(manager_on(OTHER_SERVER, "t2"), now);
+    assert_eq!(
+        pins(&next),
+        [&Action::Save(Part::BridgeServer(Some(OTHER_SERVER)))]
+    );
+}
+
+// The adapter leaves out a server that is only unavailable in an outage.
+#[test]
+fn removal_from_another_server_keeps_the_pin() {
+    let mut core = pinned_core();
+    let now = Instant::now();
+    assert_eq!(core.handle(Event::RemovedFromServer(OTHER_SERVER), now), []);
+    assert_eq!(
+        core.handle(manager_on(OTHER_SERVER, "t1"), now),
+        panel_refusal("t1", OTHER_SERVER_TEXT)
+    );
+}

@@ -154,6 +154,17 @@ impl Core {
         actions
     }
 
+    // The sign-up message leaves with the bridge's server. Only a bot that is still on that
+    // server can close it.
+    pub(super) fn forget_sign_up(&mut self, close: bool, now: Instant) -> Vec<Action> {
+        let Some(message) = self.waitlist.sign_up.take() else {
+            return vec![];
+        };
+        let mut actions: Vec<Action> = close.then(|| closed(message)).into_iter().collect();
+        actions.push(self.save_waitlist(now));
+        actions
+    }
+
     pub(super) fn sign_up_posted(
         &mut self,
         channel: NonZeroU64,

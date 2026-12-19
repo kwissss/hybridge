@@ -196,6 +196,13 @@ impl Core {
         self.role_sync.given.len() != before
     }
 
+    // The given join roles and the refusals belong to the bridge's old server.
+    pub(super) fn forget_server_roles(&mut self) -> Option<Action> {
+        let given = !self.role_sync.given.is_empty();
+        self.role_sync = RoleSync::default();
+        given.then(|| self.save_given_join_roles())
+    }
+
     fn save_given_join_roles(&self) -> Action {
         Action::Save(Part::GivenJoinRoles(self.role_sync.given.clone()))
     }

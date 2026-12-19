@@ -309,6 +309,7 @@ fn time(seconds: i64) -> SystemTime {
 
 pub enum StoreJob {
     Setting(Change),
+    Forget(Vec<&'static str>),
     History(Change),
     Save(Part),
 }
@@ -329,6 +330,7 @@ pub fn spawn(
             let store = store.clone();
             let Ok(written) = tokio::task::spawn_blocking(move || match job {
                 StoreJob::Setting(change) => store.change_setting(&change),
+                StoreJob::Forget(keys) => store.forget_settings(&keys),
                 StoreJob::History(change) => store.record_change(&change),
                 StoreJob::Save(part) => store.save(&part, SystemTime::now()),
             })

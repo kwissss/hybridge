@@ -96,6 +96,14 @@ pub async fn run_gateway(
                 }
                 continue;
             }
+            // A server that an outage makes unavailable is still the bot's.
+            Ok(GatewayEvent::GuildDelete(guild)) => {
+                if guild.unavailable != Some(true) {
+                    info!(server = guild.id.get(), "the bot left a Discord server");
+                    let _ = priority.send(Event::RemovedFromServer(guild.id.into_nonzero()));
+                }
+                continue;
+            }
             Ok(GatewayEvent::InteractionCreate(interaction)) if panel::is_panel(&interaction) => {
                 for event in panel::events(&interaction, &cache, own_id) {
                     forward(&events, event);

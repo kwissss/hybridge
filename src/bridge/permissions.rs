@@ -28,6 +28,13 @@ impl Permissions {
         }
     }
 
+    // The roles belong to the bridge's old server. None when no role had a permission.
+    pub(super) fn forget(&mut self) -> Option<Part> {
+        let had = !self.roles.is_empty();
+        *self = Permissions::default();
+        had.then(|| Part::RolePermissions(Vec::new()))
+    }
+
     pub(super) fn all(&self) -> &[RolePermissions] {
         &self.roles
     }

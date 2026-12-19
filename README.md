@@ -65,6 +65,8 @@ On the first start, press Log in on the first page of `/config`. Hybridge answer
 
 The Discord server where `/config` first opens becomes the bridge's server. Hybridge refuses `/config`, slash commands, and buttons from any other server.
 
+When the bot is removed from the bridge's server, Hybridge forgets that server. It also clears each channel and role setting that `/config` set, the role permissions, and the waitlist's sign-up message, because they belong to the old server. The next `/config` in any server makes that server the bridge's server. A server that Discord marks as unavailable during an outage stays the bridge's server.
+
 Until setup is done, the first page of `/config` shows a checklist, and the log channel gets a status card.
 
 To keep Hypixel from muting the bridge account, Hybridge cuts a Discord message to four lines in the game and breaks up numbers that look like an IP address.

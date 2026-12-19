@@ -32,6 +32,7 @@ impl Core {
             Event::ModalSubmit(submit) => self.modal_submitted(submit, now),
             Event::PanelInput(input) => self.panel_input(input, now),
             Event::BotAccess { server, access } => self.bot_access(server, access, now),
+            Event::RemovedFromServer(server) => self.removed_from_server(server, now),
             Event::Fetched(fetched) => self.fetched(fetched, now),
             Event::CheckKey if self.settings.lookups() => {
                 let outcomes = self.lookups.check_key();

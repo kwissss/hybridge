@@ -82,6 +82,7 @@ mod roles;
 mod routes;
 mod runner;
 mod send_queue;
+mod server_moves;
 mod setting;
 mod setting_choices;
 mod setting_controls;
