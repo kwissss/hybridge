@@ -222,7 +222,11 @@ const ONLINE_QUERY: &str = "g online";
 const ONLINE_LINE: &str = "gc The bridge is online.";
 
 struct OnlineRequest {
-    requesters: Vec<(Requester, commands::online::OnlineOptions)>,
+    requesters: Vec<(
+        Requester,
+        commands::online::OnlineOptions,
+        Option<MessageRef>,
+    )>,
     list: OnlineList,
 }
 

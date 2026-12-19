@@ -260,6 +260,7 @@ impl Core {
             level,
             username: String::new(),
             display_name: String::new(),
+            origin: None,
         };
         self.run_command(invocation, now)
     }
