@@ -112,8 +112,7 @@ fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
             waits(600, "Demote", "/demote Steve")
         ]
     );
-    // The member list went out a second ago.
-    let now = now + Duration::from_secs(1);
+    let now = guild_info_sent(&mut core, now);
     assert_eq!(
         core.handle(
             press_by("approve:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
@@ -138,7 +137,7 @@ fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
                 token: "b9".into(),
                 card: answer("Demote", DEMOTED, GREEN)
             },
-            approved_entry("Member demoted", DEMOTED, Some(STEVE), "", 3),
+            approved_entry("Member demoted", DEMOTED, Some(STEVE), "", 4),
         ]
     );
 }
@@ -174,10 +173,11 @@ fn the_officer_who_asked_cannot_answer_their_own_request() {
         )]
     );
     // An admin may answer it.
+    let later = guild_info_sent(&mut core, now);
     assert_eq!(
         sends(core.handle(
             press_by("approve:600", SECOND_OFFICER, ADMIN_ROLE, "b3"),
-            now + Duration::from_secs(1)
+            later
         )),
         [Action::SendInGame("g demote Steve".into())]
     );
@@ -268,6 +268,7 @@ fn a_request_ends_unanswered_after_24_hours() {
     let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
     read_ranks(&mut core, now);
     core.handle(officer_slash("demote", &["Steve"], "t1"), now);
+    sends_over_time(&mut core, Vec::new(), now);
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(86_399)),
         []
@@ -303,8 +304,9 @@ fn admins_skip_the_approval() {
     if let Event::SlashCommand(slash) = &mut command {
         slash.roles = vec![NonZeroU64::new(ADMIN_ROLE).unwrap()];
     }
+    let later = guild_info_sent(&mut core, now);
     assert_eq!(
-        sends(core.handle(command, now + Duration::from_secs(1))),
+        sends(core.handle(command, later)),
         [Action::SendInGame("g demote Steve".into())]
     );
 }
@@ -402,7 +404,7 @@ fn a_setrank_to_a_lower_rank_waits_for_approval_like_a_demote() {
             waits(600, "Set Rank", "/setrank Steve Member")
         ]
     );
-    let later = now + Duration::from_secs(1);
+    let later = guild_info_sent(&mut core, now);
     assert_eq!(
         sends(core.handle(
             press_by("approve:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
@@ -413,7 +415,7 @@ fn a_setrank_to_a_lower_rank_waits_for_approval_like_a_demote() {
 
     let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
     read_ranks(&mut core, now);
-    let later = now + Duration::from_secs(1);
+    let later = guild_info_sent(&mut core, now);
     assert_eq!(
         sends(core.handle(officer_slash("setrank", &["Steve", "Officer"], "t1"), later)),
         [Action::SendInGame("g setrank Steve Officer".into())]

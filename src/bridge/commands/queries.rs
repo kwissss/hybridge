@@ -102,6 +102,8 @@ enum Then {
     Leave(Box<OfficerAction>, Reply),
     // The bridge learns which guild permissions its rank has.
     Permissions,
+    // The overview shows the guild's level and age.
+    Overview,
 }
 
 pub(in crate::bridge) struct QueryRequest {
@@ -270,6 +272,12 @@ impl Core {
         self.push_query(QueryRequest::new(None, line, Some(Then::Permissions)));
     }
 
+    pub(in crate::bridge) fn query_guild_info(&mut self) {
+        let line = "g info".to_string();
+        let then = Some(Then::Overview);
+        self.push_query(QueryRequest::new(Some(&GUILD_INFO), line, then));
+    }
+
     pub(in crate::bridge) fn query_slots(&mut self) {
         let line = "g info".to_string();
         self.push_query(QueryRequest::new(
@@ -303,9 +311,14 @@ impl Core {
         if request
             .definition
             .is_some_and(|definition| definition.name == GUILD_INFO.name)
-            && let Some(name) = lines.first()
         {
-            self.bridge_account.found_guild((*name).to_string());
+            if let Some(name) = lines.first() {
+                self.bridge_account.found_guild((*name).to_string());
+            }
+            self.guild_info_read(&lines);
+        }
+        if let Some(Then::Overview) = request.then {
+            return vec![];
         }
         if let Some(Then::FreeSlots) = request.then {
             return self.slots_read(&lines, now);
@@ -356,7 +369,7 @@ impl Core {
             Some(Then::ShowMotd) => self.motd_listed(Err(NO_ANSWER)),
             Some(Then::FreeSlots) => self.slots_read(&[], now),
             Some(Then::Leave(leave, reply)) => self.no_guild_name(&leave, reply),
-            Some(Then::Permissions) => vec![],
+            Some(Then::Permissions | Then::Overview) => vec![],
             None => vec![Action::EditResponse {
                 token: request.reply_token,
                 card: Card::titled(title(request.definition), NO_ANSWER, YELLOW),

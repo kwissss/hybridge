@@ -28,8 +28,7 @@ fn an_account_never_in_a_guild_accepts_an_invitation_at_once() {
 
 #[test]
 fn an_account_in_a_guild_ignores_invitations() {
-    let (mut core, now) = ready_core();
-    feed_online_list(&mut core, now);
+    let (mut core, now) = settled_core();
     let actions = core.handle(line(INVITATION), now);
     assert_eq!(actions, []);
     assert_eq!(sends_over_time(&mut core, actions, now), []);
@@ -87,9 +86,7 @@ fn the_bridge_keeps_that_the_account_was_in_a_guild() {
 
 #[test]
 fn a_kicked_account_asks_admins_about_an_invitation() {
-    let (mut core, now) = ready_core();
-    feed_online_list(&mut core, now);
-    all_permissions(&mut core, now);
+    let (mut core, now) = settled_core();
     core.handle(line(super::account_leaves::KICKED), now);
     let actions = core.handle(line(INVITATION), now);
     assert_eq!(actions, [invitation_alert()]);

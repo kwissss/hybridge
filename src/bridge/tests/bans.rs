@@ -70,10 +70,13 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
     assert_eq!(
         members_page::feed(&mut core, steve_a_member(), now),
         [
-            Action::Save(Part::LastSeen(vec![Seen {
-                uuid: STEVE,
-                at: wall(2)
-            }])),
+            Action::Save(Part::LastSeen(SeenChanges {
+                written: vec![Seen {
+                    uuid: STEVE,
+                    at: wall(2)
+                }],
+                removed: Vec::new(),
+            })),
             Action::EditResponse {
                 token: "t1".into(),
                 card: Card {
@@ -93,8 +96,7 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
             super::own_permissions::read_sent(),
         ]
     );
-    // The read of the permissions went out at once.
-    let later = now + Duration::from_secs(1);
+    let later = guild_info_sent(&mut core, now);
     core.handle(press("confirm:600", "b1"), later);
     assert_eq!(
         core.handle(submit("Steve"), later),

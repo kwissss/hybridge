@@ -14,12 +14,7 @@ impl Core {
     // Each feature takes the entries that waited for the name from its own state.
     pub(super) fn announce(&mut self, announcement: &Announcement, now: Instant) -> Vec<Action> {
         let mut actions = self.member_list_found(announcement, now);
-        // Mojang cannot always name a player, and last seen times do without them.
-        for ((at, online), found) in self.last_seen.finding.collect(announcement) {
-            if let Ok(player) = found {
-                actions.extend(self.seen_found(player.uuid, at, online));
-            }
-        }
+        actions.extend(self.seen_found(announcement));
         for (line, found) in self.notifications.finding.collect(announcement) {
             actions.extend(self.notification_found(line, found, now));
         }

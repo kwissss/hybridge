@@ -148,6 +148,7 @@ fn a_member_whom_discord_refused_to_rename_is_not_tried_again() {
             core.handle(Event::NicknameRefused(id(STEVE_MEMBER)), now),
             []
         );
+        guild_info_sent(&mut core, now);
         let later = now + Duration::from_secs(6 * 3600);
         let alex = match exempt.is_empty() {
             true => vec![nickname(ALEX_MEMBER, Some("Alex"))],
@@ -189,6 +190,7 @@ fn without_manage_nicknames_nobody_is_renamed_until_the_bot_gets_it() {
     // Discord refuses every rename without the permission, so the refusal says nothing.
     core.handle(Event::NicknameRefused(id(ALEX_MEMBER)), now);
     assert_eq!(core.handle(manage_nicknames(false), now), []);
+    guild_info_sent(&mut core, now);
     let later = now + Duration::from_secs(6 * 3600);
     assert_eq!(
         read_members(&mut core, later),

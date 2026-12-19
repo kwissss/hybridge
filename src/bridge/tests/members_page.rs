@@ -165,37 +165,56 @@ fn lists_the_members_by_rank(label: &str, list: Vec<Event>) {
     );
 }
 
-#[test]
-fn online_dots_in_the_member_list_set_the_last_seen_time() {
-    let (mut core, now) = ready_core_with(settings().with_lookups(false));
-    let opened = officer_opens(&mut core, now);
-    sends_over_time(&mut core, opened, now);
-    let later = now + Duration::from_secs(6);
-    let fetches: Vec<Action> = feed(&mut core, four_members(), later)
-        .into_iter()
-        .filter(|action| matches!(action, Action::Fetch(_)))
-        .collect();
-    // The member list asks Mojang for each name that the directory does not know, and Steve's
-    // online dot waits for the same answer. The login named the bridge account.
-    assert_eq!(
-        fetches,
-        ["alex", "bob", "steve"].map(|name| Action::Fetch(Fetch::UuidOfName(name.into())))
-    );
-    let saved: Vec<Action> = core
-        .handle(
-            fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
-            later,
-        )
+fn last_seen_saves(actions: Vec<Action>) -> Vec<Action> {
+    actions
         .into_iter()
         .filter(|action| matches!(action, Action::Save(Part::LastSeen(_))))
-        .collect();
-    assert_eq!(
-        saved,
-        [Action::Save(Part::LastSeen(vec![Seen {
-            uuid: STEVE,
-            at: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_008),
-        }]))]
+        .collect()
+}
+
+#[test]
+fn online_dots_in_the_member_list_set_the_last_seen_times_in_one_save() {
+    let (mut core, later) = core_with_rows(&[(ALEX, "Alex", 1_690_000_000)]);
+    let list = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        line("                             -- Member --"),
+        listed("[VIP] Steve ●  [MVP+] Alex ●  Bob ●  ", &[true, true, true]),
+    ]);
+    let actions = feed(&mut core, list, later);
+    // The online dots wait for the names that the directory does not know.
+    assert!(
+        actions.contains(&Action::Fetch(Fetch::UuidOfName("bob".into()))),
+        "{actions:?}"
     );
+    assert_eq!(last_seen_saves(actions), []);
+    let steve = fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE);
+    assert_eq!(last_seen_saves(core.handle(steve, later)), []);
+    let bob = fetched(
+        Fetch::UuidOfName("bob".into()),
+        r#"{"id":"b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0","name":"Bob"}"#,
+    );
+    let at = |uuid| Seen {
+        uuid,
+        at: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_008),
+    };
+    assert_eq!(
+        last_seen_saves(core.handle(bob, later)),
+        [Action::Save(Part::LastSeen(SeenChanges {
+            written: vec![at(STEVE), at(ALEX), at(BOB)],
+            removed: Vec::new(),
+        }))]
+    );
+}
+
+#[test]
+fn a_chat_line_shows_its_author_online() {
+    let (mut core, later) = core_with_rows(&[(STEVE, "Steve", 1_690_000_000)]);
+    feed(&mut core, steve_offline(), later);
+    let actions = core.handle(line("Guild > [VIP] Steve [Member]: hi"), later);
+    assert_eq!(last_seen_saves(actions), []);
+    let shown = text(panel_of(&officer_clicks(&mut core, "members:prev", later)));
+    assert!(shown.contains("🟢 Steve"), "{shown}");
 }
 
 #[test]
@@ -260,17 +279,21 @@ fn a_member_list_drops_the_rows_of_members_who_left() {
     let gone = player_uuid("0123456789abcdef0123456789abcdef");
     let (mut core, later) = core_with_rows(&[(gone, "Gone", 1_690_000_000)]);
     let actions = feed(&mut core, steve_offline(), later);
-    assert!(
-        !actions.contains(&Action::Save(Part::LastSeen(Vec::new()))),
-        "Steve may be Gone under a new name: {actions:?}"
+    assert_eq!(
+        last_seen_saves(actions),
+        [],
+        "Steve may be Gone under a new name"
     );
     let actions = core.handle(
         fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
         later,
     );
-    assert!(
-        actions.contains(&Action::Save(Part::LastSeen(Vec::new()))),
-        "{actions:?}"
+    assert_eq!(
+        last_seen_saves(actions),
+        [Action::Save(Part::LastSeen(SeenChanges {
+            written: Vec::new(),
+            removed: vec![gone],
+        }))]
     );
 }
 
@@ -399,7 +422,7 @@ fn admins_change_the_longest_inactivity_notice_on_the_members_page() {
     );
 }
 
-// The login's read of the member list answered: Steve is online, and Alex is not.
+// The login's read of the member list and of the guild info answered: Steve is online, and Alex\n// is not.
 fn listed_after_login() -> (Core, Instant) {
     let (mut core, now) = ready_core_with((
         settings().with_lookups(false),
@@ -411,7 +434,8 @@ fn listed_after_login() -> (Core, Instant) {
     sends_over_time(&mut core, vec![], now);
     let later = now + Duration::from_secs(6);
     feed(&mut core, four_members(), later);
-    (core, later)
+    let settled = guild_info_answered(&mut core, later);
+    (core, settled)
 }
 
 fn member_list_reads(actions: &[Action]) -> usize {

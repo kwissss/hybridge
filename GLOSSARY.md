@@ -97,7 +97,7 @@ A setting that is on or off, such as Auto-accept, Welcome, or Nickname sync. A s
 _Avoid_: Feature flag
 
 **Kept state**:
-What the bridge keeps in its database across a restart, other than the config: for example links, bans, last seen times, and pending approvals. It has one part for each table. The bridge loads all of it at the start, and after a change it writes the changed part whole.
+What the bridge keeps in its database across a restart, other than the config: for example links, bans, last seen times, and pending approvals. It has one part for each table. The bridge loads all of it at the start, and after a change it writes the changed part whole. Last seen is the exception: the table has a row for each guild member, so a save writes only the rows that changed and deletes only the rows that went.
 _Avoid_: Restored state, persisted state, saved data
 
 **Page**:
@@ -105,7 +105,7 @@ One screen of the `/config` panel, such as Channels or MOTD. The first page, the
 _Avoid_: Tab, screen
 
 **Overview**:
-The first page of the `/config` panel. While the bridge account is in a guild whose name the member list gave, the overview's title is the guild's name, with one small line under it: Hybridge settings, the guild's members out of Hypixel's limit of 125, and how many are online. Otherwise the title is Hybridge settings. The Discord server's icon shows beside the title, and while the server has no icon, nothing does. Under the title come the setup checklist or the status lines, the problems under a NEEDS ATTENTION heading, a section for each topic page, and for an admin the last change. Each read of the member list updates the title on an open overview. The status card keeps its own title.
+The first page of the `/config` panel. While the bridge account is in a guild whose name the member list gave, the overview's title is the guild's name, with one small line under it: Hybridge settings, the guild's level, the guild's members out of Hypixel's limit of 125, how many are online, and the date when the guild was created. The level and the date come from the guild info, and the rest from the member list, so each part shows once its read came. Otherwise the title is Hybridge settings. The Discord server's icon shows beside the title, and while the server has no icon, nothing does. Under the title come the setup checklist or the status lines, the problems under a NEEDS ATTENTION heading, a section for each topic page, and for an admin the last change. Each read of the member list updates the title on an open overview. The status card keeps its own title.
 _Avoid_: Home page, dashboard
 
 **Setup checklist**:
@@ -117,7 +117,7 @@ A feature that the bridge does not run because it lacks a permission: on Discord
 _Avoid_: Warning, broken feature, missing permission alert
 
 **Rank picker**:
-The guild's ranks on a page, for an admin to choose from: the protected ranks, the rank roles, a rank ceiling, or the ranks of the rank rules. It lists the guild's ranks in their order, highest first, then each chosen rank that the guild does not have. It matches a rank in any case, as Hypixel does, and shows the guild's spelling. The pickers of the protected ranks, a rank ceiling, and the rank rules offer only the ranks in the rank reach. Until the bridge reads the member list, a note says that the ranks are on their way, or, while the bridge is not connected to Hypixel, that they show once it is.
+The guild's ranks on a page, for an admin to choose from: the protected ranks, the rank roles, a rank ceiling, or the ranks of the rank rules. It lists the guild's ranks in their order, highest first, then each chosen rank that the guild does not have. It matches a rank in any case, as Hypixel does, and shows the guild's spelling. The pickers of a rank ceiling and the rank rules offer only the ranks in the rank reach. The pickers of the protected ranks and the rank roles offer every rank, so admins can protect a rank before the bridge account can kick anyone. Until the bridge reads the member list, a note says that the ranks are on their way, or, while the bridge is not connected to Hypixel, that they show once it is.
 _Avoid_: Rank selector, rank menu
 
 **MOTD**:
@@ -132,8 +132,12 @@ _Avoid_: Timed MOTD, MOTD event
 The guild's members and their ranks, which the bridge reads in the game with `/g members`. The bridge holds each member by UUID: a listed name that the player directory does not know yet waits as pending until the directory answers, or until the next list when the directory finds no UUID for the name. The bridge reads the list after each login and at once after the bridge account's own join, because the list shows whether the account is in a guild. Until the list shows that, a read that fails goes again a minute later. While role sync or auto-link is on, the bridge also reads the list every 6 hours. It also reads the list when a feature needs a fresh one, and when the Members topic or the Members page opens more than a minute after the last read, with one read at a time. The Members page shows the last list at once and redraws when the new one comes. Only before the first list does it say that it reads the member list from Hypixel. While the bridge account is outside a guild, Hypixel refuses the list, so the bridge reads it on its own every 5 minutes, to see when the account joins one. Joins, leaves, kicks, and rank changes update it between reads. The list also gives the guild's name, how many members it has, and how many are online, which the overview shows.
 _Avoid_: Roster
 
+**Guild info**:
+Hypixel's answer to `/g info`: the guild's name, when it was created, its members out of the limit, its guild experience and level, and its experience of the last 7 days. The bridge reads it once after each login and after the bridge account's own join, as soon as the member list shows the account in a guild, because Hypixel refuses it outside one. Each read of it, also a member's /guildinfo and the waitlist's read of the free slots, gives the overview the guild's level and the date when the guild was created.
+_Avoid_: Guild data (that is the Hypixel API's), guild stats
+
 **Last seen**:
-The last time that a guild member was in the game, as the bridge saw it: in guild chat or officer chat, in a login or logout, or with an online dot in the member list. Officers see it on the Members page. The bridge keeps it by the member's UUID, so a new name keeps it.
+The last time that a guild member was in the game, as the bridge saw it: in a login or logout, or with an online dot in the member list. A line in guild chat or officer chat shows its author online but sets no time, because chat comes often. A member who leaves the guild loses the time. A member list saves its times once, after the player directory has found its online names. Officers see it on the Members page. The bridge keeps it by the member's UUID, so a new name keeps it.
 _Avoid_: Last online, last active, activity
 
 **Player directory**:
@@ -146,7 +150,7 @@ _Avoid_: GEXP, GXP
 
 **Guild data**:
 The guild's data from the Hypixel API: its members by UUID, with each member's join date and guild experience, and its ranks. The bridge reads it only when the Members, Purge, or Automatic ranks page opens, or for the daily run of automatic ranks, never on a timer, because Hypixel's API policy allows guild activity tracking only at a slow rate. The Purge and Automatic ranks pages and the daily run read a fresh member list with it. The guild data keeps the time of its read, and it stays until the next read, except that a leave or kick removes the member. Without a Hypixel API key, the bridge has no guild data.
-_Avoid_: Guild API data, guild info
+_Avoid_: Guild API data, guild info (that is the answer to `/g info`)
 
 **Member facts**:
 What the bridge knows about one guild member, gathered in one place: the rank from the member list, the last seen time, the link, the inactivity notice, the guild experience from the guild data, and the join date. The Members page, the member card, Purge, and automatic ranks all read them, so a fact means the same on each. Days in the guild count from the join date that the bridge keeps, for the new member protection of Purge as for a days rule of automatic ranks. While the guild data is not ready, each of them says so in the same words.
@@ -223,7 +227,7 @@ How the bridge shows lines from the game in a bridge channel: a card, an embed, 
 _Avoid_: Chat style, chat format, message style, option
 
 **Author**:
-The player who wrote a line in guild chat or officer chat. The player directory looks up the author's UUID once for each line. The relay posts the line at once, and the author's last seen time, the head of a card in the chat look, the player of a reply to a post as the player, and a command on the line all take that one answer. A command waits for the answer, keeps its cooldown by the UUID, and answers with the directory's text when Mojang cannot name the author. In the code, the author of relayed lines is a `LineAuthor`: the name, the Hypixel rank, and the guild rank's tag as the game shows them, their colors, and how far the lookup has come.
+The player who wrote a line in guild chat or officer chat. The player directory looks up the author's UUID once for each line. The relay posts the line at once, and the author's online status, the head of a card in the chat look, the player of a reply to a post as the player, and a command on the line all take that one answer. A command waits for the answer, keeps its cooldown by the UUID, and answers with the directory's text when Mojang cannot name the author. In the code, the author of relayed lines is a `LineAuthor`: the name, the Hypixel rank, and the guild rank's tag as the game shows them, their colors, and how far the lookup has come.
 _Avoid_: Sender, speaker
 
 **Post tag**:
@@ -297,7 +301,7 @@ The highest guild rank that an officer may give with /invite, /setrank, /promote
 _Avoid_: Rank cap, max rank
 
 **Rank reach**:
-The ranks that the bridge account can give, and the members that it can kick or move: those below its own rank, because Hypixel holds it to them. Until the member list names the bridge account's rank, the rank reach holds nobody, so the rank pickers and the rank suggestions offer no rank, and the purge and a rank change answer "The bridge account's guild rank is not known yet."
+The ranks that the bridge account can give, and the members that it can kick or move: those below its own rank, because Hypixel holds it to them. Until the member list names the bridge account's rank, the rank reach holds nobody, so the pickers of a rank ceiling and the rank rules and the rank suggestions offer no rank, and the purge and a rank change answer "The bridge account's guild rank is not known yet."
 _Avoid_: Account rank, kickable ranks
 
 **Rank ceiling**:
@@ -325,7 +329,7 @@ A rule that a guild member must meet to stay off the purge list: at most a numbe
 _Avoid_: Requirement, activity check
 
 **Protected rank**:
-A guild rank whose members are never on the purge list. Admins pick the protected ranks on the Purge page.
+A guild rank whose members are never on the purge list. Admins pick the protected ranks on the Purge page from every guild rank. While the bridge account's rank reaches no rank, a note under the picker says that its rank can't kick anyone yet and that the protected ranks take effect once it has a higher rank.
 _Avoid_: Exempt rank, immune rank
 
 **Automatic ranks**:

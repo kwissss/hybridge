@@ -104,7 +104,7 @@ fn the_overview_warns_about_a_join_role_above_the_bot_and_the_members_topic_show
 }
 
 // The member list of a made-up guild, in the shape of a captured /g members.
-const FOXES_LIST: [&str; 10] = [
+pub(super) const FOXES_LIST: [&str; 10] = [
     "-----------------------------------------------------",
     "Guild Name: Lunar Foxes",
     "",
@@ -117,7 +117,7 @@ const FOXES_LIST: [&str; 10] = [
     "-----------------------------------------------------",
 ];
 
-fn header(panel: &Panel) -> (&str, Option<&str>) {
+pub(super) fn header(panel: &Panel) -> (&str, Option<&str>) {
     match panel.blocks.first() {
         Some(Block::Header { text, avatar }) => (text, avatar.as_deref()),
         other => panic!("no header: {other:?}"),

@@ -14,12 +14,14 @@ fn steve_known() -> (Core, Instant) {
     ))
 }
 
-// The first /list asks the game for the member list, which comes on the next tick. The time
-// returned is after the cooldown.
+// The first /list asks the game for the member list, which comes on the next tick, and the
+// guild info goes out after it. The time returned is after the cooldown.
 pub(super) fn read_list(core: &mut Core, list: Vec<Event>, now: Instant) -> Instant {
     core.handle(slash("list", 9, "t0"), now);
     sends_over_time(core, Vec::new(), now);
-    feed(core, list, now + Duration::from_secs(6));
+    let listed = now + Duration::from_secs(6);
+    feed(core, list, listed);
+    guild_info_sent(core, listed);
     now + Duration::from_secs(11)
 }
 
@@ -241,6 +243,7 @@ fn requests_while_a_read_is_on_its_way_join_it() {
     actions.extend(core.handle(slash("list", 9, "t0"), now));
     assert_eq!(sends_over_time(&mut core, actions, now), []);
     feed(&mut core, four_members(), now + Duration::from_secs(6));
+    guild_info_sent(&mut core, now + Duration::from_secs(6));
     let answered = core.handle(slash("list", 9, "t1"), now + Duration::from_secs(11));
     assert_eq!(
         card_of(&answered).sections[0],
@@ -270,7 +273,10 @@ fn the_member_list_waits_while_the_account_is_outside_a_guild() {
         [Action::SendInGame("g members".into())]
     );
     let listed = feed(&mut core, four_members(), later);
-    assert_eq!(sends_over_time(&mut core, listed, later), [read_sent()]);
+    assert_eq!(
+        sends_over_time(&mut core, listed, later),
+        [read_sent(), Action::SendInGame("g info".into())]
+    );
 }
 
 // Hypixel frames a guild level-up with dashed lines, as it frames the member list.
@@ -288,6 +294,7 @@ fn a_guild_level_up_while_the_member_list_is_read_is_posted_and_the_list_still_r
         )]
     );
     feed(&mut core, four_members(), now + Duration::from_secs(6));
+    guild_info_sent(&mut core, now + Duration::from_secs(6));
     let actions = core.handle(slash("list", 9, "t1"), now + Duration::from_secs(11));
     assert_eq!(
         card_of(&actions).sections[0],

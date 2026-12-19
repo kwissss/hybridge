@@ -3,14 +3,17 @@ use std::time::{Duration, SystemTime};
 
 use super::{
     Ban, Change, Departure, InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule,
-    PendingApproval, PlayerName, PlayerUuid, RankRule, Refusal, RolePermissions, Seen,
+    PendingApproval, PlayerName, PlayerUuid, RankRule, Refusal, RolePermissions, Seen, SeenChanges,
     WaitlistState,
 };
 
 // One line gives a table both its field and its part, so the store cannot load a table that
-// it never saves, or save one that it never loads.
+// it never saves, or save one that it never loads. A line with `=> Changes` saves only the
+// changed rows of its table, as that type holds them.
 macro_rules! kept_state {
-    ($($part:ident $field:ident: $type:ty,)*) => {
+    (@part $type:ty) => { $type };
+    (@part $type:ty, $changes:ty) => { $changes };
+    ($($part:ident $field:ident: $type:ty $(=> $changes:ty)?,)*) => {
         // Without Default outside the tests, the store's loader names every part.
         #[cfg_attr(test, derive(Default))]
         pub struct Kept {
@@ -21,10 +24,11 @@ macro_rules! kept_state {
             pub history: Vec<Change>,
         }
 
-        // A part of the kept state, whole, which replaces the part that the store holds.
+        // A part of the kept state, whole, which replaces the part that the store holds, or
+        // the changes to it.
         #[derive(Debug, Clone, PartialEq)]
         pub enum Part {
-            $($part($type),)*
+            $($part(kept_state!(@part $type $(, $changes)?)),)*
         }
 
         impl Part {
@@ -45,7 +49,8 @@ kept_state! {
     LinkRefusals link_refusals: Vec<Refusal>,
     // Game mutes of guild members by UUID, with the time left.
     Mutes mutes: Vec<(PlayerUuid, Duration)>,
-    LastSeen last_seen: Vec<Seen>,
+    // The table has a row for each guild member, so a save holds only the changed rows.
+    LastSeen last_seen: Vec<Seen> => SeenChanges,
     Bans bans: Vec<Ban>,
     Waitlist waitlist: WaitlistState,
     MotdSchedule motd_schedule: Option<MotdSchedule>,

@@ -83,7 +83,8 @@ pub(super) fn opened_with(
     let later = now + Duration::from_secs(6);
     let listed = feed(&mut core, list, later);
     core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), later);
-    (core, later, listed)
+    let settled = guild_info_sent(&mut core, later);
+    (core, settled, listed)
 }
 
 // The ranks that the menu offers to set conditions for.

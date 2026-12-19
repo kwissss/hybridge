@@ -9,15 +9,17 @@ pub(super) fn on(rules: Vec<RankRule>) -> (Settings, Kept) {
     (settings().with_auto_ranks(true), members(rules))
 }
 
-// Both connections are up, the bridge account logged in, and the member list of the login showed
-// it in a guild. The actions are those of the member list, when the run starts.
+// Both connections are up, the bridge account logged in, the member list of the login showed it
+// in a guild, and the guild info came. The actions are those of the member list, when the run
+// starts.
 pub(super) fn logged_in(start: (Settings, Kept)) -> (Core, Instant, Vec<Action>) {
     let (mut core, now) = connected_core_with(start);
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(account_login("KRISTIAAAAAAAAAN"), now);
     let actions = feed(&mut core, ranked_list(), now);
     all_permissions(&mut core, now);
-    (core, now, actions)
+    let later = guild_info_answered(&mut core, now);
+    (core, later, actions)
 }
 
 // The run read the guild from the API and the member list in the game.
@@ -31,8 +33,9 @@ pub(super) fn read_list(
     now: Instant,
     list: Vec<Event>,
 ) -> (Instant, Vec<Action>) {
-    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), now);
-    let sent = sends_over_time(core, started, now);
+    let mut actions = started;
+    actions.extend(core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), now));
+    let sent = sends_over_time(core, actions, now);
     assert!(
         sent.contains(&Action::SendInGame("g members".into())),
         "{sent:?}"
@@ -71,11 +74,13 @@ fn the_daily_run_promotes_with_setrank_and_audits_each_promotion() {
             GREEN,
             Some(ALEX),
             &facts,
-            14
+            16
         )]
     );
+    // The run started with the member list, before the guild info.
+    let started_at = now - Duration::from_secs(2);
     let next = |core: &mut Core, after: Duration| {
-        core.handle(Event::Tick, now + after)
+        core.handle(Event::Tick, started_at + after)
             .contains(&Action::Save(Part::LastRankRun(Some(wall(2) + after))))
     };
     assert!(!next(&mut core, DAY - Duration::from_secs(1)));
@@ -315,7 +320,7 @@ fn confirmed_rules_start_a_run_at_once_while_automatic_ranks_are_on() {
     core.handle(super::panel::click("auto_ranks:save", &[], "b1"), later);
     let confirmed = core.handle(super::panel::click("auto_ranks:confirm", &[], "b2"), later);
     assert!(
-        confirmed.contains(&Action::Save(Part::LastRankRun(Some(wall(8))))),
+        confirmed.contains(&Action::Save(Part::LastRankRun(Some(wall(10))))),
         "{confirmed:?}"
     );
 }

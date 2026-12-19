@@ -17,13 +17,15 @@ fn answer(core: &mut Core, lines: &[&str], now: Instant) -> Vec<Action> {
         .collect()
 }
 
-// The bridge account is in a guild, and the read of its permissions lists none.
+// The bridge account is in a guild, the read of its permissions lists none, and the guild info
+// came.
 fn without_motd_permission(start: impl Start) -> (Core, Instant) {
     let (mut core, now) = ready_core_with(start);
     let listed = feed_online_list(&mut core, now);
     assert!(sends_over_time(&mut core, listed, now).contains(&read_sent()));
     let later = now + Duration::from_secs(6);
     answer(&mut core, &NO_PERMISSIONS, later);
+    core.handle(guild_info_packet(), later);
     (core, later)
 }
 

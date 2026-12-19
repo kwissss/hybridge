@@ -10,7 +10,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::{Span, warn};
 
-use crate::bridge::{self, Change, Event, Kept, Part, PlayerUuid, Seen};
+use crate::bridge::{self, Change, Event, Kept, Part, PlayerUuid, Seen, SeenChanges};
 use crate::telemetry::{self, Linked};
 
 mod approvals;
@@ -170,13 +170,18 @@ impl Store {
         )
     }
 
-    fn save_last_seen(&self, rows: &[Seen]) -> rusqlite::Result<()> {
+    fn save_last_seen(&self, changes: &SeenChanges) -> rusqlite::Result<()> {
         self.write("the last seen times", |transaction| {
-            transaction.execute("DELETE FROM last_seen", [])?;
-            let mut insert = transaction
-                .prepare("INSERT OR REPLACE INTO last_seen (uuid, at) VALUES (?1, ?2)")?;
-            for seen in rows {
-                insert.execute(params![seen.uuid, unix(seen.at)])?;
+            let mut upsert = transaction.prepare(
+                "INSERT INTO last_seen (uuid, at) VALUES (?1, ?2) \
+                 ON CONFLICT (uuid) DO UPDATE SET at = excluded.at",
+            )?;
+            for seen in &changes.written {
+                upsert.execute(params![seen.uuid, unix(seen.at)])?;
+            }
+            let mut delete = transaction.prepare("DELETE FROM last_seen WHERE uuid = ?1")?;
+            for uuid in &changes.removed {
+                delete.execute([uuid])?;
             }
             Ok(())
         })
@@ -217,7 +222,7 @@ impl Store {
             Part::LinkNotices(notices) => self.save_link_notices(notices),
             Part::LinkRefusals(refusals) => self.save_link_refusals(refusals),
             Part::Mutes(mutes) => self.save_mutes(mutes, now),
-            Part::LastSeen(rows) => self.save_last_seen(rows),
+            Part::LastSeen(changes) => self.save_last_seen(changes),
             Part::Bans(bans) => self.save_bans(bans),
             Part::Waitlist(waitlist) => self.save_waitlist(waitlist, now),
             Part::MotdSchedule(schedule) => self.save_motd_schedule(schedule.as_ref()),
