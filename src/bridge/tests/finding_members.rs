@@ -181,6 +181,7 @@ fn more_matches_than_a_menu_holds_say_how_many_more() {
 fn opening_the_page_again_drops_the_results() {
     let (mut core, later) = page_open();
     all_permissions(&mut core, later);
+    let later = guild_info_answered(&mut core, later);
     finds(&mut core, "a", later);
     let shown = text(panel_of(&officer_opens(&mut core, later)));
     assert!(shown.ends_with("⚫ Bob"), "{shown}");

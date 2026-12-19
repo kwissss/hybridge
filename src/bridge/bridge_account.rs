@@ -327,6 +327,7 @@ impl Core {
     ) -> Vec<Action> {
         let actions = self.bridge_account.listed(in_guild, reply, now);
         self.read_permissions_if_due();
+        self.read_guild_info_if_due();
         actions
     }
 
@@ -339,6 +340,7 @@ impl Core {
             self.probe(Probe::First);
             self.member_list_joined();
             self.read_permissions_once_in_guild();
+            self.read_guild_info_once_in_guild();
         }
     }
 

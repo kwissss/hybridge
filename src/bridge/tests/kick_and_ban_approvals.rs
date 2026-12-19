@@ -30,8 +30,7 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
         ]
     );
     kick_with_name_check(&mut core, "Steve", 601, now);
-    // The member list went out a second ago.
-    let now = now + Duration::from_secs(1);
+    let now = guild_info_sent(&mut core, now);
     assert_eq!(
         core.handle(
             press_by("approve:800", SECOND_OFFICER, OFFICER_ROLE, "b9"),
@@ -46,7 +45,7 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
                     YELLOW
                 ))
             ),
-            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Kick, 3)])),
+            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Kick, 4)])),
             Action::SendInGame("g kick Steve spam".into()),
         ]
     );
@@ -57,11 +56,11 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
                 token: "b9".into(),
                 card: answer("Kick", KICKED, GREEN)
             },
-            approved_entry("Member kicked", KICKED, Some(STEVE), "spam", 3),
+            approved_entry("Member kicked", KICKED, Some(STEVE), "spam", 4),
         ]
     );
     // The second request waited while the first used up the limit.
-    let text = "You reached your daily limit of 1 kick. You can kick again <t:1700086403:R>.";
+    let text = "You reached your daily limit of 1 kick. You can kick again <t:1700086404:R>.";
     assert_eq!(
         core.handle(
             press_by("approve:801", SECOND_OFFICER, OFFICER_ROLE, "b8"),
@@ -78,7 +77,7 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
                 RED,
                 None,
                 &[("By", "<@7>"), ("Command", "/kick Steve spam")],
-                3
+                4
             ),
             alert(
                 "<@7> reached the daily limit of 1 kick, so /kick Steve spam did not run.",
@@ -213,9 +212,8 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Ban, 2)])),
         ]
     );
-    // The approved ban brings its kick along, which needs no second request. The member list
-    // went out a second ago.
-    let now = now + Duration::from_secs(1);
+    // The approved ban brings its kick along, which needs no second request.
+    let now = guild_info_sent(&mut core, now);
     core.handle(
         press_by("confirm:700", SECOND_OFFICER, OFFICER_ROLE, "b8"),
         now,
@@ -227,7 +225,7 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
     );
     assert_eq!(
         core.handle(line(KICKED), now)[1],
-        approved_entry("Member kicked", KICKED, Some(STEVE), "griefing", 3)
+        approved_entry("Member kicked", KICKED, Some(STEVE), "griefing", 4)
     );
 }
 

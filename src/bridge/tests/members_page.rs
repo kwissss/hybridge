@@ -399,7 +399,7 @@ fn admins_change_the_longest_inactivity_notice_on_the_members_page() {
     );
 }
 
-// The login's read of the member list answered: Steve is online, and Alex is not.
+// The login's read of the member list and of the guild info answered: Steve is online, and Alex\n// is not.
 fn listed_after_login() -> (Core, Instant) {
     let (mut core, now) = ready_core_with((
         settings().with_lookups(false),
@@ -411,7 +411,8 @@ fn listed_after_login() -> (Core, Instant) {
     sends_over_time(&mut core, vec![], now);
     let later = now + Duration::from_secs(6);
     feed(&mut core, four_members(), later);
-    (core, later)
+    let settled = guild_info_answered(&mut core, later);
+    (core, settled)
 }
 
 fn member_list_reads(actions: &[Action]) -> usize {
