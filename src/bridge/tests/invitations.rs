@@ -286,3 +286,19 @@ fn the_auto_accept_alert_shows_underscores_in_names_as_typed() {
         )]
     );
 }
+
+// The invitation comes in one packet with dashed lines, as a query's output does.
+#[test]
+fn an_invitation_during_a_query_is_still_an_invitation() {
+    let (mut core, now) = ready_core();
+    let asked = core.handle(slash("list", 9, "t0"), now);
+    assert!(asked.contains(&Action::SendInGame("g members".into())));
+    let actions = without_sends(core.handle(line(INVITATION), now));
+    assert_eq!(
+        actions,
+        [alert(
+            "The bridge account accepts Steve's invitation to join MyGuild.",
+            YELLOW
+        )]
+    );
+}
