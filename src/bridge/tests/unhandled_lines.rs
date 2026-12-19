@@ -100,3 +100,27 @@ fn a_repeated_line_is_logged_once_a_day_with_its_count() {
         "the line comes again after a quiet day"
     );
 }
+
+#[test]
+fn past_1000_lines_the_oldest_is_forgotten_first() {
+    let (mut core, now) = ready_core();
+    let text = |n: u64| format!("Unknown line number {n}");
+    for n in 0..1001 {
+        let at = now + Duration::from_millis(n);
+        assert_eq!(
+            logged(core.handle(line(&text(n)), at)),
+            [unhandled(&text(n), 1)]
+        );
+    }
+    let later = now + Duration::from_secs(2);
+    assert_eq!(
+        logged(core.handle(line(&text(1)), later)),
+        [],
+        "the second line is still kept"
+    );
+    assert_eq!(
+        logged(core.handle(line(&text(0)), later)),
+        [unhandled(&text(0), 1)],
+        "the first line was forgotten"
+    );
+}

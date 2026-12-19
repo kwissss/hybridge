@@ -70,4 +70,6 @@ kept_state! {
     // Whether the bridge account was ever in a guild, which ends the setup's own acceptance of
     // an invitation.
     BeenInGuild been_in_guild: bool,
+    // The bridge's Discord server, where /config was first used.
+    BridgeServer bridge_server: Option<NonZeroU64>,
 }

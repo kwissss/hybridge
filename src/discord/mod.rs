@@ -125,6 +125,7 @@ pub async fn run_gateway(
                     user: user.id.into_nonzero(),
                     author: discord_user(user, interaction.member.as_ref(), false),
                     roles: guild_member_roles(interaction.member.as_ref()),
+                    server: interaction.guild_id.map(Id::into_nonzero),
                 })
             }
             Ok(GatewayEvent::InteractionCreate(interaction))
@@ -166,6 +167,7 @@ pub async fn run_gateway(
                     author: discord_user(user, interaction.member.as_ref(), false),
                     roles: guild_member_roles(interaction.member.as_ref()),
                     manager: panel::manages_server(interaction.member.as_ref()),
+                    server: interaction.guild_id.map(Id::into_nonzero),
                 })
             }
             Ok(GatewayEvent::InteractionCreate(interaction))

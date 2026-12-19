@@ -81,6 +81,7 @@ fn the_unlink_button_removes_only_the_pressers_link() {
         author: user("Bob"),
         roles: Vec::new(),
         manager: false,
+        server: Some(SERVER),
     });
     let actions = core.handle(press, now);
     assert!(actions.contains(&Action::Save(Part::Links(vec![link(9, "PolarBlunk")]))));

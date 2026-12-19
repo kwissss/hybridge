@@ -110,6 +110,7 @@ fn invitation_press(roles: Vec<NonZeroU64>, manager: bool) -> Event {
         author: user("Alice"),
         roles,
         manager,
+        server: Some(SERVER),
     })
 }
 

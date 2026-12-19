@@ -15,7 +15,9 @@ impl Core {
                 }
                 self.chat_line(line, &colors, None, now)
             }
-            Event::SlashCommand(command) => self.slash_command(command, now),
+            Event::SlashCommand(command) => self
+                .refuse_other_server(command.server, &command.interaction)
+                .unwrap_or_else(|| self.slash_command(command, now)),
             Event::Autocomplete(request) => self.suggest(request),
             Event::Connected(side) => self.set_connection(side, true, now),
             Event::Disconnected(side) => self.set_connection(side, false, now),
@@ -24,14 +26,11 @@ impl Core {
                 vec![]
             }
             Event::Tick => vec![],
-            Event::ButtonPress(press) => self.button_pressed(press, now),
+            Event::ButtonPress(press) => self
+                .refuse_other_server(press.server, &press.interaction)
+                .unwrap_or_else(|| self.button_pressed(press, now)),
             Event::ModalSubmit(submit) => self.modal_submitted(submit, now),
-            Event::PanelInput(input) => {
-                let started = self.config_used(input.server, now);
-                let mut actions = self.panel_input(input, now);
-                actions.extend(started);
-                actions
-            }
+            Event::PanelInput(input) => self.panel_input(input, now),
             Event::BotAccess { server, access } => self.bot_access(server, access, now),
             Event::Fetched(fetched) => self.fetched(fetched, now),
             Event::CheckKey if self.settings.lookups() => {

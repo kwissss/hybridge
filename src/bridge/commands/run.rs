@@ -172,6 +172,7 @@ impl Core {
             user,
             author,
             roles,
+            ..
         } = command;
         let refusal = |title: &str, text: String| {
             vec![Action::Respond {

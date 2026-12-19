@@ -16,6 +16,7 @@ use crate::telemetry;
 mod approvals;
 mod bans;
 mod been_in_guild;
+mod bridge_server;
 mod departures;
 mod inactivity;
 mod join_dates;
@@ -126,6 +127,7 @@ const MIGRATIONS: &[&str] = &["
     );
     CREATE TABLE skyblock_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL);
     CREATE TABLE been_in_guild (id INTEGER PRIMARY KEY CHECK (id = 1));
+    CREATE TABLE bridge_server (id INTEGER PRIMARY KEY CHECK (id = 1), server INTEGER NOT NULL);
 "];
 
 #[derive(Clone)]
@@ -204,6 +206,7 @@ impl Store {
             invites: self.invites(now),
             skyblock_version: self.skyblock_version(),
             been_in_guild: self.been_in_guild(),
+            bridge_server: self.bridge_server(),
             history: self.history(5),
         }
     }
@@ -231,6 +234,7 @@ impl Store {
             Part::Invites(invites) => self.save_invites(invites, now),
             Part::SkyBlockVersion(version) => self.save_skyblock_version(version.as_deref()),
             Part::BeenInGuild(been) => self.save_been_in_guild(*been),
+            Part::BridgeServer(server) => self.save_bridge_server(*server),
         }
     }
 

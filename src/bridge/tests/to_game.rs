@@ -278,6 +278,22 @@ fn a_message_that_fills_one_line_stays_whole() {
     assert_eq!(format!("gc Alice: {text}").len(), 255);
 }
 
+// A vanilla server disconnects a client whose chat command holds a section sign or a control
+// character.
+#[test]
+fn section_signs_and_control_characters_never_reach_the_game() {
+    let (mut core, now) = connected_core();
+    let message = Event::DiscordMessage(Box::new(DiscordMessage {
+        author: user("Al§ice\u{7f}"),
+        names: MentionNames {
+            users: HashMap::from([(1, "B\u{1}ob§".into())]),
+            ..MentionNames::default()
+        },
+        ..message("§chi\u{0} <@1>\u{9b}!")
+    }));
+    assert_eq!(core.handle(message, now), [gc("Alice: chi @Bob!")]);
+}
+
 #[test]
 fn officer_bridge_channel_goes_to_officer_chat() {
     let (mut core, now) = connected_core();

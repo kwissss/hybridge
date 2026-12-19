@@ -65,6 +65,31 @@ fn online_filters_by_rank_and_counts() {
 }
 
 #[test]
+fn a_private_message_with_dots_adds_nobody_to_the_online_answer() {
+    let (mut core, now) = ready_core();
+    core.handle(online_slash("", ""), now);
+    let mut lines: Vec<&str> = ONLINE_LIST[..5].to_vec();
+    lines.push("From [VIP] Mallory: [MVP] Mallory ●  ");
+    lines.extend(&ONLINE_LIST[5..]);
+    let actions: Vec<Action> = lines
+        .iter()
+        .flat_map(|text| core.handle(line(text), now + Duration::from_secs(1)))
+        .filter(|action| matches!(action, Action::EditResponse { .. }))
+        .collect();
+    assert_eq!(
+        actions,
+        [Action::EditResponse {
+            token: "t1".into(),
+            card: answer(
+                "Online Members: 1 of 1",
+                "**Guild Master**\n`[VIP+] KRISTIAAAAAAAAAN`",
+                GREEN
+            ),
+        }]
+    );
+}
+
+#[test]
 fn a_long_online_list_ends_with_the_number_left_out() {
     let (mut core, now) = ready_core();
     core.handle(online_slash("", ""), now);

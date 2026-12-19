@@ -19,6 +19,7 @@ pub(super) fn officer_slash(name: &str, arguments: &[&str], token: &str) -> Even
         user: OFFICER,
         author: user("Alice"),
         roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
+        server: Some(SERVER),
     })
 }
 
@@ -40,6 +41,7 @@ pub(super) fn press(button: &str, token: &str) -> Event {
         author: user("Alice"),
         roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
         manager: false,
+        server: Some(SERVER),
     })
 }
 

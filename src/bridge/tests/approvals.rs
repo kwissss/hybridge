@@ -25,6 +25,7 @@ pub(super) fn press_by(button: &str, user: u64, role: u64, token: &str) -> Event
         author: self::user("Bob"),
         roles: vec![NonZeroU64::new(role).unwrap()],
         manager: false,
+        server: Some(SERVER),
     })
 }
 

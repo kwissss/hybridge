@@ -305,6 +305,7 @@ impl Core {
             invites,
             skyblock_version,
             been_in_guild,
+            bridge_server,
             history,
         } = kept;
         Self {
@@ -314,7 +315,7 @@ impl Core {
             role_sync: RoleSync::new(given_join_roles),
             mutes: Mutes::new(mutes),
             panels: Panels::new(history),
-            discord_access: DiscordAccess::default(),
+            discord_access: DiscordAccess::new(bridge_server),
             last_seen: LastSeen::new(last_seen),
             directory: Directory::new(player_names),
             bans: Bans::new(bans),

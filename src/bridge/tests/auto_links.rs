@@ -343,6 +343,7 @@ pub(super) fn press(button: &str, user: u64) -> Event {
         author: super::user("Alice"),
         roles: Vec::new(),
         manager: false,
+        server: Some(SERVER),
     })
 }
 
