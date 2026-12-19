@@ -82,6 +82,20 @@ fn relayed(messages: u32) -> Vec<Relayed> {
     }]
 }
 
+// Captured on 2026-12-19, with a made-up message: Hypixel's warning after a message that mentions
+// Discord comes in the same line, after a line break. A player cannot type a line break.
+#[test]
+fn hypixels_warning_after_a_message_is_not_relayed() {
+    let mut core = styled(ChatStyle::Card);
+    let said = steve_says(
+        "come to our discord\nPlease be mindful of Discord links in chat as they may pose a security risk",
+    );
+    assert_eq!(
+        relay(&mut core, said),
+        [expected_post(ChatStyle::Card, "come to our discord", 1)]
+    );
+}
+
 // The embed and card styles need no message ID, because a reply reads the player from the post.
 fn expected_post(style: ChatStyle, text: &str, messages: u32) -> Action {
     let post = ChatPost {
