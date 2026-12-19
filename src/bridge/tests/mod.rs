@@ -44,6 +44,7 @@ mod member_list;
 mod members_page;
 mod membership;
 mod moderation;
+mod moderation_replies;
 mod motd;
 mod motd_schedule;
 mod mute_sync;
