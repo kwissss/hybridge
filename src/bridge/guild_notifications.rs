@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
 use super::cards::escaped;
-use super::chat_line::Notification;
+use super::chat_line::{Notification, Tone};
 use super::commands::moderation::{self, Credit};
 use super::directory::{Player, Unknown, Waiting};
 use super::invites::SentInvite;
@@ -21,7 +21,7 @@ pub(super) struct Line {
     player: String,
     kind: Notification,
     text: String,
-    good: bool,
+    tone: Tone,
     officer: Option<Credit>,
     // The time of the line.
     now: Instant,
@@ -41,7 +41,7 @@ impl Core {
         kind: Notification,
         text: String,
         player: Option<String>,
-        good: bool,
+        tone: Tone,
         officer: Option<Credit>,
         now: Instant,
     ) -> Vec<Action> {
@@ -52,7 +52,7 @@ impl Core {
             player: player.clone().unwrap_or_default(),
             kind,
             text,
-            good,
+            tone,
             officer,
             now,
             at: self.wall_time(now),
@@ -190,7 +190,10 @@ impl Core {
                 sections.extend(invite.map(invited_by));
                 Card::new(GREEN, None, sections, Vec::new())
             }
-            _ => notification(&text, None, if line.good { GREEN } else { RED }),
+            _ => match line.tone {
+                Tone::Good => notification(&text, None, GREEN),
+                Tone::Bad => notification(&text, None, RED),
+            },
         };
         Card { head, ..card }
     }

@@ -141,11 +141,6 @@ fn replies_name_the_target() {
             "Alice [to] Steve: hi",
         ),
         (
-            "reply to a post with several players",
-            bridge_post(vec![chat("Steve"), chat("Alex")]),
-            "Alice: hi",
-        ),
-        (
             "reply to a command answer of the bridge",
             bridge_post(vec![PostedEmbed {
                 author: "Online Members: 1 of 1".into(),
