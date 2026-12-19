@@ -4,7 +4,7 @@ use std::time::Instant;
 use super::auto_ranks::{Judgement, Preview, RankRule, has_conditions};
 use super::cards::escaped;
 use super::commands::Level;
-use super::components::{Paging, Parts, turned};
+use super::components::{Paging, Parts};
 use super::guild_ranks::Rank;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
@@ -206,10 +206,15 @@ impl Core {
         input: &PanelInput,
         now: Instant,
     ) -> Answer {
-        if let Some(page) = turned(action) {
-            if let Some(preview) = self.auto_ranks.preview.as_mut() {
-                preview.page = page;
-            }
+        let turned = self.auto_ranks.preview.as_ref().and_then(|preview| {
+            let count = self
+                .judge(&self.auto_ranks.draft, preview.at)
+                .promotions
+                .len();
+            Paging::new(count, preview.page).turned(action)
+        });
+        if let (Some(page), Some(preview)) = (turned, self.auto_ranks.preview.as_mut()) {
+            preview.page = page;
             return Answer::Redraw(vec![]);
         }
         if let Some(rank) = action.strip_prefix("choose:") {

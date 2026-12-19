@@ -1,24 +1,51 @@
-use super::members_page::{feed, list_of, listed, officer_opens};
+use super::auto_ranks::rule;
+use super::members_page::{BRIDGE_ACCOUNT, feed, list_of, listed, officer_opens};
 use super::panel::{click, input, panel_of, text};
+use super::player_directory::guild_with;
 use super::purge::{LONG_AGO, listed_without_key, stay};
 use super::*;
 use crate::bridge::bans::Ban;
 use crate::bridge::waitlist::WaitlistState;
 
-fn names() -> Vec<String> {
-    (1..=30).map(|n| format!("Player_{n:02}")).collect()
+fn names(count: usize) -> Vec<String> {
+    (1..=count).map(|n| format!("Player_{n:02}")).collect()
 }
 
-// The Member section comes after the given rows.
-fn rows(above: Vec<Event>) -> Vec<Event> {
+fn uuids(count: usize) -> Vec<PlayerUuid> {
+    (1..=count)
+        .map(|n| player_uuid(&format!("{n:032x}")))
+        .collect()
+}
+
+// The Member section of `count` players comes after the given rows.
+fn rows(above: Vec<Event>, count: usize) -> Vec<Event> {
     let mut rows = above;
     rows.push(line("                             -- Member --"));
     rows.extend(
-        names()
+        names(count)
             .iter()
             .map(|name| listed(&format!("[VIP] {name} ●  "), &[false])),
     );
     list_of(rows)
+}
+
+fn guild_master() -> Vec<Event> {
+    vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+    ]
+}
+
+// Each of `count` players, and Carl, last seen long ago.
+fn seen(count: usize) -> Kept {
+    let names = names(count);
+    let mut seen: Vec<(PlayerUuid, &str, u64)> = uuids(count)
+        .into_iter()
+        .zip(&names)
+        .map(|(uuid, name)| (uuid, name.as_str(), LONG_AGO))
+        .collect();
+    seen.push((CARL, "Carl", LONG_AGO));
+    seen_members(&seen)
 }
 
 fn panel_in(actions: &[Action]) -> Panel {
@@ -50,69 +77,164 @@ fn turns(panel: &Panel) -> Vec<(&str, &str, bool)> {
         .collect()
 }
 
-// A long list on its first page, and the time to click on.
-type List = fn() -> (Core, Instant, Panel);
+// The ID of the panel's Previous or Next button.
+fn id_of<'a>(panel: &'a Panel, label: &str) -> &'a str {
+    turns(panel)
+        .into_iter()
+        .find(|(shown, _, _)| *shown == label)
+        .map(|(_, id, _)| id)
+        .expect("a paging button")
+}
 
-fn members_list() -> (Core, Instant, Panel) {
-    let (mut core, now) = ready_core();
+fn press(core: &mut Core, id: &str, now: Instant, token: &str) -> Panel {
+    panel_in(&core.handle(input(id, &[], &[ADMIN_ROLE], false, token), now))
+}
+
+// A list of `count` rows on its first page, and the time to click on.
+type List = fn(usize) -> (Core, Instant, Panel);
+
+fn members_list(count: usize) -> (Core, Instant, Panel) {
+    let (mut core, now) = ready_core_with(seen(count));
     let opened = officer_opens(&mut core, now);
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
-    let first = panel_in(&feed(&mut core, rows(vec![]), later));
+    let first = panel_in(&feed(&mut core, rows(vec![], count), later));
     (core, later, first)
 }
 
-fn purge_list() -> (Core, Instant, Panel) {
-    let names = names();
-    let seen: Vec<(PlayerUuid, &str, u64)> = (1..=names.len())
-        .map(|n| player_uuid(&format!("{n:032x}")))
-        .zip(&names)
-        .map(|(uuid, name)| (uuid, name.as_str(), LONG_AGO))
-        .collect();
-    let kept = seen_members(&seen);
-    let master = vec![
-        line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
-    ];
-    let (mut core, later) = listed_without_key((stay(Some(30), None), kept), rows(master));
+fn purge_list(count: usize) -> (Core, Instant, Panel) {
+    let (mut core, later) = listed_without_key(
+        (stay(Some(30), None), seen(count)),
+        rows(guild_master(), count),
+    );
     let first = panel_in(&core.handle(click("purge:review", &[], "b1"), later));
     (core, later, first)
 }
 
+// Every player has the experience that Elite asks for, so each would move up.
+fn auto_ranks_list(count: usize) -> (Core, Instant, Panel) {
+    let kept = Kept {
+        rank_rules: vec![
+            rule("Member", None, None, None),
+            rule("Elite", Some(5000), None, None),
+        ],
+        ..seen(count)
+    };
+    let (mut core, now) = ready_core_with((settings(), kept));
+    let opened = core.handle(
+        input("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
+    sends_over_time(&mut core, opened, now);
+    let later = now + Duration::from_secs(6);
+    let mut above = guild_master();
+    above.push(line("                             -- Elite --"));
+    above.push(listed("[MVP] Carl ●  ", &[false]));
+    feed(&mut core, rows(above, count), later);
+    let mut experience = vec![(BRIDGE_ACCOUNT, 0), (CARL, 90_000)];
+    experience.extend(uuids(count).into_iter().map(|uuid| (uuid, 60_000)));
+    core.handle(
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild_with(&experience)),
+        later,
+    );
+    let first = panel_in(&core.handle(click("auto_ranks:save", &[], "b1"), later));
+    (core, later, first)
+}
+
+const LISTS: [(&str, List); 3] = [
+    ("members", members_list),
+    ("purge", purge_list),
+    ("auto_ranks", auto_ranks_list),
+];
+
 #[test]
 fn a_long_list_shows_25_rows_on_each_page() {
-    let pages: [(&str, List); 2] = [("members", members_list), ("purge", purge_list)];
-    for (page, list) in pages {
-        let (mut core, now, first) = list();
+    for (page, list) in LISTS {
+        let (mut core, now, first) = list(30);
         let shown = text(&first);
         assert!(shown.contains("Player\\_25"), "{page}: {shown}");
         assert!(!shown.contains("Player\\_26"), "{page}: {shown}");
         assert!(!shown.contains("**Player"), "{page}: {shown}");
         assert!(shown.ends_with("-# Page 1 of 2"), "{page}: {shown}");
-        let first_page = format!("cfg:900:{page}:page:0");
-        let next = format!("cfg:900:{page}:page:1");
-        assert_eq!(
-            turns(&first),
-            [
-                ("Previous", first_page.as_str(), true),
-                ("Next", next.as_str(), false)
-            ],
-            "{page}"
-        );
-        let second = panel_in(&core.handle(input(&next, &[], &[ADMIN_ROLE], false, "b2"), now));
+        let second = press(&mut core, id_of(&first, "Next"), now, "b2");
         let shown = text(&second);
         assert!(shown.contains("Player\\_26"), "{page}: {shown}");
         assert!(!shown.contains("Player\\_25"), "{page}: {shown}");
         assert!(shown.ends_with("-# Page 2 of 2"), "{page}: {shown}");
-        assert_eq!(
-            turns(&second),
-            [
-                ("Previous", first_page.as_str(), false),
-                ("Next", next.as_str(), true)
-            ],
-            "{page}"
-        );
     }
+}
+
+// A second press can come from the view before the first one turned the page, so the buttons
+// keep their IDs and only their disabled state changes.
+#[test]
+fn the_paging_buttons_keep_their_ids_on_every_page() {
+    for (page, list) in LISTS {
+        let (mut core, now, first) = list(60);
+        let previous = format!("cfg:900:{page}:prev");
+        let next = format!("cfg:900:{page}:next");
+        let second = press(&mut core, &next, now, "b2");
+        let third = press(&mut core, &next, now, "b3");
+        for (panel, at_start, at_end) in [
+            (&first, true, false),
+            (&second, false, false),
+            (&third, false, true),
+        ] {
+            assert_eq!(
+                turns(panel),
+                [
+                    ("Previous", previous.as_str(), at_start),
+                    ("Next", next.as_str(), at_end)
+                ],
+                "{page}"
+            );
+        }
+    }
+}
+
+#[test]
+fn two_quick_presses_of_next_on_the_first_page_turn_two_pages() {
+    for (page, list) in LISTS {
+        let (mut core, now, first) = list(60);
+        assert!(text(&first).ends_with("-# Page 1 of 3"), "{page}");
+        let next = id_of(&first, "Next");
+        press(&mut core, next, now, "b2");
+        let shown = text(&press(&mut core, next, now, "b3"));
+        assert!(shown.contains("Player\\_51"), "{page}: {shown}");
+        assert!(shown.ends_with("-# Page 3 of 3"), "{page}: {shown}");
+    }
+}
+
+#[test]
+fn next_on_the_last_page_and_previous_on_the_first_stay() {
+    for (page, list) in LISTS {
+        let (mut core, now, first) = list(60);
+        let next = id_of(&first, "Next");
+        let previous = id_of(&first, "Previous");
+        let shown = text(&press(&mut core, previous, now, "b2"));
+        assert!(shown.ends_with("-# Page 1 of 3"), "{page}: {shown}");
+        for token in ["b3", "b4", "b5"] {
+            press(&mut core, next, now, token);
+        }
+        let shown = text(&press(&mut core, next, now, "b6"));
+        assert!(shown.ends_with("-# Page 3 of 3"), "{page}: {shown}");
+        let shown = text(&press(&mut core, previous, now, "b7"));
+        assert!(shown.ends_with("-# Page 2 of 3"), "{page}: {shown}");
+    }
+}
+
+// The page shown before a leave made the list shorter is past its end, so Previous leads from
+// the last page that is left.
+#[test]
+fn a_page_past_the_end_of_a_shorter_list_turns_from_its_last_page() {
+    let (mut core, now, _) = members_list(51);
+    let next = "cfg:900:members:next";
+    press(&mut core, next, now, "b2");
+    let shown = text(&press(&mut core, next, now, "b3"));
+    assert!(shown.ends_with("-# Page 3 of 3"), "{shown}");
+    core.handle(line("[VIP] Player_51 left the guild!"), now);
+    let shown = text(&press(&mut core, "cfg:900:members:prev", now, "b4"));
+    assert!(shown.ends_with("-# Page 1 of 2"), "{shown}");
 }
 
 fn sections(panel: &Panel) -> usize {

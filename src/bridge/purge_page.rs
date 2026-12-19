@@ -5,7 +5,7 @@ use super::Core;
 use super::answer_style::plural;
 use super::cards::escaped;
 use super::commands::Level;
-use super::components::{Paging, Parts, turned};
+use super::components::{Paging, Parts};
 use super::connection::NOT_CONNECTED;
 use super::officer_actions::Asker;
 use super::panel::PanelInput;
@@ -95,10 +95,10 @@ impl Core {
             let new = SettingValue::RankList(ranks);
             return Answer::Redraw(self.change(panel, Key::ProtectedRanks, new, input, now));
         }
-        if let Some(page) = turned(action) {
-            if let Some(review) = self.purge.review.as_mut() {
-                review.page = page;
-            }
+        if let Some(review) = self.purge.review.as_mut()
+            && let Some(page) = Paging::new(review.members.len(), review.page).turned(action)
+        {
+            review.page = page;
             return Answer::Redraw(vec![]);
         }
         match action {
