@@ -189,7 +189,7 @@ pub(super) fn told(text: &str) -> Action {
         card: Card {
             footnote: None,
             spaced: false,
-            color: RED,
+            color: Some(RED),
             head: None,
             sections: vec![text.into()],
             buttons: Vec::new(),

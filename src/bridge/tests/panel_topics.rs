@@ -71,6 +71,7 @@ fn every_page_is_reached_through_a_topic_and_back_leads_to_the_page_above() {
             "bans",
             "bridge_topic",
             "channels",
+            "chat_look",
             "chat_topic",
             "hypixel",
             "joining",
@@ -246,7 +247,7 @@ fn the_topic_sections_name_their_pages_in_a_few_words() {
     let overview = super::panel::text(&open(&mut core, now));
     for section in [
         "### 👥\u{2002}Members\nJoining, bans, purge, ranks, roles, staff\n",
-        "### 🗨️\u{2002}Chat\nChannels, messages, MOTD, news\n",
+        "### 🗨️\u{2002}Chat\nChannels, messages, chat look, MOTD, news\n",
     ] {
         assert!(overview.contains(section), "{section}\n{overview}");
     }
@@ -259,9 +260,11 @@ fn the_messages_page_has_its_section_under_chat_and_its_own_title() {
     let chat = core.handle(click("area:chat_topic", &[], "b1"), now);
     let chat = super::panel::text(panel_of(&chat));
     assert!(
-        chat.contains(
-            "\n### 📨 Messages\nChat style embed · Prefix `!` · Links Pridge · Filtered 0 words\n"
-        ),
+        chat.contains("\n### 📨 Messages\nPrefix `!` · Links Pridge · Filtered 0 words\n"),
+        "{chat}"
+    );
+    assert!(
+        chat.contains("\n### 🎨 Chat look\nLook embed · Hypixel rank off · Guild rank off\n"),
         "{chat}"
     );
     let page = core.handle(

@@ -11,7 +11,9 @@ use super::setting_spec::Spec;
 pub use super::setting_spec::describe;
 use super::setting_value::SettingKind;
 pub use super::setting_value::SettingValue;
-use super::{Chat, ChatStyle, LinkEncoder, LoginNotices, Rank, in_game};
+use super::{
+    Chat, ChatColor, ChatLook, HeadSize, LinkEncoder, LoginNotices, PlayerPost, Rank, in_game,
+};
 use crate::config::Source;
 
 pub const DEFAULT_PREFIX: &str = "!";
@@ -100,9 +102,31 @@ settings! {
             max_length: 4000,
         }),
         on_button("Filtered words", "The game never sees these words.");
-    ChatStyle chat_style with_chat_style: Style(ChatStyle) = ChatStyle::Embed,
-        "relay.chat_style", "chat style", Messages, None,
-        field("Chat style", "How game chat looks on Discord.", "Pick one");
+    ChatLook chat_look with_chat_look: Look(ChatLook) = ChatLook::Card,
+        "relay.chat_look", "chat look", ChatLook, None,
+        field("Chat look", "How game chat looks on Discord.", "Pick one");
+    // The settings of the chat look, each under the looks that it applies to.
+    CardHead card_head with_card_head: Head(HeadSize) = HeadSize::Small,
+        "relay.card_head", "card head", ChatLook, None,
+        field("Head", "the player's head on the card.", "Pick one");
+    EmbedHead embed_head with_embed_head: Flag(bool) = true,
+        "relay.embed_head", "embed head", ChatLook, None,
+        on_button("Head", "the player's head before the name.");
+    PlayerPost player_post with_player_post: Post(PlayerPost) = PlayerPost::Text,
+        "relay.player_post", "player message", ChatLook, None,
+        field("Message", "plain text or a card.", "Pick one");
+    ChatTime chat_time with_chat_time: Flag(bool) = false,
+        "relay.chat_time", "chat time", ChatLook, None,
+        on_button("Time", "when the player sent the message.");
+    ChatHypixelRank chat_hypixel_rank with_chat_hypixel_rank: Flag(bool) = false,
+        "relay.hypixel_rank", "Hypixel rank in chat", ChatLook, None,
+        on_button("Hypixel rank", "before the name, such as [MVP+].");
+    ChatGuildRank chat_guild_rank with_chat_guild_rank: Flag(bool) = true,
+        "relay.guild_rank", "guild rank in chat", ChatLook, None,
+        on_button("Guild rank", "the tag after the name in guild chat.");
+    ChatColor chat_color with_chat_color: Color(ChatColor) = ChatColor::Rank,
+        "relay.chat_color", "chat color", ChatLook, None,
+        field("Color", "the color at the side.", "Pick one");
     LinkEncoder link_encoder with_link_encoder: Links(LinkEncoder) = LinkEncoder::Pridge,
         "relay.link_encoder", "link format", Messages, None,
         field("Links", "How Discord links look in the game.", "Pick one");
@@ -215,33 +239,39 @@ settings! {
         on_button("SkyBlock updates", "Posts each new SkyBlock version.");
 }
 
-// The switch that a setting belongs to. The panel draws the setting right under the switch, and
-// the core reads the setting only while the switch is on.
+// The switch or the pick-one setting that a setting belongs to. The panel draws the setting right
+// under it, and the core reads the setting only while it applies.
 pub(super) struct Belongs {
     pub(super) switch: Key,
-    // Whether the setting hides in the panel while the switch is off.
-    pub(super) hides: bool,
+    // Whether the setting applies, which it shows in the panel.
+    applies: fn(&Settings) -> bool,
 }
 
 impl Key {
     // Nickname exceptions and the minimum level stay shown while their switch is off: nickname
     // sync and auto-accept act as soon as they turn on, so admins set these first.
     pub(super) fn belongs(self) -> Option<Belongs> {
-        let (switch, hides) = match self {
-            Key::MinLevel => (Key::AutoAccept, false),
-            Key::WelcomeTemplate => (Key::Welcome, true),
-            Key::NicknameExemptRoles => (Key::SyncNicknames, false),
+        let (switch, applies): (Key, fn(&Settings) -> bool) = match self {
+            Key::MinLevel => (Key::AutoAccept, |_| true),
+            Key::WelcomeTemplate => (Key::Welcome, Settings::welcome),
+            Key::NicknameExemptRoles => (Key::SyncNicknames, |_| true),
+            Key::CardHead => (Key::ChatLook, |s| s.chat_look() == ChatLook::Card),
+            Key::EmbedHead => (Key::ChatLook, |s| s.chat_look() == ChatLook::Embed),
+            Key::PlayerPost => (Key::ChatLook, |s| s.chat_look() == ChatLook::AsPlayer),
+            Key::ChatTime => (Key::ChatLook, |s| s.chat_look() != ChatLook::AsPlayer),
+            Key::ChatHypixelRank | Key::ChatGuildRank => (Key::ChatLook, |_| true),
+            Key::ChatColor => (Key::ChatLook, |s| {
+                s.chat_look() != ChatLook::AsPlayer || s.player_post() == PlayerPost::Card
+            }),
             _ => return None,
         };
-        Some(Belongs { switch, hides })
+        Some(Belongs { switch, applies })
     }
 }
 
 impl Settings {
     pub(super) fn in_use(&self, key: Key) -> bool {
-        key.belongs()
-            .filter(|belongs| belongs.hides)
-            .is_none_or(|belongs| self.get(belongs.switch) == SettingValue::Flag(true))
+        key.belongs().is_none_or(|belongs| (belongs.applies)(self))
     }
 
     pub fn new(

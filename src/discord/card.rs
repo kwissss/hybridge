@@ -57,7 +57,7 @@ pub fn components(card: &Card, head: &Head, enabled: bool) -> Vec<Component> {
         inner.push(text(footnote));
     }
     vec![Component::Container(Container {
-        accent_color: Some(Some(card.color)),
+        accent_color: card.color.map(Some),
         components: inner,
         id: None,
         spoiler: None,

@@ -26,7 +26,7 @@ fn a_setting_change_leaves_an_entry_with_the_admins_avatar_and_no_buttons() {
     let entry = Card {
         footnote: None,
         spaced: false,
-        color: YELLOW,
+        color: Some(YELLOW),
         head: Some(CardHead::Picture(AVATAR.into())),
         sections: vec![
             "**Setting changed**\n\

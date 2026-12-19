@@ -286,7 +286,7 @@ fn slash_skills_answers_with_a_card() {
             card: Card {
                 footnote: None,
                 spaced: false,
-                color: GREEN,
+                color: Some(GREEN),
                 head: Some(CardHead::Thumbnail(POLARBLUNK)),
                 sections: vec!["**PolarBlunk**".into(), facts],
                 buttons: Vec::new(),

@@ -11,7 +11,7 @@ pub(super) fn alert(text: &str, color: u32) -> Action {
         card: Card {
             footnote: None,
             spaced: false,
-            color,
+            color: Some(color),
             head: None,
             sections: vec![text.into()],
             buttons: Vec::new(),
@@ -54,7 +54,7 @@ pub(super) fn entry_at(
     audited(Card {
         footnote: None,
         spaced: false,
-        color,
+        color: Some(color),
         head: player.map(CardHead::Thumbnail),
         sections: vec![lines.join("\n")],
         buttons: Vec::new(),
@@ -90,7 +90,7 @@ pub(super) fn titled(title: &str, text: &str, color: u32, facts: &[(&str, &str)]
     Card {
         footnote: None,
         spaced: false,
-        color,
+        color: Some(color),
         head: None,
         sections,
         buttons: Vec::new(),
@@ -161,7 +161,7 @@ pub(super) fn notification(text: &str, color: u32) -> Card {
     Card {
         footnote: None,
         spaced: false,
-        color,
+        color: Some(color),
         head: None,
         sections: vec![format!("**{}**", text.replace('_', "\\_"))],
         buttons: Vec::new(),

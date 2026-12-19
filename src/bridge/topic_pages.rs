@@ -30,7 +30,7 @@ pub(super) static MEMBERS: Page = Page {
 pub(super) static CHAT: Page = Page {
     summary: Some(Summary {
         text: |_, level| match level {
-            Level::Admin => "### 🗨️\u{2002}Chat\nChannels, messages, MOTD, news".into(),
+            Level::Admin => "### 🗨️\u{2002}Chat\nChannels, messages, chat look, MOTD, news".into(),
             _ => "### 🗨️\u{2002}Chat\nThe guild's MOTD".into(),
         },
         button: OPEN,

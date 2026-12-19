@@ -336,7 +336,7 @@ fn setting_the_log_channel_posts_one_status_card_there() {
             card: Card {
                 footnote: None,
                 spaced: false,
-                color: GREEN,
+                color: Some(GREEN),
                 head: None,
                 sections: vec![
                     "**Bridge status**\n\
@@ -391,7 +391,7 @@ fn the_status_card_names_the_current_problems() {
             card: Card {
                 footnote: None,
                 spaced: false,
-                color: YELLOW,
+                color: Some(YELLOW),
                 head: None,
                 sections: vec![
                     "**Bridge status**\n\

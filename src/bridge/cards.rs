@@ -32,7 +32,8 @@ pub fn chat_line_head(name: &str) -> String {
 // in the color, the player's head, a divider between sections, and the buttons at the bottom.
 #[derive(Debug, PartialEq)]
 pub struct Card {
-    pub color: u32,
+    // None leaves the box without a side color.
+    pub color: Option<u32>,
     pub head: Option<CardHead>,
     pub sections: Vec<String>,
     pub buttons: Vec<Button>,
@@ -54,7 +55,7 @@ pub enum CardHead {
     Notification(u64),
     // The card of relayed lines whose chat line with this number waits for its author's UUID.
     ChatLine(u64),
-    // Like ChatLine, for the card of the head card style, which shows the head as its thumbnail.
+    // Like ChatLine, for a card of the card look with the large head, as its thumbnail.
     ChatLineThumbnail(u64),
     // A picture from this URL beside the first section, such as a Discord member's avatar.
     Picture(String),
@@ -69,7 +70,7 @@ impl Card {
         buttons: Vec<Button>,
     ) -> Self {
         Self {
-            color,
+            color: Some(color),
             head: player.map(CardHead::Emoji),
             sections,
             buttons,

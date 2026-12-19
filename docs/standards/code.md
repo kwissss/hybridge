@@ -48,7 +48,7 @@ Every queue between the parts has a size and a defined behavior when it is full.
 
 ## Command replies
 
-- Every post, answer, alert, and audit entry on Discord is a card (`Card` in `src/bridge/cards.rs`), which the adapter sends with the `IS_COMPONENTS_V2` flag. Do not add an embed. The one exception is the `embed` chat style for relayed lines, whose embed is `ChatEmbed` in `src/bridge/chat_posts.rs`.
+- Every post, answer, alert, and audit entry on Discord is a card (`Card` in `src/bridge/cards.rs`), which the adapter sends with the `IS_COMPONENTS_V2` flag. Do not add an embed. The one exception is the embed chat look for relayed lines, whose embed is `ChatEmbed` in `src/bridge/chat_posts.rs`.
 - A card holds at most 4,000 characters of text. A long answer shortens itself, as /online ends with "and N more.".
 - A command answers in two forms that show the same facts: one line in the game, and for a slash command a card. Only the layout differs.
 - A command whose answer does not fit in one line, such as /list, runs on Discord only, as `Run::Discord`. It answers only the slash command, with no line in the game.

@@ -237,12 +237,21 @@ fn errors() {
         ),
         (
             // A pick-one setting reads its exact word, as a flag does.
-            "chat style in capitals",
-            &[TOKEN, CHANNEL, ("HYBRIDGE__RELAY__CHAT_STYLE", "Card")],
+            "chat look in capitals",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__RELAY__CHAT_LOOK", "Card")],
             &[],
             &[ConfigError::Invalid {
-                source: env_source("HYBRIDGE__RELAY__CHAT_STYLE"),
-                expected: "embed, card, head_card, player_card, or player",
+                source: env_source("HYBRIDGE__RELAY__CHAT_LOOK"),
+                expected: "card, embed, or player",
+            }],
+        ),
+        (
+            "unknown chat color",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__RELAY__CHAT_COLOR", "red")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__RELAY__CHAT_COLOR"),
+                expected: "rank, plus, guild_rank, or none",
             }],
         ),
         (

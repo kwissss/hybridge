@@ -11,7 +11,7 @@ Hybridge is in early development. The [spec](https://github.com/kwissss/hybridge
 ## Features
 
 - Guild chat and officer chat go both ways, each with its own bridge channel on Discord.
-- Lines from the game show on Discord in one of five chat styles, some of which post as the player.
+- Lines from the game show on Discord as a card, an embed, or a post as the player, with or without the head, the time, the Hypixel rank, and the guild rank.
 - Long Discord messages split into parts that the [Pridge](https://modrinth.com/mod/pridge) mod joins again.
 - Guild notifications, such as joins, promotions, and level-ups, show on Discord.
 - Members link their Discord and Minecraft accounts, and with the Hypixel API key, Hybridge links them from their Hypixel profile.
@@ -96,7 +96,7 @@ Hybridge reads the permissions of its rank with `/g mypermissions` after each lo
 1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications/select/bot) and copy the bot token.
 2. Under "Privileged Gateway Intents", turn on the Message Content intent. For auto-links, also turn on the Server Members intent.
 3. Invite the bot to your server with the OAuth2 scope `bot`.
-4. In the bridge channels, let it view the channel, send messages, read the message history, and add reactions. For the chat styles that post as the player, also give it Manage Webhooks there. Without it, Hybridge posts the lines as embeds and sends an alert.
+4. In the bridge channels, let it view the channel, send messages, read the message history, and add reactions. For the chat look that posts as the player, also give it Manage Webhooks there. Without it, Hybridge posts the lines as embeds and sends an alert.
 5. For the role sync, give it Manage Roles and Manage Nicknames, and move its role above the synced roles.
 
 When the bot lacks a permission or a channel that a feature needs, `/config` shows the feature as disabled until the bot has it.
@@ -152,7 +152,14 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `discord.sync_nicknames` | `HYBRIDGE__DISCORD__SYNC_NICKNAMES` | `false` |
 | `discord.nickname_exempt_roles` | `HYBRIDGE__DISCORD__NICKNAME_EXEMPT_ROLES` | none, as `123,456` |
 | `discord.auto_link` | `HYBRIDGE__DISCORD__AUTO_LINK` | `true` |
-| `relay.chat_style` | `HYBRIDGE__RELAY__CHAT_STYLE` | `embed`, `card`, `head_card`, `player_card`, or `player` |
+| `relay.chat_look` | `HYBRIDGE__RELAY__CHAT_LOOK` | `card`, `embed`, or `player` |
+| `relay.card_head` | `HYBRIDGE__RELAY__CARD_HEAD` | `small`, `large`, or `off` |
+| `relay.embed_head` | `HYBRIDGE__RELAY__EMBED_HEAD` | `true` |
+| `relay.player_post` | `HYBRIDGE__RELAY__PLAYER_POST` | `text` or `card` |
+| `relay.chat_time` | `HYBRIDGE__RELAY__CHAT_TIME` | `false` |
+| `relay.hypixel_rank` | `HYBRIDGE__RELAY__HYPIXEL_RANK` | `false` |
+| `relay.guild_rank` | `HYBRIDGE__RELAY__GUILD_RANK` | `true` |
+| `relay.chat_color` | `HYBRIDGE__RELAY__CHAT_COLOR` | `rank`, `plus`, `guild_rank`, or `none` |
 | `relay.link_encoder` | `HYBRIDGE__RELAY__LINK_ENCODER` | `pridge` or `none` |
 | `relay.filtered_words` | `HYBRIDGE__RELAY__FILTERED_WORDS` | none, as `word,two words` |
 | `guild_notifications.logins` | `HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS` | `latest`, `on`, or `off` |

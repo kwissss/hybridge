@@ -129,7 +129,7 @@ fn each_change_on_the_page_is_saved_and_audited() {
     let entry = Card {
         footnote: None,
         spaced: false,
-        color: YELLOW,
+        color: Some(YELLOW),
         head: Some(CardHead::Picture(AVATAR.into())),
         sections: vec![
             "**Setting changed**\n\

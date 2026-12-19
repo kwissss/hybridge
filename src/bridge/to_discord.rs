@@ -3,6 +3,7 @@ use std::time::Instant;
 use super::cards::escaped;
 use super::chat_authors::Author;
 use super::chat_line::ClassifiedLine;
+use super::chat_look::{NameColors, Speaker};
 use super::commands::{officer_prefix, works_in_game};
 use super::{
     Action, Chat, ChatLine, Core, NO_RANK_COLOR, Rejection, RelayLine, commands::moderation::Credit,
@@ -57,14 +58,19 @@ impl Core {
                 chat,
                 rank,
                 name,
+                tag,
                 message,
             }) => {
                 let command =
                     self.prefix_command(&message, |d| works_in_game(d) || officer_prefix(d));
                 let number = self.next_chat_line();
                 let line = RelayLine {
-                    name: name.clone(),
-                    color: rank_color(rank, &colors),
+                    speaker: Box::new(Speaker {
+                        name: name.clone(),
+                        colors: name_colors(&rank, &tag, &colors),
+                        rank: rank.map(|(rank, _)| rank),
+                        tag: tag.map(|(tag, _)| tag),
+                    }),
                     text: message,
                     author: Author::Finding(number),
                 };
@@ -84,13 +90,29 @@ impl Core {
     }
 }
 
-fn rank_color(rank: Option<(String, usize)>, colors: &[(usize, u32)]) -> u32 {
-    rank.and_then(|(_, offset)| {
+// The colors start at byte offsets of the line, and the rank and the tag at their brackets. The +
+// of MVP+ and MVP++ has a color of its own.
+fn name_colors(
+    rank: &Option<(String, usize)>,
+    tag: &Option<(String, usize)>,
+    colors: &[(usize, u32)],
+) -> NameColors {
+    let at = |offset: usize| {
         colors
             .iter()
             .rev()
             .find(|&&(start, _)| start <= offset)
             .map(|&(_, color)| color)
-    })
-    .unwrap_or(NO_RANK_COLOR)
+    };
+    let plus = rank
+        .as_ref()
+        .filter(|(rank, _)| rank.starts_with("MVP+"))
+        .and_then(|(rank, offset)| at(offset + 1 + rank.find('+')?));
+    NameColors {
+        rank: (rank.as_ref())
+            .and_then(|(_, offset)| at(*offset))
+            .unwrap_or(NO_RANK_COLOR),
+        plus,
+        tag: tag.as_ref().and_then(|(_, offset)| at(*offset)),
+    }
 }

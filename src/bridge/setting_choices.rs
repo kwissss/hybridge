@@ -1,5 +1,5 @@
 use super::setting_value::{SettingKind, SettingValue};
-use super::{ChatStyle, LinkEncoder, LoginNotices};
+use super::{ChatColor, ChatLook, HeadSize, LinkEncoder, LoginNotices, PlayerPost};
 
 // A choice of a pick-one setting: its word in a variable, the store, and the menu, its name in
 // the panel's title, the audit entry, and the change history, and its label in the menu.
@@ -25,36 +25,67 @@ const fn choice(
 }
 
 // The menu lists the choices in the order of their table.
-static STYLES: [Choice; 5] = [
+static LOOKS: [Choice; 3] = [
+    choice(SettingValue::Look(ChatLook::Card), "card", "card", "Card"),
     choice(
-        SettingValue::Style(ChatStyle::Embed),
+        SettingValue::Look(ChatLook::Embed),
         "embed",
         "embed",
-        "Embed with head and name",
+        "Embed",
     ),
     choice(
-        SettingValue::Style(ChatStyle::Card),
-        "card",
-        "card",
-        "Card with name",
-    ),
-    choice(
-        SettingValue::Style(ChatStyle::HeadCard),
-        "head_card",
-        "card with head image",
-        "Card with head image",
-    ),
-    choice(
-        SettingValue::Style(ChatStyle::PlayerCard),
-        "player_card",
-        "card as the player",
-        "Card as the player",
-    ),
-    choice(
-        SettingValue::Style(ChatStyle::Player),
+        SettingValue::Look(ChatLook::AsPlayer),
         "player",
-        "text as the player",
-        "Text as the player",
+        "as the player",
+        "As the player",
+    ),
+];
+
+static HEADS: [Choice; 3] = [
+    choice(SettingValue::Head(HeadSize::Off), "off", "off", "No head"),
+    choice(
+        SettingValue::Head(HeadSize::Small),
+        "small",
+        "small",
+        "Small, before the name",
+    ),
+    choice(
+        SettingValue::Head(HeadSize::Large),
+        "large",
+        "large",
+        "Large, at the right",
+    ),
+];
+
+static POSTS: [Choice; 2] = [
+    choice(SettingValue::Post(PlayerPost::Text), "text", "text", "Text"),
+    choice(SettingValue::Post(PlayerPost::Card), "card", "card", "Card"),
+];
+
+static COLORS: [Choice; 4] = [
+    choice(
+        SettingValue::Color(ChatColor::Rank),
+        "rank",
+        "Hypixel rank",
+        "Hypixel rank's color",
+    ),
+    choice(
+        SettingValue::Color(ChatColor::Plus),
+        "plus",
+        "+ of MVP+",
+        "Color of the + in MVP+ and MVP++",
+    ),
+    choice(
+        SettingValue::Color(ChatColor::GuildRank),
+        "guild_rank",
+        "guild rank",
+        "Guild rank's color",
+    ),
+    choice(
+        SettingValue::Color(ChatColor::Plain),
+        "none",
+        "none",
+        "No color",
     ),
 ];
 
@@ -94,7 +125,10 @@ impl SettingKind {
         match self {
             SettingKind::Links => &LINKS,
             SettingKind::Logins => &LOGINS,
-            SettingKind::Style => &STYLES,
+            SettingKind::Look => &LOOKS,
+            SettingKind::Head => &HEADS,
+            SettingKind::Post => &POSTS,
+            SettingKind::Color => &COLORS,
             _ => &[],
         }
     }
@@ -123,7 +157,10 @@ impl SettingValue {
         LINKS
             .iter()
             .chain(&LOGINS)
-            .chain(&STYLES)
+            .chain(&LOOKS)
+            .chain(&HEADS)
+            .chain(&POSTS)
+            .chain(&COLORS)
             .find(|choice| choice.value == *self)
             .expect("each choice has a row")
     }

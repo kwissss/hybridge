@@ -205,15 +205,17 @@ fn a_player_whom_the_directory_does_not_know_waits_for_the_uuid() {
 }
 
 #[test]
-fn the_card_chat_style_shows_the_head_before_the_name() {
+fn the_card_look_shows_the_head_before_the_name() {
     let mut core = core_from((
-        settings().with_chat_style(ChatStyle::Card),
+        settings()
+            .with_chat_look(ChatLook::Card)
+            .with_chat_time(true),
         seen_members(&[(STEVE, "Steve", 1_600_000_000)]),
     ));
     core.handle(listed(&[(STEVE.as_str(), 77)]), Instant::now());
     let actions = relay(&mut core, line("Guild > Steve [Member]: hi all"));
     let expected = Card {
-        color: GRAY,
+        color: Some(GRAY),
         spaced: true,
         sections: vec![
             format!("{}**Steve**", head(STEVE, 77)),

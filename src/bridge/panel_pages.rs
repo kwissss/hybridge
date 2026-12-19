@@ -118,6 +118,7 @@ pages! {
     Limits in Staff, "Limits" => settings_pages::LIMITS,
     Channels in ChatTopic, "Channels" => settings_pages::CHANNELS,
     Messages in ChatTopic, "Messages" => settings_pages::MESSAGES,
+    ChatLook in ChatTopic, "Chat look" => settings_pages::CHAT_LOOK,
     Notifications in ChatTopic, "Guild notifications" => settings_pages::NOTIFICATIONS,
     Motd in ChatTopic, "MOTD" => motd_page::PAGE,
     News in ChatTopic, "Hypixel news" => settings_pages::NEWS,

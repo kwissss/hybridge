@@ -1,6 +1,5 @@
 use std::num::NonZeroU64;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -11,7 +10,7 @@ use twilight_http::{Client, Response as Posted};
 use twilight_model::channel::message::component::{
     ActionRow, Button as DiscordButton, ButtonStyle, Component,
 };
-use twilight_model::channel::message::embed::EmbedAuthor;
+use twilight_model::channel::message::embed::{EmbedAuthor, EmbedFooter};
 use twilight_model::channel::message::{
     AllowedMentions, Embed as DiscordEmbed, EmojiReactionType, Message, MessageFlags,
 };
@@ -144,7 +143,7 @@ impl Poster {
         (components, card::attachments(head))
     }
 
-    // The embed and card styles post as the bot, and the player styles through the webhook.
+    // The embed and card looks post as the bot, and a post as the player goes through the webhook.
     pub async fn post_lines(&self, channel: NonZeroU64, lines: &RelayedLines) -> Sent {
         let posted = match lines {
             RelayedLines::Embeds(embeds) => {
@@ -342,27 +341,28 @@ impl Poster {
 
 // Discord shows the timestamp in the footer, in each reader's own time zone.
 fn discord_embed(embed: &ChatEmbed) -> DiscordEmbed {
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .ok()
-        .and_then(|since| Timestamp::from_micros(since.as_micros() as i64).ok());
+    let time = (embed.time).and_then(|time| Timestamp::from_secs(time as i64).ok());
     DiscordEmbed {
         author: Some(EmbedAuthor {
-            icon_url: Some(embed.head.clone()),
+            icon_url: embed.head.clone(),
             name: embed.name.clone(),
             proxy_icon_url: None,
             url: None,
         }),
-        color: Some(embed.color),
+        color: embed.color,
         description: Some(embed.text.clone()).filter(|text| !text.is_empty()),
         fields: Vec::new(),
         flags: None,
-        footer: None,
+        footer: embed.footer.as_ref().map(|text| EmbedFooter {
+            icon_url: None,
+            proxy_icon_url: None,
+            text: text.clone(),
+        }),
         image: None,
         kind: "rich".into(),
         provider: None,
         thumbnail: None,
-        timestamp: now,
+        timestamp: time,
         title: None,
         url: None,
         video: None,

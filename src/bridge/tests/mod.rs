@@ -17,7 +17,8 @@ mod banned_joins;
 mod bans;
 mod boop;
 mod chat_authors;
-mod chat_styles;
+mod chat_look_replies;
+mod chat_looks;
 mod commands;
 mod commands_in_flight;
 mod config_changes;
@@ -219,6 +220,9 @@ fn settings() -> Settings {
         .with_auto_link(false)
         .with_hypixel_status(false)
         .with_skyblock_updates(false)
+        // Most tests check relayed lines as embeds of the name, which chat_looks.rs varies.
+        .with_chat_look(ChatLook::Embed)
+        .with_chat_guild_rank(false)
         .with_wall_start(std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000))
 }
 
@@ -243,13 +247,15 @@ fn line(text: &str) -> Event {
 
 const GRAY: u32 = 0xAAAAAA;
 
-// A relayed line in the default chat style: the name without the rank.
+// A relayed line in the embed look of the tests' settings: the name without the rank.
 fn embed(name: &str, color: u32, lines: &[&str]) -> ChatEmbed {
     ChatEmbed {
         name: name.into(),
-        head: format!("https://nmsr.nickac.dev/face/{name}?width=128"),
-        color,
+        head: Some(format!("https://nmsr.nickac.dev/face/{name}?width=128")),
+        color: Some(color),
         text: lines.join("\n"),
+        footer: None,
+        time: None,
     }
 }
 
@@ -284,7 +290,7 @@ fn join_card(section: &str) -> Action {
         card: Card {
             footnote: None,
             spaced: false,
-            color: GREEN,
+            color: Some(GREEN),
             head: None,
             sections: vec![section.into()],
             buttons: Vec::new(),

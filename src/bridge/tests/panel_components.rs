@@ -340,7 +340,7 @@ fn every_page_fits_in_the_area_choices_of_config() {
 fn a_bridge_with_disabled_features_draws_every_page_within_discords_component_limit() {
     let (settings, mut kept) = configured();
     let settings = settings
-        .with_chat_style(ChatStyle::Player)
+        .with_chat_look(ChatLook::AsPlayer)
         .with_notification_channel(Some(OTHER_CHANNEL))
         .with_waitlist_channel(None);
     kept.links = vec![super::auto_links::link(8, "Steve")];

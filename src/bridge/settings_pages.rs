@@ -103,8 +103,7 @@ pub(super) static MESSAGES: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### 📨 Messages\nChat style {} · Prefix {} · Links {} · Filtered {}",
-                core.shown(Key::ChatStyle),
+                "### 📨 Messages\nPrefix {} · Links {} · Filtered {}",
                 core.shown(Key::Prefix),
                 core.shown(Key::LinkEncoder),
                 core.shown(Key::FilteredWords),
@@ -117,6 +116,21 @@ pub(super) static MESSAGES: Page = Page {
         Level::Admin,
         Blocks::Settings("## Messages\nHow chat goes between the game and Discord."),
     )
+};
+
+pub(super) static CHAT_LOOK: Page = Page {
+    summary: Some(Summary {
+        text: |core, _| {
+            format!(
+                "### 🎨 Chat look\nLook {} · Hypixel rank {} · Guild rank {}",
+                core.shown(Key::ChatLook),
+                core.shown(Key::ChatHypixelRank),
+                core.shown(Key::ChatGuildRank),
+            )
+        },
+        button: EDIT,
+    }),
+    ..Page::new("chat_look", Level::Admin, Blocks::Settings("## Chat look"))
 };
 
 pub(super) static NOTIFICATIONS: Page = Page {
