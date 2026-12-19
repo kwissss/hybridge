@@ -298,7 +298,9 @@ fn grey(card: &Panel) -> (Vec<&str>, Option<&str>) {
                     .filter_map(|button| button.label.split_once(' '))
                     .map(|(_, label)| label),
             ),
-            Block::Text(text) if text.starts_with("-# ") => footnote = Some(text.as_str()),
+            Block::Text(text) | Block::Section { text, .. } if text.starts_with("-# ") => {
+                footnote = Some(text.as_str())
+            }
             _ => {}
         }
     }
@@ -396,6 +398,38 @@ fn a_button_that_needs_a_guild_permission_of_the_bridge_account_is_grey_without_
         let card = card_picked(&mut core, ALEX.as_str(), &[OFFICER_ROLE], later);
         assert_eq!(grey(&card), (buttons, footnote), "{permissions:?}");
     }
+}
+
+// Like a page with a game permission notice, the card tries the permission again at once and
+// reads the permissions.
+#[test]
+fn check_again_under_the_buttons_turns_them_back_on_and_reads_the_permissions() {
+    let (mut core, later) = page_open();
+    permissions_read(
+        &mut core,
+        &["Change ranks", "Invite members", "Kick Members"],
+        later,
+    );
+    let card = card_picked(&mut core, ALEX.as_str(), &[OFFICER_ROLE], later);
+    let check_again = format!("cfg:{}:check_again:members", super::panel::PANEL);
+    let footnote = Block::Section {
+        text: "-# Mute and Unmute are off until the bridge account's rank has the Mute Members permission."
+            .into(),
+        button: PanelButton {
+            id: check_again.clone(),
+            label: "Check again".into(),
+            style: Style::Secondary,
+            disabled: false,
+        },
+    };
+    assert!(card.blocks.contains(&footnote), "{card:#?}");
+    let pressed = super::panel::input(&check_again, &[], &[OFFICER_ROLE], false, "b1");
+    let checked = core.handle(pressed, later);
+    assert_eq!(grey(panel_of(&checked)), (vec![], None));
+    assert!(
+        sends_over_time(&mut core, checked, later)
+            .contains(&Action::SendInGame("g mypermissions".into()))
+    );
 }
 
 // The page opens again and reads this member list.

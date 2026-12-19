@@ -247,7 +247,20 @@ impl Core {
                 .chunks(BUTTONS_IN_A_ROW)
                 .map(|row| Block::Buttons(row.to_vec())),
         );
-        blocks.extend(footnote(&greys).map(Block::Text));
+        let permission = greys
+            .iter()
+            .any(|(_, grey)| matches!(grey, Grey::Permission(_)));
+        blocks.extend(footnote(&greys).map(|text| {
+            if permission {
+                let check = Control::CheckAgain(Area::Members);
+                Block::Section {
+                    text,
+                    button: button(panel, check, "Check again", Style::Secondary),
+                }
+            } else {
+                Block::Text(text)
+            }
+        }));
         let asking = shown
             .asks
             .filter(|(id, _)| self.moderation.confirmations.contains_key(id));
