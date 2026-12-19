@@ -162,6 +162,66 @@ fn a_card_post_of_an_unknown_author_waits_for_the_head_from_the_lines_lookup() {
     );
 }
 
+fn head_card_post(head: Option<CardHead>) -> Action {
+    let card = Card {
+        color: GRAY,
+        head,
+        sections: vec!["**Steve**\nhi all".into()],
+        ..notification("", GRAY)
+    };
+    Action::PostChat(ChatPost {
+        channel: GUILD_CHANNEL,
+        lines: RelayedLines::Card(card),
+        relayed: vec![Relayed {
+            chat: Chat::Guild,
+            messages: 1,
+        }],
+    })
+}
+
+// The thumbnail needs the author's UUID and no head emoji, so the post waits for the lookup
+// also before the bridge lists the head emojis.
+#[test]
+fn a_head_card_post_of_an_unknown_author_waits_for_the_thumbnail_from_the_lines_lookup() {
+    let (mut core, now) = ready_core_with(settings().with_chat_style(ChatStyle::HeadCard));
+    core.handle(command_line("hi all"), now);
+    let later = now + Duration::from_secs(1);
+    let held = core.handle(Event::Tick, later);
+    assert!(
+        !held
+            .iter()
+            .any(|action| matches!(action, Action::PostChat(_))),
+        "{held:?}"
+    );
+    assert_eq!(
+        without_saves(core.handle(mojang("Steve"), later)),
+        [head_card_post(Some(CardHead::Thumbnail(STEVE)))]
+    );
+}
+
+// Without a UUID, the post looks like one in the card style without a head.
+#[test]
+fn a_head_card_post_goes_without_the_thumbnail_when_mojang_cannot_name_the_author_in_time() {
+    let (mut core, now) = ready_core_with(settings().with_chat_style(ChatStyle::HeadCard));
+    core.handle(command_line("hi all"), now);
+    let later = now + Duration::from_secs(1);
+    core.handle(Event::Tick, later);
+    assert_eq!(
+        without_saves(core.handle(no_player("steve"), later)),
+        [head_card_post(None)]
+    );
+
+    let (mut core, now) = ready_core_with(settings().with_chat_style(ChatStyle::HeadCard));
+    core.handle(command_line("hi all"), now);
+    core.handle(Event::Tick, now + Duration::from_secs(1));
+    let early = now + Duration::from_millis(5900);
+    assert_eq!(without_saves(core.handle(Event::Tick, early)), []);
+    assert_eq!(
+        without_saves(core.handle(Event::Tick, now + Duration::from_secs(6))),
+        [head_card_post(None)]
+    );
+}
+
 // The post goes out after Mojang found no player, in a style that names the player, with a
 // head emoji or by a webhook's message ID.
 #[test]

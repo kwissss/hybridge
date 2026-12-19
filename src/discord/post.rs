@@ -124,9 +124,13 @@ impl Poster {
         match &card.head {
             Some(CardHead::Thumbnail(uuid)) => self.heads.of(*uuid).await,
             Some(CardHead::Picture(url)) => Head::Url(url.clone()),
-            Some(CardHead::Emoji(_) | CardHead::Notification(_) | CardHead::ChatLine(_)) | None => {
-                Head::Missing
-            }
+            Some(
+                CardHead::Emoji(_)
+                | CardHead::Notification(_)
+                | CardHead::ChatLine(_)
+                | CardHead::ChatLineThumbnail(_),
+            )
+            | None => Head::Missing,
         }
     }
 

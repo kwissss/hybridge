@@ -50,6 +50,10 @@ fn styled_lines(style: ChatStyle, text: &str) -> RelayedLines {
             text: text.into(),
         }]),
         ChatStyle::Card => RelayedLines::Card(lines_card(&format!("**Steve**\n{text}"))),
+        ChatStyle::HeadCard => RelayedLines::Card(Card {
+            head: Some(CardHead::Thumbnail(STEVE)),
+            ..lines_card(&format!("**Steve**\n{text}"))
+        }),
         ChatStyle::PlayerCard => RelayedLines::PlayerCard {
             player: steve(),
             card: lines_card(text),
@@ -76,14 +80,15 @@ fn expected_post(style: ChatStyle, text: &str, messages: u32) -> Action {
         relayed: relayed(messages),
     };
     match style {
-        ChatStyle::Embed | ChatStyle::Card => Action::PostChat(post),
+        ChatStyle::Embed | ChatStyle::Card | ChatStyle::HeadCard => Action::PostChat(post),
         _ => untagged_post(Post::Chat(post)),
     }
 }
 
-const STYLES: [ChatStyle; 4] = [
+const STYLES: [ChatStyle; 5] = [
     ChatStyle::Embed,
     ChatStyle::Card,
+    ChatStyle::HeadCard,
     ChatStyle::PlayerCard,
     ChatStyle::Player,
 ];
@@ -125,6 +130,30 @@ fn lines_of_one_player_join_one_post_in_each_style() {
     }
 }
 
+// Discord allows 4000 characters of text in a card. The head card style has no head emoji in
+// its text, so "**Steve**", a line break, and 3990 characters of lines fill one card.
+#[test]
+fn a_head_card_holds_4000_characters_of_text() {
+    let mut core = styled(ChatStyle::HeadCard);
+    let now = Instant::now();
+    let mut lines = vec!["a".repeat(99); 39];
+    lines.push("b".repeat(90));
+    let mut actions = Vec::new();
+    for text in lines.iter().chain([&"c".to_string()]) {
+        actions.extend(core.handle(steve_says(text), now));
+    }
+    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+    let full = lines.join("\n");
+    assert_eq!(full.chars().count(), 3990);
+    assert_eq!(
+        without_last_seen(actions),
+        [
+            expected_post(ChatStyle::HeadCard, &full, 40),
+            expected_post(ChatStyle::HeadCard, "c", 1),
+        ]
+    );
+}
+
 // A webhook posts as the player, so the bridge finds the player of a reply to it by the message
 // ID of the post. The bot's embed and card name the player themselves.
 #[test]
@@ -153,6 +182,14 @@ fn a_reply_to_a_relayed_line_names_the_player_in_each_style() {
         ),
         (
             ChatStyle::Card,
+            Reply {
+                author: bot(),
+                bridge_post: Some(BridgePost::Card("**Steve**\nhi all".into())),
+                message: POST,
+            },
+        ),
+        (
+            ChatStyle::HeadCard,
             Reply {
                 author: bot(),
                 bridge_post: Some(BridgePost::Card("**Steve**\nhi all".into())),
