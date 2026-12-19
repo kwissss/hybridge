@@ -371,6 +371,7 @@ impl Core {
 
     pub fn handle(&mut self, event: Event, now: Instant) -> Vec<Action> {
         let stopping = event == Event::ShuttingDown;
+        let pressed = routes::pressed(&event);
         let first = self.started.is_none();
         if first {
             self.start_mutes(now);
@@ -413,7 +414,9 @@ impl Core {
         self.show_on_cards(&mut actions);
         actions.extend(self.redraw_changed_panels(now));
         self.address(&mut actions, now);
-        self.place_head_emojis(actions, stopping, now)
+        let mut actions = self.place_head_emojis(actions, stopping, now);
+        routes::answer_unanswered(&mut actions, pressed);
+        actions
     }
 
     // The core knows the channels, so it addresses what the adapter posts for it, and it

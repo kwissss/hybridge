@@ -22,3 +22,40 @@ fn a_control_that_this_build_does_not_know_shows_the_closed_panel() {
         );
     }
 }
+
+// Discord shows "This interaction failed" under a press that gets no answer within 3 seconds.
+// A press or form that nothing answers ends the wait and leaves its message as it is.
+#[test]
+fn a_press_or_form_that_nothing_answers_leaves_its_message_as_it_is() {
+    let interaction = Interaction {
+        id: NonZeroU64::new(700).unwrap(),
+        token: "b1".into(),
+    };
+    let press = Event::ButtonPress(ButtonPress {
+        interaction: interaction.clone(),
+        button: "gone:1".into(),
+        user: NonZeroU64::new(8).unwrap(),
+        author: user("Bob"),
+        roles: Vec::new(),
+        manager: false,
+        server: Some(SERVER),
+    });
+    let form = Event::ModalSubmit(ModalSubmit {
+        interaction: interaction.clone(),
+        modal: "gone:1".into(),
+        values: vec!["x".into()],
+        user: NonZeroU64::new(8).unwrap(),
+        author: user("Bob"),
+        roles: Vec::new(),
+    });
+    for event in [press, form] {
+        let (mut core, now) = ready_core();
+        assert_eq!(
+            core.handle(event, now),
+            [Action::Respond {
+                interaction: interaction.clone(),
+                response: Response::Unchanged,
+            }]
+        );
+    }
+}
