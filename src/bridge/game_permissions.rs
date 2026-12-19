@@ -53,8 +53,8 @@ fn listed<'a>(lines: &[&'a str]) -> Option<Vec<&'a str>> {
 
 const RETRY: Duration = Duration::from_secs(86_400);
 
-// When Hypixel or a read of the permissions refused each permission to a feature that runs on its
-// own. The feature stays off until it tries again.
+// When Hypixel or a read of the permissions refused each permission to the bridge account. The
+// features and member card buttons that need it stay off until it tries again.
 #[derive(Default)]
 pub(super) struct GameRefusals(HashMap<GamePermission, Instant>);
 
