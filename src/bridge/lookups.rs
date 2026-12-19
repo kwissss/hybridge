@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::PlayerUuid;
 use super::fetch_queue::{ApiResponse, Fetch, Fetched, unavailable};
-use super::guild_api::{ApiGuild, members_of};
+use super::guild_api::{ApiGuild, guild_of};
 
 // Hypixel's API policy asks for caching of hours, and a switch to another profile
 // shows after this long.
@@ -91,11 +91,7 @@ impl Question {
                     .ok_or(text);
                 Answer::DiscordName(uuid, named)
             }
-            Question::Guild(_) => Answer::Guild(
-                members_of(body)
-                    .map(|members| ApiGuild { members })
-                    .ok_or(text),
-            ),
+            Question::Guild(_) => Answer::Guild(guild_of(body).ok_or(text)),
         }
     }
 }
@@ -218,7 +214,7 @@ impl Lookups {
                 PROFILES_TTL,
                 !matches!(profiles_of(&response.body, *uuid), Profiles::NotAList),
             ),
-            Fetch::Guild(_) => (GUILD_TTL, members_of(&response.body).is_some()),
+            Fetch::Guild(_) => (GUILD_TTL, guild_of(&response.body).is_some()),
             // A member may have just set their Discord name in the game.
             // The player directory takes Mojang's answers.
             Fetch::Player(_)

@@ -15,7 +15,7 @@ pub(super) struct PickedRank {
     pub(super) chosen: bool,
 }
 
-// The offered guild ranks in the member list's order with the guild's spelling, then each
+// The offered guild ranks in the guild's order with the guild's spelling, then each
 // chosen rank that is not offered, and the note to show while the member list is unread.
 pub(super) struct RankPicker {
     pub(super) ranks: Vec<PickedRank>,

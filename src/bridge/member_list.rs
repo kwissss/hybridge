@@ -181,7 +181,7 @@ impl Core {
             self.member_list.known && rank_of(&self.member_list.members) != rank_of(&members);
         let list = &mut self.member_list;
         list.members = members;
-        list.ranks = GuildRanks::new(ranks);
+        list.ranks.listed(ranks);
         list.known = true;
         list.wanted = false;
         list.reading = false;
@@ -286,6 +286,10 @@ impl Core {
 
     pub(super) fn guild_ranks(&self) -> &GuildRanks {
         &self.member_list.ranks
+    }
+
+    pub(super) fn guild_data_ranks(&mut self, ranks: Vec<Rank>) {
+        self.member_list.ranks.api(ranks);
     }
 
     // None until the first full member list.

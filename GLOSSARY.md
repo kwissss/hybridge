@@ -113,7 +113,7 @@ A feature that the bridge does not run because it lacks a permission: on Discord
 _Avoid_: Warning, broken feature, missing permission alert
 
 **Rank picker**:
-The guild's ranks on a page, for an admin to choose from: the protected ranks, the rank roles, a rank ceiling, or the ranks of the rank rules. It lists the guild's ranks in the member list's order, then each chosen rank that the guild does not have. It matches a rank in any case, as Hypixel does, and shows the guild's spelling. The pickers of the protected ranks, a rank ceiling, and the rank rules offer only the ranks in the rank reach. Until the bridge reads the member list, a note says that the ranks are on their way, or, while the bridge is not connected to Hypixel, that they show once it is.
+The guild's ranks on a page, for an admin to choose from: the protected ranks, the rank roles, a rank ceiling, or the ranks of the rank rules. It lists the guild's ranks in their order, highest first, then each chosen rank that the guild does not have. It matches a rank in any case, as Hypixel does, and shows the guild's spelling. The pickers of the protected ranks, a rank ceiling, and the rank rules offer only the ranks in the rank reach. Until the bridge reads the member list, a note says that the ranks are on their way, or, while the bridge is not connected to Hypixel, that they show once it is.
 _Avoid_: Rank selector, rank menu
 
 **MOTD**:
@@ -141,7 +141,7 @@ The experience that a guild member earns for the guild by playing on Hypixel. Th
 _Avoid_: GEXP, GXP
 
 **Guild data**:
-The guild's data from the Hypixel API: its members by UUID, with each member's join date and guild experience. The bridge reads it, with a fresh member list, only when the Members, Purge, or Automatic ranks page opens, or for the daily run of automatic ranks, never on a timer, because Hypixel's API policy allows guild activity tracking only at a slow rate. The guild data keeps the time of its read, and it stays until the next read, except that a leave or kick removes the member. Without a Hypixel API key, the bridge has no guild data.
+The guild's data from the Hypixel API: its members by UUID, with each member's join date and guild experience, and its ranks. The bridge reads it, with a fresh member list, only when the Members, Purge, or Automatic ranks page opens, or for the daily run of automatic ranks, never on a timer, because Hypixel's API policy allows guild activity tracking only at a slow rate. The guild data keeps the time of its read, and it stays until the next read, except that a leave or kick removes the member. Without a Hypixel API key, the bridge has no guild data.
 _Avoid_: Guild API data, guild info
 
 **Member facts**:
@@ -281,7 +281,7 @@ An admin's choice on the Permissions page that lets the members of a Discord rol
 _Avoid_: Grant, override, whitelist
 
 **Guild rank**:
-A rank in the guild, such as Member or Officer. Hypixel takes a rank's name in any case, so the bridge matches a rank in any case everywhere: in settings, rank rules, rank ceilings, invites, and the /online filter. It shows the guild's spelling where it knows it. The member list gives the guild's ranks in order, highest first. A rank's place in that order says which of two ranks is higher. In the code, a guild rank is a `Rank` and its place is a `Place`.
+A rank in the guild, such as Member or Officer. Hypixel takes a rank's name in any case, so the bridge matches a rank in any case everywhere: in settings, rank rules, rank ceilings, invites, and the /online filter. It shows the guild's spelling where it knows it. The member list names only the ranks that members hold, and the guild data names every rank but the Guild Master, which is the top rank. The bridge joins the two into the guild's ranks in order, highest first, and keeps a rank that only the member list names. A rank's place in that order says which of two ranks is higher. In the code, a guild rank is a `Rank` and its place is a `Place`.
 _Avoid_: Guild role
 
 **Rank limit**:

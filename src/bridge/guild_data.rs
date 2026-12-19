@@ -110,6 +110,7 @@ impl Core {
     ) -> Vec<Action> {
         let mut actions = Vec::new();
         if let Ok(guild) = &guild {
+            self.guild_data_ranks(guild.ranks.clone());
             for (uuid, member) in &guild.members {
                 actions.extend(self.joined_on(*uuid, member.joined));
                 actions.extend(self.find_name(*uuid, now));
