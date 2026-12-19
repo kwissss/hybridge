@@ -131,7 +131,8 @@ pub(super) fn core_with_members(start: impl Start) -> (Core, Instant) {
         members(&mut core, now),
         [Action::Fetch(Fetch::Player(POLARBLUNK))]
     );
-    (core, now)
+    let later = guild_info_sent(&mut core, now);
+    (core, later)
 }
 
 // PolarBlunk's profile names kwis., which the Discord search finds.

@@ -50,12 +50,12 @@ fn a_rank_rules_change_shows_in_the_closed_panel_and_the_change_history() {
     assert_eq!(
         last_change_line(&mut core, now),
         Some(Block::Text(
-            "-# Last change by <@7> · <t:1700000008:R>".into()
+            "-# Last change by <@7> · <t:1700000010:R>".into()
         ))
     );
     assert_eq!(
         recent_changes(&mut core, now),
-        "-# <@7> changed the rank rules · <t:1700000008:R>"
+        "-# <@7> changed the rank rules · <t:1700000010:R>"
     );
     assert_eq!(
         closed_after_idle(&mut core, now),

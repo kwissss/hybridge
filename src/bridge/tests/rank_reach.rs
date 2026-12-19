@@ -43,8 +43,8 @@ fn guild_members() -> Kept {
 
 fn picker(list: Vec<Event>) -> Vec<String> {
     let (mut core, now) = ranks_read_from(settings(), list);
-    let page = core.handle(click("area:purge", &[], "b1"), now);
-    rank_buttons(panel_of(&page), ":protect:")
+    let page = core.handle(click("area:auto_ranks", &[], "b1"), now);
+    rank_buttons(panel_of(&page), ":choose:")
         .into_iter()
         .map(|(rank, _)| rank.to_string())
         .collect()

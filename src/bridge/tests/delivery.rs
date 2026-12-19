@@ -195,17 +195,19 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
         ),
         (Event::Tick, 3, vec![read_sent()]),
         (all_permissions_packet(), 3, vec![]),
-        (discord_with_id(1, "one"), 4, vec![gc("Alice: one")]),
+        (Event::Tick, 4, vec![guild_info_read()]),
+        (guild_info_packet(), 4, vec![]),
+        (discord_with_id(1, "one"), 5, vec![gc("Alice: one")]),
         (
             line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: one"),
-            4,
+            5,
             vec![Action::RelayedToGame(Chat::Guild)],
         ),
-        (line(repeat), 4, vec![]),
-        (discord_with_id(2, "two"), 5, vec![gc("Alice: two")]),
-        (line(repeat), 5, vec![rejected(two)]),
         (line(repeat), 5, vec![]),
-        (Event::Tick, 6, vec![]),
+        (discord_with_id(2, "two"), 6, vec![gc("Alice: two")]),
+        (line(repeat), 6, vec![rejected(two)]),
+        (line(repeat), 6, vec![]),
+        (Event::Tick, 7, vec![]),
     ];
     for (step, (event, s, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
@@ -326,10 +328,12 @@ fn a_muted_bridge_account_raises_one_alert() {
         ),
         (Event::Tick, 3, vec![read_sent()]),
         (all_permissions_packet(), 3, vec![]),
-        (discord_with_id(1, "one"), 4, vec![gc("Alice: one")]),
+        (Event::Tick, 4, vec![guild_info_read()]),
+        (guild_info_packet(), 4, vec![]),
+        (discord_with_id(1, "one"), 5, vec![gc("Alice: one")]),
         (
             line(mute),
-            4,
+            5,
             vec![
                 rejected(one),
                 alert(
@@ -343,12 +347,12 @@ fn a_muted_bridge_account_raises_one_alert() {
         ),
         (
             line("Guild > [MVP+] Steve [Officer]: still here"),
-            4,
+            5,
             vec![],
         ),
         (
             Event::Tick,
-            5,
+            6,
             vec![chat_post(
                 GUILD_CHANNEL,
                 vec![embed("Steve", GRAY, &["still here"])],
@@ -356,12 +360,12 @@ fn a_muted_bridge_account_raises_one_alert() {
                 1,
             )],
         ),
-        (discord_with_id(2, "two"), 5, vec![gc("Alice: two")]),
-        (line(mute), 5, vec![rejected(two)]),
-        (discord_with_id(3, "three"), 6, vec![gc("Alice: three")]),
+        (discord_with_id(2, "two"), 6, vec![gc("Alice: two")]),
+        (line(mute), 6, vec![rejected(two)]),
+        (discord_with_id(3, "three"), 7, vec![gc("Alice: three")]),
         (
             line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: three"),
-            6,
+            7,
             vec![
                 Action::RelayedToGame(Chat::Guild),
                 alert("The bridge account can speak again.", GREEN),
@@ -392,6 +396,8 @@ fn a_muted_bridge_account_checks_again_every_five_minutes() {
     core.handle(member_list_packet(), at(2));
     assert_eq!(sends(core.handle(Event::Tick, at(3))), [read_sent()]);
     core.handle(all_permissions_packet(), at(3));
+    assert_eq!(sends(core.handle(Event::Tick, at(4))), [guild_info_read()]);
+    core.handle(guild_info_packet(), at(4));
     assert_eq!(sends(core.handle(Event::Tick, at(300))), []);
     assert_eq!(sends(core.handle(Event::Tick, at(301))), [online_line()]);
     core.handle(line(mute), at(301));

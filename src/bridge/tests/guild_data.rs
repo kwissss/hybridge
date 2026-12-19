@@ -28,6 +28,7 @@ fn with_a_key_the_page_shows_guild_experience_and_the_join_date() {
 fn a_second_opening_within_an_hour_uses_the_cached_guild() {
     let (mut core, later) = opened_with_key();
     core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), later);
+    guild_info_sent(&mut core, later);
     let again = later + Duration::from_secs(59 * 60);
     let opened = officer_opens(&mut core, again);
     assert_eq!(fetches(&opened), Vec::<&Fetch>::new());
