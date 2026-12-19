@@ -97,6 +97,7 @@ pub(super) fn open_waitlist() -> (Settings, Kept) {
 #[test]
 fn an_admin_opens_the_waitlist_with_a_sign_up_channel() {
     let (mut core, now) = ready_core();
+    core.handle(sign_up_access(true), now);
     core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
     let channel = SIGN_UP_CHANNEL.to_string();
     let actions = core.handle(
@@ -135,7 +136,8 @@ fn a_refused_sign_up_message_alerts_the_admins() {
     let start = || {
         let mut core = core_from(settings().with_waitlist_channel(Some(id(SIGN_UP_CHANNEL))));
         let now = Instant::now();
-        let post = core.handle(Event::Tick, now);
+        core.handle(Event::Tick, now);
+        let post = core.handle(sign_up_access(true), now);
         (core, now, post)
     };
     let (mut core, now, post) = start();
@@ -159,15 +161,33 @@ fn a_refused_sign_up_message_alerts_the_admins() {
 #[test]
 fn the_sign_up_message_is_posted_at_start_when_it_is_missing() {
     let mut core = core_from(settings().with_waitlist_channel(Some(id(SIGN_UP_CHANNEL))));
+    let now = Instant::now();
+    assert_eq!(core.handle(Event::Tick, now), []);
     assert_eq!(
-        untagged(core.handle(Event::Tick, Instant::now())),
+        untagged(core.handle(sign_up_access(true), now)),
         [untagged_post(Post::Card {
             channel: id(SIGN_UP_CHANNEL),
             card: sign_up(EMPTY, "Nobody is waiting."),
         })]
     );
+    assert_eq!(core.handle(sign_up_access(true), now), []);
     let mut core = core_from(open_waitlist());
-    assert_eq!(core.handle(Event::Tick, Instant::now()), []);
+    assert_eq!(core.handle(Event::Tick, now), []);
+}
+
+#[test]
+fn no_sign_up_message_goes_to_a_channel_the_bot_cannot_post_in() {
+    let mut core = core_from(settings().with_waitlist_channel(Some(id(SIGN_UP_CHANNEL))));
+    let now = Instant::now();
+    core.handle(Event::Tick, now);
+    assert_eq!(core.handle(sign_up_access(false), now), []);
+}
+
+fn sign_up_access(can_post: bool) -> Event {
+    bot_access(BotAccess {
+        channels: [(id(SIGN_UP_CHANNEL), can_post)].into(),
+        ..BotAccess::default()
+    })
 }
 
 #[test]

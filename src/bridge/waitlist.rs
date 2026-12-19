@@ -38,6 +38,8 @@ pub struct Waitlist {
     // A read of the guild info for a free slot is on its way.
     pub(super) checking: bool,
     pub(super) last_check: Option<Instant>,
+    // The sign-up message waits for Discord to tell whether the bot can post in its channel.
+    pub(super) sign_up_waits: bool,
 }
 
 impl Waitlist {
@@ -137,6 +139,10 @@ impl Core {
             .collect();
         if !actions.is_empty() {
             actions.push(self.save_waitlist(now));
+        }
+        self.waitlist.sign_up_waits = !self.access().known();
+        if self.waitlist.sign_up_waits {
+            return actions;
         }
         if let Some(channel) = self.access().waitlist_channel() {
             let card = sign_up_card(self.waitlist.queue.len());

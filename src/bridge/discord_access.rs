@@ -46,6 +46,10 @@ pub(super) struct Access<'a> {
 }
 
 impl Access<'_> {
+    pub(super) fn known(&self) -> bool {
+        self.bot.is_some()
+    }
+
     pub(super) fn can_post(&self, channel: NonZeroU64) -> bool {
         self.bot
             .is_none_or(|bot| bot.channels.get(&channel) != Some(&false))
@@ -153,6 +157,10 @@ impl Core {
     ) -> Vec<Action> {
         let able = self.able();
         self.discord_access.servers.insert(server, access);
-        self.start_able(able, now)
+        let mut actions = self.start_able(able, now);
+        if self.waitlist.sign_up_waits && self.access().known() {
+            actions.extend(self.waitlist_moved(now));
+        }
+        actions
     }
 }
