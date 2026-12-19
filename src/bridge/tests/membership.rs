@@ -77,6 +77,30 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
     );
 }
 
+// Reported, not captured: what Hypixel shows the bridge account after /g leave.
+const LEFT: &str = "You left the guild!";
+
+#[test]
+fn leave_answers_with_the_accounts_own_leave() {
+    let (mut core, now) = core_in_guild();
+    core.handle(admin_slash("leave", &[]), now);
+    core.handle(press("confirm:600", "b1"), now);
+    core.handle(submit("TEST Guild Pls Ignore"), now);
+    let left = core.handle(line(LEFT), now);
+    assert!(
+        left.contains(&super::moderation::result("m1", "Leave", LEFT, GREEN)),
+        "{left:?}"
+    );
+    assert!(
+        left.contains(&audit("Leave", "/leave", LEFT, GREEN)),
+        "{left:?}"
+    );
+    assert!(
+        left.contains(&Action::SetAccountState(AccountState::OutsideGuild)),
+        "{left:?}"
+    );
+}
+
 #[test]
 fn leave_looks_up_an_unknown_guild_name_first() {
     let (mut core, now) = ready_core();

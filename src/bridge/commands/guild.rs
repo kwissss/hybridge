@@ -218,7 +218,7 @@ pub const LEAVE: Definition = Definition {
                 wrong: "guild's name",
                 doing: "Leaving",
             }),
-            ..plain(leave_line, never)
+            ..plain(leave_line, left)
         },
     )
 };
@@ -435,6 +435,10 @@ fn accepted(reply: &Reply) -> bool {
 // The guild announces the bridge account's own join.
 fn joined(reply: &Reply) -> bool {
     reply.by_bridge && reply.line.contains(" joined the guild!")
+}
+
+fn left(reply: &Reply) -> bool {
+    reply.line == "You left the guild!"
 }
 
 fn slowed(reply: &Reply) -> bool {
