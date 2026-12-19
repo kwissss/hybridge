@@ -317,3 +317,42 @@ fn a_lookups_failure_escapes_the_name_on_discord_only() {
         ]
     );
 }
+
+fn request_from(player: &str) -> Event {
+    line(&join_requests::REQUEST.replace("Steve", player))
+}
+
+fn request_facts(actions: &[Action]) -> &str {
+    match actions.iter().find_map(|action| match action {
+        Action::Post {
+            post: Post::Card { card, .. },
+            ..
+        } => Some(card),
+        _ => None,
+    }) {
+        Some(card) => &card.sections[1],
+        None => panic!("no join card: {actions:?}"),
+    }
+}
+
+#[test]
+fn a_join_requests_facts_escape_the_name() {
+    let (mut core, now) = connected_core();
+    core.handle(request_from("_Steve_K_"), now);
+    core.handle(steve_k_found(), now);
+    let profiles = fetched(Fetch::Profiles(STEVE), lookups::HYPIXEL_NO_PROFILES);
+    let facts = request_facts(&core.handle(profiles, now)).to_string();
+    assert!(
+        facts.ends_with(
+            "📈 Couldn't check the SkyBlock level. \\_Steve\\_K\\_ has no SkyBlock profile."
+        ),
+        "{facts}"
+    );
+    let (mut core, now) = core_with_ban(ban("griefing", None));
+    core.handle(request_from("_Nobody_"), now);
+    let facts = request_facts(&core.handle(no_player("_nobody_"), now)).to_string();
+    assert!(
+        facts.contains("⚠️ Couldn't check the bans. No player is named \\_Nobody\\_."),
+        "{facts}"
+    );
+}
