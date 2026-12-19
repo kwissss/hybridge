@@ -502,58 +502,6 @@ fn a_rejected_hypixel_key_alerts_once_and_shows_in_the_panel() {
 }
 
 #[test]
-fn the_rank_roles_page_reads_the_ranks_and_shows_them_when_they_arrive() {
-    let (mut core, now) = ready_core();
-    // The overview asks for the member list too.
-    let page = core.handle(
-        input("open:rank_roles", &[], &[ADMIN_ROLE], false, "b1"),
-        now,
-    );
-    assert!(text(panel_of(&page)).contains("Reading the guild's ranks from its member list…"));
-    let sent = sends_over_time(&mut core, page, now);
-    assert!(
-        sent.contains(&Action::SendInGame("g members".into())),
-        "{sent:?}"
-    );
-    let list = [
-        "-----------------------------------------------------",
-        "Guild Name: TEST Guild Pls Ignore",
-        "",
-        "                             -- Guild Master --",
-        "[VIP+] KRISTIAAAAAAAAAN ●  ",
-        "",
-        "                             -- Officer --",
-        "[VIP] Steve ●  ",
-        "Total Members: 2",
-        "Online Members: 1",
-        "-----------------------------------------------------",
-    ];
-    let later = now + Duration::from_secs(6);
-    let edits: Vec<Action> = list
-        .iter()
-        .flat_map(|line_text| core.handle(line(line_text), later))
-        .filter(|action| matches!(action, Action::EditPanel { .. }))
-        .collect();
-    let [Action::EditPanel { token, panel }] = edits.as_slice() else {
-        panic!("{edits:?}");
-    };
-    assert_eq!(token, "b1");
-    let ranks: Vec<&str> = panel
-        .blocks
-        .iter()
-        .filter_map(|block| match block {
-            Block::Select(Select::Roles { placeholder, .. })
-                if placeholder.starts_with("Role for") =>
-            {
-                Some(placeholder.as_str())
-            }
-            _ => None,
-        })
-        .collect();
-    assert_eq!(ranks, ["Role for Guild Master", "Role for Officer"]);
-}
-
-#[test]
 fn the_api_key_is_checked_at_start_and_open_panels_show_the_result() {
     let (mut core, now) = ready_core();
     assert!(text(&open(&mut core, now)).contains("API key set, checking it with Hypixel"));

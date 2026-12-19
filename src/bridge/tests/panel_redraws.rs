@@ -1,4 +1,4 @@
-use super::panel::{input, labels, panel_of};
+use super::panel::{input, labels, panel_of, text};
 use super::*;
 
 const OTHER_PANEL: u64 = 910;
@@ -104,4 +104,56 @@ fn an_open_panel_gets_at_most_one_edit_in_2_seconds() {
         "{:?}",
         labels(panel)
     );
+}
+
+#[test]
+fn the_rank_roles_page_reads_the_ranks_and_shows_them_when_they_arrive() {
+    let (mut core, now) = ready_core();
+    // The overview asks for the member list too.
+    let page = core.handle(
+        input("open:rank_roles", &[], &[ADMIN_ROLE], false, "b1"),
+        now,
+    );
+    assert!(text(panel_of(&page)).contains("Reading the guild's ranks from its member list…"));
+    let sent = sends_over_time(&mut core, page, now);
+    assert!(
+        sent.contains(&Action::SendInGame("g members".into())),
+        "{sent:?}"
+    );
+    let list = [
+        "-----------------------------------------------------",
+        "Guild Name: TEST Guild Pls Ignore",
+        "",
+        "                             -- Guild Master --",
+        "[VIP+] KRISTIAAAAAAAAAN ●  ",
+        "",
+        "                             -- Officer --",
+        "[VIP] Steve ●  ",
+        "Total Members: 2",
+        "Online Members: 1",
+        "-----------------------------------------------------",
+    ];
+    let later = now + Duration::from_secs(6);
+    let edits: Vec<Action> = list
+        .iter()
+        .flat_map(|line_text| core.handle(line(line_text), later))
+        .filter(|action| matches!(action, Action::EditPanel { .. }))
+        .collect();
+    let [Action::EditPanel { token, panel }] = edits.as_slice() else {
+        panic!("{edits:?}");
+    };
+    assert_eq!(token, "b1");
+    let ranks: Vec<&str> = panel
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Select(Select::Roles { placeholder, .. })
+                if placeholder.starts_with("Role for") =>
+            {
+                Some(placeholder.as_str())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(ranks, ["Role for Guild Master", "Role for Officer"]);
 }
