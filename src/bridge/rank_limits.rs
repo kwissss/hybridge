@@ -5,6 +5,7 @@ use super::commands::guild::RankChange;
 use super::commands::{Level, failure_card};
 use super::member_list::ListWanted;
 use super::officer_actions::{Lookup, Officer, OfficerAction, Reply, Work};
+use super::rank_reach::RANK_UNKNOWN;
 use super::{Action, Core};
 
 const NO_RANK: &str = "You can't give ranks without a guild rank or a role with a rank ceiling.";
@@ -80,9 +81,8 @@ impl Core {
         }
         let ranks = self.guild_ranks();
         let refuse = |text: String| Blocked::Refused(text);
-        let account = self
-            .account_place()
-            .ok_or_else(|| refuse("The bridge account's guild rank is not known yet.".into()))?;
+        let reach = self.rank_reach();
+        let account = reach.account().ok_or_else(|| refuse(RANK_UNKNOWN.into()))?;
         let limit = self
             .rank_limit(&action.officer)
             .ok_or_else(|| refuse(NO_RANK.into()))?;
@@ -118,7 +118,7 @@ impl Core {
                 .place(&asked.named)
                 .ok_or_else(|| refuse(format!("The guild has no rank named {}.", asked.named)))?,
         };
-        if given <= account {
+        if !reach.reaches(given) {
             return Err(refuse(format!(
                 "The bridge account can only give ranks below its own, {}.",
                 ranks.name(account)
@@ -139,7 +139,7 @@ impl Core {
     // gives at most the rank below their own guild rank, or the highest rank ceiling of their
     // roles, whichever is higher. None for an officer with neither.
     fn rank_limit(&self, officer: &Officer) -> Option<usize> {
-        let below_account = self.account_place()? + 1;
+        let below_account = self.rank_reach().account()? + 1;
         if officer.level >= Level::Admin {
             return Some(below_account);
         }
@@ -158,24 +158,6 @@ impl Core {
             .chain(ceiling)
             .min()
             .map(|limit| limit.max(below_account))
-    }
-
-    pub(super) fn account_place(&self) -> Option<usize> {
-        let rank = self.listed_rank(self.bridge_account.uuid()?)?;
-        self.guild_ranks().place(rank)
-    }
-
-    // The highest place below the bridge account's rank, or below Guild Master while its rank
-    // is not known.
-    pub(super) fn below_account(&self) -> usize {
-        self.account_place().map_or(1, |own| own + 1)
-    }
-
-    // The ranks that the bridge account can give, highest first.
-    pub(super) fn ranks_to_give(&self) -> Vec<String> {
-        let ranks = self.guild_ranks().names();
-        let below = self.account_place().map_or(ranks.len(), |own| own + 1);
-        ranks[below..].to_vec()
     }
 
     // The actions that waited for the member list.

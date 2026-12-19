@@ -27,10 +27,12 @@ impl Core {
             Some(Kind::Rank) => {
                 self.want_member_list(ListWanted::Any);
                 let typed = request.typed.to_ascii_lowercase();
-                self.ranks_to_give()
-                    .into_iter()
+                self.rank_reach()
+                    .ranks()
+                    .iter()
                     .filter(|rank| rank.to_ascii_lowercase().contains(&typed))
                     .take(MAX_SUGGESTIONS)
+                    .cloned()
                     .collect()
             }
             _ => Vec::new(),

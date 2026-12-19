@@ -5,13 +5,13 @@ use super::*;
 
 const DAY: Duration = Duration::from_secs(86_400);
 
-fn on(rules: Vec<RankRule>) -> (Settings, Kept) {
+pub(super) fn on(rules: Vec<RankRule>) -> (Settings, Kept) {
     (settings().with_auto_ranks(true), members(rules))
 }
 
 // Both connections are up, and the bridge account logged in. The actions are those of the
 // login, when the run starts.
-fn logged_in(start: (Settings, Kept)) -> (Core, Instant, Vec<Action>) {
+pub(super) fn logged_in(start: (Settings, Kept)) -> (Core, Instant, Vec<Action>) {
     let (mut core, now) = connected_core_with(start);
     core.handle(Event::Connected(Side::Discord), now);
     let actions = core.handle(account_login("KRISTIAAAAAAAAAN"), now);
@@ -23,7 +23,7 @@ fn read(core: &mut Core, started: Vec<Action>, now: Instant) -> (Instant, Vec<Ac
     read_list(core, started, now, ranked_list())
 }
 
-fn read_list(
+pub(super) fn read_list(
     core: &mut Core,
     started: Vec<Action>,
     now: Instant,

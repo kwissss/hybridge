@@ -68,7 +68,10 @@ fn opened(start: (Settings, Kept)) -> (Core, Instant, Vec<Action>) {
     opened_with(start, ranked_list())
 }
 
-fn opened_with(start: (Settings, Kept), list: Vec<Event>) -> (Core, Instant, Vec<Action>) {
+pub(super) fn opened_with(
+    start: (Settings, Kept),
+    list: Vec<Event>,
+) -> (Core, Instant, Vec<Action>) {
     let (mut core, now) = ready_core_with(start);
     let opened = core.handle(
         input("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
@@ -96,7 +99,7 @@ fn condition_menu(panel: &Panel) -> Vec<&str> {
         .collect()
 }
 
-fn preview(core: &mut Core, now: Instant) -> String {
+pub(super) fn preview(core: &mut Core, now: Instant) -> String {
     text(panel_of(
         &core.handle(click("auto_ranks:save", &[], "b9"), now),
     ))
