@@ -1,20 +1,14 @@
-use std::collections::{HashMap, hash_map::DefaultHasher};
-use std::hash::{Hash, Hasher};
+use std::collections::HashMap;
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use super::cards::{GREEN, YELLOW};
-use super::chat_line::Chat;
 use super::commands::{self, Level};
 use super::directory::{Player, Unknown, Waiting};
+use super::link_codes::LinkCode;
 use super::lookups::Asking;
 use super::profile_links::ProfileLink;
 use super::{Action, Button, Card, Core, Interaction, Part, PlayerUuid, Requester, Response};
-
-// A link code works once, and only for this long.
-const CODE_LIFETIME: Duration = Duration::from_secs(600);
-// Letters and digits that no one mixes up, such as 0 and O.
-const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 // A Discord member paired with a Minecraft account.
 #[derive(Debug, Clone, PartialEq)]
@@ -27,17 +21,10 @@ pub struct Link {
 pub struct Links {
     pub(super) links: Vec<Link>,
     // A code waits for !link in guild chat.
-    codes: HashMap<String, LinkCode>,
+    pub(super) codes: HashMap<String, LinkCode>,
     pub(super) finding: Waiting<LinkFinding>,
     // With the name as Mojang writes it.
     pub(super) asking: Asking<(ProfileLink, String)>,
-}
-
-struct LinkCode {
-    member: NonZeroU64,
-    // The token of the member's /link reply.
-    token: String,
-    expires: Instant,
 }
 
 pub(super) enum LinkFinding {
@@ -87,26 +74,6 @@ impl Links {
             .filter(|old: &Link| old.discord != link.discord)
             .collect()
     }
-
-    fn take_code(&mut self, code: &str, now: Instant) -> Option<LinkCode> {
-        self.codes
-            .remove(&code.to_ascii_uppercase())
-            .filter(|code| now < code.expires)
-    }
-}
-
-// Discord's interaction token is a secret, so a code from it cannot be guessed.
-fn code_from(token: &str) -> String {
-    let mut hasher = DefaultHasher::new();
-    token.hash(&mut hasher);
-    let mut value = hasher.finish();
-    (0..6)
-        .map(|_| {
-            let letter = CODE_ALPHABET[(value % CODE_ALPHABET.len() as u64) as usize];
-            value /= CODE_ALPHABET.len() as u64;
-            letter as char
-        })
-        .collect()
 }
 
 impl Core {
@@ -121,97 +88,6 @@ impl Core {
 
     pub(super) fn link_name<'a>(&'a self, link: &'a Link) -> &'a str {
         self.shown_name(&link.uuid)
-    }
-
-    pub(super) fn start_link(
-        &mut self,
-        member: NonZeroU64,
-        interaction: Interaction,
-        now: Instant,
-    ) -> Vec<Action> {
-        self.links.codes.retain(|_, code| now < code.expires);
-        let code = code_from(&interaction.token);
-        let waiting = LinkCode {
-            member,
-            token: interaction.token.clone(),
-            expires: now + CODE_LIFETIME,
-        };
-        self.links.codes.insert(code.clone(), waiting);
-        let prefix = self.settings.command_prefix();
-        // A code from a linked member switches their link to another account.
-        let text = match self.links.of_discord(member) {
-            Some(link) => format!(
-                "You're linked to {}. To link another account instead, type `{prefix}link {code}` in guild chat within 10 minutes.",
-                self.link_name(link)
-            ),
-            None => format!(
-                "Type `{prefix}link {code}` in guild chat within 10 minutes to link your Minecraft account.{}",
-                self.outside_guild_way()
-            ),
-        };
-        vec![Action::Respond {
-            interaction,
-            response: Response::PrivateCard(Card::titled(
-                commands::link::LINK.title,
-                &text,
-                YELLOW,
-            )),
-        }]
-    }
-
-    // The sender of the guild chat line owns the Minecraft account, so the code links it.
-    pub(super) fn redeem_link_code(
-        &mut self,
-        author: Player,
-        code: &str,
-        chat: Chat,
-        now: Instant,
-    ) -> Vec<Action> {
-        let Some(LinkCode { member, token, .. }) = self.links.take_code(code, now) else {
-            let text = if code.is_empty() {
-                format!(
-                    "Run /link on Discord to get a code, then type {}link <code> here.",
-                    self.settings.command_prefix()
-                )
-            } else {
-                "That link code is wrong or expired.".into()
-            };
-            return self.reply_in_game(chat, text, now);
-        };
-        // The player is the name as the player directory knows it.
-        let Player { uuid, name: player } = author;
-        let link = Link {
-            discord: member,
-            uuid,
-        };
-        let replaced = self.links.set(link.clone());
-        let mut actions =
-            self.reply_in_game(chat, format!("{player} is now linked to Discord."), now);
-        actions.extend(self.relinked(&replaced, &link));
-        actions.push(Action::EditResponse {
-            token,
-            card: Card::titled(
-                commands::link::LINK.title,
-                &format!("You are linked to {player}."),
-                GREEN,
-            ),
-        });
-        actions.push(self.save_links());
-        actions
-    }
-
-    // Mojang cannot name the sender of the code, so the member who waits for it learns why.
-    pub(super) fn link_code_unknown(
-        &mut self,
-        code: &str,
-        text: &str,
-        now: Instant,
-    ) -> Option<Action> {
-        let token = self.links.take_code(code, now)?.token;
-        Some(Action::EditResponse {
-            token,
-            card: commands::failure_card(commands::link::LINK.title, text),
-        })
     }
 
     // The buttons act for whoever presses them, so each member changes only their own link.
@@ -255,7 +131,7 @@ impl Core {
     }
 
     // A player outside the guild cannot use guild chat, but the Hypixel profile needs the key.
-    fn outside_guild_way(&self) -> &'static str {
+    pub(super) fn outside_guild_way(&self) -> &'static str {
         if self.settings.lookups() {
             " Not in the guild? Run /link with your Minecraft name. It checks your Hypixel profile for your Discord name."
         } else {

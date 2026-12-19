@@ -45,6 +45,7 @@ mod joining_page;
 mod kept;
 mod last_seen;
 mod limits;
+mod link_codes;
 mod links;
 mod list_announcements;
 mod login_notices;
