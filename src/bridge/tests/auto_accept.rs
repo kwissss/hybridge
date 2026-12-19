@@ -423,3 +423,32 @@ fn auto_accept_tries_again_when_a_member_list_read_shows_a_new_rank() {
     read_list_at(&mut core, Event::Tick, promoted, later);
     assert!(!joining_page(&mut core, later).contains(DISABLED));
 }
+
+#[test]
+fn a_lookup_and_auto_accept_of_one_player_share_one_fetch() {
+    let (mut core, now) = connected_core_with(auto_accept(500));
+    core.handle(polarblunk_request(), now);
+    core.handle(
+        fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
+        now,
+    );
+    let Event::SlashCommand(mut lookup) = slash("level", 7, "t1") else {
+        unreachable!()
+    };
+    lookup.arguments = vec!["PolarBlunk".into()];
+    assert_eq!(
+        core.handle(Event::SlashCommand(lookup), now),
+        [Action::Respond {
+            interaction: interaction("t1"),
+            response: Response::Deferred { ephemeral: false },
+        }]
+    );
+    let profiles = fetched(Fetch::Profiles(POLARBLUNK), HYPIXEL_POLARBLUNK);
+    let actions = core.handle(profiles, now);
+    assert!(actions.contains(&Action::SendInGame("g accept PolarBlunk".into())));
+    assert!(
+        actions
+            .iter()
+            .any(|action| matches!(action, Action::EditResponse { token, .. } if token == "t1"))
+    );
+}
