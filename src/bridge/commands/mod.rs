@@ -20,8 +20,8 @@ use std::time::{Duration, Instant};
 
 use super::cards::RED;
 pub use super::directory::valid_player_name;
-use super::officer_actions::Asker;
-use super::{Action, Caller, Card, Core, DiscordUser, Interaction, Requester};
+use super::officer_actions::{Asker, Reply};
+use super::{Action, Caller, Card, Chat, Core, DiscordUser, Interaction, Requester};
 use guild::Guild;
 
 // How a command runs.
@@ -34,9 +34,9 @@ pub enum Run {
     Private(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
     // The core answers on Discord only, because the answer does not fit in the game.
     Discord(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
-    // An officer action that the core runs, such as a ban. The entry hands it the arguments, the
-    // asking member, whose level its first gate works out, and the interaction to answer.
-    Officer(fn(&mut Core, Vec<String>, Asker, Interaction, Instant) -> Vec<Action>),
+    // An officer action that the core runs, such as a ban. Its first gate works out the level
+    // of the member who asks.
+    Officer(fn(&mut Core, ModerationCommand, Instant) -> Vec<Action>),
     // The bridge account runs a guild command, and the reply goes into an audit entry.
     Guild(Guild),
     // The bridge account runs a guild command that only shows something, and the member sees
@@ -46,6 +46,7 @@ pub enum Run {
 
 // A command as one member or player ran it.
 pub struct Invocation {
+    pub(in crate::bridge) definition: &'static Definition,
     pub(in crate::bridge) arguments: Vec<String>,
     pub(in crate::bridge) caller: Caller,
     pub(in crate::bridge) requester: Requester,
@@ -57,8 +58,27 @@ pub struct Invocation {
 }
 
 impl Invocation {
+    // A command that answers in the game, such as one with the prefix.
+    pub(in crate::bridge) fn in_game(
+        definition: &'static Definition,
+        arguments: Vec<String>,
+        caller: Caller,
+        chat: Chat,
+    ) -> Self {
+        Self {
+            definition,
+            arguments,
+            caller,
+            requester: Requester::Game(chat),
+            level: Level::Everyone,
+            username: String::new(),
+            display_name: String::new(),
+        }
+    }
+
     // A command that answers only the member on Discord.
     pub(in crate::bridge) fn on_discord(
+        definition: &'static Definition,
         arguments: Vec<String>,
         user: NonZeroU64,
         author: &DiscordUser,
@@ -66,6 +86,7 @@ impl Invocation {
         level: Level,
     ) -> Self {
         Self {
+            definition,
             arguments,
             caller: Caller::Discord(user),
             requester: Requester::Slash(interaction, None),
@@ -82,6 +103,14 @@ impl Invocation {
             .filter(|argument| !argument.is_empty())
             .cloned()
     }
+}
+
+// A moderation command as a member asked for it, before its first gate works out their level.
+pub struct ModerationCommand {
+    pub(in crate::bridge) definition: &'static Definition,
+    pub(in crate::bridge) arguments: Vec<String>,
+    pub(in crate::bridge) asker: Asker,
+    pub(in crate::bridge) reply: Reply,
 }
 
 // Higher levels can use everything that lower levels can.

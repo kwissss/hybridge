@@ -117,6 +117,7 @@ pub(super) struct Officer {
 }
 
 // Where the officer hears how one pass through the gates ended.
+#[derive(Clone)]
 pub(super) enum Reply {
     // A slash command, a member card button or form, or the Bans page, with no answer yet.
     New(Interaction),

@@ -1,9 +1,9 @@
 use std::time::{Instant, SystemTime};
 
 use super::commands::link::LINK;
-use super::commands::{Definition, Level};
+use super::commands::{Definition, Invocation};
 use super::directory::{Player, Unknown, Waiting};
-use super::{Action, Caller, CardHead, Chat, Core, PlayerUuid, Requester};
+use super::{Action, Caller, CardHead, Chat, Core, PlayerUuid};
 
 // The chat lines from the game that wait for the UUID of their author, one lookup for each line.
 #[derive(Default)]
@@ -91,14 +91,11 @@ impl Core {
             return actions;
         }
         match found {
-            Ok(author) => actions.extend(self.run_command(
-                definition,
-                arguments,
-                Caller::Game(author),
-                Requester::Game(line.chat),
-                Level::Everyone,
-                now,
-            )),
+            Ok(author) => {
+                let caller = Caller::Game(author);
+                let invocation = Invocation::in_game(definition, arguments, caller, line.chat);
+                actions.extend(self.run_command(invocation, now));
+            }
             Err(unknown) => {
                 let text = unknown.text();
                 if definition.name == LINK.name

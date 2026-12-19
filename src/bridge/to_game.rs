@@ -1,10 +1,8 @@
 use std::time::Instant;
 
 use super::commands::link::{LINK, UNLINK};
-use super::commands::{officer_prefix, works_in_game};
-use super::{
-    Action, Caller, Core, DiscordMessage, Level, MessageRef, REJECTED, Requester, in_game,
-};
+use super::commands::{Invocation, officer_prefix, works_in_game};
+use super::{Action, Caller, Core, DiscordMessage, MessageRef, REJECTED, in_game};
 
 // The game got only the start of a long message.
 const CUT: &str = "✂️";
@@ -65,14 +63,9 @@ impl Core {
                 } else if let Some((definition, arguments)) = command
                     && self.bridge_account.can_speak()
                 {
-                    actions.extend(self.run_command(
-                        definition,
-                        arguments,
-                        Caller::Discord(message.user),
-                        Requester::Game(chat),
-                        Level::Everyone,
-                        now,
-                    ));
+                    let caller = Caller::Discord(message.user);
+                    let invocation = Invocation::in_game(definition, arguments, caller, chat);
+                    actions.extend(self.run_command(invocation, now));
                 }
                 actions
             }

@@ -2,7 +2,7 @@ use std::time::Instant;
 
 use super::bans::Ban;
 use super::cards::{RED, escaped, unix};
-use super::commands::{Definition, bans, guild};
+use super::commands::{Definition, ModerationCommand, bans, guild};
 use super::last_seen::Presence;
 use super::officer_actions::{Asker, Reply};
 use super::panel_view::BLURPLE;
@@ -154,14 +154,13 @@ impl Core {
         };
         let arguments = vec![player.to_string()];
         if action.fields.is_empty() {
-            let asker = Asker::command(press.user, press.author.display_name, press.roles);
-            return self.start_officer_action(
-                action.definition,
+            let command = ModerationCommand {
+                definition: action.definition,
                 arguments,
-                asker,
-                press.interaction,
-                now,
-            );
+                asker: Asker::command(press.user, press.author.display_name, press.roles),
+                reply: Reply::New(press.interaction),
+            };
+            return self.start_officer_action(command, now);
         }
         // A form that the first gate would refuse wastes the member's time.
         let name = press.author.display_name.clone();
@@ -203,8 +202,13 @@ impl Core {
         };
         let mut arguments = vec![player.to_string()];
         arguments.extend(submit.values);
-        let asker = Asker::command(submit.user, submit.author.display_name, submit.roles);
-        self.start_officer_action(action.definition, arguments, asker, submit.interaction, now)
+        let command = ModerationCommand {
+            definition: action.definition,
+            arguments,
+            asker: Asker::command(submit.user, submit.author.display_name, submit.roles),
+            reply: Reply::New(submit.interaction),
+        };
+        self.start_officer_action(command, now)
     }
 }
 
