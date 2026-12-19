@@ -557,16 +557,9 @@ fn admins_turn_approval_on_for_each_action_on_the_limits_page() {
     let shown = text(panel_of(&opened));
     assert!(shown.contains("### Approval requests"), "{shown}");
     let actions = core.handle(click("toggle:approval.kick", &[], "b1"), now);
-    let audits: Vec<String> = actions
-        .iter()
-        .filter_map(|action| match action {
-            Action::Audit { card, .. } => Some(card_text(card)),
-            _ => None,
-        })
-        .collect();
     assert_eq!(
-        audits,
-        ["<@7> changed the approval of kicks from off to on."]
+        super::setting_entries::audits(&actions),
+        ["Approval of kicks · Members › Staff › Limits\n**Before:** off\n**After:** on"]
     );
     let submitted = kick_with_name_check(&mut core, "Steve", 600, now);
     assert_eq!(

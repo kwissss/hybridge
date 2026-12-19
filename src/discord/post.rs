@@ -177,6 +177,7 @@ impl Poster {
     async fn head(&self, card: &Card) -> Head {
         match &card.head {
             Some(CardHead::Thumbnail(uuid)) => self.heads.of(*uuid).await,
+            Some(CardHead::Picture(url)) => Head::Url(url.clone()),
             Some(CardHead::Emoji(_) | CardHead::Notification(_) | CardHead::ChatLine(_)) | None => {
                 Head::Missing
             }

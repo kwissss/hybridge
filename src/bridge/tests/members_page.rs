@@ -1,6 +1,7 @@
 use super::auto_links::{MOJANG_STEVE, link};
-use super::joining_page::{audit_texts, private_text};
+use super::joining_page::private_text;
 use super::panel::{PANEL, click, input, labels, panel_of, text};
+use super::setting_entries::audits;
 use super::*;
 
 const LIST_START: [&str; 3] = [
@@ -439,8 +440,8 @@ fn admins_change_the_longest_inactivity_notice_on_the_members_page() {
         now,
     );
     assert_eq!(
-        audit_texts(&actions),
-        ["<@7> changed the longest inactivity notice from 30d to 14d."]
+        audits(&actions),
+        ["Longest inactivity notice · Members › Member list\n**Before:** 30d\n**After:** 14d"]
     );
     assert!(
         actions.iter().any(|action| matches!(

@@ -49,6 +49,8 @@ pub enum CardHead {
     Notification(u64),
     // The card of relayed lines whose chat line with this number waits for its author's UUID.
     ChatLine(u64),
+    // A picture from this URL beside the first section, such as a Discord member's avatar.
+    Picture(String),
 }
 
 impl Card {
@@ -107,6 +109,46 @@ impl Card {
             self.sections.push(lines.join("\n"));
         }
         self
+    }
+}
+
+impl Card {
+    // An audit entry in one section beside its picture: the title in bold, a line about what
+    // happened, a labeled line for each fact, and a footer in small text.
+    pub fn entry(
+        color: u32,
+        head: Option<CardHead>,
+        title: &str,
+        text: &str,
+        facts: &[(&str, String)],
+        footer: &str,
+    ) -> Self {
+        let mut lines = vec![format!("**{title}**")];
+        if !text.is_empty() {
+            lines.push(text.into());
+        }
+        lines.extend(
+            facts
+                .iter()
+                .map(|(label, value)| format!("**{label}:** {value}")),
+        );
+        lines.push(format!("-# {footer}"));
+        Self {
+            head,
+            ..Self::new(color, None, vec![lines.join("\n")], Vec::new())
+        }
+    }
+
+    // The footer of an entry from `entry` ends with the time.
+    pub fn stamp(&mut self, at: SystemTime) {
+        if let Some(last) = self.sections.last_mut()
+            && last
+                .rsplit('\n')
+                .next()
+                .is_some_and(|line| line.starts_with("-# "))
+        {
+            last.push_str(&format!(" · <t:{}:f>", unix(at)));
+        }
     }
 }
 

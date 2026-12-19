@@ -1,6 +1,7 @@
 use super::auto_links::MOJANG_STEVE;
-use super::joining_page::{audit_texts, private_text};
+use super::joining_page::private_text;
 use super::panel::{PANEL, click, input, panel_of, text};
+use super::setting_entries::audits;
 use super::*;
 
 const JOINED: &str = "[VIP] Steve joined the guild!";
@@ -92,8 +93,8 @@ fn an_admin_turns_the_welcome_message_on_and_writes_it_in_config() {
     );
     let actions = core.handle(click("toggle:joining.welcome", &[], "b1"), now);
     assert_eq!(
-        audit_texts(&actions),
-        ["<@7> changed the welcome message from off to on."]
+        audits(&actions),
+        ["Welcome message · Members › Joining\n**Before:** off\n**After:** on"]
     );
     let form = core.handle(click("form:joining.welcome_template", &[], "b2"), now);
     assert_eq!(
@@ -125,9 +126,9 @@ fn an_admin_turns_the_welcome_message_on_and_writes_it_in_config() {
         now,
     );
     assert_eq!(
-        audit_texts(&actions),
+        audits(&actions),
         [
-            "<@7> changed the welcome template from `Welcome to the guild, {player}!` to `Hi {player}, have fun`."
+            "Welcome template · Members › Joining\n**Before:** `Welcome to the guild, {player}!`\n**After:** `Hi {player}, have fun`"
         ]
     );
     assert_eq!(
@@ -144,7 +145,7 @@ fn config_refuses_a_welcome_message_that_does_not_fit_in_one_line() {
     // 16 + 236 = 252 bytes with a 16-character name, the most that fits after "gc ".
     let longest = format!("{{player}}{}", "a".repeat(236));
     let actions = core.handle(set(longest), now);
-    assert_eq!(audit_texts(&actions).len(), 1, "{actions:?}");
+    assert_eq!(audits(&actions).len(), 1, "{actions:?}");
     let refused = core.handle(set(format!("{{player}}{}", "a".repeat(237))), now);
     assert_eq!(
         private_text(&refused),

@@ -278,7 +278,7 @@ fn the_relay_page_picks_the_chat_style() {
     );
     assert_eq!(
         super::setting_entries::audits(&actions),
-        ["<@7> changed the chat style from embed to text as the player."]
+        ["Chat style · Chat › Messages\n**Before:** embed\n**After:** text as the player"]
     );
     assert_eq!(
         untagged(relay(&mut core, steve_says("hi all"))),

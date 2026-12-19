@@ -1,8 +1,9 @@
-use super::joining_page::{audit_texts, private_text};
+use super::joining_page::private_text;
 use super::members_page::{BRIDGE_ACCOUNT, edited, feed, fetches, list_of, listed};
 use super::panel::{click, input, linked_pages, panel_of, text};
 use super::player_directory::guild_with;
 use super::purge::{LONG_AGO, buttons};
+use super::setting_entries::audits;
 use super::*;
 
 // Steve is an officer, Carl is Elite, and Alex and Bob are members.
@@ -208,9 +209,9 @@ fn admins_choose_ranks_and_set_conditions_which_count_only_after_the_preview_and
     ];
     assert!(confirmed.contains(&Action::Save(Part::RankRules(rules))));
     assert_eq!(
-        audit_texts(&confirmed),
+        audits(&confirmed),
         [
-            "<@7> changed the rank rules from none to Member; Elite with 50,000 guild experience in 7 days."
+            "Rank rules · Members › Automatic ranks\n**Before:** none\n**After:** Member; Elite with 50,000 guild experience in 7 days"
         ]
     );
     // Automatic ranks are off, so nothing runs.
@@ -376,7 +377,7 @@ fn the_preview_fills_in_as_levels_arrive_and_confirm_waits_for_every_level() {
         click("auto_ranks:confirm", &[], "b2"),
         now + Duration::from_secs(4),
     );
-    assert_eq!(audit_texts(&confirmed).len(), 1);
+    assert_eq!(audits(&confirmed).len(), 1);
 }
 
 pub(super) const MOJANG_DAVE: &str = r#"{"id":"da7eda7eda7eda7eda7eda7eda7eda7e","name":"Dave"}"#;
@@ -435,5 +436,5 @@ fn a_member_whom_the_directory_does_not_know_keeps_the_preview_from_complete() {
         click("auto_ranks:confirm", &[], "b2"),
         now + Duration::from_secs(2),
     );
-    assert_eq!(audit_texts(&confirmed).len(), 1);
+    assert_eq!(audits(&confirmed).len(), 1);
 }

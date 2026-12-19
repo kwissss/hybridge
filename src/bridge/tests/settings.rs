@@ -292,9 +292,9 @@ fn reset_to_defaults_asks_first_and_resets_every_setting_of_its_page_on_reset() 
     assert_eq!(
         audits(&actions),
         [
-            "<@7> changed the auto-accept from on to off.",
-            "<@7> changed the welcome message from on to off.",
-            "<@7> changed the welcome template from `Hi {player}` to `Welcome to the guild, {player}!`.",
+            "Auto-accept · Members › Joining\n**Before:** on\n**After:** off",
+            "Welcome message · Members › Joining\n**Before:** on\n**After:** off",
+            "Welcome template · Members › Joining\n**Before:** `Hi {player}`\n**After:** `Welcome to the guild, {player}!`",
         ]
     );
 }
@@ -400,18 +400,21 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
                 ("Text as the player", "player"),
             ],
             &[
-                ("card", "<@7> changed the chat style from embed to card."),
+                (
+                    "card",
+                    "Chat style · Chat › Messages\n**Before:** embed\n**After:** card",
+                ),
                 (
                     "player_card",
-                    "<@7> changed the chat style from card to card as the player.",
+                    "Chat style · Chat › Messages\n**Before:** card\n**After:** card as the player",
                 ),
                 (
                     "player",
-                    "<@7> changed the chat style from card as the player to text as the player.",
+                    "Chat style · Chat › Messages\n**Before:** card as the player\n**After:** text as the player",
                 ),
                 (
                     "embed",
-                    "<@7> changed the chat style from text as the player to embed.",
+                    "Chat style · Chat › Messages\n**Before:** text as the player\n**After:** embed",
                 ),
             ],
         ),
@@ -423,11 +426,11 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
             &[
                 (
                     "none",
-                    "<@7> changed the link format from Pridge to [link] and [image].",
+                    "Link format · Chat › Messages\n**Before:** Pridge\n**After:** [link] and [image]",
                 ),
                 (
                     "pridge",
-                    "<@7> changed the link format from [link] and [image] to Pridge.",
+                    "Link format · Chat › Messages\n**Before:** [link] and [image]\n**After:** Pridge",
                 ),
             ],
         ),
@@ -443,12 +446,15 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
             &[
                 (
                     "on",
-                    "<@7> changed the login notices from latest only to all.",
+                    "Login notices · Chat › Guild notifications\n**Before:** latest only\n**After:** all",
                 ),
-                ("off", "<@7> changed the login notices from all to off."),
+                (
+                    "off",
+                    "Login notices · Chat › Guild notifications\n**Before:** all\n**After:** off",
+                ),
                 (
                     "latest",
-                    "<@7> changed the login notices from off to latest only.",
+                    "Login notices · Chat › Guild notifications\n**Before:** off\n**After:** latest only",
                 ),
             ],
         ),

@@ -92,7 +92,7 @@ impl Core {
             let mut ranks = self.settings.protected_ranks().to_vec();
             self.toggle_rank(&mut ranks, rank, String::as_str, |rank| rank);
             let new = SettingValue::RankList(ranks);
-            return Answer::Redraw(self.change(panel, Key::ProtectedRanks, new, input.user, now));
+            return Answer::Redraw(self.change(panel, Key::ProtectedRanks, new, input, now));
         }
         if let Some(page) = turned(action) {
             if let Some(review) = self.purge.review.as_mut() {

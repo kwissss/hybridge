@@ -233,16 +233,6 @@ fn a_limit_that_is_off_refuses_nothing() {
     );
 }
 
-fn audit_texts(actions: &[Action]) -> Vec<String> {
-    actions
-        .iter()
-        .filter_map(|action| match action {
-            Action::Audit { card, .. } => Some(card_text(card)),
-            _ => None,
-        })
-        .collect()
-}
-
 #[test]
 fn admins_change_and_turn_off_a_limit_on_the_limits_page() {
     let (mut core, now) = ready_core();
@@ -291,13 +281,13 @@ fn admins_change_and_turn_off_a_limit_on_the_limits_page() {
     );
     let actions = core.handle(click("text:limits.kicks", &[" 3 "], "b3"), now);
     assert_eq!(
-        audit_texts(&actions),
-        ["<@7> changed the kick limit from 10 a day to 3 a day."]
+        super::setting_entries::audits(&actions),
+        ["Kick limit · Members › Staff › Limits\n**Before:** 10 a day\n**After:** 3 a day"]
     );
     let actions = core.handle(click("text:limits.kicks", &["Off"], "b4"), now);
     assert_eq!(
-        audit_texts(&actions),
-        ["<@7> changed the kick limit from 3 a day to off."]
+        super::setting_entries::audits(&actions),
+        ["Kick limit · Members › Staff › Limits\n**Before:** 3 a day\n**After:** off"]
     );
     assert_eq!(labels(panel_of(&actions))[0], "Kicks: off");
 }

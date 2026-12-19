@@ -61,7 +61,7 @@ pub(super) struct Click<'a> {
 }
 
 macro_rules! pages {
-    ($($area:ident in $parent:ident => $page:expr,)*) => {
+    ($($area:ident in $parent:ident, $title:literal => $page:expr,)*) => {
         #[derive(Debug, Clone, Copy, PartialEq)]
         pub enum Area {
             $($area,)*
@@ -82,6 +82,13 @@ macro_rules! pages {
                     $(Area::$area => Area::$parent,)*
                 }
             }
+
+            // The page's name in its heading.
+            fn title(self) -> &'static str {
+                match self {
+                    $(Area::$area => $title,)*
+                }
+            }
         }
     };
 }
@@ -89,28 +96,28 @@ macro_rules! pages {
 // Each page and the page above it, in the order of their sections. The overview is the first
 // page, with no page above it.
 pages! {
-    Overview in Overview => panel_view::OVERVIEW,
-    MembersTopic in Overview => topic_pages::MEMBERS,
-    ChatTopic in Overview => topic_pages::CHAT,
-    BridgeTopic in Overview => topic_pages::BRIDGE,
-    Members in MembersTopic => members_page::PAGE,
-    Joining in MembersTopic => joining_page::PAGE,
-    Bans in MembersTopic => bans_page::PAGE,
-    Purge in MembersTopic => purge_page::PAGE,
-    AutoRanks in MembersTopic => auto_ranks_page::PAGE,
-    Roles in MembersTopic => settings_pages::ROLES,
-    RankRoles in Roles => settings_pages::RANK_ROLES,
-    Nicknames in Roles => settings_pages::NICKNAMES,
-    Staff in MembersTopic => topic_pages::STAFF,
-    Access in Staff => access_page::PAGE,
-    Permissions in Staff => permissions_page::PAGE,
-    Limits in Staff => settings_pages::LIMITS,
-    Channels in ChatTopic => settings_pages::CHANNELS,
-    Relay in ChatTopic => settings_pages::RELAY,
-    Notifications in ChatTopic => settings_pages::NOTIFICATIONS,
-    Motd in ChatTopic => motd::PAGE,
-    News in ChatTopic => settings_pages::NEWS,
-    Hypixel in BridgeTopic => settings_pages::HYPIXEL,
+    Overview in Overview, "Hybridge settings" => panel_view::OVERVIEW,
+    MembersTopic in Overview, "Members" => topic_pages::MEMBERS,
+    ChatTopic in Overview, "Chat" => topic_pages::CHAT,
+    BridgeTopic in Overview, "Bridge" => topic_pages::BRIDGE,
+    Members in MembersTopic, "Member list" => members_page::PAGE,
+    Joining in MembersTopic, "Joining" => joining_page::PAGE,
+    Bans in MembersTopic, "Bans" => bans_page::PAGE,
+    Purge in MembersTopic, "Purge" => purge_page::PAGE,
+    AutoRanks in MembersTopic, "Automatic ranks" => auto_ranks_page::PAGE,
+    Roles in MembersTopic, "Role sync" => settings_pages::ROLES,
+    RankRoles in Roles, "Rank roles" => settings_pages::RANK_ROLES,
+    Nicknames in Roles, "Nicknames" => settings_pages::NICKNAMES,
+    Staff in MembersTopic, "Staff" => topic_pages::STAFF,
+    Access in Staff, "Access" => access_page::PAGE,
+    Permissions in Staff, "Permissions" => permissions_page::PAGE,
+    Limits in Staff, "Limits" => settings_pages::LIMITS,
+    Channels in ChatTopic, "Channels" => settings_pages::CHANNELS,
+    Relay in ChatTopic, "Messages" => settings_pages::RELAY,
+    Notifications in ChatTopic, "Guild notifications" => settings_pages::NOTIFICATIONS,
+    Motd in ChatTopic, "MOTD" => motd::PAGE,
+    News in ChatTopic, "Hypixel news" => settings_pages::NEWS,
+    Hypixel in BridgeTopic, "Hypixel" => settings_pages::HYPIXEL,
 }
 
 impl Area {
@@ -120,6 +127,17 @@ impl Area {
 
     pub(super) fn from_name(name: &str) -> Area {
         Area::find(name).unwrap_or(Area::Overview)
+    }
+
+    // The way to the page from the overview, such as "Members › Role sync".
+    pub(super) fn path(self) -> String {
+        let mut titles = Vec::new();
+        let mut area = self;
+        while area != Area::Overview {
+            titles.insert(0, area.title());
+            area = area.parent();
+        }
+        titles.join(" › ")
     }
 
     // The settings that the page shows and resets.

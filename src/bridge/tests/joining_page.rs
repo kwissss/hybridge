@@ -15,16 +15,6 @@ pub(super) fn private_text(actions: &[Action]) -> String {
     }
 }
 
-pub(super) fn audit_texts(actions: &[Action]) -> Vec<String> {
-    actions
-        .iter()
-        .filter_map(|action| match action {
-            Action::Audit { card, .. } => Some(card_text(card)),
-            _ => None,
-        })
-        .collect()
-}
-
 #[test]
 fn an_admin_turns_auto_accept_on_from_the_joining_page() {
     let (mut core, now) = connected_core_with(Kept {
@@ -39,8 +29,8 @@ fn an_admin_turns_auto_accept_on_from_the_joining_page() {
     );
     let actions = core.handle(click("toggle:joining.auto_accept", &[], "b1"), now);
     assert_eq!(
-        audit_texts(&actions),
-        ["<@7> changed the auto-accept from off to on."]
+        super::setting_entries::audits(&actions),
+        ["Auto-accept · Members › Joining\n**Before:** off\n**After:** on"]
     );
     assert_eq!(
         core.handle(line(REQUEST), now),
@@ -80,8 +70,8 @@ fn the_minimum_level_comes_from_a_form() {
     );
     let actions = core.handle(click("text:joining.min_level", &[" 100 "], "b3"), now);
     assert_eq!(
-        audit_texts(&actions),
-        ["<@7> changed the minimum SkyBlock level from none to 100."]
+        super::setting_entries::audits(&actions),
+        ["Minimum SkyBlock level · Members › Joining\n**Before:** none\n**After:** 100"]
     );
 }
 
