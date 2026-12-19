@@ -89,11 +89,12 @@ mod writes;
 
 use std::collections::HashMap;
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
 pub use accounts::Link;
 use accounts::Links;
 pub use anniversaries::JoinDate;
+use anniversaries::JoinDates;
 use auto_link::AutoLinks;
 pub use auto_link::Refusal;
 use auto_ranks::AutoRanks;
@@ -108,7 +109,7 @@ use chat_authors::ChatAuthors;
 pub use chat_line::Chat;
 use chat_line::{ChatLine, Rejection};
 pub use chat_posts::{AsPlayer, ChatEmbed, ChatPost, ChatStyle, RelayedLines};
-use chat_posts::{Batch, ChatPosts, NO_RANK_COLOR, RelayLine};
+use chat_posts::{ChatPosts, NO_RANK_COLOR, RelayLine};
 pub use closed::stop_reason;
 use commands::Level;
 pub use commands::approvals::PendingApproval;
@@ -117,9 +118,10 @@ use commands::online::OnlineList;
 pub use commands::{Argument, Definition, Kind, all as all_commands};
 pub use components::BUTTONS_IN_A_ROW;
 use connection::Connections;
+use departures::Departures;
 pub use departures::{Departure, Kick};
 pub use directory::PlayerName;
-use directory::{Directory, Player, Waiting};
+use directory::{Directory, Player};
 pub use discord_access::BotAccess;
 use discord_access::DiscordAccess;
 pub use events::{
@@ -137,6 +139,7 @@ pub use head_emojis::HeadEmoji;
 use head_emojis::HeadEmojis;
 use hypixel_news::HypixelNews;
 pub use inactivity::InactivityNotice;
+use inactivity::InactivityNotices;
 pub use invites::Invite;
 use invites::Invites;
 use join_cards::JoinCards;
@@ -246,7 +249,6 @@ pub struct Core {
     connections: Connections,
     bridge_account: BridgeAccount,
     send_queue: SendQueue,
-    batches: Vec<Batch>,
     chat_posts: ChatPosts,
     chat_authors: ChatAuthors,
     // By the command's name.
@@ -280,15 +282,13 @@ pub struct Core {
     posts: Posts,
     login_notices: LoginNoticeState,
     waitlist: Waitlist,
-    inactivity_notices: Vec<InactivityNotice>,
+    inactivity_notices: InactivityNotices,
     limit_uses: LimitUses,
     permissions: Permissions,
     rank_waits: RankWaits,
-    join_dates: HashMap<PlayerUuid, JoinDate>,
-    departures: Vec<Departure>,
+    join_dates: JoinDates,
+    departures: Departures,
     notifications: GuildNotifications,
-    // A saved departure, by UUID and time, waits for the UUID of the kicker in the game.
-    kicking: Waiting<(PlayerUuid, SystemTime)>,
     unhandled: Unhandled,
     news: HypixelNews,
     head_emojis: HeadEmojis,
@@ -334,24 +334,19 @@ impl Core {
             directory: Directory::new(player_names),
             bans: Bans::new(bans),
             waitlist: Waitlist::new(waitlist),
-            inactivity_notices,
+            inactivity_notices: InactivityNotices::new(inactivity_notices),
             motd: Motd::new(motd_schedule),
             limit_uses: LimitUses::new(limit_uses),
             permissions: Permissions::new(role_permissions),
             rank_waits: RankWaits::default(),
-            join_dates: join_dates
-                .into_iter()
-                .map(|date| (date.uuid, date))
-                .collect(),
-            departures,
+            join_dates: JoinDates::new(join_dates),
+            departures: Departures::new(departures),
             notifications: GuildNotifications::default(),
-            kicking: Waiting::default(),
             moderation: Moderation::new(pending_approvals),
             settings,
             connections: Connections::default(),
             bridge_account: BridgeAccount::default(),
             send_queue: SendQueue::default(),
-            batches: Vec::new(),
             chat_posts: ChatPosts::default(),
             chat_authors: ChatAuthors::default(),
             cooldowns: HashMap::new(),

@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::time::{Instant, SystemTime};
 
 use super::answer_style::plural;
@@ -12,6 +13,42 @@ pub struct JoinDate {
     pub joined: SystemTime,
     // When the bridge last posted the member's anniversary.
     pub celebrated: Option<SystemTime>,
+}
+
+#[derive(Default)]
+pub struct JoinDates {
+    by_uuid: HashMap<PlayerUuid, JoinDate>,
+}
+
+impl JoinDates {
+    pub fn new(dates: Vec<JoinDate>) -> Self {
+        let by_uuid = dates.into_iter().map(|date| (date.uuid, date)).collect();
+        Self { by_uuid }
+    }
+
+    pub(super) fn of(&self, uuid: PlayerUuid) -> Option<&JoinDate> {
+        self.by_uuid.get(&uuid)
+    }
+
+    // Whether the date changed.
+    fn set_joined(&mut self, uuid: PlayerUuid, joined: SystemTime) -> bool {
+        if self.of(uuid).is_some_and(|date| date.joined == joined) {
+            return false;
+        }
+        let date = self.by_uuid.entry(uuid).or_insert_with(|| JoinDate {
+            uuid,
+            joined,
+            celebrated: None,
+        });
+        date.joined = joined;
+        true
+    }
+
+    fn save(&self) -> Action {
+        let mut dates: Vec<JoinDate> = self.by_uuid.values().cloned().collect();
+        dates.sort_by_key(|date| date.uuid);
+        Action::Save(Part::JoinDates(dates))
+    }
 }
 
 // The full years since the join, if today is their anniversary.
@@ -37,7 +74,7 @@ impl Core {
         let wall = self.wall_time(now);
         let today = date(wall);
         let mut due = Vec::new();
-        for joined in self.join_dates.values() {
+        for joined in self.join_dates.by_uuid.values() {
             if joined.celebrated.map(date) == Some(today) {
                 continue;
             }
@@ -62,10 +99,10 @@ impl Core {
         }
         let mut actions = Vec::new();
         for (joined, _, _) in &due {
-            self.join_dates.insert(joined.uuid, joined.clone());
+            self.join_dates.by_uuid.insert(joined.uuid, joined.clone());
         }
         if !due.is_empty() {
-            actions.push(self.save_join_dates());
+            actions.push(self.join_dates.save());
         }
         for (joined, name, years) in due {
             let text = format!(
@@ -85,25 +122,9 @@ impl Core {
 
     // A rejoin brings a new join date, and the guild data corrects the time of a join line.
     pub(super) fn joined_on(&mut self, uuid: PlayerUuid, joined: SystemTime) -> Vec<Action> {
-        if self
-            .join_dates
-            .get(&uuid)
-            .is_some_and(|date| date.joined == joined)
-        {
+        if !self.join_dates.set_joined(uuid, joined) {
             return vec![];
         }
-        let date = self.join_dates.entry(uuid).or_insert_with(|| JoinDate {
-            uuid,
-            joined,
-            celebrated: None,
-        });
-        date.joined = joined;
-        vec![self.save_join_dates()]
-    }
-
-    fn save_join_dates(&self) -> Action {
-        let mut dates: Vec<JoinDate> = self.join_dates.values().cloned().collect();
-        dates.sort_by_key(|date| date.uuid);
-        Action::Save(Part::JoinDates(dates))
+        vec![self.join_dates.save()]
     }
 }
