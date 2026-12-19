@@ -129,6 +129,10 @@ impl Core {
     }
 
     pub(super) fn setting_field(&self, panel: NonZeroU64, key: Key) -> Vec<Block> {
+        self.with_disabled(panel, key, self.setting_blocks(panel, key))
+    }
+
+    fn setting_blocks(&self, panel: NonZeroU64, key: Key) -> Vec<Block> {
         if !self.settings.in_use(key) {
             return Vec::new();
         }

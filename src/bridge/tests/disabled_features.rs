@@ -6,7 +6,7 @@ use super::bans::{ban, core_with_ban};
 use super::feature_permissions::{channels, page};
 use super::join_requests::{JOINED, REQUEST};
 use super::offers::core_with_offer;
-use super::panel::{click, input};
+use super::panel::{click, input, panel_of, text};
 use super::waitlist::SIGN_UP_CHANNEL;
 use super::*;
 
@@ -14,6 +14,8 @@ use super::*;
 struct Gated {
     page: &'static str,
     line: &'static str,
+    // The title of the setting whose row shows the line, or None for a feature of the whole page.
+    under: Option<&'static str>,
     // The core with the feature on, the time to go on at, and the actions of the step that
     // withheld the need.
     withheld: fn() -> (Core, Instant, Vec<Action>),
@@ -77,6 +79,7 @@ const GATED: [Gated; 12] = [
     Gated {
         page: "channels",
         line: "The guild channel is off until the bot can view and post in <#42>.",
+        under: Some("Guild channel"),
         withheld: || withheld_channel((settings(), ranked_kept()), 42),
         grant: || channels(&[(42, true)]),
         runs: |core, _, _| posts_in(&relay(core, line("Guild > Steve [Member]: hi")), 42),
@@ -84,6 +87,7 @@ const GATED: [Gated; 12] = [
     Gated {
         page: "channels",
         line: "The officer channel is off until the bot can view and post in <#43>.",
+        under: Some("Officer channel"),
         withheld: || withheld_channel((settings(), ranked_kept()), 43),
         grant: || channels(&[(43, true)]),
         runs: |core, _, _| posts_in(&relay(core, line("Officer > Steve [Member]: hi")), 43),
@@ -91,6 +95,7 @@ const GATED: [Gated; 12] = [
     Gated {
         page: "channels",
         line: "Guild notifications are off until the bot can view and post in <#44>.",
+        under: Some("Guild notifications"),
         withheld: || {
             let start = settings().with_notification_channel(Some(OTHER_CHANNEL));
             withheld_channel((start, ranked_kept()), 44)
@@ -104,6 +109,7 @@ const GATED: [Gated; 12] = [
     Gated {
         page: "bridge_topic",
         line: "The log channel is off until the bot can view and post in <#45>.",
+        under: Some("Log"),
         withheld: || withheld_channel((settings(), ranked_kept()), 45),
         grant: || channels(&[(45, true)]),
         runs: |_, actions, _| {
@@ -116,6 +122,7 @@ const GATED: [Gated; 12] = [
     Gated {
         page: "joining",
         line: "Waitlist is off until the bot can view and post in <#50>.",
+        under: Some("Waitlist"),
         withheld: || {
             let (mut core, now) = ready_core();
             core.handle(channels(&[(SIGN_UP_CHANNEL, false)]), now);
@@ -130,7 +137,8 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "roles",
-        line: "Give the bot Manage Roles to turn on role sync.",
+        line: "Role sync is off until the bot has Manage Roles.",
+        under: None,
         withheld: || {
             let (mut core, now) =
                 connected_core_with(synced(settings().with_verified_role(Some(id(31)))));
@@ -150,7 +158,8 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "messages",
-        line: "Give the bot Manage Webhooks in <#43> to use the chat style.",
+        line: "The chat style is off until the bot has Manage Webhooks in <#43>.",
+        under: Some("Chat style"),
         withheld: || {
             let start = synced(settings().with_chat_style(ChatStyle::Player));
             let (mut core, now) = ranked_core_with(start);
@@ -181,7 +190,8 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "nicknames",
-        line: "Give the bot Manage Nicknames to turn on nickname sync.",
+        line: "Nickname sync is off until the bot has Manage Nicknames.",
+        under: Some("Nickname sync"),
         withheld: || {
             let (mut core, now) = connected_core_with(synced(settings().with_sync_nicknames(true)));
             let actions = core.handle(
@@ -202,7 +212,8 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "joining",
-        line: "Give the bridge account Invite members in `/g permissions` to turn on auto-accept.",
+        line: "Auto-accept is off until the bridge account has Invite members in `/g permissions`.",
+        under: Some("Auto-accept"),
         withheld: || {
             let (mut core, now) = connected_core_with(auto_accept(0));
             core.handle(account_login("KRISTIAAAAAAAAAN"), now);
@@ -215,7 +226,8 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "joining",
-        line: "Give the bridge account Invite members in `/g permissions` to turn on the waitlist.",
+        line: "Waitlist is off until the bridge account has Invite members in `/g permissions`.",
+        under: Some("Waitlist"),
         withheld: || {
             let (mut core, now) = core_with_offer();
             let later = now + Duration::from_secs(2);
@@ -230,7 +242,8 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "bans",
-        line: "Give the bridge account Kick Members in `/g permissions` to kick banned players.",
+        line: "Kicking banned players is off until the bridge account has Kick Members in `/g permissions`.",
+        under: None,
         withheld: || {
             let (mut core, now) = core_with_ban(ban("griefing", None));
             core.handle(line(JOINED), now);
@@ -249,7 +262,8 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "auto_ranks",
-        line: "Give the bridge account Change ranks in `/g permissions` to turn on automatic ranks.",
+        line: "Automatic ranks are off until the bridge account has Change ranks in `/g permissions`.",
+        under: Some("Automatic ranks"),
         withheld: || {
             let rules = vec![
                 rule("Member", None, None, None),
@@ -274,12 +288,52 @@ const GATED: [Gated; 12] = [
     },
 ];
 
+fn block_text(block: &Block) -> Option<&str> {
+    match block {
+        Block::Text(text) | Block::Section { text, .. } => Some(text),
+        _ => None,
+    }
+}
+
+// Whether the page shows the line once: in bold after ⚠️ right under the page's heading, or on
+// its own line under the setting's row, whose title then starts with ⚠️.
+fn placed(panel: &Panel, gated: &Gated) -> bool {
+    let line = gated.line;
+    let Some(at) = panel
+        .blocks
+        .iter()
+        .position(|block| block_text(block).is_some_and(|text| text.contains(line)))
+    else {
+        return false;
+    };
+    let shown = block_text(&panel.blocks[at]).unwrap_or_default();
+    text(panel).matches(line).count() == 1
+        && match gated.under {
+            None => at == 1 && shown.contains(&format!("**⚠️ {line}**")),
+            Some(title) => {
+                let row = panel.blocks[..at].iter().rev().find_map(block_text);
+                row.is_some_and(|row| row.starts_with(&format!("**⚠️ {title}**")))
+                    && shown.lines().any(|shown| shown == line)
+            }
+        }
+}
+
 #[test]
 fn each_disabled_feature_shows_on_its_page_and_runs_once_it_gets_what_it_needs() {
     for gated in &GATED {
         let (mut core, now, withheld) = (gated.withheld)();
-        let shown = page(&mut core, gated.page, now);
-        assert!(shown.contains(gated.line), "{}: {shown}", gated.line);
+        let opened = core.handle(
+            input(
+                &format!("open:{}", gated.page),
+                &[],
+                &[ADMIN_ROLE],
+                false,
+                "t9",
+            ),
+            now,
+        );
+        let panel = panel_of(&opened);
+        assert!(placed(panel, gated), "{}: {panel:#?}", gated.line);
         assert!(
             !(gated.runs)(&mut core, withheld, now),
             "{} but the feature ran",
