@@ -1,3 +1,5 @@
+use super::guild_ranks::Rank;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Chat {
     Guild,
@@ -18,7 +20,7 @@ impl Chat {
 #[derive(Debug, PartialEq)]
 pub enum ListLine {
     Name(String),
-    Rank(String),
+    Rank(Rank),
     Members(Vec<String>),
     Total(u32),
     Online(u32),

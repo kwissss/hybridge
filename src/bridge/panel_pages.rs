@@ -6,7 +6,7 @@ use super::panel::PanelInput;
 use super::panel_view::Block;
 use super::setting::{KEYS, Key};
 use super::{
-    Action, Core, PanelResponse, access_page, auto_ranks_page, bans_page, joining_page,
+    Action, Core, PanelResponse, Rank, access_page, auto_ranks_page, bans_page, joining_page,
     members_page, motd, panel_view, permissions_page, purge_page, settings_pages, topic_pages,
 };
 
@@ -166,7 +166,7 @@ pub(super) enum Control {
     Text(Key),
     Set(Key),
     Toggle(Key),
-    Rank(String),
+    Rank(Rank),
     // Features of the page that Hypixel refused for a permission try again.
     CheckAgain(Area),
     // A control of a guild page, which the page reads, such as cfg:{panel}:motd:edit.

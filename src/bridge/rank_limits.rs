@@ -3,6 +3,7 @@ use std::time::Instant;
 use super::cards::RED;
 use super::commands::guild::RankChange;
 use super::commands::{Level, failure_card};
+use super::guild_ranks::{Place, Rank};
 use super::member_list::ListWanted;
 use super::officer_actions::{Lookup, Officer, OfficerAction, Reply, Work};
 use super::rank_reach::RANK_UNKNOWN;
@@ -72,7 +73,7 @@ impl Core {
         &self,
         action: &OfficerAction,
         asked: &RankAsked,
-    ) -> Result<Option<String>, Blocked> {
+    ) -> Result<Option<Rank>, Blocked> {
         if *asked.change == RankChange::OnJoining && asked.named.is_empty() {
             return Ok(None);
         }
@@ -83,8 +84,15 @@ impl Core {
         let refuse = |text: String| Blocked::Refused(text);
         let reach = self.rank_reach();
         let account = reach.account().ok_or_else(|| refuse(RANK_UNKNOWN.into()))?;
+        let beyond_reach = || {
+            refuse(format!(
+                "The bridge account can only give ranks below its own, {}.",
+                ranks.rank(account)
+            ))
+        };
+        let below_account = ranks.below(account).ok_or_else(beyond_reach)?;
         let limit = self
-            .rank_limit(&action.officer)
+            .rank_limit(&action.officer, below_account)
             .ok_or_else(|| refuse(NO_RANK.into()))?;
         let player = &action.player;
         let current = match asked.change {
@@ -93,53 +101,54 @@ impl Core {
                 let Lookup::Found(uuid) = &action.lookup else {
                     unreachable!("a rank change passes the player's UUID gate first")
                 };
-                let place = self
-                    .listed_rank(*uuid)
-                    .and_then(|rank| ranks.place(rank))
-                    .ok_or_else(|| {
-                        refuse(format!(
-                            "{player}'s guild rank is not known yet. Try again in a minute."
-                        ))
-                    })?;
-                if place < limit {
+                let place = self.member_place(*uuid).ok_or_else(|| {
+                    refuse(format!(
+                        "{player}'s guild rank is not known yet. Try again in a minute."
+                    ))
+                })?;
+                if place > limit {
                     return Err(refuse(format!(
                         "You can only change members at {} or below. {player} is {}.",
-                        ranks.name(limit),
-                        ranks.name(place)
+                        ranks.rank(limit),
+                        ranks.rank(place)
                     )));
                 }
                 Some(place)
             }
         };
         let given = match (asked.change, current) {
-            (RankChange::Up, Some(place)) => place - 1,
-            (RankChange::Down, Some(place)) => place + 1,
-            _ => ranks
-                .place(&asked.named)
-                .ok_or_else(|| refuse(format!("The guild has no rank named {}.", asked.named)))?,
+            (RankChange::Up, Some(place)) => ranks.above(place),
+            (RankChange::Down, Some(place)) => ranks.below(place),
+            _ => Some(
+                ranks
+                    .place(&Rank::from(asked.named.as_str()))
+                    .ok_or_else(|| {
+                        refuse(format!("The guild has no rank named {}.", asked.named))
+                    })?,
+            ),
+        };
+        // Hypixel answers a demotion of a member at the lowest rank itself.
+        let Some(given) = given else {
+            return Ok(None);
         };
         if !reach.reaches(given) {
-            return Err(refuse(format!(
-                "The bridge account can only give ranks below its own, {}.",
-                ranks.name(account)
-            )));
+            return Err(beyond_reach());
         }
-        if given < limit {
+        if given > limit {
             return Err(refuse(format!(
                 "You can give at most {}.",
-                ranks.name(limit)
+                ranks.rank(limit)
             )));
         }
         let named = matches!(asked.change, RankChange::OnJoining | RankChange::Named);
-        Ok(named.then(|| ranks.name(given).to_string()))
+        Ok(named.then(|| ranks.rank(given).clone()))
     }
 
-    // The highest rank that the officer may give and change, as its place in the guild's ranks.
-    // Admins have no limit but the bridge account's rank, which Hypixel holds to. An officer
-    // gives at most the rank below their own guild rank, or the highest rank ceiling of their
-    // roles, whichever is higher. None for an officer with neither.
-    fn rank_limit(&self, officer: &Officer) -> Option<usize> {
-        let below_account = self.rank_reach().account()? + 1;
+    // The highest rank that the officer may give and change. Admins have no limit but the
+    // bridge account's rank, which Hypixel holds to. An officer gives at most the rank below
+    // their own guild rank, or the highest rank ceiling of their roles, whichever is higher.
+    // None for an officer with neither.
+    fn rank_limit(&self, officer: &Officer, below_account: Place) -> Option<Place> {
         if officer.level >= Level::Admin {
             return Some(below_account);
         }
@@ -147,17 +156,15 @@ impl Core {
         let own = self
             .links
             .of_discord(officer.id)
-            .and_then(|link| self.listed_rank(link.uuid))
-            .and_then(|rank| ranks.place(rank))
-            .map(|own| own + 1)
-            .filter(|&below| below < ranks.names().len());
+            .and_then(|link| self.member_place(link.uuid))
+            .and_then(|own| ranks.below(own));
         let ceiling = self
             .rank_ceiling(&officer.roles)
             .and_then(|rank| ranks.place(rank));
         own.into_iter()
             .chain(ceiling)
-            .min()
-            .map(|limit| limit.max(below_account))
+            .max()
+            .map(|limit| limit.min(below_account))
     }
 
     // The actions that waited for the member list.

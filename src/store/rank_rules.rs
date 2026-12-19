@@ -4,7 +4,7 @@ use rusqlite::{OptionalExtension, params};
 use tracing::warn;
 
 use super::{Store, time, unix};
-use crate::bridge::RankRule;
+use crate::bridge::{Rank, RankRule};
 
 impl Store {
     pub(super) fn rank_rules(&self) -> Vec<RankRule> {
@@ -14,7 +14,7 @@ impl Store {
             [],
             |row| {
                 Ok(Some(RankRule {
-                    rank: row.get(0)?,
+                    rank: Rank::from(row.get::<_, String>(0)?),
                     experience: row.get(1)?,
                     days: row.get(2)?,
                     level: row.get(3)?,
@@ -31,7 +31,12 @@ impl Store {
                  VALUES (?1, ?2, ?3, ?4)",
             )?;
             for rule in rules {
-                insert.execute(params![rule.rank, rule.experience, rule.days, rule.level])?;
+                insert.execute(params![
+                    rule.rank.as_str(),
+                    rule.experience,
+                    rule.days,
+                    rule.level
+                ])?;
             }
             Ok(())
         })

@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use super::answer_style::{duration, plural, thousands};
-use super::{ChatStyle, LinkEncoder, LoginNotices, durations, joining};
+use super::{ChatStyle, LinkEncoder, LoginNotices, Rank, durations, joining};
 
 // A setting's value by its kind. Each kind reads and writes its text in one way, for the
 // variables, the store, and the forms alike.
@@ -14,7 +14,7 @@ pub enum SettingValue {
     ChannelOrGuild(Option<NonZeroU64>),
     Role(Option<NonZeroU64>),
     Roles(Vec<NonZeroU64>),
-    Ranks(Vec<(String, NonZeroU64)>),
+    Ranks(Vec<(Rank, NonZeroU64)>),
     Flag(bool),
     Prefix(String),
     Links(LinkEncoder),
@@ -22,7 +22,7 @@ pub enum SettingValue {
     Style(ChatStyle),
     // Shown only as a count.
     Words(Vec<String>),
-    RankList(Vec<String>),
+    RankList(Vec<Rank>),
     Level(u16),
     // A line for the game, with a placeholder such as {player}.
     Template(String),
@@ -196,7 +196,7 @@ impl SettingKind {
                 .into_iter()
                 .map(|pair| {
                     let (rank, role) = pair.split_once('=')?;
-                    Some((rank.trim().to_string(), id(role.trim())?))
+                    Some((Rank::from(rank.trim()), id(role.trim())?))
                 })
                 .collect::<Option<_>>()
                 .map(SettingValue::Ranks),
@@ -213,7 +213,9 @@ impl SettingKind {
                 .find(|choice| choice.word == text)
                 .map(|choice| choice.value.clone()),
             SettingKind::Words => Some(SettingValue::Words(list(text))),
-            SettingKind::RankList => Some(SettingValue::RankList(list(text))),
+            SettingKind::RankList => Some(SettingValue::RankList(
+                list(text).into_iter().map(Rank::from).collect(),
+            )),
             SettingKind::Level => {
                 return text
                     .parse()
@@ -327,7 +329,8 @@ impl SettingValue {
             SettingValue::Links(_) | SettingValue::Logins(_) | SettingValue::Style(_) => {
                 self.choice().word.into()
             }
-            SettingValue::Words(words) | SettingValue::RankList(words) => words.join(","),
+            SettingValue::Words(words) => words.join(","),
+            SettingValue::RankList(ranks) => joined(ranks, ","),
             SettingValue::Level(level) => level.to_string(),
             SettingValue::Duration(length) => durations::hypixel(*length),
             SettingValue::Limit(Some(most)) => most.to_string(),
@@ -343,7 +346,8 @@ impl SettingValue {
     // The text in a form, which parse reads back.
     pub(super) fn form_text(&self) -> String {
         match self {
-            SettingValue::Words(words) | SettingValue::RankList(words) => words.join("\n"),
+            SettingValue::Words(words) => words.join("\n"),
+            SettingValue::RankList(ranks) => joined(ranks, "\n"),
             _ => self.encode(),
         }
     }
@@ -356,7 +360,8 @@ impl SettingValue {
                 .map(ToString::to_string)
                 .collect::<Vec<_>>()
                 .join(", "),
-            SettingValue::Words(words) | SettingValue::RankList(words) => words.join(", "),
+            SettingValue::Words(words) => words.join(", "),
+            SettingValue::RankList(ranks) => joined(ranks, ", "),
             _ => self.encode(),
         };
         if text.is_empty() { "none".into() } else { text }
@@ -407,7 +412,7 @@ impl SettingValue {
                 self.choice().name.into()
             }
             SettingValue::Words(words) => plural(words.len() as u64, "word"),
-            SettingValue::RankList(ranks) => list(ranks.clone()),
+            SettingValue::RankList(ranks) => list(ranks.iter().map(ToString::to_string).collect()),
             SettingValue::Level(0) => "none".into(),
             SettingValue::Level(level) => level.to_string(),
             SettingValue::Duration(length) => duration(*length),
@@ -420,4 +425,9 @@ impl SettingValue {
             SettingValue::Condition(Some(days)) => format!("{days} days"),
         }
     }
+}
+
+fn joined(ranks: &[Rank], separator: &str) -> String {
+    let names: Vec<&str> = ranks.iter().map(Rank::as_str).collect();
+    names.join(separator)
 }

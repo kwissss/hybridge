@@ -11,7 +11,7 @@ use super::limits::DailyLimit;
 use super::panel::PanelInput;
 use super::rank_limits::{RankAsked, refused};
 use super::runner::{Outcome, Owner, Reader};
-use super::{Action, Card, Core, Interaction, Kick, MessageRef, PlayerUuid, Response};
+use super::{Action, Card, Core, Interaction, Kick, MessageRef, PlayerUuid, Rank, Response};
 
 // An officer's guild command or ban, from any entry. It passes its gates in a fixed order: the
 // level, the daily limit, the player's UUID for an invite, a ban, or a rank change, the rank
@@ -48,7 +48,7 @@ pub(super) enum Work {
     // A guild command's game line.
     InGame(String),
     // A guild invite's game line, and the rank that the player gets on joining.
-    Invite { line: String, rank: Option<String> },
+    Invite { line: String, rank: Option<Rank> },
     // A ban for its length, or without an end.
     Ban { length: Option<Duration> },
 }

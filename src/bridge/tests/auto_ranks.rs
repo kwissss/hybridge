@@ -250,6 +250,24 @@ fn a_rank_above_the_start_without_a_condition_shows_and_keeps_save_refused() {
 }
 
 #[test]
+fn conditions_for_a_rank_in_another_case_go_to_its_rule() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", None, None, None),
+    ];
+    let (mut core, now, _) = opened((settings(), members(rules)));
+    let changed = core.handle(
+        click("auto_ranks:conditions:ELITE", &["off", "1", "off"], "b1"),
+        now,
+    );
+    let shown = text(panel_of(&changed));
+    assert!(
+        shown.contains("**Member** · Start\n**Elite** · 1 day in the guild\n"),
+        "{shown}"
+    );
+}
+
+#[test]
 fn a_rank_without_a_condition_saved_before_the_member_list_keeps_confirm_refused() {
     let rules = vec![
         rule("Member", None, None, None),

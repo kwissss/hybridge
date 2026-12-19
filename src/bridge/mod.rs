@@ -135,6 +135,7 @@ pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
 use game_permissions::GameRefusals;
 use guild_data::GuildData;
 use guild_notifications::GuildNotifications;
+pub use guild_ranks::Rank;
 pub use head_emojis::HeadEmoji;
 use head_emojis::HeadEmojis;
 use hypixel_news::HypixelNews;

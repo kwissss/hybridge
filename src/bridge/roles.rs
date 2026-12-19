@@ -89,7 +89,7 @@ impl Core {
                 .collect();
         }
         let listed = self.listed(link.uuid) == Some(true);
-        let rank = self.listed_rank(link.uuid).map(String::from);
+        let rank = self.listed_rank(link.uuid).cloned();
         let sync = &self.settings;
         let mut add: Vec<NonZeroU64> = sync.verified_role().into_iter().collect();
         let mut remove = Vec::new();
@@ -99,11 +99,10 @@ impl Core {
             if listed {
                 add.extend(sync.guild_member_roles());
             }
-            let rank = rank.as_deref();
             add.extend(
                 sync.rank_roles()
                     .iter()
-                    .filter(|(name, _)| rank.is_some_and(|rank| name.eq_ignore_ascii_case(rank)))
+                    .filter(|(name, _)| rank.as_ref() == Some(name))
                     .map(|(_, role)| *role),
             );
             remove.extend(sync.managed_roles().filter(|role| !add.contains(role)));

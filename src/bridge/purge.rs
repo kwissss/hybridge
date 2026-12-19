@@ -95,10 +95,7 @@ impl Core {
             if !reach.reaches_rank(rank) {
                 continue;
             }
-            let protected = stay
-                .protected_ranks()
-                .iter()
-                .any(|protected| protected.eq_ignore_ascii_case(rank));
+            let protected = stay.protected_ranks().contains(rank);
             // No condition can judge a pending member, who has no UUID yet.
             let Some(uuid) = member.uuid else {
                 unseen += 1;

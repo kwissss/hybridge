@@ -8,7 +8,7 @@ use super::setting_spec::Spec;
 pub use super::setting_spec::describe;
 use super::setting_value::SettingKind;
 pub use super::setting_value::SettingValue;
-use super::{Chat, ChatStyle, LinkEncoder, LoginNotices, in_game};
+use super::{Chat, ChatStyle, LinkEncoder, LoginNotices, Rank, in_game};
 use crate::config::Source;
 
 pub const DEFAULT_PREFIX: &str = "!";
@@ -176,7 +176,7 @@ settings! {
     JoinRoles join_roles with_join_roles: Roles(Vec<NonZeroU64>) -> &[NonZeroU64] = Vec::new(),
         "discord.join_roles", "join roles", Roles, None,
         field("Join roles", "Given once on joining the guild, taken on leaving.", "Join roles");
-    RankRoles rank_roles with_rank_roles: Ranks(Vec<(String, NonZeroU64)>) -> &[(String, NonZeroU64)] = Vec::new(),
+    RankRoles rank_roles with_rank_roles: Ranks(Vec<(Rank, NonZeroU64)>) -> &[(Rank, NonZeroU64)] = Vec::new(),
         "discord.rank_roles", "rank roles", RankRoles, None,
         field("Rank roles", "", "").without_line();
     SyncNicknames sync_nicknames with_sync_nicknames: Flag(bool) = false,
@@ -309,7 +309,7 @@ settings! {
             "New members safe for",
             "Members who joined this recently are never on the list.",
         );
-    ProtectedRanks protected_ranks with_protected_ranks: RankList(Vec<String>) -> &[String] = Vec::new(),
+    ProtectedRanks protected_ranks with_protected_ranks: RankList(Vec<Rank>) -> &[Rank] = Vec::new(),
         "purge.protected_ranks", "protected ranks", Purge, None,
         field("Protected ranks", "Green ones are never on the list.", "");
     AutoRanks auto_ranks with_auto_ranks: Flag(bool) = false,

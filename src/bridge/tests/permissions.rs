@@ -102,7 +102,7 @@ fn helper(commands: &[&str], rank_ceiling: Option<&str>) -> RolePermissions {
     RolePermissions {
         role: NonZeroU64::new(HELPER_ROLE).unwrap(),
         commands: commands.iter().map(|&name| name.into()).collect(),
-        rank_ceiling: rank_ceiling.map(String::from),
+        rank_ceiling: rank_ceiling.map(Rank::from),
     }
 }
 

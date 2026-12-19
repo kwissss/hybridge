@@ -1,5 +1,7 @@
 use super::auto_links::uuid_for;
 use super::invite_ranks::{linked_officer, listed_core, ranked_guild};
+use super::member_list::read_list;
+use super::members_page::{list_of, listed};
 use super::moderation::{refused, slash_interaction};
 use super::*;
 
@@ -160,6 +162,23 @@ fn every_command_that_gives_a_rank_keeps_to_the_officers_rank_limit() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn a_bridge_account_at_the_lowest_rank_can_give_no_rank() {
+    let (mut core, now) = ready_core_with(named_members());
+    let list = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[MVP++] Notch ●  ", &[false]),
+        line("                             -- Member --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  Carl ●  ", &[true, false]),
+    ]);
+    let later = read_list(&mut core, list, now);
+    let text = "The bridge account can only give ranks below its own, Member.";
+    for name in ["promote", "setrank"] {
+        let actions = core.handle(slash_as(name, &["Carl", "Member"], ADMIN), later);
+        assert_eq!(actions[..1], [refused(guild_title(name), text)], "/{name}");
     }
 }
 

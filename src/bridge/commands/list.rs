@@ -5,7 +5,7 @@ use crate::bridge::cards::{GREEN, escaped};
 use crate::bridge::components::grouped;
 use crate::bridge::last_seen::Presence;
 use crate::bridge::member_list::ListWanted;
-use crate::bridge::{Action, Card, Core, Requester, Response};
+use crate::bridge::{Action, Card, Core, Rank, Requester, Response};
 
 pub const LIST: Definition = Definition {
     name: "list",
@@ -40,7 +40,10 @@ fn list(core: &mut Core, invocation: Invocation, _now: Instant) -> Vec<Action> {
     let members = core.members_by_rank();
     let total = members.len();
     for member in members {
-        let heading = format!("### {}", member.rank.unwrap_or("Rank not known yet"));
+        let heading = format!(
+            "### {}",
+            member.rank.map_or("Rank not known yet", Rank::as_str)
+        );
         if groups.last().is_none_or(|(last, _)| *last != heading) {
             groups.push((heading, Vec::new()));
         }

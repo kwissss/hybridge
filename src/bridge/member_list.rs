@@ -1,9 +1,10 @@
+use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use super::chat_line::{self, ChatLine, ListLine, Notification};
 use super::directory::{Announcement, Player, Waiting};
-use super::guild_ranks::GuildRanks;
+use super::guild_ranks::{GuildRanks, Place, Rank};
 use super::{Action, Core, PlayerUuid};
 
 // A full look at the member list catches changes that guild notifications missed.
@@ -47,16 +48,16 @@ pub(super) struct Member<'a> {
     pub uuid: Option<PlayerUuid>,
     // The player directory's name for the UUID, or the listed name while pending.
     pub name: &'a str,
-    pub rank: Option<&'a str>,
+    pub rank: Option<&'a Rank>,
 }
 
 #[derive(Default)]
 pub(super) struct MemberList {
     // By UUID, with the guild rank if known.
-    members: HashMap<PlayerUuid, Option<String>>,
+    members: HashMap<PlayerUuid, Option<Rank>>,
     // By lowercase name, the listed names that the player directory cannot turn into a UUID
     // yet, with the name as listed and the guild rank if known.
-    pending: HashMap<String, (String, Option<String>)>,
+    pending: HashMap<String, (String, Option<Rank>)>,
     // The pending names whose lookup has not answered yet.
     finding: Waiting<()>,
     // Until the first full list, member and rank roles stay as they are.
@@ -164,7 +165,7 @@ impl Core {
             }
         }
         let account = self.bridge_account.uuid();
-        let rank_of = |members: &HashMap<PlayerUuid, Option<String>>| {
+        let rank_of = |members: &HashMap<PlayerUuid, Option<Rank>>| {
             account.and_then(|uuid| members.get(&uuid).cloned().flatten())
         };
         let account_rank_changed =
@@ -204,13 +205,9 @@ impl Core {
     ) -> Vec<Action> {
         let rank = match kind {
             Notification::JoinedGuild => None,
-            Notification::Promoted | Notification::Demoted => Some(
-                text.rsplit(" to ")
-                    .next()
-                    .unwrap_or_default()
-                    .trim()
-                    .to_string(),
-            ),
+            Notification::Promoted | Notification::Demoted => Some(Rank::from(
+                text.rsplit(" to ").next().unwrap_or_default().trim(),
+            )),
             Notification::LeftGuild | Notification::Kicked => {
                 return self.member_left(asked, player, now);
             }
@@ -288,8 +285,13 @@ impl Core {
     }
 
     // The guild rank of a listed member, if known.
-    pub(super) fn listed_rank(&self, uuid: PlayerUuid) -> Option<&str> {
-        self.member_list.members.get(&uuid)?.as_deref()
+    pub(super) fn listed_rank(&self, uuid: PlayerUuid) -> Option<&Rank> {
+        self.member_list.members.get(&uuid)?.as_ref()
+    }
+
+    // The place of a listed member's rank, if known.
+    pub(super) fn member_place(&self, uuid: PlayerUuid) -> Option<Place> {
+        self.guild_ranks().place(self.listed_rank(uuid)?)
     }
 
     pub(super) fn listed_members(&self) -> Vec<Member<'_>> {
@@ -297,12 +299,12 @@ impl Core {
         let members = list.members.iter().map(|(uuid, rank)| Member {
             uuid: Some(*uuid),
             name: self.shown_name(uuid),
-            rank: rank.as_deref(),
+            rank: rank.as_ref(),
         });
         let pending = list.pending.values().map(|(name, rank)| Member {
             uuid: None,
             name,
-            rank: rank.as_deref(),
+            rank: rank.as_ref(),
         });
         members.chain(pending).collect()
     }
@@ -312,7 +314,10 @@ impl Core {
     pub(super) fn members_by_rank(&self) -> Vec<Member<'_>> {
         let ranks = &self.member_list.ranks;
         let mut members = self.listed_members();
-        members.sort_by_key(|member| (ranks.order(member.rank), member.name.to_ascii_lowercase()));
+        members.sort_by_key(|member| {
+            let place = member.rank.and_then(|rank| ranks.place(rank));
+            (Reverse(place), member.name.to_ascii_lowercase())
+        });
         members
     }
 }

@@ -1,7 +1,7 @@
 use rusqlite::params;
 
 use super::{Store, discord_id, sql_id};
-use crate::bridge::RolePermissions;
+use crate::bridge::{Rank, RolePermissions};
 
 impl Store {
     pub(super) fn role_permissions(&self) -> Vec<RolePermissions> {
@@ -17,7 +17,7 @@ impl Store {
             [],
             |row| {
                 let role: i64 = row.get(0)?;
-                let rank_ceiling = row.get(1)?;
+                let rank_ceiling: Option<String> = row.get(1)?;
                 Ok(discord_id(role).map(|id| RolePermissions {
                     role: id,
                     commands: commands
@@ -25,7 +25,7 @@ impl Store {
                         .filter(|(of, _)| *of == role)
                         .map(|(_, command)| command.clone())
                         .collect(),
-                    rank_ceiling,
+                    rank_ceiling: rank_ceiling.map(Rank::from),
                 }))
             },
         )
@@ -40,7 +40,10 @@ impl Store {
             let mut command = transaction
                 .prepare("INSERT OR REPLACE INTO role_commands (role, command) VALUES (?1, ?2)")?;
             for row in rows {
-                role.execute(params![sql_id(row.role), row.rank_ceiling])?;
+                role.execute(params![
+                    sql_id(row.role),
+                    row.rank_ceiling.as_ref().map(Rank::as_str)
+                ])?;
                 for name in &row.commands {
                     command.execute(params![sql_id(row.role), name])?;
                 }

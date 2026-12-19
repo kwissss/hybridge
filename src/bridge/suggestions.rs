@@ -30,9 +30,9 @@ impl Core {
                 self.rank_reach()
                     .ranks()
                     .iter()
-                    .filter(|rank| rank.to_ascii_lowercase().contains(&typed))
+                    .filter(|rank| rank.as_str().to_ascii_lowercase().contains(&typed))
                     .take(MAX_SUGGESTIONS)
-                    .cloned()
+                    .map(ToString::to_string)
                     .collect()
             }
             _ => Vec::new(),
