@@ -8,7 +8,7 @@ use crate::bridge::components::grouped;
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::runner::{NO_ANSWER, Outcome, Owner, Reader};
 use crate::bridge::{
-    Action, Card, Core, ONLINE_QUERY, OnlineRequest, Rank, Requester, Response, commands, in_game,
+    Action, Card, Core, ONLINE_QUERY, OnlineRequest, Rank, Requester, Response, commands,
 };
 
 pub const ONLINE: Definition = Definition {
@@ -76,42 +76,20 @@ pub struct OnlineList {
     pub total: u32,
 }
 
-// Names that do not fit in `room` bytes become a count, so the reply stays one line.
-pub fn online_line(list: &OnlineList, options: &OnlineOptions, room: usize) -> String {
+// Members in the game can run /g online themselves, so the game never gets the names.
+fn game_line(list: &OnlineList, options: &OnlineOptions, listed_on_discord: bool) -> String {
     let groups = groups(list, options);
     if let Some(rank) = &options.rank
         && groups.is_empty()
     {
         return nobody(rank);
     }
-    if options.count {
-        return count(list, options, &groups);
+    let line = count(list, options, &groups);
+    if listed_on_discord && !options.count {
+        format!("{line} List sent to Discord.")
+    } else {
+        line
     }
-    let names: Vec<&str> = groups
-        .iter()
-        .flat_map(|(_, members)| members)
-        .map(|member| member.rsplit(' ').next().unwrap_or(member))
-        .collect();
-    let mut line = match &options.rank {
-        Some(rank) => format!("{} with the rank {rank} online", names.len()),
-        None => format!("{} of {} online", list.online, list.total),
-    };
-    for (shown, name) in names.iter().enumerate() {
-        let rest = names.len() - shown - 1;
-        let end = if rest == 0 {
-            ".".len()
-        } else {
-            format!(" and {rest} more.").len()
-        };
-        if line.len() + ", ".len() + name.len() + end > room {
-            line.push_str(&format!(" and {} more", names.len() - shown));
-            break;
-        }
-        line.push_str(", ");
-        line.push_str(name);
-    }
-    line.push('.');
-    line
 }
 
 fn groups<'a>(list: &'a OnlineList, options: &OnlineOptions) -> Vec<&'a (Rank, Vec<String>)> {
@@ -206,12 +184,12 @@ impl Core {
             }
             actions.extend(match requester {
                 Requester::Game(chat) => {
-                    let line = online_line(&request.list, &options, in_game::line_room(chat));
+                    let line = game_line(&request.list, &options, false);
                     self.reply_in_game(chat, line, now)
                 }
                 Requester::Slash(interaction, chat) => {
                     if let Some(chat) = chat {
-                        let line = online_line(&request.list, &options, in_game::line_room(chat));
+                        let line = game_line(&request.list, &options, true);
                         self.answer_in_game(Some(chat), line);
                     }
                     let card = online_card(&request.list, &options, |name| {

@@ -190,5 +190,5 @@ fn opening_the_page_again_drops_the_results() {
         four_members(),
         later + Duration::from_secs(6),
     ));
-    assert!(shown.ends_with("⚫ **Bob**"), "{shown}");
+    assert!(shown.ends_with("⚫ Bob"), "{shown}");
 }

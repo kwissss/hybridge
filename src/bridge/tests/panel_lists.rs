@@ -85,8 +85,9 @@ fn a_long_list_shows_25_rows_on_each_page() {
     for (page, list) in pages {
         let (mut core, now, first) = list();
         let shown = text(&first);
-        assert!(shown.contains("**Player\\_25**"), "{page}: {shown}");
+        assert!(shown.contains("Player\\_25"), "{page}: {shown}");
         assert!(!shown.contains("Player\\_26"), "{page}: {shown}");
+        assert!(!shown.contains("**Player"), "{page}: {shown}");
         assert!(shown.ends_with("-# Page 1 of 2"), "{page}: {shown}");
         let first_page = format!("cfg:900:{page}:page:0");
         let next = format!("cfg:900:{page}:page:1");
@@ -100,7 +101,7 @@ fn a_long_list_shows_25_rows_on_each_page() {
         );
         let second = panel_in(&core.handle(input(&next, &[], &[ADMIN_ROLE], false, "b2"), now));
         let shown = text(&second);
-        assert!(shown.contains("**Player\\_26**"), "{page}: {shown}");
+        assert!(shown.contains("Player\\_26"), "{page}: {shown}");
         assert!(!shown.contains("Player\\_25"), "{page}: {shown}");
         assert!(shown.ends_with("-# Page 2 of 2"), "{page}: {shown}");
         assert_eq!(

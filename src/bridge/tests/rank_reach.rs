@@ -121,9 +121,9 @@ fn every_reader_keeps_to_the_bridge_accounts_reach_and_reaches_nobody_while_its_
             "purge",
             purge,
             &[
-                "**Alex** · Member · seen <t:1690000000:R>",
-                "**Bob** · Member · seen <t:1690000000:R>",
-                "**Carl** · Elite · seen <t:1690000000:R>",
+                "Alex · Member · seen <t:1690000000:R>",
+                "Bob · Member · seen <t:1690000000:R>",
+                "Carl · Elite · seen <t:1690000000:R>",
             ],
             &[UNKNOWN],
         ),
