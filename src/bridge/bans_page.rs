@@ -6,7 +6,7 @@ use super::bans::Ban;
 use super::cards::unix;
 use super::commands::Level;
 use super::components::{SECTIONS, sections};
-use super::officer_actions::Asker;
+use super::officer_actions::{Asker, Reply};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
@@ -139,7 +139,8 @@ impl Core {
             }),
             "save" => {
                 let asker = Asker::on_panel(input);
-                let started = self.start_ban(&input.values, asker, input.interaction.clone(), now);
+                let reply = Reply::New(input.interaction.clone());
+                let started = self.start_ban(&input.values, asker, reply, now);
                 started.map_or_else(Answer::Refusal, Answer::Reply)
             }
             _ => Answer::Redraw(vec![]),

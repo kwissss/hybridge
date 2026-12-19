@@ -190,28 +190,23 @@ fn pick<'a, T>(
 
 fn skills(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     match pick(&invocation, &SKILLS, &SKILL_LIST, |s| s.name) {
-        Ok(skill) => start(core, invocation, Lookup::Skills(skill), now),
+        Ok(skill) => core.start_lookup(Lookup::Skills(skill), invocation, now),
         Err(text) => core.lookup_failure(&SKILLS, invocation.requester, text, now),
     }
 }
 
 fn catacombs(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     match pick(&invocation, &CATACOMBS, &CLASSES, |c| *c) {
-        Ok(class) => start(core, invocation, Lookup::Catacombs(class.copied()), now),
+        Ok(class) => core.start_lookup(Lookup::Catacombs(class.copied()), invocation, now),
         Err(text) => core.lookup_failure(&CATACOMBS, invocation.requester, text, now),
     }
 }
 
 fn slayer(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     match pick(&invocation, &SLAYER, &SLAYERS, |s| s.name) {
-        Ok(slayer) => start(core, invocation, Lookup::Slayer(slayer), now),
+        Ok(slayer) => core.start_lookup(Lookup::Slayer(slayer), invocation, now),
         Err(text) => core.lookup_failure(&SLAYER, invocation.requester, text, now),
     }
-}
-
-fn start(core: &mut Core, invocation: Invocation, lookup: Lookup, now: Instant) -> Vec<Action> {
-    let player = invocation.argument();
-    core.start_lookup(lookup, player, invocation.caller, invocation.requester, now)
 }
 
 fn and_list(items: &[String]) -> String {
