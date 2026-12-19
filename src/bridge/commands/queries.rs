@@ -6,7 +6,8 @@ use crate::bridge::cards::{GREEN, RED, YELLOW};
 use crate::bridge::chat_line::{self, ClassifiedLine};
 use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::officer_actions::{OfficerAction, Reply};
+use crate::bridge::officer_actions::OfficerAction;
+use crate::bridge::officer_replies::Reply;
 use crate::bridge::runner::{NO_ANSWER, Outcome, Owner, Read, Reader};
 use crate::bridge::{Action, Card, Core, Interaction, Response, commands::replies};
 
@@ -98,7 +99,7 @@ enum Then {
     // The waitlist reads the free slots.
     FreeSlots,
     // The guild's name goes into the confirmation of /leave.
-    Leave(Box<OfficerAction>, Interaction),
+    Leave(Box<OfficerAction>, Reply),
     // The bridge learns which guild permissions its rank has.
     Permissions,
 }
@@ -261,10 +262,10 @@ impl Core {
     pub(in crate::bridge) fn look_up_guild_then_leave(
         &mut self,
         leave: OfficerAction,
-        interaction: Interaction,
+        reply: Reply,
     ) {
         let line = "g info".to_string();
-        let then = Some(Then::Leave(Box::new(leave), interaction));
+        let then = Some(Then::Leave(Box::new(leave), reply));
         self.push_query(QueryRequest::new(Some(&GUILD_INFO), line, then));
     }
 
@@ -334,13 +335,13 @@ impl Core {
                 format!("```\n{text}\n```")
             }
         };
-        if let Some(Then::Leave(mut leave, interaction)) = request.then {
+        if let Some(Then::Leave(mut leave, reply)) = request.then {
             let Some(guild) = self.bridge_account.guild().map(String::from) else {
-                return no_guild_name(&leave, interaction);
+                return self.no_guild_name(&leave, reply);
             };
             leave.question = Some(guild::leave_question(&guild, ""));
             leave.player = guild;
-            return self.pass_gates(*leave, Reply::Deferred(interaction), now);
+            return self.pass_gates(*leave, reply, now);
         }
         vec![Action::EditResponse {
             token: request.reply_token,
@@ -363,7 +364,7 @@ impl Core {
         match request.then {
             Some(Then::ShowMotd) => self.motd_listed(Err(NO_ANSWER)),
             Some(Then::FreeSlots) => self.slots_read(&[], now),
-            Some(Then::Leave(leave, interaction)) => no_guild_name(&leave, interaction),
+            Some(Then::Leave(leave, reply)) => self.no_guild_name(&leave, reply),
             Some(Then::Permissions) => vec![],
             None => vec![Action::EditResponse {
                 token: request.reply_token,
@@ -378,13 +379,11 @@ fn title(definition: Option<&'static Definition>) -> &'static str {
     definition.map_or("", |definition| definition.title)
 }
 
-fn no_guild_name(leave: &OfficerAction, interaction: Interaction) -> Vec<Action> {
-    let text = "Hypixel didn't send the guild's name. Run /leave again.";
-    vec![
-        Action::EditResponse {
-            token: interaction.token,
-            card: commands::failure_card(leave.definition.title, text),
-        },
-        leave.audit(text, RED),
-    ]
+impl Core {
+    fn no_guild_name(&mut self, leave: &OfficerAction, reply: Reply) -> Vec<Action> {
+        let text = "Hypixel didn't send the guild's name. Run /leave again.";
+        let card = commands::failure_card(leave.definition.title, text);
+        let answer = self.answer_officer(reply, card);
+        answer.into_iter().chain([leave.audit(text, RED)]).collect()
+    }
 }

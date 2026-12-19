@@ -346,9 +346,9 @@ impl Core {
         match owner {
             Owner::Officer(request) => {
                 let saved = self.keep_invite(&request, &outcome, now);
-                let mut actions = request.answered(outcome, self.wall_time(now));
-                actions.extend(saved);
-                actions
+                let (reply, card, audit) = request.answered(outcome, self.wall_time(now));
+                let answer = reply.and_then(|reply| self.answer_officer(reply, card));
+                answer.into_iter().chain([audit]).chain(saved).collect()
             }
             Owner::Purge(kick) => self.purge_answered(kick, outcome, now),
             Owner::Audit {

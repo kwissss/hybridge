@@ -8,7 +8,8 @@ use super::{Definition, Level, audit_entry, failure_card, find};
 use crate::bridge::audit_entries::moderation_entry;
 use crate::bridge::cards::{RED, YELLOW, escaped, unix};
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::officer_actions::{Lookup, OfficerAction, Reply, Work};
+use crate::bridge::officer_actions::{Lookup, OfficerAction, Work};
+use crate::bridge::officer_replies::Reply;
 use crate::bridge::posts::Owner;
 use crate::bridge::{
     Action, Button, ButtonPress, Card, Core, MessageRef, Part, PlayerUuid, Post, Response,
@@ -90,33 +91,10 @@ impl Core {
         reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
-        let Some(interaction) = reply.interaction().cloned() else {
+        let Some(id) = reply.asks() else {
             return vec![];
         };
         let title = request.definition.title;
-        let answer = |card| match reply {
-            Reply::Card {
-                panel,
-                card: opened,
-                ..
-            } => Action::ShowOnCard {
-                panel,
-                card: opened,
-                answer: card,
-            },
-            Reply::NameCheck(_) => Action::Respond {
-                interaction: interaction.clone(),
-                response: Response::UpdateCard(card),
-            },
-            Reply::Deferred(_) => Action::EditResponse {
-                token: interaction.token.clone(),
-                card,
-            },
-            _ => Action::Respond {
-                interaction: interaction.clone(),
-                response: Response::PrivateCard(card),
-            },
-        };
         let Some(channel) = self.access().officer_or_log_channel() else {
             let text = match self.settings.officer_channel() {
                 Some(channel) => format!(
@@ -127,12 +105,12 @@ impl Core {
                          Ask an admin to set one."
                     .into(),
             };
-            return vec![
-                answer(failure_card(title, &text)),
-                request.audit(&text, RED),
-            ];
+            let (answer, _) = self.answer_in_place(reply, failure_card(title, &text));
+            return answer
+                .into_iter()
+                .chain([request.audit(&text, RED)])
+                .collect();
         };
-        let id = interaction.id;
         let until = unix(self.wall_time(now) + APPROVAL_TIME);
         let text = format!(
             "<@{}> asks for {}. Another officer can approve it until <t:{until}:f>.",
@@ -168,7 +146,8 @@ impl Core {
             .approvals
             .insert(id, (request, now + APPROVAL_TIME, None));
         let text = format!("Another officer must approve this. The request is in <#{channel}>.");
-        vec![answer(Card::titled(title, &text, YELLOW)), post]
+        let (answer, _) = self.answer_in_place(reply, Card::titled(title, &text, YELLOW));
+        answer.into_iter().chain([post]).collect()
     }
 
     // The request is on a message that the officers share, so the press checks who pressed.

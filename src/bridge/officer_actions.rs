@@ -6,10 +6,11 @@ use super::commands::approvals::Approval;
 use super::commands::moderation::Credit;
 use super::commands::{self, Definition, Level, guild};
 use super::limits::DailyLimit;
+use super::officer_replies::Reply;
 use super::panel::PanelInput;
 use super::rank_limits::RankAsked;
 use super::runner::{Outcome, Reader};
-use super::{Action, Card, Interaction, Kick, MessageRef, PlayerUuid, Rank, Response};
+use super::{Action, Card, Kick, PlayerUuid, Rank};
 
 // An officer's guild command or ban, from any entry. It passes its gates in a fixed order: the
 // level, the daily limit, the player's UUID for an invite, a ban, a rank change, or an officer's
@@ -120,85 +121,6 @@ pub(super) struct Officer {
     pub(super) level: Level,
 }
 
-// Where the officer hears how one pass through the gates ended.
-#[derive(Clone)]
-pub(super) enum Reply {
-    // A slash command, a member card button or form, or the Bans page, with no answer yet.
-    New(Interaction),
-    // The name check form, whose answer replaces the question.
-    NameCheck(Interaction),
-    // A second officer's press on the approval request, whose answer replaces the request.
-    Approved(Interaction),
-    // A response that was deferred or already shown, which the answer edits.
-    Deferred(Interaction),
-    // A command with the prefix in a bridge channel, which a reply in the channel answers.
-    Message(MessageRef),
-    // The purge, which hears the outcome of each kick itself.
-    Purge,
-    // A button or form of the member card on a panel, whose answer shows on the card.
-    Card {
-        interaction: Interaction,
-        panel: NonZeroU64,
-        // An answer that comes after another pick on the panel stays off the new card.
-        card: NonZeroU64,
-    },
-}
-
-impl Reply {
-    pub(super) fn interaction(&self) -> Option<&Interaction> {
-        match self {
-            Reply::New(interaction)
-            | Reply::NameCheck(interaction)
-            | Reply::Approved(interaction)
-            | Reply::Deferred(interaction)
-            | Reply::Card { interaction, .. } => Some(interaction),
-            Reply::Message(_) | Reply::Purge => None,
-        }
-    }
-
-    // A new slash command waits with a deferred response, which the answer then edits.
-    pub(super) fn deferred(self) -> (Option<Action>, Reply) {
-        match self {
-            Reply::New(interaction) => (
-                Some(Action::Respond {
-                    interaction: interaction.clone(),
-                    response: Response::Deferred { ephemeral: true },
-                }),
-                Reply::Deferred(interaction),
-            ),
-            other => (None, other),
-        }
-    }
-
-    pub(super) fn answer(self, card: Card) -> Option<Action> {
-        match self {
-            Reply::New(interaction) | Reply::NameCheck(interaction) => Some(Action::Respond {
-                interaction,
-                response: Response::PrivateCard(card),
-            }),
-            Reply::Approved(interaction) => Some(Action::Respond {
-                interaction,
-                response: Response::UpdateCard(card),
-            }),
-            Reply::Deferred(interaction) => Some(Action::EditResponse {
-                token: interaction.token,
-                card,
-            }),
-            Reply::Message(origin) => Some(origin.reply(card)),
-            Reply::Purge => None,
-            Reply::Card {
-                panel,
-                card: opened,
-                ..
-            } => Some(Action::ShowOnCard {
-                panel,
-                card: opened,
-                answer: card,
-            }),
-        }
-    }
-}
-
 impl OfficerAction {
     pub(super) fn new(
         definition: &'static Definition,
@@ -263,12 +185,16 @@ impl OfficerAction {
         })
     }
 
-    pub(super) fn answered(self, outcome: Outcome, at: SystemTime) -> Vec<Action> {
+    // The answer to the officer, where it goes, and the audit entry.
+    pub(super) fn answered(
+        self,
+        outcome: Outcome,
+        at: SystemTime,
+    ) -> (Option<Reply>, Card, Action) {
         let (reply, color) = outcome.reply();
         let audit = self.entry(&reply, color, Some(at));
         let card = Card::titled(self.definition.title, &reply, color);
-        let answer = self.reply.and_then(|to| to.answer(card));
-        answer.into_iter().chain([audit]).collect()
+        (self.reply, card, audit)
     }
 
     // What the second officer sees once their approval starts the action.

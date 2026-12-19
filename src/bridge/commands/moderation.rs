@@ -10,7 +10,8 @@ use crate::bridge::cards::{RED, YELLOW, escaped};
 use crate::bridge::chat_line::Invitation;
 use crate::bridge::commands::{self, Definition, Level, ModerationCommand, PLAYER, audit_entry};
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::officer_actions::{Asker, Lookup, OfficerAction, Reply, Via, Work};
+use crate::bridge::officer_actions::{Asker, Lookup, OfficerAction, Via, Work};
+use crate::bridge::officer_replies::Reply;
 use crate::bridge::rank_limits::RankAsked;
 use crate::bridge::{
     Action, Button, ButtonPress, Card, Core, Interaction, Kick, MessageRef, Response, durations,
@@ -116,19 +117,19 @@ impl Core {
         };
         let officer_id = officer.asker.id;
         let command = commands::written(definition, &arguments);
-        let refuse = |reply: Reply, text: &str| {
-            let answer = reply.answer(commands::failure_card(definition.title, text));
+        let refuse = |core: &mut Core, reply: Reply, text: &str| {
+            let answer = core.answer_officer(reply, commands::failure_card(definition.title, text));
             let audit = audit_entry(definition.title, officer_id, &command, text, RED);
             answer.into_iter().chain([Action::audit(audit)]).collect()
         };
         let guild = guild::of(definition);
         if !self.connections.minecraft() && !guild.offline {
-            return refuse(reply, NOT_CONNECTED);
+            return refuse(self, reply, NOT_CONNECTED);
         }
         if definition.name == guild::ACCEPT.name
             && let Err(text) = self.bridge_account.may_accept(Accept::JoinRequest)
         {
-            return refuse(reply, text);
+            return refuse(self, reply, text);
         }
         let mut input = GuildInput {
             player: arguments.first().cloned().unwrap_or_default(),
@@ -139,11 +140,11 @@ impl Core {
         };
         let line = match (guild.line)(&mut input) {
             Ok(line) => line,
-            Err(problem) => return refuse(reply, problem),
+            Err(problem) => return refuse(self, reply, problem),
         };
         let (player, second) = (input.player, input.second);
         if line.len() > in_game::LINE_LIMIT {
-            return refuse(reply, "The reason is too long.");
+            return refuse(self, reply, "The reason is too long.");
         }
         let question = guild.question.map(|question| question(&player, &second));
         let work = match definition.name == guild::INVITE.name {
@@ -185,15 +186,10 @@ impl Core {
             rank,
             ..self.asked(definition, &arguments, officer, work)
         };
-        if definition.name == LEAVE.name
-            && action.player.is_empty()
-            && let Reply::New(interaction) = reply
-        {
-            self.look_up_guild_then_leave(action, interaction.clone());
-            return vec![Action::Respond {
-                interaction,
-                response: Response::Deferred { ephemeral: true },
-            }];
+        if definition.name == LEAVE.name && action.player.is_empty() {
+            let (deferred, reply) = reply.waits();
+            self.look_up_guild_then_leave(action, reply);
+            return deferred.into_iter().collect();
         }
         self.pass_gates(action, reply, now)
     }
