@@ -107,6 +107,13 @@ fn not_twilight_span(metadata: &Metadata) -> bool {
     !(metadata.is_span() && metadata.target().starts_with("twilight_http"))
 }
 
+// A library's span can hold a secret, as twilight's request span holds the webhook or interaction
+// token in its path. Each request to Discord, Hypixel, or Mojang has a client span of Hybridge's
+// own, so the trace export keeps only Hybridge's spans, and a library's logs as their events.
+fn own_span_or_event(metadata: &Metadata) -> bool {
+    !metadata.is_span() || metadata.target().starts_with("hybridge")
+}
+
 impl Telemetry {
     // Installs the global subscriber, so it runs once.
     pub fn init(otlp: &Otlp) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
@@ -155,7 +162,7 @@ impl Telemetry {
             tracing_opentelemetry::layer()
                 .with_tracer(provider.tracer("hybridge"))
                 .with_filter(filter_fn(|metadata| {
-                    not_the_exporter(metadata) && not_twilight_span(metadata)
+                    not_the_exporter(metadata) && own_span_or_event(metadata)
                 }))
         });
         let logs = logger.as_ref().map(|provider| {
