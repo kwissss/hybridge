@@ -78,6 +78,7 @@ mod nicknames;
 mod offer_endings;
 mod offers;
 mod officer_actions;
+mod officer_replies;
 mod online;
 mod own_permissions;
 mod panel;
