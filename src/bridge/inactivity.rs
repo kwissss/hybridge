@@ -17,6 +17,42 @@ pub struct InactivityNotice {
     pub until: SystemTime,
 }
 
+#[derive(Default)]
+pub struct InactivityNotices {
+    list: Vec<InactivityNotice>,
+}
+
+impl InactivityNotices {
+    pub fn new(list: Vec<InactivityNotice>) -> Self {
+        Self { list }
+    }
+
+    fn of(&self, member: NonZeroU64) -> Option<&InactivityNotice> {
+        self.list.iter().find(|notice| notice.member == member)
+    }
+
+    // A member has one notice, so a new one replaces theirs.
+    fn set(&mut self, notice: InactivityNotice) {
+        self.remove(notice.member);
+        self.list.push(notice);
+    }
+
+    fn remove(&mut self, member: NonZeroU64) {
+        self.list.retain(|notice| notice.member != member);
+    }
+
+    // Whether a notice ended.
+    fn expire(&mut self, wall: SystemTime) -> bool {
+        let before = self.list.len();
+        self.list.retain(|notice| notice.until > wall);
+        self.list.len() < before
+    }
+
+    fn save(&self) -> Action {
+        Action::Save(Part::InactivityNotices(self.list.clone()))
+    }
+}
+
 // A changed notice: the answer in the game, the answer on Discord, and what follows.
 pub(super) struct NoticeChange {
     pub(super) line: String,
@@ -26,9 +62,7 @@ pub(super) struct NoticeChange {
 
 impl Core {
     pub(super) fn inactivity_notice(&self, member: NonZeroU64) -> Option<&InactivityNotice> {
-        self.inactivity_notices
-            .iter()
-            .find(|notice| notice.member == member)
+        self.inactivity_notices.of(member)
     }
 
     pub(super) fn set_inactivity(
@@ -49,9 +83,7 @@ impl Core {
             ));
         }
         let until = self.wall_time(now) + length;
-        self.inactivity_notices
-            .retain(|notice| notice.member != link.discord);
-        self.inactivity_notices.push(InactivityNotice {
+        self.inactivity_notices.set(InactivityNotice {
             member: link.discord,
             reason: reason.into(),
             until,
@@ -118,8 +150,7 @@ impl Core {
                 (link, "Your inactivity notice ended.".into(), post)
             }
         };
-        self.inactivity_notices
-            .retain(|notice| notice.member != target.discord);
+        self.inactivity_notices.remove(target.discord);
         Ok(NoticeChange {
             line: text.clone(),
             text,
@@ -128,9 +159,7 @@ impl Core {
     }
 
     fn inactivity_changed(&mut self, post: Card) -> Vec<Action> {
-        let mut actions = vec![Action::Save(Part::InactivityNotices(
-            self.inactivity_notices.clone(),
-        ))];
+        let mut actions = vec![self.inactivity_notices.save()];
         if let Some(channel) = self.settings.officer_channel() {
             actions.extend(self.post_now(channel, post));
         }
@@ -139,13 +168,9 @@ impl Core {
 
     pub(super) fn expire_inactivity_notices(&mut self, now: Instant) -> Vec<Action> {
         let wall = self.wall_time(now);
-        let before = self.inactivity_notices.len();
-        self.inactivity_notices.retain(|notice| notice.until > wall);
-        if self.inactivity_notices.len() == before {
+        if !self.inactivity_notices.expire(wall) {
             return vec![];
         }
-        vec![Action::Save(Part::InactivityNotices(
-            self.inactivity_notices.clone(),
-        ))]
+        vec![self.inactivity_notices.save()]
     }
 }

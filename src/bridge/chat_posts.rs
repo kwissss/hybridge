@@ -242,6 +242,8 @@ impl Batch {
 
 #[derive(Default)]
 pub(super) struct ChatPosts {
+    // The lines that wait for their post, at most one batch for each channel.
+    batches: Vec<Batch>,
     // By the message ID of a post in a player style, its author.
     players: VecDeque<(NonZeroU64, Author)>,
     // When Discord last refused the webhook of each channel.
@@ -292,22 +294,25 @@ impl Core {
     ) -> Vec<Action> {
         let style = self.chat_style(channel, &line.name, now);
         let index = match self
+            .chat_posts
             .batches
             .iter()
             .position(|batch| batch.channel == channel)
         {
             Some(index) => index,
             None => {
-                self.batches.push(Batch::new(channel, style, &line, now));
-                self.batches.len() - 1
+                self.chat_posts
+                    .batches
+                    .push(Batch::new(channel, style, &line, now));
+                self.chat_posts.batches.len() - 1
             }
         };
-        let Err(line) = self.batches[index].add(style, line, chat) else {
+        let Err(line) = self.chat_posts.batches[index].add(style, line, chat) else {
             return vec![];
         };
         let mut fresh = Batch::new(channel, style, &line, now);
         let _ = fresh.add(style, line, chat);
-        let full = std::mem::replace(&mut self.batches[index], fresh);
+        let full = std::mem::replace(&mut self.chat_posts.batches[index], fresh);
         vec![self.post_batch(full)]
     }
 
@@ -326,17 +331,17 @@ impl Core {
     }
 
     pub(super) fn post_due_batches(&mut self, now: Instant) -> Vec<Action> {
-        let (due, open): (Vec<Batch>, _) = std::mem::take(&mut self.batches)
+        let (due, open): (Vec<Batch>, _) = std::mem::take(&mut self.chat_posts.batches)
             .into_iter()
             .partition(|batch| now.duration_since(batch.opened) >= BATCH_WINDOW);
-        self.batches = open;
+        self.chat_posts.batches = open;
         due.into_iter()
             .map(|batch| self.post_batch(batch))
             .collect()
     }
 
     pub(super) fn post_all_batches(&mut self) -> Vec<Action> {
-        std::mem::take(&mut self.batches)
+        std::mem::take(&mut self.chat_posts.batches)
             .into_iter()
             .map(|batch| self.post_batch(batch))
             .collect()
@@ -352,6 +357,7 @@ impl Core {
             return vec![];
         }
         let waiting: Vec<Batch> = self
+            .chat_posts
             .batches
             .extract_if(.., |batch| batch.channel == channel)
             .collect();
@@ -377,7 +383,11 @@ impl Core {
 
     pub(super) fn chat_post_author_found(&mut self, line: u64, author: Author) {
         let finding = Author::Finding(line);
-        let batches = self.batches.iter_mut().chain(self.posts.chat_batches());
+        let batches = self
+            .chat_posts
+            .batches
+            .iter_mut()
+            .chain(self.posts.chat_batches());
         let authors = batches.map(|batch| &mut batch.author);
         let posted = self.chat_posts.players.iter_mut().map(|(_, author)| author);
         for waiting in authors.chain(posted) {

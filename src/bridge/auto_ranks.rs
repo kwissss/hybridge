@@ -230,7 +230,7 @@ impl Core {
             let experience = guild
                 .and_then(|guild| guild.members.get(&uuid))
                 .map(|member| member.experience);
-            let days = self.join_dates.get(&uuid).map(|date| {
+            let days = self.join_dates.of(uuid).map(|date| {
                 wall.duration_since(date.joined)
                     .unwrap_or_default()
                     .as_secs()

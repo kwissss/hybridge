@@ -184,6 +184,12 @@ impl Poster {
         }
     }
 
+    async fn draw(&self, card: &Card, enabled: bool) -> (Vec<Component>, Vec<Attachment>) {
+        let head = self.head(card).await;
+        let components = card::components(card, &head, enabled);
+        (components, card::attachments(head))
+    }
+
     // The embed and card styles post as the bot, and the player styles through the webhook.
     pub async fn post_lines(&self, channel: NonZeroU64, lines: &RelayedLines) -> Sent {
         let posted = match lines {
@@ -240,9 +246,7 @@ impl Poster {
         card: &Card,
         reply: Option<NonZeroU64>,
     ) -> Option<NonZeroU64> {
-        let head = self.head(card).await;
-        let components = card::components(card, &head, true);
-        let attachments = card::attachments(head);
+        let (components, attachments) = self.draw(card, true).await;
         let posted = create_message(
             &self.client,
             channel,
@@ -275,9 +279,7 @@ impl Poster {
     }
 
     pub async fn edit_card(&self, message: MessageRef, card: &Card, enabled: bool) {
-        let head = self.head(card).await;
-        let components = card::components(card, &head, enabled);
-        let attachments = card::attachments(head);
+        let (components, attachments) = self.draw(card, enabled).await;
         // The new head replaces the old file, and without one the old file stays unseen.
         let mut request = self
             .client
@@ -374,9 +376,7 @@ impl Poster {
         let Some(application_id) = self.application_id().await else {
             return;
         };
-        let head = self.head(card).await;
-        let components = card::components(card, &head, true);
-        let attachments = card::attachments(head);
+        let (components, attachments) = self.draw(card, true).await;
         // twilight checks the components against the flags set before them.
         let result = send(
             &self.client,

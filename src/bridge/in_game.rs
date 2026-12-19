@@ -49,8 +49,8 @@ pub fn render(
     let author = &message.author;
     let mut speaker = clean(&in_game_name(&author.display_name, &author.username));
     if let Some(reply) = &message.reply_to {
-        // Only chat embeds and chat cards name a player. Posts from older versions can hold
-        // several players, and a reply names no embed, so those get no target either.
+        // Only chat embeds and chat cards name a player. A post holds one player, so its first
+        // embed names it.
         let target = match &reply.bridge_post {
             _ if relayed.is_some() => relayed.map(&mut clean),
             None => Some(clean(&in_game_name(
@@ -58,18 +58,10 @@ pub fn render(
                 &reply.author.username,
             ))),
             Some(BridgePost::Card(text)) => carded_player(text).map(|name| clean(&name)),
-            Some(BridgePost::Embeds(embeds)) => {
-                let players: Option<Vec<&str>> = embeds
-                    .iter()
-                    .map(|embed| relayed_player(&embed.author, embed.icon_url.as_deref()))
-                    .collect();
-                match players.as_deref() {
-                    Some([first, rest @ ..]) if rest.iter().all(|other| other == first) => {
-                        Some(clean(first))
-                    }
-                    _ => None,
-                }
-            }
+            Some(BridgePost::Embeds(embeds)) => embeds
+                .first()
+                .and_then(|embed| relayed_player(&embed.author, embed.icon_url.as_deref()))
+                .map(&mut clean),
         };
         if let Some(target) = target {
             speaker = format!("{speaker} [to] {target}");
