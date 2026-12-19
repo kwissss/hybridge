@@ -214,7 +214,7 @@ impl Core {
             Source::News => self.news_fetched(fetched, now),
             Source::Hypixel => {
                 let outcomes = self.lookups.fetched(fetched, now);
-                self.lookup_outcomes(outcomes, now)
+                self.hypixel_outcomes(outcomes, now)
             }
         };
         actions.extend(self.fetch_tick(now));

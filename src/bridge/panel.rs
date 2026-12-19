@@ -131,7 +131,7 @@ impl Core {
             let mut checks = Vec::new();
             if self.settings.lookups() && self.lookups.key == KeyState::Unknown {
                 let outcomes = self.lookups.check_key();
-                checks = self.lookup_outcomes(outcomes, now);
+                checks = self.hypixel_outcomes(outcomes, now);
             }
             let panel = self.panel_view(id, area, level);
             self.panels.open.insert(

@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use super::cards::{GREEN, RED, YELLOW, escaped};
 use super::commands;
-use super::lookups::Purpose;
+use super::lookups::{Asking, Question};
 use super::posts::Owner;
 use super::waitlist::waiting;
 use super::{Action, Button, Card, Core, MessageRef, PlayerUuid, Post, PostTag};
@@ -58,6 +58,8 @@ struct Posted {
 #[derive(Default)]
 pub struct JoinCards {
     posted: Vec<Posted>,
+    // The SkyBlock level for a card, with the player's name.
+    pub(super) asking: Asking<(String, JoinCheck)>,
 }
 
 fn ended_card(posted: &Posted, end: End) -> Card {
@@ -102,7 +104,8 @@ impl Core {
         if let (None, Some(uuid)) = (&level, check.uuid)
             && self.settings.lookups()
         {
-            return self.look_up_uuid(player, uuid, Purpose::JoinCard(check), now);
+            self.join_cards.asking.push(uuid, (player.into(), check));
+            return self.ask_hypixel(Question::Profile(uuid), now);
         }
         let uuid = check.uuid;
         let mut facts = vec![self.request_facts(uuid, &check.ban, level)];

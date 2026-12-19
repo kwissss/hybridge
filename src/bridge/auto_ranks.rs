@@ -4,9 +4,10 @@ use std::time::{Duration, Instant, SystemTime};
 use super::answer_style::thousands;
 use super::cards::{YELLOW, alert, escaped};
 use super::commands::guild::SETRANK;
+use super::commands::level::skyblock_level;
 use super::directory::Player;
 use super::disabled::Feature;
-use super::lookups::{Ask, Purpose};
+use super::lookups::{Profile, Question};
 use super::panel_pages::Area;
 use super::runner::Owner;
 use super::{Action, Core, Part, PlayerUuid};
@@ -363,7 +364,7 @@ impl Core {
         let wall = self.wall_time(now);
         let Judgement { wanted, .. } = self.judge(rules, now);
         let mut actions = Vec::new();
-        for Player { uuid, name } in wanted {
+        for Player { uuid, .. } in wanted {
             let ranks = &self.auto_ranks;
             let fresh = ranks
                 .levels
@@ -373,29 +374,34 @@ impl Core {
                 continue;
             }
             self.auto_ranks.tried.insert(uuid);
-            actions.extend(self.fetch_level(uuid, name, now));
+            actions.extend(self.fetch_level(uuid, now));
         }
         actions
     }
 
-    fn fetch_level(&mut self, uuid: PlayerUuid, name: String, now: Instant) -> Vec<Action> {
+    fn fetch_level(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
         self.auto_ranks.fetching.insert(uuid);
-        let ask = Ask {
-            requester: None,
-            player: name.clone(),
-            purpose: Purpose::AutoRank(uuid),
-        };
-        let outcomes = self.lookups.uuid_found(ask, Ok(Player { uuid, name }), now);
-        self.lookup_outcomes(outcomes, now)
+        self.ask_hypixel(Question::Profile(uuid), now)
     }
 
-    // None when Hypixel did not answer.
-    pub(super) fn rank_level_found(&mut self, uuid: PlayerUuid, level: Option<u64>, now: Instant) {
-        self.auto_ranks.fetching.remove(&uuid);
-        if let Some(level) = level {
-            let wall = self.wall_time(now);
-            self.auto_ranks.levels.insert(uuid, (level, wall));
+    // A player without a SkyBlock profile has level 0. When Hypixel did not answer, the level
+    // stays as it was.
+    pub(super) fn rank_level_found(
+        &mut self,
+        uuid: PlayerUuid,
+        profile: &Result<Option<Profile>, String>,
+        now: Instant,
+    ) {
+        if !self.auto_ranks.fetching.remove(&uuid) {
+            return;
         }
+        let level = match profile {
+            Ok(Some(profile)) => skyblock_level(&profile.member),
+            Ok(None) => 0,
+            Err(_) => return,
+        };
+        let wall = self.wall_time(now);
+        self.auto_ranks.levels.insert(uuid, (level, wall));
     }
 
     // A new member's level is ready for the next run.
@@ -408,7 +414,6 @@ impl Core {
         if !self.settings.auto_ranks() || !level_rule || !self.settings.lookups() {
             return vec![];
         }
-        let name = self.shown_name(&uuid).to_string();
-        self.fetch_level(uuid, name, now)
+        self.fetch_level(uuid, now)
     }
 }
