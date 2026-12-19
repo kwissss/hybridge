@@ -5,6 +5,7 @@ use super::auto_links::{
     HYPIXEL_PLAYER, auto_settings, directory_knows, found, link, mojang, named, uuid_for,
 };
 use super::discord_inputs::discord;
+use super::moderation::officer_slash;
 use super::*;
 
 const STEVE_K: &str = "_Steve_K_";
@@ -218,5 +219,27 @@ fn the_notice_of_a_muted_linked_member_escapes_the_name() {
     assert_eq!(
         first_card(&core.handle(said, now)),
         "Alice, \\_Steve\\_K\\_ is muted in guild chat for 1h 0m more, so this message didn't reach the game."
+    );
+}
+
+#[test]
+fn an_officers_end_of_an_inactivity_notice_escapes_the_name() {
+    let (mut core, now) = ready_core_with(Kept {
+        inactivity_notices: vec![InactivityNotice {
+            member: NonZeroU64::new(9).unwrap(),
+            reason: "vacation".into(),
+            until: wall(86_400),
+        }],
+        ..linked()
+    });
+    let actions = core.handle(officer_slash("back", &["_steve_k_"], "t1"), now);
+    assert_eq!(
+        first_card(&actions),
+        "**Back**\nRemoved the inactivity notice of \\_Steve\\_K\\_."
+    );
+    let actions = core.handle(officer_slash("back", &["_Steve_K_"], "t2"), now);
+    assert_eq!(
+        first_card(&actions),
+        "**Back**\n\\_Steve\\_K\\_ has no inactivity notice. Check the name, or see who is away on the Members page."
     );
 }
