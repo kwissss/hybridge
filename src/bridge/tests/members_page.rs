@@ -367,8 +367,39 @@ fn a_failed_guild_answer_shows_the_game_data_with_a_note() {
          **Member**\n\
          ⚫ **Bob** · not seen yet\n\
          ⚫ **Steve** · seen <t:1690000000:R>\n\
-         -# The Hypixel API didn't answer, so guild experience and join dates are missing."
+         -# The Hypixel API didn't answer, so the guild data is missing."
     );
+}
+
+#[test]
+fn the_members_page_and_automatic_ranks_wait_for_the_guild_data_with_the_same_words() {
+    let reading = "-# Still reading the guild data from the Hypixel API.";
+    let (mut core, now) = ready_core_with(seen_members(&[(STEVE, "Steve", 1_690_000_000)]));
+    let opened = officer_opens(&mut core, now);
+    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
+    sends_over_time(&mut core, opened, now);
+    let listed = feed(
+        &mut core,
+        steve_and_bob_offline(),
+        now + Duration::from_secs(6),
+    );
+    let shown = edited(&listed);
+    assert!(shown.ends_with(reading), "{shown}");
+    let rules = vec![
+        super::auto_ranks::rule("Member", None, None, None),
+        super::auto_ranks::rule("Elite", Some(50_000), None, None),
+    ];
+    let (mut core, now) = ready_core_with((settings(), super::auto_ranks::members(rules)));
+    let opened = core.handle(
+        input("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
+    sends_over_time(&mut core, opened, now);
+    let later = now + Duration::from_secs(6);
+    feed(&mut core, super::auto_ranks::ranked_list(), later);
+    let shown = super::auto_ranks::preview(&mut core, later);
+    assert!(shown.contains(reading), "{shown}");
 }
 
 #[test]

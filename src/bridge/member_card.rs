@@ -93,19 +93,19 @@ impl Core {
         player: &str,
         interaction: Interaction,
     ) -> Vec<Action> {
-        let rank = uuid.and_then(|uuid| self.listed_rank(uuid));
+        let facts = uuid.map(|uuid| self.member_facts(uuid));
+        let rank = facts.as_ref().and_then(|facts| facts.rank);
         let rank = rank.map_or("not known yet", Rank::as_str);
-        let seen = match uuid.map(|uuid| self.presence(uuid)) {
+        let seen = match facts.as_ref().map(|facts| &facts.presence) {
             Some(Presence::Online) => "🟢 Online now".to_string(),
-            Some(Presence::Seen(at)) => format!("⚫ Seen <t:{}:R>", unix(at)),
+            Some(Presence::Seen(at)) => format!("⚫ Seen <t:{}:R>", unix(*at)),
             Some(Presence::NotSeen) | None => "⚫ Not seen yet".into(),
         };
-        let linked = uuid.and_then(|uuid| self.link_of_uuid(uuid));
-        let mut link = match linked {
+        let mut link = match facts.as_ref().and_then(|facts| facts.link) {
             Some(link) => format!("Linked to <@{}>", link.discord),
             None => "Not linked".into(),
         };
-        if let Some(notice) = linked.and_then(|link| self.inactivity_notice(link.discord)) {
+        if let Some(notice) = facts.as_ref().and_then(|facts| facts.away) {
             link.push_str(&format!("\nAway until <t:{}:f>", unix(notice.until)));
             if !notice.reason.is_empty() {
                 link.push_str(&format!("\n-# {}", notice.reason));

@@ -1,0 +1,153 @@
+use std::os::unix::fs::PermissionsExt;
+
+use super::tests::{Folder, kept, member, save};
+use super::*;
+use crate::bridge::Ban;
+use crate::bridge::tests::STEVE;
+
+#[test]
+fn the_microsoft_token_is_replaced_and_kept() {
+    let folder = Folder::new("token");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token(), None);
+    store.save_microsoft_token("first");
+    store.save_microsoft_token("second");
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().as_deref(), Some("second"));
+}
+
+#[test]
+fn a_setting_change_keeps_the_value_and_a_history_row() {
+    let folder = Folder::new("settings");
+    let store = Store::open(&folder.database()).unwrap();
+    let at = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    let set = Change {
+        at,
+        member: member(42),
+        setting: "discord.officer_channel".into(),
+        old: None,
+        new: Some("55".into()),
+    };
+    let reset = Change {
+        at: at + Duration::from_secs(60),
+        old: Some("55".into()),
+        new: None,
+        ..set.clone()
+    };
+    let prefix = Change {
+        setting: "commands.prefix".into(),
+        new: Some("?".into()),
+        ..set.clone()
+    };
+    store.change_setting(&set).unwrap();
+    store.change_setting(&prefix).unwrap();
+    assert_eq!(
+        store.settings(),
+        [
+            ("commands.prefix".to_string(), "?".to_string()),
+            ("discord.officer_channel".to_string(), "55".to_string()),
+        ]
+    );
+    // A change of kept state leaves the settings alone.
+    let rules = Change {
+        setting: "rank rules".into(),
+        old: Some("none".into()),
+        new: Some("Member".into()),
+        ..set.clone()
+    };
+    store.record_change(&rules).unwrap();
+    store.change_setting(&reset).unwrap();
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(
+        store.settings(),
+        [("commands.prefix".to_string(), "?".to_string())]
+    );
+    assert_eq!(kept(&store).history, [reset, rules, prefix, set]);
+}
+
+#[test]
+fn a_refreshed_token_replaces_only_the_token_it_came_from() {
+    let folder = Folder::new("token-refresh");
+    let store = Store::open(&folder.database()).unwrap();
+    store.save_microsoft_token("old");
+    store.replace_microsoft_token("old", "refreshed");
+    assert_eq!(store.microsoft_token().as_deref(), Some("refreshed"));
+    // A /logout between the read and the refresh cleared the token.
+    store.clear_microsoft_token();
+    store.replace_microsoft_token("refreshed", "late");
+    assert_eq!(store.microsoft_token(), None);
+}
+
+#[test]
+fn a_database_from_a_newer_version_stops_the_start() {
+    let folder = Folder::new("newer");
+    drop(Store::open(&folder.database()).unwrap());
+    let connection = Connection::open(folder.database()).unwrap();
+    connection.pragma_update(None, "user_version", 2).unwrap();
+    drop(connection);
+    let Err(err) = Store::open(&folder.database()) else {
+        panic!("a newer database opened");
+    };
+    let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
+    assert_eq!(
+        err.to_string(),
+        "/config/hybridge.db has schema version 2, but this Hybridge knows only up to 1, so \
+         start the newer Hybridge that wrote it"
+    );
+}
+
+fn backups(folder: &Folder) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(&folder.0)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|name| name.ends_with(".bak"))
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn a_fresh_or_current_database_gets_no_copy() {
+    let folder = Folder::new("no-backup");
+    drop(Store::open(&folder.database()).unwrap());
+    drop(Store::open(&folder.database()).unwrap());
+    assert_eq!(backups(&folder), Vec::<String>::new());
+}
+
+#[test]
+fn only_the_bridge_user_can_read_the_database() {
+    let folder = Folder::new("mode");
+    let store = Store::open(&folder.database()).unwrap();
+    store.save_microsoft_token("secret");
+    let mode = std::fs::metadata(folder.database())
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o600);
+}
+
+#[test]
+fn a_failed_write_reports_its_error_and_keeps_nothing() {
+    let folder = Folder::new("no-journal");
+    let store = Store::open(&folder.database()).unwrap();
+    let ban = Ban {
+        uuid: STEVE,
+        reason: "griefing".into(),
+        officer: member(1),
+        at: UNIX_EPOCH,
+        until: None,
+    };
+    // SQLite cannot create its journal where a folder has the journal's name.
+    let journal = folder.0.join("hybridge.db-journal");
+    std::fs::create_dir(&journal).unwrap();
+    let Err(err) = store.save(&Part::Bans(vec![ban.clone()]), UNIX_EPOCH) else {
+        panic!("a write went through without a journal");
+    };
+    assert_eq!(err.to_string(), "disk I/O error");
+    std::fs::remove_dir(&journal).unwrap();
+    assert_eq!(kept(&store).bans, []);
+    save(&store, Part::Bans(vec![ban.clone()]));
+    assert_eq!(kept(&store).bans, [ban]);
+}

@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use super::answer_style::thousands;
 use super::cards::{escaped, unix};
 use super::commands::guild::KICK;
+use super::guild_data::GuildDataState;
 use super::last_seen::Presence;
 use super::officer_actions::{Asker, Officer, OfficerAction, Reply};
 use super::rank_reach::RANK_UNKNOWN;
@@ -53,7 +54,7 @@ fn days(count: u32) -> Duration {
 
 impl Core {
     // The members who fail a stay condition, or why the purge cannot judge them now.
-    pub(super) fn purge_list(&self, now: Instant) -> Result<Review, &'static str> {
+    pub(super) fn purge_list(&self, now: Instant) -> Result<Review, String> {
         let stay = &self.settings;
         // Without a key, only the last seen condition applies.
         let (min_experience, new_member_days) = match self.settings.lookups() {
@@ -61,29 +62,25 @@ impl Core {
             false => (None, None),
         };
         if stay.last_seen_days().is_none() && min_experience.is_none() {
-            return Err("Set a stay condition first.");
+            return Err("Set a stay condition first.".into());
         }
         if !self.member_list_known() {
-            return Err("Still reading the member list. Try again in a moment.");
+            return Err("Still reading the member list. Try again in a moment.".into());
         }
         let reach = self.rank_reach();
         if reach.account().is_none() {
-            return Err(RANK_UNKNOWN);
+            return Err(RANK_UNKNOWN.into());
         }
-        let guild = match (min_experience.or(new_member_days), self.guild_data.guild()) {
-            (None, _) => None,
-            (Some(_), Some(Ok(guild))) => Some(guild),
-            (Some(_), Some(Err(_))) => {
-                return Err(
-                    "The Hypixel API didn't answer, so guild experience and join dates are missing. Open the page again.",
-                );
-            }
-            (Some(_), None) => {
-                return Err(
-                    "Still reading the guild data from the Hypixel API. Try again in a moment.",
-                );
-            }
-        };
+        let state = self.guild_data.state();
+        if min_experience.or(new_member_days).is_some()
+            && let Some(why) = state.waiting()
+        {
+            let next = match state {
+                GuildDataState::Failed => "Open the page again.",
+                _ => "Try again in a moment.",
+            };
+            return Err(format!("{why} {next}"));
+        }
         let wall = self.wall_time(now);
         let since = |at| wall.duration_since(at).unwrap_or_default();
         let mut members = Vec::new();
@@ -101,27 +98,26 @@ impl Core {
                 unseen += 1;
                 continue;
             };
-            let away = self
-                .link_of_uuid(uuid)
-                .is_some_and(|link| self.inactivity_notice(link.discord).is_some());
-            if protected || away || self.bridge_account.is(uuid) {
+            let facts = self.member_facts(uuid);
+            if protected || facts.away.is_some() || facts.bridge_account {
                 continue;
             }
-            let api = guild.and(self.guild_data.member(uuid));
-            let presence = self.presence(uuid);
+            let experience = facts.experience.filter(|_| min_experience.is_some());
             let judged = (stay.last_seen_days().is_some()
-                && !matches!(presence, Presence::NotSeen))
-                || (min_experience.is_some() && api.is_some());
+                && !matches!(facts.presence, Presence::NotSeen))
+                || experience.is_some();
             if !judged {
                 unseen += 1;
                 continue;
             }
             if let Some(count) = new_member_days
-                && api.is_none_or(|member| since(member.joined) < days(count))
+                && facts
+                    .days_in_guild(wall)
+                    .is_none_or(|days| days < u64::from(count))
             {
                 continue;
             }
-            let seen = match presence {
+            let seen = match facts.presence {
                 Presence::Seen(at) => Some(at),
                 _ => None,
             };
@@ -130,8 +126,8 @@ impl Core {
                 .zip(seen)
                 .is_some_and(|(count, at)| since(at) > days(count));
             let idle = min_experience
-                .zip(api)
-                .is_some_and(|(least, member)| member.experience < u64::from(least));
+                .zip(experience)
+                .is_some_and(|(least, experience)| experience < u64::from(least));
             if !gone && !idle {
                 continue;
             }
@@ -139,10 +135,10 @@ impl Core {
             if let Some(at) = seen {
                 row.push_str(&format!(" · seen <t:{}:R>", unix(at)));
             }
-            if let Some(member) = api.filter(|_| min_experience.is_some()) {
+            if let Some(experience) = experience {
                 row.push_str(&format!(
                     " · {} guild experience in 7 days",
-                    thousands(member.experience)
+                    thousands(experience)
                 ));
             }
             members.push((uuid, row));
