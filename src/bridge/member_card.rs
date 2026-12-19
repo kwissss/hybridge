@@ -489,6 +489,23 @@ impl Core {
         Answer::Redraw(actions)
     }
 
+    // The permissions that the card's grey buttons need, which its Check again tries again.
+    pub(super) fn card_lacks(&self, panel: NonZeroU64) -> Vec<GamePermission> {
+        let Some(shown) = self.members.cards.get(&panel) else {
+            return vec![];
+        };
+        let beyond_reach = self.beyond_reach(shown.uuid);
+        ACTIONS
+            .iter()
+            .filter_map(
+                |action| match self.grey(action, &shown.roles, beyond_reach) {
+                    Some(Grey::Permission(permission)) => Some(permission),
+                    _ => None,
+                },
+            )
+            .collect()
+    }
+
     // The card keeps to the roles, so Manage Server, which opens the panel, counts for nothing.
     fn grey(&self, action: &CardAction, roles: &[NonZeroU64], beyond_reach: bool) -> Option<Grey> {
         if self.level_for(roles, action.definition) < action.definition.level {

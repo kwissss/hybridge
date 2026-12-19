@@ -24,8 +24,6 @@ pub(super) enum Feature {
     AutoRanks,
     BanKicks,
     MotdChanges,
-    // The Mute and Unmute buttons of the member card.
-    MemberMutes,
 }
 
 impl Feature {
@@ -42,7 +40,7 @@ impl Feature {
             NicknameSync => Some(Key::SyncNicknames),
             AutoAccept => Some(Key::AutoAccept),
             AutoRanks => Some(Key::AutoRanks),
-            RoleSync | BanKicks | MotdChanges | MemberMutes => None,
+            RoleSync | BanKicks | MotdChanges => None,
         }
     }
 }
@@ -235,15 +233,6 @@ impl Core {
                 true,
                 Need::Game(GamePermission::ModifyMotd),
                 "MOTD changes are",
-            ),
-            // An officer runs a mute once, so it is never disabled, and only the member card
-            // shows it.
-            row(
-                MemberMutes,
-                Area::Members,
-                false,
-                Need::Game(GamePermission::MuteMembers),
-                "Mute and Unmute are",
             ),
         ]
     }
