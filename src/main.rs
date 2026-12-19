@@ -7,6 +7,7 @@ mod heads;
 mod instruments;
 mod microsoft_login;
 mod minecraft;
+mod spans;
 mod store;
 mod telemetry;
 
@@ -24,8 +25,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 use tokio::time::MissedTickBehavior;
-use tracing::field::Empty;
-use tracing::{Instrument, Span, error, info, info_span, warn};
+use tracing::{Instrument, error, info, warn};
 
 use crate::api::Api;
 use crate::bridge::{Core, Event, Key, SettingValue, Settings};
@@ -316,36 +316,20 @@ async fn run_core(
             _ => {}
         }
         let name = instruments::event_name(&event);
+        let fields = spans::event_fields(&event);
         let now = Instant::now();
-        let event_span = || {
-            info_span!(
-                "event",
-                otel.name = name,
-                hybridge.discord.interaction.id = Empty,
-                hybridge.discord.interaction.kind = Empty,
-                hybridge.discord.interaction.control = Empty,
-            )
-        };
-        // Ticks come ten times a second, so only a tick with actions gets a span.
-        let span = match event {
-            Event::Tick => Span::none(),
-            _ => event_span(),
-        };
-        discord::record_interaction(&span, &event);
-        let actions = span.in_scope(|| core.handle(event, now));
-        let span = if span.is_none() && !actions.is_empty() {
-            event_span()
-        } else {
-            span
-        };
-        async {
-            for action in actions {
-                let span = info_span!("action", otel.name = instruments::action_name(&action));
-                effects.apply(action).instrument(span).await;
+        let actions = core.handle(event, now);
+        // The core does not log, so an event without actions would be an empty span.
+        if !actions.is_empty() {
+            async {
+                for action in actions {
+                    let span = spans::action(&action);
+                    effects.apply(action).instrument(span).await;
+                }
             }
+            .instrument(spans::event(name, &fields))
+            .await;
         }
-        .instrument(span)
-        .await;
         effects.instruments.event(name, now.elapsed());
         if stop {
             return;
