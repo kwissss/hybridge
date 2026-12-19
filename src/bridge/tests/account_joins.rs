@@ -78,3 +78,73 @@ fn the_accounts_own_join_checks_at_once_that_it_can_speak() {
         [Action::SendInGame("g members".into()), online_line()]
     );
 }
+
+const ONLINE_LINE_BACK: &str = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
+
+// The account joined, the member list named the guild, and the online line came back. The
+// actions are those of the online line.
+fn joined_and_spoke(core: &mut Core, now: Instant) -> Vec<Action> {
+    let joined = core.handle(line(JOINED), now);
+    sends_over_time(core, joined, now);
+    let later = now + Duration::from_secs(5);
+    feed_online_list(core, later);
+    core.handle(line(ONLINE_LINE_BACK), later)
+}
+
+fn joined_alert(text: &str) -> Action {
+    alert(text, GREEN)
+}
+
+#[test]
+fn the_first_join_tells_admins_that_discord_messages_reach_the_game() {
+    let (mut core, now) = outside_core();
+    let spoke = joined_and_spoke(&mut core, now);
+    let alerts: Vec<Action> = spoke
+        .into_iter()
+        .filter(|action| matches!(action, Action::Alert { .. }))
+        .collect();
+    assert_eq!(
+        alerts,
+        [joined_alert(
+            "The bridge account joined TEST Guild Pls Ignore. Discord messages reach the game now."
+        )]
+    );
+}
+
+// After a restart the bridge does not know yet that the account is in no guild.
+#[test]
+fn a_join_right_after_a_restart_tells_admins_too() {
+    let (mut core, now) = ready_core();
+    core.handle(line(INVITATION), now);
+    let spoke = joined_and_spoke(&mut core, now);
+    assert!(
+        spoke.contains(&joined_alert(
+            "The bridge account joined TEST Guild Pls Ignore. Discord messages reach the game now."
+        )),
+        "{spoke:?}"
+    );
+}
+
+#[test]
+fn the_join_alert_says_a_guild_until_the_member_list_names_it() {
+    let (mut core, now) = outside_core();
+    core.handle(line(JOINED), now);
+    let spoke = core.handle(line(ONLINE_LINE_BACK), now);
+    assert!(
+        spoke.contains(&joined_alert(
+            "The bridge account joined a guild. Discord messages reach the game now."
+        )),
+        "{spoke:?}"
+    );
+}
+
+// An account that was already in a guild at the first start joined nothing.
+#[test]
+fn an_account_already_in_a_guild_at_the_start_gets_no_join_alert() {
+    let (mut core, now) = ready_core();
+    let spoke = core.handle(line(ONLINE_LINE_BACK), now);
+    assert_eq!(
+        without_saves(spoke),
+        [Action::SetAccountState(AccountState::Speaking)]
+    );
+}

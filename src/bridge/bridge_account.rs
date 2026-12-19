@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use super::cards::escaped;
 use super::chat_line::Rejection;
 use super::{AccountState, Action, Core, GREEN, ONLINE_LINE, Part, PlayerUuid, RED, alert};
 
@@ -21,6 +22,8 @@ pub(super) struct BridgeAccount {
     // The Microsoft login link while the account is not logged in.
     login_link: Option<String>,
     been_in_guild: bool,
+    // The account's own join line came, and the account has not spoken in the guild since.
+    joining: bool,
 }
 
 impl BridgeAccount {
@@ -83,6 +86,12 @@ impl BridgeAccount {
         self.guild = Some(name);
     }
 
+    // The name of an earlier guild would be wrong now.
+    fn joined(&mut self) {
+        self.guild = None;
+        self.joining = true;
+    }
+
     pub(super) fn can_speak(&self) -> bool {
         !matches!(
             self.state,
@@ -142,12 +151,26 @@ impl BridgeAccount {
             self.been_in_guild = true;
             actions.push(Action::Save(Part::BeenInGuild(true)));
         }
+        let joining = self.in_guild() && std::mem::take(&mut self.joining);
         // The first known state only sets the gauges; nothing changed for admins.
-        if before.is_none() && state == AccountState::Speaking {
+        if before.is_none() && state == AccountState::Speaking && !joining {
             actions.push(Action::SetAccountState(state));
             return actions;
         }
         let alert = match state {
+            AccountState::Speaking if joining || before == Some(AccountState::OutsideGuild) => {
+                // Without its own join line, the account's guild may be the one it left.
+                let guild = match self.guild.as_deref().filter(|_| joining) {
+                    Some(guild) => escaped(guild),
+                    None => "a guild".into(),
+                };
+                alert(
+                    format!(
+                        "The bridge account joined {guild}. Discord messages reach the game now."
+                    ),
+                    GREEN,
+                )
+            }
             AccountState::Speaking => alert("The bridge account can speak again.".into(), GREEN),
             AccountState::Muted => alert(
                 format!(
@@ -172,6 +195,7 @@ impl Core {
     // The member list and the online line show the new guild at once, ahead of the next
     // retry and speak check.
     pub(super) fn account_joined(&mut self) {
+        self.bridge_account.joined();
         self.member_list_joined();
         if !self.send_queue.contains(ONLINE_LINE) {
             self.send_queue.push(ONLINE_LINE);
