@@ -35,3 +35,34 @@ fn the_accounts_own_join_posts_no_join_card_keeps_no_join_date_and_fetches_no_le
         .collect();
     assert_eq!(unwanted, Vec::<&Action>::new());
 }
+
+// Ranks, the guild's name, and the roles come from the member list.
+#[test]
+fn the_accounts_own_join_reads_the_member_list_at_once() {
+    let (mut core, now) = outside_core();
+    let actions = core.handle(line(JOINED), now);
+    assert!(
+        sends_over_time(&mut core, actions, now).contains(&Action::SendInGame("g members".into()))
+    );
+}
+
+// From research of Hypixel's guild invitation, not captured.
+const INVITATION: &str = "-----------------------------------------------------\n[MVP++] Steve has invited you to join their guild, MyGuild!\nClick here to accept or type /guild accept Steve!\n-----------------------------------------------------";
+
+// The member list goes ahead of the online line that waits after the accept, so the bridge
+// knows the guild's name before the account speaks there.
+#[test]
+fn an_accepted_invitation_reads_the_member_list_before_the_online_line() {
+    let (mut core, now) = ready_core();
+    core.handle(line(OUTSIDE_GUILD), now);
+    let invited = core.handle(line(INVITATION), now);
+    assert_eq!(
+        sends(invited),
+        [Action::SendInGame("g accept Steve".into())]
+    );
+    let joined = core.handle(line(JOINED), now);
+    assert_eq!(
+        sends_over_time(&mut core, joined, now),
+        [Action::SendInGame("g members".into()), online_line()]
+    );
+}

@@ -85,9 +85,12 @@ fn only_a_player_who_is_not_banned_gets_the_welcome_message() {
 #[test]
 fn the_bridge_account_does_not_welcome_itself() {
     let (mut core, now) = ready_core_with(welcome_on());
-    assert_eq!(
-        sends(core.handle(line("[MVP+] KRISTIAAAAAAAAAN joined the guild!"), now)),
-        []
+    let sent = sends(core.handle(line("[MVP+] KRISTIAAAAAAAAAN joined the guild!"), now));
+    assert!(
+        !sent
+            .iter()
+            .any(|action| matches!(action, Action::SendInGame(line) if line.starts_with("gc "))),
+        "{sent:?}"
     );
 }
 

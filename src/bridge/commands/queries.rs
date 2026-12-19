@@ -262,12 +262,18 @@ impl Core {
         self.push_query(QueryRequest::new(&MOTD_LIST, line, Some(Then::ShowMotd)));
     }
 
-    pub(in crate::bridge) fn query_member_list(&mut self) {
+    pub(in crate::bridge) fn query_member_list(&mut self, first: bool) {
         let line = "g members".to_string();
-        self.push_query(QueryRequest {
+        let request = QueryRequest {
             member_list: true,
             ..QueryRequest::new(&ONLINE, line, None)
-        });
+        };
+        if first {
+            let reader = Reader::Output(Output::default());
+            self.run_first(request.line.clone(), reader, Owner::Query(request));
+        } else {
+            self.push_query(request);
+        }
     }
 
     // Hypixel's guild info starts with the guild's name, which the /leave confirmation shows.

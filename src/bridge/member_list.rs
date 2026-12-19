@@ -112,7 +112,15 @@ impl Core {
 
     fn read_member_list(&mut self) {
         self.member_list.reading = true;
-        self.query_member_list();
+        self.query_member_list(false);
+    }
+
+    // The bridge account joined a guild, so the list goes ahead of the lines that wait.
+    pub(super) fn member_list_joined(&mut self) {
+        if !self.member_list.reading {
+            self.member_list.reading = true;
+            self.query_member_list(true);
+        }
     }
 
     // A refusal or a cut list would look like a guild without members, so the old list stays.
