@@ -215,7 +215,25 @@ settings! {
         on_button("SkyBlock updates", "Posts each new SkyBlock version.");
 }
 
+impl Key {
+    // The switch that the setting needs: the core reads the setting only while the switch is on.
+    fn needs(self) -> Option<Key> {
+        match self {
+            Key::MinLevel => Some(Key::AutoAccept),
+            Key::WelcomeTemplate => Some(Key::Welcome),
+            Key::NicknameExemptRoles => Some(Key::SyncNicknames),
+            _ => None,
+        }
+    }
+}
+
 impl Settings {
+    // A setting that needs a switch is out of use, and hides in the panel, while the switch is off.
+    pub(super) fn in_use(&self, key: Key) -> bool {
+        key.needs()
+            .is_none_or(|switch| self.get(switch) == SettingValue::Flag(true))
+    }
+
     pub fn new(
         lookups: bool,
         wall_start: SystemTime,

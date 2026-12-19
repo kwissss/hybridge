@@ -88,6 +88,9 @@ impl Core {
     // Adds the setting's blocks, and a group's button to the last row when that is a row of value
     // buttons. Says whether the setting added a button to a row.
     fn add_field(&self, blocks: &mut Vec<Block>, panel: NonZeroU64, key: Key, row: bool) -> bool {
+        if !self.settings.in_use(key) {
+            return row;
+        }
         let grouped = key.field().group.is_some();
         let Some(button) = self.value_button(panel, key).filter(|_| grouped) else {
             blocks.extend(self.setting_field(panel, key));
@@ -126,6 +129,9 @@ impl Core {
     }
 
     pub(super) fn setting_field(&self, panel: NonZeroU64, key: Key) -> Vec<Block> {
+        if !self.settings.in_use(key) {
+            return Vec::new();
+        }
         let field = key.field();
         let value = self.settings.get(key);
         let described = value.describe();
