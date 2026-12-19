@@ -87,20 +87,20 @@ pub async fn run_gateway(
             }
             // Commands for one server appear at once, unlike global commands. The shard must
             // keep polling to hold its connection, so the call runs in its own task.
-            Ok(GatewayEvent::GuildCreate(guild)) => {
+            Ok(GatewayEvent::GuildCreate(server)) => {
                 if let Some(application_id) = application_id {
-                    let (client, guild) = (client.clone(), guild.id());
+                    let (client, server) = (client.clone(), server.id());
                     tokio::spawn(async move {
-                        register_commands(&client, application_id, guild).await;
+                        register_commands(&client, application_id, server).await;
                     });
                 }
                 continue;
             }
             // A server that an outage makes unavailable is still the bot's.
-            Ok(GatewayEvent::GuildDelete(guild)) => {
-                if guild.unavailable != Some(true) {
-                    info!(server = guild.id.get(), "the bot left a Discord server");
-                    let _ = priority.send(Event::RemovedFromServer(guild.id.into_nonzero()));
+            Ok(GatewayEvent::GuildDelete(server)) => {
+                if server.unavailable != Some(true) {
+                    info!(server = server.id.get(), "the bot left a Discord server");
+                    let _ = priority.send(Event::RemovedFromServer(server.id.into_nonzero()));
                 }
                 continue;
             }
