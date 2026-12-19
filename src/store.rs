@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use rusqlite::{Connection, ToSql, params};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
-use tracing::warn;
+use tracing::{Span, warn};
 
 use crate::bridge::{self, Change, Event, Kept, Part, PlayerUuid, Seen};
 use crate::telemetry;
@@ -322,17 +322,19 @@ pub enum StoreJob {
 pub fn spawn(
     store: Store,
     priority: mpsc::UnboundedSender<Event>,
-) -> (mpsc::Sender<StoreJob>, JoinHandle<()>) {
-    let (jobs, mut queue) = mpsc::channel(64);
+) -> (mpsc::Sender<(StoreJob, Span)>, JoinHandle<()>) {
+    let (jobs, mut queue) = mpsc::channel::<(StoreJob, Span)>(64);
     let worker = tokio::spawn(async move {
         let mut failing = false;
-        while let Some(job) = queue.recv().await {
-            let store = store.clone();
-            let Ok(written) = tokio::task::spawn_blocking(move || match job {
-                StoreJob::Setting(change) => store.change_setting(&change),
-                StoreJob::Forget(keys) => store.forget_settings(&keys),
-                StoreJob::History(change) => store.record_change(&change),
-                StoreJob::Save(part) => store.save(&part, SystemTime::now()),
+        while let Some((job, span)) = queue.recv().await {
+            let (store, job_span) = (store.clone(), span.clone());
+            let Ok(written) = tokio::task::spawn_blocking(move || {
+                job_span.in_scope(|| match job {
+                    StoreJob::Setting(change) => store.change_setting(&change),
+                    StoreJob::Forget(keys) => store.forget_settings(&keys),
+                    StoreJob::History(change) => store.record_change(&change),
+                    StoreJob::Save(part) => store.save(&part, SystemTime::now()),
+                })
             })
             .await
             else {
@@ -340,7 +342,10 @@ pub fn spawn(
             };
             if written.is_err() || failing {
                 failing = written.is_err();
-                let _ = priority.send(Event::Written(written.map_err(|err| err.to_string())));
+                let written = Event::Written(written.map_err(|err| err.to_string()));
+                span.in_scope(|| {
+                    let _ = priority.send(written);
+                });
             }
         }
     });

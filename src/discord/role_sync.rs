@@ -5,7 +5,7 @@ use super::http::send;
 use crate::bridge::{Event, MemberRoles};
 use tokio::sync::{Mutex, mpsc};
 use tokio::task::JoinHandle;
-use tracing::{info, warn};
+use tracing::{Instrument, Span, info, warn};
 use twilight_http::Client;
 use twilight_http::error::{Error, ErrorType};
 use twilight_model::id::Id;
@@ -167,30 +167,34 @@ pub enum RoleJob {
 pub fn spawn(
     client: Arc<Client>,
     priority: mpsc::UnboundedSender<Event>,
-) -> (mpsc::Sender<RoleJob>, JoinHandle<()>) {
-    let (jobs, mut queue) = mpsc::channel::<RoleJob>(256);
+) -> (mpsc::Sender<(RoleJob, Span)>, JoinHandle<()>) {
+    let (jobs, mut queue) = mpsc::channel::<(RoleJob, Span)>(256);
     let syncer = RoleSyncer::new(client);
     let worker = tokio::spawn(async move {
-        while let Some(job) = queue.recv().await {
-            let event = match job {
-                RoleJob::Sync {
-                    channel,
-                    member,
-                    add,
-                    remove,
-                    nickname,
-                } => syncer
-                    .sync(channel, member, &add, &remove, nickname.as_deref())
-                    .await
-                    .then_some(Event::NicknameRefused(member)),
-                RoleJob::ReadRoles { channel, member } => {
-                    let roles = syncer.read_roles(channel, member).await;
-                    Some(Event::MemberRoles { member, roles })
+        while let Some((job, span)) = queue.recv().await {
+            async {
+                let event = match job {
+                    RoleJob::Sync {
+                        channel,
+                        member,
+                        add,
+                        remove,
+                        nickname,
+                    } => syncer
+                        .sync(channel, member, &add, &remove, nickname.as_deref())
+                        .await
+                        .then_some(Event::NicknameRefused(member)),
+                    RoleJob::ReadRoles { channel, member } => {
+                        let roles = syncer.read_roles(channel, member).await;
+                        Some(Event::MemberRoles { member, roles })
+                    }
+                };
+                if let Some(event) = event {
+                    let _ = priority.send(event);
                 }
-            };
-            if let Some(event) = event {
-                let _ = priority.send(event);
             }
+            .instrument(span)
+            .await;
         }
     });
     (jobs, worker)
