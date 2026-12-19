@@ -21,6 +21,7 @@ pub(super) const TWO: &str = "🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜";
 
 pub(super) fn sign_up(bar: &str, waiting: &str) -> Card {
     Card { footnote: None,
+spaced: false,
         color: GREEN,
         head: None,
         sections: vec![
@@ -124,6 +125,7 @@ fn an_admin_opens_the_waitlist_with_a_sign_up_channel() {
             message: sign_up_ref(),
             card: Card {
                 footnote: None,
+                spaced: false,
                 color: RED,
                 head: None,
                 sections: vec!["## ⏳ Waitlist\nThe waitlist is closed.".into()],

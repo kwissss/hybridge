@@ -242,7 +242,7 @@ fn errors() {
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__RELAY__CHAT_STYLE"),
-                expected: "embed, card, player_card, or player",
+                expected: "embed, card, head_card, player_card, or player",
             }],
         ),
         (

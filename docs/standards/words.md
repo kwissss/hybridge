@@ -39,6 +39,18 @@ These rules cover every text that someone reads on Discord or in the game: panel
 | ⚫ **Bob** · not seen yet | ⚫ **Bob**, with no last seen text until the bridge sees Bob online |
 | A "Pick a member" menu, and only a "Next" button on the first page | A "Pick a member on this page" menu, and "Previous" and "Next" on one row on every page, with "Previous" disabled on the first page and "Next" disabled on the last |
 
+## Chat styles
+
+The "Chat style" menu on the Messages page lists five styles in this order. Each line is the label in the menu, then the name in the audit entry:
+
+```text
+Embed with head and name · embed
+Card with name · card
+Card with head image · card with head image
+Card as the player · card as the player
+Text as the player · text as the player
+```
+
 ## Find a member
 
 The Members page has a "Find a member" button under its menu and its Previous and Next buttons. The button opens a "Find a member" form with one field, "Name or part of a name". The bridge looks for that part in each member's Minecraft name, in any case. One match opens that member's card. Otherwise a line under the button says what matched, and a "Pick a member who matches" menu holds the first 25 matches. These are the texts:

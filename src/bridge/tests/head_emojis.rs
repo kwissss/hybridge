@@ -203,7 +203,12 @@ fn the_card_chat_style_shows_the_head_before_the_name() {
     let actions = relay(&mut core, line("Guild > Steve [Member]: hi all"));
     let expected = Card {
         color: GRAY,
-        sections: vec![format!("{}**Steve**\nhi all", head(STEVE, 77))],
+        spaced: true,
+        sections: vec![
+            format!("{}**Steve**", head(STEVE, 77)),
+            "hi all".into(),
+            "-# <t:1700000000:t>".into(),
+        ],
         ..notification("", GRAY)
     };
     assert_eq!(

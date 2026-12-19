@@ -282,6 +282,7 @@ fn join_card(section: &str) -> Action {
         channel: GUILD_CHANNEL,
         card: Card {
             footnote: None,
+            spaced: false,
             color: GREEN,
             head: None,
             sections: vec![section.into()],

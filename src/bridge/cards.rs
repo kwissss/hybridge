@@ -37,6 +37,8 @@ pub struct Card {
     pub buttons: Vec<Button>,
     // A line under the buttons.
     pub footnote: Option<String>,
+    // The sections sit apart with a small gap, as an embed's lines do, instead of a divider.
+    pub spaced: bool,
 }
 
 // The player whose head a card shows. The card's text names the player.
@@ -51,6 +53,8 @@ pub enum CardHead {
     Notification(u64),
     // The card of relayed lines whose chat line with this number waits for its author's UUID.
     ChatLine(u64),
+    // Like ChatLine, for the card of the head card style, which shows the head as its thumbnail.
+    ChatLineThumbnail(u64),
     // A picture from this URL beside the first section, such as a Discord member's avatar.
     Picture(String),
 }
@@ -69,6 +73,7 @@ impl Card {
             sections,
             buttons,
             footnote: None,
+            spaced: false,
         }
     }
 
