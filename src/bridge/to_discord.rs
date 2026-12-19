@@ -36,9 +36,7 @@ impl Core {
                 actions
             }
             Some(ChatLine::JoinRequest { player }) => self.join_requested(&player, now),
-            Some(ChatLine::Invitation { inviter, guild }) => {
-                self.account_invited(&[(inviter, guild)])
-            }
+            Some(ChatLine::Invitation(invitation)) => self.account_invited(&[invitation]),
             Some(ChatLine::OfflineInvitations(invitations)) => self.account_invited(&invitations),
             Some(ChatLine::GuildNotification {
                 kind,

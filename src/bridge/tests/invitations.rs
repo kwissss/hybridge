@@ -4,7 +4,7 @@ use super::moderation::{
 use super::own_permissions::all_permissions;
 use super::*;
 
-// From research of Hypixel's guild invitation, not captured.
+// Shaped like a guild invitation captured on 2026-12-19, with made-up names.
 pub(super) const INVITATION: &str = "-----------------------------------------------------\n[MVP++] Steve has invited you to join their guild, MyGuild!\nClick here to accept or type /guild accept Steve!\n-----------------------------------------------------";
 
 #[test]
@@ -41,9 +41,9 @@ fn an_account_in_a_guild_ignores_invitations() {
 }
 
 const ONLINE_LINE_BACK: &str = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
-const OUTSIDE_GUILD: &str = "You must be in a guild to use this command!";
+pub(super) const OUTSIDE_GUILD: &str = "You must be in a guild to use this command!";
 
-fn was_in_a_guild() -> Kept {
+pub(super) fn was_in_a_guild() -> Kept {
     Kept {
         been_in_guild: true,
         ..Kept::default()
@@ -116,7 +116,7 @@ fn invitation_press(roles: Vec<NonZeroU64>, manager: bool) -> Event {
     })
 }
 
-fn admin_press() -> Event {
+pub(super) fn admin_press() -> Event {
     invitation_press(vec![NonZeroU64::new(ADMIN_ROLE).unwrap()], false)
 }
 

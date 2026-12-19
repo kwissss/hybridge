@@ -2,7 +2,7 @@ use super::guild::Reply;
 use crate::bridge::chat_line::{self, ClassifiedLine};
 
 // Hypixel's rejections of a guild command. A line that holds a colon is chat.
-const COMMAND_REJECTIONS: [&str; 33] = [
+const COMMAND_REJECTIONS: [&str; 34] = [
     "You must be the Guild Master to use that command",
     "You do not have permission to use this command!",
     "Your guild rank does not have permission to use this!",
@@ -27,6 +27,7 @@ const COMMAND_REJECTIONS: [&str; 33] = [
     "You've already invited",
     "Your guild is full!",
     "Already in a guild!",
+    "You haven't been invited to a guild by ",
     "You're already in a guild!",
     "You cannot leave until you /guild disband or /guild transfer!",
     "Can't find a player by the name of",

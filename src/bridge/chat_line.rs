@@ -61,15 +61,20 @@ const REJECTIONS: [(&str, Rejection); 9] = [
 ];
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct Invitation {
+    pub inviter: String,
+    // The name in Hypixel's "/guild accept" hint, such as the Guild Master's, which can differ from the inviter's.
+    pub accept_as: String,
+    pub guild: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum ChatLine {
     JoinRequest {
         player: String,
     },
     // Another guild invites the bridge account.
-    Invitation {
-        inviter: String,
-        guild: String,
-    },
+    Invitation(Invitation),
     Message {
         chat: Chat,
         // The Hypixel rank and the byte offset of its opening bracket in the line.
@@ -87,8 +92,8 @@ pub enum ChatLine {
     },
     List(ListLine),
     // Hypixel's list at login of the invitations that came while the bridge account was
-    // offline, each as the inviter and the guild.
-    OfflineInvitations(Vec<(String, String)>),
+    // offline.
+    OfflineInvitations(Vec<Invitation>),
     // What Hypixel shows only the bridge account when it joins a guild.
     AccountJoined {
         guild: String,
@@ -107,7 +112,7 @@ impl ChatLine {
         match self {
             ChatLine::Rejected(_) | ChatLine::List(_) => true,
             ChatLine::JoinRequest { .. }
-            | ChatLine::Invitation { .. }
+            | ChatLine::Invitation(_)
             | ChatLine::Message { .. }
             | ChatLine::GuildNotification { .. }
             | ChatLine::OfflineInvitations(_)
@@ -493,10 +498,19 @@ pub fn parse(line: &str) -> Option<ChatLine> {
         .find_map(|part| part.split_once(" has invited you to join their guild, "))
         .filter(|_| !line.contains(':'));
     if let Some((inviter, guild)) = invitation {
-        return Some(ChatLine::Invitation {
-            inviter: skip_bracketed(inviter).trim().into(),
+        let inviter = skip_bracketed(inviter).trim();
+        let accept_as = line
+            .lines()
+            .find_map(|part| {
+                part.trim()
+                    .strip_prefix("Click here to accept or type /guild accept ")
+            })
+            .map_or(inviter, |name| name.trim_end_matches('!'));
+        return Some(ChatLine::Invitation(Invitation {
+            inviter: inviter.into(),
+            accept_as: accept_as.into(),
             guild: guild.trim_end_matches('!').into(),
-        });
+        }));
     }
     if let Some(invitations) = offline_invitations(line) {
         return Some(ChatLine::OfflineInvitations(invitations));
@@ -510,14 +524,18 @@ pub fn parse(line: &str) -> Option<ChatLine> {
 
 // As in "...while offline: MyGuild (/guild accept Steve), Other Guild (/guild accept Alex)".
 // Guild names and player names hold no parentheses or commas.
-fn offline_invitations(line: &str) -> Option<Vec<(String, String)>> {
+fn offline_invitations(line: &str) -> Option<Vec<Invitation>> {
     let list = line.lines().map(str::trim).find_map(|part| {
         part.strip_prefix("You have been invited to these guilds while offline: ")
     })?;
     list.split("), ")
         .map(|entry| {
             let (guild, inviter) = entry.trim_end_matches(')').split_once(" (/guild accept ")?;
-            Some((inviter.trim().into(), guild.trim().into()))
+            Some(Invitation {
+                inviter: inviter.trim().into(),
+                accept_as: inviter.trim().into(),
+                guild: guild.trim().into(),
+            })
         })
         .collect()
 }

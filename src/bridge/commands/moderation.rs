@@ -7,6 +7,7 @@ use super::guild::{self, Guild, GuildInput, LEAVE, RankChange};
 use super::guild_command::{officer, plain};
 use crate::bridge::bridge_account::{Accept, Probe};
 use crate::bridge::cards::{RED, YELLOW, escaped};
+use crate::bridge::chat_line::Invitation;
 use crate::bridge::commands::{self, Definition, Level, ModerationCommand, PLAYER, audit_entry};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::officer_actions::{Asker, Lookup, OfficerAction, Reply, Via, Work};
@@ -35,20 +36,20 @@ const INVITATION: Definition = Definition {
     )
 };
 
-// The inviter of the invitation that the Accept button accepts.
+// The player whose invitation the Accept button accepts.
 pub(in crate::bridge) fn invitation_button(id: &str) -> Option<&str> {
     id.strip_prefix(INVITATION_ACCEPT)
 }
 
 // Asks the admins, because only they know whether the guild is theirs.
-pub(in crate::bridge) fn invitation_alert(inviter: &str, guild: &str) -> Action {
+pub(in crate::bridge) fn invitation_alert(invitation: &Invitation) -> Action {
     let text = format!(
         "**{}** invited the bridge account to join **{}**. Accept only if it's your guild.",
-        escaped(inviter),
-        escaped(guild)
+        escaped(&invitation.inviter),
+        escaped(&invitation.guild)
     );
     let button = Button {
-        id: format!("{INVITATION_ACCEPT}{inviter}"),
+        id: format!("{INVITATION_ACCEPT}{}", invitation.accept_as),
         label: "Accept",
         danger: false,
     };

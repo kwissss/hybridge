@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::cards::escaped;
-use super::chat_line::Rejection;
+use super::chat_line::{Invitation, Rejection};
 use super::commands::guild;
 use super::commands::moderation::invitation_alert;
 use super::directory::valid_player_name;
@@ -309,18 +309,19 @@ impl Core {
     }
 
     // An invitation of the account, or the invitations that came while it was offline.
-    pub(super) fn account_invited(&mut self, invitations: &[(String, String)]) -> Vec<Action> {
+    pub(super) fn account_invited(&mut self, invitations: &[Invitation]) -> Vec<Action> {
         let mut actions = Vec::new();
-        for (inviter, guild) in invitations {
-            if !valid_player_name(inviter) {
+        for invitation in invitations {
+            let Invitation { inviter, guild, .. } = invitation;
+            if !valid_player_name(&invitation.accept_as) {
                 continue;
             }
             match self.bridge_account.invited() {
                 Invited::Ignore => {}
-                Invited::AskAdmins => actions.push(invitation_alert(inviter, guild)),
+                Invited::AskAdmins => actions.push(invitation_alert(invitation)),
                 Invited::Accept => {
                     self.bridge_account.accepting = true;
-                    let line = self.guild_line(&guild::ACCEPT, inviter, "");
+                    let line = self.guild_line(&guild::ACCEPT, &invitation.accept_as, "");
                     self.send_queue.push(line);
                     // The online line right after shows at once whether the account joined.
                     self.probe(Probe::Last);

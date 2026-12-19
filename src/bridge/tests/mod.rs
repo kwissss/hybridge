@@ -42,6 +42,7 @@ mod hypixel_key_checks;
 mod hypixel_news;
 mod hypixel_profile_links;
 mod inactivity;
+mod invitation_names;
 mod invitations;
 mod invite_rank_limits;
 mod invite_ranks;
