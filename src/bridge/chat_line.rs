@@ -546,23 +546,23 @@ fn offline_invitations(line: &str) -> Option<Vec<Invitation>> {
 pub(super) const LEFT_GUILD: &str = "You left the guild!";
 
 // Hypixel writes player names without colons, so a line with one is chat. "You left the
-// guild!" would otherwise read as the leave of a player named You.
+// guild!" would otherwise read as the leave of a player named You. A kick's reason can hold a
+// colon, and chat cannot start with the kick's words.
 fn account_left(line: &str) -> Option<ChatLine> {
-    if line.contains(':') {
-        return None;
-    }
+    let chat = line.contains(':');
     line.lines()
         .map(str::trim)
         .find(|part| {
-            *part == LEFT_GUILD
+            !chat && *part == LEFT_GUILD
                 || part
                     .strip_prefix("You were kicked from the guild by ")
                     .is_some_and(|kicker| !kicker.is_empty())
                 // Only the Guild Master's view of a disband is captured. A member's view is
                 // assumed to be the same line.
-                || part
-                    .strip_suffix(" disbanded the guild.")
-                    .is_some_and(|master| !master.is_empty())
+                || !chat
+                    && part
+                        .strip_suffix(" disbanded the guild.")
+                        .is_some_and(|master| !master.is_empty())
         })
         .map(|text| ChatLine::AccountLeft { text: text.into() })
 }

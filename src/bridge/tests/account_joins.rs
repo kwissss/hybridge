@@ -167,7 +167,7 @@ fn an_account_already_in_a_guild_at_the_start_gets_no_join_alert() {
     );
 }
 
-const MC_GREEN: u32 = 0x55FF55;
+pub(super) const MC_GREEN: u32 = 0x55FF55;
 
 const MC_GOLD: u32 = 0xFFAA00;
 
