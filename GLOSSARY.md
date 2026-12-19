@@ -93,7 +93,7 @@ A setting that takes one of a fixed list of choices: the chat style, the link fo
 _Avoid_: Enum setting, option
 
 **Switch**:
-A setting that is on or off, such as Auto-accept, Welcome, or Nickname sync. A setting that only matters while a switch is on, such as the minimum level, the welcome message, or the nickname exceptions, hides on its page while the switch is off, whether the panel or a variable sets either one. `Key::needs` names the switch of each such setting.
+A setting that is on or off, such as Auto-accept, Welcome, or Nickname sync. A setting that only matters while a switch is on, such as the minimum level or the welcome message, hides on its page while the switch is off, whether the panel or a variable sets either one. The nickname exceptions stay shown, because nickname sync renames members as soon as it turns on. `Key::needs` names the switch of each such setting.
 _Avoid_: Feature flag
 
 **Kept state**:

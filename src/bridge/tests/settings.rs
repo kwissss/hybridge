@@ -152,12 +152,6 @@ fn a_setting_hides_while_the_switch_that_it_needs_is_off() {
             Key::WelcomeTemplate,
             "**Welcome message",
         ),
-        (
-            "nicknames",
-            Key::SyncNicknames,
-            Key::NicknameExemptRoles,
-            "**Exceptions",
-        ),
     ];
     let from_variable = |key: Key| {
         let var = format!("HYBRIDGE__{}", key.name().to_uppercase());
@@ -292,4 +286,16 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
             assert_eq!(audits(&actions), [*expected], "{name} {value}");
         }
     }
+}
+
+// Nickname sync renames members as soon as it turns on, so the exceptions stay in view to be set
+// before that.
+#[test]
+fn nickname_exceptions_show_while_nickname_sync_is_off() {
+    let (mut core, now) = ready_core_with(settings());
+    let opened = core.handle(
+        input("open:nicknames", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    assert!(text(panel_of(&opened)).contains("**Exceptions"));
 }
