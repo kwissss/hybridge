@@ -389,6 +389,14 @@ pub enum Action {
         interaction: Interaction,
         response: PanelResponse,
     },
+    // The answer to an action from a member card on a panel. Core::handle turns it into a line on
+    // the card, so it never leaves the core.
+    ShowOnCard {
+        panel: NonZeroU64,
+        // The pick that opened the card, so that another card on the panel never shows it.
+        card: NonZeroU64,
+        answer: Card,
+    },
     // Replaces a settings panel, such as with its summary when it closes.
     EditPanel {
         token: String,

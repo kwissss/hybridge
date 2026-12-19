@@ -21,6 +21,9 @@ pub(super) struct Page {
     pub(super) control: fn(&mut Core, &Click) -> Answer,
     // Each page's hook runs when a panel closes, whichever page it shows.
     pub(super) closed: fn(&mut Core, NonZeroU64),
+    // Where the Back button leads while the page shows something inside it, such as a member
+    // card. None leads to the page above it.
+    pub(super) back: fn(&Core, NonZeroU64) -> Option<Control>,
 }
 
 impl Page {
@@ -34,6 +37,7 @@ impl Page {
             opened: |_, _, _| Vec::new(),
             control: |_, _| Answer::Redraw(Vec::new()),
             closed: |_, _| {},
+            back: |_, _| None,
         }
     }
 }

@@ -7,7 +7,6 @@ use super::commands::approvals::approval_button;
 use super::commands::confirmations::{check_form, confirmation_button};
 use super::commands::moderation::invitation_button;
 use super::join_cards::accept_button;
-use super::member_card::card_button;
 use super::offers::offer_button;
 use super::waitlist::sign_up_button;
 use super::{Action, ButtonPress, Core, ModalSubmit};
@@ -40,9 +39,6 @@ impl Core {
         if let Some((approved, request)) = approval_button(&id) {
             return self.approval_pressed(press, approved, request, now);
         }
-        if let Some(action) = card_button(&id) {
-            return self.member_button_pressed(press, action, now);
-        }
         if let Some((confirmed, confirmation)) = confirmation_button(&id) {
             return self.confirmation_pressed(press, confirmed, confirmation, now);
         }
@@ -51,9 +47,6 @@ impl Core {
 
     pub(super) fn modal_submitted(&mut self, submit: ModalSubmit, now: Instant) -> Vec<Action> {
         let id = submit.modal.clone();
-        if let Some(action) = card_button(&id) {
-            return self.member_form_submitted(submit, action, now);
-        }
         if let Some(confirmation) = check_form(&id) {
             return self.name_check_submitted(submit, confirmation, now);
         }

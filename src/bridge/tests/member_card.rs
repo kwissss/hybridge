@@ -3,6 +3,7 @@ use super::members_page::{
 };
 use super::panel::panel_of;
 use super::*;
+use crate::bridge::components::{COMPONENTS, component_count};
 
 // The Members page lists four members, and its select menu picks a known member by UUID. Steve is linked to <@7>, Alex was seen, and Bob is banned.
 pub(super) fn page_open() -> (Core, Instant) {
@@ -131,67 +132,96 @@ fn picks(core: &mut Core, value: &str, now: Instant) -> Vec<Action> {
     )
 }
 
-fn card_button(command: &str, player: &str, label: &'static str, emoji: &'static str) -> Button {
-    Button {
-        id: format!("member:{command}:{player}"),
-        label,
-        danger: matches!(command, "kick" | "ban"),
-        emoji: Some(emoji),
+fn card_button(command: &str, label: &str, danger: bool) -> PanelButton {
+    PanelButton {
+        id: format!("cfg:900:members:act:{command}:901"),
+        label: label.into(),
+        style: if danger {
+            Style::Danger
+        } else {
+            Style::Secondary
+        },
         disabled: false,
     }
 }
 
-pub(super) fn card_buttons(player: &str) -> Vec<Button> {
-    vec![
-        card_button("promote", player, "Promote", "⬆️"),
-        card_button("demote", player, "Demote", "⬇️"),
-        card_button("setrank", player, "Set rank", "🎖️"),
-        card_button("mute", player, "Mute", "🔇"),
-        card_button("unmute", player, "Unmute", "🔊"),
-        card_button("kick", player, "Kick", "👢"),
-        card_button("ban", player, "Ban", "🔨"),
+// The card's buttons in their two rows, for the card that the pick with ID 901 opened.
+pub(super) fn card_buttons() -> [Block; 2] {
+    [
+        Block::Buttons(vec![
+            card_button("promote", "⬆️ Promote", false),
+            card_button("demote", "⬇️ Demote", false),
+            card_button("setrank", "🎖️ Set rank", false),
+            card_button("mute", "🔇 Mute", false),
+            card_button("unmute", "🔊 Unmute", false),
+        ]),
+        Block::Buttons(vec![
+            card_button("kick", "👢 Kick", true),
+            card_button("ban", "🔨 Ban", true),
+        ]),
     ]
 }
 
-pub(super) fn private_card(card: Card) -> Action {
-    Action::Respond {
-        interaction: Interaction {
-            id: NonZeroU64::new(901).unwrap(),
-            token: "s1".into(),
+// The whole card in the panel, with the Back button that leads to the member list.
+pub(super) fn card_panel(facts: &str, head: Option<PlayerUuid>, ban: &str) -> Vec<Block> {
+    let mut blocks = vec![
+        Block::Header {
+            text: facts.into(),
+            avatar: head.map(|uuid| format!("https://mc-heads.net/avatar/{uuid}")),
         },
-        response: Response::PrivateCard(card),
+        Block::Divider { big: false },
+        Block::Text(ban.into()),
+        Block::Divider { big: false },
+    ];
+    blocks.extend(card_buttons());
+    blocks.extend([
+        Block::Divider { big: true },
+        Block::Buttons(vec![PanelButton {
+            id: "cfg:900:members:back".into(),
+            label: "Back".into(),
+            style: Style::Secondary,
+            disabled: false,
+        }]),
+    ]);
+    blocks
+}
+
+// The text of the card's first block, with the member's facts.
+pub(super) fn facts(actions: &[Action]) -> &str {
+    match panel_of(actions).blocks.first() {
+        Some(Block::Header { text, .. }) => text,
+        other => panic!("{other:?}"),
     }
 }
 
 #[test]
-fn picking_a_member_opens_a_private_card() {
+fn picking_a_member_turns_the_page_into_their_card() {
     let (mut core, later) = page_open();
+    let picked = picks(&mut core, STEVE.as_str(), later);
     assert_eq!(
-        picks(&mut core, STEVE.as_str(), later),
-        [private_card(Card {
-            color: 0x5865F2,
-            head: Some(CardHead::Thumbnail(STEVE)),
-            sections: vec![
-                "## Steve\nRank **Officer**\n🟢 Online now\nLinked to <@7>".into(),
-                "Not banned".into(),
-            ],
-            buttons: card_buttons("Steve"),
-            footnote: None,
-        })]
+        panel_of(&picked).blocks,
+        card_panel(
+            "## Steve\nRank **Officer**\n🟢 Online now\nLinked to <@7>",
+            Some(STEVE),
+            "Not banned"
+        )
     );
+    assert!(component_count(panel_of(&picked)) <= COMPONENTS);
+    let picked = picks(&mut core, ALEX.as_str(), later);
     assert_eq!(
-        picks(&mut core, ALEX.as_str(), later),
-        [private_card(Card {
-            color: 0x5865F2,
-            head: Some(CardHead::Thumbnail(ALEX)),
-            sections: vec![
-                "## Alex\nRank **Member**\n⚫ Seen <t:1690000000:R>\nNot linked".into(),
-                "Not banned".into(),
-            ],
-            buttons: card_buttons("Alex"),
-            footnote: None,
-        })]
+        facts(&picked),
+        "## Alex\nRank **Member**\n⚫ Seen <t:1690000000:R>\nNot linked"
     );
+}
+
+#[test]
+fn back_returns_to_the_member_list() {
+    let (mut core, later) = page_open();
+    picks(&mut core, STEVE.as_str(), later);
+    let list = officer_clicks(&mut core, "members:back", later);
+    let shown = super::panel::text(panel_of(&list));
+    assert!(shown.starts_with("## Member list\n4 members"), "{shown}");
+    assert_eq!(selects(panel_of(&list)).len(), 1);
 }
 
 // A pick names the member, and the rank is found only by UUID, so the card of a member whose
@@ -207,19 +237,13 @@ fn the_card_of_a_member_whom_the_directory_does_not_know_yet_shows_no_rank() {
         listed("[VIP] Alex ●  ", &[false]),
     ];
     feed(&mut core, list_of(list), later);
-    let actions = picks(&mut core, "Alex", later);
-    let [
-        Action::Respond {
-            response: Response::PrivateCard(card),
-            ..
-        },
-    ] = actions.as_slice()
-    else {
-        panic!("{actions:?}");
-    };
+    let picked = picks(&mut core, "Alex", later);
     assert_eq!(
-        card.sections[0],
-        "## Alex\nRank **not known yet**\n⚫ Not seen yet\nNot linked"
+        panel_of(&picked).blocks[0],
+        Block::Header {
+            text: "## Alex\nRank **not known yet**\nNot linked".into(),
+            avatar: None,
+        }
     );
 }
 
@@ -233,38 +257,26 @@ fn the_card_of_a_member_who_is_away_shows_the_inactivity_notice() {
         }],
         Vec::new(),
     );
-    let actions = picks(&mut core, STEVE.as_str(), later);
-    let [
-        Action::Respond {
-            response: Response::PrivateCard(card),
-            ..
-        },
-    ] = actions.as_slice()
-    else {
-        panic!("{actions:?}");
-    };
+    let picked = picks(&mut core, STEVE.as_str(), later);
     assert_eq!(
-        card.sections[0],
+        facts(&picked),
         "## Steve\nRank **Officer**\n🟢 Online now\nLinked to <@7>\n\
          Away until <t:1701000000:f>\n-# vacation"
     );
 }
 
+// Bob was never seen online, so his card shows no last seen text.
 #[test]
 fn the_card_of_a_banned_member_shows_the_ban() {
     let (mut core, later) = page_open();
+    let picked = picks(&mut core, BOB.as_str(), later);
     assert_eq!(
-        picks(&mut core, BOB.as_str(), later),
-        [private_card(Card {
-            color: RED,
-            head: Some(CardHead::Thumbnail(BOB)),
-            sections: vec![
-                "## Bob\nRank **Member**\n⚫ Not seen yet\nNot linked".into(),
-                "🚫 **Banned**, ends <t:1800000000:R>\n-# griefing · by <@8>".into(),
-            ],
-            buttons: card_buttons("Bob"),
-            footnote: None,
-        })]
+        panel_of(&picked).blocks,
+        card_panel(
+            "## Bob\nRank **Member**\nNot linked",
+            Some(BOB),
+            "🚫 **Banned**, ends <t:1800000000:R>\n-# griefing · by <@8>"
+        )
     );
 }
 
@@ -273,23 +285,17 @@ fn the_card_of_a_banned_member_shows_the_ban() {
 #[test]
 fn the_card_of_a_member_whom_the_directory_does_not_know_says_so() {
     let (mut core, later) = page_open();
-    let actions = picks(&mut core, "Notch", later);
-    let [
-        Action::Respond {
-            response: Response::PrivateCard(card),
-            ..
-        },
-    ] = actions.as_slice()
-    else {
-        panic!("{actions:?}");
-    };
+    let picked = picks(&mut core, "Notch", later);
     assert_eq!(
-        card.sections[1],
-        "Can't show bans yet, because Hybridge is still looking up this player. Pick them again in a minute."
+        panel_of(&picked).blocks[2],
+        Block::Text(
+            "Can't show bans yet, because Hybridge is still looking up this player. Pick them again in a minute."
+                .into()
+        )
     );
 }
 
-fn card_picked(core: &mut Core, value: &str, roles: &[u64], now: Instant) -> Card {
+fn card_picked(core: &mut Core, value: &str, roles: &[u64], now: Instant) -> Panel {
     let pick = super::panel::input(
         &format!("cfg:{}:members:card", super::panel::PANEL),
         &[value],
@@ -297,21 +303,27 @@ fn card_picked(core: &mut Core, value: &str, roles: &[u64], now: Instant) -> Car
         true,
         "s1",
     );
-    let mut actions = core.handle(pick, now);
-    match actions.pop() {
-        Some(Action::Respond {
-            response: Response::PrivateCard(card),
-            ..
-        }) if actions.is_empty() => card,
-        other => panic!("{other:?}"),
-    }
+    panel_of(&core.handle(pick, now)).clone()
 }
 
-// The labels of the grey buttons, and the line under the buttons.
-fn grey(card: &Card) -> (Vec<&str>, Option<&str>) {
-    let labels = card.buttons.iter().filter(|button| button.disabled);
-    let labels = labels.map(|button| button.label).collect();
-    (labels, card.footnote.as_deref())
+// The labels of the grey buttons without their emojis, and the line under the buttons.
+fn grey(card: &Panel) -> (Vec<&str>, Option<&str>) {
+    let mut labels = Vec::new();
+    let mut footnote = None;
+    for block in &card.blocks {
+        match block {
+            Block::Buttons(buttons) => labels.extend(
+                buttons
+                    .iter()
+                    .filter(|button| button.disabled)
+                    .filter_map(|button| button.label.split_once(' '))
+                    .map(|(_, label)| label),
+            ),
+            Block::Text(text) if text.starts_with("-# ") => footnote = Some(text.as_str()),
+            _ => {}
+        }
+    }
+    (labels, footnote)
 }
 
 const GAME_BUTTONS: [&str; 6] = ["Promote", "Demote", "Set rank", "Mute", "Unmute", "Kick"];

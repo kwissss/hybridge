@@ -95,6 +95,15 @@ impl Core {
         };
         let title = request.definition.title;
         let answer = |card| match reply {
+            Reply::Card {
+                panel,
+                card: opened,
+                ..
+            } => Action::ShowOnCard {
+                panel,
+                card: opened,
+                answer: card,
+            },
             Reply::NameCheck(_) => Action::Respond {
                 interaction: interaction.clone(),
                 response: Response::UpdateCard(card),

@@ -26,7 +26,7 @@ pub struct Panel {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Block {
-    // The title and status, beside the bot's avatar.
+    // A title beside a picture, such as the overview's title and status beside the bot's avatar.
     Header {
         text: String,
         avatar: Option<String>,
@@ -192,12 +192,8 @@ impl Core {
         if self.panels.asks_reset(panel) {
             return reset_question(panel, area);
         }
-        let mut row = vec![button(
-            panel,
-            Control::Area(area.parent()),
-            "Back",
-            Style::Secondary,
-        )];
+        let back = (area.page().back)(self, panel).unwrap_or(Control::Area(area.parent()));
+        let mut row = vec![button(panel, back, "Back", Style::Secondary)];
         if area.keys().iter().any(|&key| {
             self.settings.locked(key).is_none() && key.stored(&self.settings.get(key)).is_some()
         }) {

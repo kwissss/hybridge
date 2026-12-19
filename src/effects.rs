@@ -77,6 +77,8 @@ impl Effects {
                 response,
             } => self.panel_poster.respond(interaction, response).await,
             Action::EditPanel { token, panel } => self.panel_poster.edit(&token, &panel).await,
+            // Core::handle keeps it.
+            Action::ShowOnCard { .. } => {}
             Action::SaveSetting(change) => {
                 let _ = self.store_jobs.send(StoreJob::Setting(change)).await;
             }

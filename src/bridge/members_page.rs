@@ -8,6 +8,7 @@ use super::commands::{Level, valid_player_name};
 use super::components::{MENU_OPTIONS, Paging, Parts, turned};
 use super::guild_data::GuildDataState;
 use super::last_seen::Presence;
+use super::member_card::ShownCard;
 use super::member_list::Member;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
@@ -22,8 +23,9 @@ pub(super) static PAGE: Page = Page {
         button: "Open",
     }),
     opened: |core, panel, now| core.members_opened(panel, now),
-    control: |core, click| core.members_control(click.panel, click.action, click.input),
+    control: |core, click| core.members_control(click.panel, click.action, click.input, click.now),
     closed: |core, panel| core.members_closed(panel),
+    back: |core, panel| core.card_back(panel),
     ..Page::new("members", Level::Officer, Blocks::Own(Core::members_page))
 };
 
@@ -33,18 +35,22 @@ pub(super) struct Members {
     pages: HashMap<NonZeroU64, usize>,
     // The part of a name that each panel last looked for, while it matched no member or several.
     found: HashMap<NonZeroU64, String>,
+    // The member card that each panel shows in place of the list.
+    pub(super) cards: HashMap<NonZeroU64, ShownCard>,
 }
 
 impl Core {
     fn members_opened(&mut self, panel: NonZeroU64, now: Instant) -> Vec<Action> {
         self.members.pages.insert(panel, 0);
         self.members.found.remove(&panel);
+        self.members.cards.remove(&panel);
         self.read_guild_data(now)
     }
 
     pub(super) fn members_closed(&mut self, panel: NonZeroU64) {
         self.members.pages.remove(&panel);
         self.members.found.remove(&panel);
+        self.members.cards.remove(&panel);
     }
 
     pub(super) fn members_control(
@@ -52,25 +58,22 @@ impl Core {
         panel: NonZeroU64,
         action: &str,
         input: &PanelInput,
+        now: Instant,
     ) -> Answer {
+        if let Some(answer) = self.card_control(panel, action, input, now) {
+            return answer;
+        }
         if action == "card" || action == "match" {
             let value = input.values.first().map(String::as_str).unwrap_or_default();
-            let interaction = input.interaction.clone();
-            return match PlayerUuid::parse(value) {
+            match PlayerUuid::parse(value) {
                 Some(uuid) => {
                     let player = self.shown_name(&uuid).to_string();
-                    Answer::Reply(self.member_picked(
-                        Some(uuid),
-                        &player,
-                        &input.roles,
-                        interaction,
-                    ))
+                    self.member_picked(panel, Some(uuid), &player, input);
                 }
-                None if valid_player_name(value) => {
-                    Answer::Reply(self.member_picked(None, value, &input.roles, interaction))
-                }
-                None => Answer::Redraw(vec![]),
-            };
+                None if valid_player_name(value) => self.member_picked(panel, None, value, input),
+                None => {}
+            }
+            return Answer::Redraw(vec![]);
         }
         if action == "find" {
             return Answer::Form(PanelResponse::Form {
@@ -88,10 +91,10 @@ impl Core {
         if action == "found" {
             let part = input.values.first().map_or("", |value| value.trim());
             if let [member] = self.matching(part).as_slice() {
-                let interaction = input.interaction.clone();
                 let (uuid, player) = (member.uuid, member.name.to_string());
                 self.members.found.remove(&panel);
-                return Answer::Reply(self.member_picked(uuid, &player, &input.roles, interaction));
+                self.member_picked(panel, uuid, &player, input);
+                return Answer::Redraw(vec![]);
             }
             self.members.found.insert(panel, part.into());
         }
@@ -102,6 +105,9 @@ impl Core {
     }
 
     fn members_page(&self, panel: NonZeroU64, level: Level) -> Parts<'_> {
+        if let Some(card) = self.card_blocks(panel) {
+            return Parts::from(card);
+        }
         let mut parts = Parts::from(self.member_list(panel));
         if level == Level::Admin {
             parts.push(Block::Divider { big: false });

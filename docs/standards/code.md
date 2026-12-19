@@ -40,7 +40,7 @@ Every queue between the parts has a size and a defined behavior when it is full.
 
 ## Panel pages
 
-- A page of the `/config` panel is one `Page`, listed once in `pages!` in `src/bridge/panel_pages.rs` with the page above it, which shows its section and which its Back button leads to. The `Page` gives the page's name, level, section on the page above it, blocks, control handler, and open and close hooks.
+- A page of the `/config` panel is one `Page`, listed once in `pages!` in `src/bridge/panel_pages.rs` with the page above it, which shows its section and which its Back button leads to. The `Page` gives the page's name, level, section on the page above it, blocks, control handler, open and close hooks, and where its Back button leads while it shows something inside it, such as the member card.
 - A guild page, which draws its own blocks and handles its own controls, has its own module, such as `members_page.rs`. The admin pages share `settings_pages.rs`, because each is a few lines: a heading over its settings, or for Hypixel one line of text. The topic pages and Staff are in `topic_pages.rs`, and a page of sections only is `Blocks::Topic`. The overview is in `panel_view.rs`, which lays out the panel.
 - A page fits one screen at 1080p. The tests hold each page to a budget of setting fields, which is lower for a page with a role or channel menu, because a scroll closes an open menu. A page over its budget moves settings to a sub-page.
 - A setting's entry in the table of `src/bridge/setting.rs` names its page and its field there. A page with settings only is a heading over its settings, which the table draws, so a new setting shows on its page without more code.

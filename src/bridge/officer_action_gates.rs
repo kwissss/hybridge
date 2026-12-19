@@ -191,7 +191,7 @@ impl Core {
                 Some(update(interaction, &text))
             }
             Reply::Approved(interaction) => Some(update(interaction, &action.running())),
-            Reply::Deferred(_) | Reply::Message(_) | Reply::Purge => None,
+            Reply::Deferred(_) | Reply::Message(_) | Reply::Purge | Reply::Card { .. } => None,
         };
         action.reply = match reply {
             Reply::New(interaction)
@@ -200,6 +200,7 @@ impl Core {
             | Reply::Deferred(interaction) => Some(Reply::Deferred(interaction)),
             Reply::Message(origin) => Some(Reply::Message(origin)),
             Reply::Purge => None,
+            card @ Reply::Card { .. } => Some(card),
         };
         let (Work::InGame(line) | Work::Invite { line, .. }) = &action.work else {
             unreachable!("only a guild command runs in the game")

@@ -209,17 +209,12 @@ fn a_card_carries_the_uuid_that_the_bridge_knows() {
         ),
         now + Duration::from_secs(6),
     );
-    let card = picked.iter().find_map(|action| match action {
-        Action::Respond {
-            response: Response::PrivateCard(card),
-            ..
-        } => Some(card),
-        _ => None,
-    });
     assert_eq!(
-        card.and_then(|card| card.head.as_ref()),
-        Some(&CardHead::Thumbnail(STEVE)),
-        "{picked:?}"
+        super::panel::panel_of(&picked).blocks.first(),
+        Some(&Block::Header {
+            text: "## Steve\nRank **not known yet**\n⚫ Seen <t:1700000000:R>\nNot linked".into(),
+            avatar: Some(format!("https://mc-heads.net/avatar/{STEVE}")),
+        }),
     );
 }
 

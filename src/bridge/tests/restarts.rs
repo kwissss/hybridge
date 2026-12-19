@@ -137,10 +137,6 @@ fn a_button_from_before_a_restart_reaches_its_feature() {
             ),
         ),
         (
-            "member:kick:Steve",
-            private("Not allowed", "Only officers can use /kick.", RED),
-        ),
-        (
             "confirm:600",
             Response::UpdateCard(answer(
                 "Expired",

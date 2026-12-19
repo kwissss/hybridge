@@ -1,4 +1,5 @@
 use super::head_emojis::{head, listed};
+use super::member_card_buttons::{card_line, officer_presses, steve_picked};
 use super::moderation::{OFFICER, officer_slash, press};
 use super::panel::{click, input, panel_of, text};
 use super::*;
@@ -356,22 +357,25 @@ fn admins_turn_approval_on_for_each_action_on_the_limits_page() {
 
 #[test]
 fn a_demote_from_the_member_card_waits_for_approval_too() {
-    let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
-    read_ranks(&mut core, now);
+    let (mut core, now) = ranked_core_with((with_approval(), ranked_kept()));
+    let later = steve_picked(&mut core, now);
+    let pressed = untagged(officer_presses(&mut core, "demote", later));
     assert_eq!(
-        untagged(core.handle(press("member:demote:Steve", "b1"), now)),
-        [
-            pressed(
-                "b1",
-                Response::PrivateCard(answer(
-                    "Demote",
-                    "Another officer must approve this. The request is in <#43>.",
-                    YELLOW
-                ))
-            ),
-            waits(700, "Demote", "/demote Steve"),
-        ]
+        card_line(super::panel::panel_of(&pressed)),
+        "**Demote** · Another officer must approve this. The request is in <#43>."
     );
+    let [
+        _,
+        Action::Post {
+            post: Post::Card { channel, card },
+            ..
+        },
+    ] = pressed.as_slice()
+    else {
+        panic!("{pressed:?}");
+    };
+    assert_eq!(*channel, OFFICER_CHANNEL);
+    assert_eq!(card.buttons[0].id, "approve:901");
 }
 
 // Steve is an Officer, so /setrank Steve Member demotes him, while a rank above his promotes.

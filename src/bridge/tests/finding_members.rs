@@ -1,4 +1,4 @@
-use super::member_card::{card_buttons, page_open, private_card, selects};
+use super::member_card::{facts, page_open, selects};
 use super::members_page::{
     BRIDGE_ACCOUNT, edited, feed, four_members, list_of, listed, officer_clicks, officer_opens,
 };
@@ -78,17 +78,8 @@ fn find_a_member_asks_for_a_name() {
 fn a_name_that_one_member_has_opens_their_card() {
     let (mut core, later) = page_open();
     assert_eq!(
-        finds(&mut core, "tEV", later),
-        [private_card(Card {
-            color: 0x5865F2,
-            head: Some(CardHead::Thumbnail(STEVE)),
-            sections: vec![
-                "## Steve\nRank **Officer**\n🟢 Online now\nLinked to <@7>".into(),
-                "Not banned".into(),
-            ],
-            buttons: card_buttons("Steve"),
-            footnote: None,
-        })]
+        facts(&finds(&mut core, "tEV", later)),
+        "## Steve\nRank **Officer**\n🟢 Online now\nLinked to <@7>"
     );
 }
 
@@ -120,18 +111,12 @@ fn a_name_that_several_members_have_shows_a_menu_of_them() {
         later,
     );
     assert_eq!(
-        picked,
-        [private_card(Card {
-            color: 0x5865F2,
-            head: Some(CardHead::Thumbnail(ALEX)),
-            sections: vec![
-                "## Alex\nRank **Member**\n⚫ Seen <t:1690000000:R>\nNot linked".into(),
-                "Not banned".into(),
-            ],
-            buttons: card_buttons("Alex"),
-            footnote: None,
-        })]
+        facts(&picked),
+        "## Alex\nRank **Member**\n⚫ Seen <t:1690000000:R>\nNot linked"
     );
+    // Back leads to the list with the results that the viewer left.
+    let back = officer_clicks(&mut core, "members:back", later);
+    assert_eq!(results(panel_of(&back)).0, "2 members match \"a\".");
 }
 
 #[test]

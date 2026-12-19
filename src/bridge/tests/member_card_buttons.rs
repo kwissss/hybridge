@@ -1,62 +1,125 @@
 use super::daily_limits::counted;
-use super::moderation::{KICKED, OFFICER, audit, press, result};
+use super::members_page::{feed, list_of, listed, officer_opens};
+use super::moderation::{KICKED, audit_at};
+use super::panel::{PANEL, input, panel_of, text};
 use super::*;
 
-fn press_interaction() -> Interaction {
+// The officer opens the Members page and picks Steve, a Member, so the pick with ID 901 opens
+// his card. The next line to the game can go out a second later.
+pub(super) fn steve_picked(core: &mut Core, now: Instant) -> Instant {
+    let opened = officer_opens(core, now);
+    sends_over_time(core, opened, now);
+    let later = now + Duration::from_secs(6);
+    let list = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        line(""),
+        line("                             -- Officer --"),
+        line(""),
+        line("                             -- Member --"),
+        listed("[VIP] Steve ●  ", &[true]),
+    ]);
+    feed(core, list, later);
+    core.handle(
+        card_input("card", &[STEVE.as_str()], &[OFFICER_ROLE]),
+        later,
+    );
+    later + Duration::from_secs(1)
+}
+
+fn card_input(control: &str, values: &[&str], roles: &[u64]) -> Event {
+    input(
+        &format!("cfg:{PANEL}:members:{control}"),
+        values,
+        roles,
+        false,
+        "b1",
+    )
+}
+
+// Manage Server opens the panel, but only the roles give the level of the card's commands.
+fn manager_input(control: &str, values: &[&str]) -> Event {
+    input(
+        &format!("cfg:{PANEL}:members:{control}"),
+        values,
+        &[],
+        true,
+        "b1",
+    )
+}
+
+pub(super) fn officer_presses(core: &mut Core, action: &str, now: Instant) -> Vec<Action> {
+    core.handle(
+        card_input(&format!("act:{action}:901"), &[], &[OFFICER_ROLE]),
+        now,
+    )
+}
+
+fn officer_submits(core: &mut Core, action: &str, values: &[&str], now: Instant) -> Vec<Action> {
+    let control = format!("run:{action}:901");
+    core.handle(card_input(&control, values, &[OFFICER_ROLE]), now)
+}
+
+fn panel_interaction() -> Interaction {
     Interaction {
-        id: NonZeroU64::new(700).unwrap(),
+        id: NonZeroU64::new(901).unwrap(),
         token: "b1".into(),
     }
 }
 
-fn submit_interaction() -> Interaction {
-    Interaction {
-        id: NonZeroU64::new(800).unwrap(),
-        token: "m1".into(),
+// The line of the card's answer, the last text of the panel.
+pub(super) fn card_line(panel: &Panel) -> String {
+    text(panel).lines().last().unwrap_or_default().to_string()
+}
+
+fn edited_panel(actions: &[Action]) -> &Panel {
+    let panels: Vec<&Panel> = actions
+        .iter()
+        .filter_map(|action| match action {
+            Action::EditPanel { panel, .. } => Some(panel),
+            _ => None,
+        })
+        .collect();
+    match panels.as_slice() {
+        [panel] => panel,
+        _ => panic!("{actions:?}"),
     }
 }
 
-// The form of a card button, sent by a member with these roles.
-fn card_submit(modal: &str, values: &[&str], roles: &[u64]) -> Event {
-    Event::ModalSubmit(ModalSubmit {
-        interaction: submit_interaction(),
-        modal: modal.into(),
-        values: values.iter().map(|&value| value.into()).collect(),
-        user: OFFICER,
-        author: user("Alice"),
-        roles: roles
-            .iter()
-            .map(|&role| NonZeroU64::new(role).unwrap())
-            .collect(),
-    })
-}
-
-fn deferred(interaction: Interaction) -> Action {
-    Action::Respond {
-        interaction,
-        response: Response::Deferred { ephemeral: true },
-    }
+// The actions other than the panel's answer, which comes first.
+fn after_panel(actions: &[Action]) -> &[Action] {
+    assert!(
+        matches!(
+            actions.first(),
+            Some(Action::PanelRespond {
+                response: PanelResponse::Update(_),
+                ..
+            })
+        ),
+        "{actions:?}"
+    );
+    &actions[1..]
 }
 
 #[test]
-fn a_button_without_more_arguments_runs_its_command_at_once() {
+fn a_button_without_more_arguments_runs_its_command_and_its_answer_shows_on_the_card() {
     let rows = [
         (
-            "member:promote:Steve",
+            "promote",
             "g promote Steve",
             "Promote",
             "Member promoted",
             "[VIP] Steve was promoted from Member to Officer",
         ),
         (
-            "member:demote:Steve",
+            "demote",
             "g demote Steve",
             "Demote",
             "Member demoted",
             "[VIP] Steve was demoted from Officer to Member",
         ),
         (
-            "member:unmute:Steve",
+            "unmute",
             "g unmute Steve",
             "Unmute",
             "Member unmuted",
@@ -65,36 +128,36 @@ fn a_button_without_more_arguments_runs_its_command_at_once() {
     ];
     for (button, game_line, title, done, reply) in rows {
         let (mut core, now) = ranked_core_with(ranked_kept());
+        let later = steve_picked(&mut core, now);
+        let pressed = officer_presses(&mut core, button, later);
         assert_eq!(
-            core.handle(press(button, "b1"), now),
-            [
-                deferred(press_interaction()),
-                Action::SendInGame(game_line.into())
-            ],
+            after_panel(&pressed),
+            [Action::SendInGame(game_line.into())],
             "{button}"
         );
-        let answered = core.handle(line(reply), now);
+        let answered = core.handle(line(reply), later + Duration::from_secs(2));
         assert_eq!(
-            answered[..2],
-            [
-                result("b1", title, reply, GREEN),
-                entry_at(
-                    done,
-                    reply,
-                    GREEN,
-                    Some(STEVE),
-                    &[("Player", "Steve"), ("By", "<@7>")],
-                    3
-                )
-            ],
+            card_line(edited_panel(&answered)),
+            format!("**{title}** · {reply}"),
             "{button}"
+        );
+        assert!(
+            answered.contains(&entry_at(
+                done,
+                reply,
+                GREEN,
+                Some(STEVE),
+                &[("Player", "Steve"), ("By", "<@7>")],
+                12
+            )),
+            "{button}: {answered:?}"
         );
     }
 }
 
 fn form(id: &str, title: &str, fields: &[(&str, u16, bool)]) -> Action {
     Action::PanelRespond {
-        interaction: press_interaction(),
+        interaction: panel_interaction(),
         response: PanelResponse::Form {
             id: id.into(),
             title: title.into(),
@@ -114,32 +177,37 @@ fn form(id: &str, title: &str, fields: &[(&str, u16, bool)]) -> Action {
 
 #[test]
 fn a_button_with_more_arguments_asks_for_them_in_a_form() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ranked_core_with(ranked_kept());
+    let later = steve_picked(&mut core, now);
     let rows = [
         (
-            "member:setrank:Steve",
+            "setrank",
             form(
-                "member:setrank:Steve",
+                "cfg:900:members:run:setrank:901",
                 "Set rank: Steve",
                 &[("Rank", 32, true)],
             ),
         ),
         (
-            "member:mute:Steve",
+            "mute",
             form(
-                "member:mute:Steve",
+                "cfg:900:members:run:mute:901",
                 "Mute: Steve",
                 &[("Duration, such as 30m or 2 weeks", 32, true)],
             ),
         ),
         (
-            "member:kick:Steve",
-            form("member:kick:Steve", "Kick: Steve", &[("Reason", 100, true)]),
+            "kick",
+            form(
+                "cfg:900:members:run:kick:901",
+                "Kick: Steve",
+                &[("Reason", 100, true)],
+            ),
         ),
         (
-            "member:ban:Steve",
+            "ban",
             form(
-                "member:ban:Steve",
+                "cfg:900:members:run:ban:901",
                 "Ban: Steve",
                 &[
                     ("Reason", 100, true),
@@ -150,7 +218,7 @@ fn a_button_with_more_arguments_asks_for_them_in_a_form() {
     ];
     for (button, expected) in rows {
         assert_eq!(
-            core.handle(press(button, "b1"), now),
+            officer_presses(&mut core, button, later),
             [expected],
             "{button}"
         );
@@ -159,178 +227,219 @@ fn a_button_with_more_arguments_asks_for_them_in_a_form() {
 
 #[test]
 fn a_submitted_form_runs_the_command_with_its_answers() {
-    let officer = [OFFICER_ROLE];
     let (mut core, now) = ranked_core_with(ranked_kept());
+    let later = steve_picked(&mut core, now);
     assert_eq!(
-        core.handle(
-            card_submit("member:setrank:Steve", &["Officer"], &officer),
-            now
-        ),
-        [
-            deferred(submit_interaction()),
-            Action::SendInGame("g setrank Steve Officer".into())
-        ]
+        after_panel(&officer_submits(&mut core, "setrank", &["Officer"], later)),
+        [Action::SendInGame("g setrank Steve Officer".into())]
     );
     let (mut core, now) = ranked_core_with(ranked_kept());
+    let later = steve_picked(&mut core, now);
     assert_eq!(
-        core.handle(card_submit("member:mute:Steve", &["1h"], &officer), now),
+        after_panel(&officer_submits(&mut core, "mute", &["1h"], later)),
         [
-            deferred(submit_interaction()),
-            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Mute, 3)])),
+            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Mute, 10)])),
             Action::SendInGame("g mute Steve 1h".into())
         ]
     );
-    let (mut core, now) = ready_core();
+}
+
+// The kick asks on the card, and Confirm opens the form for the player's name.
+#[test]
+fn a_kick_from_the_card_asks_on_the_card_for_the_confirmation_and_the_name() {
+    let (mut core, now) = ranked_core_with(ranked_kept());
+    let later = steve_picked(&mut core, now);
+    let asked = officer_submits(&mut core, "kick", &["spam"], later);
+    assert_eq!(after_panel(&asked), []);
+    let panel = panel_of(&asked);
+    assert_eq!(card_line(panel), "**Kick** · Kick Steve? Reason: spam");
+    let question = &panel.blocks[panel.blocks.len() - 3];
     assert_eq!(
-        core.handle(
-            card_submit("member:ban:Steve", &["griefing", ""], &officer),
-            now
-        ),
+        *question,
+        Block::Buttons(vec![
+            PanelButton {
+                id: "cfg:900:members:confirm:901".into(),
+                label: "Confirm".into(),
+                style: Style::Danger,
+                disabled: false,
+            },
+            PanelButton {
+                id: "cfg:900:members:cancel:901".into(),
+                label: "Cancel".into(),
+                style: Style::Secondary,
+                disabled: false,
+            },
+        ])
+    );
+    assert_eq!(
+        core.handle(card_input("confirm:901", &[], &[OFFICER_ROLE]), later),
+        [Action::Respond {
+            interaction: panel_interaction(),
+            response: Response::Modal {
+                id: "cfg:900:members:check:901".into(),
+                title: "Kick the player".into(),
+                label: "Player name".into(),
+                description: "Type Steve to kick them.".into(),
+            },
+        }]
+    );
+    let wrong = core.handle(card_input("check:901", &["Alex"], &[OFFICER_ROLE]), later);
+    assert_eq!(
+        card_line(panel_of(&wrong)),
+        "**Kick** · That is not the player's name. Type **Steve** to kick them."
+    );
+    let kicked = core.handle(card_input("check:901", &["Steve"], &[OFFICER_ROLE]), later);
+    assert_eq!(
+        after_panel(&kicked),
         [
-            deferred(submit_interaction()),
-            Action::Fetch(Fetch::UuidOfName("steve".into()))
+            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Kick, 10)])),
+            Action::SendInGame("g kick Steve spam".into())
         ]
+    );
+    let answered = core.handle(line(KICKED), later + Duration::from_secs(2));
+    assert_eq!(
+        card_line(edited_panel(&answered)),
+        format!("**Kick** · {KICKED}")
+    );
+    assert!(
+        answered.contains(&entry_at(
+            "Member kicked",
+            KICKED,
+            GREEN,
+            Some(STEVE),
+            &[("Player", "Steve"), ("By", "<@7>"), ("Reason", "spam")],
+            12
+        )),
+        "{answered:?}"
     );
 }
 
 #[test]
-fn a_kick_from_the_card_asks_for_the_confirmation_and_the_name() {
+fn a_kick_cancelled_on_the_card_does_not_run() {
     let (mut core, now) = ranked_core_with(ranked_kept());
-    let asked = core.handle(
-        card_submit("member:kick:Steve", &["spam"], &[OFFICER_ROLE]),
-        now,
-    );
+    let later = steve_picked(&mut core, now);
+    officer_submits(&mut core, "kick", &["spam"], later);
+    let cancelled = core.handle(card_input("cancel:901", &[], &[OFFICER_ROLE]), later);
+    assert_eq!(card_line(panel_of(&cancelled)), "**Kick** · Cancelled.");
     assert_eq!(
-        asked,
-        [Action::Respond {
-            interaction: submit_interaction(),
-            response: Response::PrivateCard(Card {
-                buttons: vec![
-                    Button {
-                        id: "confirm:800".into(),
-                        label: "Confirm",
-                        danger: true,
-                        emoji: None,
-                        disabled: false,
-                    },
-                    Button {
-                        id: "cancel:800".into(),
-                        label: "Cancel",
-                        danger: false,
-                        emoji: None,
-                        disabled: false,
-                    },
-                ],
-                ..answer("Kick", "Kick Steve? Reason: spam", YELLOW)
-            }),
-        }]
-    );
-    let checked = core.handle(press("confirm:800", "b1"), now);
-    assert!(
-        matches!(&checked[..], [Action::Respond { response: Response::Modal { id, .. }, .. }] if id == "check:800"),
-        "{checked:?}"
-    );
-    let kicked = core.handle(card_submit("check:800", &["Steve"], &[OFFICER_ROLE]), now);
-    assert!(
-        kicked.contains(&Action::SendInGame("g kick Steve spam".into())),
-        "{kicked:?}"
-    );
-    assert_eq!(
-        core.handle(line(KICKED), now)[..2],
-        [
-            result("m1", "Kick", KICKED, GREEN),
-            entry_at(
-                "Member kicked",
-                KICKED,
-                GREEN,
-                Some(STEVE),
-                &[("Player", "Steve"), ("By", "<@7>"), ("Reason", "spam")],
-                3
-            )
-        ]
+        after_panel(&cancelled),
+        [entry_at(
+            "Kick",
+            "Cancelled before it ran.",
+            YELLOW,
+            Some(STEVE),
+            &[("Player", "Steve"), ("By", "<@7>"), ("Reason", "spam")],
+            10
+        )]
     );
 }
 
-fn refusal(interaction: Interaction, text: &str) -> Action {
-    Action::Respond {
-        interaction,
-        response: Response::PrivateCard(answer("Not allowed", text, RED)),
-    }
+#[test]
+fn a_kick_that_nobody_confirms_on_the_card_says_so() {
+    let (mut core, now) = ranked_core_with(ranked_kept());
+    let later = steve_picked(&mut core, now);
+    officer_submits(&mut core, "kick", &["spam"], later);
+    let expired = core.handle(Event::Tick, later + Duration::from_secs(61));
+    assert_eq!(
+        card_line(edited_panel(&expired)),
+        "**Kick** · Nobody confirmed it within a minute."
+    );
+}
+
+fn refusal(text: &str) -> String {
+    format!("**Not allowed** · {text}")
 }
 
 #[test]
 fn a_member_without_the_right_gets_the_refusal_of_the_command() {
-    let (mut core, now) = ready_core();
-    let press = Event::ButtonPress(ButtonPress {
-        roles: Vec::new(),
-        manager: false,
-        ..match press("member:kick:Steve", "b1") {
-            Event::ButtonPress(press) => press,
-            _ => unreachable!(),
-        }
-    });
+    let (mut core, now) = ranked_core_with(ranked_kept());
+    let later = steve_picked(&mut core, now);
+    let pressed = core.handle(manager_input("act:kick:901", &[]), later);
     let text = "Only officers can use /kick.";
+    assert_eq!(card_line(panel_of(&pressed)), refusal(text));
     assert_eq!(
-        core.handle(press, now),
-        [
-            refusal(press_interaction(), text),
-            audit("Kick", "/kick Steve", text, RED)
-        ]
+        after_panel(&pressed),
+        [audit_at("Kick", "/kick Steve", text, RED, 10)]
     );
+    let submitted = core.handle(manager_input("run:mute:901", &["1h"]), later);
     let text = "Only officers can use /mute.";
+    assert_eq!(card_line(panel_of(&submitted)), refusal(text));
     assert_eq!(
-        core.handle(card_submit("member:mute:Steve", &["1h"], &[]), now),
-        [
-            refusal(submit_interaction(), text),
-            audit("Mute", "/mute Steve 1h", text, RED)
-        ]
+        after_panel(&submitted),
+        [audit_at("Mute", "/mute Steve 1h", text, RED, 10)]
     );
 }
 
 #[test]
 fn a_form_answer_that_the_command_refuses_gets_its_refusal() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ranked_core_with(ranked_kept());
+    let later = steve_picked(&mut core, now);
     let text = "Hypixel mutes for 30 days at most. Write a shorter duration.";
+    let submitted = officer_submits(&mut core, "mute", &["45 days"], later);
     assert_eq!(
-        core.handle(
-            card_submit("member:mute:Steve", &["45 days"], &[OFFICER_ROLE]),
-            now
-        ),
-        [
-            Action::Respond {
-                interaction: submit_interaction(),
-                response: Response::PrivateCard(answer("Mute", text, RED)),
-            },
-            audit("Mute", "/mute Steve 45 days", text, RED)
-        ]
+        card_line(panel_of(&submitted)),
+        format!("**Mute** · {text}")
+    );
+    assert_eq!(
+        after_panel(&submitted),
+        [audit_at("Mute", "/mute Steve 45 days", text, RED, 10)]
     );
 }
 
 #[test]
 fn a_kick_from_the_card_over_the_daily_limit_is_refused() {
-    let (mut core, now) = ready_core_with((
+    let (mut core, now) = ranked_core_with((
         settings().with_kick_limit(Some(1)),
         Kept {
             limit_uses: vec![counted(DailyLimit::Kick, 0)],
-            ..Kept::default()
+            ..ranked_kept()
         },
     ));
+    let later = steve_picked(&mut core, now);
     let text = "You reached your daily limit of 1 kick. You can kick again <t:1700086400:R>.";
+    let submitted = officer_submits(&mut core, "kick", &["spam"], later);
     assert_eq!(
-        core.handle(
-            card_submit("member:kick:Steve", &["spam"], &[OFFICER_ROLE]),
-            now
-        ),
+        card_line(panel_of(&submitted)),
+        format!("**Kick** · {text}")
+    );
+    assert_eq!(
+        after_panel(&submitted),
         [
-            Action::Respond {
-                interaction: submit_interaction(),
-                response: Response::PrivateCard(answer("Kick", text, RED)),
-            },
-            audit("Kick", "/kick Steve spam", text, RED),
+            audit_at("Kick", "/kick Steve spam", text, RED, 10),
             alert(
                 "<@7> reached the daily limit of 1 kick, so /kick Steve spam did not run.",
                 RED
             ),
         ]
+    );
+}
+
+// An answer that comes after the viewer picked another member stays off the new card.
+#[test]
+fn an_answer_shows_only_on_the_card_that_asked() {
+    let (mut core, now) = ranked_core_with(ranked_kept());
+    let later = steve_picked(&mut core, now);
+    officer_presses(&mut core, "promote", later);
+    let other = input(
+        &format!("cfg:{PANEL}:members:card"),
+        &["Alex"],
+        &[OFFICER_ROLE],
+        false,
+        "b2",
+    );
+    let Event::PanelInput(mut other) = other else {
+        unreachable!()
+    };
+    other.interaction.id = NonZeroU64::new(902).unwrap();
+    core.handle(Event::PanelInput(other), later);
+    let answered = core.handle(
+        line("[VIP] Steve was promoted from Member to Officer"),
+        later + Duration::from_secs(2),
+    );
+    assert!(
+        !answered
+            .iter()
+            .any(|action| matches!(action, Action::EditPanel { .. })),
+        "{answered:?}"
     );
 }
