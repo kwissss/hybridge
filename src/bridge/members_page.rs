@@ -1,131 +1,173 @@
 use std::collections::HashMap;
 use std::num::NonZeroU64;
+use std::time::Instant;
 
-use super::embeds::{escaped, unix};
-use super::panel_pages::{Area, Control};
-use super::panel_view::{Block, Style, button};
-use super::{Action, Core};
+use super::answer_style::thousands;
+use super::cards::{escaped, unix};
+use super::commands::{Level, valid_player_name};
+use super::components::{Paging, turned};
+use super::guild_data::GuildDataState;
+use super::last_seen::Presence;
+use super::member_list::Member;
+use super::panel::PanelInput;
+use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
+use super::panel_view::{Block, Select};
+use super::{Action, Core, PlayerUuid, Rank};
 
-const PAGE_SIZE: usize = 25;
+pub(super) static PAGE: Page = Page {
+    summary: Some(Summary {
+        text: |_, _| {
+            "### 📋 Member list\nEach member, when they were last seen, and their link".into()
+        },
+        button: "Open",
+    }),
+    opened: |core, panel, now| core.members_opened(panel, now),
+    control: |core, click| core.members_control(click.panel, click.action, click.input),
+    closed: |core, panel| core.members_closed(panel),
+    ..Page::new("members", Level::Officer, Blocks::Own(Core::members_page))
+};
 
 #[derive(Default)]
 pub(super) struct Members {
     // The page that each panel shows, counted from 0.
     pages: HashMap<NonZeroU64, usize>,
-    // A page opened, and the member list is on its way.
-    reading: bool,
 }
 
 impl Core {
-    pub(super) fn members_opened(&mut self, panel: NonZeroU64) {
+    fn members_opened(&mut self, panel: NonZeroU64, now: Instant) -> Vec<Action> {
         self.members.pages.insert(panel, 0);
-        self.members.reading = true;
-        self.query_roster();
+        self.read_guild_data(now)
     }
 
     pub(super) fn members_closed(&mut self, panel: NonZeroU64) {
         self.members.pages.remove(&panel);
     }
 
-    pub(super) fn members_control(&mut self, panel: NonZeroU64, action: &str) -> Vec<Action> {
-        if let Ok(page) = action.parse() {
+    pub(super) fn members_control(
+        &mut self,
+        panel: NonZeroU64,
+        action: &str,
+        input: &PanelInput,
+    ) -> Answer {
+        if action == "card" {
+            let value = input.values.first().map(String::as_str).unwrap_or_default();
+            let interaction = input.interaction.clone();
+            return match PlayerUuid::parse(value) {
+                Some(uuid) => {
+                    let player = self.shown_name(&uuid).to_string();
+                    Answer::Reply(self.member_picked(Some(uuid), &player, interaction))
+                }
+                None if valid_player_name(value) => {
+                    Answer::Reply(self.member_picked(None, value, interaction))
+                }
+                None => Answer::Redraw(vec![]),
+            };
+        }
+        if let Some(page) = turned(action) {
             self.members.pages.insert(panel, page);
         }
-        vec![]
+        Answer::Redraw(vec![])
     }
 
-    // The member list came, or Hypixel did not show it.
-    pub(super) fn members_listed(&mut self) -> Vec<Action> {
-        self.members.reading = false;
-        self.redraw_panels(|area| area == Area::Members)
-    }
-
-    pub(super) fn members_page(&self, panel: NonZeroU64) -> Vec<Block> {
-        if self.members.reading {
-            return vec![Block::Text(
-                "## 👥 Members\n-# Reading the member list from Hypixel…".into(),
-            )];
-        }
-        if !self.roster_known() {
-            return vec![Block::Text(
-                "## 👥 Members\nHypixel did not show the member list. Open the page again.".into(),
-            )];
-        }
-        let ranks = self.roster_ranks();
-        // A member who joined after the list has no known rank, so they come last.
-        let order = |rank: &Option<String>| {
-            rank.as_ref()
-                .and_then(|rank| ranks.iter().position(|known| known == rank))
-                .unwrap_or(ranks.len())
-        };
-        let mut members: Vec<&(String, Option<String>)> = self.roster_members().collect();
-        members.sort_by_key(|(name, rank)| (order(rank), name.to_ascii_lowercase()));
-        let online = members
-            .iter()
-            .filter(|(name, _)| self.last_seen.online(name))
-            .count();
-        let pages = members.len().div_ceil(PAGE_SIZE).max(1);
-        let page = self
-            .members
-            .pages
-            .get(&panel)
-            .copied()
-            .unwrap_or(0)
-            .min(pages - 1);
-        let mut lines = vec![
-            "## 👥 Members".to_string(),
-            format!("{} members · {online} online now", members.len()),
-        ];
-        let mut heading = None;
-        for (name, rank) in members.iter().skip(page * PAGE_SIZE).take(PAGE_SIZE) {
-            if heading != Some(rank) {
-                heading = Some(rank);
-                lines.push(format!(
-                    "**{}**",
-                    rank.as_deref().unwrap_or("Rank not known yet")
-                ));
-            }
-            lines.push(self.member_row(name));
-        }
-        if pages > 1 {
-            lines.push(format!("-# Page {} of {pages}", page + 1));
-        }
-        let mut blocks = vec![Block::Text(lines.join("\n"))];
-        let mut row = Vec::new();
-        if page > 0 {
-            row.push(page_button(panel, page - 1, "Previous"));
-        }
-        if page + 1 < pages {
-            row.push(page_button(panel, page + 1, "Next"));
-        }
-        if !row.is_empty() {
-            blocks.push(Block::Buttons(row));
+    fn members_page(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
+        let mut blocks = self.member_list(panel);
+        if level == Level::Admin {
+            blocks.push(Block::Divider { big: false });
+            blocks.extend(self.setting_fields(panel, Area::Members));
         }
         blocks
     }
 
-    fn member_row(&self, name: &str) -> String {
-        let shown = escaped(name);
-        let mut row = if self.last_seen.online(name) {
-            format!("🟢 **{shown}** · online now")
-        } else {
-            match self.last_seen.of_player(name) {
-                Some(at) => format!("⚫ **{shown}** · seen <t:{}:R>", unix(at)),
-                None => format!("⚫ **{shown}** · not seen yet"),
+    fn member_list(&self, panel: NonZeroU64) -> Vec<Block> {
+        if self.guild_data.listing() {
+            return vec![Block::Text(
+                "## Member list\n-# Reading the member list from Hypixel…".into(),
+            )];
+        }
+        if !self.member_list_known() {
+            return vec![Block::Text(
+                "## Member list\nHypixel didn't send the member list. Open the page again.".into(),
+            )];
+        }
+        let members = self.members_by_rank();
+        let online = members
+            .iter()
+            .filter_map(|member| member.uuid)
+            .filter(|uuid| matches!(self.presence(*uuid), Presence::Online))
+            .count();
+        let paging = Paging::new(
+            members.len(),
+            self.members.pages.get(&panel).copied().unwrap_or(0),
+        );
+        let mut lines = vec![
+            "## Member list".to_string(),
+            format!("{} members · {online} online now", members.len()),
+        ];
+        let mut heading = None;
+        let shown = paging.shown(&members);
+        for member in shown {
+            if heading != Some(member.rank) {
+                heading = Some(member.rank);
+                lines.push(format!(
+                    "**{}**",
+                    member.rank.map_or("Rank not known yet", Rank::as_str)
+                ));
             }
+            lines.push(self.member_row(member));
+        }
+        let state = self.guild_data.state();
+        if state != GuildDataState::Unread
+            && let Some(why) = state.waiting()
+        {
+            lines.push(format!("-# {why}"));
+        }
+        lines.extend(paging.line());
+        let mut blocks = vec![Block::Text(lines.join("\n"))];
+        if !shown.is_empty() {
+            blocks.push(Block::Select(Select::Choice {
+                id: Control::Page(Area::Members, "card".into()).id(panel),
+                placeholder: "Pick a member".into(),
+                options: shown
+                    .iter()
+                    .map(|member| {
+                        let value = member
+                            .uuid
+                            .map_or(member.name.to_string(), |uuid| uuid.to_string());
+                        (member.name.to_string(), value)
+                    })
+                    .collect(),
+                selected: String::new(),
+            }));
+        }
+        blocks.extend(paging.buttons(panel, Area::Members));
+        blocks
+    }
+
+    // A pending member has no UUID yet, so nothing shows their last seen time or link.
+    fn member_row(&self, member: &Member) -> String {
+        let shown = escaped(member.name);
+        let Some(uuid) = member.uuid else {
+            return format!("⚫ **{shown}** · not seen yet");
         };
-        if let Some(link) = self.links.of_player(name) {
+        let facts = self.member_facts(uuid);
+        let mut row = match facts.presence {
+            Presence::Online => format!("🟢 **{shown}** · online now"),
+            Presence::Seen(at) => format!("⚫ **{shown}** · seen <t:{}:R>", unix(at)),
+            Presence::NotSeen => format!("⚫ **{shown}** · not seen yet"),
+        };
+        if let Some(link) = facts.link {
             row.push_str(&format!(" · <@{}>", link.discord));
+        }
+        if let Some(notice) = facts.away {
+            row.push_str(&format!(" · away until <t:{}:f>", unix(notice.until)));
+        }
+        if let Some((experience, joined)) = facts.experience.zip(facts.joined) {
+            row.push_str(&format!(
+                " · {} guild experience in 7 days · joined <t:{}:D>",
+                thousands(experience),
+                unix(joined)
+            ));
         }
         row
     }
-}
-
-fn page_button(panel: NonZeroU64, page: usize, label: &str) -> super::PanelButton {
-    button(
-        panel,
-        Control::Page(Area::Members, page.to_string()),
-        label,
-        Style::Secondary,
-    )
 }

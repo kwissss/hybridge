@@ -23,11 +23,10 @@ use tracing_subscriber::registry::LookupSpan;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Layer};
 
-use crate::bridge::{AccountState, Action, Chat, Event, Side};
 use crate::config::Otlp;
 
 // The bucket boundaries that the OpenTelemetry conventions advise for HTTP durations.
-const SECONDS: [f64; 14] = [
+pub(crate) const SECONDS: [f64; 14] = [
     0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0,
 ];
 
@@ -51,7 +50,14 @@ static HYPIXEL_RATE_LIMIT: LazyLock<Gauge<u64>> = LazyLock::new(|| {
         .build()
 });
 
-fn meter() -> Meter {
+static FAILED_WRITES: LazyLock<Counter<u64>> = LazyLock::new(|| {
+    meter()
+        .u64_counter("hybridge.database.failed_writes")
+        .with_description("Writes to the database that failed, so their change is not kept")
+        .build()
+});
+
+pub(crate) fn meter() -> Meter {
     global::meter("hybridge")
 }
 
@@ -64,7 +70,10 @@ pub struct Telemetry {
 
 // JSON logs on stdout only, for the time before the configuration says where else to export.
 pub fn stdout() -> impl Subscriber + Send + Sync {
-    tracing_subscriber::registry().with(filter()).with(json())
+    tracing_subscriber::registry()
+        .with(filter())
+        .with(filter_fn(not_the_rate_limiter))
+        .with(json())
 }
 
 // At info the SDK only says that the log bridge has no logger name, which the bridge chooses.
@@ -74,7 +83,15 @@ fn filter() -> EnvFilter {
 }
 
 fn json<S: Subscriber + for<'a> LookupSpan<'a>>() -> impl Layer<S> {
-    tracing_subscriber::fmt::layer().json()
+    tracing_subscriber::fmt::layer()
+        .json()
+        .with_filter(filter_fn(not_twilight_span))
+}
+
+// twilight's rate limiter logs the raw request path, which holds the webhook or interaction token,
+// so this filter sits in front of every output and no RUST_LOG directive can turn it back on.
+fn not_the_rate_limiter(metadata: &Metadata) -> bool {
+    !metadata.target().starts_with("twilight_http_ratelimiting")
 }
 
 // The exporter's own logs and HTTP calls would export again with each batch, without end.
@@ -84,14 +101,15 @@ fn not_the_exporter(metadata: &Metadata) -> bool {
         .any(|target| metadata.target().starts_with(target))
 }
 
-// twilight's request span repeats the one from discord::http::send, without the status.
+// twilight's request span repeats the one from discord::http::send, without the status. Its
+// path holds the webhook or interaction token, which must stay out of logs and traces.
 fn not_twilight_span(metadata: &Metadata) -> bool {
     !(metadata.is_span() && metadata.target().starts_with("twilight_http"))
 }
 
 impl Telemetry {
     // Installs the global subscriber, so it runs once.
-    pub fn init(otlp: &Otlp) -> Result<Self, String> {
+    pub fn init(otlp: &Otlp) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
         let resource = Resource::builder_empty()
             .with_detectors(&[
                 Box::new(TelemetryResourceDetector),
@@ -101,10 +119,7 @@ impl Telemetry {
             .with_attribute(KeyValue::new("service.version", env!("CARGO_PKG_VERSION")))
             .build();
         let tracer = if otlp.traces() {
-            let exporter = SpanExporter::builder()
-                .with_http()
-                .build()
-                .map_err(|e| e.to_string())?;
+            let exporter = SpanExporter::builder().with_http().build()?;
             Some(
                 SdkTracerProvider::builder()
                     .with_batch_exporter(exporter)
@@ -115,10 +130,7 @@ impl Telemetry {
             None
         };
         let logger = if otlp.logs() {
-            let exporter = LogExporter::builder()
-                .with_http()
-                .build()
-                .map_err(|e| e.to_string())?;
+            let exporter = LogExporter::builder().with_http().build()?;
             Some(
                 SdkLoggerProvider::builder()
                     .with_batch_exporter(exporter)
@@ -131,16 +143,12 @@ impl Telemetry {
         let registry = Registry::new();
         let prometheus = opentelemetry_prometheus::exporter()
             .with_registry(registry.clone())
-            .build()
-            .map_err(|e| e.to_string())?;
+            .build()?;
         let mut meter = SdkMeterProvider::builder()
             .with_reader(prometheus)
             .with_resource(resource);
         if otlp.metrics() {
-            let exporter = MetricExporter::builder()
-                .with_http()
-                .build()
-                .map_err(|e| e.to_string())?;
+            let exporter = MetricExporter::builder().with_http().build()?;
             meter = meter.with_reader(PeriodicReader::builder(exporter).build());
         }
         let traces = tracer.as_ref().map(|provider| {
@@ -157,6 +165,7 @@ impl Telemetry {
         global::set_meter_provider(meter.clone());
         tracing_subscriber::registry()
             .with(filter())
+            .with(filter_fn(not_the_rate_limiter))
             .with(json())
             .with(traces)
             .with(logs)
@@ -182,15 +191,16 @@ impl Telemetry {
         )
     }
 
-    // The SDK logs a failed export itself.
+    // The SDK logs a failed export itself. The meter goes last, because the log processor
+    // can record metrics about itself while it shuts down.
     pub fn shutdown(self) {
         if let Some(tracer) = self.tracer {
             let _ = tracer.shutdown_with_timeout(FLUSH);
         }
-        let _ = self.meter.shutdown();
         if let Some(logger) = self.logger {
             let _ = logger.shutdown_with_timeout(FLUSH);
         }
+        let _ = self.meter.shutdown();
     }
 }
 
@@ -271,156 +281,7 @@ pub fn hypixel_rate_limit(remaining: u32) {
     HYPIXEL_RATE_LIMIT.record(u64::from(remaining), &[]);
 }
 
-pub struct Instruments {
-    account_muted: Gauge<u64>,
-    account_in_guild: Gauge<u64>,
-    connected: Gauge<u64>,
-    relayed: Counter<u64>,
-    event_duration: Histogram<f64>,
-}
-
-impl Instruments {
-    pub fn new() -> Self {
-        let meter = meter();
-        meter
-            .u64_gauge("hybridge.build.info")
-            .with_description("Build information")
-            .build()
-            .record(1, &[KeyValue::new("version", env!("CARGO_PKG_VERSION"))]);
-        let instruments = Self {
-            account_muted: meter
-                .u64_gauge("hybridge.bridge_account.muted")
-                .with_description("1 while Hypixel reports the bridge account as muted")
-                .build(),
-            account_in_guild: meter
-                .u64_gauge("hybridge.bridge_account.in_guild")
-                .with_description("0 while Hypixel reports the bridge account outside a guild")
-                .build(),
-            connected: meter
-                .u64_gauge("hybridge.connected")
-                .with_description("1 while the bridge is connected to the side")
-                .build(),
-            relayed: meter
-                .u64_counter("hybridge.messages.relayed")
-                .with_description("Messages that the bridge passed to the other side")
-                .build(),
-            event_duration: meter
-                .f64_histogram("hybridge.event.duration")
-                .with_description("Time to handle an event and apply its actions")
-                .with_unit("s")
-                .with_boundaries(SECONDS.to_vec())
-                .build(),
-        };
-        // The account gauges stay absent until Hypixel shows how the bridge account stands.
-        instruments.connection(Side::Minecraft, false);
-        instruments.connection(Side::Discord, false);
-        instruments
-    }
-
-    pub fn account_state(&self, state: AccountState) {
-        self.account_muted
-            .record(u64::from(state == AccountState::Muted), &[]);
-        self.account_in_guild
-            .record(u64::from(state != AccountState::OutsideGuild), &[]);
-    }
-
-    pub fn connection(&self, side: Side, connected: bool) {
-        self.connected.record(
-            u64::from(connected),
-            &[KeyValue::new("side", side_name(side))],
-        );
-    }
-
-    pub fn relayed(&self, to: Side, chat: Chat, messages: u32) {
-        let chat = match chat {
-            Chat::Guild => "guild",
-            Chat::Officer => "officer",
-        };
-        self.relayed.add(
-            u64::from(messages),
-            &[
-                KeyValue::new("to", side_name(to)),
-                KeyValue::new("chat", chat),
-            ],
-        );
-    }
-
-    pub fn event(&self, name: &'static str, duration: Duration) {
-        self.event_duration
-            .record(duration.as_secs_f64(), &[KeyValue::new("event", name)]);
-    }
-}
-
-fn side_name(side: Side) -> &'static str {
-    match side {
-        Side::Minecraft => "minecraft",
-        Side::Discord => "discord",
-    }
-}
-
-// The names label metrics and spans, so a new name breaks dashboards and alerts.
-pub fn event_name(event: &Event) -> &'static str {
-    match event {
-        Event::ChatLine(_) => "chat_line",
-        Event::Connected(_) => "connected",
-        Event::Disconnected(_) => "disconnected",
-        Event::Closed(_) => "closed",
-        Event::BridgeAccount(_) => "bridge_account",
-        Event::Tick => "tick",
-        Event::ShuttingDown => "shutting_down",
-        Event::Problem(_) => "problem",
-        Event::LoginPrompt(_) => "login_prompt",
-        Event::DiscordMessage(_) => "discord_message",
-        Event::SlashCommand(_) => "slash_command",
-        Event::ButtonPress(_) => "button_press",
-        Event::ModalSubmit(_) => "modal_submit",
-        Event::PanelInput(_) => "panel_input",
-        Event::BotAccess(_) => "bot_access",
-        Event::Fetched(_) => "fetched",
-        Event::CheckKey => "check_key",
-        Event::DirectMessageFailed(_) => "direct_message_failed",
-        Event::MemberFound { .. } => "member_found",
-        Event::SignUpPosted { .. } => "sign_up_posted",
-        Event::DirectMessageSent { .. } => "direct_message_sent",
-    }
-}
-
-pub fn action_name(action: &Action) -> &'static str {
-    match action {
-        Action::PostEmbeds { .. } => "post_embeds",
-        Action::SetReadiness(_) => "set_readiness",
-        Action::SendInGame(_) => "send_in_game",
-        Action::Reply { .. } => "reply",
-        Action::AddReaction { .. } => "add_reaction",
-        Action::RemoveReaction { .. } => "remove_reaction",
-        Action::Alert { .. } => "alert",
-        Action::Audit { .. } => "audit",
-        Action::SaveLinks(_) => "save_links",
-        Action::SaveLinkNotices(_) => "save_link_notices",
-        Action::SaveRefusals(_) => "save_refusals",
-        Action::LinkNotice { .. } => "link_notice",
-        Action::FindMember { .. } => "find_member",
-        Action::SaveBans(_) => "save_bans",
-        Action::SaveWaitlist(_) => "save_waitlist",
-        Action::SaveMutes(_) => "save_mutes",
-        Action::SaveSeen(_) => "save_seen",
-        Action::ForgetSeen(_) => "forget_seen",
-        Action::SyncRoles { .. } => "sync_roles",
-        Action::PostButtons { .. } => "post_buttons",
-        Action::PostSignUp { .. } => "post_sign_up",
-        Action::DirectMessage { .. } => "direct_message",
-        Action::EditMessage { .. } => "edit_message",
-        Action::SetAccountState(_) => "set_account_state",
-        Action::RelayedToGame(_) => "relayed_to_game",
-        Action::Respond { .. } => "respond",
-        Action::EditResponse { .. } => "edit_response",
-        Action::EditButtons { .. } => "edit_buttons",
-        Action::FollowUp { .. } => "follow_up",
-        Action::PanelRespond { .. } => "panel_respond",
-        Action::EditPanel { .. } => "edit_panel",
-        Action::SaveSetting(_) => "save_setting",
-        Action::ReconnectMinecraft => "reconnect_minecraft",
-        Action::Logout => "logout",
-        Action::Fetch(_) => "fetch",
-    }
+// The data that each write names is one of a few fixed phrases, so the metric has few series.
+pub fn failed_write(what: &'static str) {
+    FAILED_WRITES.add(1, &[KeyValue::new("what", what)]);
 }

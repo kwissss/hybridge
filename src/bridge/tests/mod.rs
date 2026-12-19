@@ -1,37 +1,132 @@
+mod account_joins;
 mod accounts;
+mod action_filters;
+mod anniversaries;
+mod approvals;
 mod auto_accept;
 mod auto_link_notices;
+mod auto_link_refusals;
 mod auto_links;
+mod auto_rank_previews;
+mod auto_rank_runs;
+mod auto_ranks;
+mod banned_joins;
 mod bans;
+mod boop;
+mod chat_authors;
+mod chat_styles;
 mod commands;
+mod commands_in_flight;
+mod config_changes;
 mod connection;
+mod connection_alerts;
+mod daily_limits;
 mod delivery;
+mod disabled_features;
+mod discord_inputs;
+mod discord_servers;
+mod durations;
+mod expected_cards;
+mod feature_permissions;
+mod game_commands;
+mod guild_data;
 mod guild_notifications;
 mod guild_settings;
+mod head_emojis;
+mod help;
 mod hypixel_filters;
+mod hypixel_key_checks;
+mod hypixel_news;
+mod hypixel_profile_links;
+mod inactivity;
+mod invitations;
+mod invite_rank_limits;
+mod invite_ranks;
+mod invites;
 mod join_requests;
+mod join_roles;
 mod joining_page;
+mod kick_and_ban_approvals;
 mod kicks;
 mod last_seen;
 mod links;
+mod login_notices;
+mod logout;
+mod lookup_fetches;
 mod lookups;
+mod member_card;
+mod member_card_buttons;
+mod member_list;
 mod members_page;
 mod membership;
 mod moderation;
+mod moderation_replies;
 mod motd;
+mod motd_saves;
+mod motd_schedule;
 mod mute_sync;
+mod name_changes;
+mod nicknames;
+mod offer_endings;
 mod offers;
+mod officer_actions;
 mod online;
 mod panel;
 mod panel_access;
+mod panel_components;
+mod panel_lists;
+mod panel_overview;
+mod panel_redraws;
+mod panel_topics;
+mod pending_approvals;
+mod permissions;
+mod player_directory;
+mod purge;
+mod purge_kicks;
+mod purge_list;
 mod queries;
+mod rank_limits;
+mod rank_picker;
+mod rank_reach;
 mod relay_counts;
+mod restarts;
+mod returning_players;
 mod roles;
+mod setting_entries;
+mod setting_forms;
+mod settings;
+mod setup;
+mod skyblock_lookups;
+mod starting_cores;
+mod suggestions;
 mod to_discord;
 mod to_game;
+mod unhandled_lines;
+mod unlinks;
 mod waitlist;
+mod waitlist_guild_info;
+mod welcome;
+mod writes;
 
 use super::*;
+use std::time::SystemTime;
+
+use crate::config::Source;
+use action_filters::{
+    posted, sends, sends_over_time, tag_of, untagged, untagged_post, without_alerts,
+    without_last_seen, without_saves, without_sends,
+};
+use discord_inputs::{
+    discord, discord_with_id, interaction, message, slash, slash_in, slash_with_roles, user,
+};
+use expected_cards::{
+    alert, audited, card_text, card_to, entry, entry_at, entry_refusals, facts_of, facts_section,
+    notice, notification, titled,
+};
+use starting_cores::{
+    Start, account_login, connected_core, connected_core_with, core_from, knows_steve,
+    ranked_core_with, ranked_kept, read_ranks, ready_core, ready_core_with,
+};
 
 const GUILD_CHANNEL: NonZeroU64 = NonZeroU64::new(42).unwrap();
 
@@ -44,35 +139,80 @@ const LOG_CHANNEL: NonZeroU64 = NonZeroU64::new(45).unwrap();
 
 const MESSAGE_ID: NonZeroU64 = NonZeroU64::new(1000).unwrap();
 
-fn settings() -> Settings {
-    Settings {
-        guild_channel: Some(GUILD_CHANNEL),
-        officer_channel: Some(OFFICER_CHANNEL),
-        notification_channel: Some(GUILD_CHANNEL),
-        log_channel: Some(LOG_CHANNEL),
-        link_encoder: LinkEncoder::Pridge,
-        filtered_words: Vec::new(),
-        command_prefix: "!".into(),
-        officer_roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
-        admin_roles: vec![NonZeroU64::new(ADMIN_ROLE).unwrap()],
-        sources: Vec::new(),
-        lookups: true,
-        links: Vec::new(),
-        link_notices: Vec::new(),
-        link_refusals: Vec::new(),
-        auto_link: false,
-        roles: RoleSync::default(),
-        mutes: Vec::new(),
-        notifications: true,
-        wall_start: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000),
-        history: Vec::new(),
-        last_seen: Vec::new(),
-        bans: Vec::new(),
-        auto_accept: false,
-        min_level: 0,
-        waitlist_channel: None,
-        waitlist: WaitlistState::default(),
+// The bridge's Discord server, where the panel inputs come from.
+const SERVER: NonZeroU64 = NonZeroU64::new(800).unwrap();
+
+const OTHER_SERVER: NonZeroU64 = NonZeroU64::new(801).unwrap();
+
+fn access_on(server: NonZeroU64, access: BotAccess) -> Event {
+    Event::BotAccess { server, access }
+}
+
+// The bot's access on the bridge's server, which lists the guild channel as the adapter lists
+// every channel of the server.
+fn bot_access(mut access: BotAccess) -> Event {
+    access.channels.entry(GUILD_CHANNEL).or_insert(true);
+    access_on(SERVER, access)
+}
+
+fn unix_time(seconds: u64) -> SystemTime {
+    std::time::UNIX_EPOCH + Duration::from_secs(seconds)
+}
+
+// Seconds after the wall clock of settings(). ready_core starts 2 seconds after it.
+fn wall(seconds: u64) -> SystemTime {
+    unix_time(1_700_000_000 + seconds)
+}
+
+// The store tests build their UUIDs and name their players with these too.
+pub(crate) const fn player_uuid(text: &str) -> PlayerUuid {
+    PlayerUuid::parse(text).unwrap()
+}
+
+// The test players, one UUID for each name. PolarBlunk's and Steve's are Mojang's.
+pub(crate) const POLARBLUNK: PlayerUuid = player_uuid("02dc5178f7ec425484011a57a7442a2f");
+pub(crate) const STEVE: PlayerUuid = player_uuid("8667ba71b85a4004af54457a9734eed7");
+pub(crate) const ALEX: PlayerUuid = player_uuid("a1e0a1e0a1e0a1e0a1e0a1e0a1e0a1e0");
+const BOB: PlayerUuid = player_uuid("b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0");
+const CARL: PlayerUuid = player_uuid("ca410000ca410000ca410000ca410000");
+const DAVE: PlayerUuid = player_uuid("da7eda7eda7eda7eda7eda7eda7eda7e");
+
+// Guild members as (UUID, name, Unix time when the bridge last saw them). The player directory
+// knows each name since that time.
+fn seen_members(rows: &[(PlayerUuid, &str, u64)]) -> Kept {
+    Kept {
+        last_seen: rows
+            .iter()
+            .map(|(uuid, _, at)| Seen {
+                uuid: *uuid,
+                at: unix_time(*at),
+            })
+            .collect(),
+        player_names: rows
+            .iter()
+            .map(|(uuid, name, at)| PlayerName {
+                uuid: *uuid,
+                name: (*name).into(),
+                at: unix_time(*at),
+            })
+            .collect(),
+        ..Kept::default()
     }
+}
+
+fn settings() -> Settings {
+    Settings::default()
+        .with_guild_channel(Some(GUILD_CHANNEL))
+        .with_officer_channel(Some(OFFICER_CHANNEL))
+        .with_notification_channel(Some(GUILD_CHANNEL))
+        .with_log_channel(Some(LOG_CHANNEL))
+        .with_officer_roles(vec![NonZeroU64::new(OFFICER_ROLE).unwrap()])
+        .with_admin_roles(vec![NonZeroU64::new(ADMIN_ROLE).unwrap()])
+        .with_lookups(true)
+        .with_auto_link(false)
+        .with_hypixel_status(false)
+        .with_skyblock_updates(false)
+        .with_wall_start(std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000))
 }
 
 const OFFICER_ROLE: u64 = 21;
@@ -85,32 +225,7 @@ const RED: u32 = 0xED4245;
 
 const YELLOW: u32 = 0xFEE75C;
 
-fn notice(text: &str, color: u32) -> Action {
-    Action::PostEmbeds {
-        channel: GUILD_CHANNEL,
-        embeds: vec![Embed {
-            author: Some(text.into()),
-            icon_url: None,
-            color,
-            description: String::new(),
-            fields: Vec::new(),
-        }],
-        relayed: Vec::new(),
-    }
-}
-
-fn alert(text: &str, color: u32) -> Action {
-    Action::Alert {
-        channel: Some(LOG_CHANNEL),
-        embed: Embed {
-            author: None,
-            icon_url: None,
-            color,
-            description: text.into(),
-            fields: Vec::new(),
-        },
-    }
-}
+const BLURPLE: u32 = 0x5865F2;
 
 fn line(text: &str) -> Event {
     Event::ChatLine(ChatText {
@@ -121,34 +236,31 @@ fn line(text: &str) -> Event {
 
 const GRAY: u32 = 0xAAAAAA;
 
-fn embed(rank: Option<&str>, name: &str, color: u32, lines: &[&str]) -> Embed {
-    Embed {
-        author: Some(match rank {
-            Some(rank) => format!("[{rank}] {name}"),
-            None => name.into(),
-        }),
-        icon_url: Some(format!("https://mc-heads.net/avatar/{name}")),
+// A relayed line in the default chat style: the name without the rank.
+fn embed(name: &str, color: u32, lines: &[&str]) -> ChatEmbed {
+    ChatEmbed {
+        name: name.into(),
+        head: format!("https://mc-heads.net/avatar/{name}"),
         color,
-        description: lines.join("\n"),
-        fields: Vec::new(),
+        text: lines.join("\n"),
     }
 }
 
-fn embeds_to(channel: NonZeroU64, embeds: Vec<Embed>) -> Action {
-    Action::PostEmbeds {
+fn embeds_to(channel: NonZeroU64, embeds: Vec<ChatEmbed>) -> Action {
+    Action::PostChat(ChatPost {
         channel,
-        embeds,
+        lines: RelayedLines::Embeds(embeds),
         relayed: Vec::new(),
-    }
+    })
 }
 
 // A post of chat lines from the game, which count for the metric of relayed messages.
-fn chat_post(channel: NonZeroU64, embeds: Vec<Embed>, chat: Chat, messages: u32) -> Action {
-    Action::PostEmbeds {
+fn chat_post(channel: NonZeroU64, embeds: Vec<ChatEmbed>, chat: Chat, messages: u32) -> Action {
+    Action::PostChat(ChatPost {
         channel,
-        embeds,
+        lines: RelayedLines::Embeds(embeds),
         relayed: vec![Relayed { chat, messages }],
-    }
+    })
 }
 
 // Lines wait up to a second for more lines, so the post comes with a tick.
@@ -159,22 +271,40 @@ fn relay(core: &mut Core, event: Event) -> Vec<Action> {
     without_last_seen(actions)
 }
 
-// Each member in chat or in a guild notification gets a last seen time through Mojang.
-fn without_last_seen(actions: Vec<Action>) -> Vec<Action> {
-    actions
-        .into_iter()
-        .filter(|action| !matches!(action, Action::Fetch(Fetch::Uuid(_)) | Action::SaveSeen(_)))
-        .collect()
+fn join_card(section: &str) -> Action {
+    Action::PostCard {
+        channel: GUILD_CHANNEL,
+        card: Card {
+            color: GREEN,
+            head: None,
+            sections: vec![section.into()],
+            buttons: Vec::new(),
+        },
+    }
 }
 
-fn notification(text: &str, player: &str, color: u32) -> Embed {
-    Embed {
-        author: Some(text.into()),
-        icon_url: Some(format!("https://mc-heads.net/avatar/{player}")),
-        color,
-        description: String::new(),
-        fields: Vec::new(),
+// A card whose player the player directory knows, so it shows the player's head large.
+fn known(mut action: Action, uuid: PlayerUuid) -> Action {
+    match &mut action {
+        Action::PostCard { card, .. }
+        | Action::Post {
+            post: Post::Card { card, .. },
+            ..
+        }
+        | Action::EditMessage { card, .. }
+        | Action::DirectMessage { card, .. }
+        | Action::Respond {
+            response: Response::UpdateCard(card) | Response::PrivateCard(card),
+            ..
+        } => card.head = Some(CardHead::Thumbnail(uuid)),
+        _ => panic!("{action:?} has no card"),
     }
+    action
+}
+
+// The card for the line "[VIP] Steve joined the guild!".
+fn steve_joined() -> Action {
+    join_card("### 👋 [VIP] Steve joined the guild!")
 }
 
 // Captured from the bridge account's /g online in the test guild.
@@ -191,59 +321,19 @@ const ONLINE_LIST: [&str; 10] = [
     "-----------------------------------------------------",
 ];
 
-fn interaction(token: &str) -> Interaction {
-    Interaction {
-        id: NonZeroU64::new(500).unwrap(),
-        token: token.into(),
-    }
-}
-
-fn slash(name: &str, user: u64, token: &str) -> Event {
-    slash_with_roles(name, user, token, &[])
-}
-
-fn slash_with_roles(name: &str, user: u64, token: &str, roles: &[u64]) -> Event {
-    Event::SlashCommand(SlashCommand {
-        interaction: interaction(token),
-        name: name.into(),
-        arguments: Vec::new(),
-        channel: OTHER_CHANNEL,
-        user: NonZeroU64::new(user).unwrap(),
-        author: self::user("Alice"),
-        roles: roles
-            .iter()
-            .map(|&role| NonZeroU64::new(role).unwrap())
-            .collect(),
-    })
-}
-
-fn reply(token: &str, embed: Embed, ephemeral: bool) -> Action {
+fn reply(token: &str, card: Card, ephemeral: bool) -> Action {
     Action::Respond {
         interaction: interaction(token),
-        response: Response::Embed { embed, ephemeral },
+        response: if ephemeral {
+            Response::PrivateCard(card)
+        } else {
+            Response::Card(card)
+        },
     }
 }
 
-fn answer(author: &str, description: &str, color: u32) -> Embed {
-    Embed {
-        author: Some(author.into()),
-        icon_url: None,
-        color,
-        description: description.into(),
-        fields: Vec::new(),
-    }
-}
-
-// Both connections are up, and the bridge account is known.
-fn ready_core() -> (Core, Instant) {
-    ready_core_with(settings())
-}
-
-fn ready_core_with(settings: Settings) -> (Core, Instant) {
-    let (mut core, now) = connected_core_with(settings);
-    core.handle(Event::Connected(Side::Discord), now);
-    core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), now);
-    (core, now)
+fn answer(title: &str, text: &str, color: u32) -> Card {
+    titled(title, text, color, &[])
 }
 
 fn feed_online_list(core: &mut Core, now: Instant) -> Vec<Action> {
@@ -253,56 +343,12 @@ fn feed_online_list(core: &mut Core, now: Instant) -> Vec<Action> {
         .collect()
 }
 
-fn user(display_name: &str) -> DiscordUser {
-    DiscordUser {
-        display_name: display_name.into(),
-        username: "alice".into(),
-        bot: false,
-    }
-}
-
-fn message(content: &str) -> DiscordMessage {
-    DiscordMessage {
-        id: MESSAGE_ID,
-        channel: GUILD_CHANNEL,
-        user: NonZeroU64::new(9).unwrap(),
-        author: user("Alice"),
-        content: content.into(),
-        reply_to: None,
-        sticker: false,
-        attachments: Vec::new(),
-        names: MentionNames::default(),
-        server: NonZeroU64::new(77),
-    }
-}
-
-fn discord(author: &str, content: &str) -> Event {
-    Event::DiscordMessage(Box::new(DiscordMessage {
-        author: user(author),
-        ..message(content)
-    }))
-}
-
 fn gc(text: &str) -> Action {
     Action::SendInGame(format!("gc {text}"))
 }
 
 fn limbo() -> Action {
     Action::SendInGame("limbo".into())
-}
-
-fn connected_core() -> (Core, Instant) {
-    connected_core_with(settings())
-}
-
-// The bridge account went to Limbo and sent its online line, a second apart, so the
-// next send goes out at once.
-fn connected_core_with(settings: Settings) -> (Core, Instant) {
-    let mut core = Core::new(settings);
-    let start = Instant::now();
-    core.handle(Event::Connected(Side::Minecraft), start);
-    core.handle(Event::Tick, start + Duration::from_secs(1));
-    (core, start + Duration::from_secs(2))
 }
 
 // Made with a Java port of UrlFormatter.kt from shrimple-guild/pridge at 480d447.
@@ -342,34 +388,6 @@ fn not_waiting(id: NonZeroU64) -> Action {
     }
 }
 
-fn without_alerts(actions: Vec<Action>) -> Vec<Action> {
-    actions
-        .into_iter()
-        .filter(|action| !matches!(action, Action::Alert { .. }))
-        .collect()
-}
-
-fn without_sends(actions: Vec<Action>) -> Vec<Action> {
-    actions
-        .into_iter()
-        .filter(|action| !matches!(action, Action::SendInGame(_)))
-        .collect()
-}
-
-fn sends(actions: Vec<Action>) -> Vec<Action> {
-    actions
-        .into_iter()
-        .filter(|action| matches!(action, Action::SendInGame(_)))
-        .collect()
-}
-
-fn discord_with_id(id: u64, content: &str) -> Event {
-    Event::DiscordMessage(Box::new(DiscordMessage {
-        id: NonZeroU64::new(id).unwrap(),
-        ..message(content)
-    }))
-}
-
 fn rejected(id: NonZeroU64) -> Action {
     Action::AddReaction {
         channel: GUILD_CHANNEL,
@@ -401,32 +419,21 @@ fn online_line() -> Action {
     gc("The bridge is online.")
 }
 
-fn slash_in(channel: NonZeroU64, name: &str, argument: Option<&str>) -> Event {
-    Event::SlashCommand(SlashCommand {
-        interaction: interaction("t1"),
-        name: name.into(),
-        arguments: argument.into_iter().map(String::from).collect(),
-        channel,
-        user: NonZeroU64::new(7).unwrap(),
-        author: user("Alice"),
-        roles: vec![NonZeroU64::new(ADMIN_ROLE).unwrap()],
-    })
-}
-
-// The send queue lets one line out each second.
-fn sends_over_time(core: &mut Core, actions: Vec<Action>, now: Instant) -> Vec<Action> {
-    let mut sent = sends(actions);
-    for second in 1..=5 {
-        sent.extend(sends(
-            core.handle(Event::Tick, now + Duration::from_secs(second)),
-        ));
-    }
-    sent
+// A guild notification card waits up to 5 seconds for the lookup of its player.
+fn after_the_wait(core: &mut Core, event: Event, now: Instant) -> Vec<Action> {
+    let mut actions = core.handle(event, now);
+    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(5)));
+    actions
 }
 
 // A Mojang or Hypixel answer that the API gave with status 200.
 fn fetched(fetch: Fetch, body: &str) -> Event {
     fetched_with_limit(fetch, 200, body, None)
+}
+
+// Mojang's answer that no player has the name, which is in lowercase.
+fn no_player(name: &str) -> Event {
+    fetched_with_limit(Fetch::UuidOfName(name.into()), 404, "", None)
 }
 
 fn fetched_with_limit(

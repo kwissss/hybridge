@@ -1,3 +1,5 @@
+use super::guild_ranks::Rank;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Chat {
     Guild,
@@ -18,7 +20,7 @@ impl Chat {
 #[derive(Debug, PartialEq)]
 pub enum ListLine {
     Name(String),
-    Rank(String),
+    Rank(Rank),
     Members(Vec<String>),
     Total(u32),
     Online(u32),
@@ -81,9 +83,16 @@ pub enum ChatLine {
         text: String,
         // None for news about the whole guild, such as a level-up.
         player: Option<String>,
-        good: bool,
+        tone: Tone,
     },
     List(ListLine),
+}
+
+// Whether a guild notification is good or bad news for the guild.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Tone {
+    Good,
+    Bad,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -167,7 +176,8 @@ const MOTD_TITLE: &str = "Guild: Message Of The Day (Preview)";
 // that listed no MOTD.
 pub fn motd_lines(output: &[&str]) -> Result<Vec<String>, String> {
     match output {
-        ["You do not have a MOTD!"] => Ok(Vec::new()),
+        // Hypixel adds a hint after it, as in "You do not have a MOTD! Use /guild motd add to add one!".
+        [reply] if reply.starts_with("You do not have a MOTD!") => Ok(Vec::new()),
         [title, lines @ ..] if *title == MOTD_TITLE => Ok(lines
             .iter()
             .filter_map(|line| {
@@ -222,59 +232,59 @@ enum Subject {
 }
 
 // Guild chat mutes come before player mutes, because both contain "has muted".
-const NOTIFICATIONS: [(&str, Notification, bool, Subject); 9] = [
+const NOTIFICATIONS: [(&str, Notification, Tone, Subject); 9] = [
     (
         " joined the guild!",
         Notification::JoinedGuild,
-        true,
+        Tone::Good,
         Subject::First,
     ),
     (
         " left the guild!",
         Notification::LeftGuild,
-        false,
+        Tone::Bad,
         Subject::First,
     ),
     (
         " was kicked from the guild by ",
         Notification::Kicked,
-        false,
+        Tone::Bad,
         Subject::First,
     ),
     (
         " was promoted from ",
         Notification::Promoted,
-        true,
+        Tone::Good,
         Subject::First,
     ),
     (
         " was demoted from ",
         Notification::Demoted,
-        false,
+        Tone::Bad,
         Subject::First,
     ),
     (
         " has muted the guild chat for ",
         Notification::GuildChatMuted,
-        false,
+        Tone::Bad,
         Subject::First,
     ),
     (
         " has unmuted the guild chat!",
         Notification::GuildChatUnmuted,
-        true,
+        Tone::Good,
         Subject::First,
     ),
     (
         " has muted ",
         Notification::Muted,
-        false,
+        Tone::Bad,
         Subject::AfterMarker,
     ),
     (
         " has unmuted ",
         Notification::Unmuted,
-        true,
+        Tone::Good,
         Subject::AfterMarker,
     ),
 ];
@@ -284,12 +294,12 @@ fn parse_notification(line: &str) -> Option<ChatLine> {
     if line.contains(':') {
         return None;
     }
-    let event = |kind, text: &str, player: &str, good| {
+    let event = |kind, text: &str, player: &str, tone| {
         Some(ChatLine::GuildNotification {
             kind,
             text: text.into(),
             player: Some(player.into()),
-            good,
+            tone,
         })
     };
     if let Some(news) = guild_news(line) {
@@ -297,23 +307,23 @@ fn parse_notification(line: &str) -> Option<ChatLine> {
     }
     if let Some(rest) = line.strip_prefix("Guild > ") {
         if let Some(player) = rest.strip_suffix(" joined.") {
-            return event(Notification::LoggedIn, rest, player, true);
+            return event(Notification::LoggedIn, rest, player, Tone::Good);
         }
         // Slow chat, which /guild slow turns on and off.
         let throttle = [
-            (" enabled the chat throttle!", false),
-            (" disabled the chat throttle!", true),
+            (" enabled the chat throttle!", Tone::Bad),
+            (" disabled the chat throttle!", Tone::Good),
         ]
         .into_iter()
-        .find_map(|(marker, good)| Some((rest.split_once(marker)?.0, good)));
-        if let Some((named, good)) = throttle {
+        .find_map(|(marker, tone)| Some((rest.split_once(marker)?.0, tone)));
+        if let Some((named, tone)) = throttle {
             let player = skip_bracketed(named).trim();
-            return event(Notification::ChatThrottle, rest, player, good);
+            return event(Notification::ChatThrottle, rest, player, tone);
         }
         let player = rest.strip_suffix(" left.")?;
-        return event(Notification::LoggedOut, rest, player, false);
+        return event(Notification::LoggedOut, rest, player, Tone::Bad);
     }
-    let (marker, kind, good, subject) = NOTIFICATIONS
+    let (marker, kind, tone, subject) = NOTIFICATIONS
         .iter()
         .find(|(marker, ..)| line.contains(marker))?;
     let named = match subject {
@@ -321,7 +331,7 @@ fn parse_notification(line: &str) -> Option<ChatLine> {
         Subject::AfterMarker => &line[line.find(marker)? + marker.len()..],
     };
     let player = skip_bracketed(named).split(' ').next()?;
-    event(*kind, line, player, *good)
+    event(*kind, line, player, *tone)
 }
 
 // Hypixel frames guild news with dashed lines, sometimes in the same chat packet.
@@ -331,7 +341,7 @@ fn guild_news(line: &str) -> Option<ChatLine> {
             kind: Notification::News,
             text: text.into(),
             player: player.map(String::from),
-            good: true,
+            tone: Tone::Good,
         })
     };
     for part in line.lines().map(str::trim) {
@@ -349,7 +359,20 @@ fn guild_news(line: &str) -> Option<ChatLine> {
     None
 }
 
+// A private message or party chat, whose text a player chooses.
+pub fn other_chat(line: &str) -> bool {
+    ["From ", "To ", "Party > ", "Co-op > "]
+        .iter()
+        .any(|prefix| {
+            line.strip_prefix(prefix)
+                .is_some_and(|rest| rest.contains(": "))
+        })
+}
+
 pub fn parse(line: &str) -> Option<ChatLine> {
+    if other_chat(line) {
+        return None;
+    }
     // Hypixel frames some replies with dashed lines in the same chat packet.
     let rejection = line.lines().find_map(|part| {
         REJECTIONS

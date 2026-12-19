@@ -1,0 +1,168 @@
+use std::time::Duration;
+
+use opentelemetry::KeyValue;
+use opentelemetry::metrics::{Counter, Gauge, Histogram};
+
+use crate::bridge::{AccountState, Action, Chat, Event, Side};
+use crate::telemetry::{SECONDS, meter};
+
+#[derive(Clone)]
+pub struct Instruments {
+    account_muted: Gauge<u64>,
+    account_in_guild: Gauge<u64>,
+    connected: Gauge<u64>,
+    relayed: Counter<u64>,
+    event_duration: Histogram<f64>,
+}
+
+impl Instruments {
+    pub fn new() -> Self {
+        let meter = meter();
+        meter
+            .u64_gauge("hybridge.build.info")
+            .with_description("Build information")
+            .build()
+            .record(1, &[KeyValue::new("version", env!("CARGO_PKG_VERSION"))]);
+        let instruments = Self {
+            account_muted: meter
+                .u64_gauge("hybridge.bridge_account.muted")
+                .with_description("1 while Hypixel reports the bridge account as muted")
+                .build(),
+            account_in_guild: meter
+                .u64_gauge("hybridge.bridge_account.in_guild")
+                .with_description("0 while Hypixel reports the bridge account outside a guild")
+                .build(),
+            connected: meter
+                .u64_gauge("hybridge.connected")
+                .with_description("1 while the bridge is connected to the side")
+                .build(),
+            relayed: meter
+                .u64_counter("hybridge.messages.relayed")
+                .with_description("Messages that the bridge passed to the other side")
+                .build(),
+            event_duration: meter
+                .f64_histogram("hybridge.event.duration")
+                .with_description(
+                    "Time to handle an event and apply its actions, without the Discord posts",
+                )
+                .with_unit("s")
+                .with_boundaries(SECONDS.to_vec())
+                .build(),
+        };
+        // The account gauges stay absent until Hypixel shows how the bridge account stands.
+        instruments.connection(Side::Minecraft, false);
+        instruments.connection(Side::Discord, false);
+        instruments
+    }
+
+    pub fn account_state(&self, state: AccountState) {
+        self.account_muted
+            .record(u64::from(state == AccountState::Muted), &[]);
+        self.account_in_guild
+            .record(u64::from(state != AccountState::OutsideGuild), &[]);
+    }
+
+    pub fn connection(&self, side: Side, connected: bool) {
+        self.connected.record(
+            u64::from(connected),
+            &[KeyValue::new("side", side_name(side))],
+        );
+    }
+
+    pub fn relayed(&self, to: Side, chat: Chat, messages: u32) {
+        let chat = match chat {
+            Chat::Guild => "guild",
+            Chat::Officer => "officer",
+        };
+        self.relayed.add(
+            u64::from(messages),
+            &[
+                KeyValue::new("to", side_name(to)),
+                KeyValue::new("chat", chat),
+            ],
+        );
+    }
+
+    pub fn event(&self, name: &'static str, duration: Duration) {
+        self.event_duration
+            .record(duration.as_secs_f64(), &[KeyValue::new("event", name)]);
+    }
+}
+
+fn side_name(side: Side) -> &'static str {
+    match side {
+        Side::Minecraft => "minecraft",
+        Side::Discord => "discord",
+    }
+}
+
+// The names label metrics and spans, so a new name breaks dashboards and alerts.
+pub fn event_name(event: &Event) -> &'static str {
+    match event {
+        Event::ChatLine(_) => "chat_line",
+        Event::Connected(_) => "connected",
+        Event::Disconnected(_) => "disconnected",
+        Event::Closed(_) => "closed",
+        Event::BridgeAccount { .. } => "bridge_account",
+        Event::Tick => "tick",
+        Event::ShuttingDown => "shutting_down",
+        Event::Problem(_) => "problem",
+        Event::LoginPrompt(_) => "login_prompt",
+        Event::DiscordMessage(_) => "discord_message",
+        Event::SlashCommand(_) => "slash_command",
+        Event::Autocomplete(_) => "autocomplete",
+        Event::ButtonPress(_) => "button_press",
+        Event::ModalSubmit(_) => "modal_submit",
+        Event::PanelInput(_) => "panel_input",
+        Event::BotAccess { .. } => "bot_access",
+        Event::RemovedFromServer(_) => "removed_from_server",
+        Event::Fetched(_) => "fetched",
+        Event::CheckKey => "check_key",
+        Event::DirectMessageFailed(_) => "direct_message_failed",
+        Event::MemberFound { .. } => "member_found",
+        Event::MemberRoles { .. } => "member_roles",
+        Event::NicknameRefused(_) => "nickname_refused",
+        Event::Posted { .. } => "posted",
+        Event::WebhookRefused(_) => "webhook_refused",
+        Event::Written(_) => "written",
+        Event::HeadEmojis(_) => "head_emojis",
+        Event::HeadEmojiUploaded { .. } => "head_emoji_uploaded",
+    }
+}
+
+pub fn action_name(action: &Action) -> &'static str {
+    match action {
+        Action::PostChat(_) => "post_chat",
+        Action::PostCard { .. } => "post_card",
+        Action::SetReadiness(_) => "set_readiness",
+        Action::SendInGame(_) => "send_in_game",
+        Action::Reply { .. } => "reply",
+        Action::AddReaction { .. } => "add_reaction",
+        Action::RemoveReaction { .. } => "remove_reaction",
+        Action::Alert { .. } => "alert",
+        Action::Audit { .. } => "audit",
+        Action::Save(part) => part.name(),
+        Action::LinkNotice { .. } => "link_notice",
+        Action::FindMember { .. } => "find_member",
+        Action::SyncRoles { .. } => "sync_roles",
+        Action::ReadMemberRoles { .. } => "read_member_roles",
+        Action::Post { .. } => "post",
+        Action::DirectMessage { .. } => "direct_message",
+        Action::UploadHeadEmoji { .. } => "upload_head_emoji",
+        Action::EditMessage { .. } => "edit_message",
+        Action::DeleteMessage { .. } => "delete_message",
+        Action::SetAccountState(_) => "set_account_state",
+        Action::RelayedToGame(_) => "relayed_to_game",
+        Action::LogUnhandled { .. } => "log_unhandled",
+        Action::Respond { .. } => "respond",
+        Action::EditResponse { .. } => "edit_response",
+        Action::PanelRespond { .. } => "panel_respond",
+        Action::EditPanel { .. } => "edit_panel",
+        Action::SaveSetting(_) => "save_setting",
+        Action::ForgetSettings(_) => "forget_settings",
+        Action::RecordChange(_) => "record_change",
+        Action::ReconnectMinecraft => "reconnect_minecraft",
+        Action::Logout => "logout",
+        Action::Fetch(_) => "fetch",
+    }
+}

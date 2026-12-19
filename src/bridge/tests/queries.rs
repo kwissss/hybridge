@@ -33,7 +33,7 @@ fn deferred(ephemeral: bool) -> Action {
 fn shown(title: &str, text: &str) -> Action {
     Action::EditResponse {
         token: "t1".into(),
-        embed: answer(title, text, GREEN),
+        card: answer(title, text, GREEN),
     }
 }
 
@@ -62,7 +62,7 @@ fn guild_info_shows_hypixels_output_and_learns_the_guild_name() {
     }
     let asked = core.handle(leave, now + Duration::from_secs(1));
     assert!(
-        matches!(asked.as_slice(), [Action::Respond { response: Response::Buttons { embed, .. }, .. }] if embed.description.contains("TEST Guild Pls Ignore")),
+        matches!(asked.as_slice(), [Action::Respond { response: Response::PrivateCard(card), .. }] if card_text(card).contains("TEST Guild Pls Ignore")),
         "{asked:?}"
     );
 }
@@ -120,12 +120,18 @@ fn a_one_line_answer_or_no_answer_ends_a_query() {
     }
     let (mut core, now) = ready_core();
     core.handle(slash("quest", 7, "t1"), now);
-    assert_eq!(core.handle(line("[WATCHDOG ANNOUNCEMENT]"), now), []);
+    assert_eq!(
+        core.handle(line("[WATCHDOG ANNOUNCEMENT]"), now),
+        [Action::LogUnhandled {
+            line: "[WATCHDOG ANNOUNCEMENT]".into(),
+            count: 1
+        }]
+    );
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(10)),
         [Action::EditResponse {
             token: "t1".into(),
-            embed: answer("Guild Quest", "Hypixel did not answer.", YELLOW),
+            card: answer("Guild Quest", "Hypixel did not answer.", YELLOW)
         }]
     );
 }
@@ -148,10 +154,11 @@ fn queries_run_only_as_slash_commands() {
         core.handle(member, now),
         [Action::Respond {
             interaction: interaction("t1"),
-            response: Response::Embed {
-                embed: answer("Guild Member", "That is not a valid player name.", RED),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(answer(
+                "Guild Member",
+                "That is not a valid player name.",
+                RED
+            )),
         }]
     );
 }
@@ -172,13 +179,15 @@ fn chat_during_a_query_takes_its_usual_way() {
     let answer = actions
         .iter()
         .find_map(|action| match action {
-            Action::EditResponse { embed, .. } => Some(embed.description.clone()),
+            Action::EditResponse { card, .. } => Some(card_text(card).clone()),
             _ => None,
         })
         .expect("the query answers");
     assert!(!answer.contains("secret"), "{answer}");
     assert!(
-        actions.iter().any(|action| matches!(action, Action::PostEmbeds { channel, .. } if *channel == OFFICER_CHANNEL)),
+        actions.iter().any(
+            |action| matches!(action, Action::PostChat(post) if post.channel == OFFICER_CHANNEL)
+        ),
         "the officer chat line reaches its bridge channel: {actions:?}"
     );
 }
@@ -205,4 +214,26 @@ fn the_online_list_stays_with_online_when_a_query_went_out_after_it() {
         info.extend(core.handle(line(text), later));
     }
     assert_eq!(tokens(info), ["t2"]);
+}
+
+#[test]
+fn private_messages_and_party_chat_never_count_as_query_output() {
+    let (mut core, now) = ready_core();
+    core.handle(slash("guildinfo", 7, "t1"), now);
+    let mut actions = core.handle(line("From [VIP] Mallory: Invalid usage!"), now);
+    actions.extend(core.handle(line(INFO[0]), now));
+    actions.extend(core.handle(line("Party > [MVP+] Mallory: fake output"), now));
+    actions.extend(core.handle(line("From Mallory: ● Mallory ●"), now));
+    for text in &INFO[1..] {
+        actions.extend(core.handle(line(text), now));
+    }
+    let answer = actions
+        .iter()
+        .find_map(|action| match action {
+            Action::EditResponse { card, .. } => Some(card_text(card).clone()),
+            _ => None,
+        })
+        .expect("the query answers");
+    assert!(answer.contains("TEST Guild Pls Ignore"), "{answer}");
+    assert!(!answer.contains("Mallory"), "{answer}");
 }

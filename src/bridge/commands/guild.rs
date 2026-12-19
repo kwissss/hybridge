@@ -1,87 +1,15 @@
 use std::time::Duration;
 
-use super::replies::mentions_player;
+pub(in crate::bridge) use super::guild_command::of;
+pub use super::guild_command::{Guild, GuildInput, RankChange, Reply};
+use super::guild_command::{NameCheck, officer, plain};
+use super::replies::{lacks_permission, mentions_player};
 use super::{
-    Argument, Definition, Kind, Level, PLAYER, PLAYER_OR_EVERYONE, Run, valid_player_name,
+    Argument, Definition, GUILD_MEMBER, Kind, Level, PLAYER, PLAYER_OR_EVERYONE, valid_player_name,
 };
-use crate::bridge::in_game;
-
-// What a guild command reads to build its game line.
-pub struct GuildInput<'a> {
-    // The first argument. A command that names something else puts that here, such as the
-    // guild's name for /leave, so the reply and the audit entry show it.
-    pub(in crate::bridge) player: String,
-    pub(in crate::bridge) second: String,
-    pub(in crate::bridge) filtered_words: &'a [String],
-    pub(in crate::bridge) account: Option<&'a str>,
-    pub(in crate::bridge) guild: Option<&'a str>,
-}
-
-// A part of a chat line that might answer the command.
-pub struct Reply<'a> {
-    pub(in crate::bridge) line: &'a str,
-    pub(in crate::bridge) player: &'a str,
-    // A mute, unmute, or kick names who did it, so one by an officer in the game does not count.
-    pub(in crate::bridge) by_bridge: bool,
-}
-
-// A command that cannot be undone from Discord, so the member types the name first.
-pub struct NameCheck {
-    pub(in crate::bridge) title: &'static str,
-    pub(in crate::bridge) label: &'static str,
-    pub(in crate::bridge) action: &'static str,
-    pub(in crate::bridge) wrong: &'static str,
-    pub(in crate::bridge) doing: &'static str,
-}
-
-pub struct Guild {
-    // The game line, or why the arguments do not fit.
-    pub(in crate::bridge) line: fn(&mut GuildInput) -> Result<String, &'static str>,
-    // Whether a reply of Hypixel's shows that the command worked.
-    pub(in crate::bridge) succeeded: fn(&Reply) -> bool,
-    // Asked before the command runs, from the player and the second argument.
-    pub(in crate::bridge) question: Option<fn(&str, &str) -> String>,
-    pub(in crate::bridge) name_check: Option<NameCheck>,
-    // Hypixel's reply in Hybridge's own words, where Hypixel's misleads an officer on Discord.
-    pub(in crate::bridge) explain: fn(&str, String) -> String,
-    // The guild notification of a success names the officer who ran it.
-    pub(in crate::bridge) credit: bool,
-    // Runs without a connection to Hypixel, because it is the way out of a broken session.
-    pub(in crate::bridge) offline: bool,
-}
-
-const fn plain(
-    line: fn(&mut GuildInput) -> Result<String, &'static str>,
-    succeeded: fn(&Reply) -> bool,
-) -> Guild {
-    Guild {
-        line,
-        succeeded,
-        question: None,
-        name_check: None,
-        explain: as_hypixel_says,
-        credit: true,
-        offline: false,
-    }
-}
-
-const fn officer(
-    name: &'static str,
-    title: &'static str,
-    description: &'static str,
-    arguments: &'static [Argument],
-    guild: Guild,
-) -> Definition {
-    Definition {
-        name,
-        title,
-        description,
-        level: Level::Officer,
-        cooldown: Duration::ZERO,
-        arguments,
-        run: Run::Guild(guild),
-    }
-}
+use crate::bridge::cards::unix;
+use crate::bridge::directory::{Missing, Player};
+use crate::bridge::{Core, answer_style, durations, in_game};
 
 // Like a moderation command, a logout asks for a typed name first and leaves an audit entry.
 pub const LOGOUT: Definition = Definition {
@@ -89,7 +17,7 @@ pub const LOGOUT: Definition = Definition {
     ..officer(
         "logout",
         "Log out",
-        "Log the bridge account out and start a new Microsoft login",
+        "Log the bridge account out and get a new login link",
         &[],
         Guild {
             question: Some(logout_question),
@@ -114,13 +42,18 @@ pub const MUTE: Definition = officer(
         PLAYER_OR_EVERYONE,
         Argument {
             name: "duration",
-            description: "How long, for example 30m, 12h, or 7d",
-            max_length: 8,
+            description: "How long, for example 30m, 1h30m, or 2 weeks",
+            max_length: 32,
             required: true,
             kind: Kind::Text,
         },
     ],
-    plain(mute_line, muted),
+    Guild {
+        rank: Some(RankChange::Kept),
+        player_check: Some(in_guild),
+        done: Some("Member muted"),
+        ..plain(mute_line, muted)
+    },
 );
 
 pub const UNMUTE: Definition = officer(
@@ -128,7 +61,10 @@ pub const UNMUTE: Definition = officer(
     "Unmute",
     "Unmute a guild member",
     &[PLAYER_OR_EVERYONE],
-    plain(unmute_line, unmuted),
+    Guild {
+        done: Some("Member unmuted"),
+        ..plain(unmute_line, unmuted)
+    },
 );
 
 // The notice of an invite names no one who acted.
@@ -136,9 +72,23 @@ pub const INVITE: Definition = officer(
     "invite",
     "Invite",
     "Invite a player to the guild",
-    &[PLAYER],
+    &[
+        PLAYER,
+        Argument {
+            name: "rank",
+            description: "Their rank once they join",
+            max_length: 32,
+            required: false,
+            kind: Kind::Rank,
+        },
+    ],
     Guild {
+        explain: invite_explained,
         credit: false,
+        prefix: true,
+        rank: Some(RankChange::OnJoining),
+        player_check: Some(invitable),
+        done: Some("Player invited"),
         ..plain(invite_line, invited)
     },
 );
@@ -148,10 +98,10 @@ pub const KICK: Definition = officer(
     "Kick",
     "Kick a member from the guild",
     &[
-        PLAYER,
+        GUILD_MEMBER,
         Argument {
             name: "reason",
-            description: "Why the member is kicked",
+            description: "The reason",
             max_length: 100,
             required: true,
             kind: Kind::Text,
@@ -166,6 +116,9 @@ pub const KICK: Definition = officer(
             wrong: "player's name",
             doing: "Kicking",
         }),
+        rank: Some(RankChange::Kept),
+        player_check: Some(in_guild),
+        done: Some("Member kicked"),
         ..plain(kick_line, kicked)
     },
 );
@@ -174,16 +127,26 @@ pub const PROMOTE: Definition = officer(
     "promote",
     "Promote",
     "Promote a guild member by one rank",
-    &[PLAYER],
-    plain(promote_line, promoted),
+    &[GUILD_MEMBER],
+    Guild {
+        rank: Some(RankChange::Up),
+        player_check: Some(in_guild),
+        done: Some("Member promoted"),
+        ..plain(promote_line, promoted)
+    },
 );
 
 pub const DEMOTE: Definition = officer(
     "demote",
     "Demote",
     "Demote a guild member by one rank",
-    &[PLAYER],
-    plain(demote_line, demoted),
+    &[GUILD_MEMBER],
+    Guild {
+        rank: Some(RankChange::Down),
+        player_check: Some(in_guild),
+        done: Some("Member demoted"),
+        ..plain(demote_line, demoted)
+    },
 );
 
 pub const SETRANK: Definition = officer(
@@ -191,16 +154,21 @@ pub const SETRANK: Definition = officer(
     "Set Rank",
     "Give a guild member a guild rank",
     &[
-        PLAYER,
+        GUILD_MEMBER,
         Argument {
             name: "rank",
-            description: "The name of the guild rank",
+            description: "The guild rank",
             max_length: 32,
             required: true,
             kind: Kind::Text,
         },
     ],
-    plain(setrank_line, rank_set),
+    Guild {
+        rank: Some(RankChange::Named),
+        player_check: Some(in_guild),
+        done: Some("Rank changed"),
+        ..plain(setrank_line, rank_set)
+    },
 );
 
 // The notice of an accepted request names no one who acted.
@@ -212,9 +180,27 @@ pub const ACCEPT: Definition = officer(
     Guild {
         explain: accept_explained,
         credit: false,
+        done: Some("Join request accepted"),
         ..plain(accept_line, accepted)
     },
 );
+
+// Hypixel's invitation of the bridge account, from the Accept button in the log channel. It is
+// no slash command, and it has /accept's name because the game line is the same.
+pub const ACCEPT_INVITATION: Definition = Definition {
+    level: Level::Admin,
+    ..officer(
+        "accept",
+        "Accept invitation",
+        "Make the bridge account join the guild that invited it",
+        &[PLAYER],
+        Guild {
+            credit: false,
+            done: Some("Invitation accepted"),
+            ..plain(accept_line, joined)
+        },
+    )
+};
 
 pub const LEAVE: Definition = Definition {
     level: Level::Admin,
@@ -250,14 +236,14 @@ pub const JOIN: Definition = Definition {
             required: true,
             kind: Kind::Text,
         }],
-        plain(join_line, never),
+        plain(join_line, joined),
     )
 };
 
 pub const SLOW: Definition = officer(
     "slow",
     "Slow Chat",
-    "Turn slow chat on or off, so members wait 10 seconds between messages",
+    "Turn slow chat on or off, with 10 seconds between messages",
     &[],
     plain(slow_line, slowed),
 );
@@ -266,11 +252,34 @@ pub(super) const COMMANDS: &[Definition] = &[
     LOGOUT, MUTE, UNMUTE, INVITE, KICK, PROMOTE, DEMOTE, SETRANK, ACCEPT, LEAVE, JOIN, SLOW,
 ];
 
-// The guild command of a definition, for code that only ever sees guild commands.
-pub(in crate::bridge) fn of(definition: &Definition) -> &Guild {
-    match &definition.run {
-        Run::Guild(guild) => guild,
-        _ => unreachable!("/{} is not a guild command", definition.name),
+// A member or a banned player would only waste the invite.
+fn invitable(core: &Core, player: &Player) -> Result<(), String> {
+    let Player { uuid, name } = player;
+    // Without a member list, a member's last seen time shows that they are in the guild.
+    let member = core
+        .listed(*uuid)
+        .unwrap_or_else(|| core.last_seen.has(*uuid));
+    if member {
+        return Err(already_member(name));
+    }
+    let Some(ban) = core.bans.of(*uuid) else {
+        return Ok(());
+    };
+    let ends = match ban.until {
+        Some(until) => format!("until <t:{}:f>", unix(until)),
+        None => "without an end".into(),
+    };
+    Err(format!(
+        "{name} is banned {ends}. Lift the ban with /unban to invite them. Reason: {}",
+        ban.reason
+    ))
+}
+
+// Before the first member list, the rank limit waits for it, and this check runs again then.
+fn in_guild(core: &Core, player: &Player) -> Result<(), String> {
+    match core.listed(player.uuid) {
+        Some(false) => Err(format!("{} is not in the guild.", player.name)),
+        _ => Ok(()),
     }
 }
 
@@ -291,14 +300,6 @@ fn valid_name(name: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b' ' || byte == b'_')
 }
 
-// Hypixel takes a number and a unit, such as 30m, 12h, or 7d.
-fn valid_duration(duration: &str) -> bool {
-    let Some(number) = duration.strip_suffix(['s', 'm', 'h', 'd']) else {
-        return false;
-    };
-    (1..=4).contains(&number.len()) && number.bytes().all(|byte| byte.is_ascii_digit())
-}
-
 // Text that shows in the game passes the filtered words.
 fn censored(text: &str, input: &GuildInput) -> String {
     in_game::censor(text, input.filtered_words).0
@@ -313,12 +314,16 @@ fn logout_line(input: &mut GuildInput) -> Result<String, &'static str> {
     Ok(String::new())
 }
 
+// Hypixel refuses a longer mute with "You cannot mute someone for more than one month".
+const LONGEST_MUTE: Duration = Duration::from_secs(30 * 86_400);
+
 fn mute_line(input: &mut GuildInput) -> Result<String, &'static str> {
     let player = player(input)?;
-    if !valid_duration(&input.second) {
-        return Err("Write the duration as a number and a unit, for example 30m, 12h, or 7d.");
+    let duration = durations::parse(&input.second).ok_or(durations::UNREADABLE)?;
+    if duration > LONGEST_MUTE {
+        return Err("Hypixel mutes for 30 days at most. Write a shorter duration.");
     }
-    Ok(format!("g mute {player} {}", input.second))
+    Ok(format!("g mute {player} {}", durations::hypixel(duration)))
 }
 
 fn unmute_line(input: &mut GuildInput) -> Result<String, &'static str> {
@@ -427,6 +432,11 @@ fn accepted(reply: &Reply) -> bool {
     names_player(reply, &[" joined the guild!"])
 }
 
+// The guild announces the bridge account's own join.
+fn joined(reply: &Reply) -> bool {
+    reply.by_bridge && reply.line.contains(" joined the guild!")
+}
+
 fn slowed(reply: &Reply) -> bool {
     reply.by_bridge
         && (reply.line.contains(" enabled the chat throttle!")
@@ -438,10 +448,6 @@ fn never(_: &Reply) -> bool {
     false
 }
 
-fn as_hypixel_says(_: &str, reply: String) -> String {
-    reply
-}
-
 // Without a join request, Hypixel reads /guild accept as accepting an invitation to the
 // player's guild, and its refusal is about the bridge account, not the player.
 fn accept_explained(player: &str, reply: String) -> String {
@@ -451,11 +457,49 @@ fn accept_explained(player: &str, reply: String) -> String {
     reply
 }
 
+// Hypixel's invite lasts this long, for an offline player once they come online.
+pub(in crate::bridge) const INVITE_LASTS: Duration = Duration::from_secs(5 * 60);
+
+pub(in crate::bridge) fn offline_invite(player: &str) -> String {
+    let lasts = answer_style::duration(INVITE_LASTS);
+    format!("Invited {player}. They're offline, and have {lasts} to accept once they're on.")
+}
+
+pub(in crate::bridge) fn already_member(player: &str) -> String {
+    format!("{player} is already in the guild.")
+}
+
+fn invite_explained(player: &str, reply: String) -> String {
+    let lasts = answer_style::duration(INVITE_LASTS);
+    let has = |marker: &str| reply.contains(marker);
+    if has("You invited ") {
+        format!("Invited {player}, who has {lasts} to accept.")
+    } else if has("You sent an offline invite to ") {
+        offline_invite(player)
+    } else if has(" is already in another guild!") {
+        format!("{player} is in another guild. They must leave it first.")
+    } else if has(" is already in your guild!") {
+        already_member(player)
+    } else if has("You've already invited ") {
+        format!("{player} already has an invite. Wait for them to accept it.")
+    } else if has("You cannot invite this player to your guild!") {
+        format!(
+            "{player} blocks guild invites. Ask them to allow them in their Hypixel social \
+             settings."
+        )
+    } else if has("Can't find a player by the name of") {
+        Missing::NoPlayer.text(player)
+    } else if has("Your guild is full!") {
+        "The guild is full. Make room before the next invite.".into()
+    } else if lacks_permission(&reply) {
+        "The bridge account's guild rank can't invite. Give it that permission in the game.".into()
+    } else {
+        reply
+    }
+}
+
 fn logout_question(account: &str, _: &str) -> String {
-    format!(
-        "Log out **{account}**? Nothing is relayed until someone logs in again with the link that \
-         follows."
-    )
+    format!("Log out **{account}**? Guild chat stops until someone logs in with the new link.")
 }
 
 fn kick_question(player: &str, reason: &str) -> String {
@@ -463,5 +507,5 @@ fn kick_question(player: &str, reason: &str) -> String {
 }
 
 pub(in crate::bridge) fn leave_question(guild: &str, _: &str) -> String {
-    format!("Leave **{guild}**? Nothing is relayed until the bridge account joins a guild again.")
+    format!("Leave **{guild}**? Guild chat stops until the bridge account joins a guild again.")
 }

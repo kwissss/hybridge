@@ -1,170 +1,194 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::guild::{self, GuildInput, LEAVE};
-use crate::bridge::awaiting::{NO_ANSWER, Waiter};
-use crate::bridge::commands::replies;
-use crate::bridge::commands::{self, Definition, Level, audit_embed, result_embed};
-use crate::bridge::embeds::alert;
-use crate::bridge::embeds::{GREEN, RED, YELLOW};
+use super::approvals::PendingApproval;
+use super::guild::{self, GuildInput, LEAVE, RankChange};
+use crate::bridge::cards::alert;
+use crate::bridge::cards::{RED, YELLOW, escaped};
+use crate::bridge::commands::{self, Definition, Level, ModerationCommand, audit_entry};
+use crate::bridge::connection::NOT_CONNECTED;
+use crate::bridge::officer_actions::{Asker, Lookup, OfficerAction, Reply, Via, Work};
+use crate::bridge::rank_limits::RankAsked;
 use crate::bridge::{
-    Action, Button, ButtonPress, Core, DiscordUser, Interaction, ONLINE_LINE, Response, in_game,
+    Action, Button, ButtonPress, Card, Core, Interaction, Kick, MessageRef, ONLINE_LINE, Response,
+    durations, in_game,
 };
 
-pub(in crate::bridge) struct ModerationRequest {
-    pub(in crate::bridge) definition: &'static Definition,
-    pub(in crate::bridge) reply_token: String,
-    officer: NonZeroU64,
-    officer_name: String,
-    // As the officer wrote it, for the audit entry.
-    command: String,
-    pub(in crate::bridge) player: String,
-    line: String,
+const INVITATION_ACCEPT: &str = "invitation-accept:";
+const NO_JOIN_REQUESTS: &str =
+    "The bridge account isn't in a guild, so there's no join request to accept.";
+
+// The inviter of the invitation that the Accept button accepts.
+pub(in crate::bridge) fn invitation_button(id: &str) -> Option<&str> {
+    id.strip_prefix(INVITATION_ACCEPT)
 }
 
-impl ModerationRequest {
-    // The kick that a ban of a guild member asks about, as if the officer ran /kick.
-    pub(in crate::bridge) fn kick(
-        player: &str,
-        reason: &str,
-        line: String,
-        officer: NonZeroU64,
-        officer_name: String,
-        reply_token: String,
-    ) -> Self {
-        Self {
-            definition: &guild::KICK,
-            reply_token,
-            officer,
-            officer_name,
-            command: commands::written(&guild::KICK, &[player.into(), reason.into()]),
-            player: player.into(),
-            line,
-        }
-    }
+// The officer that the guild notification of a guild command names instead of the bridge
+// account.
+pub(in crate::bridge) struct Credit {
+    pub(in crate::bridge) label: String,
+    pub(in crate::bridge) kick: Option<Kick>,
 }
 
 #[derive(Default)]
 pub struct Moderation {
-    requests: VecDeque<ModerationRequest>,
     // Kicks that wait for the officer's confirmation, by the slash command's ID.
-    pub(in crate::bridge) confirmations: HashMap<NonZeroU64, (ModerationRequest, Instant)>,
+    pub(in crate::bridge) confirmations: HashMap<NonZeroU64, (OfficerAction, Instant)>,
+    // Requests that wait for a second officer, by the ID of the asking interaction, with
+    // their end and their post.
+    pub(in crate::bridge) approvals: HashMap<NonZeroU64, Waiting>,
+    // Requests from before a restart, which the start ends.
+    pub(in crate::bridge) kept_approvals: Vec<PendingApproval>,
+    // Actions that wait for the player directory to give the player's UUID.
+    pub(in crate::bridge) finding: crate::bridge::directory::Waiting<(Box<OfficerAction>, Reply)>,
+}
+
+pub(in crate::bridge) type Waiting = (OfficerAction, Instant, Option<MessageRef>);
+
+impl Moderation {
+    pub(in crate::bridge) fn new(kept_approvals: Vec<PendingApproval>) -> Self {
+        Self {
+            kept_approvals,
+            ..Self::default()
+        }
+    }
 }
 
 impl Core {
     pub(in crate::bridge) fn start_moderation(
         &mut self,
-        definition: &'static Definition,
-        arguments: Vec<String>,
-        officer: NonZeroU64,
-        author: &DiscordUser,
-        interaction: Interaction,
+        command: ModerationCommand,
         now: Instant,
     ) -> Vec<Action> {
+        let ModerationCommand {
+            definition,
+            arguments,
+            asker,
+            reply,
+        } = command;
+        let (officer, reply) = match self.pass_level(definition, asker, &arguments, reply, None) {
+            Ok(passed) => passed,
+            Err(refused) => return refused,
+        };
+        let officer_id = officer.asker.id;
         let command = commands::written(definition, &arguments);
-        let refuse = |text: &str| {
-            vec![
-                Action::Respond {
-                    interaction: interaction.clone(),
-                    response: Response::Embed {
-                        embed: commands::failure_embed(definition.title, text),
-                        ephemeral: true,
-                    },
-                },
-                Action::audit(audit_embed(definition.title, officer, &command, text, RED)),
-            ]
+        let refuse = |reply: Reply, text: &str| {
+            let answer = reply.answer(commands::failure_card(definition.title, text));
+            let audit = audit_entry(definition.title, officer_id, &command, text, RED);
+            answer.into_iter().chain([Action::audit(audit)]).collect()
         };
         let guild = guild::of(definition);
         if !self.connections.minecraft() && !guild.offline {
-            return refuse("The bridge is not connected to Hypixel.");
+            return refuse(reply, NOT_CONNECTED);
+        }
+        if definition.name == guild::ACCEPT.name && self.bridge_account.outside_guild() {
+            return refuse(reply, NO_JOIN_REQUESTS);
         }
         let mut input = GuildInput {
             player: arguments.first().cloned().unwrap_or_default(),
             second: arguments.get(1).cloned().unwrap_or_default(),
-            filtered_words: &self.settings.filtered_words,
+            filtered_words: self.settings.filtered_words(),
             account: self.bridge_account.name(),
             guild: self.bridge_account.guild(),
         };
         let line = match (guild.line)(&mut input) {
             Ok(line) => line,
-            Err(problem) => return refuse(problem),
+            Err(problem) => return refuse(reply, problem),
         };
-        let (player, second_argument) = (input.player, input.second);
+        let (player, second) = (input.player, input.second);
         if line.len() > in_game::LINE_LIMIT {
-            return refuse("The reason is too long.");
+            return refuse(reply, "The reason is too long.");
         }
-        let request = ModerationRequest {
-            definition,
-            reply_token: interaction.token.clone(),
-            officer,
-            officer_name: author.display_name.clone(),
-            command,
-            player,
-            line,
+        let question = guild.question.map(|question| question(&player, &second));
+        let work = match definition.name == guild::INVITE.name {
+            true => Work::Invite { line, rank: None },
+            false => Work::InGame(line),
         };
-        if definition.name == LEAVE.name && request.player.is_empty() {
-            self.look_up_guild_then_leave(request, interaction.clone());
+        // Hypixel holds an admin to the bridge account's rank, and a mute of everyone acts on
+        // guild chat, not on a member.
+        let everyone =
+            definition.name == guild::MUTE.name && player.eq_ignore_ascii_case("everyone");
+        let unchecked =
+            guild.rank == Some(RankChange::Kept) && (officer.level >= Level::Admin || everyone);
+        let lookup = match guild.player_check {
+            Some(_) if !unchecked => Lookup::NotLookedUp,
+            _ => Lookup::NotNeeded(self.uuid_of(&player)),
+        };
+        let rank = guild
+            .rank
+            .as_ref()
+            .filter(|_| !unchecked)
+            .map(|change| RankAsked {
+                change,
+                named: second.clone(),
+            });
+        let length = match definition.name == guild::MUTE.name {
+            true => durations::parse(&second),
+            false => None,
+        };
+        let reason = match definition.name == guild::KICK.name {
+            true => second,
+            false => String::new(),
+        };
+        let action = OfficerAction {
+            player,
+            lookup,
+            reason,
+            length,
+            question,
+            rank,
+            ..self.asked(definition, &arguments, officer, work)
+        };
+        if definition.name == LEAVE.name
+            && action.player.is_empty()
+            && let Reply::New(interaction) = reply
+        {
+            self.look_up_guild_then_leave(action, interaction.clone());
             return vec![Action::Respond {
                 interaction,
                 response: Response::Deferred { ephemeral: true },
             }];
         }
-        if let Some(question) = guild.question {
-            let question = question(&request.player, &second_argument);
-            return self.ask_to_confirm(request, &question, interaction, now);
-        }
-        self.queue_moderation(request);
-        vec![Action::Respond {
-            interaction,
-            response: Response::Deferred { ephemeral: true },
-        }]
+        self.pass_gates(action, reply, now)
     }
 
-    // An account in no guild has nothing to relay, so it takes the first invitation at once:
-    // Hypixel lets an invitation expire after 5 minutes. /leave undoes a wrong one.
+    // Any player can invite the bridge account, so only an account that was never in a guild
+    // takes the first invitation at once, for the setup. /leave undoes a wrong one.
     pub(in crate::bridge) fn invited(&mut self, inviter: &str, guild: &str) -> Vec<Action> {
         let in_guild = self.bridge_account.in_guild();
         if in_guild || !commands::valid_player_name(inviter) {
             return vec![];
+        }
+        if self.bridge_account.been_in_guild() {
+            let text = format!(
+                "**{}** invited the bridge account to join **{}**. Accept only if it's your guild.",
+                escaped(inviter),
+                escaped(guild)
+            );
+            let button = Button {
+                id: format!("{INVITATION_ACCEPT}{inviter}"),
+                label: "Accept",
+                danger: false,
+            };
+            let card = Card {
+                buttons: vec![button],
+                ..Card::titled("Invitation", &text, YELLOW)
+            };
+            return vec![Action::alert(card)];
         }
         // The online line right after shows at once whether the account joined.
         for text in [format!("g accept {inviter}"), ONLINE_LINE.into()] {
             self.send_queue.push(text);
         }
         vec![Action::alert(alert(
-            format!("The bridge account accepts {inviter}'s invitation to join {guild}."),
+            format!(
+                "The bridge account accepts {}'s invitation to join {}.",
+                escaped(inviter),
+                escaped(guild)
+            ),
             YELLOW,
         ))]
-    }
-
-    // Officers see join requests where they talk, or else where alerts go. The note says what
-    // the bridge found out about the player.
-    pub(in crate::bridge) fn join_request(
-        &self,
-        player: &str,
-        note: &str,
-        accept: bool,
-    ) -> Vec<Action> {
-        let channel = self.settings.officer_channel.or(self.settings.log_channel);
-        let Some(channel) = channel.filter(|_| commands::valid_player_name(player)) else {
-            return vec![];
-        };
-        let mut embed = commands::join_request_embed(player);
-        embed.description = note.into();
-        let buttons = accept
-            .then(|| Button {
-                id: format!("join-accept:{player}"),
-                label: "Accept",
-                danger: false,
-            })
-            .into_iter()
-            .collect();
-        vec![Action::PostButtons {
-            channel,
-            embed,
-            buttons,
-        }]
     }
 
     // The button is on a message that the officers share, so anyone there can press it.
@@ -172,6 +196,7 @@ impl Core {
         &mut self,
         press: ButtonPress,
         player: String,
+        now: Instant,
     ) -> Vec<Action> {
         let ButtonPress {
             interaction,
@@ -180,97 +205,102 @@ impl Core {
             roles,
             ..
         } = press;
-        let definition = &guild::ACCEPT;
+        let asker = Asker::command(user, author.display_name, roles);
+        let refusal = "Only officers can accept join requests.";
+        let misplaced = self
+            .bridge_account
+            .outside_guild()
+            .then_some(NO_JOIN_REQUESTS);
+        let refusals = (refusal, misplaced);
+        self.accept(&guild::ACCEPT, asker, interaction, player, refusals, now)
+    }
+
+    // The invitation is in the log channel, which officers may read too.
+    pub(in crate::bridge) fn invitation_pressed(
+        &mut self,
+        press: ButtonPress,
+        inviter: String,
+        now: Instant,
+    ) -> Vec<Action> {
+        let ButtonPress {
+            interaction,
+            user,
+            author,
+            roles,
+            manager,
+            ..
+        } = press;
+        let asker = Asker {
+            id: user,
+            name: author.display_name,
+            roles,
+            via: Via::Panel { manager },
+        };
+        let refusal = "Only admins can accept an invitation.";
+        // An Accept from before a join or a restart must not take a join request instead.
+        let account = &self.bridge_account;
+        let misplaced = if account.outside_guild() {
+            None
+        } else if account.in_guild() {
+            Some("The bridge account is already in a guild. Run /leave first.")
+        } else {
+            Some(
+                "Hybridge doesn't know yet if the bridge account is in a guild. Try again in a minute.",
+            )
+        };
+        let line = format!("g accept {inviter}");
+        let definition = &guild::ACCEPT_INVITATION;
+        let refusals = (refusal, misplaced);
+        let actions = self.accept(definition, asker, interaction, inviter, refusals, now);
+        // The online line right after shows at once whether the account joined.
+        if self.send_queue.contains(&line) {
+            self.send_queue.push(ONLINE_LINE);
+        }
+        actions
+    }
+
+    // Hypixel reads /guild accept as a join request inside a guild and as an invitation outside
+    // one, so each accept runs only where the game reads it as meant.
+    fn accept(
+        &mut self,
+        definition: &'static Definition,
+        asker: Asker,
+        interaction: Interaction,
+        player: String,
+        (refusal, misplaced): (&str, Option<&str>),
+        now: Instant,
+    ) -> Vec<Action> {
+        let user = asker.id;
         let command = commands::written(definition, std::slice::from_ref(&player));
         let refuse = |text: &str| {
             vec![
                 Action::Respond {
                     interaction: interaction.clone(),
-                    response: Response::Embed {
-                        embed: commands::failure_embed(definition.title, text),
-                        ephemeral: true,
-                    },
+                    response: Response::PrivateCard(commands::failure_card(definition.title, text)),
                 },
-                Action::audit(audit_embed(definition.title, user, &command, text, RED)),
+                Action::audit(audit_entry(definition.title, user, &command, text, RED)),
             ]
         };
-        if self.level_of(&roles) < Level::Officer {
-            return refuse("Only officers can accept join requests.");
-        }
+        let arguments = [player.clone()];
+        let reply = Reply::New(interaction.clone());
+        let officer = match self.pass_level(definition, asker, &arguments, reply, Some(refusal)) {
+            Ok((officer, _)) => officer,
+            Err(refused) => return refused,
+        };
         if !commands::valid_player_name(&player) {
             return vec![];
         }
         if !self.connections.minecraft() {
-            return refuse("The bridge is not connected to Hypixel.");
+            return refuse(NOT_CONNECTED);
         }
-        let embed = result_embed(
-            definition.title,
-            &format!("{} accepts {player}…", author.display_name),
-            YELLOW,
-        );
-        self.queue_moderation(ModerationRequest {
-            definition,
-            reply_token: interaction.token.clone(),
-            officer: user,
-            officer_name: author.display_name,
-            command,
-            line: format!("g accept {player}"),
-            player,
-        });
-        vec![Action::Respond {
-            interaction,
-            response: Response::Update { embed },
-        }]
-    }
-
-    pub(in crate::bridge) fn queue_moderation(&mut self, request: ModerationRequest) {
-        self.send_queue.push(request.line.clone());
-        self.awaiting.push(Waiter::Moderation, &request.line);
-        self.moderation.requests.push_back(request);
-    }
-
-    // Hypixel answers guild commands in order, so a reply belongs to the oldest one.
-    // The second value names the officer for the guild notifications notice of the same line.
-    pub(in crate::bridge) fn moderation_reply(
-        &mut self,
-        line: &str,
-    ) -> (Vec<Action>, Option<String>) {
-        if !self.awaiting.order().contains(&Waiter::Moderation) {
-            return (vec![], None);
+        if let Some(text) = misplaced {
+            return refuse(text);
         }
-        let Some(request) = self.moderation.requests.front() else {
-            return (vec![], None);
-        };
-        let guild = guild::of(request.definition);
-        let answer = replies::answer(
-            guild.succeeded,
-            &request.player,
-            line,
-            self.bridge_account.name(),
-        );
-        let Some((reply, success)) = answer else {
-            return (vec![], None);
-        };
-        let request = self
-            .moderation
-            .requests
-            .pop_front()
-            .expect("the request is still pending");
-        self.awaiting.done(Waiter::Moderation);
-        let officer = (success && guild.credit).then(|| officer_label(&request.officer_name));
-        let reply = (guild.explain)(&request.player, reply);
-        (
-            finish(request, reply, if success { GREEN } else { RED }),
-            officer,
-        )
-    }
-
-    // The oldest command got no answer in time.
-    pub(in crate::bridge) fn moderation_expired(&mut self) -> Vec<Action> {
-        match self.moderation.requests.pop_front() {
-            Some(request) => finish(request, NO_ANSWER.into(), YELLOW),
-            None => vec![],
-        }
+        let work = Work::InGame(format!("g accept {player}"));
+        let action = self.asked(definition, &arguments, officer, work);
+        // The card is in Discord's layout components, which take no embed, so the officer
+        // gets the reply on their own.
+        self.pass_gates(action, Reply::New(interaction), now)
     }
 
     // The game line of a guild command that the bridge runs on its own, for a valid player.
@@ -283,37 +313,12 @@ impl Core {
         let mut input = GuildInput {
             player: player.into(),
             second: second.into(),
-            filtered_words: &self.settings.filtered_words,
+            filtered_words: self.settings.filtered_words(),
             account: None,
             guild: None,
         };
         (guild::of(definition).line)(&mut input).unwrap_or_default()
     }
-}
-
-fn finish(request: ModerationRequest, reply: String, color: u32) -> Vec<Action> {
-    let audit = audit(&request, &reply, color);
-    vec![
-        Action::EditResponse {
-            token: request.reply_token,
-            embed: result_embed(request.definition.title, &reply, color),
-        },
-        audit,
-    ]
-}
-
-pub(in crate::bridge) fn audit(request: &ModerationRequest, reply: &str, color: u32) -> Action {
-    Action::audit(audit_embed(
-        request.definition.title,
-        request.officer,
-        &request.command,
-        reply,
-        color,
-    ))
-}
-
-fn officer_label(name: &str) -> String {
-    format!("{name} (Discord)")
 }
 
 // The bridge account carried out the action, so the notice names the officer instead.

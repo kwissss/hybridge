@@ -1,0 +1,162 @@
+use super::*;
+
+fn back_online(text: &str) -> Action {
+    Action::Alert {
+        channel: Some(LOG_CHANNEL),
+        card: titled("Back online", text, GREEN, &[]),
+    }
+}
+
+#[test]
+fn a_start_posts_one_back_online_alert_for_both_sides() {
+    let mut core = core_from(settings());
+    let now = Instant::now();
+    let alerts = |actions: Vec<Action>| -> Vec<Action> {
+        actions
+            .into_iter()
+            .filter(|action| matches!(action, Action::Alert { .. }))
+            .collect()
+    };
+    assert_eq!(alerts(core.handle(account_login("Steve_1"), now)), []);
+    assert_eq!(
+        alerts(core.handle(Event::Connected(Side::Minecraft), now)),
+        []
+    );
+    assert_eq!(
+        alerts(core.handle(Event::Connected(Side::Discord), now)),
+        [back_online("🟢 Discord\n🟢 Hypixel: Steve\\_1")]
+    );
+}
+
+#[test]
+fn connection_changes_raise_alerts() {
+    let mut core = core_from(settings());
+    let now = Instant::now();
+    let alerts = |actions: Vec<Action>| -> Vec<Action> {
+        actions
+            .into_iter()
+            .filter(|action| matches!(action, Action::Alert { .. }))
+            .collect()
+    };
+    let steps = [
+        (Event::Connected(Side::Discord), vec![]),
+        (Event::Connected(Side::Discord), vec![]),
+        (
+            Event::Connected(Side::Minecraft),
+            vec![back_online("🟢 Discord\n🟢 Hypixel")],
+        ),
+        (
+            Event::Problem("Hypixel closed the connection: You were kicked for spam.".into()),
+            vec![alert(
+                "Hypixel closed the connection: You were kicked for spam.",
+                RED,
+            )],
+        ),
+        (
+            Event::Disconnected(Side::Minecraft),
+            vec![alert("Disconnected from Hypixel.", RED)],
+        ),
+        (Event::Disconnected(Side::Minecraft), vec![]),
+        (
+            Event::Connected(Side::Minecraft),
+            vec![alert("Connected to Hypixel.", GREEN)],
+        ),
+        // Discord resumes most closed sessions within a second, so its alert waits.
+        (Event::Disconnected(Side::Discord), vec![]),
+    ];
+    for (step, (event, expected)) in steps.into_iter().enumerate() {
+        assert_eq!(alerts(core.handle(event, now)), expected, "step {step}");
+    }
+}
+
+#[test]
+fn a_discord_session_that_resumes_quickly_posts_no_alerts() {
+    let mut core = core_from(settings());
+    let start = Instant::now();
+    let at = |seconds: u64| start + Duration::from_secs(seconds);
+    let alerts = |actions: Vec<Action>| -> Vec<Action> {
+        actions
+            .into_iter()
+            .filter(|action| matches!(action, Action::Alert { .. }))
+            .collect()
+    };
+    let steps = [
+        (Event::Connected(Side::Discord), 0, vec![]),
+        (Event::Disconnected(Side::Discord), 10, vec![]),
+        (Event::Tick, 39, vec![]),
+        (Event::Connected(Side::Discord), 39, vec![]),
+        (Event::Tick, 70, vec![]),
+        (Event::Disconnected(Side::Discord), 100, vec![]),
+        (Event::Tick, 129, vec![]),
+        (
+            Event::Tick,
+            130,
+            vec![alert("Disconnected from Discord.", RED)],
+        ),
+        (Event::Tick, 131, vec![]),
+        (
+            Event::Connected(Side::Discord),
+            200,
+            vec![alert("Connected to Discord.", GREEN)],
+        ),
+    ];
+    for (step, (event, seconds, expected)) in steps.into_iter().enumerate() {
+        assert_eq!(
+            alerts(core.handle(event, at(seconds))),
+            expected,
+            "step {step}"
+        );
+    }
+}
+
+#[test]
+fn the_login_prompt_goes_only_to_the_log_channel() {
+    let mut core = core_from(settings());
+    assert_eq!(
+        core.handle(
+            Event::LoginPrompt("https://www.microsoft.com/link?otc=ABCD1234".into()),
+            Instant::now()
+        ),
+        [Action::Alert {
+            channel: Some(LOG_CHANNEL),
+            card: titled(
+                "Microsoft login",
+                "Log in the bridge account here: https://www.microsoft.com/link?otc=ABCD1234",
+                YELLOW,
+                &[]
+            ),
+        }]
+    );
+}
+
+#[test]
+fn a_closed_connection_alerts_and_a_final_reason_says_that_hybridge_stops() {
+    let cases = [
+        ("You were kicked whilst connecting to lobby", None),
+        (
+            "You are temporarily banned for 29d from this server!",
+            Some(
+                "The bridge account is banned, so Hybridge stops reconnecting. Restart Hybridge after the ban ends.",
+            ),
+        ),
+        (
+            "You logged in from another location!",
+            Some(
+                "The bridge account logged in somewhere else, such as in another bridge, so Hybridge stops reconnecting. End the other login, then restart Hybridge.",
+            ),
+        ),
+    ];
+    for (reason, stop) in cases {
+        let (mut core, now) = ready_core();
+        let mut expected = vec![alert(
+            &format!("Hypixel closed the connection: {reason}"),
+            RED,
+        )];
+        expected.extend(stop.map(|text| alert(text, RED)));
+        assert_eq!(
+            core.handle(Event::Closed(reason.into()), now),
+            expected,
+            "{reason}"
+        );
+    }
+}

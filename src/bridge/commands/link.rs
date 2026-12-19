@@ -5,6 +5,7 @@ use crate::bridge::{Action, Caller, Core, Requester};
 
 pub const LINK: Definition = Definition {
     name: "link",
+    aliases: &[],
     title: "Link",
     description: "Link your Discord account to your Minecraft account",
     level: Level::Everyone,
@@ -15,6 +16,7 @@ pub const LINK: Definition = Definition {
 
 pub const UNLINK: Definition = Definition {
     name: "unlink",
+    aliases: &[],
     title: "Unlink",
     description: "Remove your link, or as an admin a player's link",
     level: Level::Everyone,
@@ -25,6 +27,7 @@ pub const UNLINK: Definition = Definition {
 
 pub const FORCELINK: Definition = Definition {
     name: "forcelink",
+    aliases: &[],
     title: "Force link",
     description: "Link a Discord member to a Minecraft account, without proof",
     level: Level::Admin,
@@ -49,8 +52,8 @@ pub(super) const COMMANDS: &[Definition] = &[LINK, UNLINK, FORCELINK];
 fn link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let player = invocation.argument();
     match (invocation.requester, invocation.caller) {
-        (Requester::Game(chat), Caller::Game(name)) => {
-            core.redeem_link_code(&name, &player.unwrap_or_default(), chat, now)
+        (Requester::Game(chat), Caller::Game(author)) => {
+            core.redeem_link_code(author, &player.unwrap_or_default(), chat, now)
         }
         (Requester::Slash(interaction, _), Caller::Discord(member)) => match player {
             Some(player) => {
@@ -62,19 +65,21 @@ fn link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     }
 }
 
-// From the game, !unlink removes the link of whoever wrote it.
+// From the game, !unlink removes the link of whoever wrote it, who owns the Minecraft account.
 fn unlink(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let player = invocation.argument();
     match (invocation.requester, invocation.caller) {
-        (Requester::Game(chat), Caller::Game(name)) => core.unlink_in_game(&name, chat, now),
+        (Requester::Game(chat), Caller::Game(author)) => {
+            core.unlink_found(Requester::Game(chat), Ok(author), now)
+        }
         (Requester::Slash(interaction, _), Caller::Discord(member)) => {
-            core.unlink(member, invocation.level, player, interaction)
+            core.unlink(member, invocation.level, player, interaction, now)
         }
         _ => vec![],
     }
 }
 
-fn force_link(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
+fn force_link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let (Requester::Slash(interaction, _), Caller::Discord(admin)) =
         (invocation.requester, invocation.caller)
     else {
@@ -86,5 +91,5 @@ fn force_link(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action
         return vec![];
     };
     let player = arguments.next().unwrap_or_default();
-    core.force_link(admin, member, player, interaction)
+    core.force_link(admin, member, player, interaction, now)
 }

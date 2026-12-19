@@ -38,6 +38,20 @@ const COMMAND_REJECTIONS: [&str; 33] = [
     "I couldn't find a rank by the name of",
 ];
 
+// Hypixel's refusals for a guild permission that the bridge account's rank lacks.
+const PERMISSION_REFUSALS: [&str; 4] = [
+    "You do not have permission to use this command!",
+    "Your guild rank does not have permission to use this!",
+    "You do not have permission to kick people from the guild!",
+    "You do not have permission to invite players!",
+];
+
+pub(in crate::bridge) fn lacks_permission(line: &str) -> bool {
+    PERMISSION_REFUSALS
+        .iter()
+        .any(|refusal| line.contains(refusal))
+}
+
 // A line that rejects any send, such as one sent too fast, also rejects a guild command.
 pub(in crate::bridge) fn rejects(line: &str) -> bool {
     COMMAND_REJECTIONS

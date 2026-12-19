@@ -1,0 +1,88 @@
+use std::time::Instant;
+
+use super::cards::{RED, YELLOW, alert, login_prompt};
+use super::{Action, Card, ChatText, Core, Event, OFFLINE, chat_line, commands};
+
+impl Core {
+    pub(super) fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
+        match event {
+            Event::ChatLine(ChatText { text: line, colors }) => {
+                if let Some(actions) = self.in_flight_line(&line, &colors, now) {
+                    return actions;
+                }
+                if chat_line::parse(&line).is_none() {
+                    return self.unhandled.came(line, now).into_iter().collect();
+                }
+                self.chat_line(line, &colors, None, now)
+            }
+            Event::SlashCommand(command) => self
+                .refuse_other_server(command.server, &command.interaction)
+                .unwrap_or_else(|| self.slash_command(command, now)),
+            Event::Autocomplete(request) => self.suggest(request),
+            Event::Connected(side) => self.set_connection(side, true, now),
+            Event::Disconnected(side) => self.set_connection(side, false, now),
+            Event::BridgeAccount { name, uuid } => {
+                self.bridge_account.logged_in(name, uuid);
+                vec![]
+            }
+            Event::Tick => vec![],
+            Event::ButtonPress(press) => self
+                .refuse_other_server(press.server, &press.interaction)
+                .unwrap_or_else(|| self.button_pressed(press, now)),
+            Event::ModalSubmit(submit) => self.modal_submitted(submit, now),
+            Event::PanelInput(input) => self.panel_input(input, now),
+            Event::BotAccess { server, access } => self.bot_access(server, access, now),
+            Event::RemovedFromServer(server) => self.removed_from_server(server, now),
+            Event::Fetched(fetched) => self.fetched(fetched, now),
+            Event::CheckKey if self.settings.lookups() => {
+                let outcomes = self.lookups.check_key();
+                self.hypixel_outcomes(outcomes, now)
+            }
+            Event::CheckKey => vec![],
+            Event::Closed(reason) => self.closed(&reason),
+            Event::Problem(problem) => vec![Action::alert(alert(problem, RED))],
+            Event::LoginPrompt(link) => {
+                let mut actions = vec![Action::alert(login_prompt(&link))];
+                self.bridge_account.prompted(link.clone());
+                if let Some(token) = self.logout_reply.take() {
+                    let text = format!("Open {link} and log in with the bridge account.");
+                    actions.push(Action::EditResponse {
+                        token,
+                        card: Card::titled(commands::guild::LOGOUT.title, &text, YELLOW),
+                    });
+                }
+                actions
+            }
+            Event::ShuttingDown => {
+                let mut actions =
+                    vec![Action::alert(alert("Hybridge is stopping.".into(), YELLOW))];
+                actions.extend(self.close_all_panels());
+                actions.extend(self.post_all_batches());
+                actions.extend(self.send_queue.drop_all());
+                if self.connections.ready() {
+                    actions.extend(self.notice(OFFLINE, RED));
+                }
+                actions
+            }
+            Event::DiscordMessage(message) => self.discord_message(*message, now),
+            Event::MemberFound { username, search } => self.member_found(&username, search, now),
+            Event::DirectMessageFailed(link) => self.link_notice_failed(link),
+            Event::MemberRoles { member, roles } => self.member_roles_read(member, roles),
+            Event::NicknameRefused(member) => {
+                self.nickname_refused(member);
+                vec![]
+            }
+            Event::Posted { tag, message } => self.posted(tag, message, now),
+            Event::WebhookRefused(tag) => self.post_refused(tag, now),
+            Event::Written(result) => self.written(result),
+            Event::HeadEmojis(emojis) => {
+                self.head_emojis_listed(emojis);
+                vec![]
+            }
+            Event::HeadEmojiUploaded { uuid, emoji } => {
+                self.head_emoji_uploaded(uuid, emoji);
+                vec![]
+            }
+        }
+    }
+}

@@ -1,0 +1,319 @@
+use std::pin::Pin;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use tokio::sync::mpsc;
+use tokio::sync::mpsc::error::TrySendError;
+use tokio::task::JoinHandle;
+use tracing::{Instrument, info, warn};
+
+use crate::api::Api;
+use crate::bridge::{Action, ChatPost, Event, MessageRef, Post, Relayed, Side};
+use crate::discord::members::MemberFinder;
+use crate::discord::panel::PanelPoster;
+use crate::discord::post::{Poster, Sent};
+use crate::discord::role_sync::RoleJob;
+use crate::instruments::Instruments;
+use crate::minecraft::ToMinecraft;
+use crate::store::StoreJob;
+
+pub type PostJob = Pin<Box<dyn Future<Output = ()> + Send>>;
+
+// The task ends once the sender is gone and the queue is empty, so a stop can wait for it.
+pub fn spawn_posts() -> (mpsc::Sender<PostJob>, JoinHandle<()>) {
+    let (jobs, mut queue) = mpsc::channel::<PostJob>(256);
+    let worker = tokio::spawn(async move {
+        while let Some(job) = queue.recv().await {
+            job.await;
+        }
+    });
+    (jobs, worker)
+}
+
+pub struct Effects {
+    pub to_minecraft: mpsc::Sender<ToMinecraft>,
+    pub poster: Arc<Poster>,
+    pub posts: mpsc::Sender<PostJob>,
+    pub api: Api,
+    pub priority: mpsc::UnboundedSender<Event>,
+    pub readiness: Arc<AtomicBool>,
+    pub panel_poster: Arc<PanelPoster>,
+    pub member_finder: Arc<MemberFinder>,
+    pub role_jobs: mpsc::Sender<RoleJob>,
+    pub store_jobs: mpsc::Sender<StoreJob>,
+    pub logout: mpsc::Sender<()>,
+    pub instruments: Instruments,
+    pub stopping: bool,
+}
+
+impl Effects {
+    // Discord needs an interaction reply within 3 seconds, so the core loop never waits for
+    // room in the post queue. On a stop, the stop's own posts go out ahead of the queue.
+    async fn queue(&self, job: impl Future<Output = ()> + Send + 'static) -> bool {
+        if self.stopping {
+            job.in_current_span().await;
+            return true;
+        }
+        match self.posts.try_send(Box::pin(job.in_current_span())) {
+            Err(TrySendError::Full(_)) => {
+                warn!("the queue of Discord posts is full, so a post is lost");
+                false
+            }
+            _ => true,
+        }
+    }
+
+    async fn post<F>(&self, job: impl FnOnce(Arc<Poster>) -> F) -> bool
+    where
+        F: Future<Output = ()> + Send + 'static,
+    {
+        self.queue(job(self.poster.clone())).await
+    }
+
+    pub async fn apply(&self, action: Action) {
+        match action {
+            Action::PanelRespond {
+                interaction,
+                response,
+            } => self.panel_poster.respond(interaction, response).await,
+            Action::EditPanel { token, panel } => self.panel_poster.edit(&token, &panel).await,
+            Action::SaveSetting(change) => {
+                let _ = self.store_jobs.send(StoreJob::Setting(change)).await;
+            }
+            Action::ForgetSettings(keys) => {
+                let _ = self.store_jobs.send(StoreJob::Forget(keys)).await;
+            }
+            Action::RecordChange(change) => {
+                let _ = self.store_jobs.send(StoreJob::History(change)).await;
+            }
+            Action::PostChat(ChatPost {
+                channel,
+                lines,
+                relayed,
+            }) => {
+                let instruments = self.instruments.clone();
+                self.post(|poster| async move {
+                    if let Sent::Posted(_) = poster.post_lines(channel, &lines).await {
+                        count_relayed(&instruments, relayed);
+                    }
+                })
+                .await;
+            }
+            Action::PostCard { channel, card } => {
+                self.post(|poster| async move {
+                    poster.post_card(channel, &card).await;
+                })
+                .await;
+            }
+            Action::Reply {
+                channel,
+                message,
+                card,
+            } => {
+                self.post(|poster| async move { poster.reply(channel, message, &card).await })
+                    .await;
+            }
+            Action::SendInGame(text) => self.to_game(ToMinecraft::Send(text)),
+            // A full queue holds a /logout already, so a second adds nothing.
+            Action::Logout => {
+                let _ = self.logout.try_send(());
+            }
+            Action::ReconnectMinecraft => self.to_game(ToMinecraft::Reconnect),
+            // A slow API must not hold up the relay, so each fetch runs on its own.
+            Action::Fetch(fetch) => {
+                let (api, priority) = (self.api.clone(), self.priority.clone());
+                tokio::spawn(
+                    async move {
+                        let _ = priority.send(Event::Fetched(api.fetch(fetch).await));
+                    }
+                    .in_current_span(),
+                );
+            }
+            Action::AddReaction {
+                channel,
+                message,
+                emoji,
+            } => {
+                self.post(
+                    |poster| async move { poster.add_reaction(channel, message, emoji).await },
+                )
+                .await;
+            }
+            Action::RemoveReaction {
+                channel,
+                message,
+                emoji,
+            } => {
+                self.post(
+                    |poster| async move { poster.remove_reaction(channel, message, emoji).await },
+                )
+                .await;
+            }
+            Action::Alert { channel, card } => {
+                warn!(alert = card.sections.join("\n"), "alert");
+                if let Some(channel) = channel {
+                    self.post(|poster| async move {
+                        poster.post_card(channel, &card).await;
+                    })
+                    .await;
+                }
+            }
+            Action::Post { tag, post } => {
+                let priority = self.priority.clone();
+                let instruments = self.instruments.clone();
+                let queued = self
+                    .post(|poster| async move {
+                        let message = match post {
+                            Post::Chat(ChatPost {
+                                channel,
+                                lines,
+                                relayed,
+                            }) => match poster.post_lines(channel, &lines).await {
+                                Sent::Posted(message) => {
+                                    count_relayed(&instruments, relayed);
+                                    Some(MessageRef { channel, message })
+                                }
+                                Sent::Refused => {
+                                    let _ = priority.send(Event::WebhookRefused(tag));
+                                    return;
+                                }
+                                Sent::Failed => None,
+                            },
+                            Post::Card { channel, card } => poster
+                                .post_card(channel, &card)
+                                .await
+                                .map(|message| MessageRef { channel, message }),
+                            Post::Dm { member, card } => poster.direct_message(member, &card).await,
+                        };
+                        let _ = priority.send(Event::Posted { tag, message });
+                    })
+                    .await;
+                // The owner of a lost post acts as on a failed one.
+                if !queued {
+                    let _ = self.priority.send(Event::Posted { tag, message: None });
+                }
+            }
+            // A post waits for the head, so the upload does not wait behind the post queue.
+            Action::UploadHeadEmoji { uuid, replaces } => {
+                let (poster, priority) = (self.poster.clone(), self.priority.clone());
+                tokio::spawn(
+                    async move {
+                        let emoji = poster.upload_head_emoji(uuid, replaces).await;
+                        let _ = priority.send(Event::HeadEmojiUploaded { uuid, emoji });
+                    }
+                    .in_current_span(),
+                );
+            }
+            Action::DeleteMessage { message } => {
+                self.post(|poster| async move { poster.delete_message(message).await })
+                    .await;
+            }
+            Action::DirectMessage { member, card } => {
+                self.post(|poster| async move {
+                    poster.direct_message(member, &card).await;
+                })
+                .await;
+            }
+            Action::EditMessage {
+                message,
+                card,
+                enabled,
+            } => {
+                self.post(|poster| async move { poster.edit_card(message, &card, enabled).await })
+                    .await;
+            }
+            Action::Save(part) => {
+                let _ = self.store_jobs.send(StoreJob::Save(part)).await;
+            }
+            Action::LinkNotice {
+                link,
+                panel,
+                below,
+                channel,
+                message,
+            } => {
+                let (panel_poster, priority) = (self.panel_poster.clone(), self.priority.clone());
+                let failed = link.clone();
+                let queued = self
+                    .queue(async move {
+                        let sent = panel_poster
+                            .direct_message(link.discord, &panel, below.as_deref())
+                            .await;
+                        if !sent && !panel_poster.reply(channel, message, &panel).await {
+                            let _ = priority.send(Event::DirectMessageFailed(link));
+                        }
+                    })
+                    .await;
+                if !queued {
+                    let _ = self.priority.send(Event::DirectMessageFailed(failed));
+                }
+            }
+            Action::FindMember { channel, username } => {
+                let (finder, priority) = (self.member_finder.clone(), self.priority.clone());
+                tokio::spawn(
+                    async move {
+                        let search = finder.find(channel, &username).await;
+                        let _ = priority.send(Event::MemberFound { username, search });
+                    }
+                    .in_current_span(),
+                );
+            }
+            Action::SyncRoles {
+                channel,
+                member,
+                add,
+                remove,
+                nickname,
+            } => {
+                let job = RoleJob::Sync {
+                    channel,
+                    member,
+                    add,
+                    remove,
+                    nickname,
+                };
+                let _ = self.role_jobs.send(job).await;
+            }
+            Action::ReadMemberRoles { channel, member } => {
+                let job = RoleJob::ReadRoles { channel, member };
+                let _ = self.role_jobs.send(job).await;
+            }
+            Action::Audit { channel, card } => {
+                info!(text = card.sections.join("\n"), "audit entry");
+                if let Some(channel) = channel {
+                    self.post(|poster| async move {
+                        poster.post_card(channel, &card).await;
+                    })
+                    .await;
+                }
+            }
+            Action::SetAccountState(state) => self.instruments.account_state(state),
+            Action::RelayedToGame(chat) => self.instruments.relayed(Side::Minecraft, chat, 1),
+            Action::LogUnhandled { line, count } => {
+                info!(target: "hybridge::unhandled", line, count, "unhandled line");
+            }
+            Action::Respond {
+                interaction,
+                response,
+            } => self.poster.respond(interaction, response).await,
+            Action::EditResponse { token, card } => self.poster.edit_response(&token, &card).await,
+            Action::SetReadiness(ready) => {
+                self.readiness.store(ready, Ordering::Relaxed);
+                info!(ready, "readiness changed");
+            }
+        }
+    }
+
+    // A full queue means a long disconnect, and a line that waited that long is stale.
+    fn to_game(&self, message: ToMinecraft) {
+        if let Err(TrySendError::Full(_)) = self.to_minecraft.try_send(message) {
+            warn!("the queue to Minecraft is full, so a line is lost");
+        }
+    }
+}
+
+fn count_relayed(instruments: &Instruments, relayed: Vec<Relayed>) {
+    for Relayed { chat, messages } in relayed {
+        instruments.relayed(Side::Discord, chat, messages);
+    }
+}

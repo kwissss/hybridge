@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn send_queue_keeps_a_second_between_commands() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let start = Instant::now();
     let at = |ms| start + Duration::from_millis(ms);
     let [one, two] = [1, 2].map(|id| NonZeroU64::new(id).unwrap());
@@ -30,7 +30,7 @@ fn send_queue_keeps_a_second_between_commands() {
 
 #[test]
 fn send_queue_waits_for_minecraft() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let start = Instant::now();
     let at = |ms| start + Duration::from_millis(ms);
     let [one, two] = [1, 2].map(|id| NonZeroU64::new(id).unwrap());
@@ -146,13 +146,13 @@ fn a_rejected_part_drops_the_rest_of_the_message() {
 
 #[test]
 fn a_rejection_blames_only_the_last_undelivered_message() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let start = Instant::now();
     let at = |s| start + Duration::from_secs(s);
     let two = NonZeroU64::new(2).unwrap();
     let repeat = "You cannot say the same message twice!";
     let steps = [
-        (Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), 0, vec![]),
+        (account_login("KRISTIAAAAAAAAAN"), 0, vec![]),
         (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
         (line(repeat), 0, vec![]),
         (Event::Tick, 1, vec![online_line()]),
@@ -173,7 +173,7 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
     ];
     for (step, (event, s, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
-            without_alerts(core.handle(event, at(s))),
+            without_saves(without_alerts(core.handle(event, at(s)))),
             expected,
             "step {step}"
         );
@@ -183,10 +183,8 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
 #[test]
 fn censor_reactions_vary_by_message() {
     for (id, emoji) in [(9, "🫢"), (10, "🤐"), (13, "👀"), (17, "🪤")] {
-        let (mut core, now) = connected_core_with(Settings {
-            filtered_words: vec!["bad".into()],
-            ..settings()
-        });
+        let (mut core, now) =
+            connected_core_with(settings().with_filtered_words(vec!["bad".into()]));
         let actions = core.handle(discord_with_id(id, "bad"), now);
         assert_eq!(actions.first(), Some(&censored(id, emoji)), "{id}");
     }
@@ -228,10 +226,9 @@ fn filtered_words_are_censored() {
         ("part of a longer word", "Alice", "nice badge", None),
     ];
     for (name, author, content, censored_line) in cases {
-        let (mut core, now) = connected_core_with(Settings {
-            filtered_words: vec!["bad".into(), "Very Bad".into()],
-            ..settings()
-        });
+        let (mut core, now) = connected_core_with(
+            settings().with_filtered_words(vec!["bad".into(), "Very Bad".into()]),
+        );
         let expected = match censored_line {
             Some(text) => vec![censored(1000, "🤐"), gc(text)],
             None => vec![gc(&format!("{author}: {content}"))],
@@ -246,10 +243,7 @@ fn filtered_words_are_censored() {
 
 #[test]
 fn a_filtered_username_is_censored_when_it_stands_in_for_the_name() {
-    let (mut core, now) = connected_core_with(Settings {
-        filtered_words: vec!["alice".into()],
-        ..settings()
-    });
+    let (mut core, now) = connected_core_with(settings().with_filtered_words(vec!["alice".into()]));
     assert_eq!(
         core.handle(discord("[]", "hi"), now),
         [censored(1000, "🤐"), gc("censored: hi")]
@@ -259,14 +253,13 @@ fn a_filtered_username_is_censored_when_it_stands_in_for_the_name() {
 #[test]
 fn filtered_words_in_a_reply_target_are_censored() {
     for target in ["Bad Bob", "B:a:d Bob"] {
-        let (mut core, now) = connected_core_with(Settings {
-            filtered_words: vec!["bad".into()],
-            ..settings()
-        });
+        let (mut core, now) =
+            connected_core_with(settings().with_filtered_words(vec!["bad".into()]));
         let event = Event::DiscordMessage(Box::new(DiscordMessage {
             reply_to: Some(Reply {
                 author: user(target),
                 bridge_post: None,
+                message: MESSAGE_ID,
             }),
             ..message("hi")
         }));
@@ -280,18 +273,14 @@ fn filtered_words_in_a_reply_target_are_censored() {
 
 #[test]
 fn a_muted_bridge_account_raises_one_alert() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let start = Instant::now();
     let at = |s| start + Duration::from_secs(s);
     let [one, two] = [1, 2].map(|id| NonZeroU64::new(id).unwrap());
     let mute = "Your mute will expire in 6d 23h 59m";
     let steps = [
-        (Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), 0, vec![]),
-        (
-            Event::Connected(Side::Minecraft),
-            0,
-            vec![alert("Connected to Hypixel.", GREEN), limbo()],
-        ),
+        (account_login("KRISTIAAAAAAAAAN"), 0, vec![]),
+        (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
         (Event::Tick, 1, vec![online_line()]),
         (discord_with_id(1, "one"), 2, vec![gc("Alice: one")]),
         (
@@ -301,7 +290,7 @@ fn a_muted_bridge_account_raises_one_alert() {
                 rejected(one),
                 alert(
                     &format!(
-                        "The bridge account is muted, so Discord messages do not reach the game. Hypixel says: {mute}"
+                        "The bridge account is muted, so Discord messages don't reach the game. Hypixel says: {mute}"
                     ),
                     RED,
                 ),
@@ -319,7 +308,7 @@ fn a_muted_bridge_account_raises_one_alert() {
             vec![
                 chat_post(
                     GUILD_CHANNEL,
-                    vec![embed(Some("MVP+"), "Steve", GRAY, &["still here"])],
+                    vec![embed("Steve", GRAY, &["still here"])],
                     Chat::Guild,
                     1,
                 ),
@@ -349,11 +338,11 @@ fn a_muted_bridge_account_raises_one_alert() {
 
 #[test]
 fn a_muted_bridge_account_checks_again_every_five_minutes() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(knows_steve());
     let start = Instant::now();
     let at = |s| start + Duration::from_secs(s);
     let mute = "Your mute will expire in 6d 23h 59m";
-    core.handle(Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), at(0));
+    core.handle(account_login("KRISTIAAAAAAAAAN"), at(0));
     core.handle(Event::Connected(Side::Minecraft), at(0));
     core.handle(Event::Tick, at(1));
     core.handle(line(mute), at(1));
@@ -392,7 +381,7 @@ fn the_first_delivered_message_sets_the_state_quietly() {
     let (mut core, now) = ready_core();
     core.handle(discord("Alice", "hi"), now);
     assert_eq!(
-        core.handle(line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hi"), now),
+        without_saves(core.handle(line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hi"), now)),
         [
             Action::RelayedToGame(Chat::Guild),
             Action::SetAccountState(AccountState::Speaking),
@@ -415,7 +404,7 @@ fn a_bridge_account_outside_the_guild_raises_an_alert() {
             rejected(MESSAGE_ID),
             alert(
                 &format!(
-                    "The bridge account is not in a guild, so Discord messages do not reach the game. Invite the bridge account to your guild in the game, or run /join <guild>. Hypixel says: {reply}"
+                    "The bridge account isn't in a guild, so Discord messages don't reach the game. Invite the bridge account to your guild in the game, or run /join <guild>. Hypixel says: {reply}"
                 ),
                 RED,
             ),

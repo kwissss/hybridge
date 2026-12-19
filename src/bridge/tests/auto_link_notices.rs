@@ -1,9 +1,7 @@
-use super::auto_links::{
-    HYPIXEL_PLAYER, MOJANG_STEVE, STEVE, core_with_auto_link, found, link, press,
-};
+use super::auto_links::{HYPIXEL_PLAYER, core_with_auto_link, found, link, press};
 use super::*;
 
-const NOTICE: &str = "### Link\nYou were linked to **PolarBlunk** automatically, because that player's Hypixel profile names your Discord account. If that is not you, press Unlink.";
+const NOTICE: &str = "### Link\nYou're now linked to **PolarBlunk**, because their Hypixel profile names your Discord account. Not you? Press Unlink.";
 
 #[test]
 fn the_member_hears_about_the_auto_link_once_when_they_next_speak() {
@@ -31,7 +29,7 @@ fn the_member_hears_about_the_auto_link_once_when_they_next_speak() {
     let first = without_sends(core.handle(discord("Alice", "hi"), now));
     assert!(first.contains(&notice), "{first:?}");
     assert!(
-        first.contains(&Action::SaveLinkNotices(Vec::new())),
+        first.contains(&Action::Save(Part::LinkNotices(Vec::new()))),
         "{first:?}"
     );
     let second = without_sends(core.handle(discord("Alice", "hi again"), now));
@@ -44,7 +42,7 @@ fn a_link_removed_before_the_member_speaks_gets_no_notice() {
     core.handle(slash("unlink", 9, "t1"), now);
     let actions = without_sends(core.handle(discord("Alice", "hi"), now));
     assert!(
-        actions.contains(&Action::SaveLinkNotices(Vec::new())),
+        actions.contains(&Action::Save(Part::LinkNotices(Vec::new()))),
         "{actions:?}"
     );
     assert!(
@@ -72,7 +70,7 @@ fn only_the_auto_linked_member_can_use_the_notice_button() {
     );
     let actions = core.handle(press("unlink:9", 9), now);
     assert!(
-        actions.contains(&Action::SaveLinks(Vec::new())),
+        actions.contains(&Action::Save(Part::Links(Vec::new()))),
         "{actions:?}"
     );
 }
@@ -82,11 +80,10 @@ fn a_second_auto_link_replaces_the_unheard_notice() {
     let (mut core, now) = core_with_auto_link();
     core.handle(slash("unlink", 9, "t1"), now);
     // Steve's profile names kwis. too, so the next check links the member to Steve.
-    core.handle(fetched(Fetch::Uuid("steve".into()), MOJANG_STEVE), now);
-    core.handle(fetched(Fetch::Player(STEVE.into()), HYPIXEL_PLAYER), now);
+    core.handle(fetched(Fetch::Player(STEVE), HYPIXEL_PLAYER), now);
     let linked = core.handle(found("kwis.", Some(9)), now);
     assert!(
-        linked.contains(&Action::SaveLinkNotices(vec![link(9, "Steve")])),
+        linked.contains(&Action::Save(Part::LinkNotices(vec![link(9, "Steve")]))),
         "{linked:?}"
     );
 }
@@ -111,7 +108,7 @@ fn a_notice_that_discord_refused_waits_for_the_next_message() {
     core.handle(discord("Alice", "hi"), now);
     assert_eq!(
         core.handle(Event::DirectMessageFailed(link(9, "PolarBlunk")), now),
-        [Action::SaveLinkNotices(vec![link(9, "PolarBlunk")])]
+        [Action::Save(Part::LinkNotices(vec![link(9, "PolarBlunk")]))]
     );
     let again = core.handle(discord("Alice", "hi again"), now);
     assert!(

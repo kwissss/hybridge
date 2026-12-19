@@ -3,23 +3,57 @@
 ## Core and adapters
 
 - The bridge core in `src/bridge/` is pure. It takes an event and the current time, and it returns actions. It does no I/O, reads no clock, and uses no randomness. When it needs variety, it takes it from the event, as the censor reaction takes it from the message ID.
-- The adapters in `src/discord/` and `src/minecraft.rs`, and the effects in `src/main.rs`, only translate between the core and the outside. A decision about what members see, such as which messages relay, how a line looks, or which color an embed gets, belongs in the core.
+- The adapters in `src/discord/`, `src/minecraft.rs` and `src/microsoft_login.rs`, and the effects in `src/effects.rs`, only translate between the core and the outside. A decision about what members see, such as which messages relay, how a line looks, or which color a card gets, belongs in the core.
 - An adapter result that the core acts on keeps a failed call apart from an empty answer, as `MemberSearch::Failed` does. The core can then keep its state, such as a pending notice, for another try.
-- Each module in `src/bridge/` has one responsibility, for example `chat_line.rs` parses lines and `embeds.rs` builds embeds. A new responsibility gets a new module.
+- Each module in `src/bridge/` has one responsibility, for example `chat_line.rs` parses lines and `chat_posts.rs` batches relayed lines into posts. A new responsibility gets a new module.
 - A change that contradicts an ADR in `docs/adr/` names the ADR and says why.
 - A metric about a decision of the core comes from an action, as `Action::RelayedToGame` and `Action::SetAccountState` do. The effects record it.
-- A request to Discord goes through `discord::http::send`, and a request to Hypixel or Mojang goes through `Api`, which records it with `telemetry::HttpRequest`. So each request gets a span and a metric. The login requests to Microsoft and Minecraft are outside this rule, because azalea sends them with the client that Hybridge gives it.
+- A request to Discord goes through `discord::http::send`, and a request to Hypixel or Mojang goes through `Api`, which records it with `telemetry::HttpRequest`. So each request gets a span and a metric. The login requests to Microsoft and Minecraft are outside this rule. azalea sends the Microsoft requests with the client that Hybridge gives it, and it sends the Minecraft login with a client of its own, which Hybridge limits to 30 seconds.
+- The core asks Mojang and Hypixel through the fetch queue in `src/bridge/fetch_queue.rs`, which holds the rate policy of each API.
+
+## Queues
+
+Every queue between the parts has a size and a defined behavior when it is full. The rule is: an event that carries state is never lost, and nothing that must keep a deadline waits for a queue.
+
+- The core loop never waits for Discord. Interaction replies, deferrals, and panel edits go out from the core loop itself. Posts, edits, reactions, and DMs go into the post queue (256) and out from its task in order. When the post queue is full, the post is lost with a warning, a tagged post answers `Posted` with no message, and a link notice answers `DirectMessageFailed`, so the owner acts as on a failed post.
+- The answers to the core's own actions (`Posted`, `DirectMessageFailed`, `Fetched`, `MemberFound`, `MemberRoles`, `NicknameRefused`, `Written`, `HeadEmojiUploaded`), the list of head emojis at the start, the Discord connection changes, the bot's access after a change on the Discord server, and the bot's removal from a server go into the priority queue, which the core drains before anything else. It has no bound, because each event on it belongs to something in flight, and that is bounded: the post queue, the fetch queue's rate policy with one answer for each fetch and at most one read of each kind of Hypixel news, one member search at a time, at most one answer for each job of the role sync, at most one answer for each store write, one answer for each head emoji upload, one connection change for each gateway connect or close, one access for each gateway event that changes a channel, a role, the bot's member, or the server, and one removal for each server that removes the bot.
+- The Discord shard loop never waits, because twilight's shard sends its heartbeats only while it is polled. When the core's queue (1024) is full, the gateway loses the message or interaction with a warning, and the member can send it again.
+- The Minecraft handler, the token refresh, and the stop wait for room in the core's queue. The core waits for room in the store writes (64) and the role sync (256), because a lost write or role removal stays wrong.
+- The lines to Minecraft (64) are lost with a warning when full, because only a long disconnect fills the queue. A second `/logout` while one waits adds nothing.
+- A post or DM whose card names a player waits in the core, up to 5 seconds, for a new head emoji, and the later posts to the same channel or DM wait behind it, so they keep their order. An interaction answer or an edit never waits, and takes only a head that exists. A stop sends the waiting posts at once without their heads.
+- On a stop, the core posts the stopping alert, the last relayed lines, and the offline notice itself, ahead of the post queue. The post queue gets what is left of the 5 seconds.
+
+## Players
+
+- The bridge identifies a player by UUID only. No state, store table, or comparison keys or matches a player by Minecraft name, and no code falls back to the name when the UUID is missing.
+- A player's UUID is a `PlayerUuid` in `src/bridge/player_uuid.rs`, never a `String` or a `&str`, so the compiler refuses a name where a UUID belongs. A name stays a `String`, and a SkyBlock profile ID is no `PlayerUuid`.
+- Only `PlayerUuid::parse` makes a `PlayerUuid`, and only from a checked source: the player directory's Mojang answers, the Hypixel API's answers, the adapters' events, such as the bridge account's UUID at login or the names of the head emojis, the store's rows, and the controls of the core's own pages, such as the Remove button of a ban. It takes 32 lowercase hex digits without dashes and fails on any other text, so a name never becomes a UUID.
+- A name is only shown, or parsed from input: a chat line, the member list, or a command argument. At that boundary, the player directory in `src/bridge/directory.rs` turns the name into a UUID. Code that needs the UUID of an unknown name waits for the directory, as `/unban` does: it keeps its entry in a `Waiting` in its own state, calls `find_uuid`, and takes the entry back from the announcement in `src/bridge/directory_answers.rs`. The directory names none of its callers.
+- Code that needs the Hypixel API's answer about a player asks by UUID with `ask_hypixel`. It keeps its entry in an `Asking` in its own state, and takes the entry back from the answer in `src/bridge/hypixel_answers.rs`. Features that ask the same question share one fetch. The lookups in `src/bridge/lookups.rs` keep the cache and the key state, and they name none of their callers. A rule of one feature, such as the Discord name check of a link, stays in that feature.
+- Like a `Waiting`, the member list holds a listed name as pending only until the directory answers, or until the next list when the directory finds no UUID for the name.
+- A stored row and the kept state hold the player's UUID and no name. Code shows the name that the player directory gives for the UUID, so a new name shows everywhere without a rewrite. The directory keeps the latest name of each UUID for display however old it is, and `shown_name` gives the UUID itself until a lookup names it.
 
 ## Commands
 
-- A command is one `Definition` in the file of its family in `src/bridge/commands/`, listed in that file's `COMMANDS`. Its `run` says how it runs: the core answers, a guild command, or a query. A guild command keeps its game line, how it reads Hypixel's reply, and what it asks the officer first in its entry in `guild.rs`.
+- A command is one `Definition` in the file of its family in `src/bridge/commands/`, listed in that file's `COMMANDS`. Its `run` says how it runs: the core answers, the core answers without showing it in the game, the core answers on Discord only, an officer action that the core runs, such as a ban, a guild command, or a query. A guild command keeps its game line, how it reads Hypixel's reply, and what it asks the officer first in its entry in `guild.rs`.
 - A new family is a new file in `src/bridge/commands/`, and its `COMMANDS` join the chain in `all()` in `mod.rs`.
+
+## Panel pages
+
+- A page of the `/config` panel is one `Page`, listed once in `pages!` in `src/bridge/panel_pages.rs` with the page above it, which shows its section and which its Back button leads to. The `Page` gives the page's name, level, section on the page above it, blocks, control handler, and open and close hooks.
+- A guild page, which draws its own blocks and handles its own controls, has its own module, such as `members_page.rs`. The admin pages share `settings_pages.rs`, because each is a few lines: a heading over its settings, or for Hypixel one line of text. The topic pages and Staff are in `topic_pages.rs`, and a page of sections only is `Blocks::Topic`. The overview is in `panel_view.rs`, which lays out the panel.
+- A page fits one screen at 1080p. The tests hold each page to a budget of setting fields, which is lower for a page with a role or channel menu, because a scroll closes an open menu. A page over its budget moves settings to a sub-page.
+- A setting's entry in the table of `src/bridge/setting.rs` names its page and its field there. A page with settings only is a heading over its settings, which the table draws, so a new setting shows on its page without more code.
+- Discord's component limits are constants in `src/bridge/components.rs`, with the paging layout and the layout of sections that keep a page within them. `component_count` there counts a panel's components as the adapter draws them, and the tests hold every page to the limit of 40.
 
 ## Command replies
 
-- A command answers in two forms that show the same facts: one line in the game, and for a slash command an embed. Only the layout differs.
+- Every post, answer, alert, and audit entry on Discord is a card (`Card` in `src/bridge/cards.rs`), which the adapter sends with the `IS_COMPONENTS_V2` flag. Do not add an embed. The one exception is the `embed` chat style for relayed lines, whose embed is `ChatEmbed` in `src/bridge/chat_posts.rs`.
+- A card holds at most 4,000 characters of text. A long answer shortens itself, as /online ends with "and N more.".
+- A command answers in two forms that show the same facts: one line in the game, and for a slash command a card. Only the layout differs.
+- A command whose answer does not fit in one line, such as /list, runs on Discord only, as `Run::Discord`. It answers only the slash command, with no line in the game.
 - The bridge channel shows the answer to an in-game command as the game shows it, as one line.
-- The in-game line of a lookup reads `<Subject> for <player> (<profile>) is <value> | <detail> | <detail>`, for example `SkyBlock level for PolarBlunk (Apple) is 539.23 | 77 XP to level 540`. It has no colon, because bridge mods read the text before a colon as the author of a Discord message.
+- The in-game line follows the style in `docs/standards/answers.md`.
 
 ## Names
 

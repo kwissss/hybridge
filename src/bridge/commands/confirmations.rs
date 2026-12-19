@@ -2,153 +2,92 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::guild::{self, LOGOUT};
-use crate::bridge::commands::moderation::{ModerationRequest, audit};
-use crate::bridge::commands::{self, Level, result_embed};
-use crate::bridge::embeds::Embed;
-use crate::bridge::embeds::{GREEN, RED, YELLOW};
-use crate::bridge::{Action, Button, ButtonPress, Core, Interaction, ModalSubmit, Response};
+use crate::bridge::cards::{GREEN, RED, YELLOW};
+use crate::bridge::commands::{self};
+use crate::bridge::connection::NOT_CONNECTED;
+use crate::bridge::officer_actions::{OfficerAction, Reply};
+use crate::bridge::{Action, Button, ButtonPress, Card, Core, Interaction, ModalSubmit, Response};
 
 // An officer who does not confirm a kick in this time runs /kick again.
 const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
 const EXPIRED: &str = "Nobody confirmed it within a minute.";
+const CONFIRM: &str = "confirm:";
+const CANCEL: &str = "cancel:";
+// The form that asks for the player's name before a kick, a leave, or a logout.
+const CHECK: &str = "check:";
+
+// Whether the button confirms or cancels, and the ID of the confirmation.
+pub(in crate::bridge) fn confirmation_button(id: &str) -> Option<(bool, &str)> {
+    id.strip_prefix(CONFIRM)
+        .map(|id| (true, id))
+        .or_else(|| Some((false, id.strip_prefix(CANCEL)?)))
+}
+
+pub(in crate::bridge) fn check_form(id: &str) -> Option<NonZeroU64> {
+    id.strip_prefix(CHECK)?.parse().ok()
+}
 
 impl Core {
+    // The question comes as the answer to the officer's command, or in place of a deferred one.
     pub(in crate::bridge) fn ask_to_confirm(
         &mut self,
-        request: ModerationRequest,
+        action: OfficerAction,
         question: &str,
-        interaction: Interaction,
+        reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
-        let (embed, buttons) = self.confirmation(request, question, interaction.id, now);
-        vec![Action::Respond {
-            interaction,
-            response: Response::Buttons { embed, buttons },
-        }]
-    }
-
-    // The slash command was deferred while Hypixel showed the guild's name.
-    pub(in crate::bridge) fn confirm_leave(
-        &mut self,
-        request: ModerationRequest,
-        interaction: Interaction,
-        now: Instant,
-    ) -> Vec<Action> {
-        let question = guild::leave_question(&request.player, "");
-        let (embed, buttons) = self.confirmation(request, &question, interaction.id, now);
-        vec![Action::EditButtons {
-            token: interaction.token,
-            embed,
-            buttons,
-        }]
-    }
-
-    // The reply was deferred while Hybridge looked something up, such as the UUID for a ban.
-    pub(in crate::bridge) fn confirm_later(
-        &mut self,
-        request: ModerationRequest,
-        question: &str,
-        interaction: Interaction,
-        now: Instant,
-    ) -> Vec<Action> {
-        let (embed, buttons) = self.confirmation(request, question, interaction.id, now);
-        vec![Action::EditButtons {
-            token: interaction.token,
-            embed,
-            buttons,
-        }]
-    }
-
-    fn confirmation(
-        &mut self,
-        request: ModerationRequest,
-        question: &str,
-        id: NonZeroU64,
-        now: Instant,
-    ) -> (Embed, Vec<Button>) {
-        let embed = result_embed(request.definition.title, question, YELLOW);
+        let Some(interaction) = reply.interaction().cloned() else {
+            return vec![];
+        };
+        let id = interaction.id;
+        let card = Card::titled(action.definition.title, question, YELLOW);
         let buttons = vec![
             Button {
-                id: format!("confirm:{id}"),
+                id: format!("{CONFIRM}{id}"),
                 label: "Confirm",
                 danger: true,
             },
             Button {
-                id: format!("cancel:{id}"),
+                id: format!("{CANCEL}{id}"),
                 label: "Cancel",
                 danger: false,
             },
         ];
         self.moderation
             .confirmations
-            .insert(id, (request, now + CONFIRM_TIMEOUT));
-        (embed, buttons)
+            .insert(id, (action, now + CONFIRM_TIMEOUT));
+        vec![match reply {
+            Reply::New(_) => Action::Respond {
+                interaction,
+                response: Response::PrivateCard(Card { buttons, ..card }),
+            },
+            _ => Action::EditResponse {
+                token: interaction.token,
+                card: Card { buttons, ..card },
+            },
+        }]
     }
 
-    pub(in crate::bridge) fn button_pressed(
+    pub(in crate::bridge) fn confirmation_pressed(
         &mut self,
         press: ButtonPress,
+        confirmed: bool,
+        id: &str,
         now: Instant,
     ) -> Vec<Action> {
-        // The button under the link hint, which anyone in the channel can press.
-        if press.button == "link-code" {
-            return self.start_link(press.user, press.interaction, now);
-        }
-        if press.button == "unlink" {
-            return self.unlink(press.user, Level::Everyone, None, press.interaction);
-        }
-        // The auto-link notice is public, so only its member may use its button.
-        if let Some(member) = press.button.strip_prefix("unlink:") {
-            if member != press.user.to_string() {
-                return vec![Action::Respond {
-                    interaction: press.interaction,
-                    response: Response::Embed {
-                        embed: commands::failure_embed(
-                            commands::link::UNLINK.title,
-                            &format!(
-                                "This button is for <@{member}>. Run /unlink to remove your own link."
-                            ),
-                        ),
-                        ephemeral: true,
-                    },
-                }];
-            }
-            return self.unlink(press.user, Level::Everyone, None, press.interaction);
-        }
-        if let Some(player) = press.button.strip_prefix("join-accept:") {
-            let player = player.to_string();
-            return self.accept_pressed(press, player);
-        }
-        if let Some(action) = press.button.strip_prefix("waitlist:") {
-            let action = action.to_string();
-            return self.waitlist_pressed(press, &action, now);
-        }
-        if let Some(action) = press.button.strip_prefix("offer:") {
-            let action = action.to_string();
-            return self.offer_pressed(press, &action, now);
-        }
-        let ButtonPress {
-            interaction,
-            button,
-            ..
-        } = press;
-        let update = |embed| {
+        let interaction = press.interaction;
+        let update = |card| {
             vec![Action::Respond {
                 interaction: interaction.clone(),
-                response: Response::Update { embed },
+                response: Response::UpdateCard(card),
             }]
-        };
-        let (confirmed, id) = match button.split_once(':') {
-            Some(("confirm", id)) => (true, id),
-            Some(("cancel", id)) => (false, id),
-            _ => return vec![],
         };
         let confirmation = id
             .parse()
             .ok()
             .and_then(|id| self.moderation.confirmations.remove(&id));
         let Some((request, expires)) = confirmation else {
-            return update(commands::failure_embed(
+            return update(commands::failure_card(
                 "Expired",
                 "This confirmation expired. Run the command again.",
             ));
@@ -159,13 +98,13 @@ impl Core {
                 "This confirmation expired. Run /{} again.",
                 request.definition.name
             );
-            let mut actions = update(commands::failure_embed(title, &text));
-            actions.push(audit(&request, EXPIRED, YELLOW));
+            let mut actions = update(commands::failure_card(title, &text));
+            actions.push(request.audit(EXPIRED, YELLOW));
             return actions;
         }
         if !confirmed {
-            let mut actions = update(result_embed(title, "Cancelled.", YELLOW));
-            actions.push(audit(&request, "Cancelled before it ran.", YELLOW));
+            let mut actions = update(Card::titled(title, "Cancelled.", YELLOW));
+            actions.push(request.audit("Cancelled before it ran.", YELLOW));
             return actions;
         }
         // A kick, a leave, or a logout cannot be undone from Discord, so the member types the name.
@@ -174,7 +113,7 @@ impl Core {
             .as_ref()
             .expect("only commands with a name check ask first");
         let response = Response::Modal {
-            id: format!("check:{id}"),
+            id: format!("{CHECK}{id}"),
             title: check.title.into(),
             label: check.label.into(),
             description: format!("Type {} to {}.", request.player, check.action),
@@ -188,47 +127,38 @@ impl Core {
         }]
     }
 
-    pub(in crate::bridge) fn modal_submitted(
+    pub(in crate::bridge) fn name_check_submitted(
         &mut self,
         submit: ModalSubmit,
+        id: NonZeroU64,
         now: Instant,
     ) -> Vec<Action> {
         let ModalSubmit {
             interaction,
-            modal,
-            value,
+            values,
+            ..
         } = submit;
-        let Some(id) = modal
-            .strip_prefix("check:")
-            .and_then(|id| id.parse::<NonZeroU64>().ok())
-        else {
-            return vec![];
-        };
-        let Some((mut request, expires)) = self.moderation.confirmations.remove(&id) else {
+        let value = values.first().map_or("", String::as_str);
+        let Some((request, expires)) = self.moderation.confirmations.remove(&id) else {
             return vec![Action::Respond {
                 interaction,
-                response: Response::Update {
-                    embed: commands::failure_embed(
-                        "Expired",
-                        "This confirmation expired. Run the command again.",
-                    ),
-                },
+                response: Response::UpdateCard(commands::failure_card(
+                    "Expired",
+                    "This confirmation expired. Run the command again.",
+                )),
             }];
         };
         let title = request.definition.title;
         let refuse = |text: &str, interaction: Interaction| Action::Respond {
             interaction,
-            response: Response::Embed {
-                embed: commands::failure_embed(title, text),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(commands::failure_card(title, text)),
         };
         if now >= expires {
             let text = format!(
                 "This confirmation expired. Run /{} again.",
                 request.definition.name
             );
-            return vec![refuse(&text, interaction), audit(&request, EXPIRED, YELLOW)];
+            return vec![refuse(&text, interaction), request.audit(EXPIRED, YELLOW)];
         }
         let check = guild::of(request.definition)
             .name_check
@@ -246,24 +176,16 @@ impl Core {
             return self.log_out(request, interaction);
         }
         if !self.connections.minecraft() {
-            let offline = "The bridge is not connected to Hypixel.";
-            return vec![refuse(offline, interaction), audit(&request, offline, RED)];
+            return vec![
+                refuse(NOT_CONNECTED, interaction),
+                request.audit(NOT_CONNECTED, RED),
+            ];
         }
-        let embed = result_embed(
-            title,
-            &format!("{} **{}**…", check.doing, request.player),
-            YELLOW,
-        );
-        request.reply_token = interaction.token.clone();
-        self.queue_moderation(request);
-        vec![Action::Respond {
-            interaction,
-            response: Response::Update { embed },
-        }]
+        self.pass_gates(request, Reply::NameCheck(interaction), now)
     }
 
     // The login link goes to this reply too, so the admin can stay in their channel.
-    fn log_out(&mut self, request: ModerationRequest, interaction: Interaction) -> Vec<Action> {
+    fn log_out(&mut self, request: OfficerAction, interaction: Interaction) -> Vec<Action> {
         self.connections.plan_reconnect();
         self.bridge_account.logged_out();
         self.logout_reply = Some(interaction.token.clone());
@@ -271,13 +193,13 @@ impl Core {
             "Logging out **{}**. The login link follows here and in the log channel.",
             request.player
         );
-        let embed = result_embed(request.definition.title, &text, YELLOW);
+        let card = Card::titled(request.definition.title, &text, YELLOW);
         vec![
             Action::Respond {
                 interaction,
-                response: Response::Update { embed },
+                response: Response::UpdateCard(card),
             },
-            audit(&request, "Logged out. A new login starts.", GREEN),
+            request.audit("Logged out. A new login starts.", GREEN),
             Action::Logout,
         ]
     }
@@ -293,7 +215,7 @@ impl Core {
         expired
             .into_iter()
             .filter_map(|id| self.moderation.confirmations.remove(&id))
-            .map(|(request, _)| audit(&request, EXPIRED, YELLOW))
+            .map(|(request, _)| request.audit(EXPIRED, YELLOW))
             .collect()
     }
 }

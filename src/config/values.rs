@@ -1,7 +1,5 @@
 use std::num::NonZeroU64;
 
-use crate::bridge::LinkEncoder;
-
 pub struct Secret(String);
 
 impl Secret {
@@ -39,6 +37,12 @@ impl Show for u16 {
     }
 }
 
+impl Show for NonZeroU64 {
+    fn show(&self) -> String {
+        self.to_string()
+    }
+}
+
 impl<T: Show> Show for Option<T> {
     fn show(&self) -> String {
         self.as_ref().map_or_else(|| "none".into(), Show::show)
@@ -48,17 +52,6 @@ impl<T: Show> Show for Option<T> {
 pub(crate) trait Value: Sized {
     const EXPECTED: &'static str;
     fn parse(text: &str) -> Option<Self>;
-}
-
-impl Value for Vec<NonZeroU64> {
-    const EXPECTED: &'static str = "a list of Discord role IDs";
-    fn parse(text: &str) -> Option<Self> {
-        text.split(',')
-            .map(str::trim)
-            .filter(|id| !id.is_empty())
-            .map(|id| id.parse().ok())
-            .collect()
-    }
 }
 
 impl Value for String {
@@ -90,51 +83,8 @@ impl Value for u16 {
 }
 
 impl Value for NonZeroU64 {
-    const EXPECTED: &'static str = "a Discord channel ID";
+    const EXPECTED: &'static str = "a Discord server ID";
     fn parse(text: &str) -> Option<Self> {
         text.parse().ok()
-    }
-}
-
-impl Value for LinkEncoder {
-    const EXPECTED: &'static str = "pridge or none";
-    fn parse(text: &str) -> Option<Self> {
-        match text {
-            "pridge" => Some(LinkEncoder::Pridge),
-            "none" => Some(LinkEncoder::Placeholder),
-            _ => None,
-        }
-    }
-}
-
-impl Value for Vec<String> {
-    const EXPECTED: &'static str = "a list of words";
-    fn parse(text: &str) -> Option<Self> {
-        Some(
-            text.split(',')
-                .map(str::trim)
-                .filter(|word| !word.is_empty())
-                .map(String::from)
-                .collect(),
-        )
-    }
-}
-
-// A Discord role for each guild rank. In a variable: Officer=123,Member=456.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct RankRoles(pub Vec<(String, NonZeroU64)>);
-
-impl Value for RankRoles {
-    const EXPECTED: &'static str = "rank names with role IDs, such as Officer=123,Member=456";
-    fn parse(text: &str) -> Option<Self> {
-        text.split(',')
-            .map(str::trim)
-            .filter(|pair| !pair.is_empty())
-            .map(|pair| {
-                let (rank, role) = pair.split_once('=')?;
-                Some((rank.trim().to_string(), role.trim().parse().ok()?))
-            })
-            .collect::<Option<Vec<_>>>()
-            .map(RankRoles)
     }
 }

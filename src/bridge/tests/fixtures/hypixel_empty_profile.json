@@ -1,0 +1,21 @@
+{
+  "success": true,
+  "profiles": [
+    {
+      "profile_id": "72ba53cb-97c9-42ec-921d-9f76d06656a9",
+      "cute_name": "Cucumber",
+      "selected": false,
+      "members": {
+        "02dc5178f7ec425484011a57a7442a2f": {
+          "leveling": {
+            "experience": 25
+          },
+          "player_data": {
+            "experience": {}
+          },
+          "profile": {}
+        }
+      }
+    }
+  ]
+}

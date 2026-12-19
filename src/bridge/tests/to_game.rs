@@ -94,8 +94,8 @@ fn stickers_become_a_placeholder() {
 
 #[test]
 fn replies_name_the_target() {
-    let chat = |rank: &str, name: &str| PostedEmbed {
-        author: format!("{rank}{name}"),
+    let chat = |name: &str| PostedEmbed {
+        author: name.into(),
         icon_url: Some(format!("https://mc-heads.net/avatar/{name}")),
     };
     let bridge_post = |embeds: Vec<PostedEmbed>| Reply {
@@ -104,7 +104,12 @@ fn replies_name_the_target() {
             username: "hybridge".into(),
             bot: true,
         },
-        bridge_post: Some(embeds),
+        bridge_post: Some(BridgePost::Embeds(embeds)),
+        message: MESSAGE_ID,
+    };
+    let bridge_card = |text: &str| Reply {
+        bridge_post: Some(BridgePost::Card(text.into())),
+        ..bridge_post(Vec::new())
     };
     let cases = [
         (
@@ -112,6 +117,7 @@ fn replies_name_the_target() {
             Reply {
                 author: user("Bob"),
                 bridge_post: None,
+                message: MESSAGE_ID,
             },
             "Alice [to] Bob: hi",
         ),
@@ -120,23 +126,19 @@ fn replies_name_the_target() {
             Reply {
                 author: user("[Bob]"),
                 bridge_post: None,
+                message: MESSAGE_ID,
             },
             "Alice [to] Bob: hi",
         ),
         (
             "reply to a relayed guild chat line",
-            bridge_post(vec![chat("[MVP+] ", "Steve_99")]),
+            bridge_post(vec![chat("Steve_99")]),
             "Alice [to] Steve_99: hi",
         ),
         (
             "reply to a post with one player in two embeds",
-            bridge_post(vec![chat("[MVP+] ", "Steve"), chat("[MVP+] ", "Steve")]),
+            bridge_post(vec![chat("Steve"), chat("Steve")]),
             "Alice [to] Steve: hi",
-        ),
-        (
-            "reply to a post with several players",
-            bridge_post(vec![chat("[MVP+] ", "Steve"), chat("", "Alex")]),
-            "Alice: hi",
         ),
         (
             "reply to a command answer of the bridge",
@@ -155,6 +157,26 @@ fn replies_name_the_target() {
             "Alice: hi",
         ),
         (
+            "reply to a relayed line in the card style",
+            bridge_card("**Steve\\_99**\nhi all\nanyone?"),
+            "Alice [to] Steve_99: hi",
+        ),
+        (
+            "reply to a relayed line in the card style with the player's head",
+            bridge_card("<:8667ba71b85a4004af54457a9734eed7:77>\u{2002}**Steve**\nhi all"),
+            "Alice [to] Steve: hi",
+        ),
+        (
+            "reply to a notice card of the bridge",
+            bridge_card("**Hybridge is online.**"),
+            "Alice: hi",
+        ),
+        (
+            "reply to a card of the bridge whose title is no player name",
+            bridge_card("**Microsoft login**\nLog in the bridge account here."),
+            "Alice: hi",
+        ),
+        (
             "reply to another bot",
             Reply {
                 author: DiscordUser {
@@ -163,6 +185,7 @@ fn replies_name_the_target() {
                     bot: true,
                 },
                 bridge_post: None,
+                message: MESSAGE_ID,
             },
             "Alice [to] hybridge: hi",
         ),
@@ -253,6 +276,22 @@ fn a_message_that_fills_one_line_stays_whole() {
     let sent = core.handle(discord("Alice", &text), now);
     assert_eq!(sent, [gc(&format!("Alice: {text}"))]);
     assert_eq!(format!("gc Alice: {text}").len(), 255);
+}
+
+// A vanilla server disconnects a client whose chat command holds a section sign or a control
+// character.
+#[test]
+fn section_signs_and_control_characters_never_reach_the_game() {
+    let (mut core, now) = connected_core();
+    let message = Event::DiscordMessage(Box::new(DiscordMessage {
+        author: user("Al§ice\u{7f}"),
+        names: MentionNames {
+            users: HashMap::from([(1, "B\u{1}ob§".into())]),
+            ..MentionNames::default()
+        },
+        ..message("§chi\u{0} <@1>\u{9b}!")
+    }));
+    assert_eq!(core.handle(message, now), [gc("Alice: chi @Bob!")]);
 }
 
 #[test]

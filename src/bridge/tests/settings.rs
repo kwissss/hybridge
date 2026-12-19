@@ -1,0 +1,301 @@
+use super::panel::{PANEL, click, input, open, panel_of, text};
+use super::setting_entries::audits;
+use super::*;
+
+fn panel_button(id: &str, label: &str, style: Style) -> PanelButton {
+    PanelButton {
+        id: format!("cfg:{PANEL}:{id}"),
+        label: label.into(),
+        style,
+    }
+}
+
+fn last_blocks(actions: &[Action], count: usize) -> Vec<Block> {
+    let blocks = &panel_of(actions).blocks;
+    blocks[blocks.len() - count..].to_vec()
+}
+
+fn joining_changed() -> Settings {
+    settings()
+        .with_auto_accept(true)
+        .with_welcome(true)
+        .with_welcome_template("Hi {player}".into())
+}
+
+#[test]
+fn reset_to_defaults_asks_first_and_resets_every_setting_of_its_page_on_reset() {
+    let (mut core, now) = ready_core_with(joining_changed());
+    open(&mut core, now);
+    core.handle(click("area:joining", &[], "b0"), now);
+    let asked = core.handle(click("reset:joining", &[], "b1"), now);
+    assert_eq!(audits(&asked), Vec::<String>::new());
+    assert_eq!(
+        last_blocks(&asked, 2),
+        [
+            Block::Text("Reset all settings on this page?".into()),
+            Block::Buttons(vec![
+                panel_button("confirm_reset:joining", "Reset", Style::Danger),
+                panel_button("cancel_reset:joining", "Cancel", Style::Secondary),
+            ]),
+        ]
+    );
+    let actions = core.handle(click("confirm_reset:joining", &[], "b2"), now);
+    assert_eq!(
+        audits(&actions),
+        [
+            "Auto-accept · Members › Joining\n**Before:** on\n**After:** off",
+            "Welcome message · Members › Joining\n**Before:** on\n**After:** off",
+            "Welcome template · Members › Joining\n**Before:** `Hi {player}`\n**After:** `Welcome to the guild, {player}!`",
+        ]
+    );
+}
+
+#[test]
+fn cancel_returns_the_reset_row_and_changes_nothing() {
+    let (mut core, now) = ready_core_with(joining_changed());
+    open(&mut core, now);
+    core.handle(click("area:joining", &[], "b0"), now);
+    core.handle(click("reset:joining", &[], "b1"), now);
+    let cancelled = core.handle(click("cancel_reset:joining", &[], "b2"), now);
+    assert_eq!(audits(&cancelled), Vec::<String>::new());
+    assert_eq!(
+        last_blocks(&cancelled, 1),
+        [Block::Buttons(vec![
+            panel_button("area:members_topic", "Back", Style::Secondary),
+            panel_button("reset:joining", "Reset to defaults", Style::Danger),
+        ])]
+    );
+}
+
+// A new setting in the table shows on its page without an edit of the page.
+#[test]
+fn each_page_shows_each_of_its_settings() {
+    let var = |key: Key| format!("HYBRIDGE__{}", key.name().to_uppercase());
+    // A setting that needs a switch shows only while the switch is on.
+    let (mut core, now) = ready_core_with(
+        settings()
+            .with_auto_accept(true)
+            .with_welcome(true)
+            .with_sync_nicknames(true)
+            .with_sources(
+                KEYS.into_iter()
+                    .map(|key| (key, Source::Env { var: var(key) }))
+                    .collect(),
+            ),
+    );
+    let pages = [
+        (Key::GuildChannel, "channels"),
+        (Key::OfficerChannel, "channels"),
+        (Key::LogChannel, "bridge_topic"),
+        (Key::NotificationChannel, "channels"),
+        (Key::OfficerRoles, "access"),
+        (Key::AdminRoles, "access"),
+        (Key::KickLimit, "limits"),
+        (Key::MuteLimit, "limits"),
+        (Key::BanLimit, "limits"),
+        (Key::KickApproval, "limits"),
+        (Key::BanApproval, "limits"),
+        (Key::DemoteApproval, "limits"),
+        (Key::VerifiedRole, "roles"),
+        (Key::GuildMemberRoles, "roles"),
+        (Key::JoinRoles, "roles"),
+        (Key::RankRoles, "rank_roles"),
+        (Key::SyncNicknames, "nicknames"),
+        (Key::NicknameExemptRoles, "nicknames"),
+        (Key::AutoLink, "roles"),
+        (Key::Prefix, "messages"),
+        (Key::ChatStyle, "messages"),
+        (Key::LinkEncoder, "messages"),
+        (Key::FilteredWords, "messages"),
+        (Key::LoginNotices, "notifications"),
+        (Key::HypixelStatus, "news"),
+        (Key::SkyBlockUpdates, "news"),
+        (Key::AutoAccept, "joining"),
+        (Key::MinLevel, "joining"),
+        (Key::WaitlistChannel, "joining"),
+        (Key::Welcome, "joining"),
+        (Key::WelcomeTemplate, "joining"),
+        (Key::MaxInactivity, "members"),
+        (Key::PurgeLastSeen, "purge"),
+        (Key::PurgeExperience, "purge"),
+        (Key::PurgeNewMembers, "purge"),
+        (Key::ProtectedRanks, "purge"),
+        (Key::AutoRanks, "auto_ranks"),
+    ];
+    let listed: Vec<Key> = pages.iter().map(|(key, _)| *key).collect();
+    assert!(
+        KEYS.iter().all(|key| listed.contains(key)),
+        "a key has no page here"
+    );
+    for (key, page) in pages {
+        let opened = core.handle(
+            input(&format!("open:{page}"), &[], &[ADMIN_ROLE], false, "t1"),
+            now,
+        );
+        let shown = text(panel_of(&opened));
+        assert!(
+            shown.contains(&format!("Set by `{}`", var(key))),
+            "{key:?} on {page}: {shown}"
+        );
+    }
+}
+
+// A setting that only matters while a switch is on hides while the switch is off, whether the
+// panel or a variable sets either one, and shows again on the redraw that turns the switch on.
+#[test]
+fn a_setting_hides_while_the_switch_that_it_needs_is_off() {
+    let pairs = [
+        ("joining", Key::AutoAccept, Key::MinLevel, "**Minimum level"),
+        (
+            "joining",
+            Key::Welcome,
+            Key::WelcomeTemplate,
+            "**Welcome message",
+        ),
+    ];
+    let from_variable = |key: Key| {
+        let var = format!("HYBRIDGE__{}", key.name().to_uppercase());
+        (key, Source::Env { var })
+    };
+    for (page, switch, setting, title) in pairs {
+        let opened = |core: &mut Core, now: Instant| {
+            let actions = core.handle(
+                input(&format!("open:{page}"), &[], &[ADMIN_ROLE], false, "t1"),
+                now,
+            );
+            text(panel_of(&actions))
+        };
+        for sources in [vec![], vec![from_variable(setting)]] {
+            let (mut core, now) = ready_core_with(settings().with_sources(sources));
+            let shown = opened(&mut core, now);
+            assert!(!shown.contains(title), "{setting:?} on {page}: {shown}");
+            let on = core.handle(click(&format!("toggle:{}", switch.name()), &[], "b1"), now);
+            let shown = text(panel_of(&on));
+            assert!(shown.contains(title), "{setting:?} on {page}: {shown}");
+        }
+        let (mut core, now) = ready_core_with(settings().with_sources(vec![from_variable(switch)]));
+        let shown = opened(&mut core, now);
+        assert!(!shown.contains(title), "{setting:?} on {page}: {shown}");
+    }
+}
+
+// Each pick-one setting's menu, then each choice picked in turn with its name in the audit entry.
+#[test]
+fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
+    type Pairs = &'static [(&'static str, &'static str)];
+    let cases: [(&str, &str, &str, Pairs, Pairs); 3] = [
+        (
+            "messages",
+            "relay.chat_style",
+            "embed",
+            &[
+                ("Embed with head and name", "embed"),
+                ("Card with name", "card"),
+                ("Card as the player", "player_card"),
+                ("Text as the player", "player"),
+            ],
+            &[
+                (
+                    "card",
+                    "Chat style · Chat › Messages\n**Before:** embed\n**After:** card",
+                ),
+                (
+                    "player_card",
+                    "Chat style · Chat › Messages\n**Before:** card\n**After:** card as the player",
+                ),
+                (
+                    "player",
+                    "Chat style · Chat › Messages\n**Before:** card as the player\n**After:** text as the player",
+                ),
+                (
+                    "embed",
+                    "Chat style · Chat › Messages\n**Before:** text as the player\n**After:** embed",
+                ),
+            ],
+        ),
+        (
+            "messages",
+            "relay.link_encoder",
+            "pridge",
+            &[("Pridge links", "pridge"), ("[link] and [image]", "none")],
+            &[
+                (
+                    "none",
+                    "Link format · Chat › Messages\n**Before:** Pridge\n**After:** [link] and [image]",
+                ),
+                (
+                    "pridge",
+                    "Link format · Chat › Messages\n**Before:** [link] and [image]\n**After:** Pridge",
+                ),
+            ],
+        ),
+        (
+            "notifications",
+            "guild_notifications.logins",
+            "latest",
+            &[
+                ("All logins and logouts", "on"),
+                ("Only each player's latest", "latest"),
+                ("Off", "off"),
+            ],
+            &[
+                (
+                    "on",
+                    "Login notices · Chat › Guild notifications\n**Before:** latest only\n**After:** all",
+                ),
+                (
+                    "off",
+                    "Login notices · Chat › Guild notifications\n**Before:** all\n**After:** off",
+                ),
+                (
+                    "latest",
+                    "Login notices · Chat › Guild notifications\n**Before:** off\n**After:** latest only",
+                ),
+            ],
+        ),
+    ];
+    for (page, name, selected, choices, picks) in cases {
+        let (mut core, now) = ready_core();
+        open(&mut core, now);
+        let shown = core.handle(click(&format!("area:{page}"), &[], "b1"), now);
+        let id = format!("cfg:{PANEL}:set:{name}");
+        let menu = panel_of(&shown)
+            .blocks
+            .iter()
+            .find_map(|block| match block {
+                Block::Select(select @ Select::Choice { id: found, .. }) if *found == id => {
+                    Some(select.clone())
+                }
+                _ => None,
+            });
+        assert_eq!(
+            menu,
+            Some(Select::Choice {
+                id: id.clone(),
+                placeholder: "Pick one".into(),
+                options: choices
+                    .iter()
+                    .map(|&(label, value)| (label.into(), value.into()))
+                    .collect(),
+                selected: selected.into(),
+            }),
+            "{name}"
+        );
+        for (value, expected) in picks {
+            let actions = core.handle(click(&format!("set:{name}"), &[value], "b2"), now);
+            assert_eq!(audits(&actions), [*expected], "{name} {value}");
+        }
+    }
+}
+
+// Nickname sync renames members as soon as it turns on, so the exceptions stay in view to be set
+// before that.
+#[test]
+fn nickname_exceptions_show_while_nickname_sync_is_off() {
+    let (mut core, now) = ready_core_with(settings());
+    let opened = core.handle(
+        input("open:nicknames", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    assert!(text(panel_of(&opened)).contains("**Exceptions"));
+}

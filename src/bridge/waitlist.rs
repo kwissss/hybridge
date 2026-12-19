@@ -1,11 +1,22 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::commands::result_embed;
-use super::embeds::{Embed, GREEN, RED, YELLOW, alert};
+use super::cards::{GREEN, RED, YELLOW, alert};
+use super::disabled::Feature;
 use super::offers::{Held, Offer};
-use super::panel_pages::Area;
-use super::{Action, Button, ButtonPress, Core, MessageRef, Response};
+use super::posts::Owner;
+use super::{
+    Action, Button, ButtonPress, Card, Core, MessageRef, Part, PlayerUuid, Post, Response,
+};
+
+// Each player in line fills one cell, so a longer queue shows a full bar.
+const BAR_CELLS: usize = 10;
+const SIGN_UP: &str = "waitlist:";
+
+// What a button of the sign-up message does: join or leave.
+pub(super) fn sign_up_button(id: &str) -> Option<&str> {
+    id.strip_prefix(SIGN_UP)
+}
 
 // The waitlist as the store keeps it.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -27,6 +38,8 @@ pub struct Waitlist {
     // A read of the guild info for a free slot is on its way.
     pub(super) checking: bool,
     pub(super) last_check: Option<Instant>,
+    // The sign-up message waits for Discord to tell whether the bot can post in its channel.
+    pub(super) sign_up_waits: bool,
 }
 
 impl Waitlist {
@@ -56,23 +69,26 @@ pub(super) fn waiting(count: usize) -> String {
     }
 }
 
-fn sign_up_embed(count: usize) -> Embed {
-    let text = format!(
-        "The guild is full. Press **Join** to wait in line for a free slot. Hybridge sends you a DM when a slot is yours. You need a linked Minecraft account, so run /link first.\n\n**{}**",
-        waiting(count)
-    );
-    result_embed("Waitlist", &text, GREEN)
+fn sign_up_card(count: usize) -> Card {
+    let filled = count.min(BAR_CELLS);
+    let bar = "🟩".repeat(filled) + &"⬜".repeat(BAR_CELLS - filled);
+    let sections = vec![
+        "## ⏳ Waitlist\nThe guild is full. Press **Join** to wait for a free slot. You get a DM when it's yours.".into(),
+        format!("{bar}\n**{}**", waiting(count)),
+        "-# You need a linked Minecraft account. Run /link first.".into(),
+    ];
+    Card::new(GREEN, None, sections, sign_up_buttons())
 }
 
 fn sign_up_buttons() -> Vec<Button> {
     vec![
         Button {
-            id: "waitlist:join".into(),
+            id: format!("{SIGN_UP}join"),
             label: "Join",
             danger: false,
         },
         Button {
-            id: "waitlist:leave".into(),
+            id: format!("{SIGN_UP}leave"),
             label: "Leave",
             danger: false,
         },
@@ -80,29 +96,33 @@ fn sign_up_buttons() -> Vec<Button> {
 }
 
 fn closed(message: MessageRef) -> Action {
+    let text = "## ⏳ Waitlist\nThe waitlist is closed.".to_string();
     Action::EditMessage {
         message,
-        embed: result_embed("Waitlist", "The waitlist is closed.", RED),
-        buttons: sign_up_buttons(),
+        card: Card::new(RED, None, vec![text], sign_up_buttons()),
         enabled: false,
     }
 }
 
 impl Core {
     pub(super) fn waitlist_open(&self) -> bool {
-        self.settings.waitlist_channel.is_some()
+        self.can_run(Feature::Waitlist)
+    }
+
+    pub(super) fn waitlist_sign_up(&self) -> Option<NonZeroU64> {
+        self.waitlist.sign_up.map(|message| message.channel)
     }
 
     // The place of a player in the queue, counted from 1, through their link.
-    pub(super) fn queue_place(&self, player: &str) -> Option<usize> {
-        let member = self.links.of_player(player)?.discord;
+    pub(super) fn queue_place(&self, uuid: PlayerUuid) -> Option<usize> {
+        let member = self.link_of_uuid(uuid)?.discord;
         Some(self.waitlist.queue_index(member)? + 1)
     }
 
     // A sign-up message that went missing, such as after a failed post, comes back at start.
     pub(super) fn start_waitlist(&mut self, now: Instant) -> Vec<Action> {
         self.start_offers(now);
-        match (self.settings.waitlist_channel, self.waitlist.sign_up) {
+        match (self.settings.waitlist_channel(), self.waitlist.sign_up) {
             (Some(channel), Some(message)) if message.channel == channel => vec![],
             _ => self.waitlist_moved(now),
         }
@@ -120,30 +140,45 @@ impl Core {
         if !actions.is_empty() {
             actions.push(self.save_waitlist(now));
         }
-        if let Some(channel) = self.settings.waitlist_channel {
-            actions.push(Action::PostSignUp {
-                channel,
-                embed: sign_up_embed(self.waitlist.queue.len()),
-                buttons: sign_up_buttons(),
-            });
+        self.waitlist.sign_up_waits = !self.access().known();
+        if self.waitlist.sign_up_waits {
+            return actions;
         }
+        if let Some(channel) = self.access().waitlist_channel() {
+            let card = sign_up_card(self.waitlist.queue.len());
+            let (_, post) = self
+                .posts
+                .post(Owner::SignUp(channel), Post::Card { channel, card });
+            actions.push(post);
+        }
+        actions
+    }
+
+    // The sign-up message leaves with the bridge's server. Only a bot that is still on that
+    // server can close it.
+    pub(super) fn forget_sign_up(&mut self, close: bool, now: Instant) -> Vec<Action> {
+        let Some(message) = self.waitlist.sign_up.take() else {
+            return vec![];
+        };
+        let mut actions: Vec<Action> = close.then(|| closed(message)).into_iter().collect();
+        actions.push(self.save_waitlist(now));
         actions
     }
 
     pub(super) fn sign_up_posted(
         &mut self,
         channel: NonZeroU64,
-        message: Option<NonZeroU64>,
+        message: Option<MessageRef>,
         now: Instant,
     ) -> Vec<Action> {
-        let current = self.settings.waitlist_channel == Some(channel);
+        let current = self.settings.waitlist_channel() == Some(channel);
         match message {
             Some(message) if current => {
-                self.waitlist.sign_up = Some(MessageRef { channel, message });
+                self.waitlist.sign_up = Some(message);
                 vec![self.save_waitlist(now)]
             }
             // The channel changed while Discord posted it.
-            Some(message) => vec![closed(MessageRef { channel, message })],
+            Some(message) => vec![closed(message)],
             None if current => {
                 let text = format!(
                     "Hybridge could not post the waitlist sign-up message in <#{channel}>. Check that the bot can view and post in that channel."
@@ -162,10 +197,7 @@ impl Core {
     ) -> Vec<Action> {
         let reply = |text: &str, color| Action::Respond {
             interaction: press.interaction.clone(),
-            response: Response::Embed {
-                embed: result_embed("Waitlist", text, color),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(Card::titled("Waitlist", text, color)),
         };
         let member = press.user;
         let place = self.waitlist.queue_index(member);
@@ -184,17 +216,20 @@ impl Core {
                     let text = "You need a linked Minecraft account to join the waitlist. Run /link first.";
                     return vec![reply(text, RED)];
                 };
-                if self.roster_lists(&link.minecraft) == Some(true) {
+                if self.listed(link.uuid) == Some(true) {
                     return vec![reply("You are already in the guild.", RED)];
+                }
+                if self.bans.of(link.uuid).is_some() {
+                    let text = "You are banned from the guild, so you can't join the waitlist.";
+                    return vec![reply(text, RED)];
                 }
                 self.waitlist.queue.push(member);
                 let text = format!(
-                    "You are number {} on the waitlist. Hybridge sends you a DM when a slot is yours.",
+                    "You're number {} on the waitlist. You get a DM when a slot is yours.",
                     self.waitlist.queue.len()
                 );
                 let mut actions = vec![reply(&text, GREEN)];
                 actions.extend(self.queue_changed(now));
-                actions.extend(self.redraw_panels(|area| area == Area::Joining));
                 self.check_slots(now);
                 actions
             }
@@ -202,7 +237,6 @@ impl Core {
                 self.waitlist.queue.remove(index);
                 let mut actions = vec![reply("You left the waitlist.", GREEN)];
                 actions.extend(self.queue_changed(now));
-                actions.extend(self.redraw_panels(|area| area == Area::Joining));
                 actions
             }
             ("leave", None) => vec![reply("You are not on the waitlist.", RED)],
@@ -223,8 +257,23 @@ impl Core {
         self.waitlist.queue.remove(index);
         let mut actions = self.queue_changed(now);
         let text = format!("<@{officer}> removed <@{member}> from the waitlist.");
-        actions.push(Action::audit(result_embed("Waitlist", &text, YELLOW)));
+        actions.push(Action::audit(Card::titled("Waitlist", &text, YELLOW)));
         actions
+    }
+
+    // A banned player would only waste a slot.
+    pub(super) fn ban_left_queue(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
+        let before = self.waitlist.queue.len();
+        let links = &self.links;
+        self.waitlist.queue.retain(|member| {
+            links
+                .of_discord(*member)
+                .is_none_or(|link| link.uuid != uuid)
+        });
+        if self.waitlist.queue.len() == before {
+            return vec![];
+        }
+        self.queue_changed(now)
     }
 
     pub(super) fn queue_changed(&mut self, now: Instant) -> Vec<Action> {
@@ -232,8 +281,7 @@ impl Core {
         if let Some(message) = self.waitlist.sign_up {
             actions.push(Action::EditMessage {
                 message,
-                embed: sign_up_embed(self.waitlist.queue.len()),
-                buttons: sign_up_buttons(),
+                card: sign_up_card(self.waitlist.queue.len()),
                 enabled: true,
             });
         }
@@ -241,7 +289,7 @@ impl Core {
     }
 
     pub(super) fn save_waitlist(&self, now: Instant) -> Action {
-        Action::SaveWaitlist(WaitlistState {
+        Action::Save(Part::Waitlist(WaitlistState {
             queue: self.waitlist.queue.clone(),
             sign_up: self.waitlist.sign_up,
             offers: self
@@ -250,6 +298,6 @@ impl Core {
                 .iter()
                 .map(|held| held.stored(now))
                 .collect(),
-        })
+        }))
     }
 }

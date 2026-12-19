@@ -1,13 +1,15 @@
 use std::time::{Duration, Instant};
 
-use super::{Definition, Invocation, Level, Run, all, result_embed, works_in_game};
-use crate::bridge::embeds::{Embed, GREEN, RED};
-use crate::bridge::{Action, Core, Requester, Response};
+use super::{Definition, Invocation, Level, Run, all, officer_prefix, works_in_game};
+use crate::bridge::answer_style::{duration, plural};
+use crate::bridge::cards::{GREEN, RED};
+use crate::bridge::{Action, Card, Core, Requester, Response};
 
 pub const STATUS: Definition = Definition {
     name: "status",
+    aliases: &[],
     title: "Status",
-    description: "Show whether the bridge is connected to Hypixel and Discord",
+    description: "Show if the bridge is connected to Hypixel and Discord",
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
     arguments: &[],
@@ -16,6 +18,7 @@ pub const STATUS: Definition = Definition {
 
 pub const HELP: Definition = Definition {
     name: "help",
+    aliases: &[],
     title: "Help",
     description: "List the commands",
     level: Level::Everyone,
@@ -26,6 +29,7 @@ pub const HELP: Definition = Definition {
 
 pub const RECONNECT: Definition = Definition {
     name: "reconnect",
+    aliases: &[],
     title: "Reconnect",
     description: "Start a new Minecraft session",
     level: Level::Admin,
@@ -39,17 +43,15 @@ pub(super) const COMMANDS: &[Definition] = &[STATUS, HELP, RECONNECT];
 fn status(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let (minecraft, discord) = (core.connections.minecraft(), core.connections.discord());
     let uptime = now.duration_since(core.started.unwrap_or(now));
-    let line = status_line(minecraft, discord, uptime);
+    let queued = core.send_queue.messages();
+    let line = status_line(minecraft, discord, uptime, queued);
     match invocation.requester {
         Requester::Game(chat) => core.reply_in_game(chat, line, now),
         Requester::Slash(interaction, chat) => {
             core.answer_in_game(chat, line);
             vec![Action::Respond {
                 interaction,
-                response: Response::Embed {
-                    embed: status_embed(minecraft, discord, uptime, core.send_queue.messages()),
-                    ephemeral: false,
-                },
+                response: Response::Card(status_card(minecraft, discord, uptime, queued)),
             }]
         }
     }
@@ -58,15 +60,12 @@ fn status(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
 fn help(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     match invocation.requester {
         Requester::Game(chat) => {
-            let line = help_line(&core.settings.command_prefix);
+            let line = help_line(core.settings.command_prefix());
             core.reply_in_game(chat, line, now)
         }
         Requester::Slash(interaction, _) => vec![Action::Respond {
             interaction,
-            response: Response::Embed {
-                embed: help_embed(),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(help_card(core.settings.command_prefix())),
         }],
     }
 }
@@ -79,10 +78,7 @@ fn reconnect(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action>
     // A reconnect concerns everyone, so the answer is public.
     let mut actions = vec![Action::Respond {
         interaction,
-        response: Response::Embed {
-            embed: reconnect_embed(core.connections.minecraft()),
-            ephemeral: false,
-        },
+        response: Response::Card(reconnect_card(core.connections.minecraft())),
     }];
     if core.connections.plan_reconnect() {
         actions.push(Action::ReconnectMinecraft);
@@ -94,12 +90,18 @@ fn reconnect(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action>
 fn help_line(prefix: &str) -> String {
     let names: Vec<String> = all()
         .filter(|definition| works_in_game(definition))
-        .map(|definition| format!("{prefix}{}", definition.name))
+        .map(
+            |definition| match aliases(definition, |alias| format!("{prefix}{alias}")) {
+                Some(aliases) => format!("{prefix}{} ({aliases})", definition.name),
+                None => format!("{prefix}{}", definition.name),
+            },
+        )
         .collect();
-    format!("Commands: {}", names.join(", "))
+    let (last, others) = names.split_last().expect("some commands work in the game");
+    format!("The commands are {} and {last}.", others.join(", "))
 }
 
-fn help_embed() -> Embed {
+fn help_card(prefix: &str) -> Card {
     let mut text = String::new();
     for level in [Level::Everyone, Level::Officer, Level::Admin] {
         text.push_str(&format!("**For {}**\n", level.members()));
@@ -115,66 +117,69 @@ fn help_embed() -> Embed {
                             format!("{usage} [{}]", argument.name)
                         }
                     });
-            text.push_str(&format!("`/{usage}` · {}\n", definition.description));
+            let mut written = match officer_prefix(definition) {
+                true => format!("`/{usage}` or `{prefix}{usage}`"),
+                false => format!("`/{usage}`"),
+            };
+            if let Some(aliases) = aliases(definition, |alias| format!("`{prefix}{alias}`")) {
+                written.push_str(&format!(" ({aliases})"));
+            }
+            text.push_str(&format!("{written} · {}\n", definition.description));
         }
     }
-    result_embed(HELP.title, text.trim_end(), GREEN)
+    Card::titled(HELP.title, text.trim_end(), GREEN)
+}
+
+fn aliases(definition: &Definition, written: impl Fn(&str) -> String) -> Option<String> {
+    let aliases: Vec<String> = definition
+        .aliases
+        .iter()
+        .map(|alias| written(alias))
+        .collect();
+    (!aliases.is_empty()).then(|| aliases.join(", "))
 }
 
 fn state(up: bool) -> &'static str {
     if up { "connected" } else { "disconnected" }
 }
 
-fn status_line(minecraft: bool, discord: bool, uptime: Duration) -> String {
-    format!(
+fn waiting(queued: usize) -> String {
+    format!("{} waiting to send", plural(queued as u64, "line"))
+}
+
+fn status_line(minecraft: bool, discord: bool, uptime: Duration, queued: usize) -> String {
+    let mut line = format!(
         "Hypixel {}, Discord {}, up {}",
         state(minecraft),
         state(discord),
-        hours_minutes_seconds(uptime)
-    )
+        duration(uptime)
+    );
+    if queued > 0 {
+        line.push_str(&format!(", {}", waiting(queued)));
+    }
+    line + "."
 }
 
-fn hours_minutes_seconds(duration: Duration) -> String {
-    let seconds = duration.as_secs();
-    format!(
-        "{}h {}m {}s",
-        seconds / 3600,
-        seconds / 60 % 60,
-        seconds % 60
-    )
-}
-
-fn status_embed(minecraft: bool, discord: bool, uptime: Duration, queued: usize) -> Embed {
+fn status_card(minecraft: bool, discord: bool, uptime: Duration, queued: usize) -> Card {
     let mut description = format!(
         "Hypixel: {}\nDiscord: {}\nUptime: {}",
         state(minecraft),
         state(discord),
-        hours_minutes_seconds(uptime)
+        duration(uptime)
     );
     if queued > 0 {
-        description.push_str(&format!("\nSend queue: {queued}"));
+        description.push_str(&format!("\n{}", waiting(queued)));
     }
-    Embed {
-        author: Some(STATUS.title.into()),
-        icon_url: None,
-        color: if minecraft && discord { GREEN } else { RED },
-        description,
-        fields: Vec::new(),
-    }
+    let color = if minecraft && discord { GREEN } else { RED };
+    Card::titled(STATUS.title, &description, color)
 }
 
 // While Hypixel is down, the bridge already reconnects by itself.
-fn reconnect_embed(connected: bool) -> Embed {
-    Embed {
-        author: Some(RECONNECT.title.into()),
-        icon_url: None,
-        color: GREEN,
-        description: if connected {
-            "Reconnecting to Hypixel."
-        } else {
-            "The bridge is already reconnecting to Hypixel."
-        }
-        .into(),
-        fields: Vec::new(),
-    }
+fn reconnect_card(connected: bool) -> Card {
+    let text = if connected {
+        "Reconnecting to Hypixel."
+    } else {
+        "The bridge is already reconnecting to Hypixel."
+    };
+    Card::titled(RECONNECT.title, text, GREEN)
 }

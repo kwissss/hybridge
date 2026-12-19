@@ -1,0 +1,296 @@
+use super::auto_links::{directory_knows, uuid_for};
+use super::members_page::{feed, list_of, listed};
+use super::panel::{PANEL, input};
+use super::*;
+use crate::bridge::auto_ranks::RankRule;
+use crate::bridge::components::{COMPONENTS, component_count};
+use crate::bridge::panel_pages::AREAS;
+
+fn id(n: u64) -> NonZeroU64 {
+    NonZeroU64::new(n).unwrap()
+}
+
+// The bot has an avatar, which the overview shows in a thumbnail.
+fn with_avatar(core: &mut Core, now: Instant) {
+    core.handle(
+        bot_access(BotAccess {
+            avatar: Some("https://cdn.discordapp.com/avatars/1/a.png".into()),
+            ..BotAccess::default()
+        }),
+        now,
+    );
+}
+
+// Each page that the member opens with /config, and a page's own views behind a control, with
+// the panel that each draws.
+fn drawn(core: &mut Core, now: Instant, roles: &[u64], manager: bool) -> Vec<(String, Panel)> {
+    let mut seen = Vec::new();
+    let mut keep = |name: String, actions: Vec<Action>| {
+        if let Some(Action::PanelRespond {
+            response: PanelResponse::Open(panel) | PanelResponse::Update(panel),
+            ..
+        }) = actions.first()
+        {
+            seen.push((name, panel.clone()));
+        }
+    };
+    for area in AREAS {
+        let name = area.page().name;
+        let actions = core.handle(
+            input(&format!("open:{name}"), &[], roles, manager, "t1"),
+            now,
+        );
+        keep(name.into(), actions);
+    }
+    core.handle(input("open:permissions", &[], roles, manager, "t1"), now);
+    let picked = core.handle(
+        input(
+            &format!("cfg:{PANEL}:permissions:role"),
+            &[&OFFICER_ROLE.to_string()],
+            roles,
+            manager,
+            "b1",
+        ),
+        now,
+    );
+    keep("permissions with a role".into(), picked);
+    assert!(!seen.is_empty(), "no page opened");
+    seen
+}
+
+// The pages over Discord's limit, with their components.
+fn over_the_limit(core: &mut Core, now: Instant, roles: &[u64], manager: bool) -> Vec<String> {
+    drawn(core, now, roles, manager)
+        .into_iter()
+        .filter_map(|(name, panel)| {
+            let count = component_count(&panel);
+            (count > COMPONENTS).then(|| format!("{name}: {count}"))
+        })
+        .collect()
+}
+
+#[test]
+fn a_fresh_install_draws_every_page_within_discords_component_limit() {
+    let mut core = core_from(Settings::default());
+    let now = Instant::now();
+    with_avatar(&mut core, now);
+    assert_eq!(
+        over_the_limit(&mut core, now, &[], true),
+        Vec::<String>::new()
+    );
+}
+
+const RANKS: [&str; 6] = [
+    "Guild Master",
+    "Officer",
+    "Elite",
+    "Veteran",
+    "Member",
+    "Recruit",
+];
+
+// Every channel and role is set, the guild has a Guild Master and five more ranks, and every
+// list that a page shows is longer than the page.
+fn configured() -> (Settings, Kept) {
+    let roles = |from: u64| (from..from + 25).map(id).collect::<Vec<_>>();
+    let mut rank_roles: Vec<(Rank, NonZeroU64)> = RANKS
+        .iter()
+        .zip(300..)
+        .map(|(rank, role)| (Rank::from(*rank), id(role)))
+        .collect();
+    rank_roles.push(("Former".into(), id(399)));
+    let settings = settings()
+        .with_officer_roles([vec![id(OFFICER_ROLE)], roles(100)].concat())
+        .with_admin_roles([vec![id(ADMIN_ROLE)], roles(200)].concat())
+        .with_verified_role(Some(id(30)))
+        .with_guild_member_roles(roles(400))
+        .with_join_roles(roles(500))
+        .with_rank_roles(rank_roles)
+        .with_sync_nicknames(true)
+        .with_auto_link(true)
+        .with_waitlist_channel(Some(id(46)))
+        .with_auto_accept(true)
+        .with_welcome(true)
+        .with_auto_ranks(true)
+        .with_protected_ranks(vec!["Officer".into(), "Elite".into()])
+        .with_last_seen_days(Some(30))
+        .with_min_experience(Some(50_000))
+        .with_new_member_days(Some(7));
+    let players: Vec<String> = (1..=12).map(|n| format!("Player{n}")).collect();
+    let names: Vec<&str> = players.iter().map(String::as_str).collect();
+    let kept = Kept {
+        bans: names
+            .iter()
+            .map(|name| Ban {
+                uuid: uuid_for(name),
+                reason: "griefing".into(),
+                officer: id(8),
+                at: wall(0),
+                until: None,
+            })
+            .collect(),
+        player_names: directory_knows(&names),
+        waitlist: WaitlistState {
+            queue: (1..=12).map(|n| id(600 + n)).collect(),
+            ..WaitlistState::default()
+        },
+        role_permissions: (0..10)
+            .map(|n| RolePermissions {
+                role: id(OFFICER_ROLE + 1000 * n),
+                commands: vec!["kick".into(), "mute".into()],
+                rank_ceiling: Some("Elite".into()),
+            })
+            .collect(),
+        rank_rules: RANKS[1..]
+            .iter()
+            .map(|rank| RankRule {
+                rank: Rank::from(*rank),
+                experience: Some(100_000),
+                days: Some(30),
+                level: Some(200),
+            })
+            .collect(),
+        ..Kept::default()
+    };
+    (settings, kept)
+}
+
+fn read_many_ranks(core: &mut Core, now: Instant) {
+    core.handle(slash("list", 9, "t0"), now);
+    let mut rows = Vec::new();
+    for (index, rank) in RANKS.iter().enumerate() {
+        rows.push(line(&format!("                             -- {rank} --")));
+        rows.push(listed(&format!("[VIP] Player{} ●  ", index + 1), &[true]));
+        rows.push(line(""));
+    }
+    feed(core, list_of(rows), now);
+}
+
+#[test]
+fn a_configured_bridge_draws_every_page_within_discords_component_limit() {
+    let (mut core, now) = ready_core_with(configured());
+    read_many_ranks(&mut core, now);
+    with_avatar(&mut core, now);
+    assert_eq!(
+        over_the_limit(&mut core, now, &[ADMIN_ROLE], false),
+        Vec::<String>::new(),
+        "admin"
+    );
+    assert_eq!(
+        over_the_limit(&mut core, now, &[OFFICER_ROLE], false),
+        Vec::<String>::new(),
+        "officer"
+    );
+}
+
+// At 1080p, Discord shows a page of about 6 setting fields in one screen. A role or channel menu
+// opens its list below itself, and a scroll closes the list, so a page with one stays shorter.
+const FIELDS: usize = 6;
+const FIELDS_WITH_MENU: usize = 5;
+
+// The settings that a page draws a control for: a menu, a toggle, a form button, or a rank's
+// role menu, which all belong to the rank roles.
+fn fields(panel: &Panel) -> (usize, bool) {
+    let mut ids: Vec<&str> = Vec::new();
+    let mut menu = false;
+    for block in &panel.blocks {
+        match block {
+            Block::Select(Select::Roles { id, .. } | Select::Channel { id, .. }) => {
+                menu = true;
+                ids.push(id);
+            }
+            Block::Select(Select::Choice { id, .. }) => ids.push(id),
+            Block::Buttons(buttons) => ids.extend(buttons.iter().map(|button| button.id.as_str())),
+            _ => {}
+        }
+    }
+    let mut settings: Vec<&str> = ids
+        .into_iter()
+        .filter_map(|id| {
+            let mut parts = id.splitn(4, ':').skip(2);
+            match (parts.next()?, parts.next()?) {
+                ("set" | "toggle" | "form", key) => Some(key),
+                ("rank", _) => Some("discord.rank_roles"),
+                _ => None,
+            }
+        })
+        .collect();
+    settings.sort_unstable();
+    settings.dedup();
+    (settings.len(), menu)
+}
+
+#[test]
+fn every_page_stays_within_its_field_budget() {
+    let (mut core, now) = ready_core_with(configured());
+    read_many_ranks(&mut core, now);
+    let over: Vec<String> = drawn(&mut core, now, &[ADMIN_ROLE], false)
+        .into_iter()
+        .filter_map(|(name, panel)| {
+            let (count, menu) = fields(&panel);
+            let budget = if menu { FIELDS_WITH_MENU } else { FIELDS };
+            (count > budget).then(|| format!("{name}: {count} of {budget}"))
+        })
+        .collect();
+    assert_eq!(over, Vec::<String>::new());
+}
+
+// Whether the control changes a setting from the table.
+fn changes_a_setting(id: &str) -> bool {
+    matches!(id.split(':').nth(2), Some("set" | "toggle" | "form"))
+}
+
+// A setting's control is a section with the setting's name and a line, or sits under a text that
+// says what the setting, or its group, does.
+#[test]
+fn every_setting_on_every_page_has_a_line_that_says_what_it_does() {
+    let (mut core, now) = ready_core_with(configured());
+    read_many_ranks(&mut core, now);
+    let mut bare = Vec::new();
+    for (name, panel) in drawn(&mut core, now, &[ADMIN_ROLE], false) {
+        let mut above = "";
+        for block in &panel.blocks {
+            let (ids, explained): (Vec<&str>, bool) = match block {
+                Block::Section { text, button } => (vec![&button.id], text.contains('\n')),
+                Block::Buttons(buttons) => (
+                    buttons.iter().map(|button| button.id.as_str()).collect(),
+                    above.contains('\n'),
+                ),
+                Block::Select(Select::Roles { id, .. } | Select::Channel { id, .. })
+                | Block::Select(Select::Choice { id, .. }) => (vec![id], above.contains('\n')),
+                _ => (Vec::new(), true),
+            };
+            let unexplained = ids.into_iter().filter(|id| changes_a_setting(id));
+            bare.extend(
+                unexplained
+                    .filter(|_| !explained)
+                    .map(|id| format!("{name}: {id}")),
+            );
+            above = match block {
+                Block::Text(text) => text,
+                _ => "",
+            };
+        }
+    }
+    assert_eq!(bare, Vec::<String>::new());
+}
+
+#[test]
+fn a_control_that_does_not_fit_its_setting_says_to_open_the_panel_again() {
+    let (mut core, now) = ready_core();
+    super::panel::open(&mut core, now);
+    let clicked = core.handle(
+        super::panel::click("toggle:discord.guild_channel", &[], "b1"),
+        now,
+    );
+    assert_eq!(
+        super::joining_page::private_text(&clicked),
+        "That control can't change this setting. Run /config again for a new panel."
+    );
+}
+
+// Discord takes at most 25 choices for an option, and /config offers each page but the overview.
+#[test]
+fn every_page_fits_in_the_area_choices_of_config() {
+    assert!(AREAS.len() - 1 <= 25, "{} pages", AREAS.len());
+}

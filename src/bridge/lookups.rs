@@ -1,152 +1,110 @@
-use std::collections::{HashMap, VecDeque};
-use std::num::NonZeroU64;
-use std::time::{Duration, Instant, SystemTime};
+use std::collections::{HashMap, HashSet};
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use super::bans::BanRequest;
-use super::commands;
-use super::commands::level::SkyBlockLevel;
-use super::{Interaction, Requester};
+use super::PlayerUuid;
+use super::fetch_queue::{ApiResponse, Fetch, Fetched, unavailable};
+use super::guild_api::{ApiGuild, members_of};
 
-// Mojang lets another player take a changed name only after 37 days, so a cached
-// name never points at the wrong player.
-const UUID_TTL: Duration = Duration::from_secs(14 * 24 * 3600);
 // Hypixel's API policy asks for caching of hours, and a switch to another profile
 // shows after this long.
 const PROFILES_TTL: Duration = Duration::from_secs(3600);
-// A throttle without a reset time pauses Hypixel fetches for this long.
-const THROTTLE_PAUSE: Duration = Duration::from_secs(60);
+// Hypixel's API policy allows guild activity tracking with no more than one request
+// for the same player an hour.
+const GUILD_TTL: Duration = Duration::from_secs(3600);
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum Fetch {
-    // A player name in lowercase, for the Mojang API.
-    Uuid(String),
-    // A player UUID without dashes, for the Hypixel API.
-    Profiles(String),
-    // A player UUID without dashes, for the Discord name on the player's Hypixel profile.
-    Player(String),
-    // A small request that only shows whether Hypixel accepts the API key.
-    KeyCheck,
-}
-
-impl Fetch {
-    // Hypixel's rate limit counts these fetches, and Mojang's does not.
-    fn hypixel(&self) -> bool {
-        matches!(
-            self,
-            Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck
-        )
-    }
-}
-
-#[derive(Debug, PartialEq)]
-pub struct Fetched {
-    pub fetch: Fetch,
-    pub result: Result<ApiResponse, String>,
-}
-
-#[derive(Debug, PartialEq)]
-pub struct ApiResponse {
-    pub status: u16,
-    pub body: String,
-    pub rate_limit: Option<RateLimit>,
-}
-
+// What a feature asks the Hypixel API about a player.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct RateLimit {
-    pub remaining: u32,
-    pub reset: Duration,
+pub(super) enum Question {
+    // The player's selected SkyBlock profile.
+    Profile(PlayerUuid),
+    // The Discord username that the player's Hypixel profile names.
+    DiscordName(PlayerUuid),
+    // The player's guild.
+    Guild(PlayerUuid),
 }
 
-pub struct Waiter {
-    // Nobody waits for an auto-link.
-    pub requester: Option<Requester>,
-    pub player: String,
-    pub purpose: Purpose,
+// The Hypixel API's answer to a question, Err when it did not answer.
+pub(super) enum Answer {
+    // None when the player has no SkyBlock profile.
+    Profile(PlayerUuid, Result<Option<Profile>, String>),
+    // None when the Hypixel profile names no Discord account.
+    DiscordName(PlayerUuid, Result<Option<String>, String>),
+    Guild(Result<ApiGuild, String>),
 }
 
-pub enum Purpose {
-    // The SkyBlock level, for a command.
-    Level,
-    // A link check instead of a lookup.
-    Link(LinkCheck),
-    // Only the player's UUID.
-    Uuid(UuidUse),
-    // The SkyBlock level of a join request, which auto-accept checks.
-    AutoAccept,
+// A player's data on their selected SkyBlock profile.
+pub(super) struct Profile {
+    // The profile's name, such as Apple.
+    pub name: String,
+    // The member's object in Hypixel's profile, which each reader takes its fields from.
+    pub member: Value,
 }
 
-impl Waiter {
-    fn failed(self, text: String) -> Outcome {
-        let Waiter {
-            requester,
-            player,
-            purpose,
-        } = self;
-        match purpose {
-            Purpose::Uuid(purpose) => Outcome::Uuid {
-                purpose,
-                player,
-                uuid: Err(text),
-            },
-            purpose => Outcome::Answer(
-                Waiter {
-                    requester,
-                    player,
-                    purpose,
+impl Question {
+    fn fetch(self) -> Fetch {
+        match self {
+            Question::Profile(uuid) => Fetch::Profiles(uuid),
+            Question::DiscordName(uuid) => Fetch::Player(uuid),
+            Question::Guild(uuid) => Fetch::Guild(uuid),
+        }
+    }
+
+    fn of(fetch: &Fetch) -> Option<Self> {
+        match fetch {
+            Fetch::Profiles(uuid) => Some(Question::Profile(*uuid)),
+            Fetch::Player(uuid) => Some(Question::DiscordName(*uuid)),
+            Fetch::Guild(uuid) => Some(Question::Guild(*uuid)),
+            Fetch::KeyCheck
+            | Fetch::UuidOfName(_)
+            | Fetch::NameOfUuid(_)
+            | Fetch::HypixelStatus
+            | Fetch::SkyBlockVersion => None,
+        }
+    }
+
+    fn failed(self, text: String) -> Answer {
+        match self {
+            Question::Profile(uuid) => Answer::Profile(uuid, Err(text)),
+            Question::DiscordName(uuid) => Answer::DiscordName(uuid, Err(text)),
+            Question::Guild(_) => Answer::Guild(Err(text)),
+        }
+    }
+
+    fn answer(self, body: &str) -> Answer {
+        let text = unavailable(&self.fetch());
+        match self {
+            Question::Profile(uuid) => Answer::Profile(
+                uuid,
+                match profiles_of(body, uuid) {
+                    Profiles::NotAList => Err(text),
+                    Profiles::NoProfile => Ok(None),
+                    Profiles::Found(profile) => Ok(Some(profile)),
                 },
-                Err(text),
+            ),
+            Question::DiscordName(uuid) => {
+                let json: Value = serde_json::from_str(body).unwrap_or_default();
+                let named = (json["success"] == Value::Bool(true))
+                    .then(|| json["player"]["socialMedia"]["links"]["DISCORD"].as_str())
+                    .map(|named| named.map(String::from))
+                    .ok_or(text);
+                Answer::DiscordName(uuid, named)
+            }
+            Question::Guild(_) => Answer::Guild(
+                members_of(body)
+                    .map(|members| ApiGuild { members })
+                    .ok_or(text),
             ),
         }
     }
 }
 
-// What the bridge does with a player's UUID once Mojang names it.
-pub enum UuidUse {
-    // The player was in the game at this time.
-    Seen(SystemTime),
-    // The player left the guild.
-    Left,
-    // A member in a full member list, who may have a last seen row under an old name.
-    Listed,
-    Ban(BanRequest),
-    Unban {
-        officer: NonZeroU64,
-        interaction: Interaction,
-    },
-    // A join request, which a banned player makes without an Accept button.
-    JoinRequest,
-    // The player joined the guild, which a banned player must leave, and which ends an offer.
-    Joined,
-    // The player of a new offer, so the offer follows a new name.
-    Offer(NonZeroU64),
-}
-
-pub enum LinkCheck {
-    // The Hypixel profile must name this Discord username.
-    Member {
-        member: NonZeroU64,
-        username: String,
-    },
-    // An auto-link takes the Discord name that the Hypixel profile shows.
-    Auto,
-}
-
-pub enum Outcome {
+pub(super) enum Outcome {
+    // For the fetch queue, which sends it once Hypixel's rate policy lets it go.
     Fetch(Fetch),
-    Answer(Waiter, Result<SkyBlockLevel, String>),
-    // The Hypixel profile names the member's Discord account.
-    Linked(Waiter),
-    // The Discord name on the player's Hypixel profile, for an auto-link.
-    Named(Waiter, Option<String>),
+    Answer(Answer),
     Alert(String),
-    // The player's UUID without dashes. Once found, the name is as Mojang writes it.
-    Uuid {
-        purpose: UuidUse,
-        player: String,
-        uuid: Result<String, String>,
-    },
 }
 
 // Whether Hypixel accepts the API key, as the last lookup showed.
@@ -158,179 +116,86 @@ pub enum KeyState {
     Rejected,
 }
 
+// A feature's entries that wait for a Hypixel answer about a UUID.
+pub(super) struct Asking<T>(Vec<(PlayerUuid, T)>);
+
+impl<T> Default for Asking<T> {
+    fn default() -> Self {
+        Self(Vec::new())
+    }
+}
+
+impl<T> Asking<T> {
+    // Before ask_hypixel, which answers a cached question at once.
+    pub fn push(&mut self, uuid: PlayerUuid, entry: T) {
+        self.0.push((uuid, entry));
+    }
+
+    pub fn collect(&mut self, uuid: PlayerUuid) -> Vec<T> {
+        self.0
+            .extract_if(.., |(asked, _)| *asked == uuid)
+            .map(|(_, entry)| entry)
+            .collect()
+    }
+}
+
 #[derive(Default)]
 pub struct Lookups {
     pub key: KeyState,
     cache: HashMap<Fetch, (Instant, String)>,
-    waiting: HashMap<Fetch, Vec<Waiter>>,
-    held: VecDeque<Fetch>,
-    paused_until: Option<Instant>,
-    // The requests that Hypixel allows until the reset, as its last response said.
-    remaining: Option<u32>,
-    in_flight: u32,
+    // The fetches on their way, whose answers go to whoever asked.
+    waiting: HashSet<Fetch>,
 }
 
 enum Profiles {
     NotAList,
     NoProfile,
-    Found { experience: u64, profile: String },
+    Found(Profile),
 }
 
 impl Lookups {
-    pub fn start(
-        &mut self,
-        player: String,
-        requester: Option<Requester>,
-        link: Option<LinkCheck>,
-        now: Instant,
-    ) -> Vec<Outcome> {
-        let waiter = Waiter {
-            requester,
-            player,
-            purpose: link.map_or(Purpose::Level, Purpose::Link),
-        };
-        self.need_uuid(waiter, now)
-    }
-
-    pub fn level_for_auto_accept(&mut self, player: String, now: Instant) -> Vec<Outcome> {
-        let waiter = Waiter {
-            requester: None,
-            player,
-            purpose: Purpose::AutoAccept,
-        };
-        self.need_uuid(waiter, now)
-    }
-
-    pub fn find_uuid(&mut self, player: String, purpose: UuidUse, now: Instant) -> Vec<Outcome> {
-        let waiter = Waiter {
-            requester: None,
-            player,
-            purpose: Purpose::Uuid(purpose),
-        };
-        self.need_uuid(waiter, now)
-    }
-
-    fn need_uuid(&mut self, waiter: Waiter, now: Instant) -> Vec<Outcome> {
-        if !commands::valid_player_name(&waiter.player) {
-            return vec![waiter.failed("That is not a valid player name.".into())];
+    pub fn ask(&mut self, question: Question, now: Instant) -> Vec<Outcome> {
+        let fetch = question.fetch();
+        if let Some((expires, body)) = self.cache.get(&fetch)
+            && now < *expires
+        {
+            return vec![Outcome::Answer(question.answer(body))];
         }
-        let fetch = Fetch::Uuid(waiter.player.to_ascii_lowercase());
-        self.need(fetch, waiter, now)
-    }
-
-    pub fn tick(&mut self, now: Instant) -> Vec<Outcome> {
-        if self.paused_until.take_if(|until| now >= *until).is_none() {
-            return vec![];
-        }
-        self.remaining = None;
-        self.release(now)
-    }
-
-    // Fetches already in flight count against the limit, so a new one waits while
-    // Hypixel allows no more requests than are on the way.
-    fn may_send(&self, now: Instant) -> bool {
-        self.paused_until.is_none_or(|until| now >= until)
-            && self
-                .remaining
-                .is_none_or(|remaining| remaining > self.in_flight)
+        self.waiting.insert(fetch.clone());
+        vec![Outcome::Fetch(fetch)]
     }
 
     // A check while one waits for its answer changes nothing.
-    pub fn check_key(&mut self, now: Instant) -> Vec<Outcome> {
-        if self.waiting.contains_key(&Fetch::KeyCheck) {
+    pub fn check_key(&mut self) -> Vec<Outcome> {
+        if !self.waiting.insert(Fetch::KeyCheck) {
             return vec![];
         }
-        self.waiting.insert(Fetch::KeyCheck, Vec::new());
-        self.held.push_back(Fetch::KeyCheck);
-        self.release(now)
+        vec![Outcome::Fetch(Fetch::KeyCheck)]
     }
 
-    fn release(&mut self, now: Instant) -> Vec<Outcome> {
-        let mut outcomes = Vec::new();
-        while self.may_send(now)
-            && let Some(fetch) = self.held.pop_front()
-        {
-            self.in_flight += 1;
-            outcomes.push(Outcome::Fetch(fetch));
-        }
-        outcomes
-    }
-
+    // Nobody waits for a key check, so it answers no question.
     pub fn fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Outcome> {
         let Fetched { fetch, result } = fetched;
-        let waiters = self.waiting.remove(&fetch).unwrap_or_default();
-        let mut outcomes = Vec::new();
-        if fetch.hypixel() {
-            self.in_flight = self.in_flight.saturating_sub(1);
-            if let Ok(ApiResponse {
-                rate_limit: Some(limit),
-                ..
-            }) = &result
-            {
-                self.remaining = Some(limit.remaining);
-                if limit.remaining == 0 {
-                    self.paused_until = Some(now + limit.reset);
-                }
-            }
-        }
-        outcomes.extend(self.answer(fetch, result, waiters, now));
-        outcomes.extend(self.release(now));
-        outcomes
-    }
-
-    fn answer(
-        &mut self,
-        fetch: Fetch,
-        result: Result<ApiResponse, String>,
-        waiters: Vec<Waiter>,
-        now: Instant,
-    ) -> Vec<Outcome> {
+        let asked = self.waiting.remove(&fetch);
+        let question = Question::of(&fetch).filter(|_| asked);
+        let failed: Vec<Outcome> = (question.into_iter())
+            .map(|question| Outcome::Answer(question.failed(unavailable(&fetch))))
+            .collect();
         let response = match result {
             Ok(response) => response,
-            Err(_) => return fail(waiters, unavailable(&fetch)),
+            Err(_) => return failed,
         };
-        match (&fetch, response.status) {
-            (_, 200) => {
-                if fetch.hypixel() {
-                    self.key = KeyState::Working;
-                }
+        match response.status {
+            200 => {
+                self.key = KeyState::Working;
                 self.cache.retain(|_, (expires, _)| now < *expires);
-                // A body that cannot answer a lookup is not cached, so the next lookup asks again.
-                let (ttl, usable) = match &fetch {
-                    Fetch::Uuid(_) => (UUID_TTL, player_of(&response.body).is_some()),
-                    Fetch::Profiles(uuid) => (
-                        PROFILES_TTL,
-                        !matches!(profiles_of(&response.body, uuid), Profiles::NotAList),
-                    ),
-                    // A member may have just set their Discord name in the game.
-                    Fetch::Player(_) | Fetch::KeyCheck => (Duration::ZERO, false),
-                };
-                if usable {
-                    self.cache
-                        .insert(fetch.clone(), (now + ttl, response.body.clone()));
-                }
-                waiters
-                    .into_iter()
-                    .flat_map(|waiter| self.use_body(&fetch, &response.body, waiter, now))
+                self.keep(&fetch, &response, now);
+                (question.into_iter())
+                    .map(|question| Outcome::Answer(question.answer(&response.body)))
                     .collect()
             }
-            (Fetch::Uuid(_), 404) => waiters
-                .into_iter()
-                .map(|waiter| {
-                    let text = format!("No player is named {}.", waiter.player);
-                    waiter.failed(text)
-                })
-                .collect(),
-            (_, 429) if fetch.hypixel() => {
-                if self.paused_until.is_none_or(|until| until <= now) {
-                    self.paused_until = Some(now + THROTTLE_PAUSE);
-                }
-                self.waiting.insert(fetch.clone(), waiters);
-                self.held.push_front(fetch);
-                vec![]
-            }
             // One alert for each time the key stops working, not one for each lookup.
-            (_, 403) if fetch.hypixel() => {
+            403 => {
                 let mut outcomes = Vec::new();
                 if self.key != KeyState::Rejected {
                     outcomes.push(Outcome::Alert(format!(
@@ -339,135 +204,35 @@ impl Lookups {
                     )));
                 }
                 self.key = KeyState::Rejected;
-                outcomes.extend(fail(waiters, unavailable(&fetch)));
+                outcomes.extend(failed);
                 outcomes
             }
-            _ => fail(waiters, unavailable(&fetch)),
+            _ => failed,
         }
     }
 
-    fn need(&mut self, fetch: Fetch, waiter: Waiter, now: Instant) -> Vec<Outcome> {
-        if let Some((expires, body)) = self.cache.get(&fetch)
-            && now < *expires
-        {
-            let body = body.clone();
-            return self.use_body(&fetch, &body, waiter, now);
-        }
-        let waiters = self.waiting.entry(fetch.clone()).or_default();
-        waiters.push(waiter);
-        if waiters.len() > 1 {
-            return vec![];
-        }
-        if fetch.hypixel() {
-            self.held.push_back(fetch);
-            return self.release(now);
-        }
-        vec![Outcome::Fetch(fetch)]
-    }
-
-    fn use_body(
-        &mut self,
-        fetch: &Fetch,
-        body: &str,
-        waiter: Waiter,
-        now: Instant,
-    ) -> Vec<Outcome> {
-        match fetch {
-            Fetch::Uuid(_) => match player_of(body) {
-                Some((uuid, player)) => match waiter.purpose {
-                    Purpose::Uuid(purpose) => vec![Outcome::Uuid {
-                        purpose,
-                        player,
-                        uuid: Ok(uuid),
-                    }],
-                    purpose => {
-                        let next = if matches!(purpose, Purpose::Link(_)) {
-                            Fetch::Player(uuid)
-                        } else {
-                            Fetch::Profiles(uuid)
-                        };
-                        let waiter = Waiter {
-                            player,
-                            purpose,
-                            ..waiter
-                        };
-                        self.need(next, waiter, now)
-                    }
-                },
-                None => vec![waiter.failed(unavailable(fetch))],
-            },
-            // Nobody waits for a key check, so it has no body to use.
-            Fetch::KeyCheck => vec![],
-            Fetch::Player(_) => {
-                let json: Value = serde_json::from_str(body).unwrap_or_default();
-                if json["success"] != Value::Bool(true) {
-                    return vec![Outcome::Answer(waiter, Err(unavailable(fetch)))];
-                }
-                let named = json["player"]["socialMedia"]["links"]["DISCORD"].as_str();
-                let username = match &waiter.purpose {
-                    Purpose::Link(LinkCheck::Auto) => {
-                        let named = named.map(String::from);
-                        return vec![Outcome::Named(waiter, named)];
-                    }
-                    Purpose::Link(LinkCheck::Member { username, .. }) => Some(username.as_str()),
-                    _ => None,
-                };
-                match named {
-                    Some(named)
-                        if username.is_some_and(|name| named.eq_ignore_ascii_case(name)) =>
-                    {
-                        vec![Outcome::Linked(waiter)]
-                    }
-                    Some(_) => {
-                        let text = format!(
-                            "{}'s Hypixel profile names another Discord account.",
-                            waiter.player
-                        );
-                        vec![Outcome::Answer(waiter, Err(text))]
-                    }
-                    None => {
-                        let text = format!(
-                            "{}'s Hypixel profile names no Discord account. Set it in the game in the profile menu under Social Media, then try again.",
-                            waiter.player
-                        );
-                        vec![Outcome::Answer(waiter, Err(text))]
-                    }
-                }
-            }
-            Fetch::Profiles(uuid) => {
-                let answer = match profiles_of(body, uuid) {
-                    Profiles::NotAList => Err(unavailable(fetch)),
-                    Profiles::NoProfile => {
-                        Err(format!("{} has no SkyBlock profile.", waiter.player))
-                    }
-                    Profiles::Found {
-                        experience,
-                        profile,
-                    } => Ok(SkyBlockLevel {
-                        player: waiter.player.clone(),
-                        experience,
-                        profile,
-                    }),
-                };
-                vec![Outcome::Answer(waiter, answer)]
-            }
+    // A body that cannot answer a lookup is not cached, so the next lookup asks again.
+    fn keep(&mut self, fetch: &Fetch, response: &ApiResponse, now: Instant) {
+        let (ttl, usable) = match fetch {
+            Fetch::Profiles(uuid) => (
+                PROFILES_TTL,
+                !matches!(profiles_of(&response.body, *uuid), Profiles::NotAList),
+            ),
+            Fetch::Guild(_) => (GUILD_TTL, members_of(&response.body).is_some()),
+            // A member may have just set their Discord name in the game.
+            // The player directory takes Mojang's answers.
+            Fetch::Player(_)
+            | Fetch::KeyCheck
+            | Fetch::UuidOfName(_)
+            | Fetch::NameOfUuid(_)
+            | Fetch::HypixelStatus
+            | Fetch::SkyBlockVersion => (Duration::ZERO, false),
+        };
+        if usable {
+            self.cache
+                .insert(fetch.clone(), (now + ttl, response.body.clone()));
         }
     }
-}
-
-fn fail(waiters: Vec<Waiter>, text: String) -> Vec<Outcome> {
-    waiters
-        .into_iter()
-        .map(|waiter| waiter.failed(text.clone()))
-        .collect()
-}
-
-fn unavailable(fetch: &Fetch) -> String {
-    let api = match fetch {
-        Fetch::Uuid(_) => "Mojang",
-        Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck => "Hypixel",
-    };
-    format!("The {api} API is not available. Try again later.")
 }
 
 fn cause(body: &str) -> String {
@@ -477,15 +242,7 @@ fn cause(body: &str) -> String {
         .unwrap_or_else(|| "no reason".into())
 }
 
-fn player_of(body: &str) -> Option<(String, String)> {
-    let json: Value = serde_json::from_str(body).ok()?;
-    let uuid = json["id"].as_str()?;
-    let name = json["name"].as_str()?;
-    (uuid.len() == 32 && uuid.bytes().all(|byte| byte.is_ascii_hexdigit()))
-        .then(|| (uuid.to_ascii_lowercase(), name.to_string()))
-}
-
-fn profiles_of(body: &str, uuid: &str) -> Profiles {
+fn profiles_of(body: &str, uuid: PlayerUuid) -> Profiles {
     let Ok(json) = serde_json::from_str::<Value>(body) else {
         return Profiles::NotAList;
     };
@@ -497,7 +254,7 @@ fn profiles_of(body: &str, uuid: &str) -> Profiles {
     };
     // A member who left a co-op keeps a deleted member profile.
     let active = profiles.iter().filter(|profile| {
-        let member = &profile["members"][uuid];
+        let member = &profile["members"][uuid.as_str()];
         member.is_object() && member["profile"]["deletion_notice"].is_null()
     });
     let profile = active
@@ -507,14 +264,11 @@ fn profiles_of(body: &str, uuid: &str) -> Profiles {
     let Some(profile) = profile else {
         return Profiles::NoProfile;
     };
-    let experience = profile["members"][uuid]["leveling"]["experience"]
-        .as_f64()
-        .unwrap_or(0.0);
     let name = profile["cute_name"]
         .as_str()
         .unwrap_or("an unnamed profile");
-    Profiles::Found {
-        experience: experience as u64,
-        profile: name.to_string(),
-    }
+    Profiles::Found(Profile {
+        name: name.to_string(),
+        member: profile["members"][uuid.as_str()].clone(),
+    })
 }

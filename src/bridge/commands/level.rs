@@ -1,11 +1,16 @@
 use std::time::{Duration, Instant};
 
+use serde_json::Value;
+
+use super::skyblock::{Answer, experience, pridge_level};
 use super::{Definition, Invocation, Level, PLAYER, Run};
-use crate::bridge::embeds::{Embed, GREEN, head};
+use crate::bridge::answer_style::thousands;
+use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{Action, Core};
 
 pub const LEVEL: Definition = Definition {
     name: "level",
+    aliases: &["lvl"],
     title: "SkyBlock Level",
     description: "Show a player's SkyBlock level",
     level: Level::Everyone,
@@ -17,51 +22,25 @@ pub const LEVEL: Definition = Definition {
 pub(super) const COMMANDS: &[Definition] = &[LEVEL];
 
 fn level(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let player = invocation.arguments.first().cloned();
-    core.start_level(player, invocation.caller, invocation.requester, now)
+    core.start_lookup(Lookup::Level, invocation, now)
 }
 
 // SkyBlock levels each need 100 experience.
 const XP_PER_LEVEL: u64 = 100;
 
-pub struct SkyBlockLevel {
-    pub player: String,
-    pub experience: u64,
-    pub profile: String,
+fn skyblock_experience(member: &Value) -> u64 {
+    experience(&member["leveling"]["experience"])
 }
 
-impl SkyBlockLevel {
-    fn level(&self) -> u64 {
-        self.experience / XP_PER_LEVEL
-    }
+// From the member's object in Hypixel's profile.
+pub fn skyblock_level(member: &Value) -> u64 {
+    skyblock_experience(member) / XP_PER_LEVEL
 }
 
-// A colon would make mods that parse bridge lines read the line as a Discord message.
-pub fn level_line(level: &SkyBlockLevel) -> String {
-    let progress = level.experience % XP_PER_LEVEL;
-    format!(
-        "SkyBlock level for {} ({}) is {}.{progress:02} | {} XP to level {}",
-        level.player,
-        level.profile,
-        level.level(),
-        XP_PER_LEVEL - progress,
-        level.level() + 1
-    )
-}
-
-pub fn level_embed(level: &SkyBlockLevel) -> Embed {
-    Embed {
-        author: Some(level.player.clone()),
-        icon_url: Some(head(&level.player)),
-        color: GREEN,
-        description: String::new(),
-        fields: vec![
-            ("SkyBlock Level".into(), level.level().to_string()),
-            (
-                "Progress".into(),
-                format!("{}/{XP_PER_LEVEL} XP", level.experience % XP_PER_LEVEL),
-            ),
-            ("Profile".into(), level.profile.clone()),
-        ],
-    }
+pub fn level_answer(profile: &MemberProfile) -> Answer {
+    let experience = skyblock_experience(&profile.member);
+    let level = experience / XP_PER_LEVEL;
+    let label = format!("XP for level {}", thousands(level + 1));
+    let rest = XP_PER_LEVEL - experience % XP_PER_LEVEL;
+    pridge_level("SkyBlock", profile, level, experience, label, rest)
 }

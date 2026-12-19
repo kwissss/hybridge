@@ -1,0 +1,241 @@
+use std::collections::VecDeque;
+use std::num::NonZeroU64;
+use std::time::{Duration, Instant};
+
+use super::answer_style::thousands;
+use super::cards::{escaped, unix};
+use super::commands::guild::KICK;
+use super::guild_data::GuildDataState;
+use super::last_seen::Presence;
+use super::officer_actions::{Asker, Officer, OfficerAction, Reply};
+use super::rank_reach::RANK_UNKNOWN;
+use super::runner::Outcome;
+use super::{Action, Core, PlayerUuid};
+
+const REASON: &str = "Did not meet the stay conditions";
+
+#[derive(Default)]
+pub(super) struct Purge {
+    pub(super) review: Option<Review>,
+    pub(super) run: Option<PurgeRun>,
+}
+
+// The list that waits for the admin's confirmation.
+pub(super) struct Review {
+    // Each member's UUID and row.
+    pub(super) members: Vec<(PlayerUuid, String)>,
+    // Members whom no condition can judge, such as without a last seen time or guild data.
+    pub(super) unseen: usize,
+    pub(super) page: usize,
+}
+
+// Kicks go out one at a time, so Stop leaves the rest in the guild. Members by UUID.
+pub(super) struct PurgeRun {
+    panel: NonZeroU64,
+    admin: Officer,
+    left: VecDeque<PlayerUuid>,
+    // The member whose kick waits for Hypixel's reply.
+    pub(super) current: Option<PlayerUuid>,
+    pub(super) total: usize,
+    pub(super) kicked: usize,
+    pub(super) failed: Vec<PlayerUuid>,
+    pub(super) stopped: Option<&'static str>,
+}
+
+impl PurgeRun {
+    pub(super) fn done(&self) -> bool {
+        self.current.is_none() && self.left.is_empty()
+    }
+}
+
+fn days(count: u32) -> Duration {
+    Duration::from_secs(u64::from(count) * 86_400)
+}
+
+impl Core {
+    // The members who fail a stay condition, or why the purge cannot judge them now.
+    pub(super) fn purge_list(&self, now: Instant) -> Result<Review, String> {
+        let stay = &self.settings;
+        // Without a key, only the last seen condition applies.
+        let (min_experience, new_member_days) = match self.settings.lookups() {
+            true => (stay.min_experience(), stay.new_member_days()),
+            false => (None, None),
+        };
+        if stay.last_seen_days().is_none() && min_experience.is_none() {
+            return Err("Set a stay condition first.".into());
+        }
+        if !self.member_list_known() {
+            return Err("Still reading the member list. Try again in a moment.".into());
+        }
+        let reach = self.rank_reach();
+        if reach.account().is_none() {
+            return Err(RANK_UNKNOWN.into());
+        }
+        let state = self.guild_data.state();
+        if min_experience.or(new_member_days).is_some()
+            && let Some(why) = state.waiting()
+        {
+            let next = match state {
+                GuildDataState::Failed => "Open the page again.",
+                _ => "Try again in a moment.",
+            };
+            return Err(format!("{why} {next}"));
+        }
+        let wall = self.wall_time(now);
+        let since = |at| wall.duration_since(at).unwrap_or_default();
+        let mut members = Vec::new();
+        let mut unseen = 0;
+        for member in self.listed_members() {
+            // A member who joined after the member list has no known rank, so no protected
+            // rank can be ruled out.
+            let Some(rank) = member.rank else { continue };
+            if !reach.reaches_rank(rank) {
+                continue;
+            }
+            let protected = stay.protected_ranks().contains(rank);
+            // No condition can judge a pending member, who has no UUID yet.
+            let Some(uuid) = member.uuid else {
+                unseen += 1;
+                continue;
+            };
+            let facts = self.member_facts(uuid);
+            if protected || facts.away.is_some() || facts.bridge_account {
+                continue;
+            }
+            let experience = facts.experience.filter(|_| min_experience.is_some());
+            let judged = (stay.last_seen_days().is_some()
+                && !matches!(facts.presence, Presence::NotSeen))
+                || experience.is_some();
+            if !judged {
+                unseen += 1;
+                continue;
+            }
+            if let Some(count) = new_member_days
+                && facts
+                    .days_in_guild(wall)
+                    .is_none_or(|days| days < u64::from(count))
+            {
+                continue;
+            }
+            let seen = match facts.presence {
+                Presence::Seen(at) => Some(at),
+                _ => None,
+            };
+            let gone = stay
+                .last_seen_days()
+                .zip(seen)
+                .is_some_and(|(count, at)| since(at) > days(count));
+            let idle = min_experience
+                .zip(experience)
+                .is_some_and(|(least, experience)| experience < u64::from(least));
+            if !gone && !idle {
+                continue;
+            }
+            let mut row = format!("**{}** · {rank}", escaped(member.name));
+            if let Some(at) = seen {
+                row.push_str(&format!(" · seen <t:{}:R>", unix(at)));
+            }
+            if let Some(experience) = experience {
+                row.push_str(&format!(
+                    " · {} guild experience in 7 days",
+                    thousands(experience)
+                ));
+            }
+            members.push((uuid, row));
+        }
+        members.sort_by_key(|(uuid, _)| self.shown_name(uuid).to_ascii_lowercase());
+        Ok(Review {
+            members,
+            unseen,
+            page: 0,
+        })
+    }
+
+    pub(super) fn start_purge(
+        &mut self,
+        panel: NonZeroU64,
+        asker: Asker,
+        now: Instant,
+    ) -> Vec<Action> {
+        // Each kick keeps the level that the purge worked out at its start.
+        let admin = match self.pass_level(&KICK, asker, &[], Reply::Purge, None) {
+            Ok((admin, _)) => admin,
+            Err(refused) => return refused,
+        };
+        let Some(review) = self.purge.review.take() else {
+            return vec![];
+        };
+        let left: VecDeque<PlayerUuid> = review.members.into_iter().map(|(uuid, _)| uuid).collect();
+        self.purge.run = Some(PurgeRun {
+            panel,
+            admin,
+            total: left.len(),
+            left,
+            current: None,
+            kicked: 0,
+            failed: Vec::new(),
+            stopped: None,
+        });
+        self.purge_next(now)
+    }
+
+    fn purge_next(&mut self, now: Instant) -> Vec<Action> {
+        let connected = self.connections.minecraft();
+        let Some(run) = self.purge.run.as_mut().filter(|run| run.current.is_none()) else {
+            return vec![];
+        };
+        if !connected && !run.left.is_empty() {
+            run.left.clear();
+            run.stopped = Some("Stopped, because the bridge disconnected from Hypixel.");
+        }
+        let Some(uuid) = run.left.pop_front() else {
+            return vec![];
+        };
+        run.current = Some(uuid);
+        let admin = run.admin.clone();
+        let player = self.shown_name(&uuid).to_string();
+        let line = self.kick_line(&player, REASON);
+        let kick = OfficerAction::kick(&player, uuid, REASON, line, admin);
+        self.pass_gates(kick, Reply::Purge, now)
+    }
+
+    pub(super) fn purge_answered(
+        &mut self,
+        kick: OfficerAction,
+        outcome: Outcome,
+        now: Instant,
+    ) -> Vec<Action> {
+        let success = matches!(outcome, Outcome::Answered(_));
+        let (reply, color) = outcome.reply();
+        let mut actions = vec![kick.audit(&reply, color)];
+        if let Some(run) = self.purge.run.as_mut() {
+            let current = run.current.take();
+            if success {
+                run.kicked += 1;
+            } else {
+                run.failed.extend(current);
+            }
+        }
+        actions.extend(self.purge_next(now));
+        actions
+    }
+
+    pub(super) fn stop_purge(&mut self, why: &'static str) {
+        if let Some(run) = self.purge.run.as_mut().filter(|run| !run.done()) {
+            run.left.clear();
+            run.stopped = Some(why);
+        }
+    }
+
+    // Without its panel, the purge has no Stop button.
+    pub(super) fn purge_closed(&mut self, panel: NonZeroU64) {
+        if self
+            .purge
+            .run
+            .as_ref()
+            .is_some_and(|run| run.panel == panel)
+        {
+            self.stop_purge("Stopped, because the panel closed.");
+        }
+    }
+}

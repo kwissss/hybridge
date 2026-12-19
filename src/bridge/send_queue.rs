@@ -1,8 +1,10 @@
 use std::collections::{HashSet, VecDeque};
 use std::time::Instant;
 
+use super::chat_authors::Author;
 use super::{
-    Action, Chat, Core, MessageRef, ONLINE_LINE, REJECTED, SEND_INTERVAL, chat_embed, in_game,
+    Action, Chat, Core, MessageRef, NO_RANK_COLOR, ONLINE_LINE, REJECTED, RelayLine, SEND_INTERVAL,
+    in_game,
 };
 
 const WAITING: &str = "⏳";
@@ -213,7 +215,7 @@ impl Core {
     // The slash reply already shows the answer on Discord, so it goes to the game only.
     pub(super) fn answer_in_game(&mut self, chat: Option<Chat>, text: String) {
         if let Some(chat) = chat {
-            let (text, _) = in_game::censor(&text, &self.settings.filtered_words);
+            let (text, _) = in_game::censor(&text, self.settings.filtered_words());
             let text = in_game::hypixel_safe(&text);
             self.send_queue
                 .push_reply(in_game::fit_line(chat.chat_prefix(), &text));
@@ -223,7 +225,7 @@ impl Core {
     // The echo of the reply never reaches Discord, so the core posts it there itself.
     // A reply can repeat a member's words, so it passes the filtered words too.
     pub(super) fn reply_in_game(&mut self, chat: Chat, text: String, now: Instant) -> Vec<Action> {
-        let (text, _) = in_game::censor(&text, &self.settings.filtered_words);
+        let (text, _) = in_game::censor(&text, self.settings.filtered_words());
         let line = in_game::fit_line(chat.chat_prefix(), &in_game::hypixel_safe(&text));
         // The bridge channel shows the answer as the game got it.
         let text = line[chat.chat_prefix().len() + 1..].to_string();
@@ -232,7 +234,17 @@ impl Core {
             return vec![];
         };
         let account = self.bridge_account.name().unwrap_or_default().to_string();
-        self.add_to_batch(channel, chat_embed(None, &account, text), None, now)
+        let author = self
+            .bridge_account
+            .uuid()
+            .map_or(Author::Unknown, Author::Found);
+        let line = RelayLine {
+            name: account,
+            color: NO_RANK_COLOR,
+            text,
+            author,
+        };
+        self.add_to_batch(channel, line, None, now)
     }
 
     pub(super) fn send_next(&mut self, now: Instant) -> Vec<Action> {
@@ -242,8 +254,8 @@ impl Core {
         let Some(sent) = self.send_queue.next(now) else {
             return vec![];
         };
-        self.awaiting.sent(&sent.line, now);
-        let mut actions = vec![Action::SendInGame(sent.line)];
+        self.runner.sent(&sent.line, now);
+        let mut actions = vec![Action::SendInGame(in_game::game_safe(&sent.line))];
         actions.extend(sent.reactions);
         actions
     }

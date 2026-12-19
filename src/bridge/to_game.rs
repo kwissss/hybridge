@@ -1,9 +1,8 @@
 use std::time::Instant;
 
 use super::commands::link::{LINK, UNLINK};
-use super::{
-    Action, Caller, Core, DiscordMessage, Level, MessageRef, REJECTED, Requester, in_game,
-};
+use super::commands::{Invocation, officer_prefix, works_in_game};
+use super::{Action, Caller, Core, DiscordMessage, MessageRef, REJECTED, in_game};
 
 // The game got only the start of a long message.
 const CUT: &str = "✂️";
@@ -15,6 +14,11 @@ impl Core {
     pub(super) fn discord_message(&mut self, message: DiscordMessage, now: Instant) -> Vec<Action> {
         match self.chat_of(message.channel) {
             Some(chat) if !message.author.bot => {
+                // Like its slash command, an officer command never shows in the game.
+                let officer_command = self.prefix_command(&message.content, officer_prefix);
+                if let Some((definition, arguments)) = officer_command {
+                    return self.officer_prefix_command(definition, arguments, &message, now);
+                }
                 let origin = MessageRef {
                     channel: message.channel,
                     message: message.id,
@@ -23,16 +27,20 @@ impl Core {
                 if let Some((name, left)) = self.muted_for(message.user, now) {
                     let notice = Self::muted_notice(&name, &message.author.display_name, left);
                     let mut actions = vec![origin.react(REJECTED)];
-                    actions.push(origin.reply(notice, Vec::new()));
+                    actions.push(origin.reply(notice));
                     // The mute can belong to an auto-link that the member has not heard about.
                     actions.extend(self.link_notice(message.user, message.server, origin));
                     return actions;
                 }
+                let relayed = (message.reply_to.as_ref())
+                    .and_then(|reply| self.chat_posts.player_of(reply.message))
+                    .map(|uuid| self.shown_name(uuid));
                 let rendered = in_game::render(
                     chat,
                     &message,
-                    self.settings.link_encoder,
-                    &self.settings.filtered_words,
+                    self.settings.link_encoder(),
+                    self.settings.filtered_words(),
+                    relayed,
                 );
                 self.send_queue.push_message(origin, chat, rendered.lines);
                 let mut actions = Vec::new();
@@ -45,25 +53,19 @@ impl Core {
                 }
                 actions.extend(self.link_notice(message.user, message.server, origin));
                 // The command runs after the relayed message, as if it came from the game.
-                let command = self.prefix_command(&message.content);
+                let command = self.prefix_command(&message.content, works_in_game);
                 // Only a line from the game proves who owns the account, so a link or
                 // unlink attempt on Discord gets a hint, whose buttons do it instead.
                 if let Some((definition, _)) = &command
                     && [LINK.name, UNLINK.name].contains(&definition.name)
                 {
-                    let (hint, buttons) = self.link_hint(message.user);
-                    actions.push(origin.reply(hint, buttons));
-                } else if let Some((definition, argument)) = command
+                    actions.push(origin.reply(self.link_hint(message.user)));
+                } else if let Some((definition, arguments)) = command
                     && self.bridge_account.can_speak()
                 {
-                    actions.extend(self.run_command(
-                        definition,
-                        argument.into_iter().collect(),
-                        Caller::Discord(message.user),
-                        Requester::Game(chat),
-                        Level::Everyone,
-                        now,
-                    ));
+                    let caller = Caller::Discord(message.user);
+                    let invocation = Invocation::in_game(definition, arguments, caller, chat);
+                    actions.extend(self.run_command(invocation, now));
                 }
                 actions
             }

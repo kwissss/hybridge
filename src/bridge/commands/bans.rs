@@ -1,36 +1,41 @@
 use std::time::{Duration, Instant};
 
-use super::{Argument, Definition, Invocation, Kind, Level, PLAYER, Run, failure_embed};
-use crate::bridge::{Action, Caller, Core, Requester, Response};
+use super::{
+    Argument, Definition, GUILD_MEMBER, Invocation, Kind, Level, ModerationCommand, PLAYER, Run,
+    failure_card,
+};
+use crate::bridge::{Action, Caller, Core, Requester};
 
 pub const BAN: Definition = Definition {
     name: "ban",
+    aliases: &[],
     title: "Ban",
     description: "Ban a player from the guild",
     level: Level::Officer,
     cooldown: Duration::ZERO,
     arguments: &[
-        PLAYER,
+        GUILD_MEMBER,
         Argument {
             name: "reason",
-            description: "Why the player is banned",
+            description: "The reason",
             max_length: 100,
             required: true,
             kind: Kind::Text,
         },
         Argument {
             name: "duration",
-            description: "How long, for example 12h or 30d. Without it, the ban has no end",
-            max_length: 8,
+            description: "How long, such as 12h or 2 weeks. Empty for forever",
+            max_length: 32,
             required: false,
             kind: Kind::Text,
         },
     ],
-    run: Run::Private(ban),
+    run: Run::Officer(ban),
 };
 
 pub const UNBAN: Definition = Definition {
     name: "unban",
+    aliases: &[],
     title: "Unban",
     description: "Lift a player's ban",
     level: Level::Officer,
@@ -41,27 +46,18 @@ pub const UNBAN: Definition = Definition {
 
 pub(super) const COMMANDS: &[Definition] = &[BAN, UNBAN];
 
-fn ban(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let (Caller::Discord(officer), Requester::Slash(interaction, _)) =
-        (invocation.caller, invocation.requester)
-    else {
-        return vec![];
-    };
-    let started = core.start_ban(
-        &invocation.arguments,
-        officer,
-        invocation.display_name,
-        interaction.clone(),
-        now,
-    );
+fn ban(core: &mut Core, command: ModerationCommand, now: Instant) -> Vec<Action> {
+    let ModerationCommand {
+        arguments,
+        asker,
+        reply,
+        ..
+    } = command;
+    let refused = reply.clone();
+    let started = core.start_ban(&arguments, asker, reply, now);
     started.unwrap_or_else(|text| {
-        vec![Action::Respond {
-            interaction,
-            response: Response::Embed {
-                embed: failure_embed(BAN.title, &text),
-                ephemeral: true,
-            },
-        }]
+        let answer = refused.answer(failure_card(BAN.title, &text));
+        answer.into_iter().collect()
     })
 }
 

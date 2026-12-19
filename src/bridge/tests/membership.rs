@@ -1,10 +1,7 @@
 use super::moderation::{
-    audit, modal_interaction, officer_slash, press, slash_interaction, submit,
+    audit, audit_at, modal_interaction, officer_slash, press, slash_interaction, submit,
 };
 use super::*;
-
-// From research of Hypixel's guild invitation, not captured.
-const INVITATION: &str = "-----------------------------------------------------\n[MVP++] Steve has invited you to join their guild, MyGuild!\nClick here to accept or type /guild accept Steve!\n-----------------------------------------------------";
 
 fn admin_slash(name: &str, arguments: &[&str]) -> Event {
     let mut event = officer_slash(name, arguments, "t1");
@@ -12,39 +9,6 @@ fn admin_slash(name: &str, arguments: &[&str]) -> Event {
         slash.roles = vec![NonZeroU64::new(ADMIN_ROLE).unwrap()];
     }
     event
-}
-
-#[test]
-fn an_account_in_no_guild_accepts_an_invitation_at_once() {
-    let (mut core, now) = ready_core();
-    let (sent, rest): (Vec<Action>, Vec<Action>) = core
-        .handle(line(INVITATION), now)
-        .into_iter()
-        .partition(|action| matches!(action, Action::SendInGame(_)));
-    assert_eq!(
-        rest,
-        [alert(
-            "The bridge account accepts Steve's invitation to join MyGuild.",
-            YELLOW
-        )]
-    );
-    // The online line right after shows whether the account joined.
-    assert_eq!(
-        sends_over_time(&mut core, sent, now),
-        [Action::SendInGame("g accept Steve".into()), online_line(),]
-    );
-}
-
-#[test]
-fn an_account_in_a_guild_ignores_invitations() {
-    let (mut core, now) = ready_core();
-    core.handle(
-        line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online."),
-        now,
-    );
-    let actions = core.handle(line(INVITATION), now);
-    assert_eq!(actions, []);
-    assert_eq!(sends_over_time(&mut core, actions, now), []);
 }
 
 // The captured online list names the guild.
@@ -60,7 +24,7 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
     let asked = core.handle(admin_slash("leave", &[]), now);
     let [
         Action::Respond {
-            response: Response::Buttons { embed, .. },
+            response: Response::PrivateCard(embed),
             ..
         },
     ] = asked.as_slice()
@@ -68,8 +32,8 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
         panic!("{asked:?}");
     };
     assert_eq!(
-        embed.description,
-        "Leave **TEST Guild Pls Ignore**? Nothing is relayed until the bridge account joins a guild again."
+        card_text(embed),
+        "Leave **TEST Guild Pls Ignore**? Guild chat stops until the bridge account joins a guild again."
     );
     assert_eq!(
         core.handle(press("confirm:600", "b1"), now),
@@ -90,14 +54,11 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
         core.handle(submit("TEST Guild"), now),
         [Action::Respond {
             interaction: modal_interaction(),
-            response: Response::Embed {
-                embed: answer(
-                    "Leave",
-                    "That is not the guild's name. Type **TEST Guild Pls Ignore** to leave it.",
-                    RED
-                ),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(answer(
+                "Leave",
+                "That is not the guild's name. Type **TEST Guild Pls Ignore** to leave it.",
+                RED
+            )),
         }]
     );
     assert_eq!(
@@ -105,9 +66,11 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
         [
             Action::Respond {
                 interaction: modal_interaction(),
-                response: Response::Update {
-                    embed: answer("Leave", "Leaving **TEST Guild Pls Ignore**…", YELLOW),
-                },
+                response: Response::UpdateCard(answer(
+                    "Leave",
+                    "Leaving **TEST Guild Pls Ignore**…",
+                    YELLOW
+                )),
             },
             Action::SendInGame("g leave".into()),
         ]
@@ -131,23 +94,12 @@ fn leave_looks_up_an_unknown_guild_name_first() {
         .iter()
         .flat_map(|text| core.handle(line(text), now))
         .collect();
-    let [
-        Action::EditButtons {
-            token,
-            embed,
-            buttons,
-        },
-    ] = actions.as_slice()
-    else {
+    let [Action::EditResponse { token, card }] = actions.as_slice() else {
         panic!("{actions:?}");
     };
     assert_eq!(token, "t1");
-    assert!(
-        embed
-            .description
-            .starts_with("Leave **TEST Guild Pls Ignore**?")
-    );
-    assert_eq!(buttons[0].id, "confirm:600");
+    assert!(card_text(card).starts_with("Leave **TEST Guild Pls Ignore**?"));
+    assert_eq!(card.buttons[0].id, "confirm:600");
     // The confirmation then asks for the name, as with a known name.
     let modal = core.handle(press("confirm:600", "b1"), now);
     assert!(
@@ -166,15 +118,15 @@ fn leave_looks_up_an_unknown_guild_name_first() {
 fn leave_without_an_answer_says_so_and_audits_it() {
     let (mut core, now) = ready_core();
     core.handle(admin_slash("leave", &[]), now);
-    let text = "Hypixel did not show the guild's name. Run /leave again.";
+    let text = "Hypixel didn't send the guild's name. Run /leave again.";
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(10)),
         [
             Action::EditResponse {
                 token: "t1".into(),
-                embed: answer("Leave", text, RED),
+                card: answer("Leave", text, RED)
             },
-            audit("Leave", "/leave", text, RED),
+            audit_at("Leave", "/leave", text, RED, 12),
         ]
     );
 }
@@ -215,11 +167,30 @@ fn join_sends_a_request_to_the_guild() {
         actions.first(),
         Some(&Action::Respond {
             interaction: slash_interaction("t1"),
-            response: Response::Embed {
-                embed: answer("Join", "That is not a valid guild name.", RED),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(answer("Join", "That is not a valid guild name.", RED)),
         })
+    );
+}
+
+// From research of Hypixel's join notification, not captured, with the bridge account as the
+// player.
+const JOINED: &str = "[VIP+] KRISTIAAAAAAAAAN joined the guild!";
+
+#[test]
+fn join_answers_with_the_accounts_own_join() {
+    let (mut core, now) = ready_core();
+    core.handle(line("You must be in a guild to use this command!"), now);
+    let asked = core.handle(admin_slash("join", &["MyGuild"]), now);
+    sends_over_time(&mut core, asked, now);
+    let later = now + Duration::from_secs(5);
+    let joined = core.handle(line(JOINED), later);
+    assert!(
+        joined.contains(&super::moderation::result("t1", "Join", JOINED, GREEN)),
+        "{joined:?}"
+    );
+    assert!(
+        joined.contains(&audit_at("Join", "/join MyGuild", JOINED, GREEN, 7)),
+        "{joined:?}"
     );
 }
 
@@ -240,7 +211,7 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
         [
             Action::EditResponse {
                 token: "t1".into(),
-                embed: answer("Join", already, RED),
+                card: answer("Join", already, RED)
             },
             audit("Join", "/join SomeGuild", already, RED),
         ]
@@ -256,7 +227,7 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
         [
             Action::EditResponse {
                 token: "m1".into(),
-                embed: answer("Leave", master, RED),
+                card: answer("Leave", master, RED)
             },
             audit("Leave", "/leave", master, RED),
         ]

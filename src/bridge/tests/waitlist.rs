@@ -1,5 +1,7 @@
 use super::auto_links::{id, link, press};
-use super::join_requests::REQUEST;
+use super::invite_ranks::ranked_guild;
+use super::join_requests::{NOT_BANNED, NOT_LINKED, REQUEST, request_post};
+use super::member_list::read_list;
 use super::panel::{PANEL, click, input, panel_of, text};
 use super::*;
 
@@ -13,12 +15,20 @@ pub(super) fn sign_up_ref() -> MessageRef {
     }
 }
 
-fn sign_up(waiting: &str) -> Embed {
-    Embed {
-        description: format!(
-            "The guild is full. Press **Join** to wait in line for a free slot. Hybridge sends you a DM when a slot is yours. You need a linked Minecraft account, so run /link first.\n\n**{waiting}**"
-        ),
-        ..answer("Waitlist", "", GREEN)
+pub(super) const EMPTY: &str = "⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜";
+pub(super) const ONE: &str = "🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜";
+pub(super) const TWO: &str = "🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜";
+
+pub(super) fn sign_up(bar: &str, waiting: &str) -> Card {
+    Card {
+        color: GREEN,
+        head: None,
+        sections: vec![
+            "## ⏳ Waitlist\nThe guild is full. Press **Join** to wait for a free slot. You get a DM when it's yours.".into(),
+            format!("{bar}\n**{waiting}**"),
+            "-# You need a linked Minecraft account. Run /link first.".into(),
+        ],
+        buttons: sign_up_buttons(),
     }
 }
 
@@ -37,11 +47,10 @@ fn sign_up_buttons() -> Vec<Button> {
     ]
 }
 
-pub(super) fn edited(waiting: &str) -> Action {
+pub(super) fn edited(bar: &str, waiting: &str) -> Action {
     Action::EditMessage {
         message: sign_up_ref(),
-        embed: sign_up(waiting),
-        buttons: sign_up_buttons(),
+        card: sign_up(bar, waiting),
         enabled: true,
     }
 }
@@ -49,20 +58,14 @@ pub(super) fn edited(waiting: &str) -> Action {
 pub(super) fn private(text: &str) -> Action {
     Action::Respond {
         interaction: interaction("b1"),
-        response: Response::Embed {
-            embed: answer("Waitlist", text, GREEN),
-            ephemeral: true,
-        },
+        response: Response::PrivateCard(answer("Waitlist", text, GREEN)),
     }
 }
 
 pub(super) fn refused(text: &str) -> Action {
     Action::Respond {
         interaction: interaction("b1"),
-        response: Response::Embed {
-            embed: answer("Waitlist", text, RED),
-            ephemeral: true,
-        },
+        response: Response::PrivateCard(answer("Waitlist", text, RED)),
     }
 }
 
@@ -75,47 +78,52 @@ pub(super) fn state(queue: &[u64], sign_up: Option<MessageRef>) -> WaitlistState
 }
 
 fn saved(queue: &[u64], sign_up: Option<MessageRef>) -> Action {
-    Action::SaveWaitlist(state(queue, sign_up))
+    Action::Save(Part::Waitlist(state(queue, sign_up)))
 }
 
 // The sign-up message is posted, and Steve (8) and Alex (9) are linked.
-pub(super) fn open_waitlist() -> Settings {
-    Settings {
-        waitlist_channel: Some(id(SIGN_UP_CHANNEL)),
-        links: vec![link(8, "Steve"), link(9, "Alex")],
-        waitlist: state(&[], Some(sign_up_ref())),
-        ..settings()
-    }
+pub(super) fn open_waitlist() -> (Settings, Kept) {
+    (
+        settings().with_waitlist_channel(Some(id(SIGN_UP_CHANNEL))),
+        Kept {
+            links: vec![link(8, "Steve"), link(9, "Alex")],
+            player_names: super::auto_links::directory_knows(&["Steve", "Alex"]),
+            waitlist: state(&[], Some(sign_up_ref())),
+            ..Kept::default()
+        },
+    )
 }
 
 #[test]
 fn an_admin_opens_the_waitlist_with_a_sign_up_channel() {
     let (mut core, now) = ready_core();
+    core.handle(sign_up_access(true), now);
     core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
     let channel = SIGN_UP_CHANNEL.to_string();
     let actions = core.handle(
         click("set:joining.waitlist_channel", &[&channel], "b1"),
         now,
     );
+    let posted = posted(&actions, Some(sign_up_ref()));
+    let actions = untagged(actions);
     assert!(
-        actions.contains(&Action::PostSignUp {
+        actions.contains(&untagged_post(Post::Card {
             channel: id(SIGN_UP_CHANNEL),
-            embed: sign_up("Nobody is waiting."),
-            buttons: sign_up_buttons(),
-        }),
+            card: sign_up(EMPTY, "Nobody is waiting."),
+        })),
         "{actions:?}"
     );
-    let posted = Event::SignUpPosted {
-        channel: id(SIGN_UP_CHANNEL),
-        message: Some(id(SIGN_UP_MESSAGE)),
-    };
     assert_eq!(core.handle(posted, now), [saved(&[], Some(sign_up_ref()))]);
     let actions = core.handle(click("set:joining.waitlist_channel", &[], "b2"), now);
     assert!(
         actions.contains(&Action::EditMessage {
             message: sign_up_ref(),
-            embed: answer("Waitlist", "The waitlist is closed.", RED),
-            buttons: sign_up_buttons(),
+            card: Card {
+                color: RED,
+                head: None,
+                sections: vec!["## ⏳ Waitlist\nThe waitlist is closed.".into()],
+                buttons: sign_up_buttons(),
+            },
             enabled: false,
         }),
         "{actions:?}"
@@ -125,22 +133,24 @@ fn an_admin_opens_the_waitlist_with_a_sign_up_channel() {
 
 #[test]
 fn a_refused_sign_up_message_alerts_the_admins() {
-    let (mut core, now) = ready_core();
-    let refused = Event::SignUpPosted {
-        channel: id(SIGN_UP_CHANNEL),
-        message: None,
+    let start = || {
+        let mut core = core_from(settings().with_waitlist_channel(Some(id(SIGN_UP_CHANNEL))));
+        let now = Instant::now();
+        core.handle(Event::Tick, now);
+        let post = core.handle(sign_up_access(true), now);
+        (core, now, post)
     };
-    assert_eq!(core.handle(refused, now), []);
-    let (mut core, now) = connected_core_with(Settings {
-        waitlist_channel: Some(id(SIGN_UP_CHANNEL)),
-        ..settings()
-    });
-    let refused = Event::SignUpPosted {
-        channel: id(SIGN_UP_CHANNEL),
-        message: None,
-    };
+    let (mut core, now, post) = start();
+    core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
+    core.handle(click("set:joining.waitlist_channel", &[], "b1"), now);
     assert_eq!(
-        core.handle(refused, now),
+        core.handle(posted(&post, None), now),
+        [],
+        "the waitlist closed meanwhile"
+    );
+    let (mut core, now, post) = start();
+    assert_eq!(
+        core.handle(posted(&post, None), now),
         [alert(
             "Hybridge could not post the waitlist sign-up message in <#50>. Check that the bot can view and post in that channel.",
             RED
@@ -150,20 +160,34 @@ fn a_refused_sign_up_message_alerts_the_admins() {
 
 #[test]
 fn the_sign_up_message_is_posted_at_start_when_it_is_missing() {
-    let mut core = Core::new(Settings {
-        waitlist_channel: Some(id(SIGN_UP_CHANNEL)),
-        ..settings()
-    });
+    let mut core = core_from(settings().with_waitlist_channel(Some(id(SIGN_UP_CHANNEL))));
+    let now = Instant::now();
+    assert_eq!(core.handle(Event::Tick, now), []);
     assert_eq!(
-        core.handle(Event::Tick, Instant::now()),
-        [Action::PostSignUp {
+        untagged(core.handle(sign_up_access(true), now)),
+        [untagged_post(Post::Card {
             channel: id(SIGN_UP_CHANNEL),
-            embed: sign_up("Nobody is waiting."),
-            buttons: sign_up_buttons(),
-        }]
+            card: sign_up(EMPTY, "Nobody is waiting."),
+        })]
     );
-    let mut core = Core::new(open_waitlist());
-    assert_eq!(core.handle(Event::Tick, Instant::now()), []);
+    assert_eq!(core.handle(sign_up_access(true), now), []);
+    let mut core = core_from(open_waitlist());
+    assert_eq!(core.handle(Event::Tick, now), []);
+}
+
+#[test]
+fn no_sign_up_message_goes_to_a_channel_the_bot_cannot_post_in() {
+    let mut core = core_from(settings().with_waitlist_channel(Some(id(SIGN_UP_CHANNEL))));
+    let now = Instant::now();
+    core.handle(Event::Tick, now);
+    assert_eq!(core.handle(sign_up_access(false), now), []);
+}
+
+fn sign_up_access(can_post: bool) -> Event {
+    bot_access(BotAccess {
+        channels: [(id(SIGN_UP_CHANNEL), can_post)].into(),
+        ..BotAccess::default()
+    })
 }
 
 #[test]
@@ -178,11 +202,9 @@ fn linked_players_join_and_leave_the_queue() {
     assert_eq!(
         core.handle(press("waitlist:join", 8), now),
         [
-            private(
-                "You are number 1 on the waitlist. Hybridge sends you a DM when a slot is yours."
-            ),
+            private("You're number 1 on the waitlist. You get a DM when a slot is yours."),
             saved(&[8], Some(sign_up_ref())),
-            edited("1 player is waiting."),
+            edited(ONE, "1 player is waiting."),
             Action::SendInGame("g info".into()),
         ]
     );
@@ -196,7 +218,7 @@ fn linked_players_join_and_leave_the_queue() {
         [
             private("You left the waitlist."),
             saved(&[9], Some(sign_up_ref())),
-            edited("1 player is waiting."),
+            edited(ONE, "1 player is waiting."),
         ]
     );
     assert_eq!(
@@ -206,10 +228,24 @@ fn linked_players_join_and_leave_the_queue() {
 }
 
 #[test]
+fn a_linked_guild_member_cannot_join_the_queue() {
+    let (mut core, now) = ready_core_with(open_waitlist());
+    let now = read_list(&mut core, ranked_guild(), now);
+    assert_eq!(
+        core.handle(press("waitlist:join", 9), now),
+        [refused("You are already in the guild.")]
+    );
+    assert_eq!(
+        core.handle(press("waitlist:leave", 9), now),
+        [refused("You are not on the waitlist.")]
+    );
+}
+
+#[test]
 fn a_closed_waitlist_takes_nobody() {
-    let (mut core, now) = connected_core_with(Settings {
-        waitlist_channel: None,
-        ..open_waitlist()
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = open_waitlist();
+        (settings.with_waitlist_channel(None), kept)
     });
     assert_eq!(
         core.handle(press("waitlist:join", 8), now),
@@ -219,51 +255,75 @@ fn a_closed_waitlist_takes_nobody() {
 
 #[test]
 fn the_queue_survives_a_restart() {
-    let (mut core, now) = connected_core_with(Settings {
-        waitlist: state(&[9], Some(sign_up_ref())),
-        ..open_waitlist()
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = open_waitlist();
+        (
+            settings,
+            Kept {
+                waitlist: state(&[9], Some(sign_up_ref())),
+                ..kept
+            },
+        )
     });
     assert_eq!(
         core.handle(press("waitlist:join", 8), now)[2],
-        edited("2 players are waiting.")
+        edited(TWO, "2 players are waiting.")
     );
 }
 
 #[test]
 fn join_requests_show_the_place_on_the_waitlist() {
-    let card = |note: &str| Action::PostButtons {
-        channel: OFFICER_CHANNEL,
-        embed: Embed {
-            author: Some("Steve wants to join the guild".into()),
-            icon_url: Some("https://mc-heads.net/avatar/Steve".into()),
-            color: YELLOW,
-            description: note.into(),
-            fields: Vec::new(),
-        },
-        buttons: vec![Button {
-            id: "join-accept:Steve".into(),
-            label: "Accept",
-            danger: false,
-        }],
-    };
-    let queued = |queue: Vec<u64>, auto_accept| Settings {
-        auto_accept,
-        waitlist: state(&queue, Some(sign_up_ref())),
-        ..open_waitlist()
+    const LINKED: &str = "🔗 Linked to <@8>.";
+    let queued = |queue: Vec<u64>, auto_accept| {
+        let (settings, kept) = open_waitlist();
+        (
+            settings.with_auto_accept(auto_accept).with_lookups(false),
+            Kept {
+                waitlist: state(&queue, Some(sign_up_ref())),
+                ..kept
+            },
+        )
     };
     let cases = [
         (
             "number 2",
             queued(vec![9, 8], false),
-            card("Steve is number 2 on the waitlist."),
+            known(
+                request_post(
+                    "Steve",
+                    &[LINKED, NOT_BANNED, "⏳ Number 2 on the waitlist."],
+                    "",
+                    true,
+                ),
+                STEVE,
+            ),
         ),
         (
             "outside the queue, with auto-accept on",
-            Settings {
-                links: vec![link(9, "Alex")],
-                ..queued(vec![9], true)
+            {
+                let (settings, kept) = queued(vec![9], true);
+                (
+                    settings,
+                    Kept {
+                        links: vec![link(9, "Alex")],
+                        player_names: super::auto_links::directory_knows(&["Alex", "Steve"]),
+                        ..kept
+                    },
+                )
             },
-            card("Steve is not on the waitlist, and 1 player is waiting."),
+            known(
+                request_post(
+                    "Steve",
+                    &[
+                        NOT_LINKED,
+                        NOT_BANNED,
+                        "⏳ Not on the waitlist, and 1 player is waiting.",
+                    ],
+                    "",
+                    true,
+                ),
+                STEVE,
+            ),
         ),
         (
             "empty queue",
@@ -276,15 +336,21 @@ fn join_requests_show_the_place_on_the_waitlist() {
         // The login read of the guild info goes out with the first event.
         let mut actions = core.handle(line(REQUEST), now);
         actions.retain(|action| *action != Action::SendInGame("g info".into()));
-        assert_eq!(actions, [expected], "{label}");
+        assert_eq!(untagged(actions), [expected], "{label}");
     }
 }
 
 #[test]
 fn officers_see_the_queue_and_remove_a_player() {
-    let (mut core, now) = connected_core_with(Settings {
-        waitlist: state(&[8, 9], Some(sign_up_ref())),
-        ..open_waitlist()
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = open_waitlist();
+        (
+            settings,
+            Kept {
+                waitlist: state(&[8, 9], Some(sign_up_ref())),
+                ..kept
+            },
+        )
     });
     let opened = core.handle(
         input("open:joining", &[], &[OFFICER_ROLE], false, "t1"),
@@ -301,11 +367,76 @@ fn officers_see_the_queue_and_remove_a_player() {
         actions[1..],
         [
             saved(&[9], Some(sign_up_ref())),
-            edited("1 player is waiting."),
-            Action::Audit {
-                channel: Some(LOG_CHANNEL),
-                embed: answer("Waitlist", "<@7> removed <@8> from the waitlist.", YELLOW),
-            },
+            edited(ONE, "1 player is waiting."),
+            audited(titled(
+                "Waitlist",
+                "<@7> removed <@8> from the waitlist.",
+                YELLOW,
+                &[]
+            )),
         ]
     );
+}
+
+#[test]
+fn the_sign_up_message_shows_the_queue_as_a_bar() {
+    let cases = [
+        (vec![], ONE, "1 player is waiting."),
+        (vec![9], TWO, "2 players are waiting."),
+        (
+            (10..20).collect(),
+            "🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩",
+            "11 players are waiting.",
+        ),
+    ];
+    for (queue, bar, waiting) in cases {
+        let (mut core, now) = connected_core_with({
+            let (settings, kept) = open_waitlist();
+            (
+                settings,
+                Kept {
+                    waitlist: state(&queue, Some(sign_up_ref())),
+                    ..kept
+                },
+            )
+        });
+        let actions = core.handle(press("waitlist:join", 8), now);
+        assert!(actions.contains(&edited(bar, waiting)), "{actions:?}");
+    }
+}
+
+// Steve (8) is banned, so a slot would only go to waste.
+#[test]
+fn a_banned_player_cannot_join_the_queue() {
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = open_waitlist();
+        let bans = vec![super::bans::ban("griefing", None)];
+        (settings, Kept { bans, ..kept })
+    });
+    assert_eq!(
+        core.handle(press("waitlist:join", 8), now),
+        [refused(
+            "You are banned from the guild, so you can't join the waitlist."
+        )]
+    );
+}
+
+#[test]
+fn a_ban_takes_the_player_off_the_queue() {
+    let (mut core, now) = ready_core_with({
+        let (settings, kept) = open_waitlist();
+        let waitlist = state(&[8, 9], Some(sign_up_ref()));
+        (settings, Kept { waitlist, ..kept })
+    });
+    let admin = &[ADMIN_ROLE];
+    let banned = core.handle(
+        super::rank_limits::slash_as("ban", &["Steve", "griefing"], admin),
+        now,
+    );
+    for expected in [
+        saved(&[9], Some(sign_up_ref())),
+        edited(ONE, "1 player is waiting."),
+    ] {
+        assert!(banned.contains(&expected), "{banned:?}");
+    }
 }

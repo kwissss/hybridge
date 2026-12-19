@@ -1,113 +1,156 @@
 use std::num::NonZeroU64;
+use std::time::Instant;
 
 use super::commands::Level;
-use super::setting::Key;
-use super::{Action, PanelResponse};
+use super::panel::PanelInput;
+use super::panel_view::Block;
+use super::setting::{KEYS, Key};
+use super::{
+    Action, Core, PanelResponse, Rank, access_page, auto_ranks_page, bans_page, joining_page,
+    members_page, motd_page, panel_view, permissions_page, purge_page, settings_pages, topic_pages,
+};
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Area {
-    Overview,
-    Channels,
-    Access,
-    Roles,
-    Relay,
-    Notifications,
-    Hypixel,
-    Motd,
-    Members,
-    Bans,
-    Joining,
+// A page of the panel: its name in control IDs, who can open it, its section on the page above
+// it, how it draws, and what its own controls, its opening, and the panel's closing do.
+pub(super) struct Page {
+    pub(super) name: &'static str,
+    pub(super) level: Level,
+    pub(super) summary: Option<Summary>,
+    pub(super) blocks: Blocks,
+    pub(super) opened: fn(&mut Core, NonZeroU64, Instant) -> Vec<Action>,
+    pub(super) control: fn(&mut Core, &Click) -> Answer,
+    // Each page's hook runs when a panel closes, whichever page it shows.
+    pub(super) closed: fn(&mut Core, NonZeroU64),
 }
 
-// A page's name in control IDs, who can open it, and its settings.
-struct Page {
-    name: &'static str,
-    level: Level,
-    keys: &'static [Key],
+impl Page {
+    // A page without a section on the page above it, controls of its own, or hooks.
+    pub(super) const fn new(name: &'static str, level: Level, blocks: Blocks) -> Page {
+        Page {
+            name,
+            level,
+            summary: None,
+            blocks,
+            opened: |_, _, _| Vec::new(),
+            control: |_, _| Answer::Redraw(Vec::new()),
+            closed: |_, _| {},
+        }
+    }
+}
+
+pub(super) enum Blocks {
+    // A heading over the page's settings, which the setting table draws.
+    Settings(&'static str),
+    // A heading over a section for each page below it that the member can open.
+    Topic(&'static str),
+    Own(fn(&Core, NonZeroU64, Level) -> Vec<Block>),
+}
+
+// The page's section on the page above it, and the label of its button.
+pub(super) struct Summary {
+    pub(super) text: fn(&Core, Level) -> String,
+    pub(super) button: &'static str,
+}
+
+// A press or a form on one of the page's own controls.
+pub(super) struct Click<'a> {
+    pub(super) panel: NonZeroU64,
+    pub(super) action: &'a str,
+    pub(super) input: &'a PanelInput,
+    pub(super) now: Instant,
+}
+
+macro_rules! pages {
+    ($($area:ident in $parent:ident, $title:literal => $page:expr,)*) => {
+        #[derive(Debug, Clone, Copy, PartialEq)]
+        pub enum Area {
+            $($area,)*
+        }
+
+        pub(super) const AREAS: [Area; [$(Area::$area),*].len()] = [$(Area::$area),*];
+
+        impl Area {
+            pub(super) fn page(self) -> &'static Page {
+                match self {
+                    $(Area::$area => &$page,)*
+                }
+            }
+
+            // The page that its Back button leads to, which shows its section or its button.
+            pub(super) fn parent(self) -> Area {
+                match self {
+                    $(Area::$area => Area::$parent,)*
+                }
+            }
+
+            // The page's name in its heading.
+            fn title(self) -> &'static str {
+                match self {
+                    $(Area::$area => $title,)*
+                }
+            }
+        }
+    };
+}
+
+// Each page and the page above it, in the order of their sections. The overview is the first
+// page, with no page above it.
+pages! {
+    Overview in Overview, "Hybridge settings" => panel_view::OVERVIEW,
+    MembersTopic in Overview, "Members" => topic_pages::MEMBERS,
+    ChatTopic in Overview, "Chat" => topic_pages::CHAT,
+    BridgeTopic in Overview, "Bridge" => topic_pages::BRIDGE,
+    Members in MembersTopic, "Member list" => members_page::PAGE,
+    Joining in MembersTopic, "Joining" => joining_page::PAGE,
+    Bans in MembersTopic, "Bans" => bans_page::PAGE,
+    Purge in MembersTopic, "Purge" => purge_page::PAGE,
+    AutoRanks in MembersTopic, "Automatic ranks" => auto_ranks_page::PAGE,
+    Roles in MembersTopic, "Role sync" => settings_pages::ROLES,
+    RankRoles in Roles, "Rank roles" => settings_pages::RANK_ROLES,
+    Nicknames in Roles, "Nicknames" => settings_pages::NICKNAMES,
+    Staff in MembersTopic, "Staff" => topic_pages::STAFF,
+    Access in Staff, "Access" => access_page::PAGE,
+    Permissions in Staff, "Permissions" => permissions_page::PAGE,
+    Limits in Staff, "Limits" => settings_pages::LIMITS,
+    Channels in ChatTopic, "Channels" => settings_pages::CHANNELS,
+    Messages in ChatTopic, "Messages" => settings_pages::MESSAGES,
+    Notifications in ChatTopic, "Guild notifications" => settings_pages::NOTIFICATIONS,
+    Motd in ChatTopic, "MOTD" => motd_page::PAGE,
+    News in ChatTopic, "Hypixel news" => settings_pages::NEWS,
+    Hypixel in BridgeTopic, "Hypixel" => settings_pages::HYPIXEL,
+}
+
+// Each page but the overview, by its name and its way from the overview, for /config's choices.
+pub fn config_areas() -> impl Iterator<Item = (&'static str, String)> {
+    AREAS
+        .into_iter()
+        .filter(|&area| area != Area::Overview)
+        .map(|area| (area.page().name, area.path()))
 }
 
 impl Area {
-    // Officers use the guild pages, and only admins see the settings.
-    fn page(self) -> Page {
-        let (name, level, keys): (_, _, &'static [Key]) = match self {
-            Area::Overview => ("overview", Level::Officer, &[]),
-            Area::Channels => (
-                "channels",
-                Level::Admin,
-                &[
-                    Key::GuildChannel,
-                    Key::OfficerChannel,
-                    Key::LogChannel,
-                    Key::NotificationChannel,
-                ],
-            ),
-            Area::Access => (
-                "access",
-                Level::Admin,
-                &[Key::OfficerRoles, Key::AdminRoles],
-            ),
-            Area::Roles => (
-                "roles",
-                Level::Admin,
-                &[
-                    Key::VerifiedRole,
-                    Key::GuildMemberRole,
-                    Key::RankRoles,
-                    Key::SyncNicknames,
-                    Key::AutoLink,
-                ],
-            ),
-            Area::Relay => (
-                "relay",
-                Level::Admin,
-                &[Key::Prefix, Key::LinkEncoder, Key::FilteredWords],
-            ),
-            Area::Notifications => ("notifications", Level::Admin, &[Key::Notifications]),
-            Area::Hypixel => ("hypixel", Level::Admin, &[]),
-            Area::Motd => ("motd", Level::Officer, &[]),
-            Area::Members => ("members", Level::Officer, &[]),
-            Area::Bans => ("bans", Level::Officer, &[]),
-            Area::Joining => (
-                "joining",
-                Level::Officer,
-                &[Key::AutoAccept, Key::MinLevel, Key::WaitlistChannel],
-            ),
-        };
-        Page { name, level, keys }
-    }
-
-    pub fn name(self) -> &'static str {
-        self.page().name
-    }
-
     fn find(name: &str) -> Option<Area> {
-        [
-            Area::Overview,
-            Area::Channels,
-            Area::Access,
-            Area::Roles,
-            Area::Relay,
-            Area::Notifications,
-            Area::Hypixel,
-            Area::Motd,
-            Area::Members,
-            Area::Bans,
-            Area::Joining,
-        ]
-        .into_iter()
-        .find(|area| area.name() == name)
+        AREAS.into_iter().find(|area| area.page().name == name)
     }
 
     pub(super) fn from_name(name: &str) -> Area {
         Area::find(name).unwrap_or(Area::Overview)
     }
 
-    pub(super) fn level(self) -> Level {
-        self.page().level
+    // The way to the page from the overview, such as "Members › Role sync".
+    pub(super) fn path(self) -> String {
+        let mut titles = Vec::new();
+        let mut area = self;
+        while area != Area::Overview {
+            titles.insert(0, area.title());
+            area = area.parent();
+        }
+        titles.join(" › ")
     }
 
-    pub fn keys(self) -> &'static [Key] {
-        self.page().keys
+    // The settings that the page shows and resets.
+    pub fn keys(self) -> Vec<Key> {
+        KEYS.into_iter().filter(|key| key.page() == self).collect()
     }
 }
 
@@ -115,27 +158,45 @@ impl Area {
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Control {
     Area(Area),
+    // Reset asks first, and only ConfirmReset changes the settings.
     Reset(Area),
+    ConfirmReset(Area),
+    CancelReset(Area),
     Form(Key),
     Text(Key),
     Set(Key),
     Toggle(Key),
-    Rank(String),
+    Rank(Rank),
+    // Features of the page that Hypixel refused for a permission try again.
+    CheckAgain(Area),
     // A control of a guild page, which the page reads, such as cfg:{panel}:motd:edit.
     Page(Area, String),
+    // Log in on the setup checklist, which answers with the login link.
+    Login,
+    // Move to another server asks first, and only ConfirmMove forgets the bridge's server.
+    Move,
+    ConfirmMove,
+    CancelMove,
 }
 
 impl Control {
     pub(super) fn id(&self, panel: NonZeroU64) -> String {
         let (verb, argument) = match self {
-            Control::Area(area) => ("area", area.name()),
-            Control::Reset(area) => ("reset", area.name()),
+            Control::Area(area) => ("area", area.page().name),
+            Control::Reset(area) => ("reset", area.page().name),
+            Control::ConfirmReset(area) => ("confirm_reset", area.page().name),
+            Control::CancelReset(area) => ("cancel_reset", area.page().name),
             Control::Form(key) => ("form", key.name()),
             Control::Text(key) => ("text", key.name()),
             Control::Set(key) => ("set", key.name()),
             Control::Toggle(key) => ("toggle", key.name()),
             Control::Rank(rank) => ("rank", rank.as_str()),
-            Control::Page(area, argument) => (area.name(), argument.as_str()),
+            Control::CheckAgain(area) => ("check_again", area.page().name),
+            Control::Page(area, argument) => (area.page().name, argument.as_str()),
+            Control::Login => ("login", "account"),
+            Control::Move => ("move", "server"),
+            Control::ConfirmMove => ("confirm_move", "server"),
+            Control::CancelMove => ("cancel_move", "server"),
         };
         format!("cfg:{panel}:{verb}:{argument}")
     }
@@ -147,11 +208,18 @@ impl Control {
         let control = match verb {
             "area" => Control::Area(Area::from_name(argument)),
             "reset" => Control::Reset(Area::from_name(argument)),
+            "confirm_reset" => Control::ConfirmReset(Area::from_name(argument)),
+            "cancel_reset" => Control::CancelReset(Area::from_name(argument)),
             "form" => Control::Form(key()?),
             "text" => Control::Text(key()?),
             "set" => Control::Set(key()?),
             "toggle" => Control::Toggle(key()?),
             "rank" => Control::Rank(argument.into()),
+            "check_again" => Control::CheckAgain(Area::find(argument)?),
+            "login" => Control::Login,
+            "move" => Control::Move,
+            "confirm_move" => Control::ConfirmMove,
+            "cancel_move" => Control::CancelMove,
             page => Control::Page(Area::find(page)?, argument.into()),
         };
         Some((panel.parse().ok()?, control))
@@ -160,7 +228,9 @@ impl Control {
     // A page's own controls need the page's level, and a setting needs an admin.
     pub(super) fn level(&self) -> Level {
         match self {
-            Control::Area(area) | Control::Page(area, _) => area.level(),
+            Control::Area(area) | Control::Page(area, _) | Control::CheckAgain(area) => {
+                area.page().level
+            }
             _ => Level::Admin,
         }
     }

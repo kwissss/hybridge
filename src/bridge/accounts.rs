@@ -1,38 +1,55 @@
-use std::collections::{HashMap, hash_map::DefaultHasher};
-use std::hash::{Hash, Hasher};
+use std::collections::HashMap;
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use super::chat_line::Chat;
-use super::commands::{self, Level, result_embed};
-use super::embeds::{Embed, GREEN, YELLOW};
-use super::lookups::{LinkCheck, Purpose, Waiter};
-use super::{Action, Button, Core, Interaction, Requester, Response};
-
-// A link code works once, and only for this long.
-const CODE_LIFETIME: Duration = Duration::from_secs(600);
-// Letters and digits that no one mixes up, such as 0 and O.
-const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+use super::cards::{GREEN, YELLOW};
+use super::commands::{self, Level};
+use super::directory::{Player, Unknown, Waiting};
+use super::link_codes::LinkCode;
+use super::lookups::Asking;
+use super::profile_links::ProfileLink;
+use super::{Action, Button, Card, Core, Interaction, Part, PlayerUuid, Requester, Response};
 
 // A Discord member paired with a Minecraft account.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Link {
     pub discord: NonZeroU64,
-    pub minecraft: String,
+    pub uuid: PlayerUuid,
 }
 
 #[derive(Default)]
 pub struct Links {
-    links: Vec<Link>,
-    // A code waits for !link in guild chat, with the member and their /link reply.
-    codes: HashMap<String, (NonZeroU64, String, Instant)>,
+    pub(super) links: Vec<Link>,
+    // A code waits for !link in guild chat.
+    pub(super) codes: HashMap<String, LinkCode>,
+    pub(super) finding: Waiting<LinkFinding>,
+    // With the name as Mojang writes it.
+    pub(super) asking: Asking<(ProfileLink, String)>,
 }
+
+pub(super) enum LinkFinding {
+    // A /forcelink, whose reply was deferred.
+    Force {
+        admin: NonZeroU64,
+        member: NonZeroU64,
+        token: String,
+    },
+    // An unlink by player name.
+    Unlink(Requester),
+    Profile(ProfileLink),
+}
+
+// The buttons under the link hint, which anyone in the channel can press.
+pub(super) const LINK_CODE_BUTTON: &str = "link-code";
+pub(super) const UNLINK_BUTTON: &str = "unlink";
 
 impl Links {
     pub fn new(links: Vec<Link>) -> Self {
         Self {
             links,
             codes: HashMap::new(),
+            finding: Waiting::default(),
+            asking: Asking::default(),
         }
     }
 
@@ -44,21 +61,12 @@ impl Links {
         self.links.iter().find(|link| link.discord == discord)
     }
 
-    pub fn of_player(&self, player: &str) -> Option<&Link> {
-        self.links
-            .iter()
-            .find(|link| link.minecraft.eq_ignore_ascii_case(player))
-    }
-
     // One Discord member has one Minecraft account, and the other way round.
     // The links it replaces, whose members lose what only a link gives.
     pub(super) fn set(&mut self, link: Link) -> Vec<Link> {
         let (kept, replaced) = std::mem::take(&mut self.links)
             .into_iter()
-            .partition(|other| {
-                other.discord != link.discord
-                    && !other.minecraft.eq_ignore_ascii_case(&link.minecraft)
-            });
+            .partition(|other| other.discord != link.discord && other.uuid != link.uuid);
         self.links = kept;
         self.links.push(link.clone());
         replaced
@@ -68,143 +76,64 @@ impl Links {
     }
 }
 
-// Discord's interaction token is a secret, so a code from it cannot be guessed.
-fn code_from(token: &str) -> String {
-    let mut hasher = DefaultHasher::new();
-    token.hash(&mut hasher);
-    let mut value = hasher.finish();
-    (0..6)
-        .map(|_| {
-            let letter = CODE_ALPHABET[(value % CODE_ALPHABET.len() as u64) as usize];
-            value /= CODE_ALPHABET.len() as u64;
-            letter as char
-        })
-        .collect()
-}
-
 impl Core {
-    pub(super) fn start_link(
-        &mut self,
-        member: NonZeroU64,
-        interaction: Interaction,
-        now: Instant,
-    ) -> Vec<Action> {
-        self.links.codes.retain(|_, (_, _, expires)| now < *expires);
-        let code = code_from(&interaction.token);
-        self.links.codes.insert(
-            code.clone(),
-            (member, interaction.token.clone(), now + CODE_LIFETIME),
-        );
-        let prefix = &self.settings.command_prefix;
-        // A code from a linked member switches their link to another account.
-        let text = match self.links.of_discord(member) {
-            Some(link) => format!(
-                "You are linked to {}. Type `{prefix}link {code}` in guild chat within 10 minutes to link another account instead.",
-                link.minecraft
-            ),
-            None => format!(
-                "Type `{prefix}link {code}` in guild chat within 10 minutes to link your Minecraft account.{}",
-                self.outside_guild_way()
-            ),
-        };
-        vec![Action::Respond {
-            interaction,
-            response: Response::Embed {
-                embed: result_embed(commands::link::LINK.title, &text, YELLOW),
-                ephemeral: true,
-            },
-        }]
+    // A player whom the player directory does not know has no link that the bridge can find.
+    pub(super) fn link_of_player(&self, player: &str) -> Option<&Link> {
+        self.link_of_uuid(self.uuid_of(player)?)
     }
 
-    // The sender of the guild chat line owns the Minecraft account, so the code links it.
-    pub(super) fn redeem_link_code(
-        &mut self,
-        player: &str,
-        code: &str,
-        chat: Chat,
-        now: Instant,
-    ) -> Vec<Action> {
-        let waiting = self
-            .links
-            .codes
-            .remove(&code.to_ascii_uppercase())
-            .filter(|(_, _, expires)| now < *expires);
-        let Some((member, token, _)) = waiting else {
-            let text = if code.is_empty() {
-                format!(
-                    "Run /link on Discord to get a code, then type {}link <code> here.",
-                    self.settings.command_prefix
-                )
-            } else {
-                "That link code is wrong or expired.".into()
-            };
-            return self.reply_in_game(chat, text, now);
-        };
-        let link = Link {
-            discord: member,
-            minecraft: player.to_string(),
-        };
-        let replaced = self.links.set(link.clone());
-        let mut actions =
-            self.reply_in_game(chat, format!("{player} is now linked to Discord."), now);
-        actions.extend(self.sync_link(&link));
-        actions.extend(replaced.iter().filter_map(|old| self.unsync(old.discord)));
-        actions.push(Action::EditResponse {
-            token,
-            embed: result_embed(
-                commands::link::LINK.title,
-                &format!("You are linked to {player}."),
-                GREEN,
-            ),
-        });
-        actions.push(self.save_links());
-        actions
+    pub(super) fn link_of_uuid(&self, uuid: PlayerUuid) -> Option<&Link> {
+        self.links.links.iter().find(|link| link.uuid == uuid)
+    }
+
+    pub(super) fn link_name<'a>(&'a self, link: &'a Link) -> &'a str {
+        self.shown_name(&link.uuid)
     }
 
     // The buttons act for whoever presses them, so each member changes only their own link.
-    pub(super) fn link_hint(&self, member: NonZeroU64) -> (Embed, Vec<Button>) {
+    pub(super) fn link_hint(&self, member: NonZeroU64) -> Card {
         if let Some(link) = self.links.of_discord(member) {
             let text = format!(
                 "You are linked to {}. Run /link to link another account, or /unlink to remove the link.",
-                link.minecraft
+                self.link_name(link)
             );
             let buttons = vec![
                 Button {
-                    id: "link-code".into(),
+                    id: LINK_CODE_BUTTON.into(),
                     label: "Link another account",
                     danger: false,
                 },
                 Button {
-                    id: "unlink".into(),
+                    id: UNLINK_BUTTON.into(),
                     label: "Unlink",
                     danger: true,
                 },
             ];
-            return (
-                result_embed(commands::link::LINK.title, &text, GREEN),
+            return Card {
                 buttons,
-            );
+                ..Card::titled(commands::link::LINK.title, &text, GREEN)
+            };
         }
         let text = format!(
-            "To link, run /link here on Discord. It gives a code that you type as `{}link <code>` in guild chat in the game.{}",
-            self.settings.command_prefix,
+            "To link, run /link here, then type `{}link <code>` in guild chat.{}",
+            self.settings.command_prefix(),
             self.outside_guild_way()
         );
         let button = Button {
-            id: "link-code".into(),
+            id: LINK_CODE_BUTTON.into(),
             label: "Get a link code",
             danger: false,
         };
-        (
-            result_embed(commands::link::LINK.title, &text, YELLOW),
-            vec![button],
-        )
+        Card {
+            buttons: vec![button],
+            ..Card::titled(commands::link::LINK.title, &text, YELLOW)
+        }
     }
 
     // A player outside the guild cannot use guild chat, but the Hypixel profile needs the key.
-    fn outside_guild_way(&self) -> &'static str {
-        if self.settings.lookups {
-            " Not in the guild? Run /link with your Minecraft name instead. It checks the Discord name on your Hypixel profile."
+    pub(super) fn outside_guild_way(&self) -> &'static str {
+        if self.settings.lookups() {
+            " Not in the guild? Run /link with your Minecraft name. It checks your Hypixel profile for your Discord name."
         } else {
             ""
         }
@@ -217,45 +146,77 @@ impl Core {
         member: NonZeroU64,
         player: String,
         interaction: Interaction,
+        now: Instant,
     ) -> Vec<Action> {
         let title = commands::link::FORCELINK.title;
         if !commands::valid_player_name(&player) {
             return vec![Action::Respond {
                 interaction,
-                response: Response::Embed {
-                    embed: commands::failure_embed(title, "That is not a valid player name."),
-                    ephemeral: true,
-                },
+                response: Response::PrivateCard(commands::failure_card(
+                    title,
+                    "That is not a valid player name.",
+                )),
             }];
         }
+        let mut actions = vec![Action::Respond {
+            interaction: interaction.clone(),
+            response: Response::Deferred { ephemeral: true },
+        }];
+        let finding = LinkFinding::Force {
+            admin,
+            member,
+            token: interaction.token,
+        };
+        self.links.finding.push(&player, finding);
+        actions.extend(self.find_uuid(&player, now));
+        actions
+    }
+
+    // The player is the name as the player directory knows it.
+    pub(super) fn force_link_found(
+        &mut self,
+        admin: NonZeroU64,
+        member: NonZeroU64,
+        token: String,
+        found: Result<Player, Unknown>,
+    ) -> Vec<Action> {
+        let title = commands::link::FORCELINK.title;
+        let Player { uuid, name: player } = match found {
+            Ok(player) => player,
+            Err(unknown) => {
+                return vec![Action::EditResponse {
+                    token,
+                    card: commands::failure_card(title, &unknown.text()),
+                }];
+            }
+        };
         let before = self.links.of_discord(member).cloned();
         let link = Link {
             discord: member,
-            minecraft: player.clone(),
+            uuid,
         };
         let replaced = self.links.set(link.clone());
         let mut text = format!("<@{member}> is linked to {player}.");
-        if let Some(before) =
-            before.filter(|before| !before.minecraft.eq_ignore_ascii_case(&player))
-        {
-            text.push_str(&format!(" It replaces their link to {}.", before.minecraft));
+        if let Some(before) = before.filter(|before| before.uuid != link.uuid) {
+            text.push_str(&format!(
+                " It replaces their link to {}.",
+                self.link_name(&before)
+            ));
         }
         for old in &replaced {
             text.push_str(&format!(
                 " It replaces the link of <@{}> to {}.",
-                old.discord, old.minecraft
+                old.discord,
+                self.link_name(old)
             ));
         }
         let mut actions = vec![
-            Action::Respond {
-                interaction,
-                response: Response::Embed {
-                    embed: result_embed(title, &text, GREEN),
-                    ephemeral: true,
-                },
+            Action::EditResponse {
+                token,
+                card: Card::titled(title, &text, GREEN),
             },
             self.save_links(),
-            Action::audit(commands::audit_embed(
+            Action::audit(commands::audit_entry(
                 title,
                 admin,
                 &format!("/forcelink <@{member}> {player}"),
@@ -263,8 +224,7 @@ impl Core {
                 GREEN,
             )),
         ];
-        actions.extend(self.sync_link(&link));
-        actions.extend(replaced.iter().filter_map(|old| self.unsync(old.discord)));
+        actions.extend(self.relinked(&replaced, &link));
         actions
     }
 
@@ -275,123 +235,110 @@ impl Core {
         level: Level,
         player: Option<String>,
         interaction: Interaction,
+        now: Instant,
     ) -> Vec<Action> {
         let respond = |text: &str, color| Action::Respond {
             interaction: interaction.clone(),
-            response: Response::Embed {
-                embed: result_embed(commands::link::UNLINK.title, text, color),
-                ephemeral: true,
-            },
+            response: Response::PrivateCard(Card::titled(
+                commands::link::UNLINK.title,
+                text,
+                color,
+            )),
         };
         let link = match player {
             Some(_) if level < Level::Admin => {
                 return vec![respond(
                     "Only admins can unlink another member.",
-                    super::embeds::RED,
+                    super::cards::RED,
                 )];
             }
-            Some(player) => self.links.of_player(&player).cloned(),
+            Some(player) => {
+                let mut actions = vec![Action::Respond {
+                    interaction: interaction.clone(),
+                    response: Response::Deferred { ephemeral: true },
+                }];
+                let finding = LinkFinding::Unlink(Requester::Slash(interaction, None));
+                self.links.finding.push(&player, finding);
+                actions.extend(self.find_uuid(&player, now));
+                return actions;
+            }
             None => self.links.of_discord(member).cloned(),
         };
         let Some(link) = link else {
-            return vec![respond("There is no such link.", super::embeds::RED)];
+            return vec![respond("There is no such link.", super::cards::RED)];
         };
         let mut actions = vec![respond(
-            &format!("The link to {} is removed.", link.minecraft),
+            &format!("The link to {} is removed.", self.link_name(&link)),
             GREEN,
         )];
         actions.extend(self.remove_link(&link));
         actions
     }
 
-    // Linking through the Hypixel profile reads the Discord name that the player set there.
-    pub(super) fn start_profile_link(
-        &mut self,
-        member: NonZeroU64,
-        username: &str,
-        player: String,
-        interaction: Interaction,
-        now: Instant,
-    ) -> Vec<Action> {
-        if !self.settings.lookups {
-            let text = "Linking through the Hypixel profile needs the Hypixel API key. Run /link without a player to get a code instead.";
-            return vec![Action::Respond {
-                interaction,
-                response: Response::Embed {
-                    embed: commands::failure_embed(commands::link::LINK.title, text),
-                    ephemeral: true,
-                },
-            }];
-        }
-        let mut actions = vec![Action::Respond {
-            interaction: interaction.clone(),
-            response: Response::Deferred { ephemeral: true },
-        }];
-        let check = LinkCheck::Member {
-            member,
-            username: username.to_string(),
-        };
-        let outcomes = self.lookups.start(
-            player,
-            Some(Requester::Slash(interaction, None)),
-            Some(check),
-            now,
-        );
-        actions.extend(self.lookup_outcomes(outcomes, now));
-        actions
-    }
-
-    pub(super) fn linked_by_profile(&mut self, waiter: Waiter) -> Vec<Action> {
-        let (
-            Purpose::Link(LinkCheck::Member { member, .. }),
-            Some(Requester::Slash(interaction, _)),
-        ) = (waiter.purpose, waiter.requester)
-        else {
-            return vec![];
-        };
-        let link = Link {
-            discord: member,
-            minecraft: waiter.player.clone(),
-        };
-        let replaced = self.links.set(link.clone());
-        let mut actions = vec![
-            Action::EditResponse {
-                token: interaction.token,
-                embed: result_embed(
-                    commands::link::LINK.title,
-                    &format!("You are linked to {}.", waiter.player),
-                    GREEN,
-                ),
-            },
-            self.save_links(),
-        ];
-        actions.extend(self.sync_link(&link));
-        actions.extend(replaced.iter().filter_map(|old| self.unsync(old.discord)));
+    pub(super) fn relinked(&mut self, replaced: &[Link], link: &Link) -> Vec<Action> {
+        let mut actions: Vec<Action> = replaced.iter().flat_map(|old| self.unsync(old)).collect();
+        actions.extend(self.sync_link(link));
         actions
     }
 
     pub(super) fn remove_link(&mut self, link: &Link) -> Vec<Action> {
         self.links.links.retain(|other| other != link);
         let mut actions = vec![self.save_links(), self.refuse_auto_link(link)];
-        actions.extend(self.unsync(link.discord));
+        actions.extend(self.unsync(link));
         actions
     }
 
-    // The sender of the guild chat line owns the Minecraft account, so they can remove its link.
-    pub(super) fn unlink_in_game(&mut self, player: &str, chat: Chat, now: Instant) -> Vec<Action> {
-        let Some(link) = self.links.of_player(player).cloned() else {
-            return self.reply_in_game(chat, format!("{player} is not linked to Discord."), now);
+    // The player is the name as the player directory knows it. A slash reply was deferred.
+    pub(super) fn unlink_found(
+        &mut self,
+        requester: Requester,
+        found: Result<Player, Unknown>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let link = found
+            .as_ref()
+            .ok()
+            .and_then(|player| self.link_of_uuid(player.uuid))
+            .cloned();
+        let player = match &found {
+            Ok(player) => player.name.clone(),
+            Err(unknown) => unknown.name.clone(),
         };
-        let mut actions = self.remove_link(&link);
-        actions.extend(self.reply_in_game(
-            chat,
-            format!("{player} is no longer linked to Discord."),
-            now,
-        ));
-        actions
+        match (requester, link) {
+            (Requester::Game(chat), None) => {
+                self.reply_in_game(chat, format!("{player} is not linked to Discord."), now)
+            }
+            (Requester::Game(chat), Some(link)) => {
+                let mut actions = self.remove_link(&link);
+                actions.extend(self.reply_in_game(
+                    chat,
+                    format!("{player} is no longer linked to Discord."),
+                    now,
+                ));
+                actions
+            }
+            (Requester::Slash(interaction, _), None) => {
+                let text = found
+                    .err()
+                    .map_or_else(|| "There is no such link.".into(), |unknown| unknown.text());
+                vec![Action::EditResponse {
+                    token: interaction.token,
+                    card: Card::titled(commands::link::UNLINK.title, &text, super::cards::RED),
+                }]
+            }
+            (Requester::Slash(interaction, _), Some(link)) => {
+                let text = format!("The link to {} is removed.", self.link_name(&link));
+                let mut actions = vec![Action::EditResponse {
+                    token: interaction.token,
+                    card: Card::titled(commands::link::UNLINK.title, &text, GREEN),
+                }];
+                actions.extend(self.remove_link(&link));
+                actions
+            }
+        }
     }
 
     pub(super) fn save_links(&self) -> Action {
-        Action::SaveLinks(self.links.links.clone())
+        Action::Save(Part::Links(self.links.links.clone()))
     }
 }

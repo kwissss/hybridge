@@ -1,36 +1,55 @@
 use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
 
-use super::awaiting::{NO_ANSWER, Waiter};
+use super::cards::{GREEN, RED, YELLOW};
 use super::chat_line::{self, MotdReply};
-use super::commands::{replies, result_embed};
-use super::embeds::{GREEN, RED, YELLOW};
-use super::panel::PanelInput;
-use super::panel_pages::{Answer, Area, Control};
-use super::panel_view::{Block, Style, button};
-use super::{Action, Core, FormField, PanelResponse, in_game};
+use super::commands::replies;
+use super::runner::{NO_ANSWER, Outcome, Owner, Reader};
+use super::{Action, Card, Core, MotdSchedule, in_game};
 
 // Hypixel refuses a tenth line with "The Guild MOTD can only be 9 lines!".
-const MAX_LINES: usize = 9;
+pub(super) const MAX_LINES: usize = 9;
 // A longer line makes "g motd set 9 <line>" cross the limit of a command.
 const MAX_LINE: usize = in_game::LINE_LIMIT - "g motd set 9 ".len();
 
 #[derive(Default)]
 pub(super) struct Motd {
     // As Hypixel listed it last, or Hypixel's reply that listed no MOTD. None while it is read.
-    lines: Option<Result<Vec<String>, String>>,
+    pub(super) lines: Option<Result<Vec<String>, String>>,
     reading: bool,
     // The lines that each panel's open form started from.
-    forms: HashMap<NonZeroU64, Vec<String>>,
+    pub(super) forms: HashMap<NonZeroU64, Vec<String>>,
     // The state of each panel's latest save, under its page.
-    notes: HashMap<NonZeroU64, String>,
+    pub(super) notes: HashMap<NonZeroU64, String>,
     save: Option<Save>,
+    pub(super) schedule: Option<MotdSchedule>,
+    // The schedule that each panel shows for the officer to confirm.
+    pub(super) drafts: HashMap<NonZeroU64, MotdSchedule>,
+}
+
+impl Motd {
+    pub(super) fn new(schedule: Option<MotdSchedule>) -> Self {
+        Self {
+            schedule,
+            ..Self::default()
+        }
+    }
+}
+
+// What a save is for: a panel's form, or the start or end of the schedule.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Purpose {
+    Form(NonZeroU64),
+    Start,
+    End,
 }
 
 struct Save {
-    panel: NonZeroU64,
+    purpose: Purpose,
     member: NonZeroU64,
-    // The form's lines when it opened. The game must still show them, or the save stops.
+    // The game must still show this MOTD, or the save stops. None takes any MOTD.
+    expected: Option<Vec<String>>,
+    // The MOTD as the game listed it before the steps.
     before: Vec<String>,
     wanted: Vec<String>,
     // Filled once the game's MOTD matches the form's.
@@ -55,16 +74,10 @@ impl Step {
         }
     }
 
-    // A MOTD line can hold a colon, so the reply is read without the colon rule for chat.
-    fn reply(&self, line: &str) -> Option<(String, bool)> {
-        let wanted = match self {
+    fn reader(&self) -> Reader {
+        Reader::Motd(match self {
             Step::Clear => MotdReply::Cleared,
             Step::Set(..) | Step::Add(..) => MotdReply::LineSet,
-        };
-        chat_line::motd_replies(line).find_map(|(part, reply)| {
-            let done = reply == Some(wanted);
-            (done || (!part.contains(':') && replies::rejects(part)))
-                .then(|| (part.to_string(), done))
         })
     }
 
@@ -75,6 +88,15 @@ impl Step {
             Step::Add(_, text) => lines.push(text.clone()),
         }
     }
+}
+
+pub(super) fn read_reply(wanted: MotdReply, line: &str) -> Option<Outcome> {
+    chat_line::motd_replies(line).find_map(|(part, reply)| {
+        if reply == Some(wanted) {
+            return Some(Outcome::Answered(part.into()));
+        }
+        (!part.contains(':') && replies::rejects(part)).then(|| Outcome::Failed(part.into()))
+    })
 }
 
 // Hypixel has no command that removes or moves one line, so such a change writes every line.
@@ -103,7 +125,7 @@ fn plan(old: &[String], new: &[String]) -> VecDeque<Step> {
         .collect()
 }
 
-fn numbered(lines: &[String]) -> String {
+pub(super) fn numbered(lines: &[String]) -> String {
     if lines.is_empty() {
         return "No MOTD".into();
     }
@@ -115,7 +137,7 @@ fn numbered(lines: &[String]) -> String {
     format!("```\n{}\n```", lines.join("\n"))
 }
 
-// Discord refuses an embed field over 1024 characters.
+// The lines can fill most of a card's 4000 characters, and an audit entry holds the old and the new.
 fn clipped(mut text: String) -> String {
     if text.len() > 1000 {
         text.truncate(text.floor_char_boundary(1000));
@@ -125,138 +147,61 @@ fn clipped(mut text: String) -> String {
 }
 
 impl Core {
-    pub(super) fn motd_opened(&mut self, panel: NonZeroU64) {
-        self.motd.lines = None;
-        self.motd.notes.remove(&panel);
-        self.read_motd();
-    }
-
-    pub(super) fn motd_closed(&mut self, panel: NonZeroU64) {
-        self.motd.forms.remove(&panel);
-        self.motd.notes.remove(&panel);
-    }
-
-    fn read_motd(&mut self) {
+    pub(super) fn read_motd(&mut self) {
         if !self.motd.reading && self.connections.minecraft() {
             self.motd.reading = true;
             self.query_motd();
         }
     }
 
-    pub(super) fn motd_page(&self, panel: NonZeroU64) -> Vec<Block> {
-        let mut blocks = vec![
-            Block::Text("## 📝 MOTD\nThe guild's message of the day, as Hypixel lists it.".into()),
-            Block::Divider { big: false },
-        ];
-        match &self.motd.lines {
-            None if self.connections.minecraft() => {
-                blocks.push(Block::Text("-# Reading the MOTD from Hypixel…".into()));
-            }
-            None => blocks.push(Block::Text(
-                "-# The MOTD shows once the bridge is connected to Hypixel.".into(),
-            )),
-            Some(Err(reply)) => {
-                blocks.push(Block::Text(format!(
-                    "Hypixel did not list the MOTD: {reply}"
-                )));
-            }
-            Some(Ok(lines)) => {
-                blocks.push(Block::Text(numbered(lines)));
-                blocks.push(Block::Buttons(vec![button(
-                    panel,
-                    Control::Page(Area::Motd, "edit".into()),
-                    "Edit MOTD",
-                    Style::Secondary,
-                )]));
-            }
+    // The MOTD lines of a form's text, after the filter, or why the game would not take them.
+    pub(super) fn form_lines(&self, text: &str) -> Result<Vec<String>, String> {
+        let lines: Vec<String> = text
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .map(|line| in_game::censor(line, self.settings.filtered_words()).0)
+            .collect();
+        if lines.len() > MAX_LINES {
+            return Err(format!(
+                "The MOTD can have at most {MAX_LINES} lines. This one has {}.",
+                lines.len()
+            ));
         }
-        if let Some(note) = self.motd.notes.get(&panel) {
-            blocks.push(Block::Text(note.clone()));
+        let long: Vec<String> = (1..=lines.len())
+            .filter(|&number| lines[number - 1].len() > MAX_LINE)
+            .map(|number| number.to_string())
+            .collect();
+        if !long.is_empty() {
+            return Err(format!(
+                "These lines are too long after the filter: {}. A line fits {MAX_LINE} characters, and letters such as é count as more than one.",
+                long.join(", ")
+            ));
         }
-        blocks
+        Ok(lines)
     }
 
-    pub(super) fn motd_control(
+    pub(super) fn motd_saving(&self) -> bool {
+        self.motd.save.is_some()
+    }
+
+    pub(super) fn write_motd(
         &mut self,
-        panel: NonZeroU64,
-        action: &str,
-        input: &PanelInput,
-    ) -> Answer {
-        let refuse = |text: &str| Answer::Refusal(text.into());
-        match action {
-            "edit" => {
-                let Some(Ok(lines)) = &self.motd.lines else {
-                    return refuse("Wait until the page shows the MOTD.");
-                };
-                self.motd.forms.insert(panel, lines.clone());
-                Answer::Form(PanelResponse::Form {
-                    id: Control::Page(Area::Motd, "save".into()).id(panel),
-                    title: "MOTD".into(),
-                    fields: vec![FormField {
-                        label: format!("One line each, at most {MAX_LINES} lines"),
-                        value: lines.join("\n"),
-                        long: true,
-                        max_length: 4000,
-                        required: false,
-                    }],
-                })
-            }
-            "save" => {
-                if !self.connections.minecraft() {
-                    return refuse("The bridge is not connected to Hypixel.");
-                }
-                if self.motd.save.is_some() {
-                    return refuse("Another MOTD change is saving. Try again when it is done.");
-                }
-                let Some(before) = self.motd.forms.remove(&panel) else {
-                    return refuse("This form is out of date. Press Edit MOTD to open it again.");
-                };
-                let text = input.values.first().map(String::as_str).unwrap_or_default();
-                let wanted: Vec<String> = text
-                    .lines()
-                    .map(str::trim)
-                    .filter(|line| !line.is_empty())
-                    .map(|line| in_game::censor(line, &self.settings.filtered_words).0)
-                    .collect();
-                if wanted.len() > MAX_LINES {
-                    return refuse(&format!(
-                        "The MOTD can have at most {MAX_LINES} lines, and this one has {}.",
-                        wanted.len()
-                    ));
-                }
-                let long: Vec<String> = (1..=wanted.len())
-                    .filter(|&number| wanted[number - 1].len() > MAX_LINE)
-                    .map(|number| number.to_string())
-                    .collect();
-                if !long.is_empty() {
-                    return refuse(&format!(
-                        "These lines are too long after the filter: {}. A line can have at most {MAX_LINE} characters. Some letters and symbols, such as é, count as more than one.",
-                        long.join(", ")
-                    ));
-                }
-                if wanted == before {
-                    self.motd
-                        .notes
-                        .insert(panel, "-# The MOTD did not change.".into());
-                    return Answer::Redraw(vec![]);
-                }
-                self.motd.notes.insert(
-                    panel,
-                    "-# Checking the MOTD in the game before the save…".into(),
-                );
-                self.motd.save = Some(Save {
-                    panel,
-                    member: input.user,
-                    before,
-                    wanted,
-                    steps: VecDeque::new(),
-                    after: Vec::new(),
-                });
-                self.read_motd();
-                Answer::Redraw(vec![])
-            }
-            _ => Answer::Redraw(vec![]),
-        }
+        purpose: Purpose,
+        member: NonZeroU64,
+        expected: Option<Vec<String>>,
+        wanted: Vec<String>,
+    ) {
+        self.motd.save = Some(Save {
+            purpose,
+            member,
+            expected,
+            before: Vec::new(),
+            wanted,
+            steps: VecDeque::new(),
+            after: Vec::new(),
+        });
+        self.read_motd();
     }
 
     // A save waits for this read and stops when the game's MOTD is not the form's.
@@ -272,65 +217,72 @@ impl Core {
             && save.steps.is_empty()
         {
             let stopped = match lines {
-                Err(reply) => Some(format!(
-                    "Hypixel did not list the MOTD, so nothing was saved. Hypixel said: {reply}"
-                )),
-                Ok(lines) if lines != save.before => Some(
-                    "Someone changed the MOTD in the game after the form opened, so nothing was saved. The page shows the new MOTD."
-                        .into(),
-                ),
+                Err(reply) => Some(Err(reply)),
+                Ok(lines)
+                    if save
+                        .expected
+                        .as_ref()
+                        .is_some_and(|expected| *expected != lines) =>
+                {
+                    Some(Ok(()))
+                }
                 Ok(lines) => {
                     save.steps = plan(&lines, &save.wanted);
+                    save.before.clone_from(&lines);
                     save.after = lines;
                     None
                 }
             };
-            let panel = save.panel;
-            match stopped {
-                Some(note) => {
+            let (purpose, nothing_to_do) = (save.purpose, save.steps.is_empty());
+            match (stopped, purpose) {
+                (Some(stopped), Purpose::Form(panel)) => {
                     self.motd.save = None;
+                    let note = match stopped {
+                        Err(reply) => format!(
+                            "Hypixel didn't list the MOTD, so nothing was saved. Hypixel said: {reply}"
+                        ),
+                        Ok(()) => "Someone changed the MOTD in the game meanwhile, so nothing was saved. The page shows the new MOTD.".into(),
+                    };
                     self.motd.notes.insert(panel, note);
                 }
-                None => {
+                (Some(stopped), _) => {
+                    self.motd.save = None;
+                    actions.extend(self.schedule_stopped(purpose, stopped));
+                }
+                // The schedule can ask for the MOTD that the game already shows.
+                (None, _) if nothing_to_do => return self.motd_saved(None),
+                (None, Purpose::Form(panel)) => {
                     self.motd.notes.insert(panel, "-# Saving the MOTD…".into());
                     self.next_motd_step();
                 }
+                (None, _) => self.next_motd_step(),
             }
         }
-        actions.extend(self.redraw_panels(|area| area == Area::Motd));
         actions
     }
 
     fn next_motd_step(&mut self) {
         if let Some(step) = self.motd.save.as_ref().and_then(|save| save.steps.front()) {
-            let line = step.line();
-            self.send_queue.push(line.clone());
-            self.awaiting.push(Waiter::Motd, &line);
+            let (line, reader) = (step.line(), step.reader());
+            self.run_in_game(line, reader, Owner::MotdStep);
         }
     }
 
-    // Hypixel answers in order, so the line answers the save's oldest step.
-    pub(super) fn motd_reply(&mut self, line: &str) -> Option<Vec<Action>> {
-        if !self.awaiting.order().contains(&Waiter::Motd) {
-            return None;
+    // Hypixel answers in order, so the outcome is the save's oldest step's.
+    pub(super) fn motd_step_answered(&mut self, outcome: Outcome) -> Vec<Action> {
+        if !matches!(outcome, Outcome::Answered(_)) {
+            return self.motd_saved(Some(outcome.reply().0));
         }
-        let save = self.motd.save.as_mut()?;
-        let (reply, done) = save.steps.front()?.reply(line)?;
-        self.awaiting.done(Waiter::Motd);
-        if !done {
-            return Some(self.motd_saved(Some(reply)));
-        }
+        let Some(save) = self.motd.save.as_mut() else {
+            return vec![];
+        };
         let step = save.steps.pop_front().expect("the step answered");
         step.apply(&mut save.after);
         if save.steps.is_empty() {
-            return Some(self.motd_saved(None));
+            return self.motd_saved(None);
         }
         self.next_motd_step();
-        Some(vec![])
-    }
-
-    pub(super) fn motd_expired(&mut self) -> Vec<Action> {
-        self.motd_saved(Some(NO_ANSWER.into()))
+        vec![]
     }
 
     // The steps left did not run, so their lines did not save.
@@ -353,28 +305,37 @@ impl Core {
                     })
                     .collect();
                 format!(
-                    "⚠️ These lines did not save. Hypixel said: {reply}\n{}",
+                    "⚠️ These lines didn't save. Hypixel said: {reply}\n{}",
                     lost.join("\n")
                 )
             }
         };
-        self.motd.notes.insert(save.panel, note);
         let color = match refusal.as_deref() {
             None => GREEN,
             Some(NO_ANSWER) => YELLOW,
             Some(_) => RED,
         };
-        let mut embed = result_embed("MOTD", "", color);
-        embed.fields = vec![
+        let mut text = String::new();
+        let mut actions = match save.purpose {
+            Purpose::Form(panel) => {
+                self.motd.notes.insert(panel, note);
+                vec![]
+            }
+            purpose => {
+                let (written, actions) = self.schedule_written(purpose, &save.before, &save.after);
+                text = written;
+                actions
+            }
+        };
+        let mut facts = vec![
             ("Member".into(), format!("<@{}>", save.member)),
             ("Before".into(), clipped(numbered(&save.before))),
             ("After".into(), clipped(numbered(&save.after))),
         ];
-        embed
-            .fields
-            .extend(refusal.map(|reply| ("Reply".into(), reply)));
-        let mut actions = vec![Action::audit(embed)];
-        actions.extend(self.redraw_panels(|area| area == Area::Motd));
+        facts.extend(refusal.map(|reply| ("Reply".into(), reply)));
+        actions.push(Action::audit(
+            Card::titled("MOTD", &text, color).with_facts(facts),
+        ));
         actions
     }
 }

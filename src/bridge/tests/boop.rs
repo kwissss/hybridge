@@ -1,0 +1,129 @@
+use super::*;
+
+// From research of Hypixel's answer to /boop, not captured.
+const BOOPED: &str = "To [MVP+] Alex: Boop!";
+
+#[test]
+fn a_boop_from_guild_chat_goes_out_once_and_answers_there() {
+    let (mut core, now) = ready_core_with(knows_steve());
+    let actions = core.handle(line("Guild > [VIP] Steve [Member]: !boop alex"), now);
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [Action::SendInGame("boop alex".into())]
+    );
+    let later = now + Duration::from_secs(6);
+    let actions = core.handle(line(BOOPED), later);
+    assert_eq!(
+        sends_over_time(&mut core, actions, later),
+        [gc("Booped Alex.")]
+    );
+}
+
+fn boop_answer(answer: &str) -> Vec<Action> {
+    let (mut core, now) = ready_core_with(knows_steve());
+    core.handle(line("Guild > [VIP] Steve [Member]: !boop alex"), now);
+    let later = now + Duration::from_secs(6);
+    let actions = core.handle(line(answer), later);
+    sends_over_time(&mut core, actions, later)
+}
+
+#[test]
+fn each_refusal_of_a_boop_answers_in_plain_words() {
+    // From research of Hypixel's answers to /boop, not captured.
+    let cases = [
+        (
+            "offline",
+            "That player is not online!",
+            "alex is not online. Boop them when they are.",
+        ),
+        (
+            "unknown",
+            "Can't find a player by the name of 'alex'",
+            "No player is named alex. Check the spelling.",
+        ),
+        (
+            "no messages",
+            "You cannot message this player.",
+            "alex takes no messages, so a boop cannot reach them.",
+        ),
+        (
+            "too fast",
+            "You are sending commands too fast! Please slow down.",
+            "Hypixel got commands too fast. Try again in a few seconds.",
+        ),
+        ("booped", BOOPED, "Booped Alex."),
+    ];
+    for (label, answer, reply) in cases {
+        assert_eq!(boop_answer(answer), [gc(reply)], "{label}");
+    }
+}
+
+fn slash_boop(player: &str) -> Event {
+    let mut event = slash("boop", 7, "t1");
+    if let Event::SlashCommand(slash) = &mut event {
+        slash.arguments = vec![player.into()];
+    }
+    event
+}
+
+#[test]
+fn a_boop_from_discord_goes_out_once_and_edits_the_answer() {
+    let (mut core, now) = ready_core();
+    assert_eq!(
+        core.handle(slash_boop("alex"), now),
+        [
+            Action::Respond {
+                interaction: interaction("t1"),
+                response: Response::Deferred { ephemeral: false },
+            },
+            Action::SendInGame("boop alex".into()),
+        ]
+    );
+    let edited = |description: &str, color| Action::EditResponse {
+        token: "t1".into(),
+        card: answer("Boop", description, color),
+    };
+    assert_eq!(
+        core.handle(line(BOOPED), now + Duration::from_secs(1)),
+        [edited("Booped Alex.", GREEN)]
+    );
+    core.handle(slash_boop("alex"), now + Duration::from_secs(20));
+    assert_eq!(
+        core.handle(Event::Tick, now + Duration::from_secs(30)),
+        [edited("Hypixel did not answer.", YELLOW)]
+    );
+}
+
+#[test]
+fn a_boop_that_cannot_go_out_answers_at_once() {
+    let (mut core, now) = ready_core();
+    let actions = core.handle(discord("Alice", "!boop"), now);
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [
+            gc("Alice: !boop"),
+            gc("Name a player, for example !boop PolarBlunk."),
+        ]
+    );
+    let refused = |text: &str| reply("t1", answer("Boop", text, RED), false);
+    assert_eq!(
+        core.handle(slash_boop("no such name"), now),
+        [refused("That is not a valid player name.")]
+    );
+    let mut core = core_from(settings());
+    core.handle(Event::Connected(Side::Discord), now);
+    assert_eq!(
+        core.handle(slash_boop("alex"), now),
+        [refused("The bridge is not connected to Hypixel.")]
+    );
+}
+
+#[test]
+fn bp_boops_as_boop_does() {
+    let (mut core, now) = ready_core_with(knows_steve());
+    let actions = core.handle(line("Guild > [VIP] Steve [Member]: !bp alex"), now);
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [Action::SendInGame("boop alex".into())]
+    );
+}

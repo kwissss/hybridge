@@ -51,6 +51,7 @@ fn error_messages() {
         ),
     ];
     for (error, expected) in cases {
+        let error: Box<dyn std::error::Error + Send + Sync> = Box::new(error);
         assert_eq!(error.to_string(), expected);
     }
 }
@@ -79,6 +80,15 @@ fn errors() {
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__DISCORD__TOKEN"),
                 expected: "a string that is not empty",
+            }],
+        ),
+        (
+            "a Discord server that is no ID",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__DISCORD__SERVER", "my server")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__DISCORD__SERVER"),
+                expected: "a Discord server ID",
             }],
         ),
         (
@@ -226,6 +236,29 @@ fn errors() {
             }],
         ),
         (
+            // A pick-one setting reads its exact word, as a flag does.
+            "chat style in capitals",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__RELAY__CHAT_STYLE", "Card")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__RELAY__CHAT_STYLE"),
+                expected: "embed, card, player_card, or player",
+            }],
+        ),
+        (
+            "unknown login notices",
+            &[
+                TOKEN,
+                CHANNEL,
+                ("HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS", "all"),
+            ],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS"),
+                expected: "on, latest, or off",
+            }],
+        ),
+        (
             "role that is not an ID",
             &[
                 TOKEN,
@@ -244,7 +277,45 @@ fn errors() {
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__COMMANDS__PREFIX"),
-                expected: "a string that is not empty",
+                expected: "1 to 5 characters without spaces, such as !",
+            }],
+        ),
+        (
+            // The form refuses the same prefix.
+            "command prefix with a space",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__COMMANDS__PREFIX", "a b")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__COMMANDS__PREFIX"),
+                expected: "1 to 5 characters without spaces, such as !",
+            }],
+        ),
+        (
+            "empty welcome template",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__JOINING__WELCOME_TEMPLATE", " ")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__JOINING__WELCOME_TEMPLATE"),
+                expected: "a welcome message that fits one line of guild chat",
+            }],
+        ),
+        (
+            "daily limit that is no number",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__LIMITS__BANS", "few")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__LIMITS__BANS"),
+                expected: "a number a day, such as 10, or off",
+            }],
+        ),
+        (
+            // A zero would put every member who is not online on the purge list.
+            "last seen condition of zero days",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__PURGE__LAST_SEEN_DAYS", "0")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__PURGE__LAST_SEEN_DAYS"),
+                expected: "a whole number above 0, such as 30, or off",
             }],
         ),
         (

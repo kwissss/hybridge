@@ -1,33 +1,104 @@
 use std::time::Instant;
 
-use super::commands;
-use super::commands::level::{level_embed, level_line};
-use super::embeds::{RED, alert};
-use super::lookups::{Outcome, Purpose, UuidUse};
-use super::{Action, Caller, Core, Requester, Response};
+use serde_json::Value;
+
+use super::commands::level::{LEVEL, level_answer};
+use super::commands::skyblock::{
+    Answer, CATACOMBS, SKILLS, SLAYER, Skill, Slayer, catacombs_answer, skills_answer,
+    slayer_answer,
+};
+use super::commands::{self, Definition, Invocation};
+use super::directory::{Player, Unknown, Waiting};
+use super::lookups::{Asking, Profile, Question};
+use super::{Action, Caller, Core, PlayerUuid, Requester, Response};
+
+// A player's data on their selected profile, for a lookup.
+pub struct MemberProfile {
+    // As Mojang writes the name.
+    pub player: String,
+    pub uuid: PlayerUuid,
+    pub profile: String,
+    // The member's object in Hypixel's profile, which each lookup reads its fields from.
+    pub member: Value,
+}
+
+#[derive(Default)]
+pub(super) struct LookupCommands {
+    // A typed name goes through the player directory first.
+    pub finding: Waiting<(Requester, Lookup)>,
+    // With the name as Mojang writes it.
+    asking: Asking<(Requester, Lookup, String)>,
+}
+
+// Only automatic ranks count a player without a profile, as SkyBlock level 0.
+pub(super) fn needed<'a>(
+    profile: &'a Result<Option<Profile>, String>,
+    player: &str,
+) -> Result<&'a Profile, String> {
+    match profile {
+        Ok(Some(profile)) => Ok(profile),
+        Ok(None) => Err(format!("{player} has no SkyBlock profile.")),
+        Err(text) => Err(text.clone()),
+    }
+}
+
+// What a lookup answers from the selected profile.
+pub enum Lookup {
+    Level,
+    // One skill, or the skill average.
+    Skills(Option<&'static Skill>),
+    // One class, or Catacombs.
+    Catacombs(Option<&'static str>),
+    // One slayer, or the levels of all.
+    Slayer(Option<&'static Slayer>),
+}
+
+impl Lookup {
+    fn definition(&self) -> &'static Definition {
+        match self {
+            Lookup::Level => &LEVEL,
+            Lookup::Skills(_) => &SKILLS,
+            Lookup::Catacombs(_) => &CATACOMBS,
+            Lookup::Slayer(_) => &SLAYER,
+        }
+    }
+
+    fn answer(&self, profile: &MemberProfile) -> Answer {
+        match self {
+            Lookup::Level => level_answer(profile),
+            Lookup::Skills(skill) => skills_answer(profile, *skill),
+            Lookup::Catacombs(class) => catacombs_answer(profile, *class),
+            Lookup::Slayer(slayer) => slayer_answer(profile, *slayer),
+        }
+    }
+}
 
 impl Core {
-    pub(super) fn start_level(
+    pub(super) fn start_lookup(
         &mut self,
-        argument: Option<String>,
-        caller: Caller,
-        requester: Requester,
+        lookup: Lookup,
+        invocation: Invocation,
         now: Instant,
     ) -> Vec<Action> {
+        let argument = invocation.argument();
+        let requester = invocation.requester;
         // Only a prefix command from Discord can name no player, as a slash command requires one.
-        let player = match (argument, caller) {
-            (Some(player), _) | (None, Caller::Game(player)) => player,
+        // In the game, the author's lookup already found the author.
+        let player = match (argument, invocation.caller) {
+            (Some(player), _) => Err(player),
+            (None, Caller::Game(author)) => Ok(author),
             (None, Caller::Discord(_)) => {
                 let text = format!(
-                    "Name a player, for example {}level PolarBlunk.",
-                    self.settings.command_prefix
+                    "Name a player, for example {}{} PolarBlunk.",
+                    self.settings.command_prefix(),
+                    lookup.definition().name
                 );
-                return self.level_failure(requester, text, now);
+                return self.lookup_failure(lookup.definition(), requester, text, now);
             }
         };
-        if !self.settings.lookups {
-            let text = "Lookups are not configured on this bridge.";
-            return self.level_failure(requester, text.into(), now);
+        if !self.settings.lookups() {
+            let text = "Lookups need a Hypixel API key. Ask an admin to set one.";
+            return self.lookup_failure(lookup.definition(), requester, text.into(), now);
         }
         let mut actions = Vec::new();
         if let Requester::Slash(interaction, _) = &requester {
@@ -36,119 +107,105 @@ impl Core {
                 response: Response::Deferred { ephemeral: false },
             });
         }
-        let outcomes = self.lookups.start(player, Some(requester), None, now);
-        actions.extend(self.lookup_outcomes(outcomes, now));
+        actions.extend(match player {
+            Ok(author) => self.look_up(requester, lookup, author, now),
+            Err(player) => {
+                self.lookup_commands
+                    .finding
+                    .push(&player, (requester, lookup));
+                self.find_uuid(&player, now)
+            }
+        });
         actions
     }
 
-    fn level_failure(&mut self, requester: Requester, text: String, now: Instant) -> Vec<Action> {
+    pub(super) fn lookup_found(
+        &mut self,
+        (requester, lookup): (Requester, Lookup),
+        found: Result<Player, Unknown>,
+        now: Instant,
+    ) -> Vec<Action> {
+        match found {
+            Ok(player) => self.look_up(requester, lookup, player, now),
+            Err(unknown) => self.lookup_answer(requester, lookup, Err(unknown.text()), now),
+        }
+    }
+
+    fn look_up(
+        &mut self,
+        requester: Requester,
+        lookup: Lookup,
+        Player { uuid, name }: Player,
+        now: Instant,
+    ) -> Vec<Action> {
+        let entry = (requester, lookup, name);
+        self.lookup_commands.asking.push(uuid, entry);
+        self.ask_hypixel(Question::Profile(uuid), now)
+    }
+
+    pub(super) fn lookup_failure(
+        &mut self,
+        definition: &Definition,
+        requester: Requester,
+        text: String,
+        now: Instant,
+    ) -> Vec<Action> {
         match requester {
             Requester::Game(chat) => self.reply_in_game(chat, text, now),
             Requester::Slash(interaction, chat) => {
-                let embed = commands::failure_embed(commands::level::LEVEL.title, &text);
+                let card = commands::failure_card(definition.title, &text);
                 self.answer_in_game(chat, text);
                 vec![Action::Respond {
                     interaction,
-                    response: Response::Embed {
-                        embed,
-                        ephemeral: false,
-                    },
+                    response: Response::Card(card),
                 }]
             }
         }
     }
 
-    // On success, the player is Mojang's spelling of the name.
-    fn uuid_found(
+    pub(super) fn lookup_answered(
         &mut self,
-        purpose: UuidUse,
-        player: String,
-        uuid: Result<String, String>,
+        uuid: PlayerUuid,
+        profile: &Result<Option<Profile>, String>,
         now: Instant,
     ) -> Vec<Action> {
-        match (purpose, uuid) {
-            (UuidUse::Seen(at), Ok(uuid)) => self.seen_found(player, uuid, at),
-            (UuidUse::Left, Ok(uuid)) => self.left_found(uuid),
-            (UuidUse::Listed, uuid) => self.listed_found(player, uuid),
-            // Mojang cannot always name a player, and last seen times do without that player.
-            (UuidUse::Seen(_) | UuidUse::Left, Err(_)) => vec![],
-            (UuidUse::Ban(request), uuid) => self.ban_found(request, &player, uuid, now),
-            (
-                UuidUse::Unban {
-                    officer,
-                    interaction,
-                },
+        let mut actions = Vec::new();
+        for (requester, lookup, player) in self.lookup_commands.asking.collect(uuid) {
+            let profile = needed(profile, &player).map(|found| MemberProfile {
+                player,
                 uuid,
-            ) => self.unban_found(officer, interaction.token, &player, uuid),
-            (UuidUse::JoinRequest, uuid) => self.join_request_checked(&player, uuid, now),
-            (UuidUse::Joined, uuid) => self.join_checked(&player, uuid, now),
-            (UuidUse::Offer(member), Ok(uuid)) => self.offer_uuid_found(member, uuid, now),
-            // The offer holder is then found by name.
-            (UuidUse::Offer(_), Err(_)) => vec![],
+                profile: found.name.clone(),
+                member: found.member.clone(),
+            });
+            actions.extend(self.lookup_answer(requester, lookup, profile, now));
         }
+        actions
     }
 
     // A slash lookup is always deferred, so its answer edits the first response.
-    pub(super) fn lookup_outcomes(&mut self, outcomes: Vec<Outcome>, now: Instant) -> Vec<Action> {
-        let mut actions = Vec::new();
-        for outcome in outcomes {
-            match outcome {
-                Outcome::Fetch(fetch) => actions.push(Action::Fetch(fetch)),
-                Outcome::Uuid {
-                    purpose,
-                    player,
-                    uuid,
-                } => actions.extend(self.uuid_found(purpose, player, uuid, now)),
-                Outcome::Alert(text) => actions.push(Action::alert(alert(text, RED))),
-                Outcome::Linked(waiter) => actions.extend(self.linked_by_profile(waiter)),
-                Outcome::Named(waiter, named) => {
-                    actions.extend(self.auto_link_named(waiter.player, named, now));
-                }
-                Outcome::Answer(waiter, Err(text))
-                    if matches!(waiter.purpose, Purpose::Link(_)) =>
-                {
-                    match waiter.requester {
-                        Some(Requester::Slash(interaction, _)) => {
-                            actions.push(Action::EditResponse {
-                                token: interaction.token,
-                                embed: commands::failure_embed(commands::link::LINK.title, &text),
-                            });
-                        }
-                        Some(Requester::Game(_)) => {}
-                        None => actions.extend(self.auto_link_failed(now)),
-                    }
-                }
-                Outcome::Answer(waiter, answer)
-                    if matches!(waiter.purpose, Purpose::AutoAccept) =>
-                {
-                    actions.extend(self.join_level_found(&waiter.player, answer));
-                }
-                Outcome::Answer(waiter, answer) => {
-                    let Some(requester) = waiter.requester else {
-                        continue;
-                    };
-                    let text = match &answer {
-                        Ok(level) => level_line(level),
-                        Err(text) => text.clone(),
-                    };
-                    actions.extend(match requester {
-                        Requester::Game(chat) => self.reply_in_game(chat, text, now),
-                        Requester::Slash(interaction, chat) => {
-                            self.answer_in_game(chat, text);
-                            vec![Action::EditResponse {
-                                token: interaction.token,
-                                embed: match &answer {
-                                    Ok(level) => level_embed(level),
-                                    Err(text) => {
-                                        commands::failure_embed(commands::level::LEVEL.title, text)
-                                    }
-                                },
-                            }]
-                        }
-                    })
-                }
+    fn lookup_answer(
+        &mut self,
+        requester: Requester,
+        lookup: Lookup,
+        profile: Result<MemberProfile, String>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let (text, card) = match profile.and_then(|profile| lookup.answer(&profile)) {
+            Ok(answer) => answer,
+            Err(text) => {
+                let card = commands::failure_card(lookup.definition().title, &text);
+                (text, card)
+            }
+        };
+        match requester {
+            Requester::Game(chat) => self.reply_in_game(chat, text, now),
+            Requester::Slash(interaction, chat) => {
+                self.answer_in_game(chat, text);
+                vec![Action::EditResponse {
+                    token: interaction.token,
+                    card,
+                }]
             }
         }
-        actions
     }
 }

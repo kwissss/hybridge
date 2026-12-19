@@ -1,128 +1,182 @@
-use std::collections::VecDeque;
-use std::time::Instant;
+use std::num::NonZeroU64;
+use std::time::{Instant, SystemTime};
 
-use super::awaiting::{NO_ANSWER, Waiter};
-use super::chat_line::Notification;
-use super::commands::Definition;
-use super::commands::guild::{self, ACCEPT, INVITE};
-use super::commands::level::SkyBlockLevel;
-use super::commands::{replies, result_embed};
-use super::embeds::{Embed, GREEN, RED, YELLOW, alert};
-use super::lookups::UuidUse;
-use super::waitlist::waiting;
-use super::{Action, Core};
+use super::cards::{RED, YELLOW, alert};
+use super::commands::guild::{ACCEPT, INVITE, KICK};
+use super::directory::{Player, Unknown, Waiting};
+use super::disabled::Feature;
+use super::join_cards::JoinCheck;
+use super::lookups::{Asking, Question};
+use super::runner::Owner;
+use super::{Action, Chat, Core, PlayerUuid, in_game};
 
-// A guild command that the bridge runs without an officer, while it waits for Hypixel's reply.
-enum Step {
-    // A join request, with why the bridge accepts it, for the audit entry.
-    Accept { player: String, reason: String },
-    // The invite of a waitlist offer.
-    Invite { player: String },
-}
+// The placeholder in the welcome template for the name of the player who joined.
+pub const PLAYER: &str = "{player}";
 
-impl Step {
-    fn player(&self) -> &str {
-        match self {
-            Step::Accept { player, .. } | Step::Invite { player } => player,
-        }
+// A Minecraft name has at most 16 characters.
+const LONGEST_NAME: &str = "WWWWWWWWWWWWWWWW";
+
+// The template as an admin wrote it, or why it cannot be one line of guild chat.
+pub(super) fn welcome_template(text: &str, filtered_words: &[String]) -> Result<String, String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Err(format!(
+            "Write the welcome message, with {PLAYER} for the player's name."
+        ));
     }
-
-    fn definition(&self) -> &'static Definition {
-        match self {
-            Step::Accept { .. } => &ACCEPT,
-            Step::Invite { .. } => &INVITE,
-        }
+    let (longest, _) = in_game::censor(&text.replace(PLAYER, LONGEST_NAME), filtered_words);
+    let length = in_game::hypixel_safe(&longest).len();
+    let room = in_game::line_room(Chat::Guild);
+    if length > room {
+        return Err(format!(
+            "The welcome message is too long for one line of guild chat. It fits {room} characters with a 16-character name, and this one has {length}. Letters such as é count as more than one."
+        ));
     }
+    Ok(text.into())
 }
 
 #[derive(Default)]
 pub struct Joining {
-    steps: VecDeque<Step>,
+    pub(super) finding: Waiting<JoinFinding>,
+    // The SkyBlock level that auto-accept checks, with the player's name.
+    pub(super) asking: Asking<String>,
 }
 
-fn accept_audit(player: String, reason: String, reply: &str, color: u32) -> Action {
-    Action::audit(Embed {
-        fields: vec![
-            ("Player".into(), player),
-            ("Reason".into(), reason),
-            ("Reply".into(), reply.into()),
-        ],
-        ..result_embed("Auto-accept", "", color)
-    })
+pub(super) enum JoinFinding {
+    // A join request, which a banned player makes without an Accept button.
+    Request,
 }
 
 impl Core {
-    // Without bans and offers, the check needs no UUID.
+    // Bans, offers, links, and departures go by UUID.
     pub(super) fn join_requested(&mut self, player: &str, now: Instant) -> Vec<Action> {
-        if self.bans.all().is_empty() && self.waitlist.offers.is_empty() {
-            return self.join_unbanned(player, None, now);
-        }
-        self.find_uuid(player, UuidUse::JoinRequest, now)
+        self.joining.finding.push(player, JoinFinding::Request);
+        self.find_uuid(player, now)
     }
 
-    // Hypixel lets a player in without the bridge, such as through an officer's invite.
-    pub(super) fn guild_joined(
+    // Hypixel lets a player in without the bridge, such as through an officer's invite. Without
+    // bans and offers nothing can stop the welcome, so it goes before the lookup. Returns
+    // whether the join needs no check after the lookup.
+    pub(super) fn guild_joined(&mut self, player: &str) -> bool {
+        let at_once = self.bans.all().is_empty() && self.waitlist.offers.is_empty();
+        if at_once {
+            self.welcome(player);
+        }
+        at_once
+    }
+
+    // A banned player must leave, and the join ends an offer and gives the join date.
+    pub(super) fn guild_join_found(
         &mut self,
-        kind: Notification,
-        player: &str,
+        found: Result<Player, Unknown>,
+        joined: SystemTime,
+        welcomed: bool,
         now: Instant,
     ) -> Vec<Action> {
-        if kind != Notification::JoinedGuild
-            || (self.bans.all().is_empty() && self.waitlist.offers.is_empty())
-        {
-            return vec![];
+        match (welcomed, found) {
+            (false, found) => self.join_checked(found, joined, now),
+            (true, Ok(player)) => self.joined_by_uuid(player.uuid, joined, now),
+            (true, Err(_)) => vec![],
         }
-        self.find_uuid(player, UuidUse::Joined, now)
+    }
+
+    // The join ends the player's offer and join request, and gives the join date.
+    fn joined_by_uuid(
+        &mut self,
+        uuid: PlayerUuid,
+        joined: SystemTime,
+        now: Instant,
+    ) -> Vec<Action> {
+        let mut actions = self.offer_joined(uuid, now);
+        actions.extend(self.join_request_joined(uuid));
+        actions.extend(self.joined_on(uuid, joined));
+        actions.extend(self.auto_ranks_joined(uuid, now));
+        actions
+    }
+
+    fn welcome(&mut self, player: &str) {
+        if self.settings.welcome() && !self.bridge_account_named(player) {
+            let text = self.settings.welcome_template().replace(PLAYER, player);
+            self.answer_in_game(Some(Chat::Guild), text);
+        }
     }
 
     // A failed check leaves the decision to the officers, with the reason.
     pub(super) fn join_request_checked(
         &mut self,
-        player: &str,
-        uuid: Result<String, String>,
+        found: Result<Player, Unknown>,
         now: Instant,
     ) -> Vec<Action> {
-        let uuid = match uuid {
-            Ok(uuid) => uuid,
-            // Only the offer needed the UUID, so the offer holder is found by name.
-            Err(_) if self.bans.all().is_empty() => return self.join_unbanned(player, None, now),
-            Err(text) => {
-                let note = format!("Hybridge could not check the bans. {text}");
-                return self.join_request(player, &note, true);
+        // Without the UUID, the ban, link, offer, and level cannot be checked.
+        let Player { uuid, name } = match found {
+            Ok(player) => player,
+            Err(unknown) => {
+                let text = unknown.text();
+                let ban = match self.bans.all().is_empty() {
+                    true => Ok(None),
+                    false => Err(text.clone()),
+                };
+                let check = JoinCheck {
+                    uuid: None,
+                    ban,
+                    note: String::new(),
+                };
+                let level = self.settings.lookups().then_some(Err(text));
+                return self.join_request(&unknown.name, check, level, now);
             }
         };
-        if let Some(ban) = self.bans.of(&uuid) {
-            let note = format!(
-                "This player is banned, so the request has no Accept button. Reason: {}",
-                ban.reason
-            );
-            return self.join_request(player, &note, false);
+        if let Some(ban) = self.bans.of(uuid) {
+            let check = JoinCheck {
+                uuid: Some(uuid),
+                ban: Ok(Some(ban.reason.clone())),
+                note: String::new(),
+            };
+            return self.join_request(&name, check, None, now);
         }
-        self.join_unbanned(player, Some(&uuid), now)
+        self.join_unbanned(&name, uuid, now)
     }
 
-    pub(super) fn join_checked(
+    fn join_checked(
         &mut self,
-        player: &str,
-        uuid: Result<String, String>,
+        found: Result<Player, Unknown>,
+        joined: SystemTime,
         now: Instant,
     ) -> Vec<Action> {
-        let mut actions = self.offer_joined(player, uuid.as_deref().ok(), now);
-        let ban = match uuid {
-            Ok(uuid) => match self.bans.of(&uuid) {
-                Some(ban) => ban.clone(),
-                None => return actions,
-            },
+        let mut actions = Vec::new();
+        if let Ok(player) = &found {
+            actions.extend(self.joined_by_uuid(player.uuid, joined, now));
+        }
+        let (player, ban) = match found {
+            Ok(Player { uuid, name }) => (name, self.bans.of(uuid).cloned()),
             // Only the offer needed the UUID.
-            Err(_) if self.bans.all().is_empty() => return actions,
-            Err(text) => {
+            Err(unknown) if self.bans.all().is_empty() => (unknown.name, None),
+            Err(unknown) => {
+                let player = &unknown.name;
+                let text = unknown.text();
                 let text = format!("Hybridge could not check whether {player} is banned. {text}");
                 actions.push(Action::alert(alert(text, YELLOW)));
-                return actions;
+                (unknown.name, None)
             }
         };
-        let line = self.kick_line(player, &ban.reason);
-        self.send_queue.push(line);
+        let player = player.as_str();
+        let Some(ban) = ban else {
+            self.welcome(player);
+            return actions;
+        };
+        if !self.can_run(Feature::BanKicks) {
+            let text = format!(
+                "{player} joined the guild but is banned. Hybridge can't kick them until the bridge account has Kick Members in /g permissions."
+            );
+            actions.push(Action::alert(alert(text, RED)));
+            return actions;
+        }
+        let owner = Owner::Audit {
+            titles: (KICK.title, "Member kicked"),
+            player: player.into(),
+            uuid: Some(ban.uuid),
+            reason: format!("Banned: {}", ban.reason),
+        };
+        self.run_on_own(&KICK, player, &ban.reason, owner, Some(Feature::BanKicks));
         let text = format!(
             "{player} joined the guild but is banned, so Hybridge kicks them. Reason: {}",
             ban.reason
@@ -132,140 +186,108 @@ impl Core {
     }
 
     // The ban check came first, so the player is not banned.
-    pub(super) fn join_unbanned(
-        &mut self,
-        player: &str,
-        uuid: Option<&str>,
-        now: Instant,
-    ) -> Vec<Action> {
+    fn join_unbanned(&mut self, player: &str, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
         // The waitlist already let the offer holder in, so auto-accept need not be on.
-        if self.offer_of(player, uuid).is_some() {
-            self.run_step(Step::Accept {
-                player: player.into(),
-                reason: "Holds an offer from the waitlist.".into(),
-            });
+        if self.offer_of(uuid).is_some() {
+            self.accept_on_own(player, uuid, "Holds an offer from the waitlist.".into());
             return vec![];
         }
         let queue = self.waitlist.queue.len();
         // Each open offer holds a slot, also when nobody else waits.
         let offers = !self.waitlist.offers.is_empty();
-        if self.waitlist_open() && (queue > 0 || offers) {
-            // Nobody skips the line by accident, so the officers see where the player stands.
-            let note = match self.queue_place(player) {
-                Some(place) => format!("{player} is number {place} on the waitlist."),
-                None if queue > 0 => {
-                    format!("{player} is not on the waitlist, and {}", waiting(queue))
-                }
-                None => {
-                    format!(
-                        "{player} is not on the waitlist, and waitlist offers hold the free slots."
-                    )
-                }
-            };
-            return self.join_request(player, &note, true);
+        // Nobody skips the line by accident, so the officers see where the player stands.
+        if (self.waitlist_open() && (queue > 0 || offers))
+            || !self.settings.auto_accept()
+            || !self.can_run(Feature::AutoAccept)
+        {
+            return self.join_request(player, JoinCheck::unbanned(uuid, ""), None, now);
         }
-        if !self.settings.auto_accept {
-            return self.join_request(player, "", true);
+        if self.settings.min_level() == 0 || self.link_of_uuid(uuid).is_none() {
+            return self.auto_accept(player, uuid, None, now);
         }
-        if self.settings.min_level == 0 || self.links.of_player(player).is_none() {
-            return self.auto_accept(player, None);
-        }
-        if !self.settings.lookups {
+        if !self.settings.lookups() {
             return self.not_taken(
                 player,
-                "lookups are not configured, so Hybridge cannot check the SkyBlock level",
+                uuid,
+                "there's no Hypixel API key to check the SkyBlock level",
+                None,
+                now,
             );
         }
-        let outcomes = self.lookups.level_for_auto_accept(player.into(), now);
-        self.lookup_outcomes(outcomes, now)
+        self.joining.asking.push(uuid, player.into());
+        self.ask_hypixel(Question::Profile(uuid), now)
     }
 
     pub(super) fn join_level_found(
         &mut self,
         player: &str,
-        level: Result<SkyBlockLevel, String>,
+        uuid: PlayerUuid,
+        level: Result<u64, String>,
+        now: Instant,
     ) -> Vec<Action> {
         match level {
-            Ok(level) => self.auto_accept(player, Some(level.experience / 100)),
+            Ok(level) => self.auto_accept(player, uuid, Some(level), now),
             Err(text) => {
-                let note = format!("Auto-accept could not check the SkyBlock level. {text}");
-                self.join_request(player, &note, true)
+                let why = "Hybridge couldn't check the SkyBlock level";
+                self.not_taken(player, uuid, why, Some(Err(text)), now)
             }
         }
     }
 
     // The level is None when no minimum applies.
-    fn auto_accept(&mut self, player: &str, level: Option<u64>) -> Vec<Action> {
-        let Some(member) = self.links.of_player(player).map(|link| link.discord) else {
-            return self.not_taken(player, "they have no linked Discord account");
+    fn auto_accept(
+        &mut self,
+        player: &str,
+        uuid: PlayerUuid,
+        level: Option<u64>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let Some(member) = self.link_of_uuid(uuid).map(|link| link.discord) else {
+            let why = "they have no linked Discord account";
+            return self.not_taken(player, uuid, why, level.map(Ok), now);
         };
-        let min = self.settings.min_level;
+        let min = self.settings.min_level();
         let reason = match level {
             Some(level) if level < u64::from(min) => {
                 let why = format!("their SkyBlock level is {level}, below the minimum of {min}");
-                return self.not_taken(player, &why);
+                return self.not_taken(player, uuid, &why, Some(Ok(level)), now);
             }
             Some(level) => format!(
                 "Linked to <@{member}>, not banned, and SkyBlock level {level} of at least {min}."
             ),
             None => format!("Linked to <@{member}>, and not banned."),
         };
-        self.run_step(Step::Accept {
-            player: player.into(),
-            reason,
-        });
+        self.accept_on_own(player, uuid, reason);
         vec![]
     }
 
-    pub(super) fn invite_on_own(&mut self, player: &str) {
-        self.run_step(Step::Invite {
+    pub(super) fn invite_on_own(&mut self, player: &str, member: NonZeroU64) {
+        let owner = Owner::Offer {
             player: player.into(),
-        });
+            member,
+        };
+        self.run_on_own(&INVITE, player, "", owner, Some(Feature::WaitlistOffers));
     }
 
-    fn run_step(&mut self, step: Step) {
-        let line = self.guild_line(step.definition(), step.player(), "");
-        self.send_queue.push(line.clone());
-        self.awaiting.push(Waiter::Joining, &line);
-        self.joining.steps.push_back(step);
+    fn accept_on_own(&mut self, player: &str, uuid: PlayerUuid, reason: String) {
+        let owner = Owner::Audit {
+            titles: ("Auto-accept", "Join request accepted"),
+            player: player.into(),
+            uuid: Some(uuid),
+            reason,
+        };
+        self.run_on_own(&ACCEPT, player, "", owner, Some(Feature::AutoAccept));
     }
 
-    fn not_taken(&self, player: &str, why: &str) -> Vec<Action> {
-        let note = format!("Auto-accept did not take this player, because {why}.");
-        self.join_request(player, &note, true)
-    }
-
-    // Hypixel answers guild commands in order, so a reply belongs to the oldest step.
-    pub(super) fn joining_reply(&mut self, line: &str) -> Option<Vec<Action>> {
-        if !self.awaiting.order().contains(&Waiter::Joining) {
-            return None;
-        }
-        let step = self.joining.steps.front()?;
-        let guild = guild::of(step.definition());
-        let account = self.bridge_account.name();
-        let (reply, success) = replies::answer(guild.succeeded, step.player(), line, account)?;
-        self.awaiting.done(Waiter::Joining);
-        let step = self.joining.steps.pop_front()?;
-        let reply = (guild.explain)(step.player(), reply);
-        Some(match step {
-            Step::Accept { player, reason } => {
-                let color = if success { GREEN } else { RED };
-                vec![accept_audit(player, reason, &reply, color)]
-            }
-            Step::Invite { .. } if success => vec![],
-            Step::Invite { player } => {
-                self.invite_failed(&player, &format!("Hypixel said: {reply}"), RED)
-            }
-        })
-    }
-
-    pub(super) fn joining_expired(&mut self) -> Vec<Action> {
-        match self.joining.steps.pop_front() {
-            Some(Step::Accept { player, reason }) => {
-                vec![accept_audit(player, reason, NO_ANSWER, YELLOW)]
-            }
-            Some(Step::Invite { player }) => self.invite_failed(&player, NO_ANSWER, YELLOW),
-            None => vec![],
-        }
+    fn not_taken(
+        &mut self,
+        player: &str,
+        uuid: PlayerUuid,
+        why: &str,
+        level: Option<Result<u64, String>>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let note = format!("Auto-accept didn't take this player, because {why}.");
+        self.join_request(player, JoinCheck::unbanned(uuid, note), level, now)
     }
 }

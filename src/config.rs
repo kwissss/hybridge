@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::io;
+use std::num::NonZeroU64;
 
 use crate::bridge::{KEYS, Key, SettingValue};
 
@@ -8,9 +9,9 @@ mod otel;
 mod values;
 
 pub use otel::Otlp;
+pub use values::Secret;
 use values::Show;
-pub(crate) use values::Value;
-pub use values::{RankRoles, Secret};
+use values::Value;
 
 pub const HEALTH_PORT: u16 = 8080;
 const DEFAULT_METRICS_PORT: u16 = 9090;
@@ -42,6 +43,7 @@ impl Config {
         }
         let mut rows = vec![
             row("discord.token", &self.discord.token),
+            row("discord.server", &self.discord.server),
             row("hypixel.api_key", &self.hypixel.api_key),
             row("metrics.enabled", &self.metrics.enabled),
             row("metrics.port", &self.metrics.port),
@@ -62,6 +64,8 @@ pub struct Hypixel {
 #[derive(Debug)]
 pub struct Discord {
     pub token: Setting<Secret>,
+    // The bridge's Discord server, which wins over the server that /config pinned.
+    pub server: Setting<Option<NonZeroU64>>,
 }
 
 #[derive(Debug)]
@@ -152,6 +156,8 @@ impl std::fmt::Display for ConfigError {
         }
     }
 }
+
+impl std::error::Error for ConfigError {}
 
 enum Lookup<T> {
     Unset,
@@ -272,13 +278,13 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
             Lookup::Found(raw) => raw,
             Lookup::Unset | Lookup::Failed => return default,
         };
-        match key.decode(&raw.value) {
-            Some(value) => (key, value, raw.source),
-            None if raw.source == Source::Discord => default,
-            None => {
+        match key.parse(&raw.value) {
+            Ok(value) => (key, value, raw.source),
+            Err(_) if raw.source == Source::Discord => default,
+            Err(_) => {
                 self.errors.push(ConfigError::Invalid {
                     source: raw.source,
-                    expected: key.expected(),
+                    expected: key.kind().expected(),
                 });
                 default
             }
@@ -319,6 +325,7 @@ pub fn resolve(
         errors,
     };
     let token = r.required("discord", "token");
+    let server = r.optional("discord", "server", None);
     let settings = KEYS.into_iter().map(|key| r.setting(key)).collect();
     let hypixel = Hypixel {
         api_key: r.optional("hypixel", "api_key", None),
@@ -338,7 +345,7 @@ pub fn resolve(
     }
     match token {
         Some(token) if r.errors.is_empty() => Ok(Config {
-            discord: Discord { token },
+            discord: Discord { token, server },
             hypixel,
             metrics,
             otlp,

@@ -1,0 +1,199 @@
+use std::num::NonZeroU64;
+use std::time::{Duration, SystemTime};
+
+use rusqlite::params;
+
+use super::{Store, discord_id, player_uuid, sql_id, unix};
+use crate::bridge::{Invite, Link, PlayerUuid, Rank, Refusal};
+
+impl Store {
+    pub(super) fn links(&self) -> Vec<Link> {
+        self.rows(
+            "links",
+            "SELECT discord, uuid FROM links ORDER BY rowid",
+            [],
+            |row| {
+                let uuid = player_uuid(row.get(1)?);
+                Ok(uuid
+                    .zip(discord_id(row.get(0)?))
+                    .map(|(uuid, discord)| Link { discord, uuid }))
+            },
+        )
+    }
+
+    pub(super) fn save_links(&self, links: &[Link]) -> rusqlite::Result<()> {
+        self.write("links", |transaction| {
+            transaction.execute("DELETE FROM links", [])?;
+            let mut insert = transaction
+                .prepare("INSERT OR REPLACE INTO links (discord, uuid) VALUES (?1, ?2)")?;
+            for link in links {
+                insert.execute(params![sql_id(link.discord), link.uuid])?;
+            }
+            Ok(())
+        })
+    }
+
+    pub(super) fn link_notices(&self) -> Vec<Link> {
+        self.rows(
+            "link notices",
+            "SELECT discord, uuid FROM link_notices ORDER BY rowid",
+            [],
+            |row| {
+                let uuid = player_uuid(row.get(1)?);
+                Ok(uuid
+                    .zip(discord_id(row.get(0)?))
+                    .map(|(uuid, discord)| Link { discord, uuid }))
+            },
+        )
+    }
+
+    pub(super) fn save_link_notices(&self, notices: &[Link]) -> rusqlite::Result<()> {
+        self.write("link notices", |transaction| {
+            transaction.execute("DELETE FROM link_notices", [])?;
+            let mut insert = transaction
+                .prepare("INSERT OR REPLACE INTO link_notices (discord, uuid) VALUES (?1, ?2)")?;
+            for link in notices {
+                insert.execute(params![sql_id(link.discord), link.uuid])?;
+            }
+            Ok(())
+        })
+    }
+
+    pub(super) fn link_refusals(&self) -> Vec<Refusal> {
+        self.rows(
+            "link refusals",
+            "SELECT uuid, discord, named FROM link_refusals ORDER BY rowid",
+            [],
+            |row| {
+                let (uuid, named) = (player_uuid(row.get(0)?), row.get(2)?);
+                Ok(uuid
+                    .zip(discord_id(row.get(1)?))
+                    .map(|(uuid, member)| Refusal {
+                        uuid,
+                        member,
+                        named,
+                    }))
+            },
+        )
+    }
+
+    pub(super) fn save_link_refusals(&self, refusals: &[Refusal]) -> rusqlite::Result<()> {
+        self.write("link refusals", |transaction| {
+            transaction.execute("DELETE FROM link_refusals", [])?;
+            let mut insert = transaction.prepare(
+                "INSERT OR REPLACE INTO link_refusals (uuid, discord, named) \
+                 VALUES (?1, ?2, ?3)",
+            )?;
+            for refusal in refusals {
+                insert.execute(params![refusal.uuid, sql_id(refusal.member), refusal.named])?;
+            }
+            Ok(())
+        })
+    }
+
+    // The core has no clock of its own, so the store keeps each mute's end as Unix time and
+    // the core gets the time left.
+    pub(super) fn mutes(&self, now: SystemTime) -> Vec<(PlayerUuid, Duration)> {
+        let now = unix(now);
+        self.rows(
+            "mutes",
+            "SELECT uuid, until FROM mutes WHERE until > ?1",
+            [now],
+            |row| {
+                let until: i64 = row.get(1)?;
+                let left = Duration::from_secs(until.saturating_sub(now).unsigned_abs());
+                Ok(player_uuid(row.get(0)?).map(|uuid| (uuid, left)))
+            },
+        )
+    }
+
+    pub(super) fn save_mutes(
+        &self,
+        mutes: &[(PlayerUuid, Duration)],
+        now: SystemTime,
+    ) -> rusqlite::Result<()> {
+        let now = unix(now);
+        self.write("mutes", |transaction| {
+            transaction.execute("DELETE FROM mutes", [])?;
+            let mut insert = transaction
+                .prepare("INSERT OR REPLACE INTO mutes (uuid, until) VALUES (?1, ?2)")?;
+            for (uuid, left) in mutes {
+                let left = i64::try_from(left.as_secs()).unwrap_or(i64::MAX);
+                insert.execute(params![uuid, now.saturating_add(left)])?;
+            }
+            Ok(())
+        })
+    }
+
+    pub(super) fn given_join_roles(&self) -> Vec<(PlayerUuid, NonZeroU64)> {
+        self.rows(
+            "the given join roles",
+            "SELECT uuid, role FROM given_join_roles ORDER BY rowid",
+            [],
+            |row| {
+                let uuid = player_uuid(row.get(0)?);
+                Ok(uuid.zip(discord_id(row.get(1)?)))
+            },
+        )
+    }
+
+    pub(super) fn save_given_join_roles(
+        &self,
+        given: &[(PlayerUuid, NonZeroU64)],
+    ) -> rusqlite::Result<()> {
+        self.write("the given join roles", |transaction| {
+            transaction.execute("DELETE FROM given_join_roles", [])?;
+            let mut insert = transaction
+                .prepare("INSERT OR REPLACE INTO given_join_roles (uuid, role) VALUES (?1, ?2)")?;
+            for (uuid, role) in given {
+                insert.execute(params![uuid, sql_id(*role)])?;
+            }
+            Ok(())
+        })
+    }
+}
+
+impl Store {
+    // An invite that ended while the bridge was off is gone at start.
+    pub(super) fn invites(&self, now: SystemTime) -> Vec<Invite> {
+        let now = unix(now);
+        self.rows(
+            "invites",
+            "SELECT uuid, officer, rank, until FROM invites WHERE until > ?1 ORDER BY rowid",
+            [now],
+            |row| {
+                let until: i64 = row.get(3)?;
+                let uuid = player_uuid(row.get(0)?);
+                let rank: Option<String> = row.get(2)?;
+                Ok(uuid
+                    .zip(discord_id(row.get(1)?))
+                    .map(|(uuid, officer)| Invite {
+                        uuid,
+                        officer,
+                        rank: rank.map(Rank::from),
+                        left: Duration::from_secs(until.saturating_sub(now).unsigned_abs()),
+                    }))
+            },
+        )
+    }
+
+    pub(super) fn save_invites(&self, invites: &[Invite], now: SystemTime) -> rusqlite::Result<()> {
+        let now = unix(now);
+        self.write("invites", |transaction| {
+            transaction.execute("DELETE FROM invites", [])?;
+            let mut insert = transaction.prepare(
+                "INSERT OR REPLACE INTO invites (uuid, officer, rank, until) VALUES (?1, ?2, ?3, ?4)",
+            )?;
+            for invite in invites {
+                let left = i64::try_from(invite.left.as_secs()).unwrap_or(i64::MAX);
+                insert.execute(params![
+                    invite.uuid,
+                    sql_id(invite.officer),
+                    invite.rank.as_ref().map(Rank::as_str),
+                    now.saturating_add(left)
+                ])?;
+            }
+            Ok(())
+        })
+    }
+}

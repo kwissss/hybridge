@@ -1,10 +1,9 @@
 use std::collections::HashMap;
 use std::num::NonZeroU64;
-use std::time::Duration;
 
 use super::{
-    Ban, BotAccess, Change, Chat, Embed, Fetch, Fetched, Link, MessageRef, Panel, PanelInput,
-    Refusal, Seen, WaitlistState,
+    BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, Link, MessageRef, Panel,
+    PanelInput, Part, PlayerUuid, Post, PostTag,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -20,7 +19,11 @@ pub enum Event {
     Disconnected(Side),
     // Hypixel closed the connection, with the reason it gave.
     Closed(String),
-    BridgeAccount(String),
+    // The bridge account logged in, with its name and its UUID.
+    BridgeAccount {
+        name: String,
+        uuid: PlayerUuid,
+    },
     Tick,
     ShuttingDown,
     // Something an admin needs to know, such as a kick reason or a login error.
@@ -28,11 +31,18 @@ pub enum Event {
     LoginPrompt(String),
     DiscordMessage(Box<DiscordMessage>),
     SlashCommand(SlashCommand),
+    Autocomplete(Autocomplete),
     ButtonPress(ButtonPress),
     ModalSubmit(ModalSubmit),
     PanelInput(PanelInput),
-    // What the bot may do on the Discord server, sent before each panel input.
-    BotAccess(BotAccess),
+    // What the bot may do on the Discord server, sent after each change there that can change
+    // it, and before each panel input.
+    BotAccess {
+        server: NonZeroU64,
+        access: BotAccess,
+    },
+    // The bot is no longer in this Discord server, and not because of an outage there.
+    RemovedFromServer(NonZeroU64),
     Fetched(Fetched),
     // Sent once at start, so the config panel knows whether Hypixel accepts the API key.
     CheckKey,
@@ -43,15 +53,29 @@ pub enum Event {
         username: String,
         search: MemberSearch,
     },
-    // The waitlist's sign-up message is in this channel now, or None when Discord refused it.
-    SignUpPosted {
-        channel: NonZeroU64,
-        message: Option<NonZeroU64>,
-    },
-    // The DM to this member, or None when Discord refused it.
-    DirectMessageSent {
+    // The answer to a read of the roles that this Discord member has now.
+    MemberRoles {
         member: NonZeroU64,
+        roles: MemberRoles,
+    },
+    // Discord refused to change this member's nickname, as it does for the server owner and
+    // for a member whose highest role is above the bot's.
+    NicknameRefused(NonZeroU64),
+    // The message of the post with this tag, or None when Discord refused it.
+    Posted {
+        tag: PostTag,
         message: Option<MessageRef>,
+    },
+    // Discord refused the webhook of the post, which needs Manage Webhooks.
+    WebhookRefused(PostTag),
+    // The outcome of a write to the database: each failure, and the first success after one.
+    Written(Result<(), String>),
+    // The application's emojis at the start, or None when Discord did not list them.
+    HeadEmojis(Option<Vec<HeadEmoji>>),
+    // The new emoji of a player's head, or None when the upload failed.
+    HeadEmojiUploaded {
+        uuid: PlayerUuid,
+        emoji: Option<NonZeroU64>,
     },
 }
 
@@ -60,6 +84,13 @@ pub enum MemberSearch {
     Member(NonZeroU64),
     NoMember,
     // Discord did not answer, so the search says nothing about the member.
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum MemberRoles {
+    Roles(Vec<NonZeroU64>),
+    // Discord did not answer, so the read says nothing about the roles.
     Failed,
 }
 
@@ -79,6 +110,17 @@ pub struct SlashCommand {
     pub user: NonZeroU64,
     pub author: DiscordUser,
     pub roles: Vec<NonZeroU64>,
+    // None in a DM.
+    pub server: Option<NonZeroU64>,
+}
+
+// A member types into an option of a slash command, and Discord asks for suggestions.
+#[derive(Debug, PartialEq)]
+pub struct Autocomplete {
+    pub interaction: Interaction,
+    pub command: String,
+    pub option: String,
+    pub typed: String,
 }
 
 #[derive(Debug, PartialEq)]
@@ -88,14 +130,21 @@ pub struct ButtonPress {
     pub user: NonZeroU64,
     pub author: DiscordUser,
     pub roles: Vec<NonZeroU64>,
+    // Discord's Manage Server permission, which makes the member an admin as on /config.
+    pub manager: bool,
+    // None in a DM, such as on a waitlist offer.
+    pub server: Option<NonZeroU64>,
 }
 
 #[derive(Debug, PartialEq)]
 pub struct ModalSubmit {
     pub interaction: Interaction,
     pub modal: String,
-    // What the member typed into the modal's one text field.
-    pub value: String,
+    // What the member typed into the modal's text fields, in order.
+    pub values: Vec<String>,
+    pub user: NonZeroU64,
+    pub author: DiscordUser,
+    pub roles: Vec<NonZeroU64>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -104,19 +153,12 @@ pub enum Response {
     Deferred {
         ephemeral: bool,
     },
-    Embed {
-        embed: Embed,
-        ephemeral: bool,
-    },
-    // Only the member who ran the command sees the buttons.
-    Buttons {
-        embed: Embed,
-        buttons: Vec<Button>,
-    },
-    // Replaces the message of a pressed button, and removes its buttons.
-    Update {
-        embed: Embed,
-    },
+    // Replaces the card of a pressed button.
+    UpdateCard(Card),
+    // A card that only the member who pressed or picked sees.
+    PrivateCard(Card),
+    // A card that everyone in the channel sees.
+    Card(Card),
     // A form with one text field, shown to the member who pressed a button.
     Modal {
         id: String,
@@ -124,6 +166,8 @@ pub enum Response {
         label: String,
         description: String,
     },
+    // The names that Discord offers under an option while the member types.
+    Suggestions(Vec<String>),
 }
 
 #[derive(Debug, PartialEq)]
@@ -170,6 +214,7 @@ pub struct DiscordMessage {
     pub channel: NonZeroU64,
     pub user: NonZeroU64,
     pub author: DiscordUser,
+    pub roles: Vec<NonZeroU64>,
     pub content: String,
     pub reply_to: Option<Reply>,
     pub sticker: bool,
@@ -195,8 +240,16 @@ pub struct DiscordUser {
 #[derive(Debug, PartialEq)]
 pub struct Reply {
     pub author: DiscordUser,
-    // The embeds of the post, when the bridge itself posted it.
-    pub bridge_post: Option<Vec<PostedEmbed>>,
+    pub bridge_post: Option<BridgePost>,
+    pub message: NonZeroU64,
+}
+
+// A post of the bridge itself.
+#[derive(Debug, PartialEq)]
+pub enum BridgePost {
+    Embeds(Vec<PostedEmbed>),
+    // The text of the card's first section.
+    Card(String),
 }
 
 #[derive(Debug, PartialEq)]
@@ -220,19 +273,19 @@ pub enum LinkEncoder {
 
 #[derive(Debug, PartialEq)]
 pub enum Action {
-    PostEmbeds {
+    // Relayed lines in the embed style.
+    PostChat(ChatPost),
+    PostCard {
         channel: NonZeroU64,
-        embeds: Vec<Embed>,
-        relayed: Vec<Relayed>,
+        card: Card,
     },
     SetReadiness(bool),
     SendInGame(String),
-    // An embed that answers one Discord message, as a Discord reply to it.
+    // A card that answers one Discord message, as a Discord reply to it.
     Reply {
         channel: NonZeroU64,
         message: NonZeroU64,
-        embed: Embed,
-        buttons: Vec<Button>,
+        card: Card,
     },
     AddReaction {
         channel: NonZeroU64,
@@ -247,16 +300,14 @@ pub enum Action {
     // Posted in the log channel, and logged. Without a log channel, only logged.
     Alert {
         channel: Option<NonZeroU64>,
-        embed: Embed,
+        card: Card,
     },
     Audit {
         channel: Option<NonZeroU64>,
-        embed: Embed,
+        card: Card,
     },
-    // The links changed, so the link store gets written.
-    SaveLinks(Vec<Link>),
-    SaveLinkNotices(Vec<Link>),
-    SaveRefusals(Vec<Refusal>),
+    // A part of the kept state changed, so the store gets all of it.
+    Save(Part),
     // The notice about an auto-link: a DM in the panel layout that makes no sound, with a line
     // under the box. Without DMs from the bot, the member gets the box as a reply to their
     // message, which everyone in the channel sees.
@@ -272,14 +323,6 @@ pub enum Action {
         channel: Option<NonZeroU64>,
         username: String,
     },
-    // The bans changed, so the store gets all of them.
-    SaveBans(Vec<Ban>),
-    SaveWaitlist(WaitlistState),
-    // The game mutes changed, so the store gets them with the time left on each.
-    SaveMutes(Vec<(String, Duration)>),
-    // A member's last seen time changed, or the member left the guild and their row goes.
-    SaveSeen(Seen),
-    ForgetSeen(String),
     // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname.
     // The guild channel finds the Discord server.
     SyncRoles {
@@ -289,52 +332,54 @@ pub enum Action {
         remove: Vec<NonZeroU64>,
         nickname: Option<String>,
     },
-    PostButtons {
-        channel: NonZeroU64,
-        embed: Embed,
-        buttons: Vec<Button>,
+    // Reads the roles that a member has now, after the role syncs before it. Event::MemberRoles
+    // answers. The guild channel finds the Discord server.
+    ReadMemberRoles {
+        channel: Option<NonZeroU64>,
+        member: NonZeroU64,
     },
-    // The waitlist's sign-up message. Event::SignUpPosted gives its ID back.
-    PostSignUp {
-        channel: NonZeroU64,
-        embed: Embed,
-        buttons: Vec<Button>,
+    // A post whose message ID the core needs. Event::Posted gives it back with the same tag.
+    Post {
+        tag: PostTag,
+        post: Post,
     },
-    // A DM with buttons. Event::DirectMessageSent gives its ID back.
+    // Uploads the head of the player with this UUID as an application emoji, after it deletes
+    // the emoji that it replaces. Event::HeadEmojiUploaded answers.
+    UploadHeadEmoji {
+        uuid: PlayerUuid,
+        replaces: Option<NonZeroU64>,
+    },
+    // A DM with a card, whose message ID nobody needs.
     DirectMessage {
         member: NonZeroU64,
-        embed: Embed,
-        buttons: Vec<Button>,
+        card: Card,
     },
-    // Replaces a message that the bot posted. Buttons that are not enabled show, but nobody can
+    // Replaces a card that the bot posted. Buttons that are not enabled show, but nobody can
     // press them.
     EditMessage {
         message: MessageRef,
-        embed: Embed,
-        buttons: Vec<Button>,
+        card: Card,
         enabled: bool,
+    },
+    DeleteMessage {
+        message: MessageRef,
     },
     SetAccountState(AccountState),
     // The game showed a message from Discord, which counts for the metric of relayed messages.
     RelayedToGame(Chat),
+    // An unhandled line, with the times it came since its last entry.
+    LogUnhandled {
+        line: String,
+        count: u32,
+    },
     Respond {
         interaction: Interaction,
         response: Response,
     },
+    // Replaces a deferred reply with a card.
     EditResponse {
         token: String,
-        embed: Embed,
-    },
-    // Replaces a deferred reply with an embed and buttons.
-    EditButtons {
-        token: String,
-        embed: Embed,
-        buttons: Vec<Button>,
-    },
-    // Another message after the reply to a slash command, as public as the reply.
-    FollowUp {
-        token: String,
-        embed: Embed,
+        card: Card,
     },
     PanelRespond {
         interaction: Interaction,
@@ -346,6 +391,10 @@ pub enum Action {
         panel: Panel,
     },
     SaveSetting(Change),
+    // Removes these settings from the store, with no row in the change history.
+    ForgetSettings(Vec<&'static str>),
+    // The change history's row of a change of kept state, which saves with Action::Save.
+    RecordChange(Change),
     ReconnectMinecraft,
     // Log the bridge account out and start a new Microsoft login.
     Logout,
@@ -370,18 +419,18 @@ pub enum AccountState {
 
 impl Action {
     // Core::handle addresses it to the log channel.
-    pub(super) fn alert(embed: Embed) -> Action {
+    pub(super) fn alert(card: Card) -> Action {
         Action::Alert {
             channel: None,
-            embed,
+            card,
         }
     }
 
     // Core::handle addresses it to the log channel.
-    pub(super) fn audit(embed: Embed) -> Action {
+    pub(super) fn audit(card: Card) -> Action {
         Action::Audit {
             channel: None,
-            embed,
+            card,
         }
     }
 }

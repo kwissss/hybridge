@@ -1,0 +1,114 @@
+use std::collections::HashMap;
+use std::num::NonZeroU64;
+use std::time::Instant;
+
+use super::chat_posts::Batch;
+use super::chat_posts::ChatPost;
+use super::{Action, Card, Core, MessageRef};
+
+// The core makes it, and Event::Posted carries it back with the message ID.
+// The default tag is never a real one, so tests can leave the tag out.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PostTag(u64);
+
+#[derive(Debug, PartialEq)]
+pub enum Post {
+    Card { channel: NonZeroU64, card: Card },
+    Dm { member: NonZeroU64, card: Card },
+    // Relayed lines in a card or player style.
+    Chat(ChatPost),
+}
+
+// The feature that gets the message ID of its post, by its own key.
+pub(super) enum Owner {
+    JoinCard,
+    SignUp(NonZeroU64),
+    // By the ID of the interaction that asked.
+    Approval(NonZeroU64),
+    // By the member who has the offer.
+    Offer(NonZeroU64),
+    LoginNotice,
+    Chat(Batch),
+}
+
+enum Waiting {
+    Owner(Owner),
+    // The post ended before Discord named its message, so it gets this card then.
+    Ended(Card),
+}
+
+#[derive(Default)]
+pub struct Posts {
+    next: u64,
+    waiting: HashMap<PostTag, Waiting>,
+}
+
+impl Posts {
+    pub(super) fn post(&mut self, owner: Owner, post: Post) -> (PostTag, Action) {
+        self.next += 1;
+        let tag = PostTag(self.next);
+        self.waiting.insert(tag, Waiting::Owner(owner));
+        (tag, Action::Post { tag, post })
+    }
+
+    pub(super) fn ended(&mut self, tag: PostTag, card: Card) {
+        self.waiting.insert(tag, Waiting::Ended(card));
+    }
+
+    // The chat posts that wait for their message ID.
+    pub(super) fn chat_batches(&mut self) -> impl Iterator<Item = &mut Batch> {
+        self.waiting
+            .values_mut()
+            .filter_map(|waiting| match waiting {
+                Waiting::Owner(Owner::Chat(batch)) => Some(batch),
+                _ => None,
+            })
+    }
+}
+
+impl Core {
+    pub(super) fn posted(
+        &mut self,
+        tag: PostTag,
+        message: Option<MessageRef>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let Some(waiting) = self.posts.waiting.remove(&tag) else {
+            return vec![];
+        };
+        match (waiting, message) {
+            (Waiting::Ended(card), Some(message)) => vec![Action::EditMessage {
+                message,
+                card,
+                enabled: false,
+            }],
+            (Waiting::Ended(_), None) => vec![],
+            (Waiting::Owner(Owner::JoinCard), message) => {
+                self.join_card_posted(tag, message);
+                vec![]
+            }
+            (Waiting::Owner(Owner::SignUp(channel)), message) => {
+                self.sign_up_posted(channel, message, now)
+            }
+            (Waiting::Owner(Owner::Approval(request)), message) => {
+                self.approval_posted(request, message)
+            }
+            (Waiting::Owner(Owner::Offer(member)), message) => {
+                self.offer_dm_sent(member, message, now)
+            }
+            (Waiting::Owner(Owner::LoginNotice), message) => self.login_notice_posted(tag, message),
+            (Waiting::Owner(Owner::Chat(batch)), message) => {
+                self.chat_posted(batch, message);
+                vec![]
+            }
+        }
+    }
+
+    // Only a chat post goes through a webhook, which Discord can refuse.
+    pub(super) fn post_refused(&mut self, tag: PostTag, now: Instant) -> Vec<Action> {
+        match self.posts.waiting.remove(&tag) {
+            Some(Waiting::Owner(Owner::Chat(batch))) => self.webhook_refused(batch, now),
+            _ => vec![],
+        }
+    }
+}

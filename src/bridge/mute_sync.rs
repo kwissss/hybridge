@@ -2,20 +2,21 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::cards::RED;
 use super::chat_line::Notification;
-use super::embeds::{Embed, RED};
-use super::{Action, Core};
+use super::directory::Player;
+use super::{Action, Card, Core, Part, PlayerUuid};
 
 #[derive(Default)]
 pub struct Mutes {
-    // By lowercase name: the name as Hypixel writes it, and the end of the mute.
-    until: HashMap<String, (String, Instant)>,
+    // By UUID.
+    pub(super) until: HashMap<PlayerUuid, Instant>,
     // As the store held them at start, with the time left, until the first event gives a time.
-    pending: Vec<(String, Duration)>,
+    pending: Vec<(PlayerUuid, Duration)>,
 }
 
 impl Mutes {
-    pub fn new(pending: Vec<(String, Duration)>) -> Self {
+    pub fn new(pending: Vec<(PlayerUuid, Duration)>) -> Self {
         Self {
             until: HashMap::new(),
             pending,
@@ -52,38 +53,41 @@ fn left(duration: Duration) -> String {
 
 impl Core {
     pub(super) fn start_mutes(&mut self, now: Instant) {
-        for (player, left) in std::mem::take(&mut self.mutes.pending) {
-            self.mutes
-                .until
-                .insert(player.to_ascii_lowercase(), (player, now + left));
+        for (uuid, left) in std::mem::take(&mut self.mutes.pending) {
+            self.mutes.until.insert(uuid, now + left);
         }
     }
 
-    // A player mute in guild chat holds for their linked Discord account too.
+    // A player mute in guild chat holds for their linked Discord account too, from the time of
+    // the line. A player whom the player directory found no UUID for changes nothing.
     pub(super) fn mute_notification(
         &mut self,
         kind: Notification,
         text: &str,
-        player: &str,
+        player: Option<&Player>,
+        at: Instant,
         now: Instant,
     ) -> Vec<Action> {
-        let key = player.to_ascii_lowercase();
-        match kind {
+        let Some(Player { uuid, .. }) = player else {
+            return vec![];
+        };
+        let until = match kind {
             Notification::Muted => {
                 let Some(length) = text.rsplit_once(" for ").and_then(|(_, rest)| length(rest))
                 else {
                     return vec![];
                 };
-                self.mutes
-                    .until
-                    .insert(key, (player.to_string(), now + length));
+                Some(at + length)
             }
-            Notification::Unmuted => {
-                if self.mutes.until.remove(&key).is_none() {
-                    return vec![];
-                }
-            }
+            Notification::Unmuted => None,
             _ => return vec![],
+        };
+        match until {
+            Some(until) => {
+                self.mutes.until.insert(*uuid, until);
+            }
+            None if self.mutes.until.remove(uuid).is_none() => return vec![],
+            None => {}
         }
         vec![self.save_mutes(now)]
     }
@@ -91,32 +95,27 @@ impl Core {
     // The time left on the mute of a Discord member's linked account.
     pub(super) fn muted_for(&self, member: NonZeroU64, now: Instant) -> Option<(String, Duration)> {
         let link = self.links.of_discord(member)?;
-        let (name, until) = self.mutes.until.get(&link.minecraft.to_ascii_lowercase())?;
-        (now < *until).then(|| (name.clone(), *until - now))
+        let until = self.mutes.until.get(&link.uuid)?;
+        (now < *until).then(|| (self.link_name(link).to_string(), *until - now))
     }
 
-    pub(super) fn muted_notice(name: &str, display: &str, left_for: Duration) -> Embed {
-        Embed {
-            author: None,
-            icon_url: None,
-            color: RED,
-            description: format!(
-                "{display}, {name} is muted in guild chat for {} more, so this message did not reach the game.",
-                left(left_for)
-            ),
-            fields: Vec::new(),
-        }
+    pub(super) fn muted_notice(name: &str, display: &str, left_for: Duration) -> Card {
+        let text = format!(
+            "{display}, {name} is muted in guild chat for {} more, so this message didn't reach the game.",
+            left(left_for)
+        );
+        Card::new(RED, None, vec![text], Vec::new())
     }
 
-    fn save_mutes(&mut self, now: Instant) -> Action {
-        self.mutes.until.retain(|_, (_, until)| now < *until);
-        let mut mutes: Vec<(String, Duration)> = self
+    pub(super) fn save_mutes(&mut self, now: Instant) -> Action {
+        self.mutes.until.retain(|_, until| now < *until);
+        let mut mutes: Vec<(PlayerUuid, Duration)> = self
             .mutes
             .until
-            .values()
-            .map(|(name, until)| (name.clone(), *until - now))
+            .iter()
+            .map(|(key, until)| (*key, *until - now))
             .collect();
         mutes.sort();
-        Action::SaveMutes(mutes)
+        Action::Save(Part::Mutes(mutes))
     }
 }

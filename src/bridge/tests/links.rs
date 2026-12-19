@@ -2,10 +2,8 @@ use super::*;
 
 #[test]
 fn a_link_keeps_its_placeholder_on_a_full_line() {
-    let (mut core, now) = connected_core_with(Settings {
-        link_encoder: LinkEncoder::Placeholder,
-        ..settings()
-    });
+    let (mut core, now) =
+        connected_core_with(settings().with_link_encoder(LinkEncoder::Placeholder));
     let text = "d".repeat(246);
     let content = format!("{text} https://example.com");
     let mut sent = sends(core.handle(discord("Alice", &content), now));
@@ -109,10 +107,8 @@ fn none_encoder_writes_placeholders_at_the_end() {
         ),
     ];
     for (name, content, attachments, expected) in cases {
-        let (mut core, now) = connected_core_with(Settings {
-            link_encoder: LinkEncoder::Placeholder,
-            ..settings()
-        });
+        let (mut core, now) =
+            connected_core_with(settings().with_link_encoder(LinkEncoder::Placeholder));
         let event = Event::DiscordMessage(Box::new(DiscordMessage {
             attachments,
             ..message(content)
@@ -147,10 +143,8 @@ fn links_in_discord_markup_never_go_out_raw() {
         ),
     ];
     for (name, content, expected) in cases {
-        let (mut core, now) = connected_core_with(Settings {
-            link_encoder: LinkEncoder::Placeholder,
-            ..settings()
-        });
+        let (mut core, now) =
+            connected_core_with(settings().with_link_encoder(LinkEncoder::Placeholder));
         assert_eq!(
             core.handle(discord("Alice", content), now),
             [gc(expected)],

@@ -1,0 +1,247 @@
+use super::joining_page::private_text;
+use super::members_page::{four_members, list_of, listed};
+use super::panel::{click, panel_of, text};
+use super::purge::{LONG_AGO, admin_opens, buttons, listed_without_key, stay};
+use super::*;
+
+pub(super) const ALEX_KICKED: &str =
+    "[MVP+] Alex was kicked from the guild by [VIP+] KRISTIAAAAAAAAAN!";
+const BOB_KICKED: &str = "Bob was kicked from the guild by [VIP+] KRISTIAAAAAAAAAN!";
+
+// Alex and Bob were last seen long ago, so both are on the list.
+fn reviewed() -> (Core, Instant) {
+    let (mut core, later) = listed_without_key(
+        (
+            stay(Some(30), None),
+            Kept {
+                ..seen_members(&[(ALEX, "Alex", LONG_AGO), (BOB, "Bob", LONG_AGO)])
+            },
+        ),
+        four_members(),
+    );
+    core.handle(click("purge:review", &[], "b1"), later);
+    (core, later)
+}
+
+fn edited_panel(actions: &[Action]) -> &Panel {
+    match actions.iter().find_map(|action| match action {
+        Action::EditPanel { panel, .. } => Some(panel),
+        _ => None,
+    }) {
+        Some(panel) => panel,
+        None => panic!("no edited panel: {actions:?}"),
+    }
+}
+
+// The audit entry of the purge's kick of Alex or Bob, `at` seconds after the start.
+pub(super) fn kick_audit(player: &str, reply: &str, color: u32, at: u64) -> Action {
+    let title = if color == GREEN {
+        "Member kicked"
+    } else {
+        "Kick"
+    };
+    let uuid = if player == "Alex" { ALEX } else { BOB };
+    let facts = [
+        ("Player", player),
+        ("By", "<@7>"),
+        ("Reason", "Did not meet the stay conditions"),
+    ];
+    entry_at(title, reply, color, Some(uuid), &facts, at)
+}
+
+#[test]
+fn the_kicks_run_one_by_one_after_the_confirmation_each_with_an_audit_entry() {
+    let (mut core, now) = reviewed();
+    let actions = core.handle(click("purge:kick", &[], "b2"), now);
+    let panel = panel_of(&actions);
+    assert!(
+        text(panel).ends_with("Kicking **Alex**… 0 of 2 done."),
+        "{}",
+        text(panel)
+    );
+    assert_eq!(
+        buttons(panel)[..1],
+        [("Stop", "cfg:900:purge:stop", Style::Danger)]
+    );
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [Action::SendInGame(
+            "g kick Alex Did not meet the stay conditions".into()
+        )]
+    );
+    let later = now + Duration::from_secs(6);
+    let actions = core.handle(line(ALEX_KICKED), later);
+    assert!(
+        actions.contains(&kick_audit("Alex", ALEX_KICKED, GREEN, 14)),
+        "{actions:?}"
+    );
+    assert!(
+        actions.contains(&card_to(
+            GUILD_CHANNEL,
+            notification(
+                "[MVP+] Alex was kicked from the guild by Alice (Discord)!",
+                RED
+            )
+        )),
+        "{actions:?}"
+    );
+    assert!(text(edited_panel(&actions)).ends_with("Kicking **Bob**… 1 of 2 done."));
+    assert_eq!(
+        sends_over_time(&mut core, actions, later),
+        [Action::SendInGame(
+            "g kick Bob Did not meet the stay conditions".into()
+        )]
+    );
+    let last = later + Duration::from_secs(6);
+    let actions = core.handle(line(BOB_KICKED), last);
+    assert!(
+        actions.contains(&kick_audit("Bob", BOB_KICKED, GREEN, 20)),
+        "{actions:?}"
+    );
+    let panel = edited_panel(&actions);
+    assert!(
+        text(panel).ends_with("Kicked 2 of 2 members."),
+        "{}",
+        text(panel)
+    );
+    assert_eq!(
+        buttons(panel)[..1],
+        [("Done", "cfg:900:purge:done", Style::Secondary)]
+    );
+    assert!(
+        !sends_over_time(&mut core, actions, last)
+            .iter()
+            .any(|action| matches!(action, Action::SendInGame(text) if text.starts_with("g kick")))
+    );
+}
+
+#[test]
+fn stop_ends_the_kicks_after_the_one_that_already_went_out() {
+    let (mut core, now) = reviewed();
+    let actions = core.handle(click("purge:kick", &[], "b2"), now);
+    sends_over_time(&mut core, actions, now);
+    let later = now + Duration::from_secs(6);
+    let stopped = core.handle(click("purge:stop", &[], "b3"), later);
+    assert!(
+        text(panel_of(&stopped)).ends_with("Stopping after the kick of **Alex**…"),
+        "{stopped:?}"
+    );
+    let actions = core.handle(line(ALEX_KICKED), later);
+    assert!(
+        actions.contains(&kick_audit("Alex", ALEX_KICKED, GREEN, 14)),
+        "{actions:?}"
+    );
+    assert!(text(edited_panel(&actions)).ends_with("Stopped. Kicked 1 of 2 members."));
+    assert_eq!(sends_over_time(&mut core, actions, later), []);
+}
+
+#[test]
+fn a_kick_without_an_answer_is_audited_and_the_next_one_follows() {
+    let (mut core, now) = reviewed();
+    let actions = core.handle(click("purge:kick", &[], "b2"), now);
+    sends_over_time(&mut core, actions, now);
+    let actions = core.handle(Event::Tick, now + Duration::from_secs(11));
+    assert!(
+        actions.contains(&kick_audit("Alex", "Hypixel did not answer.", YELLOW, 19)),
+        "{actions:?}"
+    );
+    let later = now + Duration::from_secs(12);
+    let actions = core.handle(line(BOB_KICKED), later + Duration::from_secs(1));
+    let panel = edited_panel(&actions);
+    assert_eq!(
+        text(panel).rsplit_once("\n").map(|(_, end)| end),
+        Some("-# Hypixel did not kick Alex.")
+    );
+    assert!(text(panel).contains("Kicked 1 of 2 members."));
+}
+
+#[test]
+fn a_purge_needs_the_connection_to_hypixel() {
+    let (mut core, now) = reviewed();
+    core.handle(Event::Disconnected(Side::Minecraft), now);
+    let refused = core.handle(click("purge:kick", &[], "b2"), now);
+    assert_eq!(
+        private_text(&refused),
+        "The bridge is not connected to Hypixel."
+    );
+}
+
+// Kicks answer within seconds, so the panel closes while one waits only at the end of its wait.
+#[test]
+fn the_kicks_stop_when_their_panel_closes() {
+    let list = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        line("                             -- Member --"),
+        listed("[MVP+] Alex ●  Bob ●  Carl ●  ", &[false, false, false]),
+    ]);
+    let (mut core, now) = listed_without_key(
+        (
+            stay(Some(30), None),
+            Kept {
+                ..seen_members(&[
+                    (ALEX, "Alex", LONG_AGO),
+                    (BOB, "Bob", LONG_AGO),
+                    (CARL, "Carl", LONG_AGO),
+                ])
+            },
+        ),
+        list,
+    );
+    core.handle(click("purge:review", &[], "b1"), now);
+    let actions = core.handle(click("purge:kick", &[], "b2"), now);
+    sends_over_time(&mut core, actions, now);
+    let closed = now + Duration::from_secs(600);
+    let actions = core.handle(Event::Tick, closed);
+    assert!(
+        actions.contains(&Action::SendInGame(
+            "g kick Bob Did not meet the stay conditions".into()
+        )),
+        "{actions:?}"
+    );
+    let later = closed + Duration::from_secs(1);
+    let actions = core.handle(line(BOB_KICKED), later);
+    assert!(
+        actions.contains(&kick_audit("Bob", BOB_KICKED, GREEN, 609)),
+        "{actions:?}"
+    );
+    assert_eq!(sends_over_time(&mut core, actions, later), []);
+    let opened = admin_opens(&mut core, later);
+    assert!(
+        text(panel_of(&opened)).ends_with(
+            "Stopped, because the panel closed. Kicked 1 of 3 members.\n\
+             -# Hypixel did not kick Alex."
+        ),
+        "{opened:?}"
+    );
+}
+
+// The list holds members by UUID, so a kick names the member as the player directory knows
+// them when it runs. Alex took the name Alexander after the review.
+#[test]
+fn a_kick_names_a_member_who_renamed_after_the_review_by_the_new_name() {
+    let alex = super::auto_links::uuid_for("Alex");
+    let (mut core, later) = listed_without_key(
+        (
+            stay(Some(30), None),
+            seen_members(&[(alex, "Alex", LONG_AGO)]),
+        ),
+        four_members(),
+    );
+    core.handle(click("purge:review", &[], "b1"), later);
+    core.handle(line("Guild > [MVP+] Alexander [Member]: hi"), later);
+    let body = format!(r#"{{"id":"{alex}","name":"Alexander"}}"#);
+    core.handle(fetched(Fetch::UuidOfName("alexander".into()), &body), later);
+    let actions = core.handle(click("purge:kick", &[], "b2"), later);
+    assert!(
+        text(panel_of(&actions)).ends_with("Kicking **Alexander**… 0 of 1 done."),
+        "{}",
+        text(panel_of(&actions))
+    );
+    assert_eq!(
+        sends_over_time(&mut core, actions, later),
+        [Action::SendInGame(
+            "g kick Alexander Did not meet the stay conditions".into()
+        )]
+    );
+}

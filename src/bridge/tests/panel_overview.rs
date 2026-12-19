@@ -1,0 +1,104 @@
+use super::panel::{click, open, panel_of, text};
+use super::*;
+
+#[test]
+fn the_overview_ends_with_the_last_change_and_the_bridge_page_lists_five() {
+    let (mut core, now) = ready_core();
+    let before = open(&mut core, now);
+    assert!(matches!(
+        before.blocks.last(),
+        Some(Block::Divider { big: true })
+    ));
+    for prefix in ["a", "b", "c", "d", "e", "f"] {
+        core.handle(click("text:commands.prefix", &[prefix], "b1"), now);
+    }
+    let overview = core.handle(click("area:overview", &[], "b2"), now);
+    assert_eq!(
+        panel_of(&overview).blocks.last(),
+        Some(&Block::Text(
+            "-# Last change by <@7> · <t:1700000002:R>".into()
+        ))
+    );
+    let bridge = core.handle(click("area:bridge_topic", &[], "b3"), now);
+    let shown = text(panel_of(&bridge));
+    assert!(
+        shown.ends_with(
+            "\n-# **Recent changes**\n\
+            -# <@7> set the command prefix to `f` · <t:1700000002:R>\n\
+            -# <@7> set the command prefix to `e` · <t:1700000002:R>\n\
+            -# <@7> set the command prefix to `d` · <t:1700000002:R>\n\
+            -# <@7> set the command prefix to `c` · <t:1700000002:R>\n\
+            -# <@7> set the command prefix to `b` · <t:1700000002:R>"
+        ),
+        "{shown}"
+    );
+}
+
+#[test]
+fn the_bridge_page_says_when_nothing_changed_yet() {
+    let (mut core, now) = ready_core();
+    open(&mut core, now);
+    let bridge = core.handle(click("area:bridge_topic", &[], "b1"), now);
+    let shown = text(panel_of(&bridge));
+    assert!(
+        shown.ends_with("\n-# **Recent changes**\n-# None yet."),
+        "{shown}"
+    );
+}
+
+#[test]
+fn the_overview_names_the_features_that_lack_a_bot_permission() {
+    let (mut core, now) = connected_core_with(
+        settings()
+            .with_verified_role(Some(NonZeroU64::new(31).unwrap()))
+            .with_sync_nicknames(true),
+    );
+    core.handle(
+        bot_access(BotAccess {
+            manage_roles: false,
+            manage_nicknames: false,
+            top_role: 5,
+            role_positions: [(NonZeroU64::new(31).unwrap(), 9)].into(),
+            channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, false)].into(),
+            avatar: None,
+            webhooks: HashMap::new(),
+        }),
+        now,
+    );
+    let shown = text(&open(&mut core, now));
+    for problem in [
+        "The officer channel is off until the bot can view and post in <#43>.",
+        "Give the bot Manage Roles to turn on role sync.",
+        "Move the bot's role above <@&31>.",
+        "Give the bot Manage Nicknames to turn on nickname sync.",
+    ] {
+        assert!(shown.contains(problem), "{problem}\n{shown}");
+    }
+}
+
+#[test]
+fn the_overview_warns_about_a_join_role_above_the_bot_and_the_members_topic_shows_it() {
+    let join = NonZeroU64::new(36).unwrap();
+    let (mut core, now) = connected_core_with(settings().with_join_roles(vec![join]));
+    core.handle(
+        bot_access(BotAccess {
+            manage_roles: true,
+            manage_nicknames: true,
+            top_role: 5,
+            role_positions: [(join, 9)].into(),
+            channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, true)].into(),
+            avatar: None,
+            webhooks: HashMap::new(),
+        }),
+        now,
+    );
+    let shown = text(&open(&mut core, now));
+    assert!(
+        shown.contains("Move the bot's role above <@&36>."),
+        "{shown}"
+    );
+    let topic = text(panel_of(
+        &core.handle(click("area:members_topic", &[], "b1"), now),
+    ));
+    assert!(topic.contains(" · Join <@&36> · "), "{topic}");
+}

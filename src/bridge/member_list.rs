@@ -1,0 +1,333 @@
+use std::cmp::Reverse;
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+use super::chat_line::{self, ChatLine, ListLine, Notification};
+use super::directory::{Announcement, Player, Waiting};
+use super::guild_ranks::{GuildRanks, Place, Rank};
+use super::{Action, Core, PlayerUuid};
+
+// A full look at the member list catches changes that guild notifications missed.
+const REFRESH: Duration = Duration::from_secs(6 * 3600);
+const RETRY: Duration = Duration::from_secs(60);
+
+// What a feature asks of the member list.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum ListWanted {
+    // Any list that the bridge read, or the first one.
+    Any,
+    // A list read after the request.
+    Fresh,
+}
+
+// What the member list tells the features that read it.
+pub(super) enum ListAnnouncement {
+    // A full list came, with the names that had an online dot, the guild's name, and whether
+    // the bridge account's rank differs from the last list.
+    Listed {
+        online: Vec<String>,
+        guild: Option<String>,
+        account_rank_changed: bool,
+    },
+    // Hypixel did not show the list, so the old one stays.
+    Failed,
+    // The player with this UUID joined the guild between full lists.
+    Joined(PlayerUuid),
+    // A pending name got this UUID.
+    Named(PlayerUuid),
+    // The member with this UUID joined, left, or got a rank.
+    Changed(PlayerUuid),
+    // Every pending name that the member list asked the player directory for has an answer,
+    // a UUID or none.
+    Settled,
+}
+
+// A listed member as the features read them.
+pub(super) struct Member<'a> {
+    // None while the listed name is pending.
+    pub uuid: Option<PlayerUuid>,
+    // The player directory's name for the UUID, or the listed name while pending.
+    pub name: &'a str,
+    pub rank: Option<&'a Rank>,
+}
+
+#[derive(Default)]
+pub(super) struct MemberList {
+    // By UUID, with the guild rank if known.
+    members: HashMap<PlayerUuid, Option<Rank>>,
+    // By lowercase name, the listed names that the player directory cannot turn into a UUID
+    // yet, with the name as listed and the guild rank if known.
+    pending: HashMap<String, (String, Option<Rank>)>,
+    // The pending names whose lookup has not answered yet.
+    finding: Waiting<()>,
+    // Until the first full list, member and rank roles stay as they are.
+    known: bool,
+    ranks: GuildRanks,
+    // A feature waits for the first list.
+    wanted: bool,
+    reading: bool,
+    next_refresh: Option<Instant>,
+}
+
+impl MemberList {
+    pub(super) fn has(&self, uuid: PlayerUuid) -> bool {
+        self.members.contains_key(&uuid)
+    }
+
+    // Names whose UUID the player directory did not give, or has not given yet.
+    pub(super) fn has_pending(&self) -> bool {
+        !self.pending.is_empty()
+    }
+}
+
+impl Core {
+    pub(super) fn member_list_on_login(&mut self) {
+        self.member_list.next_refresh = None;
+    }
+
+    // The config panel asks for the list too, for the guild's ranks. Hypixel refuses the list
+    // while the account is in no guild.
+    pub(super) fn member_list_tick(&mut self, now: Instant) {
+        let list = &self.member_list;
+        let due = (self.settings.role_sync_on() || list.wanted || self.auto_link_on())
+            && self.connections.minecraft()
+            && !self.bridge_account.outside_guild()
+            && list.next_refresh.is_none_or(|next| now >= next);
+        if due {
+            self.member_list.next_refresh = Some(now + REFRESH);
+            if !self.member_list.reading {
+                self.read_member_list();
+            }
+        }
+    }
+
+    // A fresh request joins a read that is already on its way.
+    pub(super) fn want_member_list(&mut self, wanted: ListWanted) {
+        match wanted {
+            ListWanted::Any => self.member_list.wanted |= !self.member_list.known,
+            ListWanted::Fresh if !self.member_list.reading => self.read_member_list(),
+            ListWanted::Fresh => {}
+        }
+    }
+
+    fn read_member_list(&mut self) {
+        self.member_list.reading = true;
+        self.query_member_list(false);
+    }
+
+    // The bridge account joined a guild, so the list goes ahead of the lines that wait.
+    pub(super) fn member_list_joined(&mut self) {
+        if !self.member_list.reading {
+            self.member_list.reading = true;
+            self.query_member_list(true);
+        }
+    }
+
+    // A refusal or a cut list would look like a guild without members, so the old list stays.
+    pub(super) fn member_list_failed(&mut self, now: Instant) -> Vec<Action> {
+        self.member_list.reading = false;
+        self.member_list.next_refresh = Some(now + RETRY);
+        self.list_announced(ListAnnouncement::Failed, now)
+    }
+
+    // The member list comes as Hypixel's online list format, rank by rank.
+    pub(super) fn member_list_read(
+        &mut self,
+        lines: &[&str],
+        online: Vec<String>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let complete = lines.iter().any(|line| {
+            matches!(
+                chat_line::parse(line),
+                Some(ChatLine::List(ListLine::Total(_)))
+            )
+        });
+        if !complete {
+            return self.member_list_failed(now);
+        }
+        let mut members = HashMap::new();
+        let mut pending = HashMap::new();
+        let mut ranks = Vec::new();
+        let mut rank = None;
+        let mut guild = None;
+        for line in lines {
+            match chat_line::parse(line) {
+                Some(ChatLine::List(ListLine::Rank(name))) => {
+                    ranks.push(name.clone());
+                    rank = Some(name);
+                }
+                Some(ChatLine::List(ListLine::Members(names))) => {
+                    for named in names {
+                        let name = named.rsplit(' ').next().unwrap_or(&named).to_string();
+                        match self.uuid_of(&name) {
+                            Some(uuid) => {
+                                members.insert(uuid, rank.clone());
+                            }
+                            None => {
+                                pending.insert(name.to_ascii_lowercase(), (name, rank.clone()));
+                            }
+                        }
+                    }
+                }
+                Some(ChatLine::List(ListLine::Name(name))) => guild = Some(name),
+                _ => {}
+            }
+        }
+        let account = self.bridge_account.uuid();
+        let rank_of = |members: &HashMap<PlayerUuid, Option<Rank>>| {
+            account.and_then(|uuid| members.get(&uuid).cloned().flatten())
+        };
+        let account_rank_changed =
+            self.member_list.known && rank_of(&self.member_list.members) != rank_of(&members);
+        let list = &mut self.member_list;
+        list.members = members;
+        list.ranks = GuildRanks::new(ranks);
+        list.known = true;
+        list.wanted = false;
+        list.reading = false;
+        let mut names: Vec<String> = pending.values().map(|(name, _)| name.clone()).collect();
+        names.sort_by_key(|name| name.to_ascii_lowercase());
+        list.pending = pending;
+        let mut actions = Vec::new();
+        for name in names {
+            self.member_list.finding.push(&name, ());
+            actions.extend(self.find_uuid(&name, now));
+        }
+        let listed = ListAnnouncement::Listed {
+            online,
+            guild,
+            account_rank_changed,
+        };
+        actions.extend(self.list_announced(listed, now));
+        actions
+    }
+
+    // Joins, leaves, kicks, and rank changes come as guild notifications, between full lists,
+    // after the lookup of the notification's player. A name without a UUID stays pending.
+    pub(super) fn member_list_notification(
+        &mut self,
+        kind: Notification,
+        text: &str,
+        asked: &str,
+        player: Option<&Player>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let rank = match kind {
+            Notification::JoinedGuild => None,
+            Notification::Promoted | Notification::Demoted => Some(Rank::from(
+                text.rsplit(" to ").next().unwrap_or_default().trim(),
+            )),
+            Notification::LeftGuild | Notification::Kicked => {
+                return self.member_left(asked, player, now);
+            }
+            _ => return vec![],
+        };
+        let Some(player) = player else {
+            let key = asked.to_ascii_lowercase();
+            self.member_list.pending.insert(key, (asked.into(), rank));
+            return vec![];
+        };
+        let mut actions = Vec::new();
+        let uuid = player.uuid;
+        if kind == Notification::JoinedGuild {
+            actions.extend(self.list_announced(ListAnnouncement::Joined(uuid), now));
+        }
+        self.member_list.members.insert(uuid, rank);
+        actions.extend(self.list_announced(ListAnnouncement::Changed(uuid), now));
+        actions
+    }
+
+    fn member_left(&mut self, asked: &str, player: Option<&Player>, now: Instant) -> Vec<Action> {
+        self.member_list.pending.remove(&asked.to_ascii_lowercase());
+        let Some(player) = player else {
+            return vec![];
+        };
+        self.member_list.members.remove(&player.uuid);
+        self.list_announced(ListAnnouncement::Changed(player.uuid), now)
+    }
+
+    // A pending name moves to its UUID, whichever feature asked the player directory.
+    pub(super) fn member_list_found(
+        &mut self,
+        announcement: &Announcement,
+        now: Instant,
+    ) -> Vec<Action> {
+        let answered = !self.member_list.finding.collect(announcement).is_empty();
+        let mut actions = Vec::new();
+        if let Ok(player) = &announcement.answer {
+            actions.extend(self.member_list_named(player, now));
+        }
+        if answered && self.member_list.finding.is_empty() {
+            actions.extend(self.list_announced(ListAnnouncement::Settled, now));
+        }
+        actions
+    }
+
+    // The player directory now gives a pending name its UUID.
+    pub(super) fn member_list_named(&mut self, player: &Player, now: Instant) -> Vec<Action> {
+        let key = player.name.to_ascii_lowercase();
+        let Some((_, rank)) = self.member_list.pending.remove(&key) else {
+            return vec![];
+        };
+        let uuid = player.uuid;
+        self.member_list.members.insert(uuid, rank);
+        self.list_announced(ListAnnouncement::Named(uuid), now)
+    }
+
+    // Until the first full list, no member counts as listed or not.
+    pub(super) fn member_list_known(&self) -> bool {
+        self.member_list.known
+    }
+
+    // Lookups of pending names that have not answered yet.
+    pub(super) fn member_list_finding(&self) -> bool {
+        !self.member_list.finding.is_empty()
+    }
+
+    pub(super) fn guild_ranks(&self) -> &GuildRanks {
+        &self.member_list.ranks
+    }
+
+    // None until the first full member list.
+    pub(super) fn listed(&self, uuid: PlayerUuid) -> Option<bool> {
+        self.member_list.known.then(|| self.member_list.has(uuid))
+    }
+
+    // The guild rank of a listed member, if known.
+    pub(super) fn listed_rank(&self, uuid: PlayerUuid) -> Option<&Rank> {
+        self.member_list.members.get(&uuid)?.as_ref()
+    }
+
+    // The place of a listed member's rank, if known.
+    pub(super) fn member_place(&self, uuid: PlayerUuid) -> Option<Place> {
+        self.guild_ranks().place(self.listed_rank(uuid)?)
+    }
+
+    pub(super) fn listed_members(&self) -> Vec<Member<'_>> {
+        let list = &self.member_list;
+        let members = list.members.iter().map(|(uuid, rank)| Member {
+            uuid: Some(*uuid),
+            name: self.shown_name(uuid),
+            rank: rank.as_ref(),
+        });
+        let pending = list.pending.values().map(|(name, rank)| Member {
+            uuid: None,
+            name,
+            rank: rank.as_ref(),
+        });
+        members.chain(pending).collect()
+    }
+
+    // By rank from highest to lowest, and by name within a rank. A member who joined after the
+    // list has no known rank, so they come last.
+    pub(super) fn members_by_rank(&self) -> Vec<Member<'_>> {
+        let ranks = &self.member_list.ranks;
+        let mut members = self.listed_members();
+        members.sort_by_key(|member| {
+            let place = member.rank.and_then(|rank| ranks.place(rank));
+            (Reverse(place), member.name.to_ascii_lowercase())
+        });
+        members
+    }
+}

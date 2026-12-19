@@ -2,6 +2,10 @@ mod api;
 mod bridge;
 mod config;
 mod discord;
+mod effects;
+mod heads;
+mod instruments;
+mod microsoft_login;
 mod minecraft;
 mod store;
 mod telemetry;
@@ -17,22 +21,29 @@ use axum::http::{StatusCode, header};
 use axum::routing::get;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot, watch};
+use tokio::task::JoinHandle;
+use tokio::time::MissedTickBehavior;
 use tracing::{Instrument, Span, error, info, info_span, warn};
 
 use crate::api::Api;
-use crate::bridge::{Action, Core, Event, Key, Relayed, SettingValue, Settings, Side};
+use crate::bridge::{Core, Event, Key, SettingValue, Settings};
 use crate::config::{Config, HEALTH_PORT};
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
 use crate::discord::post::Poster;
-use crate::discord::role_sync::RoleJob;
-use crate::minecraft::ToMinecraft;
-use crate::store::{Store, StoreJob};
-use crate::telemetry::{Instruments, Telemetry};
+use crate::effects::Effects;
+use crate::heads::Heads;
+use crate::instruments::Instruments;
+use crate::store::Store;
+use crate::telemetry::Telemetry;
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    // rustls asks for the provider before the first ClientConfig, which the OTLP exporter builds.
+    rustls::crypto::aws_lc_rs::default_provider()
+        .install_default()
+        .expect("no other crypto provider is installed");
     let args: Vec<String> = std::env::args().skip(1).collect();
     let stdout = tracing::subscriber::set_default(telemetry::stdout());
     if !args.is_empty() {
@@ -43,6 +54,8 @@ async fn main() -> ExitCode {
         return ExitCode::from(2);
     }
 
+    // The store reads at the start run once, before the bridge has work for the runtime, so
+    // they need no spawn_blocking.
     let store = match Store::open(Path::new(store::DATABASE)) {
         Ok(store) => store,
         Err(err) => {
@@ -75,49 +88,58 @@ async fn main() -> ExitCode {
             "no guild channel is set, so nothing is relayed. Run /config in Discord to finish the setup"
         );
     }
-    rustls::crypto::aws_lc_rs::default_provider()
-        .install_default()
-        .expect("no other crypto provider is installed");
 
     let readiness = Arc::new(AtomicBool::new(false));
-    let (events, events_rx) = mpsc::unbounded_channel();
-    let (to_minecraft, to_minecraft_rx) = mpsc::unbounded_channel();
-    let (logout, logout_rx) = mpsc::unbounded_channel();
+    // Hypixel answers a command such as /g online with a burst of lines, and the queue holds
+    // many bursts while the core is behind. See docs/standards/code.md for who waits for room.
+    let (events, events_rx) = mpsc::channel(1024);
+    // The core drains this queue first, and each event on it belongs to something in flight,
+    // so it stays small without a bound.
+    let (priority, priority_rx) = mpsc::unbounded_channel();
+    // The core sends at most one line a second, and the client takes the lines on each game
+    // tick, so only a long disconnect fills the queue.
+    let (to_minecraft, to_minecraft_rx) = mpsc::channel(64);
+    let (logout, logout_rx) = mpsc::channel(1);
     let token = config.discord.token.value.expose().to_string();
-    let poster = Poster::new(token.clone());
-    let (role_jobs, role_worker) = discord::role_sync::spawn(token.clone());
-    let panel_poster = PanelPoster::new(token.clone());
-    let member_finder = Arc::new(MemberFinder::new(token.clone()));
     let api_key = config
         .hypixel
         .api_key
         .value
         .as_ref()
         .map(|key| key.expose().to_string());
-    let mut settings = Settings {
-        lookups: api_key.is_some(),
-        links: store.links(),
-        link_notices: store.link_notices(),
-        link_refusals: store.link_refusals(),
-        mutes: store.mutes(SystemTime::now()),
-        wall_start: SystemTime::now(),
-        history: store.history(5),
-        last_seen: store.last_seen(),
-        bans: store.bans(),
-        waitlist: store.waitlist(SystemTime::now()),
-        ..Settings::default()
-    };
-    for (key, value, source) in &config.settings {
-        settings.set(*key, value.clone());
-        settings.sources.push((*key, source.clone()));
-    }
-    let core = Core::new(settings);
-    let (store_jobs, store_worker) = store::spawn(store.clone());
+    let api = Api::new(api_key.clone());
+    // One client holds one rate limiter, so calls to the same route wait for each other.
+    let discord = Arc::new(twilight_http::Client::new(token.clone()));
+    let poster = Arc::new(Poster::new(discord.clone(), Heads::new()));
+    let (posts, mut post_worker) = effects::spawn_posts();
+    let (role_jobs, mut role_worker) = discord::role_sync::spawn(discord.clone(), priority.clone());
+    let panel_poster = Arc::new(PanelPoster::new(discord.clone()));
+    let member_finder = Arc::new(MemberFinder::new(discord.clone()));
+    let wall_start = SystemTime::now();
+    let settings = Settings::new(
+        api_key.is_some(),
+        wall_start,
+        config.discord.server.value,
+        &config.settings,
+    );
+    let core = Core::new(settings, store.kept(wall_start));
+    let (store_jobs, mut store_worker) = store::spawn(store.clone(), priority.clone());
     let shutdown = events.clone();
-    let fetched = events.clone();
-    tokio::spawn(discord::run_gateway(token, events.clone()));
+    let gateway = tokio::spawn(discord::run_gateway(
+        token,
+        discord,
+        events.clone(),
+        priority.clone(),
+    ));
+    let token_refresh = tokio::spawn(microsoft_login::refresh_token_cache(
+        events.clone(),
+        store.clone(),
+    ));
+    let (minecraft_alive, minecraft_stopped) = oneshot::channel::<()>();
     // azalea's client future is not Send, so it gets its own thread and runtime.
     std::thread::spawn(move || {
+        // The sender drops when the thread ends, also by a panic, and so wakes main.
+        let _alive = minecraft_alive;
         tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()
@@ -127,8 +149,9 @@ async fn main() -> ExitCode {
     let effects = Effects {
         to_minecraft,
         poster,
-        api: Api::new(api_key),
-        fetched,
+        posts,
+        api,
+        priority,
         readiness: readiness.clone(),
         panel_poster,
         member_finder,
@@ -136,44 +159,108 @@ async fn main() -> ExitCode {
         store_jobs,
         logout,
         instruments: Instruments::new(),
+        stopping: false,
     };
-    let _ = shutdown.send(Event::CheckKey);
-    let core_task = tokio::spawn(run_core(core, events_rx, effects));
+    let _ = shutdown.send(Event::CheckKey).await;
+    // The core learns which heads exist, so it uploads only new ones.
+    let (head_poster, heads_listed) = (effects.poster.clone(), effects.priority.clone());
+    tokio::spawn(async move {
+        let _ = heads_listed.send(Event::HeadEmojis(head_poster.head_emojis().await));
+    });
+    let mut core_task = tokio::spawn(run_core(core, events_rx, priority_rx, effects));
 
-    let servers = async {
-        let health = serve("health", HEALTH_PORT, health_router(readiness));
-        if config.metrics.enabled.value {
-            let metrics = serve(
-                "metrics",
-                config.metrics.port.value,
-                telemetry.metrics_router(),
-            );
-            tokio::try_join!(health, metrics).map(|_| ())
-        } else {
-            health.await
+    let (stop_serving, serving) = watch::channel(());
+    let health = serve(
+        "health",
+        HEALTH_PORT,
+        health_router(readiness.clone()),
+        serving.clone(),
+    );
+    let metrics = config.metrics.enabled.value.then(|| {
+        serve(
+            "metrics",
+            config.metrics.port.value,
+            telemetry.metrics_router(),
+            serving,
+        )
+    });
+    // The servers run on their own task, so the probes keep their answers during the stop.
+    let mut servers = tokio::spawn(async move {
+        match metrics {
+            Some(metrics) => tokio::try_join!(health, metrics).map(|_| ()),
+            None => health.await,
         }
-    };
-    let result = tokio::select! {
-        result = servers => result,
+    });
+    // The health checks cannot see a lost part, so the process exits and the container restarts.
+    let stopping = tokio::select! {
+        result = &mut servers => {
+            if let Err(err) = result.map_err(std::io::Error::from).flatten() {
+                error!(error = %err, "server failed");
+            }
+            None
+        }
+        part = async {
+            tokio::select! {
+                _ = &mut core_task => "the core",
+                _ = gateway => "the Discord gateway",
+                _ = minecraft_stopped => "the Minecraft thread",
+                _ = token_refresh => "the token refresh",
+                _ = &mut post_worker => "the Discord posts",
+                _ = &mut role_worker => "the role sync",
+                _ = &mut store_worker => "the database writer",
+            }
+        } => {
+            error!(part, "a part of the bridge stopped, so the process exits");
+            Some(ExitCode::FAILURE)
+        }
         () = shutdown_signal() => {
             info!("shutting down");
-            let _ = shutdown.send(Event::ShuttingDown);
-            // The offline notice must not hold up the stop for long.
-            let _ = tokio::time::timeout(Duration::from_secs(5), core_task).await;
-            // A role removal after /unlink is saved nowhere else, so the queue empties first.
-            // Docker and Kubernetes wait 30 seconds before they kill the process.
-            let _ = tokio::time::timeout(Duration::from_secs(10), role_worker).await;
-            let _ = tokio::time::timeout(Duration::from_secs(5), store_worker).await;
-            Ok(())
+            Some(ExitCode::SUCCESS)
         }
     };
-    telemetry.shutdown();
-    match result {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(err) => {
-            error!(error = %err, "server failed");
-            ExitCode::FAILURE
+    let code = match stopping {
+        Some(code) => {
+            readiness.store(false, Ordering::Relaxed);
+            stop(&shutdown, core_task, post_worker, role_worker, store_worker).await;
+            let _ = stop_serving.send(());
+            // A client that keeps its connection open must not hold up the exit.
+            let _ = tokio::time::timeout(Duration::from_secs(1), servers).await;
+            code
         }
+        None => ExitCode::FAILURE,
+    };
+    telemetry.shutdown();
+    code
+}
+
+// A finished task is skipped, because a JoinHandle panics when it is awaited a second time.
+async fn stop(
+    shutdown: &mpsc::Sender<Event>,
+    core_task: JoinHandle<()>,
+    post_worker: JoinHandle<()>,
+    role_worker: JoinHandle<()>,
+    store_worker: JoinHandle<()>,
+) {
+    // The offline notice must not hold up the stop for long. The core posts it and the
+    // stopping alert itself, and the queued posts get what is left of the time.
+    let _ = tokio::time::timeout(Duration::from_secs(5), async {
+        if !core_task.is_finished() {
+            let _ = shutdown.send(Event::ShuttingDown).await;
+            let _ = core_task.await;
+        }
+        if !post_worker.is_finished() {
+            let _ = post_worker.await;
+        }
+    })
+    .await;
+    // A role removal after /unlink is saved nowhere else, so the queue empties first.
+    // With the telemetry flush, a stop can take 32 seconds, so the grace period of the
+    // container runtime must be longer.
+    if !role_worker.is_finished() {
+        let _ = tokio::time::timeout(Duration::from_secs(10), role_worker).await;
+    }
+    if !store_worker.is_finished() {
+        let _ = tokio::time::timeout(Duration::from_secs(5), store_worker).await;
     }
 }
 
@@ -183,238 +270,33 @@ fn log_config(config: &Config) {
     }
 }
 
-struct Effects {
-    to_minecraft: mpsc::UnboundedSender<ToMinecraft>,
-    poster: Poster,
-    api: Api,
-    fetched: mpsc::UnboundedSender<Event>,
-    readiness: Arc<AtomicBool>,
-    panel_poster: PanelPoster,
-    member_finder: Arc<MemberFinder>,
-    role_jobs: mpsc::UnboundedSender<RoleJob>,
-    store_jobs: mpsc::UnboundedSender<StoreJob>,
-    logout: mpsc::UnboundedSender<()>,
-    instruments: Instruments,
-}
-
-impl Effects {
-    async fn apply(&self, action: Action) {
-        match action {
-            Action::PanelRespond {
-                interaction,
-                response,
-            } => self.panel_poster.respond(interaction, response).await,
-            Action::EditPanel { token, panel } => self.panel_poster.edit(&token, &panel).await,
-            Action::SaveSetting(change) => {
-                let _ = self.store_jobs.send(StoreJob::Setting(change));
-            }
-            Action::PostEmbeds {
-                channel,
-                embeds,
-                relayed,
-            } => {
-                let posted = self.poster.post(channel, &embeds, &[], None).await;
-                if posted {
-                    for Relayed { chat, messages } in relayed {
-                        self.instruments.relayed(Side::Discord, chat, messages);
-                    }
-                }
-            }
-            Action::Reply {
-                channel,
-                message,
-                embed,
-                buttons,
-            } => {
-                self.poster
-                    .post(channel, &[embed], &buttons, Some(message))
-                    .await;
-            }
-            Action::SendInGame(text) => {
-                let _ = self.to_minecraft.send(ToMinecraft::Send(text));
-            }
-            Action::Logout => {
-                let _ = self.logout.send(());
-            }
-            Action::ReconnectMinecraft => {
-                let _ = self.to_minecraft.send(ToMinecraft::Reconnect);
-            }
-            // A slow API must not hold up the relay, so each fetch runs on its own.
-            Action::Fetch(fetch) => {
-                let (api, fetched) = (self.api.clone(), self.fetched.clone());
-                tokio::spawn(
-                    async move {
-                        let _ = fetched.send(Event::Fetched(api.fetch(fetch).await));
-                    }
-                    .in_current_span(),
-                );
-            }
-            Action::AddReaction {
-                channel,
-                message,
-                emoji,
-            } => self.poster.add_reaction(channel, message, emoji).await,
-            Action::RemoveReaction {
-                channel,
-                message,
-                emoji,
-            } => self.poster.remove_reaction(channel, message, emoji).await,
-            Action::Alert { channel, embed } => {
-                warn!(alert = embed.description, title = embed.author, "alert");
-                if let Some(channel) = channel {
-                    self.poster.post(channel, &[embed], &[], None).await;
-                }
-            }
-            Action::PostButtons {
-                channel,
-                embed,
-                buttons,
-            } => {
-                self.poster.post(channel, &[embed], &buttons, None).await;
-            }
-            Action::PostSignUp {
-                channel,
-                embed,
-                buttons,
-            } => {
-                let message = self.poster.post_with_id(channel, &embed, &buttons).await;
-                let _ = self.fetched.send(Event::SignUpPosted { channel, message });
-            }
-            Action::DirectMessage {
-                member,
-                embed,
-                buttons,
-            } => {
-                let message = self.poster.direct_message(member, &embed, &buttons).await;
-                let _ = self
-                    .fetched
-                    .send(Event::DirectMessageSent { member, message });
-            }
-            Action::EditMessage {
-                message,
-                embed,
-                buttons,
-                enabled,
-            } => {
-                self.poster
-                    .edit_message(message, &embed, &buttons, enabled)
-                    .await
-            }
-            Action::FollowUp { token, embed } => self.poster.follow_up(&token, embed).await,
-            Action::SaveLinks(links) => {
-                let _ = self.store_jobs.send(StoreJob::Links(links));
-            }
-            Action::SaveLinkNotices(notices) => {
-                let _ = self.store_jobs.send(StoreJob::LinkNotices(notices));
-            }
-            Action::LinkNotice {
-                link,
-                panel,
-                below,
-                channel,
-                message,
-            } => {
-                let sent = self
-                    .panel_poster
-                    .direct_message(link.discord, &panel, below.as_deref())
-                    .await;
-                if !sent && !self.panel_poster.reply(channel, message, &panel).await {
-                    let _ = self.fetched.send(Event::DirectMessageFailed(link));
-                }
-            }
-            Action::SaveRefusals(refusals) => {
-                let _ = self.store_jobs.send(StoreJob::LinkRefusals(refusals));
-            }
-            Action::FindMember { channel, username } => {
-                let (finder, events) = (self.member_finder.clone(), self.fetched.clone());
-                tokio::spawn(
-                    async move {
-                        let search = finder.find(channel, &username).await;
-                        let _ = events.send(Event::MemberFound { username, search });
-                    }
-                    .in_current_span(),
-                );
-            }
-            Action::SaveBans(bans) => {
-                let _ = self.store_jobs.send(StoreJob::Bans(bans));
-            }
-            Action::SaveWaitlist(waitlist) => {
-                let _ = self.store_jobs.send(StoreJob::Waitlist(waitlist));
-            }
-            Action::SaveMutes(mutes) => {
-                let _ = self.store_jobs.send(StoreJob::Mutes(mutes));
-            }
-            Action::SaveSeen(seen) => {
-                let _ = self.store_jobs.send(StoreJob::Seen(seen));
-            }
-            Action::ForgetSeen(uuid) => {
-                let _ = self.store_jobs.send(StoreJob::ForgetSeen(uuid));
-            }
-            Action::SyncRoles {
-                channel,
-                member,
-                add,
-                remove,
-                nickname,
-            } => {
-                let _ = self.role_jobs.send(RoleJob {
-                    channel,
-                    member,
-                    add,
-                    remove,
-                    nickname,
-                });
-            }
-            Action::Audit { channel, embed } => {
-                info!(
-                    text = embed.description,
-                    fields = ?embed.fields,
-                    title = embed.author,
-                    "audit entry"
-                );
-                if let Some(channel) = channel {
-                    self.poster.post(channel, &[embed], &[], None).await;
-                }
-            }
-            Action::SetAccountState(state) => self.instruments.account_state(state),
-            Action::RelayedToGame(chat) => self.instruments.relayed(Side::Minecraft, chat, 1),
-            Action::Respond {
-                interaction,
-                response,
-            } => self.poster.respond(interaction, response).await,
-            Action::EditResponse { token, embed } => {
-                self.poster.edit_response(&token, embed, &[]).await
-            }
-            Action::EditButtons {
-                token,
-                embed,
-                buttons,
-            } => self.poster.edit_response(&token, embed, &buttons).await,
-            Action::SetReadiness(ready) => {
-                self.readiness.store(ready, Ordering::Relaxed);
-                info!(ready, "readiness changed");
-            }
-        }
-    }
-}
-
-async fn run_core(mut core: Core, mut events: mpsc::UnboundedReceiver<Event>, effects: Effects) {
+async fn run_core(
+    mut core: Core,
+    mut events: mpsc::Receiver<Event>,
+    mut priority: mpsc::UnboundedReceiver<Event>,
+    mut effects: Effects,
+) {
     let mut ticks = tokio::time::interval(Duration::from_millis(100));
+    // The core reads the time from each event, so a missed tick needs no catch-up burst.
+    ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
     loop {
         let event = tokio::select! {
+            biased;
+            Some(event) = priority.recv() => event,
+            _ = ticks.tick() => Event::Tick,
             event = events.recv() => match event {
                 Some(event) => event,
                 None => return,
             },
-            _ = ticks.tick() => Event::Tick,
         };
         let stop = event == Event::ShuttingDown;
+        effects.stopping = stop;
         match event {
             Event::Connected(side) => effects.instruments.connection(side, true),
             Event::Disconnected(side) => effects.instruments.connection(side, false),
             _ => {}
         }
-        let name = telemetry::event_name(&event);
+        let name = instruments::event_name(&event);
         let now = Instant::now();
         let event_span = || info_span!("event", otel.name = name);
         // Ticks come ten times a second, so only a tick with actions gets a span.
@@ -430,7 +312,7 @@ async fn run_core(mut core: Core, mut events: mpsc::UnboundedReceiver<Event>, ef
         };
         async {
             for action in actions {
-                let span = info_span!("action", otel.name = telemetry::action_name(&action));
+                let span = info_span!("action", otel.name = instruments::action_name(&action));
                 effects.apply(action).instrument(span).await;
             }
         }
@@ -452,10 +334,19 @@ async fn shutdown_signal() {
     }
 }
 
-async fn serve(name: &'static str, port: u16, router: Router) -> std::io::Result<()> {
+async fn serve(
+    name: &'static str,
+    port: u16,
+    router: Router,
+    mut stopping: watch::Receiver<()>,
+) -> std::io::Result<()> {
     let listener = TcpListener::bind(("0.0.0.0", port)).await?;
     info!(server = name, port, "listening");
-    axum::serve(listener, router).await
+    axum::serve(listener, router)
+        .with_graceful_shutdown(async move {
+            let _ = stopping.changed().await;
+        })
+        .await
 }
 
 fn health_router(readiness: Arc<AtomicBool>) -> Router {

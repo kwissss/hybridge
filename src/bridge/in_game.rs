@@ -1,8 +1,8 @@
 use emojis::SkinTone;
 
 use super::chat_line::Chat;
-use super::embeds::relayed_player;
-use super::{DiscordMessage, LinkEncoder, MentionNames, links};
+use super::chat_posts::{carded_player, relayed_player};
+use super::{BridgePost, DiscordMessage, LinkEncoder, MentionNames, links};
 
 pub struct Rendered {
     pub lines: Vec<String>,
@@ -19,6 +19,9 @@ pub fn render(
     message: &DiscordMessage,
     encoder: LinkEncoder,
     filtered_words: &[String],
+    // The player of the relayed post that the message replies to, when the bridge knows it by
+    // the post's message ID.
+    relayed: Option<&str>,
 ) -> Rendered {
     let prefix = chat.chat_prefix();
     let mut censored = false;
@@ -46,25 +49,19 @@ pub fn render(
     let author = &message.author;
     let mut speaker = clean(&in_game_name(&author.display_name, &author.username));
     if let Some(reply) = &message.reply_to {
-        // Only chat embeds name a player. Posts from older versions can hold several
-        // players, and a reply names no embed, so those get no target either.
+        // Only chat embeds and chat cards name a player. A post holds one player, so its first
+        // embed names it.
         let target = match &reply.bridge_post {
+            _ if relayed.is_some() => relayed.map(&mut clean),
             None => Some(clean(&in_game_name(
                 &reply.author.display_name,
                 &reply.author.username,
             ))),
-            Some(embeds) => {
-                let players: Option<Vec<&str>> = embeds
-                    .iter()
-                    .map(|embed| relayed_player(&embed.author, embed.icon_url.as_deref()))
-                    .collect();
-                match players.as_deref() {
-                    Some([first, rest @ ..]) if rest.iter().all(|other| other == first) => {
-                        Some(clean(first))
-                    }
-                    _ => None,
-                }
-            }
+            Some(BridgePost::Card(text)) => carded_player(text).map(|name| clean(&name)),
+            Some(BridgePost::Embeds(embeds)) => embeds
+                .first()
+                .and_then(|embed| relayed_player(&embed.author, embed.icon_url.as_deref()))
+                .map(&mut clean),
         };
         if let Some(target) = target {
             speaker = format!("{speaker} [to] {target}");
@@ -110,6 +107,18 @@ pub fn render(
         censored,
         cut,
     }
+}
+
+// A vanilla server disconnects a client whose chat command holds a section sign or a control
+// character. A line break becomes a space, so the words around it stay apart.
+pub fn game_safe(line: &str) -> String {
+    line.chars()
+        .filter_map(|c| match c {
+            '§' => None,
+            c if c.is_control() => c.is_whitespace().then_some(' '),
+            c => Some(c),
+        })
+        .collect()
 }
 
 // Hypixel rewrites "ez" and mutes for a number that looks like an IP address, so such text

@@ -1,0 +1,313 @@
+use std::collections::HashMap;
+
+use super::panel::{PANEL, click, linked_pages, open, panel_of};
+use super::*;
+
+// Every control of the page in its order: menus, and buttons in rows or sections. The last row
+// holds Back, and Reset to defaults while a setting of the page is changed.
+fn controls(panel: &Panel) -> Vec<String> {
+    panel
+        .blocks
+        .iter()
+        .flat_map(|block| match block {
+            Block::Section { button, .. } => vec![button.id.clone()],
+            Block::Buttons(buttons) => buttons.iter().map(|button| button.id.clone()).collect(),
+            Block::Select(
+                Select::Channel { id, .. } | Select::Roles { id, .. } | Select::Choice { id, .. },
+            ) => vec![id.clone()],
+            _ => vec![],
+        })
+        .collect()
+}
+
+fn back_of(panel: &Panel) -> Option<String> {
+    panel
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Buttons(buttons) => Some(buttons),
+            _ => None,
+        })
+        .flatten()
+        .find(|button| button.label == "Back")
+        .map(|button| button.id.clone())
+}
+
+#[test]
+fn every_page_is_reached_through_a_topic_and_back_leads_to_the_page_above() {
+    let (mut core, now) = ready_core();
+    let overview = open(&mut core, now);
+    let mut links: HashMap<String, Vec<String>> = HashMap::new();
+    let mut backs: HashMap<String, String> = HashMap::new();
+    links.insert("overview".into(), linked_pages(&overview));
+    let mut queue = linked_pages(&overview);
+    while let Some(page) = queue.pop() {
+        if links.contains_key(&page) {
+            continue;
+        }
+        let shown = core.handle(click(&format!("area:{page}"), &[], "b1"), now);
+        let panel = panel_of(&shown);
+        let back = back_of(panel).unwrap_or_else(|| panic!("{page} has no Back"));
+        let prefix = format!("cfg:{PANEL}:area:");
+        backs.insert(page.clone(), back.strip_prefix(&prefix).unwrap().into());
+        let below: Vec<String> = linked_pages(panel)
+            .into_iter()
+            .filter(|linked| Some(linked.as_str()) != back.strip_prefix(&prefix))
+            .collect();
+        queue.extend(below.iter().cloned());
+        links.insert(page, below);
+    }
+    assert_eq!(
+        links["overview"],
+        ["members_topic", "chat_topic", "bridge_topic"]
+    );
+    let mut reached: Vec<&str> = links.keys().map(String::as_str).collect();
+    reached.sort_unstable();
+    assert_eq!(
+        reached,
+        [
+            "access",
+            "auto_ranks",
+            "bans",
+            "bridge_topic",
+            "channels",
+            "chat_topic",
+            "hypixel",
+            "joining",
+            "limits",
+            "members",
+            "members_topic",
+            "messages",
+            "motd",
+            "news",
+            "nicknames",
+            "notifications",
+            "overview",
+            "permissions",
+            "purge",
+            "rank_roles",
+            "roles",
+            "staff",
+        ]
+    );
+    for (page, back) in backs {
+        assert!(links[&back].contains(&page), "{page} goes back to {back}");
+    }
+}
+
+#[test]
+fn access_has_only_the_role_menus_and_the_command_permissions_button() {
+    let (mut core, now) = ready_core();
+    open(&mut core, now);
+    let access = core.handle(click("area:access", &[], "b1"), now);
+    assert_eq!(
+        controls(panel_of(&access)),
+        [
+            "cfg:900:set:discord.officer_roles",
+            "cfg:900:set:discord.admin_roles",
+            "cfg:900:area:permissions",
+            "cfg:900:area:staff",
+            "cfg:900:reset:access",
+        ]
+    );
+}
+
+#[test]
+fn the_limits_page_has_the_daily_limits_and_the_approval_requests() {
+    let (mut core, now) = ready_core();
+    open(&mut core, now);
+    let limits = core.handle(click("area:limits", &[], "b1"), now);
+    assert_eq!(
+        controls(panel_of(&limits)),
+        [
+            "cfg:900:form:limits.kicks",
+            "cfg:900:form:limits.mutes",
+            "cfg:900:form:limits.bans",
+            "cfg:900:toggle:approval.kick",
+            "cfg:900:toggle:approval.ban",
+            "cfg:900:toggle:approval.demote",
+            "cfg:900:area:staff",
+        ]
+    );
+}
+
+#[test]
+fn the_bridge_page_shows_the_account_the_connection_and_the_guild_on_their_own_lines() {
+    let (mut core, now) = ranked_core_with(settings());
+    open(&mut core, now);
+    let page = core.handle(click("area:bridge_topic", &[], "b1"), now);
+    let text = super::panel::text(panel_of(&page));
+    assert!(
+        text.starts_with(
+            "## 🌉\u{2002}Bridge\n\
+            Bridge account **KRISTIAAAAAAAAAN**\n\
+            Connected to Hypixel\n\
+            Guild **TEST Guild Pls Ignore**\n"
+        ),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_bridge_page_shows_no_guild_once_the_account_is_outside_it() {
+    let (mut core, now) = ranked_core_with(settings());
+    let sent = core.handle(discord("Alice", "hi"), now);
+    sends_over_time(&mut core, sent, now);
+    let later = now + Duration::from_secs(6);
+    core.handle(line("You must be in a guild to use this command!"), later);
+    open(&mut core, later);
+    let page = core.handle(click("area:bridge_topic", &[], "b1"), later);
+    let text = super::panel::text(panel_of(&page));
+    assert!(
+        text.starts_with(
+            "## 🌉\u{2002}Bridge\n\
+            Bridge account **KRISTIAAAAAAAAAN**\n\
+            Connected to Hypixel\n\
+            ### 🔑 Hypixel\n"
+        ),
+        "{text}"
+    );
+}
+
+// Emojis mark the overview, the topics and the sections on a topic page. Every page has a
+// divider under its title.
+#[test]
+fn only_topics_and_their_sections_have_emojis_and_every_title_has_a_divider_under_it() {
+    let (mut core, now) = ranked_core_with(settings());
+    open(&mut core, now);
+    let topics = ["members_topic", "chat_topic", "bridge_topic"];
+    let mut queue: Vec<String> = topics.iter().map(|topic| topic.to_string()).collect();
+    let mut seen = Vec::new();
+    while let Some(page) = queue.pop() {
+        if seen.contains(&page) || page == "overview" {
+            continue;
+        }
+        let shown = core.handle(click(&format!("area:{page}"), &[], "b1"), now);
+        let panel = panel_of(&shown);
+        let Some(Block::Text(title)) = panel.blocks.first() else {
+            panic!("{page} has no title: {:?}", panel.blocks);
+        };
+        assert!(
+            matches!(panel.blocks.get(1), Some(Block::Divider { .. })),
+            "{page}: {:?}",
+            panel.blocks.get(1)
+        );
+        let first = title.strip_prefix("## ").unwrap().chars().next().unwrap();
+        assert_eq!(
+            first.is_alphanumeric(),
+            !topics.contains(&page.as_str()),
+            "{title}"
+        );
+        for block in &panel.blocks {
+            if let Block::Section { text, .. } = block {
+                let first = text
+                    .trim_start_matches(['#', '*', ' '])
+                    .chars()
+                    .next()
+                    .unwrap();
+                assert_eq!(
+                    first.is_alphanumeric(),
+                    !topics.contains(&page.as_str()),
+                    "{page}: {text}"
+                );
+            }
+        }
+        queue.extend(linked_pages(panel));
+        seen.push(page);
+    }
+}
+
+#[test]
+fn an_en_space_parts_each_topic_emoji_from_its_name() {
+    let (mut core, now) = ranked_core_with(settings());
+    let overview = super::panel::text(&open(&mut core, now));
+    for section in [
+        "### 👥\u{2002}Members\n",
+        "### 🗨️\u{2002}Chat\n",
+        "### 🌉\u{2002}Bridge\n",
+    ] {
+        assert!(overview.contains(section), "{section}\n{overview}");
+    }
+    for (topic, title) in [
+        ("members_topic", "## 👥\u{2002}Members\n"),
+        ("chat_topic", "## 🗨️\u{2002}Chat\n"),
+        ("bridge_topic", "## 🌉\u{2002}Bridge\n"),
+    ] {
+        let page = core.handle(click(&format!("area:{topic}"), &[], "b1"), now);
+        let text = super::panel::text(panel_of(&page));
+        assert!(text.starts_with(title), "{text}");
+    }
+}
+
+#[test]
+fn the_topic_sections_name_their_pages_in_a_few_words() {
+    let (mut core, now) = ranked_core_with(settings());
+    let overview = super::panel::text(&open(&mut core, now));
+    for section in [
+        "### 👥\u{2002}Members\nJoining, bans, purge, ranks, roles, staff\n",
+        "### 🗨️\u{2002}Chat\nChannels, messages, MOTD, news\n",
+    ] {
+        assert!(overview.contains(section), "{section}\n{overview}");
+    }
+}
+
+#[test]
+fn the_messages_page_has_its_section_under_chat_and_its_own_title() {
+    let (mut core, now) = ranked_core_with(settings());
+    open(&mut core, now);
+    let chat = core.handle(click("area:chat_topic", &[], "b1"), now);
+    let chat = super::panel::text(panel_of(&chat));
+    assert!(
+        chat.contains(
+            "\n### 📨 Messages\nChat style embed · Prefix `!` · Links Pridge · Filtered 0 words\n"
+        ),
+        "{chat}"
+    );
+    let page = core.handle(
+        super::panel::input("open:messages", &[], &[ADMIN_ROLE], false, "t2"),
+        now,
+    );
+    let text = super::panel::text(panel_of(&page));
+    assert!(
+        text.starts_with("## Messages\nHow chat goes between the game and Discord.\n"),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_bridge_section_shows_the_api_key_and_the_log_channel() {
+    let (mut core, now) = ranked_core_with(settings());
+    let overview = open(&mut core, now);
+    let bridge: Vec<&str> = overview
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Section { text, .. } if text.starts_with("### 🌉") => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        bridge,
+        ["### 🌉\u{2002}Bridge\nAPI key set, checking it with Hypixel · Log <#45>"]
+    );
+}
+
+#[test]
+fn without_a_notification_channel_the_chat_topic_names_the_guild_channel() {
+    let (mut core, now) = ready_core_with(settings().with_notification_channel(None));
+    open(&mut core, now);
+    let chat = super::panel::text(panel_of(
+        &core.handle(click("area:chat_topic", &[], "b1"), now),
+    ));
+    assert!(chat.contains(" · Notifications <#42>"), "{chat}");
+}
+
+#[test]
+fn one_filtered_word_shows_as_one_word_under_chat() {
+    let (mut core, now) = ranked_core_with(settings().with_filtered_words(vec!["secret".into()]));
+    open(&mut core, now);
+    let chat = super::panel::text(panel_of(
+        &core.handle(click("area:chat_topic", &[], "b1"), now),
+    ));
+    assert!(chat.contains(" · Filtered 1 word\n"), "{chat}");
+}

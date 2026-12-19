@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn chat_lines() {
-    let steve = |rank, lines: &[&str]| embed(Some(rank), "Steve", GRAY, lines);
+    let steve = |lines: &[&str]| embed("Steve", GRAY, lines);
     let cases = [
         (
             "captured: own guild chat line",
@@ -10,7 +10,6 @@ fn chat_lines() {
             vec![chat_post(
                 GUILD_CHANNEL,
                 vec![embed(
-                    Some("VIP+"),
                     "KRISTIAAAAAAAAAN",
                     GRAY,
                     &["hybridge test 1795900973: guild chat at 10:30"],
@@ -40,7 +39,7 @@ fn chat_lines() {
             "Guild > [MVP+] Steve [Officer]: hello there",
             vec![chat_post(
                 GUILD_CHANNEL,
-                vec![steve("MVP+", &["hello there"])],
+                vec![steve(&["hello there"])],
                 Chat::Guild,
                 1,
             )],
@@ -50,7 +49,7 @@ fn chat_lines() {
             "Guild > Alex_99 [Member]: hi",
             vec![chat_post(
                 GUILD_CHANNEL,
-                vec![embed(None, "Alex_99", GRAY, &["hi"])],
+                vec![embed("Alex_99", GRAY, &["hi"])],
                 Chat::Guild,
                 1,
             )],
@@ -60,7 +59,7 @@ fn chat_lines() {
             "Guild > [VIP] Steve: hi",
             vec![chat_post(
                 GUILD_CHANNEL,
-                vec![steve("VIP", &["hi"])],
+                vec![steve(&["hi"])],
                 Chat::Guild,
                 1,
             )],
@@ -70,7 +69,7 @@ fn chat_lines() {
             "Guild > [MVP++] Steve [GM]: time: 10:30",
             vec![chat_post(
                 GUILD_CHANNEL,
-                vec![steve("MVP++", &["time: 10:30"])],
+                vec![steve(&["time: 10:30"])],
                 Chat::Guild,
                 1,
             )],
@@ -80,7 +79,7 @@ fn chat_lines() {
             "Officer > [VIP] Steve [Officer]: hi",
             vec![chat_post(
                 OFFICER_CHANNEL,
-                vec![steve("VIP", &["hi"])],
+                vec![steve(&["hi"])],
                 Chat::Officer,
                 1,
             )],
@@ -95,8 +94,10 @@ fn chat_lines() {
         ("empty message", "Guild > [VIP] Steve [Member]: ", vec![]),
     ];
     for (name, text, expected) in cases {
-        let mut core = Core::new(settings());
-        assert_eq!(relay(&mut core, line(text)), expected, "{name}");
+        let mut core = core_from(settings());
+        let mut actions = relay(&mut core, line(text));
+        actions.retain(|action| !matches!(action, Action::LogUnhandled { .. }));
+        assert_eq!(actions, expected, "{name}");
     }
 }
 
@@ -145,12 +146,12 @@ fn embed_color_is_the_rank_color() {
         ),
     ];
     for (name, event, channel, chat, text) in cases {
-        let mut core = Core::new(settings());
+        let mut core = core_from(settings());
         assert_eq!(
             relay(&mut core, event),
             [chat_post(
                 channel,
-                vec![embed(Some("VIP+"), "KRISTIAAAAAAAAAN", 0x55FF55, &[text])],
+                vec![embed("KRISTIAAAAAAAAAN", 0x55FF55, &[text])],
                 chat,
                 1
             )],
@@ -161,13 +162,13 @@ fn embed_color_is_the_rank_color() {
 
 #[test]
 fn each_post_holds_one_player() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let start = Instant::now();
     let at = |ms| start + Duration::from_millis(ms);
     let steve = |lines: &[&str]| {
         chat_post(
             GUILD_CHANNEL,
-            vec![embed(Some("VIP"), "Steve", GRAY, lines)],
+            vec![embed("Steve", GRAY, lines)],
             Chat::Guild,
             lines.len() as u32,
         )
@@ -187,7 +188,7 @@ fn each_post_holds_one_player() {
             1600,
             vec![chat_post(
                 GUILD_CHANNEL,
-                vec![embed(None, "Alex", GRAY, &["three"])],
+                vec![embed("Alex", GRAY, &["three"])],
                 Chat::Guild,
                 1,
             )],
@@ -197,7 +198,7 @@ fn each_post_holds_one_player() {
             1700,
             vec![chat_post(
                 OFFICER_CHANNEL,
-                vec![embed(None, "Alex", GRAY, &["secret"])],
+                vec![embed("Alex", GRAY, &["secret"])],
                 Chat::Officer,
                 1,
             )],
@@ -216,12 +217,12 @@ fn each_post_holds_one_player() {
 
 #[test]
 fn chat_with_a_list_dot_is_still_chat() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     assert_eq!(
         relay(&mut core, line("Guild > [VIP] Steve [Member]: hi ● there")),
         [chat_post(
             GUILD_CHANNEL,
-            vec![embed(Some("VIP"), "Steve", GRAY, &["hi ● there"])],
+            vec![embed("Steve", GRAY, &["hi ● there"])],
             Chat::Guild,
             1
         )]
@@ -230,7 +231,7 @@ fn chat_with_a_list_dot_is_still_chat() {
 
 #[test]
 fn long_runs_respect_discord_text_limits() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let now = Instant::now();
     let text = "x".repeat(250);
     let chat = format!("Guild > Steve: {text}");
@@ -247,8 +248,8 @@ fn long_runs_respect_discord_text_limits() {
         [chat_post(
             GUILD_CHANNEL,
             vec![
-                embed(None, "Steve", GRAY, &lines(16)),
-                embed(None, "Steve", GRAY, &lines(7)),
+                embed("Steve", GRAY, &lines(16)),
+                embed("Steve", GRAY, &lines(7)),
             ],
             Chat::Guild,
             23
@@ -259,7 +260,7 @@ fn long_runs_respect_discord_text_limits() {
         core.handle(Event::Tick, now + Duration::from_secs(1)),
         [chat_post(
             GUILD_CHANNEL,
-            vec![embed(None, "Steve", GRAY, &lines(2))],
+            vec![embed("Steve", GRAY, &lines(2))],
             Chat::Guild,
             2
         )]
@@ -268,10 +269,7 @@ fn long_runs_respect_discord_text_limits() {
 
 #[test]
 fn no_officer_relay_without_an_officer_channel() {
-    let mut core = Core::new(Settings {
-        officer_channel: None,
-        ..settings()
-    });
+    let mut core = core_from(settings().with_officer_channel(None));
     let now = Instant::now();
     assert_eq!(
         without_last_seen(core.handle(line("Officer > [VIP] Steve [Officer]: hi"), now)),
@@ -281,10 +279,10 @@ fn no_officer_relay_without_an_officer_channel() {
 
 #[test]
 fn bridge_account_lines_stay_in_the_game() {
-    let mut core = Core::new(settings());
+    let mut core = core_from(settings());
     let now = Instant::now();
     let steps = [
-        (Event::BridgeAccount("KRISTIAAAAAAAAAN".into()), vec![]),
+        (account_login("KRISTIAAAAAAAAAN"), vec![]),
         (
             line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hello"),
             vec![Action::SetAccountState(AccountState::Speaking)],
@@ -306,7 +304,7 @@ fn bridge_account_lines_stay_in_the_game() {
         core.handle(Event::Tick, now + Duration::from_secs(1)),
         [chat_post(
             GUILD_CHANNEL,
-            vec![embed(Some("MVP+"), "Steve", GRAY, &["hello"])],
+            vec![embed("Steve", GRAY, &["hello"])],
             Chat::Guild,
             1
         )]
