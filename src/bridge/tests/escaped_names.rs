@@ -1,6 +1,7 @@
 // An underscore in a Minecraft name starts italics on Discord, so each name in Discord text shows
 // escaped. A webhook's username and a menu option's label are plain text and stay as they are.
 use super::bans::{ban, core_with_ban};
+use super::discord_inputs::slash_in;
 use super::members_page::{edited, list_of, listed};
 use super::offers::{OFFER_END, info, queued};
 use super::panel::{click, input, panel_of, text};
@@ -260,4 +261,59 @@ fn a_post_as_the_player_keeps_the_name_plain() {
         })
         .collect();
     assert_eq!(names, ["_Steve_K_"], "{actions:?}");
+}
+
+fn slash_boop(player: &str) -> Event {
+    let mut event = slash("boop", 7, "t1");
+    if let Event::SlashCommand(slash) = &mut event {
+        slash.arguments = vec![player.into()];
+    }
+    event
+}
+
+// The same answer in the game keeps the name as it is.
+#[test]
+fn a_boops_answer_escapes_the_name_on_discord_only() {
+    let booped = "To [MVP+] _Alex_: Boop!";
+    let (mut core, now) = ready_core();
+    core.handle(slash_boop("_alex_"), now);
+    assert_eq!(
+        core.handle(line(booped), now + Duration::from_secs(1)),
+        [Action::EditResponse {
+            token: "t1".into(),
+            card: answer("Boop", "Booped \\_Alex\\_.", GREEN),
+        }]
+    );
+    let (mut core, now) = ready_core_with(knows_steve());
+    let actions = core.handle(line("Guild > [VIP] Steve [Member]: !boop _alex_"), now);
+    sends_over_time(&mut core, actions, now);
+    let later = now + Duration::from_secs(6);
+    let actions = core.handle(line(booped), later);
+    assert_eq!(
+        sends_over_time(&mut core, actions, later),
+        [gc("Booped _Alex_.")]
+    );
+}
+
+#[test]
+fn a_lookups_failure_escapes_the_name_on_discord_only() {
+    let unknown = include_str!("fixtures/mojang_unknown.json");
+    let (mut core, now) = ready_core();
+    let mut actions = core.handle(slash_in(GUILD_CHANNEL, "level", Some("_Nobody_")), now);
+    actions.extend(core.handle(
+        lookups::answered(lookups::uuid("_nobody_"), 404, unknown),
+        now,
+    ));
+    let text = "No player is named \\_Nobody\\_.";
+    assert!(
+        actions.contains(&lookups::edited("t1", lookups::failed(text))),
+        "{actions:?}"
+    );
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [
+            gc("Alice: /level _Nobody_"),
+            gc("No player is named _Nobody_."),
+        ]
+    );
 }
