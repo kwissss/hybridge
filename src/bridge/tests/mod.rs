@@ -1,4 +1,5 @@
 mod accounts;
+mod action_filters;
 mod anniversaries;
 mod approvals;
 mod auto_accept;
@@ -17,6 +18,7 @@ mod connection;
 mod connection_alerts;
 mod daily_limits;
 mod delivery;
+mod discord_inputs;
 mod discord_servers;
 mod durations;
 mod expected_cards;
@@ -78,6 +80,7 @@ mod setting_entries;
 mod settings;
 mod setup;
 mod skyblock_lookups;
+mod starting_cores;
 mod suggestions;
 mod to_discord;
 mod to_game;
@@ -91,9 +94,20 @@ use super::*;
 use std::time::SystemTime;
 
 use crate::config::Source;
+use action_filters::{
+    posted, sends, sends_over_time, tag_of, untagged, untagged_post, without_alerts,
+    without_last_seen, without_saves, without_sends,
+};
+use discord_inputs::{
+    discord, discord_with_id, interaction, message, slash, slash_in, slash_with_roles, user,
+};
 use expected_cards::{
     alert, audited, card_text, card_to, entry, entry_at, entry_refusals, facts_of, facts_section,
     notice, notification, titled,
+};
+use starting_cores::{
+    Start, account_login, connected_core, connected_core_with, core_from, knows_steve,
+    ranked_core_with, ranked_kept, read_ranks, ready_core, ready_core_with,
 };
 
 const GUILD_CHANNEL: NonZeroU64 = NonZeroU64::new(42).unwrap();
@@ -239,22 +253,6 @@ fn relay(core: &mut Core, event: Event) -> Vec<Action> {
     without_last_seen(actions)
 }
 
-// Each member in chat or in a guild notification gets a last seen time through Mojang.
-fn without_last_seen(actions: Vec<Action>) -> Vec<Action> {
-    without_saves(actions)
-        .into_iter()
-        .filter(|action| !matches!(action, Action::Fetch(Fetch::UuidOfName(_))))
-        .collect()
-}
-
-// The kept state changes with most events, and a test of what members see does not look at it.
-fn without_saves(actions: Vec<Action>) -> Vec<Action> {
-    actions
-        .into_iter()
-        .filter(|action| !matches!(action, Action::Save(_)))
-        .collect()
-}
-
 fn join_card(section: &str) -> Action {
     Action::PostCard {
         channel: GUILD_CHANNEL,
@@ -286,42 +284,6 @@ fn known(mut action: Action, uuid: PlayerUuid) -> Action {
     action
 }
 
-// The tag of the one post among the actions whose message ID the core waits for.
-fn tag_of(actions: &[Action]) -> PostTag {
-    let mut tags = actions.iter().filter_map(|action| match action {
-        Action::Post { tag, .. } => Some(*tag),
-        _ => None,
-    });
-    let tag = tags.next().expect("a post");
-    assert_eq!(tags.next(), None, "one post");
-    tag
-}
-
-// The core makes the tag of each post, so a test of what it posts leaves the tag out.
-fn untagged(mut actions: Vec<Action>) -> Vec<Action> {
-    for action in &mut actions {
-        if let Action::Post { tag, .. } = action {
-            *tag = PostTag::default();
-        }
-    }
-    actions
-}
-
-fn untagged_post(post: Post) -> Action {
-    Action::Post {
-        tag: PostTag::default(),
-        post,
-    }
-}
-
-// Discord's answer to the one post among the actions.
-fn posted(actions: &[Action], message: Option<MessageRef>) -> Event {
-    Event::Posted {
-        tag: tag_of(actions),
-        message,
-    }
-}
-
 // The card for the line "[VIP] Steve joined the guild!".
 fn steve_joined() -> Action {
     join_card("### 👋 [VIP] Steve joined the guild!")
@@ -341,32 +303,6 @@ const ONLINE_LIST: [&str; 10] = [
     "-----------------------------------------------------",
 ];
 
-fn interaction(token: &str) -> Interaction {
-    Interaction {
-        id: NonZeroU64::new(500).unwrap(),
-        token: token.into(),
-    }
-}
-
-fn slash(name: &str, user: u64, token: &str) -> Event {
-    slash_with_roles(name, user, token, &[])
-}
-
-fn slash_with_roles(name: &str, user: u64, token: &str, roles: &[u64]) -> Event {
-    Event::SlashCommand(SlashCommand {
-        interaction: interaction(token),
-        name: name.into(),
-        arguments: Vec::new(),
-        channel: OTHER_CHANNEL,
-        user: NonZeroU64::new(user).unwrap(),
-        author: self::user("Alice"),
-        roles: roles
-            .iter()
-            .map(|&role| NonZeroU64::new(role).unwrap())
-            .collect(),
-    })
-}
-
 fn reply(token: &str, card: Card, ephemeral: bool) -> Action {
     Action::Respond {
         interaction: interaction(token),
@@ -382,102 +318,11 @@ fn answer(title: &str, text: &str, color: u32) -> Card {
     titled(title, text, color, &[])
 }
 
-// What a test core starts from: its settings, the state kept from an earlier run, or both.
-trait Start {
-    fn start(self) -> (Settings, Kept);
-}
-
-impl Start for Settings {
-    fn start(self) -> (Settings, Kept) {
-        (self, Kept::default())
-    }
-}
-
-impl Start for Kept {
-    fn start(self) -> (Settings, Kept) {
-        (settings(), self)
-    }
-}
-
-impl Start for (Settings, Kept) {
-    fn start(self) -> (Settings, Kept) {
-        self
-    }
-}
-
-fn core_from(start: impl Start) -> Core {
-    let (settings, kept) = start.start();
-    Core::new(settings, kept)
-}
-
-// The adapter's report of a login, with the bridge account's UUID.
-fn account_login(name: &str) -> Event {
-    let uuid = match name {
-        "KRISTIAAAAAAAAAN" => members_page::BRIDGE_ACCOUNT,
-        _ => auto_links::uuid_for(name),
-    };
-    Event::BridgeAccount {
-        name: name.into(),
-        uuid,
-    }
-}
-
-// Both connections are up, and the bridge account is known.
-fn ready_core() -> (Core, Instant) {
-    ready_core_with(settings())
-}
-
-// The player directory knows Steve, so his commands in the game run at once.
-fn knows_steve() -> Kept {
-    Kept {
-        player_names: auto_links::directory_knows(&["Steve"]),
-        ..Kept::default()
-    }
-}
-
-fn ready_core_with(start: impl Start) -> (Core, Instant) {
-    let (mut core, now) = connected_core_with(start);
-    core.handle(Event::Connected(Side::Discord), now);
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
-    (core, now)
-}
-
 fn feed_online_list(core: &mut Core, now: Instant) -> Vec<Action> {
     ONLINE_LIST
         .iter()
         .flat_map(|text| core.handle(line(text), now))
         .collect()
-}
-
-fn user(display_name: &str) -> DiscordUser {
-    DiscordUser {
-        display_name: display_name.into(),
-        username: "alice".into(),
-        bot: false,
-    }
-}
-
-fn message(content: &str) -> DiscordMessage {
-    DiscordMessage {
-        id: MESSAGE_ID,
-        channel: GUILD_CHANNEL,
-        user: NonZeroU64::new(9).unwrap(),
-        author: user("Alice"),
-        roles: Vec::new(),
-        content: content.into(),
-        reply_to: None,
-        sticker: false,
-        attachments: Vec::new(),
-        names: MentionNames::default(),
-        server: NonZeroU64::new(77),
-    }
-}
-
-fn discord(author: &str, content: &str) -> Event {
-    Event::DiscordMessage(Box::new(DiscordMessage {
-        author: user(author),
-        ..message(content)
-    }))
 }
 
 fn gc(text: &str) -> Action {
@@ -486,20 +331,6 @@ fn gc(text: &str) -> Action {
 
 fn limbo() -> Action {
     Action::SendInGame("limbo".into())
-}
-
-fn connected_core() -> (Core, Instant) {
-    connected_core_with(settings())
-}
-
-// The bridge account went to Limbo and sent its online line, a second apart, so the
-// next send goes out at once.
-fn connected_core_with(start: impl Start) -> (Core, Instant) {
-    let mut core = core_from(start);
-    let start = Instant::now();
-    core.handle(Event::Connected(Side::Minecraft), start);
-    core.handle(Event::Tick, start + Duration::from_secs(1));
-    (core, start + Duration::from_secs(2))
 }
 
 // Made with a Java port of UrlFormatter.kt from shrimple-guild/pridge at 480d447.
@@ -539,34 +370,6 @@ fn not_waiting(id: NonZeroU64) -> Action {
     }
 }
 
-fn without_alerts(actions: Vec<Action>) -> Vec<Action> {
-    actions
-        .into_iter()
-        .filter(|action| !matches!(action, Action::Alert { .. }))
-        .collect()
-}
-
-fn without_sends(actions: Vec<Action>) -> Vec<Action> {
-    actions
-        .into_iter()
-        .filter(|action| !matches!(action, Action::SendInGame(_)))
-        .collect()
-}
-
-fn sends(actions: Vec<Action>) -> Vec<Action> {
-    actions
-        .into_iter()
-        .filter(|action| matches!(action, Action::SendInGame(_)))
-        .collect()
-}
-
-fn discord_with_id(id: u64, content: &str) -> Event {
-    Event::DiscordMessage(Box::new(DiscordMessage {
-        id: NonZeroU64::new(id).unwrap(),
-        ..message(content)
-    }))
-}
-
 fn rejected(id: NonZeroU64) -> Action {
     Action::AddReaction {
         channel: GUILD_CHANNEL,
@@ -598,34 +401,11 @@ fn online_line() -> Action {
     gc("The bridge is online.")
 }
 
-fn slash_in(channel: NonZeroU64, name: &str, argument: Option<&str>) -> Event {
-    Event::SlashCommand(SlashCommand {
-        interaction: interaction("t1"),
-        name: name.into(),
-        arguments: argument.into_iter().map(String::from).collect(),
-        channel,
-        user: NonZeroU64::new(7).unwrap(),
-        author: user("Alice"),
-        roles: vec![NonZeroU64::new(ADMIN_ROLE).unwrap()],
-    })
-}
-
 // A guild notification card waits up to 5 seconds for the lookup of its player.
 fn after_the_wait(core: &mut Core, event: Event, now: Instant) -> Vec<Action> {
     let mut actions = core.handle(event, now);
     actions.extend(core.handle(Event::Tick, now + Duration::from_secs(5)));
     actions
-}
-
-// The send queue lets one line out each second.
-fn sends_over_time(core: &mut Core, actions: Vec<Action>, now: Instant) -> Vec<Action> {
-    let mut sent = sends(actions);
-    for second in 1..=5 {
-        sent.extend(sends(
-            core.handle(Event::Tick, now + Duration::from_secs(second)),
-        ));
-    }
-    sent
 }
 
 // A Mojang or Hypixel answer that the API gave with status 200.
@@ -652,51 +432,4 @@ fn fetched_with_limit(
             rate_limit,
         }),
     })
-}
-
-// Steve is a Member, and the officer role gives ranks up to Officer, so officers change his
-// rank once read_ranks read the member list.
-fn ranked_kept() -> Kept {
-    let names = [
-        (STEVE, "Steve"),
-        (members_page::BRIDGE_ACCOUNT, "KRISTIAAAAAAAAAN"),
-    ];
-    Kept {
-        player_names: names
-            .into_iter()
-            .map(|(uuid, name)| PlayerName {
-                uuid,
-                name: name.into(),
-                at: wall(0),
-            })
-            .collect(),
-        role_permissions: vec![RolePermissions {
-            role: NonZeroU64::new(OFFICER_ROLE).unwrap(),
-            commands: Vec::new(),
-            rank_ceiling: Some("Officer".into()),
-        }],
-        ..Kept::default()
-    }
-}
-
-fn read_ranks(core: &mut Core, now: Instant) {
-    core.handle(slash("list", 9, "t0"), now);
-    let list = members_page::list_of(vec![
-        line("                             -- Guild Master --"),
-        members_page::listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
-        line(""),
-        line("                             -- Officer --"),
-        line(""),
-        line("                             -- Member --"),
-        members_page::listed("[VIP] Steve ●  ", &[true]),
-    ]);
-    members_page::feed(core, list, now);
-}
-
-// Like ready_core_with, after read_ranks, once the member list's request leaves room for the
-// next line to the game.
-fn ranked_core_with(start: impl Start) -> (Core, Instant) {
-    let (mut core, now) = ready_core_with(start);
-    read_ranks(&mut core, now);
-    (core, now + Duration::from_secs(1))
 }
