@@ -1,6 +1,8 @@
-use super::auto_links::link;
+use super::auto_links::{id, link};
+use super::feature_permissions::channels;
 use super::join_requests::REQUEST;
 use super::panel::{PANEL, click, input, labels, panel_of, text, values};
+use super::waitlist::SIGN_UP_CHANNEL;
 use super::*;
 
 pub(super) fn private_text(actions: &[Action]) -> String {
@@ -105,4 +107,25 @@ fn the_welcome_message_shows_only_while_welcome_is_on() {
         values(panel_of(&on)).contains(&("Welcome message", "Change message")),
         "{on:?}"
     );
+}
+
+#[test]
+fn the_waitlist_section_shows_only_while_the_waitlist_works() {
+    let opened = |core: &mut Core, now: Instant| {
+        let opened = core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
+        text(panel_of(&opened))
+    };
+    let (mut core, now) = ready_core();
+    let unset = opened(&mut core, now);
+    assert!(!unset.contains("### Waitlist"), "{unset}");
+    let (mut core, now) =
+        ready_core_with(settings().with_waitlist_channel(Some(id(SIGN_UP_CHANNEL))));
+    let working = opened(&mut core, now);
+    assert!(
+        working.contains("### Waitlist\nNobody is waiting."),
+        "{working}"
+    );
+    core.handle(channels(&[(SIGN_UP_CHANNEL, false)]), now);
+    let refused = opened(&mut core, now);
+    assert!(!refused.contains("### Waitlist"), "{refused}");
 }
