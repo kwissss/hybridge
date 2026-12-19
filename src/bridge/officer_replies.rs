@@ -87,7 +87,11 @@ impl Reply {
                     .expect("only commands with a name check ask first");
                 replace(
                     interaction,
-                    &format!("{} **{}**…", check.doing, action.player),
+                    &format!(
+                        "{} **{}**…",
+                        check.doing,
+                        super::cards::escaped(&action.player)
+                    ),
                 )
             }
             Reply::Approved(interaction) => replace(interaction, &action.running()),

@@ -239,7 +239,7 @@ impl Core {
             self.links.set(link.clone());
             actions.push(self.save_links());
             actions.extend(self.sync_link(&link));
-            let player = self.shown_name(&link.uuid);
+            let player = escaped(self.shown_name(&link.uuid));
             actions.push(Action::audit(Card::titled(
                 "Auto-link",
                 &format!(

@@ -32,7 +32,7 @@ pub(super) fn own_entry(
     let (reply, color) = outcome.reply();
     let title = if color == GREEN { titles.1 } else { titles.0 };
     let facts = [("Player", escaped(player)), ("Reason", reason)];
-    moderation_entry(title, &reply, color, uuid, &facts)
+    moderation_entry(title, &escaped(&reply), color, uuid, &facts)
 }
 
 impl OfficerAction {
