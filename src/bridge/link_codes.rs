@@ -17,8 +17,8 @@ const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 pub(super) struct LinkCode {
     member: NonZeroU64,
-    // The token of the member's /link reply.
-    token: String,
+    // The member's /link reply.
+    interaction: Interaction,
     expires: Instant,
 }
 
@@ -55,7 +55,7 @@ impl Core {
         let code = code_from(&interaction.token);
         let waiting = LinkCode {
             member,
-            token: interaction.token.clone(),
+            interaction: interaction.clone(),
             expires: now + CODE_LIFETIME,
         };
         self.links.codes.insert(code.clone(), waiting);
@@ -89,7 +89,12 @@ impl Core {
         chat: Chat,
         now: Instant,
     ) -> Vec<Action> {
-        let Some(LinkCode { member, token, .. }) = self.links.take_code(code, now) else {
+        let Some(LinkCode {
+            member,
+            interaction,
+            ..
+        }) = self.links.take_code(code, now)
+        else {
             let text = if code.is_empty() {
                 format!(
                     "Run /link on Discord to get a code, then type {}link <code> here.",
@@ -111,7 +116,7 @@ impl Core {
             self.reply_in_game(chat, format!("{player} is now linked to Discord."), now);
         actions.extend(self.relinked(&replaced, &link));
         actions.push(Action::EditResponse {
-            token,
+            interaction,
             card: Card::titled(
                 commands::link::LINK.title,
                 &format!("You are linked to {}.", escaped(&player)),
@@ -129,9 +134,9 @@ impl Core {
         text: &str,
         now: Instant,
     ) -> Option<Action> {
-        let token = self.links.take_code(code, now)?.token;
+        let interaction = self.links.take_code(code, now)?.interaction;
         Some(Action::EditResponse {
-            token,
+            interaction,
             card: commands::failure_card(commands::link::LINK.title, &escaped(text)),
         })
     }

@@ -118,17 +118,21 @@ impl Poster {
         }
     }
 
-    pub async fn edit_response(&self, token: &str, card: &Card) {
+    pub async fn edit_response(&self, interaction: &Interaction, card: &Card) {
         let Some(application_id) = self.application.id().await else {
             return;
         };
+        debug!(
+            interaction = interaction.id.get(),
+            "editing the answer to a Discord interaction"
+        );
         let (components, attachments) = self.draw(card, true).await;
         // twilight checks the components against the flags set before them.
         let result = send(
             &self.client,
             self.client
                 .interaction(application_id)
-                .update_response(token)
+                .update_response(&interaction.token)
                 .flags(MessageFlags::IS_COMPONENTS_V2)
                 .allowed_mentions(Some(&AllowedMentions::default()))
                 .components(Some(&components))

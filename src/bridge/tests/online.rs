@@ -31,7 +31,7 @@ fn feed(core: &mut Core, now: Instant) -> Vec<Action> {
 
 fn edited(description: &str) -> Action {
     Action::EditResponse {
-        token: "t1".into(),
+        interaction: interaction("t1"),
         card: answer("Online Members: 2 of 2", description, GREEN),
     }
 }
@@ -79,7 +79,7 @@ fn a_private_message_with_dots_adds_nobody_to_the_online_answer() {
     assert_eq!(
         actions,
         [Action::EditResponse {
-            token: "t1".into(),
+            interaction: interaction("t1"),
             card: answer(
                 "Online Members: 1 of 1",
                 "**Guild Master**\n`[VIP+] KRISTIAAAAAAAAAN`",

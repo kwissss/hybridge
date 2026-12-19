@@ -28,7 +28,7 @@ impl Core {
             actions.extend(self.author_found(line, found, now));
         }
         for ((officer, interaction), found) in self.bans.finding.collect(announcement) {
-            actions.extend(self.unban_found(officer, interaction.token, found));
+            actions.extend(self.unban_found(officer, interaction, found));
         }
         for ((action, reply), found) in self.moderation.finding.collect(announcement) {
             actions.extend(self.officer_player_found(*action, reply, found, now));
@@ -41,8 +41,8 @@ impl Core {
                 LinkFinding::Force {
                     admin,
                     member,
-                    token,
-                } => self.force_link_found(admin, member, token, found),
+                    interaction,
+                } => self.force_link_found(admin, member, interaction, found),
                 LinkFinding::Unlink(requester) => self.unlink_found(requester, found, now),
                 LinkFinding::Profile(link) => self.profile_link_found(link, found, now),
             });

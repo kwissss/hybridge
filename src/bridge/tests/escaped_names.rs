@@ -297,7 +297,7 @@ fn a_boops_answer_escapes_the_name_on_discord_only() {
     assert_eq!(
         core.handle(line(booped), now + Duration::from_secs(1)),
         [Action::EditResponse {
-            token: "t1".into(),
+            interaction: interaction("t1"),
             card: answer("Boop", "Booped \\_Alex\\_.", GREEN),
         }]
     );

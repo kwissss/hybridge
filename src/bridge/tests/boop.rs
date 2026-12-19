@@ -80,7 +80,7 @@ fn a_boop_from_discord_goes_out_once_and_edits_the_answer() {
         ]
     );
     let edited = |description: &str, color| Action::EditResponse {
-        token: "t1".into(),
+        interaction: interaction("t1"),
         card: answer("Boop", description, color),
     };
     assert_eq!(

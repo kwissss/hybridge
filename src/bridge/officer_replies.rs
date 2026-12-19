@@ -144,7 +144,7 @@ impl Core {
                 response: Response::UpdateCard(question),
             }),
             Reply::Deferred(interaction) => Some(Action::EditResponse {
-                token: interaction.token,
+                interaction,
                 card: question,
             }),
             Reply::Card { panel, card, .. } => {
@@ -175,7 +175,7 @@ impl Core {
             ),
             Reply::Deferred(interaction) => (
                 Some(Action::EditResponse {
-                    token: interaction.token.clone(),
+                    interaction: interaction.clone(),
                     card,
                 }),
                 Reply::Deferred(interaction),
@@ -205,10 +205,7 @@ impl Core {
                 interaction,
                 response: Response::UpdateCard(card),
             }),
-            Reply::Deferred(interaction) => Some(Action::EditResponse {
-                token: interaction.token,
-                card,
-            }),
+            Reply::Deferred(interaction) => Some(Action::EditResponse { interaction, card }),
             Reply::Message(origin) => Some(origin.reply(card)),
             Reply::Purge => None,
             Reply::Card {

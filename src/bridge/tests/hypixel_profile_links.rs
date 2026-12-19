@@ -38,7 +38,7 @@ fn the_hypixel_profile_links_when_it_names_the_member() {
         core.handle(fetched(Fetch::Player(POLARBLUNK), HYPIXEL_PLAYER), now),
         [
             Action::EditResponse {
-                token: "t1".into(),
+                interaction: interaction("t1"),
                 card: answer("Link", "You are linked to PolarBlunk.", GREEN)
             },
             Action::Save(Part::Links(vec![link(7, "PolarBlunk")])),
@@ -69,7 +69,7 @@ fn the_hypixel_profile_refuses_another_or_no_discord_account() {
         assert_eq!(
             core.handle(fetched(Fetch::Player(POLARBLUNK), body), now),
             [Action::EditResponse {
-                token: "t1".into(),
+                interaction: interaction("t1"),
                 card: answer("Link", text, RED)
             }],
             "{text}"

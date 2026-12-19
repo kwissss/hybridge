@@ -30,12 +30,16 @@ pub(super) fn slash_interaction(token: &str) -> Interaction {
     }
 }
 
+pub(super) fn button_interaction(token: &str) -> Interaction {
+    Interaction {
+        id: NonZeroU64::new(700).unwrap(),
+        token: token.into(),
+    }
+}
+
 pub(super) fn press(button: &str, token: &str) -> Event {
     Event::ButtonPress(ButtonPress {
-        interaction: Interaction {
-            id: NonZeroU64::new(700).unwrap(),
-            token: token.into(),
-        },
+        interaction: button_interaction(token),
         button: button.into(),
         user: OFFICER,
         author: user("Alice"),
@@ -90,9 +94,9 @@ pub(super) fn updated(card: Card) -> Action {
     }
 }
 
-pub(super) fn result(token: &str, title: &str, reply: &str, color: u32) -> Action {
+pub(super) fn result(interaction: Interaction, title: &str, reply: &str, color: u32) -> Action {
     Action::EditResponse {
-        token: token.into(),
+        interaction,
         card: answer(title, reply, color),
     }
 }
@@ -122,7 +126,7 @@ fn mute_runs_in_game_and_answers_with_hypixels_reply() {
     assert_eq!(
         without_saves(after_the_wait(&mut core, line(MUTED), now)),
         [
-            result("t1", "Mute", MUTED, GREEN),
+            result(slash_interaction("t1"), "Mute", MUTED, GREEN),
             entry_at(
                 "Member muted",
                 MUTED,
@@ -266,7 +270,7 @@ fn setrank_runs_and_names_the_officer() {
     assert_eq!(
         core.handle(line(PROMOTED), now),
         [
-            result("t1", "Set Rank", PROMOTED, GREEN),
+            result(slash_interaction("t1"), "Set Rank", PROMOTED, GREEN),
             entry_at(
                 "Rank changed",
                 PROMOTED,
@@ -323,7 +327,7 @@ fn everyone_mutes_and_unmutes_the_whole_guild_chat() {
         let actions = core.handle(line(reply), now);
         assert_eq!(
             actions[0],
-            result("t1", &title(command), reply, GREEN),
+            result(slash_interaction("t1"), &title(command), reply, GREEN),
             "{command}"
         );
         assert_eq!(

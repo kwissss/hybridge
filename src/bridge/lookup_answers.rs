@@ -202,10 +202,7 @@ impl Core {
             Requester::Game(chat) => self.reply_in_game(chat, text, now),
             Requester::Slash(interaction, chat) => {
                 self.answer_in_game(chat, text);
-                vec![Action::EditResponse {
-                    token: interaction.token,
-                    card,
-                }]
+                vec![Action::EditResponse { interaction, card }]
             }
         }
     }

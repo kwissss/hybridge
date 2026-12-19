@@ -51,7 +51,7 @@ pub(super) fn deferred(token: &str) -> Action {
 
 pub(super) fn edited(token: &str, card: Card) -> Action {
     Action::EditResponse {
-        token: token.into(),
+        interaction: interaction(token),
         card,
     }
 }

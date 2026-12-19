@@ -114,10 +114,7 @@ impl Core {
                 let card = Card::titled(BOOP.title, &escaped(&text), color);
                 self.answer_in_game(chat, text);
                 vec![if deferred {
-                    Action::EditResponse {
-                        token: interaction.token,
-                        card,
-                    }
+                    Action::EditResponse { interaction, card }
                 } else {
                     Action::Respond {
                         interaction,

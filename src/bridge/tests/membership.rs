@@ -86,7 +86,12 @@ fn leave_answers_with_the_accounts_own_leave() {
     core.handle(submit("TEST Guild Pls Ignore"), now);
     let left = core.handle(line(LEFT), now);
     assert!(
-        left.contains(&super::moderation::result("m1", "Leave", LEFT, GREEN)),
+        left.contains(&super::moderation::result(
+            modal_interaction(),
+            "Leave",
+            LEFT,
+            GREEN
+        )),
         "{left:?}"
     );
     assert!(
@@ -118,10 +123,10 @@ fn leave_looks_up_an_unknown_guild_name_first() {
         .iter()
         .flat_map(|text| core.handle(line(text), now))
         .collect();
-    let [Action::EditResponse { token, card }] = actions.as_slice() else {
+    let [Action::EditResponse { interaction, card }] = actions.as_slice() else {
         panic!("{actions:?}");
     };
-    assert_eq!(token, "t1");
+    assert_eq!(interaction.token, "t1");
     assert!(card_text(card).starts_with("Leave **TEST Guild Pls Ignore**?"));
     assert_eq!(card.buttons[0].id, "confirm:600");
     // The confirmation then asks for the name, as with a known name.
@@ -147,7 +152,7 @@ fn leave_without_an_answer_says_so_and_audits_it() {
         core.handle(Event::Tick, now + Duration::from_secs(10)),
         [
             Action::EditResponse {
-                token: "t1".into(),
+                interaction: slash_interaction("t1"),
                 card: answer("Leave", text, RED)
             },
             audit_at("Leave", "/leave", text, RED, 12),
@@ -209,7 +214,7 @@ fn join_answers_with_the_accounts_own_join() {
     let joined = core.handle(line(ACCOUNT_JOINED), later);
     assert!(
         joined.contains(&super::moderation::result(
-            "t1",
+            slash_interaction("t1"),
             "Join",
             ACCOUNT_JOINED,
             GREEN
@@ -243,7 +248,12 @@ fn join_answers_only_with_the_join_line_of_the_bridge_accounts_uuid() {
     let own = "[MVP+] VIP joined the guild!";
     let joined = core.handle(line(own), later);
     assert!(
-        joined.contains(&super::moderation::result("t1", "Join", own, GREEN)),
+        joined.contains(&super::moderation::result(
+            slash_interaction("t1"),
+            "Join",
+            own,
+            GREEN
+        )),
         "{joined:?}"
     );
 }
@@ -267,7 +277,12 @@ fn join_answers_once_with_the_first_of_the_two_join_lines() {
             .collect();
         assert_eq!(
             answers,
-            [super::moderation::result("t1", "Join", reply, GREEN)],
+            [super::moderation::result(
+                slash_interaction("t1"),
+                "Join",
+                reply,
+                GREEN
+            )],
             "{reply}"
         );
     }
@@ -289,7 +304,7 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
         core.handle(line(already), now),
         [
             Action::EditResponse {
-                token: "t1".into(),
+                interaction: slash_interaction("t1"),
                 card: answer("Join", already, RED)
             },
             audit_at("Join", "/join SomeGuild", already, RED, 3),
@@ -305,7 +320,7 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
         core.handle(line(master), now),
         [
             Action::EditResponse {
-                token: "m1".into(),
+                interaction: modal_interaction(),
                 card: answer("Leave", master, RED)
             },
             audit_at("Leave", "/leave", master, RED, 3),

@@ -377,10 +377,9 @@ impl Effects {
                 interaction,
                 response: Response::UpdateCard(card),
             } => {
-                let poster = self.poster.clone();
-                let token = interaction.token.clone();
+                let (poster, edited) = (self.poster.clone(), interaction.clone());
                 self.update(interaction, async move {
-                    poster.edit_response(&token, &card).await
+                    poster.edit_response(&edited, &card).await
                 });
             }
             Action::Respond {
@@ -393,9 +392,9 @@ impl Effects {
                     async {},
                 );
             }
-            Action::EditResponse { token, card } => {
+            Action::EditResponse { interaction, card } => {
                 let poster = self.poster.clone();
-                self.edit(async move { poster.edit_response(&token, &card).await });
+                self.edit(async move { poster.edit_response(&interaction, &card).await });
             }
             Action::SetReadiness(ready) => {
                 self.readiness.store(ready, Ordering::Relaxed);

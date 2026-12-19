@@ -13,7 +13,7 @@ pub(super) struct ProfileLink {
     member: NonZeroU64,
     // The profile must name this Discord username.
     username: String,
-    token: String,
+    interaction: Interaction,
 }
 
 impl Core {
@@ -43,7 +43,7 @@ impl Core {
         let link = ProfileLink {
             member,
             username: username.to_string(),
-            token: interaction.token,
+            interaction,
         };
         self.links.finding.push(&player, LinkFinding::Profile(link));
         actions.extend(self.find_uuid(&player, now));
@@ -61,7 +61,10 @@ impl Core {
                 self.links.asking.push(uuid, (link, name));
                 self.ask_hypixel(Question::DiscordName(uuid), now)
             }
-            Err(unknown) => vec![profile_link_failed(link.token, &escaped(&unknown.text()))],
+            Err(unknown) => vec![profile_link_failed(
+                link.interaction,
+                &escaped(&unknown.text()),
+            )],
         }
     }
 
@@ -76,7 +79,7 @@ impl Core {
             ProfileLink {
                 member,
                 username,
-                token,
+                interaction,
             },
             player,
         ) in self.links.asking.collect(uuid)
@@ -84,7 +87,7 @@ impl Core {
             let shown = escaped(&player);
             let text = match named {
                 Ok(Some(named)) if named.eq_ignore_ascii_case(&username) => {
-                    actions.extend(self.linked_by_profile(member, uuid, token, &player));
+                    actions.extend(self.linked_by_profile(member, uuid, interaction, &player));
                     continue;
                 }
                 Ok(Some(_)) => format!("{shown}'s Hypixel profile names another Discord account."),
@@ -93,7 +96,7 @@ impl Core {
                 ),
                 Err(text) => text.clone(),
             };
-            actions.push(profile_link_failed(token, &text));
+            actions.push(profile_link_failed(interaction, &text));
         }
         actions
     }
@@ -102,7 +105,7 @@ impl Core {
         &mut self,
         member: NonZeroU64,
         uuid: PlayerUuid,
-        token: String,
+        interaction: Interaction,
         player: &str,
     ) -> Vec<Action> {
         let link = Link {
@@ -112,7 +115,7 @@ impl Core {
         let replaced = self.links.set(link.clone());
         let mut actions = vec![
             Action::EditResponse {
-                token,
+                interaction,
                 card: Card::titled(
                     commands::link::LINK.title,
                     &format!("You are linked to {}.", escaped(player)),
@@ -126,9 +129,9 @@ impl Core {
     }
 }
 
-fn profile_link_failed(token: String, text: &str) -> Action {
+fn profile_link_failed(interaction: Interaction, text: &str) -> Action {
     Action::EditResponse {
-        token,
+        interaction,
         card: commands::failure_card(commands::link::LINK.title, text),
     }
 }

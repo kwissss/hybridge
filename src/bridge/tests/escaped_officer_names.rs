@@ -4,7 +4,9 @@ use super::approvals::{SECOND_OFFICER, press_by, with_approval};
 use super::bans::ban;
 use super::invite_ranks::{linked_officer, listed_core};
 use super::members_page::{feed, list_of, listed};
-use super::moderation::{modal_interaction, officer_slash, press, refused, result, submit};
+use super::moderation::{
+    modal_interaction, officer_slash, press, refused, result, slash_interaction, submit,
+};
 use super::*;
 
 fn steve_named(name: &str) -> Kept {
@@ -29,7 +31,7 @@ fn an_officers_answer_and_audit_entry_escape_the_reply() {
     assert_eq!(
         core.handle(line(answer), now)[..2],
         [
-            result("t1", "Invite", reply, GREEN),
+            result(slash_interaction("t1"), "Invite", reply, GREEN),
             entry("Player invited", reply, GREEN, Some(STEVE), &facts),
         ]
     );
@@ -74,7 +76,7 @@ fn an_officers_refusal_escapes_the_name() {
     let actions = core.handle(no_player("_nobody_"), now);
     let text = "No player is named \\_Nobody\\_.";
     assert!(
-        actions.contains(&result("t1", "Ban", text, RED)),
+        actions.contains(&result(slash_interaction("t1"), "Ban", text, RED)),
         "{actions:?}"
     );
 }
@@ -97,14 +99,23 @@ fn a_ban_and_its_lift_escape_the_name() {
     );
     let actions = core.handle(officer_slash("unban", &["_steve_k_"], "t2"), now);
     let text = "Lifted the ban of **\\_Steve\\_K\\_**.";
-    assert_eq!(actions[1], result("t2", "Unban", text, GREEN));
+    assert_eq!(
+        actions[1],
+        result(slash_interaction("t2"), "Unban", text, GREEN)
+    );
     let actions = core.handle(officer_slash("unban", &["_steve_k_"], "t3"), now);
     let text = "\\_Steve\\_K\\_ is not banned.";
-    assert_eq!(actions[1], result("t3", "Unban", text, RED));
+    assert_eq!(
+        actions[1],
+        result(slash_interaction("t3"), "Unban", text, RED)
+    );
     core.handle(officer_slash("unban", &["_Nobody_"], "t4"), now);
     let actions = core.handle(no_player("_nobody_"), now);
     let text = "No player is named \\_Nobody\\_.";
-    assert_eq!(actions, [result("t4", "Unban", text, RED)]);
+    assert_eq!(
+        actions,
+        [result(slash_interaction("t4"), "Unban", text, RED)]
+    );
 }
 
 // Steve is a member under the name _Steve_K_, and officers may act up to Officer.

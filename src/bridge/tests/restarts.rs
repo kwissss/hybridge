@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use super::accounts::{forcelink, unlink_slash};
 use super::auto_links::mojang;
-use super::moderation::{deferred_privately, officer_slash, result};
+use super::moderation::{deferred_privately, officer_slash, result, slash_interaction};
 use super::*;
 use crate::store::Store;
 
@@ -69,7 +69,12 @@ fn a_ban_a_link_and_a_pending_approval_survive_a_restart() {
         core.handle(officer_slash("unban", &["steve"], "t3"), now)[..2],
         [
             deferred_privately("t3"),
-            result("t3", "Unban", "Lifted the ban of **Steve**.", GREEN),
+            result(
+                slash_interaction("t3"),
+                "Unban",
+                "Lifted the ban of **Steve**.",
+                GREEN
+            ),
         ]
     );
     assert_eq!(

@@ -80,7 +80,7 @@ fn a_kick_runs_only_after_the_officer_confirms() {
     assert_eq!(
         without_last_seen(after_the_wait(&mut core, line(KICKED), now)),
         [
-            result("m1", "Kick", KICKED, GREEN),
+            result(modal_interaction(), "Kick", KICKED, GREEN),
             steve_kick("Member kicked", KICKED, GREEN, 3),
             card_to(
                 GUILD_CHANNEL,
@@ -162,7 +162,7 @@ fn a_confirmed_kick_of_the_bridge_account_is_refused() {
     assert_eq!(
         core.handle(line(refusal), now),
         [
-            result("m1", "Kick", refusal, RED),
+            result(modal_interaction(), "Kick", refusal, RED),
             entry_at(
                 "Kick",
                 refusal,

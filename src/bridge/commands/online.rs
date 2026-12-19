@@ -210,10 +210,7 @@ impl Core {
                     let card = online_card(&request.list, &options, |name| {
                         self.link_of_player(name).map(|link| link.discord)
                     });
-                    vec![Action::EditResponse {
-                        token: interaction.token,
-                        card,
-                    }]
+                    vec![Action::EditResponse { interaction, card }]
                 }
             });
         }
@@ -258,10 +255,9 @@ impl Core {
         }
         match requester {
             Requester::Game(chat) => self.reply_in_game(chat, text.into(), now),
-            Requester::Slash(interaction, _) if deferred => vec![Action::EditResponse {
-                token: interaction.token,
-                card,
-            }],
+            Requester::Slash(interaction, _) if deferred => {
+                vec![Action::EditResponse { interaction, card }]
+            }
             Requester::Slash(interaction, _) => vec![Action::Respond {
                 interaction,
                 response: Response::Card(card),

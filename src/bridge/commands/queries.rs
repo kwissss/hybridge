@@ -104,12 +104,13 @@ pub(in crate::bridge) enum Then {
     Permissions,
     // The overview shows the guild's level and age.
     Overview,
+    // The member who ran the query sees the output.
+    Answer(Interaction),
 }
 
 pub(in crate::bridge) struct QueryRequest {
     // None for a query of the bridge itself, such as the read of the MOTD, which no member runs.
     definition: Option<&'static Definition>,
-    reply_token: String,
     line: String,
     then: Option<Then>,
     // The member list, which no member asked for.
@@ -120,7 +121,6 @@ impl QueryRequest {
     fn new(definition: Option<&'static Definition>, line: String, then: Option<Then>) -> Self {
         Self {
             definition,
-            reply_token: String::new(),
             line,
             then,
             member_list: false,
@@ -230,10 +230,8 @@ impl Core {
             }
             format!("{base} {player}")
         };
-        self.push_query(QueryRequest {
-            reply_token: interaction.token.clone(),
-            ..QueryRequest::new(Some(definition), line, None)
-        });
+        let then = Some(Then::Answer(interaction.clone()));
+        self.push_query(QueryRequest::new(Some(definition), line, then));
         // Officers' queries can show the guild's internals, so only they see them.
         vec![Action::Respond {
             interaction,
@@ -332,8 +330,11 @@ impl Core {
             leave.player = guild;
             return self.pass_gates(*leave, reply, now);
         }
+        let Some(Then::Answer(interaction)) = request.then else {
+            return vec![];
+        };
         vec![Action::EditResponse {
-            token: request.reply_token,
+            interaction,
             card: Card::titled(title(request.definition), &text, GREEN),
         }]
     }
@@ -354,11 +355,11 @@ impl Core {
             Some(Then::ShowMotd) => self.motd_listed(Err(NO_ANSWER)),
             Some(Then::FreeSlots) => self.slots_read(&[], now),
             Some(Then::Leave(leave, reply)) => self.no_guild_name(&leave, reply),
-            Some(Then::Permissions | Then::Overview) => vec![],
-            None => vec![Action::EditResponse {
-                token: request.reply_token,
+            Some(Then::Answer(interaction)) => vec![Action::EditResponse {
+                interaction,
                 card: Card::titled(title(request.definition), NO_ANSWER, YELLOW),
             }],
+            Some(Then::Permissions | Then::Overview) | None => vec![],
         }
     }
 }

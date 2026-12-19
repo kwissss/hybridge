@@ -109,7 +109,7 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
     assert_eq!(
         prompted.last(),
         Some(&Action::EditResponse {
-            token: "m1".into(),
+            interaction: modal_interaction(),
             card: answer(
                 "Log out",
                 "Open https://www.microsoft.com/link?otc=ABCD1234 and log in with the bridge account.",

@@ -36,7 +36,7 @@ fn deferred(ephemeral: bool) -> Action {
 
 fn shown(title: &str, text: &str) -> Action {
     Action::EditResponse {
-        token: "t1".into(),
+        interaction: interaction("t1"),
         card: answer(title, text, GREEN),
     }
 }
@@ -138,7 +138,7 @@ fn a_one_line_answer_or_no_answer_ends_a_query() {
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(10)),
         [Action::EditResponse {
-            token: "t1".into(),
+            interaction: interaction("t1"),
             card: answer("Guild Quest", "Hypixel did not answer.", YELLOW)
         }]
     );
@@ -231,7 +231,7 @@ fn the_online_list_stays_with_online_when_a_query_went_out_after_it() {
         actions
             .into_iter()
             .filter_map(|action| match action {
-                Action::EditResponse { token, .. } => Some(token),
+                Action::EditResponse { interaction, .. } => Some(interaction.token),
                 _ => None,
             })
             .collect()
