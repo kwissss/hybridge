@@ -94,7 +94,7 @@ fn block(block: &Block) -> Component {
 fn button(button: &PanelButton) -> Component {
     Component::Button(DiscordButton {
         custom_id: Some(button.id.clone()),
-        disabled: false,
+        disabled: button.disabled,
         emoji: None,
         id: None,
         label: Some(button.label.clone()),

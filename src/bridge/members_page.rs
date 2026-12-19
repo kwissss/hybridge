@@ -126,7 +126,7 @@ impl Core {
         if !shown.is_empty() {
             blocks.push(Block::Select(Select::Choice {
                 id: Control::Page(Area::Members, "card".into()).id(panel),
-                placeholder: "Pick a member".into(),
+                placeholder: "Pick a member on this page".into(),
                 options: shown
                     .iter()
                     .map(|member| {

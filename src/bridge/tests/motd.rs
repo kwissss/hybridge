@@ -177,6 +177,7 @@ fn the_page_reads_the_motd_and_shows_its_lines() {
                 id: format!("cfg:{PANEL}:motd:edit"),
                 label: "Edit".into(),
                 style: Style::Secondary,
+                disabled: false,
             },
         }),
         "{panel:?}"
@@ -189,6 +190,7 @@ fn the_page_reads_the_motd_and_shows_its_lines() {
                 id: format!("cfg:{PANEL}:motd:schedule"),
                 label: "Schedule".into(),
                 style: Style::Secondary,
+                disabled: false,
             },
         }),
         "{panel:?}"
@@ -215,6 +217,7 @@ fn a_guild_without_a_motd_shows_none_and_offers_to_set_one() {
                     id: format!("cfg:{PANEL}:motd:edit"),
                     label: "Set".into(),
                     style: Style::Secondary,
+                    disabled: false,
                 },
             }),
             "{reply}: {panel:?}"

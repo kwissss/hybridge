@@ -48,6 +48,7 @@ pub struct PanelButton {
     pub id: String,
     pub label: String,
     pub style: Style,
+    pub disabled: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -111,6 +112,7 @@ pub fn closed(changes: &[String]) -> Panel {
                 id: REOPEN.into(),
                 label: "Open again".into(),
                 style: Style::Secondary,
+                disabled: false,
             }]),
         ],
     }
@@ -126,6 +128,7 @@ pub(super) fn button(
         id: control.id(panel),
         label: label.into(),
         style,
+        disabled: false,
     }
 }
 

@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 
 use super::disabled::Feature;
 use super::panel_pages::{Area, Control};
-use super::panel_view::{Block, Panel, Style, button};
+use super::panel_view::{Block, Panel, PanelButton, Style, button};
 use super::setting_fields::SettingRows;
 
 // Discord allows 5 buttons in a row.
@@ -165,24 +165,26 @@ impl Paging {
         (self.pages > 1).then(|| format!("-# Page {} of {}", self.page + 1, self.pages))
     }
 
-    // Previous and Next, which the area's control reads back with turned.
+    // Previous and Next, which the area's control reads back with turned. Both show on every
+    // page of a list longer than one page, so they keep their places, and the one that leads
+    // past the list's end is disabled.
     pub(super) fn buttons(&self, panel: NonZeroU64, area: Area) -> Option<Block> {
-        let turn = |page: usize, label: &str| {
-            button(
+        let turn = |page: usize, label: &str, disabled: bool| PanelButton {
+            disabled,
+            ..button(
                 panel,
                 Control::Page(area, format!("page:{page}")),
                 label,
                 Style::Secondary,
             )
         };
-        let mut row = Vec::new();
-        if self.page > 0 {
-            row.push(turn(self.page - 1, "Previous"));
-        }
-        if self.page + 1 < self.pages {
-            row.push(turn(self.page + 1, "Next"));
-        }
-        (!row.is_empty()).then_some(Block::Buttons(row))
+        let last = self.pages - 1;
+        (self.pages > 1).then(|| {
+            Block::Buttons(vec![
+                turn(self.page.saturating_sub(1), "Previous", self.page == 0),
+                turn((self.page + 1).min(last), "Next", self.page == last),
+            ])
+        })
     }
 }
 
