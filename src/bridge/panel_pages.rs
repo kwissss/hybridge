@@ -2,8 +2,8 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::commands::Level;
+use super::components::Parts;
 use super::panel::PanelInput;
-use super::panel_view::Block;
 use super::setting::{KEYS, Key};
 use super::{
     Action, Core, PanelResponse, Rank, access_page, auto_ranks_page, bans_page, joining_page,
@@ -43,7 +43,7 @@ pub(super) enum Blocks {
     Settings(&'static str),
     // A heading over a section for each page below it that the member can open.
     Topic(&'static str),
-    Own(fn(&Core, NonZeroU64, Level) -> Vec<Block>),
+    Own(fn(&Core, NonZeroU64, Level) -> Parts<'_>),
 }
 
 // The page's section on the page above it, and the label of its button.

@@ -3,6 +3,7 @@ use std::num::NonZeroU64;
 use super::Core;
 use super::cards::escaped;
 use super::commands::Level;
+use super::components::Parts;
 use super::panel_pages::{AREAS, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
 use super::setting::Key;
@@ -99,7 +100,7 @@ impl Core {
         }
     }
 
-    fn bridge_page(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
+    fn bridge_page(&self, panel: NonZeroU64, level: Level) -> Parts<'_> {
         let account = match self.bridge_account.name() {
             None => "The bridge account isn't logged in.".to_string(),
             Some(_) => {
@@ -116,18 +117,18 @@ impl Core {
                 format!("Bridge account {}\n{connected}{guild}", self.account_name())
             }
         };
-        let mut blocks = vec![
+        let mut parts = Parts::from(vec![
             Block::Text(format!("## 🌉\u{2002}Bridge\n{account}")),
             Block::Divider { big: false },
-        ];
-        blocks.extend(self.sub_page_sections(panel, Area::BridgeTopic, level));
-        blocks.push(Block::Divider { big: false });
-        blocks.extend(self.setting_fields(panel, Area::BridgeTopic));
-        blocks.extend(self.move_blocks(panel));
-        blocks.extend([
+        ]);
+        parts.extend(self.sub_page_sections(panel, Area::BridgeTopic, level));
+        parts.push(Block::Divider { big: false });
+        parts.settings(self.setting_fields(panel, Area::BridgeTopic));
+        parts.extend(self.move_blocks(panel));
+        parts.extend([
             Block::Divider { big: false },
             Block::Text(self.history_text()),
         ]);
-        blocks
+        parts
     }
 }
