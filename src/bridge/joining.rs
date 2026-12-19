@@ -5,6 +5,7 @@ use super::cards::{RED, YELLOW, alert};
 use super::commands::guild::{ACCEPT, INVITE, KICK};
 use super::commands::level::skyblock_level;
 use super::directory::{Player, Unknown, Waiting};
+use super::disabled::Feature;
 use super::game_permissions::GamePermission;
 use super::join_cards::JoinCheck;
 use super::lookups::{MemberProfile, Purpose};
@@ -176,7 +177,7 @@ impl Core {
             self.welcome(player);
             return actions;
         };
-        if !self.may_in_game(GamePermission::Kick) {
+        if !self.can_run(Feature::BanKicks) {
             let text = format!(
                 "{player} joined the guild but is banned. Hybridge can't kick them until the bridge account has Kick Members in /g permissions."
             );
@@ -211,7 +212,7 @@ impl Core {
         // Nobody skips the line by accident, so the officers see where the player stands.
         if (self.waitlist_open() && (queue > 0 || offers))
             || !self.settings.auto_accept()
-            || !self.may_in_game(GamePermission::Invite)
+            || !self.can_run(Feature::AutoAccept)
         {
             return self.join_request(player, JoinCheck::unbanned(uuid, ""), None, now);
         }

@@ -5,6 +5,7 @@ use super::answer_style::thousands;
 use super::cards::{YELLOW, alert};
 use super::commands::guild::SETRANK;
 use super::directory::Player;
+use super::disabled::Feature;
 use super::game_permissions::GamePermission;
 use super::lookups::{Ask, Purpose};
 use super::panel_pages::Area;
@@ -253,7 +254,7 @@ impl Core {
         if !self.auto_ranks.running {
             let wall = self.wall_time(now);
             let due = rules.len() > 1
-                && self.may_in_game(GamePermission::ChangeRanks)
+                && self.can_run(Feature::AutoRanks)
                 && self.connections.ready()
                 && self.bridge_account.name().is_some()
                 && self

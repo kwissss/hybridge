@@ -304,7 +304,7 @@ fn a_member_refused_a_ban_leaves_an_audit_entry() {
     );
 }
 
-fn core_with_ban(ban: Ban) -> (Core, Instant) {
+pub(super) fn core_with_ban(ban: Ban) -> (Core, Instant) {
     let (mut core, now) = connected_core_with((
         settings().with_lookups(false),
         Kept {

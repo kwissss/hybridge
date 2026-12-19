@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use super::cards::{RED, alert, chat_line_head, escaped};
 use super::chat_authors::Author;
 use super::directory::valid_player_name;
+use super::disabled::Feature;
 use super::head_emojis::{HEAD_GAP, HEAD_ROOM};
 use super::posts::Owner;
 use super::{Action, Card, Chat, Core, MessageRef, PlayerUuid, Post, Relayed};
@@ -272,7 +273,7 @@ impl Core {
         let style = self.settings.chat_style();
         let lower = name.to_ascii_lowercase();
         let refused = self.chat_posts.refused(channel, now)
-            || !self.may_use_webhooks(channel)
+            || !self.can_run(Feature::ChatStyle)
             || lower.contains("discord")
             || lower.contains("clyde");
         if style.as_player() && refused {

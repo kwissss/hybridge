@@ -28,6 +28,7 @@ macro_rules! settings {
 
         pub const KEYS: [Key; [$(Key::$key),*].len()] = [$(Key::$key),*];
 
+        #[derive(Clone)]
         pub struct Settings {
             $($member: $type,)*
             // Where each panel setting came from. A variable locks its setting in the panel.
