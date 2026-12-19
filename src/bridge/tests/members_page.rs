@@ -132,7 +132,7 @@ fn an_officer_opens_the_page_and_it_lists_the_members_by_rank() {
          🟢 **Steve** · online now · <@7>\n\
          **Member**\n\
          ⚫ **Alex** · seen <t:1690000000:R>\n\
-         ⚫ **Bob** · not seen yet"
+         ⚫ **Bob**"
     );
 }
 
@@ -318,7 +318,7 @@ fn a_member_with_an_inactivity_notice_shows_as_away_until_its_end() {
         shown.contains("🟢 **Steve** · online now · <@7> · away until <t:1701209600:f>"),
         "{shown}"
     );
-    assert!(shown.contains("⚫ **Alex** · not seen yet\n"), "{shown}");
+    assert!(shown.contains("⚫ **Alex**\n"), "{shown}");
 }
 
 #[test]

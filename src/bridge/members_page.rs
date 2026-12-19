@@ -5,14 +5,14 @@ use std::time::Instant;
 use super::answer_style::thousands;
 use super::cards::{escaped, unix};
 use super::commands::{Level, valid_player_name};
-use super::components::{Paging, Parts, turned};
+use super::components::{MENU_OPTIONS, Paging, Parts, turned};
 use super::guild_data::GuildDataState;
 use super::last_seen::Presence;
 use super::member_list::Member;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
-use super::panel_view::{Block, Select};
-use super::{Action, Core, PlayerUuid, Rank};
+use super::panel_view::{Block, Select, Style, button};
+use super::{Action, Core, FormField, PanelResponse, PlayerUuid, Rank};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
@@ -31,16 +31,20 @@ pub(super) static PAGE: Page = Page {
 pub(super) struct Members {
     // The page that each panel shows, counted from 0.
     pages: HashMap<NonZeroU64, usize>,
+    // The part of a name that each panel last looked for, while it matched no member or several.
+    found: HashMap<NonZeroU64, String>,
 }
 
 impl Core {
     fn members_opened(&mut self, panel: NonZeroU64, now: Instant) -> Vec<Action> {
         self.members.pages.insert(panel, 0);
+        self.members.found.remove(&panel);
         self.read_guild_data(now)
     }
 
     pub(super) fn members_closed(&mut self, panel: NonZeroU64) {
         self.members.pages.remove(&panel);
+        self.members.found.remove(&panel);
     }
 
     pub(super) fn members_control(
@@ -49,7 +53,7 @@ impl Core {
         action: &str,
         input: &PanelInput,
     ) -> Answer {
-        if action == "card" {
+        if action == "card" || action == "match" {
             let value = input.values.first().map(String::as_str).unwrap_or_default();
             let interaction = input.interaction.clone();
             return match PlayerUuid::parse(value) {
@@ -62,6 +66,29 @@ impl Core {
                 }
                 None => Answer::Redraw(vec![]),
             };
+        }
+        if action == "find" {
+            return Answer::Form(PanelResponse::Form {
+                id: Control::Page(Area::Members, "found".into()).id(panel),
+                title: "Find a member".into(),
+                fields: vec![FormField {
+                    label: "Name or part of a name".into(),
+                    value: String::new(),
+                    long: false,
+                    max_length: 16,
+                    required: true,
+                }],
+            });
+        }
+        if action == "found" {
+            let part = input.values.first().map_or("", |value| value.trim());
+            if let [member] = self.matching(part).as_slice() {
+                let interaction = input.interaction.clone();
+                let (uuid, player) = (member.uuid, member.name.to_string());
+                self.members.found.remove(&panel);
+                return Answer::Reply(self.member_picked(uuid, &player, interaction));
+            }
+            self.members.found.insert(panel, part.into());
         }
         if let Some(page) = turned(action) {
             self.members.pages.insert(panel, page);
@@ -124,36 +151,61 @@ impl Core {
         lines.extend(paging.line());
         let mut blocks = vec![Block::Text(lines.join("\n"))];
         if !shown.is_empty() {
-            blocks.push(Block::Select(Select::Choice {
-                id: Control::Page(Area::Members, "card".into()).id(panel),
-                placeholder: "Pick a member".into(),
-                options: shown
-                    .iter()
-                    .map(|member| {
-                        let value = member
-                            .uuid
-                            .map_or(member.name.to_string(), |uuid| uuid.to_string());
-                        (member.name.to_string(), value)
-                    })
-                    .collect(),
-                selected: String::new(),
-            }));
+            blocks.push(picker(panel, "card", "Pick a member on this page", shown));
         }
         blocks.extend(paging.buttons(panel, Area::Members));
+        if !shown.is_empty() {
+            blocks.push(Block::Buttons(vec![button(
+                panel,
+                Control::Page(Area::Members, "find".into()),
+                "Find a member",
+                Style::Secondary,
+            )]));
+        }
+        if let Some(part) = self.members.found.get(&panel) {
+            blocks.extend(self.found_members(panel, part));
+        }
         blocks
+    }
+
+    // The members whose name has the part in it, in any case.
+    fn matching(&self, part: &str) -> Vec<Member<'_>> {
+        let part = part.to_lowercase();
+        let mut members = self.members_by_rank();
+        members.retain(|member| member.name.to_lowercase().contains(&part));
+        members
+    }
+
+    fn found_members(&self, panel: NonZeroU64, part: &str) -> Vec<Block> {
+        let matching = self.matching(part);
+        let part = escaped(part);
+        let line = match matching.len() {
+            0 => return vec![Block::Text(format!("No member matches \"{part}\"."))],
+            count if count > MENU_OPTIONS => format!(
+                "{count} members match \"{part}\". The menu shows the first {MENU_OPTIONS}. \
+                 Type more of the name to find the other {}.",
+                count - MENU_OPTIONS
+            ),
+            count => format!("{count} members match \"{part}\"."),
+        };
+        let shown = &matching[..matching.len().min(MENU_OPTIONS)];
+        vec![
+            Block::Text(line),
+            picker(panel, "match", "Pick a member who matches", shown),
+        ]
     }
 
     // A pending member has no UUID yet, so nothing shows their last seen time or link.
     fn member_row(&self, member: &Member) -> String {
         let shown = escaped(member.name);
         let Some(uuid) = member.uuid else {
-            return format!("⚫ **{shown}** · not seen yet");
+            return format!("⚫ **{shown}**");
         };
         let facts = self.member_facts(uuid);
         let mut row = match facts.presence {
             Presence::Online => format!("🟢 **{shown}** · online now"),
             Presence::Seen(at) => format!("⚫ **{shown}** · seen <t:{}:R>", unix(at)),
-            Presence::NotSeen => format!("⚫ **{shown}** · not seen yet"),
+            Presence::NotSeen => format!("⚫ **{shown}**"),
         };
         if let Some(link) = facts.link {
             row.push_str(&format!(" · <@{}>", link.discord));
@@ -170,4 +222,23 @@ impl Core {
         }
         row
     }
+}
+
+// A menu of members that opens the card of the picked one. Discord takes each ID once in a
+// message, so each menu has its own action.
+fn picker(panel: NonZeroU64, action: &str, placeholder: &str, members: &[Member]) -> Block {
+    Block::Select(Select::Choice {
+        id: Control::Page(Area::Members, action.into()).id(panel),
+        placeholder: placeholder.into(),
+        options: members
+            .iter()
+            .map(|member| {
+                let value = member
+                    .uuid
+                    .map_or(member.name.to_string(), |uuid| uuid.to_string());
+                (member.name.to_string(), value)
+            })
+            .collect(),
+        selected: String::new(),
+    })
 }

@@ -134,6 +134,7 @@ fn an_officer_sets_shows_and_cancels_a_schedule() {
             id: format!("cfg:{}:motd:cancel", super::panel::PANEL),
             label: "Cancel schedule".into(),
             style: Style::Danger,
+            disabled: false,
         }])),
         "{panel:?}"
     );

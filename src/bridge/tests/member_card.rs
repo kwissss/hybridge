@@ -5,7 +5,7 @@ use super::panel::panel_of;
 use super::*;
 
 // The Members page lists four members, and its select menu picks a known member by UUID. Steve is linked to <@7>, Alex was seen, and Bob is banned.
-fn page_open() -> (Core, Instant) {
+pub(super) fn page_open() -> (Core, Instant) {
     page_open_with(Vec::new())
 }
 
@@ -53,7 +53,7 @@ fn page_open_with(inactivity_notices: Vec<InactivityNotice>) -> (Core, Instant) 
     (core, later)
 }
 
-fn selects(panel: &Panel) -> Vec<&Select> {
+pub(super) fn selects(panel: &Panel) -> Vec<&Select> {
     panel
         .blocks
         .iter()
@@ -78,7 +78,7 @@ fn each_members_page_has_a_select_menu_of_its_members() {
         selects(panel_of(&page)),
         [&Select::Choice {
             id: "cfg:900:members:card".into(),
-            placeholder: "Pick a member".into(),
+            placeholder: "Pick a member on this page".into(),
             options: options(&[
                 ("KRISTIAAAAAAAAAN", BRIDGE_ACCOUNT),
                 ("Steve", STEVE),
@@ -104,7 +104,7 @@ fn the_select_menu_of_the_second_page_holds_only_its_members() {
         selects(panel_of(&page)),
         [&Select::Choice {
             id: "cfg:900:members:card".into(),
-            placeholder: "Pick a member".into(),
+            placeholder: "Pick a member on this page".into(),
             options: vec![
                 ("Player_26".into(), "Player_26".into()),
                 ("Player_27".into(), "Player_27".into()),
@@ -135,7 +135,7 @@ fn card_button(command: &str, player: &str, label: &'static str, danger: bool) -
     }
 }
 
-fn card_buttons(player: &str) -> Vec<Button> {
+pub(super) fn card_buttons(player: &str) -> Vec<Button> {
     vec![
         card_button("promote", player, "Promote", false),
         card_button("demote", player, "Demote", false),
@@ -147,7 +147,7 @@ fn card_buttons(player: &str) -> Vec<Button> {
     ]
 }
 
-fn private_card(card: Card) -> Action {
+pub(super) fn private_card(card: Card) -> Action {
     Action::Respond {
         interaction: Interaction {
             id: NonZeroU64::new(901).unwrap(),
