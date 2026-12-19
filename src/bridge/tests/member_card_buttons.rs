@@ -258,6 +258,7 @@ fn a_member_without_the_right_gets_the_refusal_of_the_command() {
     let (mut core, now) = ready_core();
     let press = Event::ButtonPress(ButtonPress {
         roles: Vec::new(),
+        manager: false,
         ..match press("member:kick:Steve", "b1") {
             Event::ButtonPress(press) => press,
             _ => unreachable!(),

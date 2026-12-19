@@ -54,7 +54,7 @@ Commands work as slash commands, and with the prefix in the game and the bridge 
 The bridge account is the Minecraft account that Hybridge logs in with.
 
 1. Use a separate Minecraft account, not your own.
-2. Invite it to your guild. Hybridge accepts the invitation by itself.
+2. Invite it to your guild. On the first setup, Hybridge accepts the invitation by itself. Once the bridge account has been in a guild, Hybridge posts each invitation in the log channel, and an admin presses Accept there.
 3. Give it a guild rank as described in [Guild rank](#guild-rank).
 4. Keep its game language on English, and its guild join and leave notifications on.
 

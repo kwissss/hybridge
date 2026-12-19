@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::chat_line::Rejection;
-use super::{AccountState, Action, Core, GREEN, PlayerUuid, RED, alert};
+use super::{AccountState, Action, Core, GREEN, Part, PlayerUuid, RED, alert};
 
 // A mute can end without a line in chat, so a bridge account that cannot speak
 // writes the online line again after this long.
@@ -20,9 +20,21 @@ pub(super) struct BridgeAccount {
     next_speak_check: Option<Instant>,
     // The Microsoft login link while the account is not logged in.
     login_link: Option<String>,
+    been_in_guild: bool,
 }
 
 impl BridgeAccount {
+    pub(super) fn new(been_in_guild: bool) -> Self {
+        Self {
+            been_in_guild,
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn been_in_guild(&self) -> bool {
+        self.been_in_guild
+    }
+
     pub(super) fn name(&self) -> Option<&str> {
         self.name.as_deref()
     }
@@ -85,6 +97,10 @@ impl BridgeAccount {
         )
     }
 
+    pub(super) fn outside_guild(&self) -> bool {
+        self.state == Some(AccountState::OutsideGuild)
+    }
+
     // The bridge account's own line came back from the game.
     pub(super) fn spoke(&mut self, now: Instant) -> Vec<Action> {
         self.set(AccountState::Speaking, "", now)
@@ -121,9 +137,15 @@ impl BridgeAccount {
         if before == Some(state) {
             return vec![];
         }
+        let mut actions = Vec::new();
+        if self.in_guild() && !self.been_in_guild {
+            self.been_in_guild = true;
+            actions.push(Action::Save(Part::BeenInGuild(true)));
+        }
         // The first known state only sets the gauges; nothing changed for admins.
         if before.is_none() && state == AccountState::Speaking {
-            return vec![Action::SetAccountState(state)];
+            actions.push(Action::SetAccountState(state));
+            return actions;
         }
         let alert = match state {
             AccountState::Speaking => alert("The bridge account can speak again.".into(), GREEN),
@@ -141,7 +163,8 @@ impl BridgeAccount {
                 RED,
             ),
         };
-        vec![Action::alert(alert), Action::SetAccountState(state)]
+        actions.extend([Action::alert(alert), Action::SetAccountState(state)]);
+        actions
     }
 }
 

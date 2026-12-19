@@ -67,4 +67,7 @@ kept_state! {
     Invites invites: Vec<Invite>,
     // The last SkyBlock version that the bridge read.
     SkyBlockVersion skyblock_version: Option<String>,
+    // Whether the bridge account was ever in a guild, which ends the setup's own acceptance of
+    // an invitation.
+    BeenInGuild been_in_guild: bool,
 }

@@ -312,3 +312,15 @@ fn the_last_skyblock_version_survives_a_restart() {
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).skyblock_version.as_deref(), Some("0.28.0.12"));
 }
+
+#[test]
+fn that_the_bridge_account_was_in_a_guild_survives_a_restart() {
+    let folder = Folder::new("been-in-guild");
+    let store = Store::open(&folder.database()).unwrap();
+    assert!(!kept(&store).been_in_guild);
+    save(&store, Part::BeenInGuild(true));
+    save(&store, Part::BeenInGuild(true));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert!(kept(&store).been_in_guild);
+}

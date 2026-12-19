@@ -304,6 +304,7 @@ impl Core {
             last_rank_run,
             invites,
             skyblock_version,
+            been_in_guild,
             history,
         } = kept;
         Self {
@@ -329,7 +330,7 @@ impl Core {
             moderation: Moderation::new(pending_approvals),
             settings,
             connections: Connections::default(),
-            bridge_account: BridgeAccount::default(),
+            bridge_account: BridgeAccount::new(been_in_guild),
             send_queue: SendQueue::default(),
             chat_posts: ChatPosts::default(),
             chat_authors: ChatAuthors::default(),

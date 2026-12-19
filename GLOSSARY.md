@@ -300,6 +300,10 @@ _Avoid_: Moderation request, ban request
 A guild invite that an officer sends with /invite, or with `!invite` in a bridge channel. The bridge first finds the player's UUID, and it sends no invite to a guild member or a banned player. It keeps each invite that Hypixel took by the UUID for as long as Hypixel's invite lasts: 5 minutes, or 24 hours for an offline player, whose 5 minutes start when they come online. A player who joins in that time gets a join notice that names the officer. An invite can give a rank within the rank limit, which the bridge gives the player with `/g setrank` once they join. The bridge keeps its invites, with the officer and the rank, across a restart. An invite that an officer sends in the game is not the bridge's.
 _Avoid_: Invitation (Hypixel's invitation of the bridge account to a guild), offer (a waitlist offer holds a slot and includes an invite)
 
+**Invitation**:
+Hypixel's invitation of the bridge account to a guild, which any player can send. Until the bridge account has been in a guild once, the bridge accepts the first invitation by itself, for the setup. After that, it posts each invitation in the log channel with an Accept button, which only admins can press. The button works only while the bridge account is outside a guild, because in a guild Hypixel reads the same command as accepting a join request. The bridge keeps whether the account was ever in a guild across a restart.
+_Avoid_: Invite (an officer's invite of a player), auto-accept (of a join request)
+
 **Purge**:
 The kicks of all guild members who fail a stay condition. An admin starts it on the Purge page, which is under the Members topic, checks the list, and confirms. The kicks then run one at a time until the list ends or the admin presses Stop. Each kick has an audit entry, and no kick counts against a daily limit, because only admins purge. Only members in the rank reach are on the list.
 _Avoid_: Cleanup, mass kick, prune

@@ -184,6 +184,7 @@ fn the_button_under_the_link_hint_gives_the_presser_a_code() {
         user: NonZeroU64::new(8).unwrap(),
         author: user("Bob"),
         roles: Vec::new(),
+        manager: false,
     });
     let code = code_of(&core.handle(press, now));
     core.handle(
