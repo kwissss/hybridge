@@ -44,7 +44,7 @@ impl Motd {
     // Whether the line belongs to the MOTD that Hypixel shows at login, which nothing reads. A
     // guild command in flight would take its boundaries for its own answer's.
     pub(super) fn login_line(&mut self, line: &ClassifiedLine) -> bool {
-        let opens = line.framed()
+        let opens = line.starts_at_boundary()
             && line
                 .boundaries
                 .first()

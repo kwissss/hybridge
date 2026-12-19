@@ -267,9 +267,9 @@ fn private_messages_and_party_chat_never_count_as_query_output() {
 }
 
 // Hypixel frames some of its news with dashed lines, as it frames a query's output.
-fn framed(text: &str) -> Event {
-    let frame = "-----------------------------------------------------";
-    line(&format!("{frame}\n{text}\n{frame}"))
+fn between_boundaries(text: &str) -> Event {
+    let boundary = "-----------------------------------------------------";
+    line(&format!("{boundary}\n{text}\n{boundary}"))
 }
 
 // The non-send actions and the sends of a line over the 5 seconds after it, which the sends
@@ -301,14 +301,18 @@ fn unknown_standing() -> (Core, Instant) {
 fn news_during_a_query_takes_its_usual_way_and_the_query_still_answers() {
     let cases: [(&str, News); 9] = [
         ("invitation", || line(INVITATION)),
-        ("offline invitations", || framed(OFFLINE_INVITATIONS)),
+        ("offline invitations", || {
+            between_boundaries(OFFLINE_INVITATIONS)
+        }),
         ("join request", || line(REQUEST)),
         ("the account's join", you_joined),
         ("the guild's line of the join", || line(ACCOUNT_JOINED)),
-        ("the account's leave", || framed(LEFT)),
-        ("the account's kick", || framed(KICKED)),
+        ("the account's leave", || between_boundaries(LEFT)),
+        ("the account's kick", || between_boundaries(KICKED)),
         ("guild level-up", || line(LEVEL_UP)),
-        ("quest tier", || framed("GUILD QUEST TIER 2 COMPLETED!")),
+        ("quest tier", || {
+            between_boundaries("GUILD QUEST TIER 2 COMPLETED!")
+        }),
     ];
     for (label, news) in cases {
         let (mut alone, now) = unknown_standing();

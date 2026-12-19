@@ -159,11 +159,11 @@ fn the_accounts_own_kick_during_a_query_still_puts_it_outside_a_guild() {
     let (mut core, now) = in_guild_core();
     let asked = core.handle(slash("guildinfo", 7, "t1"), now);
     assert!(asked.contains(&Action::SendInGame("g info".into())));
-    let framed = format!(
+    let between_boundaries = format!(
         "-----------------------------------------------------\n{KICKED}\n-----------------------------------------------------"
     );
     assert!(
-        core.handle(line(&framed), now)
+        core.handle(line(&between_boundaries), now)
             .contains(&Action::SetAccountState(AccountState::OutsideGuild))
     );
 }

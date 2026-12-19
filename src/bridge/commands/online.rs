@@ -170,7 +170,7 @@ pub fn online_card(
 
 // The lines of Hypixel's /g online output, its boundaries included.
 pub(in crate::bridge) fn is_output(line: &ClassifiedLine) -> bool {
-    line.framed() || matches!(line.chat, Some(ChatLine::List(_)))
+    line.starts_at_boundary() || matches!(line.chat, Some(ChatLine::List(_)))
 }
 
 impl Core {

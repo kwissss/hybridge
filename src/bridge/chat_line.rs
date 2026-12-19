@@ -154,7 +154,7 @@ impl ClassifiedLine {
     }
 
     // The packet starts with a boundary, so it opens an answer or closes one.
-    pub fn framed(&self) -> bool {
+    pub fn starts_at_boundary(&self) -> bool {
         self.boundaries
             .first()
             .is_some_and(|start| start.after == 0)

@@ -26,7 +26,7 @@ pub(super) struct Unhandled {
 
 impl Unhandled {
     pub(super) fn came(&mut self, line: ClassifiedLine, now: Instant) -> Option<Action> {
-        if line.framed() {
+        if line.starts_at_boundary() {
             return None;
         }
         let line = line.text;

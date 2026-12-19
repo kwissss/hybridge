@@ -151,7 +151,11 @@ impl Output {
         // Only the dot's color shows whether a member is online.
         let online = chat_line::online_members(&line.text, &line.colors);
         let lines = line.text.lines().map(|text| text.trim_end().to_string());
-        if let Some(start) = line.boundaries.first().filter(|_| line.framed()) {
+        if let Some(start) = line
+            .boundaries
+            .first()
+            .filter(|_| line.starts_at_boundary())
+        {
             // A packet that opens the output with lines in it holds the whole output.
             if !line.text.is_empty() {
                 self.online.extend(online);
