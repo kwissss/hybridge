@@ -8,7 +8,7 @@ use super::{
     Argument, Definition, GUILD_MEMBER, Kind, Level, PLAYER, PLAYER_OR_EVERYONE, valid_player_name,
 };
 use crate::bridge::cards::unix;
-use crate::bridge::chat_line::ChatLine;
+use crate::bridge::chat_line::{ChatLine, LEFT_GUILD};
 use crate::bridge::directory::{Missing, Player};
 use crate::bridge::{Core, answer_style, durations, in_game};
 
@@ -422,7 +422,7 @@ pub(super) fn joined(reply: &Reply) -> bool {
 }
 
 fn left(reply: &Reply) -> bool {
-    reply.line == "You left the guild!"
+    reply.line == LEFT_GUILD
 }
 
 fn slowed(reply: &Reply) -> bool {
