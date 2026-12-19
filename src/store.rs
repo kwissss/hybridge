@@ -11,7 +11,7 @@ use tokio::task::JoinHandle;
 use tracing::{Span, warn};
 
 use crate::bridge::{self, Change, Event, Kept, Part, PlayerUuid, Seen};
-use crate::telemetry;
+use crate::telemetry::{self, Linked};
 
 mod approvals;
 mod bans;
@@ -322,7 +322,7 @@ pub enum StoreJob {
 // after one. The core's priority queue takes them, because one comes for each write at most.
 pub fn spawn(
     store: Store,
-    priority: mpsc::UnboundedSender<Event>,
+    priority: Linked<Event>,
 ) -> (mpsc::Sender<(StoreJob, Span)>, JoinHandle<()>) {
     let (jobs, mut queue) = mpsc::channel::<(StoreJob, Span)>(64);
     let worker = tokio::spawn(async move {

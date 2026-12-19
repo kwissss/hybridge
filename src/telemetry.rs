@@ -5,7 +5,7 @@ use axum::Router;
 use axum::http::header;
 use axum::routing::get;
 use opentelemetry::metrics::{Counter, Gauge, Histogram, Meter};
-use opentelemetry::trace::{Status, TracerProvider};
+use opentelemetry::trace::{SpanContext, Status, TraceContextExt, TracerProvider};
 use opentelemetry::{KeyValue, global};
 use opentelemetry_appender_tracing::layer::OpenTelemetryTracingBridge;
 use opentelemetry_otlp::{LogExporter, MetricExporter, SpanExporter};
@@ -15,6 +15,7 @@ use opentelemetry_sdk::metrics::{PeriodicReader, SdkMeterProvider};
 use opentelemetry_sdk::resource::{EnvResourceDetector, TelemetryResourceDetector};
 use opentelemetry_sdk::trace::SdkTracerProvider;
 use prometheus::{Registry, TextEncoder};
+use tokio::sync::mpsc;
 use tracing::field::Empty;
 use tracing::{Metadata, Span, Subscriber, info_span};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
@@ -303,6 +304,29 @@ pub enum Outcome {
 // logs at warn. A retried or expected failure, such as a refused nickname, leaves the status.
 pub fn failed(err: impl std::fmt::Display) {
     Span::current().set_status(Status::error(err.to_string()));
+}
+
+// The priority queue carries the span context of each event's sender, such as the post whose
+// message ID comes back, so the event's span links to its cause while the core stays pure.
+pub struct Linked<T>(mpsc::UnboundedSender<(T, SpanContext)>);
+
+impl<T> Clone for Linked<T> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+impl<T> Linked<T> {
+    // False once the receiver is gone.
+    pub fn send(&self, item: T) -> bool {
+        let cause = Span::current().context().span().span_context().clone();
+        self.0.send((item, cause)).is_ok()
+    }
+}
+
+pub fn linked<T>() -> (Linked<T>, mpsc::UnboundedReceiver<(T, SpanContext)>) {
+    let (sender, receiver) = mpsc::unbounded_channel();
+    (Linked(sender), receiver)
 }
 
 pub fn hypixel_rate_limit(remaining: u32) {

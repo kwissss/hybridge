@@ -39,13 +39,14 @@ use crate::bridge::{
     InputKind, Interaction, MentionNames, ModalSubmit, PostedEmbed, Reply, Side, SlashCommand,
 };
 use crate::spans::Fields;
+use crate::telemetry::Linked;
 use slash_commands::{arguments, focused, register_commands};
 
 pub async fn run_gateway(
     token: String,
     client: Arc<Client>,
     events: mpsc::Sender<Event>,
-    priority: mpsc::UnboundedSender<Event>,
+    priority: Linked<Event>,
 ) {
     let intents = Intents::GUILDS | Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
     let mut shard = Shard::new(ShardId::ONE, token, intents);

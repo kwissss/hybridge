@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use super::http::send;
 use crate::bridge::{Event, MemberRoles};
-use crate::telemetry;
+use crate::telemetry::{self, Linked};
 use tokio::sync::{Mutex, mpsc};
 use tokio::task::JoinHandle;
 use tracing::{Instrument, Span, info, warn};
@@ -174,7 +174,7 @@ pub enum RoleJob {
 // The task ends once the sender is gone and the queue is empty, so a stop can wait for it.
 pub fn spawn(
     client: Arc<Client>,
-    priority: mpsc::UnboundedSender<Event>,
+    priority: Linked<Event>,
 ) -> (mpsc::Sender<(RoleJob, Span)>, JoinHandle<()>) {
     let (jobs, mut queue) = mpsc::channel::<(RoleJob, Span)>(256);
     let syncer = RoleSyncer::new(client);

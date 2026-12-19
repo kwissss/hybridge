@@ -20,6 +20,7 @@ use std::time::{Duration, Instant, SystemTime};
 use axum::Router;
 use axum::http::{StatusCode, header};
 use axum::routing::get;
+use opentelemetry::trace::SpanContext;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::{mpsc, oneshot, watch};
@@ -97,7 +98,7 @@ async fn main() -> ExitCode {
     let (events, events_rx) = mpsc::channel(1024);
     // The core drains this queue first, and each event on it belongs to something in flight,
     // so it stays small without a bound.
-    let (priority, priority_rx) = mpsc::unbounded_channel();
+    let (priority, priority_rx) = telemetry::linked();
     // The core sends at most one line a second, and the client takes the lines on each game
     // tick, so only a long disconnect fills the queue.
     let (to_minecraft, to_minecraft_rx) = mpsc::channel(64);
@@ -292,19 +293,19 @@ fn log_config(config: &Config) {
 async fn run_core(
     mut core: Core,
     mut events: mpsc::Receiver<Event>,
-    mut priority: mpsc::UnboundedReceiver<Event>,
+    mut priority: mpsc::UnboundedReceiver<(Event, SpanContext)>,
     mut effects: Effects,
 ) {
     let mut ticks = tokio::time::interval(Duration::from_millis(100));
     // The core reads the time from each event, so a missed tick needs no catch-up burst.
     ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
     loop {
-        let event = tokio::select! {
+        let (event, cause) = tokio::select! {
             biased;
-            Some(event) = priority.recv() => event,
-            _ = ticks.tick() => Event::Tick,
+            Some(linked) = priority.recv() => linked,
+            _ = ticks.tick() => (Event::Tick, SpanContext::NONE),
             event = events.recv() => match event {
-                Some(event) => event,
+                Some(event) => (event, SpanContext::NONE),
                 None => return,
             },
         };
@@ -321,7 +322,7 @@ async fn run_core(
         let actions = core.handle(event, now);
         // The core does not log, so an event without actions would be an empty span.
         if !actions.is_empty() {
-            let span = spans::event(name, &fields, actions.len());
+            let span = spans::event(name, &fields, actions.len(), cause);
             async {
                 for action in actions {
                     let span = spans::action(&action);

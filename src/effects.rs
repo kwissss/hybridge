@@ -18,7 +18,7 @@ use crate::discord::role_sync::RoleJob;
 use crate::instruments::Instruments;
 use crate::minecraft::ToMinecraft;
 use crate::store::StoreJob;
-use crate::telemetry;
+use crate::telemetry::{self, Linked};
 
 pub type PostJob = Pin<Box<dyn Future<Output = ()> + Send>>;
 
@@ -41,7 +41,7 @@ pub struct Effects {
     // The edits of interaction messages, such as a panel or a deferred answer, in order.
     pub edits: mpsc::Sender<PostJob>,
     pub api: Api,
-    pub priority: mpsc::UnboundedSender<Event>,
+    pub priority: Linked<Event>,
     pub readiness: Arc<AtomicBool>,
     pub panel_poster: Arc<PanelPoster>,
     pub member_finder: Arc<MemberFinder>,

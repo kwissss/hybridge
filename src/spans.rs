@@ -1,4 +1,4 @@
-use opentelemetry::trace::{TraceContextExt, TraceId};
+use opentelemetry::trace::{SpanContext, TraceContextExt, TraceId};
 use tracing::field::Empty;
 use tracing::{Span, info_span};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
@@ -34,8 +34,9 @@ pub fn event_fields(event: &Event) -> Fields {
     fields
 }
 
-// The span must declare each field that it records.
-pub fn event(name: &'static str, fields: &Fields, actions: usize) -> Span {
+// The span must declare each field that it records. The cause is the span that sent a follow-up
+// event, such as a post whose message ID comes back.
+pub fn event(name: &'static str, fields: &Fields, actions: usize, cause: SpanContext) -> Span {
     let span = info_span!(
         "event",
         otel.name = name,
@@ -50,6 +51,7 @@ pub fn event(name: &'static str, fields: &Fields, actions: usize) -> Span {
         hybridge.player.uuid = Empty,
     );
     record(&span, fields);
+    span.add_link(cause);
     // The JSON logs on stdout show the fields of the spans around a line, so a line leads to its
     // trace.
     let trace = span.context().span().span_context().trace_id();
