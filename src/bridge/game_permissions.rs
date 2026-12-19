@@ -30,11 +30,14 @@ impl GamePermission {
 }
 
 // Hypixel's answer to g mypermissions: "{rank} Rank Permissions", then " - {name}" for each
-// permission of the rank. None for any other answer.
+// permission of the rank, or one line for a rank without any. None for any other answer.
 fn listed<'a>(lines: &[&'a str]) -> Option<Vec<&'a str>> {
     let (heading, permissions) = lines.split_first()?;
     if !heading.ends_with(" Rank Permissions") {
         return None;
+    }
+    if permissions == ["Your rank does not have any permissions!"] {
+        return Some(Vec::new());
     }
     permissions
         .iter()

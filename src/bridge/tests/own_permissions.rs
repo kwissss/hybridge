@@ -38,6 +38,14 @@ const MEMBER: [&str; 4] = [
     FRAME,
 ];
 
+// captured 2026-12-19 in a real guild, with a made-up rank: a rank without any permission.
+const NO_PERMISSIONS: [&str; 4] = [
+    FRAME,
+    "                     Recruit Rank Permissions",
+    "Your rank does not have any permissions!",
+    FRAME,
+];
+
 const DISABLED: &str = "> ⚠️ **Auto-accept is off** until the bridge account's rank has the Invite members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.";
 
 fn reads(actions: &[Action]) -> bool {
@@ -97,6 +105,18 @@ fn a_permission_missing_from_the_list_turns_its_feature_off_before_anything_fail
     let (mut core, now, _) = in_guild(auto_accept(0));
     assert!(!page(&mut core, "joining", now).contains(DISABLED));
     let answered = answer(&mut core, &MEMBER, now);
+    let [Action::EditPanel { panel, .. }] = answered.as_slice() else {
+        panic!("{answered:?}");
+    };
+    assert!(text(panel).contains(DISABLED));
+    assert!(!accepts(&steve_requests(&mut core, now)));
+}
+
+#[test]
+fn a_rank_without_any_permission_turns_its_features_off() {
+    let (mut core, now, _) = in_guild(auto_accept(0));
+    assert!(!page(&mut core, "joining", now).contains(DISABLED));
+    let answered = answer(&mut core, &NO_PERMISSIONS, now);
     let [Action::EditPanel { panel, .. }] = answered.as_slice() else {
         panic!("{answered:?}");
     };
