@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::{Action, Card, CardHead, ChatPost, Core, PlayerUuid, Post, RelayedLines, Response};
 
@@ -13,6 +13,11 @@ pub const HEAD_ROOM: usize = 2 + 32 + 1 + 20 + 1 + 1;
 const EMOJI_LIMIT: usize = 2000;
 // A new head takes a few hundred milliseconds, and a post goes without it after this long.
 const WAIT: Duration = Duration::from_secs(5);
+// Players change skins, so a head emoji is uploaded again after a day.
+const FRESH: Duration = Duration::from_secs(24 * 3600);
+// A Discord ID holds its creation time in the bits above the lowest 22, as milliseconds since
+// 2015-01-01.
+const DISCORD_EPOCH: Duration = Duration::from_millis(1_420_070_400_000);
 
 // An emoji of the application, as Discord lists it.
 #[derive(Debug, PartialEq)]
@@ -210,12 +215,22 @@ impl Core {
                 return Ready::Without;
             }
         };
+        let wall = self.wall_time(now);
         let Some(listed) = &mut self.head_emojis.listed else {
             return Ready::Without;
         };
         if let Some(emoji) = listed.heads.get_mut(&uuid) {
             emoji.used = Some(now);
-            return Ready::Head(uuid, emoji.id);
+            let id = emoji.id;
+            if wall.duration_since(made(id)).is_ok_and(|age| age >= FRESH) {
+                listed.heads.remove(&uuid);
+                listed.uploading.insert(uuid);
+                out.push(Action::UploadHeadEmoji {
+                    uuid,
+                    replaces: Some(id),
+                });
+            }
+            return Ready::Head(uuid, id);
         }
         if listed.failed.contains(&uuid) {
             return Ready::Without;
@@ -247,6 +262,10 @@ impl Listed {
         let oldest = oldest.map(|(uuid, _)| *uuid)?;
         self.heads.remove(&oldest).map(|emoji| Some(emoji.id))
     }
+}
+
+fn made(id: NonZeroU64) -> SystemTime {
+    UNIX_EPOCH + DISCORD_EPOCH + Duration::from_millis(id.get() >> 22)
 }
 
 // A heading keeps its marks at the start of the line, so the head goes after them.

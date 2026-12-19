@@ -253,7 +253,7 @@ Each signal can also have its own endpoint, such as `OTEL_EXPORTER_OTLP_TRACES_E
 
 The OpenTelemetry SDK reads the other standard variables itself, such as `OTEL_EXPORTER_OTLP_HEADERS` for a token, `OTEL_EXPORTER_OTLP_COMPRESSION` with `gzip` or `zstd`, `OTEL_RESOURCE_ATTRIBUTES`, and `OTEL_TRACES_SAMPLER`. If the SDK cannot read one of these values, it logs a warning and uses its default. The start log shows the variables in the table, and each other `OTEL_*` variable that is set, with the headers hidden. These variables have no `_FILE` form. If a log collector already reads stdout, set `OTEL_LOGS_EXPORTER=none`, so that each log line arrives once.
 
-Each event that Hybridge handles, such as a chat line or a slash command, starts a trace. Its actions, such as a Discord post, and the requests to Discord, Hypixel, and Mojang are spans in that trace. A log line written during a trace carries its trace ID. A tick, which comes ten times a second, gets a trace only when it does something.
+Each event that Hybridge handles, such as a chat line or a slash command, starts a trace. Its actions, such as a Discord post, and the requests to Discord, Hypixel, Mojang, and the player heads at nmsr.nickac.dev are spans in that trace. A log line written during a trace carries its trace ID. A tick, which comes ten times a second, gets a trace only when it does something.
 
 | Metric | Type | Meaning |
 | --- | --- | --- |
@@ -264,7 +264,7 @@ Each event that Hybridge handles, such as a chat line or a slash command, starts
 | `hybridge_bridge_account_in_guild` | gauge | 0 while Hypixel reports the bridge account outside a guild |
 | `hybridge_database_failed_writes_total` | counter | the writes to the database that failed, for each `what`, such as `bans` or `a setting` |
 | `hybridge_event_duration_seconds` | histogram | the time to handle an event and apply its actions, without the Discord posts, for each `event` |
-| `http_client_request_duration_seconds` | histogram | the requests to Discord, Hypixel, and Mojang, for each host, method, path, and status or `error_type` |
+| `http_client_request_duration_seconds` | histogram | the requests to Discord, Hypixel, Mojang, and the player heads, for each host, method, path, and status or `error_type` |
 | `hybridge_hypixel_rate_limit_remaining` | gauge | the requests left for the Hypixel API key until its limit resets |
 
 The two bridge account metrics have no value until Hypixel shows how the account stands, and the rate limit metric has none until the first request to Hypixel. In a path, IDs, tokens, and emoji are replaced, for example `/channels/{id}/messages`, so each metric has few series. Over OTLP, the metric names use dots, such as `hybridge.connected`.

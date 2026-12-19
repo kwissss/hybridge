@@ -247,7 +247,7 @@ const GRAY: u32 = 0xAAAAAA;
 fn embed(name: &str, color: u32, lines: &[&str]) -> ChatEmbed {
     ChatEmbed {
         name: name.into(),
-        head: format!("https://mc-heads.net/avatar/{name}"),
+        head: format!("https://nmsr.nickac.dev/face/{name}?width=128"),
         color,
         text: lines.join("\n"),
     }

@@ -7,7 +7,7 @@ use tracing::{Instrument, warn};
 use crate::bridge::{PlayerUuid, head};
 use crate::telemetry::{HttpRequest, Outcome};
 
-const HOST: &str = "mc-heads.net";
+const HOST: &str = "nmsr.nickac.dev";
 // Players change skins, so a head is downloaded again after a day.
 const FRESH: Duration = Duration::from_secs(24 * 3600);
 // Discord drops an interaction response after 3 seconds, and some cards answer a button.
@@ -64,7 +64,7 @@ impl Heads {
         if fresh && let Ok(bytes) = tokio::fs::read(&file).await {
             return Head::File(bytes);
         }
-        let Some(bytes) = self.download("/avatar/{uuid}", head(uuid)).await else {
+        let Some(bytes) = self.download("/face/{uuid}", head(uuid)).await else {
             return Head::Missing;
         };
         if let Err(err) = tokio::fs::write(&file, &bytes).await {
@@ -73,10 +73,8 @@ impl Heads {
         Head::File(bytes)
     }
 
-    // A head emoji is 128 by 128 pixels.
     pub async fn emoji_image(&self, uuid: PlayerUuid) -> Option<Vec<u8>> {
-        self.download("/avatar/{uuid}/128", format!("{}/128", head(uuid)))
-            .await
+        self.download("/face/{uuid}", head(uuid)).await
     }
 
     async fn download(&self, template: &str, url: String) -> Option<Vec<u8>> {

@@ -207,7 +207,7 @@ A message of the bot in Discord's layout components: a box in a color, with sect
 _Avoid_: Embed (only the `embed` chat style uses one), panel (the `/config` screen)
 
 **Head emoji**:
-A player's head as an emoji of the bot's Discord application, named by the player's UUID without dashes, which any server can show. The bridge lists the emojis at the start and uploads a head the first time a card needs it. The card waits a few hundred milliseconds for the upload, and goes without the head after 5 seconds or when the upload failed, which the bridge does not try again until the next start. Near Discord's limit of 2000 emojis, the least recently used head makes room.
+A player's head as an emoji of the bot's Discord application, named by the player's UUID without dashes, which any server can show. The bridge lists the emojis at the start and uploads a head the first time a card needs it. The card waits a few hundred milliseconds for the upload, and goes without the head after 5 seconds or when the upload failed, which the bridge does not try again until the next start. Players change skins, so a head emoji older than a day, as its ID tells, is uploaded again the next time a card needs it. It takes the place of the old emoji, and the card that asks for it still shows the old head. Near Discord's limit of 2000 emojis, the least recently used head makes room. The heads come from nmsr.nickac.dev.
 _Avoid_: Avatar, skin icon, face
 
 **Chat style**:
