@@ -59,7 +59,7 @@ impl OfficerAction {
     // The officer who asked hears it in a DM, because the reply to the command is long gone.
     fn tell_officer(&self, text: String) -> Action {
         Action::DirectMessage {
-            member: self.officer.id,
+            member: self.officer.asker.id,
             card: Card::new(RED, self.player_uuid(), vec![text], Vec::new()),
         }
     }
@@ -127,7 +127,7 @@ impl Core {
         let until = unix(self.wall_time(now) + APPROVAL_TIME);
         let text = format!(
             "<@{}> asks for {}. Another officer can approve it until <t:{until}:f>.",
-            request.officer.id, request.command
+            request.officer.asker.id, request.command
         );
         let post = Post::Card {
             channel,
@@ -194,7 +194,7 @@ impl Core {
                 response: Response::UpdateCard(failure_card("Approval", "This request ended.")),
             }];
         };
-        if self.moderation.approvals[&id].0.officer.id == user {
+        if self.moderation.approvals[&id].0.officer.asker.id == user {
             return refuse("Another officer or an admin must answer your request.");
         }
         let (mut request, expires, post) = self
@@ -281,7 +281,7 @@ impl Core {
             .filter_map(|(request, _, post)| {
                 Some(PendingApproval {
                     post: (*post)?,
-                    officer: request.officer.id,
+                    officer: request.officer.asker.id,
                     command: request.command.clone(),
                     player_uuid: request.player_uuid(),
                 })

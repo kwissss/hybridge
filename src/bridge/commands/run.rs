@@ -1,26 +1,23 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::{Invocation, Run};
+use super::{Invocation, ModerationCommand, Run};
 use crate::bridge::officer_actions::{Asker, Reply};
 use crate::bridge::{
-    Action, Caller, CooldownOwner, Core, DiscordMessage, Interaction, Level, MentionNames,
-    MessageRef, Requester, Response, SlashCommand, commands, in_game,
+    Action, Caller, CooldownOwner, Core, DiscordMessage, Level, MentionNames, MessageRef,
+    Requester, Response, SlashCommand, commands, in_game,
 };
 
 impl Core {
     pub(in crate::bridge) fn run_command(
         &mut self,
-        definition: &'static commands::Definition,
-        arguments: Vec<String>,
-        caller: Caller,
-        requester: Requester,
-        level: Level,
+        invocation: Invocation,
         now: Instant,
     ) -> Vec<Action> {
-        if self.cooling_down(&caller, definition, now) {
+        let definition = invocation.definition;
+        if self.cooling_down(&invocation.caller, definition, now) {
             // A refused game command gets no reply, so it cannot flood guild chat.
-            return match requester {
+            return match invocation.requester {
                 Requester::Game(_) => vec![],
                 Requester::Slash(interaction, _) => vec![Action::Respond {
                     interaction,
@@ -39,30 +36,19 @@ impl Core {
             now.duration_since(*last) < cooldown
         });
         self.cooldowns
-            .insert((cooldown_owner(&caller), definition.name), now);
-        let argument = arguments.first().cloned();
+            .insert((cooldown_owner(&invocation.caller), definition.name), now);
         match &definition.run {
-            Run::Answer(run) | Run::Private(run) | Run::Discord(run) => run(
-                self,
-                Invocation {
-                    arguments,
-                    caller,
-                    requester,
-                    level,
-                    username: String::new(),
-                    display_name: String::new(),
-                },
-                now,
-            ),
+            Run::Answer(run) | Run::Private(run) | Run::Discord(run) => run(self, invocation, now),
             // Queries are slash commands only, because their output spans many lines.
-            Run::Query(_) => match requester {
+            Run::Query(_) => match invocation.requester {
                 Requester::Slash(interaction, _) => {
+                    let argument = invocation.arguments.into_iter().next();
                     self.start_query(definition, argument, interaction)
                 }
                 Requester::Game(_) => vec![],
             },
             // Officer actions start on Discord, which names the officer.
-            Run::Guild(_) | Run::Officer(_) => match requester {
+            Run::Guild(_) | Run::Officer(_) => match invocation.requester {
                 Requester::Game(chat) => {
                     let prefix = self.settings.command_prefix();
                     let text = format!("Use {prefix}{} in Discord.", definition.name);
@@ -134,8 +120,13 @@ impl Core {
             message: message.id,
         });
         let name = message.author.display_name.clone();
-        let asker = Asker::command(message.user, name, message.roles.clone());
-        self.start_moderation(definition, arguments, asker, reply, now)
+        let command = ModerationCommand {
+            definition,
+            arguments,
+            asker: Asker::command(message.user, name, message.roles.clone()),
+            reply,
+        };
+        self.start_moderation(command, now)
     }
 
     // Discord's Administrator permission counts for nothing; only the configured roles do.
@@ -158,18 +149,12 @@ impl Core {
     // A slash command, or a button or form of the member card, that starts an officer action.
     pub(in crate::bridge) fn start_officer_action(
         &mut self,
-        definition: &'static commands::Definition,
-        arguments: Vec<String>,
-        asker: Asker,
-        interaction: Interaction,
+        command: ModerationCommand,
         now: Instant,
     ) -> Vec<Action> {
-        match definition.run {
-            Run::Guild(_) => {
-                let reply = Reply::New(interaction);
-                self.start_moderation(definition, arguments, asker, reply, now)
-            }
-            Run::Officer(start) => start(self, arguments, asker, interaction, now),
+        match command.definition.run {
+            Run::Guild(_) => self.start_moderation(command, now),
+            Run::Officer(start) => start(self, command, now),
             Run::Answer(_) | Run::Private(_) | Run::Discord(_) | Run::Query(_) => vec![],
         }
     }
@@ -201,8 +186,13 @@ impl Core {
             );
         };
         if commands::starts_officer_action(definition) {
-            let asker = Asker::command(user, author.display_name, roles);
-            return self.start_officer_action(definition, arguments, asker, interaction, now);
+            let command = ModerationCommand {
+                definition,
+                arguments,
+                asker: Asker::command(user, author.display_name, roles),
+                reply: Reply::New(interaction),
+            };
+            return self.start_officer_action(command, now);
         }
         let level = self.level_for(&roles, definition);
         if level < definition.level {
@@ -213,7 +203,8 @@ impl Core {
             }];
         }
         if let Run::Private(run) = definition.run {
-            let invocation = Invocation::on_discord(arguments, user, &author, interaction, level);
+            let invocation =
+                Invocation::on_discord(definition, arguments, user, &author, interaction, level);
             return run(self, invocation, now);
         }
         let caller = Caller::Discord(user);
@@ -259,14 +250,16 @@ impl Core {
                 self.send_queue.push(line);
             }
         }
-        self.run_command(
+        let invocation = Invocation {
             definition,
             arguments,
             caller,
-            Requester::Slash(interaction, chat),
+            requester: Requester::Slash(interaction, chat),
             level,
-            now,
-        )
+            username: String::new(),
+            display_name: String::new(),
+        };
+        self.run_command(invocation, now)
     }
 }
 

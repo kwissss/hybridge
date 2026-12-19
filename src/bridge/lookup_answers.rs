@@ -6,7 +6,7 @@ use super::commands::skyblock::{
     Answer, CATACOMBS, SKILLS, SLAYER, Skill, Slayer, catacombs_answer, skills_answer,
     slayer_answer,
 };
-use super::commands::{self, Definition};
+use super::commands::{self, Definition, Invocation};
 use super::directory::Player;
 use super::lookups::{Ask, MemberProfile, Outcome, Purpose};
 use super::{Action, Caller, Core, PlayerUuid, Requester, Response};
@@ -46,14 +46,14 @@ impl Core {
     pub(super) fn start_lookup(
         &mut self,
         lookup: Lookup,
-        argument: Option<String>,
-        caller: Caller,
-        requester: Requester,
+        invocation: Invocation,
         now: Instant,
     ) -> Vec<Action> {
+        let argument = invocation.argument();
+        let requester = invocation.requester;
         // Only a prefix command from Discord can name no player, as a slash command requires one.
         // In the game, the author's lookup already found the author.
-        let player = match (argument, caller) {
+        let player = match (argument, invocation.caller) {
             (Some(player), _) => Err(player),
             (None, Caller::Game(author)) => Ok(author),
             (None, Caller::Discord(_)) => {

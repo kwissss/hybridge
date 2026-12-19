@@ -6,7 +6,7 @@ use super::approvals::PendingApproval;
 use super::guild::{self, GuildInput, LEAVE};
 use crate::bridge::cards::alert;
 use crate::bridge::cards::{RED, YELLOW};
-use crate::bridge::commands::{self, Definition, audit_entry};
+use crate::bridge::commands::{self, Definition, ModerationCommand, audit_entry};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::officer_actions::{Asker, Lookup, OfficerAction, Reply, Work};
 use crate::bridge::rank_limits::RankAsked;
@@ -48,17 +48,20 @@ impl Moderation {
 impl Core {
     pub(in crate::bridge) fn start_moderation(
         &mut self,
-        definition: &'static Definition,
-        arguments: Vec<String>,
-        asker: Asker,
-        reply: Reply,
+        command: ModerationCommand,
         now: Instant,
     ) -> Vec<Action> {
+        let ModerationCommand {
+            definition,
+            arguments,
+            asker,
+            reply,
+        } = command;
         let (officer, reply) = match self.pass_level(definition, asker, &arguments, reply, None) {
             Ok(passed) => passed,
             Err(refused) => return refused,
         };
-        let officer_id = officer.id;
+        let officer_id = officer.asker.id;
         let command = commands::written(definition, &arguments);
         let refuse = |reply: Reply, text: &str| {
             let answer = reply.answer(commands::failure_card(definition.title, text));
