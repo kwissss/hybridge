@@ -213,6 +213,9 @@ pub async fn run_gateway(
     }
     error!("the Discord gateway closed for good, check the Discord token");
     let _ = priority.send(Event::Disconnected(Side::Discord));
+    // A restart would meet the same refusal, such as a wrong token, so the process stays up
+    // and keeps the rest of the bridge running.
+    std::future::pending::<()>().await;
 }
 
 // The server whose change can change what the bot may do there.
