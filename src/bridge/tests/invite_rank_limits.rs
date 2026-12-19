@@ -172,6 +172,7 @@ fn rank_suggestions(core: &mut Core, typed: &str, now: Instant) -> Vec<Action> {
         command: "invite".into(),
         option: "rank".into(),
         typed: typed.into(),
+        server: None,
     });
     core.handle(event, now)
 }

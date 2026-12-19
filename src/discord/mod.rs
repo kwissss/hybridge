@@ -154,6 +154,7 @@ pub async fn run_gateway(
                     command: data.name.clone(),
                     option,
                     typed,
+                    server: interaction.guild_id.map(Id::into_nonzero),
                 })
             }
             Ok(GatewayEvent::InteractionCreate(interaction))

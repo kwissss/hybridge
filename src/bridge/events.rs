@@ -121,6 +121,7 @@ pub struct Autocomplete {
     pub command: String,
     pub option: String,
     pub typed: String,
+    pub server: Option<NonZeroU64>,
 }
 
 #[derive(Debug, PartialEq)]
