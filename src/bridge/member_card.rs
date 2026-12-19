@@ -9,6 +9,7 @@ use super::components::BUTTONS_IN_A_ROW;
 use super::game_permissions::GamePermission;
 use super::guild_ranks::GUILD_MASTER;
 use super::last_seen::Presence;
+use super::member_card_control::CardControl;
 use super::officer_actions::{Asker, Reply};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
@@ -221,10 +222,7 @@ impl Core {
                     disabled: grey.is_some(),
                     ..button(
                         panel,
-                        Control::Page(
-                            Area::Members,
-                            format!("act:{}:{}", action.definition.name, shown.id),
-                        ),
+                        CardControl::Act(action.definition.name, shown.id).control(),
                         &format!("{} {}", action.emoji, action.label),
                         if action.danger {
                             Style::Danger
@@ -260,10 +258,19 @@ impl Core {
             _ => blocks.extend(shown.line.clone().map(Block::Text)),
         }
         if let Some((id, _)) = asking {
-            let control = |verb: &str| Control::Page(Area::Members, format!("{verb}:{id}"));
             blocks.push(Block::Buttons(vec![
-                button(panel, control("confirm"), "Confirm", Style::Danger),
-                button(panel, control("cancel"), "Cancel", Style::Secondary),
+                button(
+                    panel,
+                    CardControl::Confirm(id).control(),
+                    "Confirm",
+                    Style::Danger,
+                ),
+                button(
+                    panel,
+                    CardControl::Cancel(id).control(),
+                    "Cancel",
+                    Style::Secondary,
+                ),
             ]));
         }
         Some(blocks)
@@ -289,20 +296,16 @@ impl Core {
             self.members.cards.remove(&panel);
             return Some(Answer::Redraw(vec![]));
         }
-        let (verb, argument) = action.split_once(':')?;
-        if !matches!(verb, "act" | "run" | "confirm" | "cancel" | "check") {
-            return None;
-        }
-        // A card that another pick replaced takes no more controls.
-        let (name, number) = argument.rsplit_once(':').unwrap_or(("", argument));
-        let number = number.parse().ok();
+        let control = CardControl::parse(action)?;
         let shown = self
             .members
             .cards
             .get_mut(&panel)
-            .filter(|shown| match verb {
-                "act" | "run" => Some(shown.id) == number,
-                _ => shown.asks.map(|(id, _)| id) == number,
+            .filter(|shown| match control {
+                CardControl::Act(_, id) | CardControl::Run(_, id) => shown.id == id,
+                CardControl::Confirm(id) | CardControl::Cancel(id) | CardControl::Check(id) => {
+                    shown.asks.map(|(asked, _)| asked) == Some(id)
+                }
             });
         let Some(shown) = shown else {
             return Some(Answer::Redraw(vec![]));
@@ -315,21 +318,22 @@ impl Core {
             card,
         };
         let asker = Asker::command(input.user, input.name.clone(), input.roles.clone());
-        let id = number.expect("the card matched the number");
-        Some(match verb {
-            "act" => self.card_button_pressed(panel, name, asker, reply, now),
-            "run" => match ACTIONS.iter().find(|action| action.definition.name == name) {
-                Some(action) => {
-                    let player = self.card_player(&self.members.cards[&panel]);
-                    let mut arguments = vec![player];
-                    arguments.extend(input.values.iter().cloned());
-                    self.run_from_card(panel, action.definition, arguments, asker, reply, now)
+        Some(match control {
+            CardControl::Act(name, _) => self.card_button_pressed(panel, name, asker, reply, now),
+            CardControl::Run(name, _) => {
+                match ACTIONS.iter().find(|action| action.definition.name == name) {
+                    Some(action) => {
+                        let player = self.card_player(&self.members.cards[&panel]);
+                        let mut arguments = vec![player];
+                        arguments.extend(input.values.iter().cloned());
+                        self.run_from_card(panel, action.definition, arguments, asker, reply, now)
+                    }
+                    None => Answer::Redraw(vec![]),
                 }
-                None => Answer::Redraw(vec![]),
-            },
-            "confirm" => match self.moderation.confirmations.get(&id) {
+            }
+            CardControl::Confirm(id) => match self.moderation.confirmations.get(&id) {
                 Some((request, _)) => {
-                    let form = Control::Page(Area::Members, format!("check:{id}")).id(panel);
+                    let form = CardControl::Check(id).control().id(panel);
                     Answer::Reply(vec![Action::Respond {
                         interaction: input.interaction.clone(),
                         response: check_modal(form, request),
@@ -337,8 +341,8 @@ impl Core {
                 }
                 None => Answer::Redraw(vec![]),
             },
-            "cancel" => self.cancel_on_card(panel, id),
-            _ => {
+            CardControl::Cancel(id) => self.cancel_on_card(panel, id),
+            CardControl::Check(id) => {
                 let value = input.values.first().map_or("", String::as_str);
                 self.check_on_card(panel, id, value, reply, now)
             }
@@ -381,9 +385,8 @@ impl Core {
                 required: argument.required,
             })
             .collect();
-        let form = format!("run:{name}:{card}");
         Answer::Form(PanelResponse::Form {
-            id: Control::Page(Area::Members, form).id(panel),
+            id: CardControl::Run(name, card).control().id(panel),
             title: format!("{}: {player}", action.label),
             fields,
         })
