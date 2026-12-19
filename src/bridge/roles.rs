@@ -118,7 +118,7 @@ impl Core {
             && !self.role_sync.refused.contains(&link.discord);
         // An exempt role can come with this sync, so the roles are read after it.
         let read_roles = renamed && !self.settings.nickname_exempt_roles().is_empty();
-        let nickname = (renamed && !read_roles).then(|| self.link_name(link).to_string());
+        let nickname = (renamed && !read_roles).then(|| self.link_name(link).plain().to_string());
         let mut actions = vec![Action::SyncRoles {
             channel: None,
             member: link.discord,
@@ -156,7 +156,7 @@ impl Core {
             member,
             add: Vec::new(),
             remove: Vec::new(),
-            nickname: Some(self.link_name(link).to_string()),
+            nickname: Some(self.link_name(link).plain().to_string()),
         }]
     }
 

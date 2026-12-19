@@ -16,9 +16,10 @@ impl Core {
             .map(|argument| argument.kind);
         let names = match kind {
             Some(Kind::GuildMember) => {
-                let names = self
-                    .member_names()
-                    .into_iter()
+                let names = self.member_names();
+                let names = names
+                    .iter()
+                    .map(String::as_str)
                     .filter(|name| !self.bridge_account_named(name));
                 matching(names, &request.typed)
             }

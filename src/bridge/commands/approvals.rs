@@ -306,7 +306,7 @@ impl Core {
             let entry = match request.player_uuid {
                 Some(uuid) => {
                     let facts = [
-                        ("Player", escaped(self.shown_name(&uuid))),
+                        ("Player", self.shown_name(&uuid).to_string()),
                         ("By", format!("<@{}>", request.officer)),
                     ];
                     moderation_entry(title, ended, YELLOW, Some(uuid), &facts)

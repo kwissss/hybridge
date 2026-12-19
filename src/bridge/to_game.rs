@@ -2,6 +2,7 @@ use std::time::Instant;
 
 use super::commands::link::{LINK, UNLINK};
 use super::commands::{Invocation, officer_prefix, works_in_game};
+use super::shown_name::ShownName;
 use super::{Action, Caller, Core, DiscordMessage, MessageRef, REJECTED, in_game};
 
 // The game got only the start of a long message.
@@ -40,7 +41,7 @@ impl Core {
                     &message,
                     self.settings.link_encoder(),
                     self.settings.filtered_words(),
-                    relayed,
+                    relayed.as_ref().map(ShownName::plain),
                 );
                 self.send_queue.push_message(origin, chat, rendered.lines);
                 let mut actions = Vec::new();

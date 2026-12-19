@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use super::answer_style::plural;
 use super::bans::Ban;
-use super::cards::{escaped, unix};
+use super::cards::unix;
 use super::commands::Level;
 use super::components::{List, Parts};
 use super::officer_actions::Asker;
@@ -77,7 +77,7 @@ impl Core {
         let rows = bans
             .iter()
             .map(|ban| Block::Section {
-                text: ban_line(ban, &escaped(self.shown_name(&ban.uuid))),
+                text: ban_line(ban, &self.shown_name(&ban.uuid).to_string()),
                 button: button(
                     panel,
                     Control::Page(Area::Bans, format!("remove:{}", ban.uuid)),
@@ -89,7 +89,7 @@ impl Core {
         parts.list(List::new(rows, move |shown| {
             let names: Vec<String> = bans[shown..]
                 .iter()
-                .map(|ban| escaped(self.shown_name(&ban.uuid)))
+                .map(|ban| self.shown_name(&ban.uuid).to_string())
                 .collect();
             format!(
                 "-# Also banned: {}. Use /unban to lift these.",

@@ -4,6 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 use serde_json::Value;
 
 use super::fetch_queue::{Fetch, Fetched, unavailable};
+use super::shown_name::ShownName;
 use super::{Action, Core, Part, PlayerUuid};
 
 // Mojang lets another player take a changed name only after 37 days, so a stored answer
@@ -174,16 +175,17 @@ impl Core {
     }
 
     // Mojang's answers also name players outside the guild, so they are no member names.
-    pub(super) fn member_names(&self) -> Vec<&str> {
+    pub(super) fn member_names(&self) -> Vec<String> {
         if self.member_list_known() {
             self.listed_members()
                 .into_iter()
-                .map(|member| member.name)
+                .map(|member| member.name.plain().to_string())
                 .collect()
         } else {
             self.last_seen
                 .uuids()
                 .filter_map(|uuid| self.directory.name_of(uuid))
+                .map(str::to_string)
                 .collect()
         }
     }
@@ -204,8 +206,8 @@ impl Core {
     }
 
     // A UUID that the directory cannot name yet shows as itself, until find_name names it.
-    pub(super) fn shown_name<'a>(&'a self, uuid: &'a PlayerUuid) -> &'a str {
-        self.name_of(*uuid).unwrap_or(uuid.as_str())
+    pub(super) fn shown_name(&self, uuid: &PlayerUuid) -> ShownName {
+        ShownName::new(self.name_of(*uuid).unwrap_or(uuid.as_str()))
     }
 
     // The answer comes as an announcement, at once when the directory knows the name.

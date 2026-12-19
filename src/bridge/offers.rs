@@ -171,8 +171,8 @@ impl Core {
     }
 
     fn offer(&mut self, member: NonZeroU64, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
-        let player = self.shown_name(&uuid).to_string();
-        self.invite_on_own(&player, member);
+        let player = self.shown_name(&uuid);
+        self.invite_on_own(player.plain(), member);
         let held = Held {
             member,
             uuid,
@@ -181,16 +181,15 @@ impl Core {
         };
         let ends = self.offer_end(&held);
         let guild = self.bridge_account.guild().unwrap_or("the guild");
-        let shown = escaped(&player);
         let sections = vec![
             format!("## 🎟️ A slot is yours\nA slot in **{guild}** is free for you until {ends}."),
             format!(
-                "Hybridge invited **{shown}**. Accept it in the game within 5 minutes of logging in, or run `/guild join {guild}`."
+                "Hybridge invited **{player}**. Accept it in the game within 5 minutes of logging in, or run `/guild join {guild}`."
             ),
             "Press **Later** to go back to the end of the waitlist, or **No thanks** to leave it."
                 .into(),
         ];
-        let audit = format!("Offered <@{member}> ({shown}) a slot until {ends}.");
+        let audit = format!("Offered <@{member}> ({player}) a slot until {ends}.");
         let card = Card::new(GREEN, Some(uuid), sections, offer_buttons());
         self.waitlist.offers.push(held);
         let (_, dm) = self
@@ -238,7 +237,7 @@ impl Core {
         let offer = &self.waitlist.offers[index];
         let text = format!(
             "Hybridge couldn't DM <@{member}> about their waitlist offer. Tell them {} has a slot until {}.",
-            escaped(self.shown_name(&offer.uuid)),
+            self.shown_name(&offer.uuid),
             self.offer_end(offer)
         );
         vec![Action::alert(alert(text, RED))]
@@ -262,7 +261,7 @@ impl Core {
             return vec![reply("You have no offer now.", RED)];
         };
         let uuid = self.waitlist.offers[index].uuid;
-        let player = self.shown_name(&uuid).to_string();
+        let player = self.shown_name(&uuid);
         let update = |text: &str| {
             respond(Response::UpdateCard(offer_card(
                 uuid,
@@ -273,10 +272,9 @@ impl Core {
         };
         let actions = match action {
             "invite" => {
-                self.invite_on_own(&player, member);
+                self.invite_on_own(player.plain(), member);
                 let text = format!(
-                    "Hybridge invited {} again. Accept it in the game within 5 minutes of logging in.",
-                    escaped(&player)
+                    "Hybridge invited {player} again. Accept it in the game within 5 minutes of logging in."
                 );
                 return vec![reply(&text, GREEN)];
             }
@@ -349,7 +347,7 @@ impl Core {
         let text = format!(
             "The offer of <@{}> ({}) ended, because {how}.",
             offer.member,
-            escaped(self.shown_name(&offer.uuid))
+            self.shown_name(&offer.uuid)
         );
         Action::audit(Card::titled("Waitlist", &text, YELLOW))
     }
@@ -362,7 +360,7 @@ impl Core {
                 format!(
                     "<@{}> · {} · offer ends <t:{}:R>",
                     offer.member,
-                    escaped(self.shown_name(&offer.uuid)),
+                    self.shown_name(&offer.uuid),
                     unix(self.wall_time(offer.until))
                 )
             })

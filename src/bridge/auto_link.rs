@@ -2,7 +2,7 @@ use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::cards::{GREEN, escaped};
+use super::cards::GREEN;
 use super::commands::{self, Level};
 use super::lookups::{KeyState, Question};
 use super::{
@@ -239,7 +239,7 @@ impl Core {
             self.links.set(link.clone());
             actions.push(self.save_links());
             actions.extend(self.sync_link(&link));
-            let player = escaped(self.shown_name(&link.uuid));
+            let player = self.shown_name(&link.uuid);
             actions.push(Action::audit(Card::titled(
                 "Auto-link",
                 &format!(
@@ -280,7 +280,7 @@ impl Core {
             self.auto_links.notices.clone(),
         ))];
         if self.links.of_discord(member) == Some(&link) {
-            let player = escaped(self.link_name(&link));
+            let player = self.link_name(&link);
             let text = format!(
                 "### Link\nYou're now linked to **{player}**, because their Hypixel profile names your Discord account. Not you? Press Unlink."
             );

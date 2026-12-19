@@ -88,7 +88,7 @@ impl Core {
         if action == "found" {
             let part = input.values.first().map_or("", |value| value.trim());
             if let [member] = self.matching(part).as_slice() {
-                let (uuid, player) = (member.uuid, member.name.to_string());
+                let (uuid, player) = (member.uuid, member.name.plain().to_string());
                 self.members.found.remove(&panel);
                 return self.pick_member(panel, uuid, &player, input);
             }
@@ -200,7 +200,7 @@ impl Core {
     fn matching(&self, part: &str) -> Vec<Member<'_>> {
         let part = part.to_lowercase();
         let mut members = self.members_by_rank();
-        members.retain(|member| member.name.to_lowercase().contains(&part));
+        members.retain(|member| member.name.plain().to_lowercase().contains(&part));
         members
     }
 
@@ -226,7 +226,7 @@ impl Core {
 
     // A pending member has no UUID yet, so nothing shows their last seen time or link.
     fn member_row(&self, member: &Member) -> String {
-        let shown = escaped(member.name);
+        let shown = &member.name;
         let Some(uuid) = member.uuid else {
             return format!("⚫ {shown}");
         };
@@ -264,8 +264,8 @@ fn picker(panel: NonZeroU64, action: &str, placeholder: &str, members: &[Member]
             .map(|member| {
                 let value = member
                     .uuid
-                    .map_or(member.name.to_string(), |uuid| uuid.to_string());
-                (member.name.to_string(), value)
+                    .map_or(member.name.plain().to_string(), |uuid| uuid.to_string());
+                (member.name.plain().to_string(), value)
             })
             .collect(),
         selected: String::new(),

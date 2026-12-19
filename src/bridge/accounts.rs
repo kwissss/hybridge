@@ -8,6 +8,7 @@ use super::directory::{Player, Unknown, Waiting};
 use super::link_codes::LinkCode;
 use super::lookups::Asking;
 use super::profile_links::ProfileLink;
+use super::shown_name::ShownName;
 use super::{Action, Button, Card, Core, Interaction, Part, PlayerUuid, Requester, Response};
 
 // A Discord member paired with a Minecraft account.
@@ -86,7 +87,7 @@ impl Core {
         self.links.links.iter().find(|link| link.uuid == uuid)
     }
 
-    pub(super) fn link_name<'a>(&'a self, link: &'a Link) -> &'a str {
+    pub(super) fn link_name(&self, link: &Link) -> ShownName {
         self.shown_name(&link.uuid)
     }
 
@@ -95,7 +96,7 @@ impl Core {
         if let Some(link) = self.links.of_discord(member) {
             let text = format!(
                 "You are linked to {}. Run /link to link another account, or /unlink to remove the link.",
-                escaped(self.link_name(link))
+                self.link_name(link)
             );
             let buttons = vec![
                 Button {
@@ -206,14 +207,14 @@ impl Core {
         if let Some(before) = before.filter(|before| before.uuid != link.uuid) {
             text.push_str(&format!(
                 " It replaces their link to {}.",
-                escaped(self.link_name(&before))
+                self.link_name(&before)
             ));
         }
         for old in &replaced {
             text.push_str(&format!(
                 " It replaces the link of <@{}> to {}.",
                 old.discord,
-                escaped(self.link_name(old))
+                self.link_name(old)
             ));
         }
         let mut actions = vec![
@@ -274,7 +275,7 @@ impl Core {
             return vec![respond("There is no such link.", super::cards::RED)];
         };
         let mut actions = vec![respond(
-            &format!("The link to {} is removed.", escaped(self.link_name(&link))),
+            &format!("The link to {} is removed.", self.link_name(&link)),
             GREEN,
         )];
         actions.extend(self.remove_link(&link));
@@ -334,7 +335,7 @@ impl Core {
                 }]
             }
             (Requester::Slash(interaction, _), Some(link)) => {
-                let text = format!("The link to {} is removed.", escaped(self.link_name(&link)));
+                let text = format!("The link to {} is removed.", self.link_name(&link));
                 let mut actions = vec![Action::EditResponse {
                     interaction,
                     card: Card::titled(commands::link::UNLINK.title, &text, GREEN),

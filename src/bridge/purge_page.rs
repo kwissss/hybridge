@@ -197,7 +197,7 @@ impl Core {
     fn run_blocks(&self, panel: NonZeroU64, run: &PurgeRun) -> Vec<Block> {
         let done = run.kicked + run.failed.len();
         if let Some(current) = &run.current {
-            let current = escaped(self.shown_name(current));
+            let current = self.shown_name(current);
             let text = match run.stopped {
                 Some(_) => format!("Stopping after the kick of **{current}**…"),
                 None => format!("Kicking **{current}**… {done} of {} done.", run.total),
@@ -226,7 +226,7 @@ impl Core {
             let failed: Vec<String> = run
                 .failed
                 .iter()
-                .map(|uuid| escaped(self.shown_name(uuid)))
+                .map(|uuid| self.shown_name(uuid).to_string())
                 .collect();
             text.push_str(&format!("\n-# Hypixel did not kick {}.", failed.join(", ")));
         }

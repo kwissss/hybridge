@@ -1,7 +1,6 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::cards::escaped;
 use super::commands::Level;
 use super::components::{List, Parts};
 use super::panel::PanelInput;
@@ -56,9 +55,9 @@ impl Core {
                 let player = self
                     .links
                     .of_discord(member)
-                    .map_or("no link", |link| self.link_name(link));
+                    .map_or("no link".into(), |link| self.link_name(link).to_string());
                 Block::Section {
-                    text: format!("**{}.** <@{member}> · {}", index + 1, escaped(player)),
+                    text: format!("**{}.** <@{member}> · {player}", index + 1),
                     button: button(
                         panel,
                         Control::Page(Area::Joining, format!("remove:{member}")),

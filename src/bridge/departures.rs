@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
 use super::answer_style::plural;
-use super::cards::{escaped, unix};
+use super::cards::unix;
 use super::chat_line::Notification;
 use super::directory::{Player, Waiting};
 use super::{Action, Core, Part, PlayerUuid};
@@ -149,7 +149,7 @@ impl Core {
                     None => format!("🚪 Left the guild {when}."),
                     Some(Kick::Game { by: Some(by) }) => format!(
                         "👢 Kicked {when} by **{}** in the game.",
-                        escaped(self.shown_name(by))
+                        self.shown_name(by)
                     ),
                     Some(Kick::Game { by: None }) => {
                         format!("👢 Kicked {when} in the game.")

@@ -28,7 +28,7 @@ impl Core {
                     .listed_members()
                     .into_iter()
                     .filter_map(|member| {
-                        let name = member.name.to_ascii_lowercase();
+                        let name = member.name.plain().to_ascii_lowercase();
                         Some((name, member.uuid?))
                     })
                     .collect();

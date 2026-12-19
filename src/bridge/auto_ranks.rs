@@ -8,6 +8,7 @@ use super::disabled::{Feature, notice};
 use super::guild_ranks::{Place, Rank};
 use super::panel_pages::Area;
 use super::runner::Owner;
+use super::shown_name::ShownName;
 use super::{Action, Core, Part, PlayerUuid};
 
 pub(super) const DAY: Duration = Duration::from_secs(86_400);
@@ -52,7 +53,7 @@ impl RankRule {
 
 pub(super) struct Promotion {
     pub(super) uuid: PlayerUuid,
-    pub(super) name: String,
+    pub(super) name: ShownName,
     pub(super) from: Rank,
     pub(super) to: Rank,
     pub(super) rule: RankRule,
@@ -191,10 +192,10 @@ impl Core {
                 continue;
             };
             let chosen = rules.iter().any(|rule| place(&rule.rank) == Some(from));
-            let name = member.name.to_string();
+            let name = member.name;
             let Some(uuid) = member.uuid else {
                 if chosen {
-                    judgement.unknown.push(name);
+                    judgement.unknown.push(name.plain().to_string());
                 }
                 continue;
             };
@@ -233,7 +234,7 @@ impl Core {
         }
         judgement
             .promotions
-            .sort_by_key(|promotion| promotion.name.to_ascii_lowercase());
+            .sort_by_key(|promotion| promotion.name.plain().to_ascii_lowercase());
         judgement
     }
 
@@ -310,11 +311,16 @@ impl Core {
             );
             let owner = Owner::Audit {
                 titles: ("Automatic rank", "Member promoted"),
-                player: promotion.name.clone(),
+                player: promotion.name.plain().to_string(),
                 uuid: Some(promotion.uuid),
                 reason,
             };
-            self.run_on_own(&SETRANK, &promotion.name, promotion.to.as_str(), owner);
+            self.run_on_own(
+                &SETRANK,
+                promotion.name.plain(),
+                promotion.to.as_str(),
+                owner,
+            );
         }
         actions
     }
