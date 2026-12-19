@@ -15,7 +15,7 @@ impl Core {
         officer: Option<Credit>,
         now: Instant,
     ) -> Vec<Action> {
-        match chat_line::parse(&line) {
+        match chat_line::parse_colored(&line, colors) {
             Some(ChatLine::Message { name, .. }) if self.bridge_account_named(&name) => {
                 let relayed = self.send_queue.delivered().map(Action::RelayedToGame);
                 let mut actions: Vec<Action> = relayed.into_iter().collect();
@@ -53,6 +53,10 @@ impl Core {
                 player,
                 tone,
             }) => self.guild_notification(kind, text, player, tone, officer, now),
+            Some(ChatLine::AccountJoined { guild }) => {
+                self.account_joined(Some(guild));
+                vec![]
+            }
             Some(ChatLine::List(list_line)) => {
                 self.collect_online(list_line);
                 vec![]

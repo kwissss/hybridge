@@ -86,6 +86,10 @@ pub enum ChatLine {
         tone: Tone,
     },
     List(ListLine),
+    // What Hypixel shows only the bridge account when it joins a guild.
+    AccountJoined {
+        guild: String,
+    },
 }
 
 // Whether a guild notification is good or bad news for the guild.
@@ -146,8 +150,27 @@ fn parse_list(line: &str) -> Option<ListLine> {
         .then_some(ListLine::End)
 }
 
-// Minecraft's green, which Hypixel gives the dot after an online member in its member list.
-const ONLINE_DOT: u32 = 0x55FF55;
+// Minecraft's green, which Hypixel gives the dot after an online member in its member list,
+// and the joiner's own join line.
+const GREEN: u32 = 0x55FF55;
+
+// Minecraft's gold, which Hypixel gives the guild's name in the line that it shows the joiner.
+const GOLD: u32 = 0xFFAA00;
+
+// A player's line cannot have these colors, so the words alone do not make the account's join.
+fn account_joined(line: &str, colors: &[(usize, u32)]) -> Option<ChatLine> {
+    const START: &str = "You joined ";
+    let guild = line.strip_prefix(START)?.strip_suffix('!')?;
+    let runs = [(0, GREEN), (START.len(), GOLD), (line.len() - 1, GREEN)];
+    (!guild.is_empty() && colors == runs).then(|| ChatLine::AccountJoined {
+        guild: guild.into(),
+    })
+}
+
+// A line with the colors that it came in, which some lines need.
+pub fn parse_colored(line: &str, colors: &[(usize, u32)]) -> Option<ChatLine> {
+    account_joined(line, colors).or_else(|| parse(line))
+}
 
 // The members with a green dot in lines of the member list. The colors start at byte offsets
 // of the text, which can hold more than one line.
@@ -160,7 +183,7 @@ pub fn online_members(text: &str, colors: &[(usize, u32)]) -> Vec<String> {
             .take_while(|(offset, _)| *offset <= at)
             .last()
             .map(|(_, color)| *color);
-        if color == Some(ONLINE_DOT)
+        if color == Some(GREEN)
             && let Some(name) = text[start..at].split_whitespace().last()
         {
             online.push(name.to_string());
