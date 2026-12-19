@@ -9,6 +9,9 @@ pub(super) const LEFT: &str = "You left the guild!";
 // Reported, not captured: what Hypixel shows a kicked player, here with the kicker's rank.
 pub(super) const KICKED: &str = "You were kicked from the guild by [MVP+] Steve_K!";
 
+// Captured on 2026-12-19: what Hypixel shows the Guild Master after /g disband and /g confirm.
+pub(super) const DISBANDED: &str = "[VIP+] KRISTIAAAAAAAAAN disbanded the guild.";
+
 // The online line came back, so the bridge knows that the account is in a guild.
 fn in_guild_core() -> (Core, Instant) {
     let (mut core, now) = ready_core();
@@ -30,6 +33,7 @@ fn outside_alert(reply: &str) -> Action {
 fn the_accounts_own_leave_or_kick_puts_it_outside_a_guild_at_once() {
     for (text, reply) in [
         (LEFT, LEFT),
+        (DISBANDED, DISBANDED),
         (
             KICKED,
             "You were kicked from the guild by [MVP+] Steve\\_K!",
@@ -54,6 +58,7 @@ fn chat_with_the_words_of_a_leave_or_kick_keeps_the_account_in_its_guild() {
         "Guild > [VIP] Steve: You left the guild!",
         "Officer > Steve [Officer]: You were kicked from the guild by Alice",
         "From [MVP+] Steve: You left the guild!",
+        "Guild > [VIP] Steve: Steve disbanded the guild.",
     ] {
         let actions = core.handle(line(text), now);
         assert!(

@@ -93,7 +93,8 @@ pub enum ChatLine {
     AccountJoined {
         guild: String,
     },
-    // What Hypixel shows only the bridge account when it leaves its guild or is kicked.
+    // What Hypixel shows only the bridge account when it leaves its guild, is kicked, or its guild
+    // is disbanded.
     AccountLeft {
         text: String,
     },
@@ -537,6 +538,11 @@ fn account_left(line: &str) -> Option<ChatLine> {
                 || part
                     .strip_prefix("You were kicked from the guild by ")
                     .is_some_and(|kicker| !kicker.is_empty())
+                // Only the Guild Master's view of a disband is captured. A member's view is
+                // assumed to be the same line.
+                || part
+                    .strip_suffix(" disbanded the guild.")
+                    .is_some_and(|master| !master.is_empty())
         })
         .map(|text| ChatLine::AccountLeft { text: text.into() })
 }
