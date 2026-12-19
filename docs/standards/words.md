@@ -16,7 +16,7 @@ These rules cover every text that someone reads on Discord or in the game: panel
 6. An error says what went wrong and what to do next, in one or two short sentences.
 7. The same thing has the same name everywhere, and the name comes from `GLOSSARY.md`.
 8. Each setting and each action of a page is a section: its name, one line that says what it does, and its value or action on the button at the right. A click on the button changes the setting or runs the action. A page with many settings of one kind, such as the daily limits, can keep one shared row of buttons such as "Kicks: 10 a day", with one line above the row that explains the group. A menu cannot sit in a section, so a setting with a menu shows its name and line above the menu.
-9. A setting that belongs to a switch shows right under the switch's row. Discord cannot indent a row, so its title starts with "↳ ", and its line starts with "For" and the switch's name, also when a variable sets it. The settings of the chat look belong to its menu in the same way.
+9. A setting that belongs to a switch shows right under the switch's row. Discord cannot indent a row, so its title starts with "↳ ", and its line starts with "For" and the switch's name, also when a variable sets it. The settings of the chat look belong to its menu in the same way, but the chat look has a page of its own, so their lines leave its name out and start with a capital letter.
 
 ## Examples
 
@@ -48,18 +48,18 @@ Chat look
   Card · card
   Embed · embed
   As the player · as the player
-↳ Head, for a card: For chat look: the player's head on the card.
+↳ Head, for a card: The player's head on the card.
   No head · off
   Small, before the name · small
   Large, at the right · large
-↳ Head, for an embed: For chat look: the player's head before the name.
-↳ Message, as the player: For chat look: plain text or a card.
+↳ Head, for an embed: The player's head before the name.
+↳ Message, as the player: Plain text or a card.
   Text · text
   Card · card
-↳ Time, for a card or an embed: For chat look: when the player sent the message.
-↳ Hypixel rank: For chat look: before the name, such as [MVP+].
-↳ Guild rank: For chat look: the tag after the name in guild chat.
-↳ Color, for a card, an embed, or a card as the player: For chat look: the color at the side.
+↳ Time, for a card or an embed: When the player sent the message.
+↳ Hypixel rank: Before the name, such as [MVP+].
+↳ Guild rank: The tag after the name in guild chat.
+↳ Color, for a card, an embed, or a card as the player: The color at the side.
   Hypixel rank's color · Hypixel rank
   Color of the + in MVP+ and MVP++ · + of MVP+
   Guild rank's color · guild rank

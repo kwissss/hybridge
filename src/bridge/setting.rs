@@ -108,25 +108,25 @@ settings! {
     // The settings of the chat look, each under the looks that it applies to.
     CardHead card_head with_card_head: Head(HeadSize) = HeadSize::Small,
         "relay.card_head", "card head", ChatLook, None,
-        field("Head", "the player's head on the card.", "Pick one");
+        field("Head", "The player's head on the card.", "Pick one");
     EmbedHead embed_head with_embed_head: Flag(bool) = true,
         "relay.embed_head", "embed head", ChatLook, None,
-        on_button("Head", "the player's head before the name.");
+        on_button("Head", "The player's head before the name.");
     PlayerPost player_post with_player_post: Post(PlayerPost) = PlayerPost::Text,
         "relay.player_post", "player message", ChatLook, None,
-        field("Message", "plain text or a card.", "Pick one");
+        field("Message", "Plain text or a card.", "Pick one");
     ChatTime chat_time with_chat_time: Flag(bool) = false,
         "relay.chat_time", "chat time", ChatLook, None,
-        on_button("Time", "when the player sent the message.");
+        on_button("Time", "When the player sent the message.");
     ChatHypixelRank chat_hypixel_rank with_chat_hypixel_rank: Flag(bool) = false,
         "relay.hypixel_rank", "Hypixel rank in chat", ChatLook, None,
-        on_button("Hypixel rank", "before the name, such as [MVP+].");
+        on_button("Hypixel rank", "Before the name, such as [MVP+].");
     ChatGuildRank chat_guild_rank with_chat_guild_rank: Flag(bool) = true,
         "relay.guild_rank", "guild rank in chat", ChatLook, None,
-        on_button("Guild rank", "the tag after the name in guild chat.");
+        on_button("Guild rank", "The tag after the name in guild chat.");
     ChatColor chat_color with_chat_color: Color(ChatColor) = ChatColor::Rank,
         "relay.chat_color", "chat color", ChatLook, None,
-        field("Color", "the color at the side.", "Pick one");
+        field("Color", "The color at the side.", "Pick one");
     LinkEncoder link_encoder with_link_encoder: Links(LinkEncoder) = LinkEncoder::Pridge,
         "relay.link_encoder", "link format", Messages, None,
         field("Links", "How Discord links look in the game.", "Pick one");
