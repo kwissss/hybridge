@@ -14,8 +14,6 @@ const RETRY: Duration = Duration::from_secs(60);
 // What a feature asks of the member list.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum ListWanted {
-    // Any list that the bridge read, or the first one.
-    Any,
     // A list read after the request.
     Fresh,
 }
@@ -63,8 +61,6 @@ pub(super) struct MemberList {
     // Until the first full list, member and rank roles stay as they are.
     known: bool,
     ranks: GuildRanks,
-    // A feature waits for the first list.
-    wanted: bool,
     reading: bool,
     next_refresh: Option<Instant>,
 }
@@ -88,17 +84,14 @@ impl Core {
         self.member_list_joined();
     }
 
-    // The config panel asks for the list too, for the guild's ranks.
     pub(super) fn member_list_tick(&mut self, now: Instant) {
-        let list = &self.member_list;
         let wanted = self.settings.role_sync_on()
-            || list.wanted
             || self.auto_link_on()
             || !self.bridge_account.standing_known();
         let due = wanted
             && self.connections.minecraft()
             && self.bridge_account.may_read_member_list()
-            && list.next_refresh.is_none_or(|next| now >= next);
+            && self.member_list.next_refresh.is_none_or(|next| now >= next);
         if due {
             self.member_list.next_refresh = Some(now + REFRESH);
             if !self.member_list.reading {
@@ -110,7 +103,6 @@ impl Core {
     // A fresh request joins a read that is already on its way.
     pub(super) fn want_member_list(&mut self, wanted: ListWanted) {
         match wanted {
-            ListWanted::Any => self.member_list.wanted |= !self.member_list.known,
             ListWanted::Fresh if !self.member_list.reading => self.read_member_list(),
             ListWanted::Fresh => {}
         }
@@ -196,7 +188,6 @@ impl Core {
         list.members = members;
         list.ranks.listed(ranks);
         list.known = true;
-        list.wanted = false;
         list.reading = false;
         let mut names: Vec<String> = pending.values().map(|(name, _)| name.clone()).collect();
         names.sort_by_key(|name| name.to_ascii_lowercase());

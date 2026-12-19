@@ -4,7 +4,6 @@ use super::{Definition, Invocation, Level, Run, failure_card};
 use crate::bridge::cards::{GREEN, escaped};
 use crate::bridge::components::grouped;
 use crate::bridge::last_seen::Presence;
-use crate::bridge::member_list::ListWanted;
 use crate::bridge::{Action, Card, Core, Rank, Requester, Response};
 
 pub const LIST: Definition = Definition {
@@ -26,7 +25,6 @@ fn list(core: &mut Core, invocation: Invocation, _now: Instant) -> Vec<Action> {
         return vec![];
     };
     if !core.member_list_known() {
-        core.want_member_list(ListWanted::Any);
         return vec![Action::Respond {
             interaction,
             response: Response::PrivateCard(failure_card(
