@@ -28,6 +28,7 @@ fn a_setting_change_leaves_an_entry_with_the_admins_avatar_and_no_buttons() {
         spaced: false,
         color: Some(YELLOW),
         head: Some(CardHead::Picture(AVATAR.into())),
+        waits: None,
         sections: vec![
             "**Setting changed**\n\
             Join roles · Members › Role sync\n\

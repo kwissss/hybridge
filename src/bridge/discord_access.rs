@@ -20,7 +20,8 @@ pub struct BotAccess {
     pub channels: HashMap<NonZeroU64, bool>,
     // Whether the bot has Manage Webhooks in each channel.
     pub webhooks: HashMap<NonZeroU64, bool>,
-    pub avatar: Option<String>,
+    // The URL of the server's icon, which the overview shows.
+    pub icon: Option<String>,
 }
 
 // The bot's access on each server that it is in. Only the bridge's server counts.
@@ -119,8 +120,8 @@ impl Access<'_> {
             .collect()
     }
 
-    pub(super) fn avatar(&self) -> Option<String> {
-        self.bot.and_then(|bot| bot.avatar.clone())
+    pub(super) fn icon(&self) -> Option<String> {
+        self.bot.and_then(|bot| bot.icon.clone())
     }
 }
 

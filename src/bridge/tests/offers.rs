@@ -57,6 +57,7 @@ fn offer_dm_with(head: &str) -> Action {
 spaced: false,
             color: Some(GREEN),
             head: None,
+            waits: None,
             sections: vec![
                 format!(
                     "## {head}🎟️ A slot is yours\nA slot in **TEST Guild Pls Ignore** is free for you until {OFFER_END}."
@@ -76,6 +77,7 @@ pub(super) fn offer_card(text: &str, color: u32, buttons: Vec<Button>) -> Card {
         spaced: false,
         color: Some(color),
         head: None,
+        waits: None,
         sections: vec![format!("## 🎟️ Waitlist offer\n{text}")],
         buttons,
     }

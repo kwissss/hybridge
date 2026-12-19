@@ -28,6 +28,7 @@ fn a_game_mute_keeps_the_linked_members_messages_out_of_the_game() {
 spaced: false,
                 color: Some(RED),
                 head: None,
+                waits: None,
                 sections: vec!["Alice, Steve is muted in guild chat for 1h 0m more, so this message didn't reach the game.".into()],
                 buttons: Vec::new(),
             } }),

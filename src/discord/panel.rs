@@ -21,12 +21,11 @@ use super::http::send;
 use super::panel_components::{components, form_data, panel_data, text};
 use crate::bridge::{BotAccess, Event, Interaction, Panel, PanelInput, PanelResponse};
 
-// The bot's access needs its own member and roles, and the panel needs its avatar.
+// The bot's access needs its own member and roles, and the panel needs the server's icon.
 pub const CACHED: ResourceType = ResourceType::CHANNEL
     .union(ResourceType::ROLE)
     .union(ResourceType::MEMBER)
-    .union(ResourceType::GUILD)
-    .union(ResourceType::USER_CURRENT);
+    .union(ResourceType::GUILD);
 
 // /config, its subcommands, and every control and form of a panel.
 pub fn is_panel(interaction: &DiscordInteraction) -> bool {
@@ -175,11 +174,11 @@ fn access(
         manage_nicknames: granted(permissions, Permissions::MANAGE_NICKNAMES),
         ..BotAccess::default()
     };
-    if let Some(user) = cache.current_user().filter(|user| user.id == bot)
-        && let Some(hash) = user.avatar
+    if let Some(server) = cache.guild(guild)
+        && let Some(hash) = server.icon()
     {
-        access.avatar = Some(format!(
-            "https://cdn.discordapp.com/avatars/{bot}/{hash}.png?size=128"
+        access.icon = Some(format!(
+            "https://cdn.discordapp.com/icons/{guild}/{hash}.png?size=128"
         ));
     }
     let roles: Vec<_> = cache

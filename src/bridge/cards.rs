@@ -1,5 +1,6 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use super::head_emojis::HeadWait;
 use super::{Button, PlayerUuid};
 
 // Discord's own green and red.
@@ -51,6 +52,9 @@ pub fn chat_line_head(name: &str) -> String {
 pub struct Card {
     pub color: Option<u32>,
     pub head: Option<CardHead>,
+    // What the card waits for before it goes out. Core::handle takes it out of every card that
+    // leaves the core, so the adapter never sees it.
+    pub(super) waits: Option<HeadWait>,
     pub sections: Vec<String>,
     pub buttons: Vec<Button>,
     pub footnote: Option<String>,
@@ -58,20 +62,11 @@ pub struct Card {
     pub spaced: bool,
 }
 
-// The player whose head a card shows. The card's text names the player.
+// The head that the adapter draws. The card's text names the player.
 #[derive(Debug, PartialEq)]
 pub enum CardHead {
     // Large beside the first section, on a card about one player in depth.
     Thumbnail(PlayerUuid),
-    // The player's head emoji at the start of the first section. The core puts it in the text
-    // before the card goes out, or leaves it out.
-    Emoji(PlayerUuid),
-    // The card of the guild notification with this number, which waits for its player's UUID.
-    Notification(u64),
-    // The card of relayed lines whose chat line with this number waits for its author's UUID.
-    ChatLine(u64),
-    // Like ChatLine, for a card of the card look with the large head, as its thumbnail.
-    ChatLineThumbnail(u64),
     // A picture from this URL beside the first section, such as a Discord member's avatar.
     Picture(String),
 }
@@ -86,7 +81,8 @@ impl Card {
     ) -> Self {
         Self {
             color: Some(color),
-            head: player.map(CardHead::Emoji),
+            head: None,
+            waits: player.map(HeadWait::Emoji),
             sections,
             buttons,
             footnote: None,
