@@ -364,7 +364,7 @@ fn without_manage_roles_no_role_changes_until_the_bot_gets_it() {
         now,
     )));
     assert!(
-        page.contains("Role sync is off until the bot has Manage Roles."),
+        page.contains("> ⚠️ **Role sync is off** until the bot has Manage Roles."),
         "{page}"
     );
     let granted: Vec<Action> = core

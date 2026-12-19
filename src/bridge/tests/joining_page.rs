@@ -124,7 +124,7 @@ fn a_waitlist_channel_without_access_warns_under_its_menu_once() {
     core.handle(channels(&[(SIGN_UP_CHANNEL, false)]), now);
     let opened = core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
     let blocks = &panel_of(&opened).blocks;
-    let notice = "Waitlist is off until the bot can view and post in <#50>.";
+    let notice = "> ⚠️ **Waitlist is off** until the bot can view and post in <#50>.";
     let menu = blocks
         .iter()
         .position(|block| matches!(block, Block::Select(Select::Channel { selected, .. }) if *selected == Some(id(SIGN_UP_CHANNEL))))
@@ -148,10 +148,7 @@ fn a_waitlist_channel_without_access_warns_under_its_menu_once() {
         input("open:joining", &[], &[OFFICER_ROLE], false, "t2"),
         now,
     );
-    assert_eq!(
-        panel_of(&officer).blocks[1],
-        Block::Text(format!("**⚠️ {notice}**"))
-    );
+    assert_eq!(panel_of(&officer).blocks[1], Block::Text(notice.into()));
     let shown = text(panel_of(&officer));
     assert_eq!(shown.matches(notice).count(), 1, "{shown}");
     core.handle(channels(&[(SIGN_UP_CHANNEL, true)]), now);
