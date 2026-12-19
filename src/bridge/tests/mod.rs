@@ -30,6 +30,7 @@ mod disabled_features;
 mod discord_inputs;
 mod discord_servers;
 mod durations;
+mod escaped_link_names;
 mod escaped_names;
 mod escaped_officer_names;
 mod expected_cards;
