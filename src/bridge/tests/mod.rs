@@ -79,6 +79,7 @@ mod permissions;
 mod player_directory;
 mod purge;
 mod purge_kicks;
+mod purge_list;
 mod queries;
 mod rank_limits;
 mod rank_picker;
