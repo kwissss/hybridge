@@ -1,4 +1,4 @@
-use tracing::warn;
+use tracing::{debug, warn};
 use twilight_model::application::command::{CommandOptionChoice, CommandOptionChoiceValue};
 use twilight_model::channel::message::component::{Component, Label, TextInput, TextInputStyle};
 use twilight_model::channel::message::{AllowedMentions, MessageFlags};
@@ -98,6 +98,11 @@ impl Poster {
                 data: None,
             },
         };
+        debug!(
+            interaction = interaction.id.get(),
+            callback = ?response.kind,
+            "answering a Discord interaction"
+        );
         let result = send(
             &self.client,
             self.client.interaction(application_id).create_response(

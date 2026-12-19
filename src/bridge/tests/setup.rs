@@ -35,7 +35,10 @@ fn redrawn(actions: &[Action]) -> Vec<(&str, &Panel)> {
     actions
         .iter()
         .filter_map(|action| match action {
-            Action::EditPanel { token, panel } => Some((token.as_str(), panel)),
+            Action::EditPanel {
+                interaction: Interaction { token, .. },
+                panel,
+            } => Some((token.as_str(), panel)),
             _ => None,
         })
         .collect()
@@ -109,7 +112,7 @@ fn log_in_answers_an_admin_with_the_link_and_code_only_they_see() {
     assert!(
         closed
             .iter()
-            .any(|action| matches!(action, Action::EditPanel { token, .. } if token == "t1")),
+            .any(|action| matches!(action, Action::EditPanel { interaction: Interaction { token, .. }, .. } if token == "t1")),
         "{closed:?}"
     );
 }

@@ -51,8 +51,8 @@ pub struct Change {
 }
 
 struct OpenPanel {
-    // The latest interaction's token, which can still edit the panel when it closes.
-    token: String,
+    // The latest interaction, whose token can still edit the panel when it closes.
+    interaction: Interaction,
     used: Instant,
     area: Area,
     // The level of the member who opened it, which decides the pages that it shows.
@@ -150,7 +150,7 @@ impl Core {
             self.panels.open.insert(
                 id,
                 OpenPanel {
-                    token: input.interaction.token.clone(),
+                    interaction: input.interaction.clone(),
                     used: now,
                     area,
                     level,
@@ -274,7 +274,7 @@ impl Core {
         let (area, level) = match self.panels.open.get_mut(&id) {
             // The idle time counts from the token that closes the panel.
             Some(open) => {
-                open.token = input.interaction.token.clone();
+                open.interaction = input.interaction.clone();
                 open.used = now;
                 open.asks_reset = matches!(control, Control::Reset(_));
                 open.asks_move = control == Control::Move;
@@ -343,7 +343,7 @@ impl Core {
                 self.panels.open.remove(&id)
             })
             .map(|open| Action::EditPanel {
-                token: open.token,
+                interaction: open.interaction,
                 panel: super::panel_view::closed(&open.changes),
             })
             .collect()
@@ -368,7 +368,7 @@ impl Core {
                 open.shown = panel.clone();
                 open.edited = Some(now);
                 actions.push(Action::EditPanel {
-                    token: open.token.clone(),
+                    interaction: open.interaction.clone(),
                     panel,
                 });
             }

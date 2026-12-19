@@ -237,7 +237,10 @@ fn removal_from_the_bridge_server_forgets_the_server() {
             Action::Save(Part::GivenJoinRoles(Vec::new())),
             Action::Save(Part::Waitlist(WaitlistState::default())),
             Action::EditPanel {
-                token: "t1".into(),
+                interaction: Interaction {
+                    id: NonZeroU64::new(super::panel::PANEL).unwrap(),
+                    token: "t1".into(),
+                },
                 panel: panel_view::closed(&[]),
             },
         ]
