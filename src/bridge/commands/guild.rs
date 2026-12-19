@@ -236,7 +236,7 @@ pub const JOIN: Definition = Definition {
             required: true,
             kind: Kind::Text,
         }],
-        plain(join_line, never),
+        plain(join_line, joined),
     )
 };
 

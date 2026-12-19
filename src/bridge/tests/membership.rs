@@ -172,6 +172,28 @@ fn join_sends_a_request_to_the_guild() {
     );
 }
 
+// From research of Hypixel's join notification, not captured, with the bridge account as the
+// player.
+const JOINED: &str = "[VIP+] KRISTIAAAAAAAAAN joined the guild!";
+
+#[test]
+fn join_answers_with_the_accounts_own_join() {
+    let (mut core, now) = ready_core();
+    core.handle(line("You must be in a guild to use this command!"), now);
+    let asked = core.handle(admin_slash("join", &["MyGuild"]), now);
+    sends_over_time(&mut core, asked, now);
+    let later = now + Duration::from_secs(5);
+    let joined = core.handle(line(JOINED), later);
+    assert!(
+        joined.contains(&super::moderation::result("t1", "Join", JOINED, GREEN)),
+        "{joined:?}"
+    );
+    assert!(
+        joined.contains(&audit_at("Join", "/join MyGuild", JOINED, GREEN, 7)),
+        "{joined:?}"
+    );
+}
+
 fn title(command: &str) -> String {
     let mut title = command.to_string();
     title[..1].make_ascii_uppercase();
