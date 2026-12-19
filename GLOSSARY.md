@@ -101,7 +101,7 @@ One screen of the `/config` panel, such as Channels or MOTD. The first page, the
 _Avoid_: Tab, screen
 
 **Setup checklist**:
-The steps of a first run at the top of the overview, each done or not done. Three are required: the bridge account logged in, the bridge account in a guild, with the guild's name and the account's rank from the member list, and the guild channel set. The log channel, the officer roles, the admin roles, and the Hypixel API key show as optional. While the bridge account is not logged in, admins see the Microsoft login link and its code there. Once the required steps are done, the overview shows only the bridge's status.
+The steps of a first run at the top of the overview, each done or not done. Three are required: the bridge account logged in, the bridge account in a guild, with the guild's name and the account's rank from the member list, and the guild channel set. The log channel, the officer roles, the admin roles, and the Hypixel API key show as optional. While the bridge account is not logged in, an admin's panel has a Log in button there. The panel is a public message, so a press answers an admin with the Microsoft login link and its code in a reply that only that admin sees. Once the required steps are done, the overview shows only the bridge's status.
 _Avoid_: Wizard, onboarding, setup guide
 
 **Disabled feature**:

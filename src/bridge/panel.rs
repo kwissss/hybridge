@@ -214,6 +214,14 @@ impl Core {
             }
             Control::Reset(_) | Control::CancelReset(_) => {}
             Control::CheckAgain(area) => actions.extend(self.check_again(*area, now)),
+            Control::Login => {
+                if let Some(card) = self.login_reply() {
+                    return vec![Action::Respond {
+                        interaction: input.interaction,
+                        response: Response::PrivateCard(card),
+                    }];
+                }
+            }
             Control::ConfirmReset(area) => {
                 for key in area.keys() {
                     actions.extend(self.change(id, key, key.default_value(), &input, now));

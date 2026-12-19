@@ -61,7 +61,7 @@ The bridge account is the Minecraft account that Hybridge logs in with.
 > [!WARNING]
 > Hypixel can ban a bridge account.
 
-On the first start, open the Microsoft login link from `/config` or the log, and log in with the bridge account.
+On the first start, press Log in on the first page of `/config`. Hybridge answers with the Microsoft login link in a reply that only you can see, and the log also has the link. Open it and log in with the bridge account.
 
 Until setup is done, the first page of `/config` shows a checklist, and the log channel gets a status card.
 
