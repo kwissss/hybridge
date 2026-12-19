@@ -51,6 +51,7 @@ mod motd_schedule;
 mod mute_sync;
 mod name_changes;
 mod nicknames;
+mod offer_endings;
 mod offers;
 mod officer_actions;
 mod online;
@@ -82,6 +83,7 @@ mod to_discord;
 mod to_game;
 mod unhandled_lines;
 mod waitlist;
+mod waitlist_guild_info;
 mod welcome;
 mod writes;
 
