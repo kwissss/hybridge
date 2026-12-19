@@ -218,6 +218,6 @@ impl Core {
         let Some(channel) = self.settings.guild_channel() else {
             return vec![];
         };
-        self.post_after_batches(channel, Action::PostCard { channel, card })
+        self.post_now(channel, card)
     }
 }

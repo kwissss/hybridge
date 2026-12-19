@@ -68,7 +68,7 @@ pub(super) struct LineAuthor {
     pub(super) lookup: Author,
 }
 
-// The look of one post with the settings that apply to it, as they were at its first line.
+// The look of one post with the settings that apply to it, as they were at its line.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Look {
     pub(super) shape: Shape,
@@ -160,11 +160,6 @@ impl Look {
             ChatColor::GuildRank => Some(colors.tag.unwrap_or(colors.rank)),
             ChatColor::Plain => None,
         }
-    }
-
-    // What a post shows of its player, the same for each of its lines.
-    pub(super) fn shown(&self, author: &LineAuthor) -> (String, Option<u32>) {
-        (self.webhook_name(author), self.color(author.colors))
     }
 
     pub(super) fn as_player(&self) -> bool {

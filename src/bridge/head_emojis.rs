@@ -6,9 +6,6 @@ use super::{Action, Card, CardHead, ChatPost, Core, PlayerUuid, Post, RelayedLin
 
 // Between a head emoji and the bold name after it.
 pub const HEAD_GAP: &str = "\u{2002}";
-// The characters of a head emoji and the gap: "<:", the UUID, ":", an ID of up to 20 digits,
-// ">", and the gap.
-pub const HEAD_ROOM: usize = 2 + 32 + 1 + 20 + 1 + 1;
 // Discord lets an application own 2000 emojis.
 const EMOJI_LIMIT: usize = 2000;
 // A new head takes a few hundred milliseconds, and a post goes without it after this long.

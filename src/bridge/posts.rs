@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::chat_posts::Batch;
 use super::chat_posts::ChatPost;
+use super::chat_posts::LinePost;
 use super::{Action, Card, Core, MessageRef};
 
 // The core makes it, and Event::Posted carries it back with the message ID.
@@ -28,7 +28,7 @@ pub(super) enum Owner {
     // By the member who has the offer.
     Offer(NonZeroU64),
     LoginNotice,
-    Chat(Batch),
+    Chat(LinePost),
 }
 
 enum Waiting {
@@ -56,17 +56,28 @@ impl Posts {
     }
 
     // The chat posts that wait for their message ID.
-    pub(super) fn chat_batches(&mut self) -> impl Iterator<Item = &mut Batch> {
+    pub(super) fn line_posts(&mut self) -> impl Iterator<Item = &mut LinePost> {
         self.waiting
             .values_mut()
             .filter_map(|waiting| match waiting {
-                Waiting::Owner(Owner::Chat(batch)) => Some(batch),
+                Waiting::Owner(Owner::Chat(line)) => Some(line),
                 _ => None,
             })
     }
 }
 
 impl Core {
+    pub(super) fn post_now(&self, channel: NonZeroU64, card: Card) -> Vec<Action> {
+        self.post_where_allowed(channel, Action::PostCard { channel, card })
+    }
+
+    pub(super) fn post_where_allowed(&self, channel: NonZeroU64, post: Action) -> Vec<Action> {
+        if !self.access().can_post(channel) {
+            return vec![];
+        }
+        vec![post]
+    }
+
     pub(super) fn posted(
         &mut self,
         tag: PostTag,
@@ -97,8 +108,8 @@ impl Core {
                 self.offer_dm_sent(member, message, now)
             }
             (Waiting::Owner(Owner::LoginNotice), message) => self.login_notice_posted(tag, message),
-            (Waiting::Owner(Owner::Chat(batch)), message) => {
-                self.chat_posted(batch, message);
+            (Waiting::Owner(Owner::Chat(line)), message) => {
+                self.chat_posted(line, message);
                 vec![]
             }
         }
@@ -107,7 +118,7 @@ impl Core {
     // Only a chat post goes through a webhook, which Discord can refuse.
     pub(super) fn post_refused(&mut self, tag: PostTag, now: Instant) -> Vec<Action> {
         match self.posts.waiting.remove(&tag) {
-            Some(Waiting::Owner(Owner::Chat(batch))) => self.webhook_refused(batch, now),
+            Some(Waiting::Owner(Owner::Chat(line))) => self.webhook_refused(line, now),
             _ => vec![],
         }
     }

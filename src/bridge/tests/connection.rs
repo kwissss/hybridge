@@ -81,10 +81,9 @@ fn reconnect_while_hypixel_is_down() {
 }
 
 #[test]
-fn notices_come_after_waiting_lines() {
+fn a_line_goes_out_before_a_later_notice() {
     let (mut core, now) = connected_core();
     core.handle(Event::Connected(Side::Discord), now);
-    core.handle(line("Guild > [VIP] Steve: bye"), now);
     let steve = chat_post(
         GUILD_CHANNEL,
         vec![embed("Steve", GRAY, &["bye"])],
@@ -92,30 +91,35 @@ fn notices_come_after_waiting_lines() {
         1,
     );
     assert_eq!(
+        without_last_seen(core.handle(line("Guild > [VIP] Steve: bye"), now)),
+        [steve]
+    );
+    assert_eq!(
         without_alerts(core.handle(Event::Disconnected(Side::Minecraft), now)),
         [
             Action::SetReadiness(false),
-            steve,
             notice("The bridge is offline.", RED),
         ]
     );
 }
 
 #[test]
-fn shutdown_posts_waiting_lines_first() {
+fn a_shutdown_has_no_lines_left_to_post() {
     let (mut core, now) = connected_core();
     core.handle(Event::Connected(Side::Discord), now);
-    core.handle(line("Guild > [VIP] Steve: last words"), now);
+    assert_eq!(
+        without_last_seen(core.handle(line("Guild > [VIP] Steve: last words"), now)),
+        [chat_post(
+            GUILD_CHANNEL,
+            vec![embed("Steve", GRAY, &["last words"])],
+            Chat::Guild,
+            1
+        )]
+    );
     assert_eq!(
         core.handle(Event::ShuttingDown, now),
         [
             alert("Hybridge is stopping.", YELLOW),
-            chat_post(
-                GUILD_CHANNEL,
-                vec![embed("Steve", GRAY, &["last words"])],
-                Chat::Guild,
-                1
-            ),
             notice("The bridge is offline.", RED),
         ]
     );

@@ -348,11 +348,6 @@ fn a_muted_bridge_account_raises_one_alert() {
         (
             line("Guild > [MVP+] Steve [Officer]: still here"),
             5,
-            vec![],
-        ),
-        (
-            Event::Tick,
-            6,
             vec![chat_post(
                 GUILD_CHANNEL,
                 vec![embed("Steve", GRAY, &["still here"])],

@@ -408,8 +408,7 @@ pub enum Action {
 }
 
 // The messages from one chat in a post. They count for the metric of relayed messages once
-// Discord takes the post. The guild and officer channel can be one channel, so a post can hold
-// both chats.
+// Discord takes the post.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Relayed {
     pub chat: Chat,

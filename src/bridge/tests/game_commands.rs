@@ -116,8 +116,6 @@ fn game_commands_get_no_reply_while_the_bridge_account_cannot_speak() {
         line("Guild > [VIP] Steve [Member]: !status"),
         now + Duration::from_secs(2),
     );
-    assert_eq!(sends(actions), []);
-    let actions = core.handle(Event::Tick, now + Duration::from_secs(3));
     assert_eq!(
         actions
             .iter()
@@ -126,6 +124,7 @@ fn game_commands_get_no_reply_while_the_bridge_account_cannot_speak() {
         1,
         "only Steve's line reaches Discord: {actions:?}"
     );
+    assert_eq!(sends(actions), []);
 }
 
 #[test]
@@ -152,11 +151,13 @@ fn refused_or_unknown_game_commands_get_no_reply() {
 #[test]
 fn prefix_commands_from_discord_run_after_the_relayed_message() {
     let (mut core, now) = settled_core();
-    let actions = core.handle(discord("Alice", "!status"), now);
     let mut posted = Vec::new();
-    let mut sent = sends(actions);
-    for second in 1..=5 {
-        let actions = core.handle(Event::Tick, now + Duration::from_secs(second));
+    let mut sent = Vec::new();
+    for second in 0..=5 {
+        let actions = match second {
+            0 => core.handle(discord("Alice", "!status"), now),
+            _ => core.handle(Event::Tick, now + Duration::from_secs(second)),
+        };
         posted.extend(
             actions
                 .iter()
