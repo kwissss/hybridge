@@ -4,6 +4,7 @@ use std::time::Instant;
 use super::Core;
 use super::chat_authors::Author;
 use super::disabled::Feature;
+use super::setting::{Key, Settings};
 
 // How relayed lines from the game look in Discord.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -91,6 +92,38 @@ const INSTEAD_OF_WEBHOOK: Shape = Shape::Embed {
     time: false,
 };
 
+impl Shape {
+    // Whether a post of this shape shows a setting of the chat look.
+    pub(super) fn shows(self, key: Key) -> bool {
+        match key {
+            Key::CardHead => matches!(self, Shape::Card { .. }),
+            Key::EmbedHead => matches!(self, Shape::Embed { .. }),
+            Key::PlayerPost => matches!(self, Shape::AsPlayer { .. }),
+            Key::ChatTime => !matches!(self, Shape::AsPlayer { .. }),
+            Key::ChatColor => self != Shape::AsPlayer { card: false },
+            _ => true,
+        }
+    }
+}
+
+impl Settings {
+    pub(super) fn chat_shape(&self) -> Shape {
+        match self.chat_look() {
+            ChatLook::Card => Shape::Card {
+                head: self.card_head(),
+                time: self.chat_time(),
+            },
+            ChatLook::Embed => Shape::Embed {
+                head: self.embed_head(),
+                time: self.chat_time(),
+            },
+            ChatLook::AsPlayer => Shape::AsPlayer {
+                card: self.player_post() == PlayerPost::Card,
+            },
+        }
+    }
+}
+
 impl Look {
     pub(super) fn instead_of_webhook(self) -> Look {
         Look {
@@ -144,21 +177,8 @@ impl Core {
     // go as embeds.
     pub(super) fn look(&self, channel: NonZeroU64, author: &LineAuthor, now: Instant) -> Look {
         let settings = &self.settings;
-        let shape = match settings.chat_look() {
-            ChatLook::Card => Shape::Card {
-                head: settings.card_head(),
-                time: settings.chat_time(),
-            },
-            ChatLook::Embed => Shape::Embed {
-                head: settings.embed_head(),
-                time: settings.chat_time(),
-            },
-            ChatLook::AsPlayer => Shape::AsPlayer {
-                card: settings.player_post() == PlayerPost::Card,
-            },
-        };
         let look = Look {
-            shape,
+            shape: settings.chat_shape(),
             hypixel_rank: settings.chat_hypixel_rank(),
             guild_rank: settings.chat_guild_rank(),
             color: settings.chat_color(),
