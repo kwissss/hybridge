@@ -19,7 +19,7 @@ pub(super) mod skyblock;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::cards::RED;
+use super::cards::{RED, escaped};
 pub use super::directory::valid_player_name;
 use super::officer_actions::Asker;
 use super::officer_replies::Reply;
@@ -259,6 +259,9 @@ pub fn audit_entry(
     reply: &str,
     color: u32,
 ) -> Card {
-    let facts = [("By", format!("<@{member}>")), ("Command", command.into())];
+    let facts = [
+        ("By", format!("<@{member}>")),
+        ("Command", escaped(command)),
+    ];
     Card::entry(color, None, title, reply, &facts, "")
 }

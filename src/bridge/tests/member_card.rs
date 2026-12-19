@@ -72,7 +72,7 @@ pub(super) fn selects(panel: &Panel) -> Vec<&Select> {
 #[test]
 fn each_members_page_has_a_select_menu_of_its_members() {
     let (mut core, later) = page_open();
-    let page = officer_clicks(&mut core, "members:page:0", later);
+    let page = officer_clicks(&mut core, "members:prev", later);
     let options = |members: &[(&str, PlayerUuid)]| -> Vec<(String, String)> {
         members
             .iter()
@@ -104,7 +104,7 @@ fn the_select_menu_of_the_second_page_holds_only_its_members() {
     list.extend((1..=27).map(|n| listed(&format!("[VIP] Player_{n:02} ●  "), &[false])));
     let later = now + Duration::from_secs(6);
     feed(&mut core, list_of(list), later);
-    let page = officer_clicks(&mut core, "members:page:1", later);
+    let page = officer_clicks(&mut core, "members:next", later);
     assert_eq!(
         selects(panel_of(&page)),
         [&Select::Choice {
@@ -267,7 +267,7 @@ fn picking_a_member_whom_the_directory_does_not_know_opens_no_card() {
         super::joining_page::private_text(&picked),
         "Hybridge is still looking up Notch. Pick them again in a minute."
     );
-    let page = officer_clicks(&mut core, "members:page:0", later);
+    let page = officer_clicks(&mut core, "members:prev", later);
     assert!(
         !matches!(panel_of(&page).blocks.first(), Some(Block::Header { .. })),
         "{page:?}"
@@ -379,14 +379,14 @@ fn a_button_that_needs_a_guild_permission_of_the_bridge_account_is_grey_without_
             &["Change ranks", "Invite members", "Kick Members"],
             vec!["Mute", "Unmute"],
             Some(
-                "-# Mute and Unmute are off until the bridge account's rank has the Mute Members permission.",
+                "-# Mute and Unmute are off until the bridge account's rank has Mute Members. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.",
             ),
         ),
         (
             &["Modify Guild MOTD"],
             GAME_BUTTONS.to_vec(),
             Some(
-                "-# Promote, Demote, Set rank, Mute, Unmute, and Kick are off until the bridge account's rank has the Change ranks, Mute Members, and Kick Members permissions.",
+                "-# Promote, Demote, Set rank, Mute, Unmute, and Kick are off until the bridge account's rank has Change ranks, Mute Members, and Kick Members. The Guild Master can add them to that rank, or a member with Change ranks can move the bridge account to a rank that has them.",
             ),
         ),
     ];
@@ -405,11 +405,11 @@ fn check_again_under_the_buttons_turns_them_back_on_and_reads_the_permissions() 
     let rows: [(&[&str], &str); 2] = [
         (
             &["Change ranks", "Invite members", "Kick Members"],
-            "-# Mute and Unmute are off until the bridge account's rank has the Mute Members permission.",
+            "-# Mute and Unmute are off until the bridge account's rank has Mute Members. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.",
         ),
         (
             &["Invite members"],
-            "-# Promote, Demote, Set rank, Mute, Unmute, and Kick are off until the bridge account's rank has the Change ranks, Mute Members, and Kick Members permissions.",
+            "-# Promote, Demote, Set rank, Mute, Unmute, and Kick are off until the bridge account's rank has Change ranks, Mute Members, and Kick Members. The Guild Master can add them to that rank, or a member with Change ranks can move the bridge account to a rank that has them.",
         ),
     ];
     for (permissions, footnote) in rows {
@@ -438,10 +438,11 @@ fn check_again_under_the_buttons_turns_them_back_on_and_reads_the_permissions() 
 }
 
 // Hypixel lists every permission of the bridge account's rank and answers the guild info, and
-// the page opens again and reads this member list.
+// the page opens again a minute later and reads this member list.
 fn relisted(core: &mut Core, rows: Vec<Event>, now: Instant) -> Instant {
     all_permissions(core, now);
-    let now = guild_info_answered(core, now);
+    guild_info_answered(core, now);
+    let now = now + Duration::from_secs(60);
     let opened = officer_opens(core, now);
     sends_over_time(core, opened, now);
     let later = now + Duration::from_secs(6);

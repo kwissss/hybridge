@@ -4,6 +4,7 @@ use super::Core;
 use super::cards::escaped;
 use super::commands::Level;
 use super::components::Parts;
+use super::member_list::ListWanted;
 use super::panel_pages::{AREAS, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
 use super::setting::Key;
@@ -20,6 +21,11 @@ pub(super) static MEMBERS: Page = Page {
         },
         button: OPEN,
     }),
+    // The Member list is one click away, so its list is fresh by the time it opens.
+    opened: |core, _, now| {
+        core.want_member_list(ListWanted::Recent, now);
+        Vec::new()
+    },
     ..Page::new(
         "members_topic",
         Level::Officer,

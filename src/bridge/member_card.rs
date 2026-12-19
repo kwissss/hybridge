@@ -6,6 +6,7 @@ use super::cards::{YELLOW, escaped, head, unix};
 use super::commands::confirmations::{CANCELLED, EXPIRED, check_modal};
 use super::commands::{Definition, ModerationCommand, Run, bans, guild};
 use super::components::BUTTONS_IN_A_ROW;
+use super::disabled::{RANK_HINT, RANK_HINT_SEVERAL};
 use super::game_permissions::GamePermission;
 use super::guild_ranks::GUILD_MASTER;
 use super::last_seen::Presence;
@@ -133,9 +134,13 @@ fn footnote(greys: &[(&CardAction, Grey)]) -> Option<String> {
     }
     if !labels.is_empty() {
         let verb = if labels.len() == 1 { "is" } else { "are" };
-        let plural = if permissions.len() == 1 { "" } else { "s" };
+        let hint = if permissions.len() == 1 {
+            RANK_HINT
+        } else {
+            RANK_HINT_SEVERAL
+        };
         lines.push(format!(
-            "{} {verb} off until the bridge account's rank has the {} permission{plural}.",
+            "{} {verb} off until the bridge account's rank has {}. {hint}",
             and_list(&labels),
             and_list(&permissions)
         ));

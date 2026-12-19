@@ -1,10 +1,9 @@
 use std::time::Instant;
 
-use super::cards::RED;
+use super::cards::{RED, escaped};
 use super::commands::guild::{DEMOTE, RankChange};
 use super::commands::{Level, failure_card};
 use super::guild_ranks::{Place, Rank};
-use super::member_list::ListWanted;
 use super::officer_actions::{Lookup, Officer, OfficerAction, Work};
 use super::officer_replies::Reply;
 use super::rank_reach::RANK_UNKNOWN;
@@ -42,10 +41,11 @@ impl Core {
         reply: Reply,
         text: &str,
     ) -> Vec<Action> {
-        let answer = self.answer_officer(reply, failure_card(action.definition.title, text));
+        let text = escaped(text);
+        let answer = self.answer_officer(reply, failure_card(action.definition.title, &text));
         answer
             .into_iter()
-            .chain([action.audit(text, RED)])
+            .chain([action.audit(&text, RED)])
             .collect()
     }
 
@@ -75,7 +75,6 @@ impl Core {
         }
         action.rank = Some(asked);
         let (deferred, reply) = reply.waits();
-        self.want_member_list(ListWanted::Any);
         self.rank_waits.listing.push((action, reply));
         Err(deferred.into_iter().collect())
     }

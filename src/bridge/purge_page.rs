@@ -3,8 +3,9 @@ use std::time::Instant;
 
 use super::Core;
 use super::answer_style::plural;
+use super::cards::escaped;
 use super::commands::Level;
-use super::components::{Paging, Parts, turned};
+use super::components::{Paging, Parts};
 use super::connection::NOT_CONNECTED;
 use super::officer_actions::Asker;
 use super::panel::PanelInput;
@@ -94,10 +95,10 @@ impl Core {
             let new = SettingValue::RankList(ranks);
             return Answer::Redraw(self.change(panel, Key::ProtectedRanks, new, input, now));
         }
-        if let Some(page) = turned(action) {
-            if let Some(review) = self.purge.review.as_mut() {
-                review.page = page;
-            }
+        if let Some(review) = self.purge.review.as_mut()
+            && let Some(page) = Paging::new(review.members.len(), review.page).turned(action)
+        {
+            review.page = page;
             return Answer::Redraw(vec![]);
         }
         match action {
@@ -192,7 +193,7 @@ impl Core {
     fn run_blocks(&self, panel: NonZeroU64, run: &PurgeRun) -> Vec<Block> {
         let done = run.kicked + run.failed.len();
         if let Some(current) = &run.current {
-            let current = self.shown_name(current);
+            let current = escaped(self.shown_name(current));
             let text = match run.stopped {
                 Some(_) => format!("Stopping after the kick of **{current}**…"),
                 None => format!("Kicking **{current}**… {done} of {} done.", run.total),
@@ -218,10 +219,10 @@ impl Core {
             text = format!("{why} {text}");
         }
         if !run.failed.is_empty() {
-            let failed: Vec<&str> = run
+            let failed: Vec<String> = run
                 .failed
                 .iter()
-                .map(|uuid| self.shown_name(uuid))
+                .map(|uuid| escaped(self.shown_name(uuid)))
                 .collect();
             text.push_str(&format!("\n-# Hypixel did not kick {}.", failed.join(", ")));
         }

@@ -158,12 +158,15 @@ impl Core {
             Ok(Some(reason)) => {
                 format!("⛔ Banned: {reason}")
             }
-            Err(text) => format!("⚠️ Couldn't check the bans. {text}"),
+            Err(text) => format!("⚠️ Couldn't check the bans. {}", escaped(text)),
         });
         match level {
             Some(Ok(level)) => lines.push(format!("📈 SkyBlock level {level}.")),
             Some(Err(text)) => {
-                lines.push(format!("📈 Couldn't check the SkyBlock level. {text}"));
+                lines.push(format!(
+                    "📈 Couldn't check the SkyBlock level. {}",
+                    escaped(&text)
+                ));
             }
             None => {}
         }

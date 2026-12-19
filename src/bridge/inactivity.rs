@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
 use super::answer_style::duration;
-use super::cards::{GREEN, YELLOW, notification, unix};
+use super::cards::{GREEN, YELLOW, escaped, notification, unix};
 use super::commands::Level;
 use super::{Action, Card, Core, Link, Part, durations};
 
@@ -162,7 +162,7 @@ impl Core {
         self.inactivity_notices.remove(target.discord);
         Ok(NoticeChange {
             line: text.clone(),
-            text,
+            text: escaped(&text),
             actions: self.inactivity_changed(post),
         })
     }

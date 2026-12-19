@@ -3,7 +3,6 @@ use std::num::NonZeroU64;
 use super::answer_style::plural;
 use super::commands::{self, Definition, Level};
 use super::components::BUTTONS_IN_A_ROW;
-use super::member_list::ListWanted;
 use super::panel_pages::{Answer, Area, Blocks, Click, Control, Page, Summary};
 use super::panel_view::{Block, PanelButton, Select, Style, page_button};
 use super::permissions::RolePermissions;
@@ -20,11 +19,6 @@ pub(super) static PAGE: Page = Page {
         },
         button: "Edit",
     }),
-    // The rank ceilings need the guild's ranks.
-    opened: |core, _, _| {
-        core.want_member_list(ListWanted::Any);
-        Vec::new()
-    },
     control: |core, click| core.permissions_control(click),
     closed: |core, panel| {
         core.permissions.picked.remove(&panel);

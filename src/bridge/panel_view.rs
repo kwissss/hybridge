@@ -6,7 +6,6 @@ use super::commands::Level;
 use super::components::Parts;
 use super::disabled::notice;
 use super::lookups::KeyState;
-use super::member_list::ListWanted;
 use super::panel::Change;
 use super::panel_pages::{Area, Blocks, Control, Page};
 use super::setting::{Key, SettingValue, describe};
@@ -80,18 +79,11 @@ pub enum Select {
     },
 }
 
-pub(super) static OVERVIEW: Page = Page {
-    // The setup checklist names the guild from the member list.
-    opened: |core, _, _| {
-        core.want_member_list(ListWanted::Any);
-        Vec::new()
-    },
-    ..Page::new(
-        "overview",
-        Level::Officer,
-        Blocks::Own(|core, panel, level| core.overview(panel, level).into()),
-    )
-};
+pub(super) static OVERVIEW: Page = Page::new(
+    "overview",
+    Level::Officer,
+    Blocks::Own(|core, panel, level| core.overview(panel, level).into()),
+);
 
 pub fn closed(changes: &[String]) -> Panel {
     let text = if changes.is_empty() {

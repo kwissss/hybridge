@@ -1,7 +1,5 @@
 use super::member_card::{facts, page_open, selects};
-use super::members_page::{
-    BRIDGE_ACCOUNT, edited, feed, four_members, list_of, listed, officer_clicks, officer_opens,
-};
+use super::members_page::{BRIDGE_ACCOUNT, feed, list_of, listed, officer_clicks, officer_opens};
 use super::panel::{PANEL, input, labels, panel_of, text};
 use super::*;
 use crate::bridge::components::{COMPONENTS, component_count};
@@ -50,7 +48,7 @@ fn results(panel: &Panel) -> (String, Vec<(String, String)>) {
 #[test]
 fn find_a_member_asks_for_a_name() {
     let (mut core, later) = page_open();
-    let page = officer_clicks(&mut core, "members:page:0", later);
+    let page = officer_clicks(&mut core, "members:prev", later);
     assert_eq!(labels(panel_of(&page)), ["Find a member", "Back"]);
     assert_eq!(
         officer_clicks(&mut core, "members:find", later),
@@ -98,7 +96,7 @@ fn a_name_that_several_members_have_shows_a_menu_of_them() {
         )
     );
     // The results stay while the page redraws.
-    let page = officer_clicks(&mut core, "members:page:0", later);
+    let page = officer_clicks(&mut core, "members:prev", later);
     assert_eq!(results(panel_of(&page)).0, "2 members match \"a\".");
     let picked = core.handle(
         input(
@@ -125,7 +123,7 @@ fn one_match_left_reads_in_the_singular() {
     let (mut core, later) = page_open();
     finds(&mut core, "a", later);
     core.handle(line("[MVP+] Alex left the guild!"), later);
-    let page = officer_clicks(&mut core, "members:page:0", later);
+    let page = officer_clicks(&mut core, "members:prev", later);
     assert_eq!(results(panel_of(&page)).0, "1 member matches \"a\".");
 }
 
@@ -185,12 +183,6 @@ fn opening_the_page_again_drops_the_results() {
     all_permissions(&mut core, later);
     let later = guild_info_answered(&mut core, later);
     finds(&mut core, "a", later);
-    let opened = officer_opens(&mut core, later);
-    sends_over_time(&mut core, opened, later);
-    let shown = edited(&feed(
-        &mut core,
-        four_members(),
-        later + Duration::from_secs(6),
-    ));
+    let shown = text(panel_of(&officer_opens(&mut core, later)));
     assert!(shown.ends_with("⚫ Bob"), "{shown}");
 }

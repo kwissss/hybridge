@@ -94,8 +94,8 @@ impl Core {
         self.game_refusals.refuse(permission, now);
     }
 
-    // After a login or a join, the permissions are read once Hypixel shows the account in a
-    // guild, since Hypixel refuses the read outside one.
+    // After a login or a join, the permissions are read once the member list shows the account
+    // in a guild, since Hypixel refuses the read outside one.
     pub(super) fn read_permissions_once_in_guild(&mut self) {
         self.permissions_read_due = true;
     }

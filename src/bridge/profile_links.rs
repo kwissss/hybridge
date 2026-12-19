@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::accounts::{Link, LinkFinding};
-use super::cards::GREEN;
+use super::cards::{GREEN, escaped};
 use super::commands;
 use super::directory::{Player, Unknown};
 use super::lookups::Question;
@@ -61,7 +61,7 @@ impl Core {
                 self.links.asking.push(uuid, (link, name));
                 self.ask_hypixel(Question::DiscordName(uuid), now)
             }
-            Err(unknown) => vec![profile_link_failed(link.token, &unknown.text())],
+            Err(unknown) => vec![profile_link_failed(link.token, &escaped(&unknown.text()))],
         }
     }
 
@@ -81,14 +81,15 @@ impl Core {
             player,
         ) in self.links.asking.collect(uuid)
         {
+            let shown = escaped(&player);
             let text = match named {
                 Ok(Some(named)) if named.eq_ignore_ascii_case(&username) => {
                     actions.extend(self.linked_by_profile(member, uuid, token, &player));
                     continue;
                 }
-                Ok(Some(_)) => format!("{player}'s Hypixel profile names another Discord account."),
+                Ok(Some(_)) => format!("{shown}'s Hypixel profile names another Discord account."),
                 Ok(None) => format!(
-                    "{player}'s Hypixel profile names no Discord account. Set it in the game in the profile menu under Social Media, then try again."
+                    "{shown}'s Hypixel profile names no Discord account. Set it in the game in the profile menu under Social Media, then try again."
                 ),
                 Err(text) => text.clone(),
             };
@@ -114,7 +115,7 @@ impl Core {
                 token,
                 card: Card::titled(
                     commands::link::LINK.title,
-                    &format!("You are linked to {player}."),
+                    &format!("You are linked to {}.", escaped(player)),
                     GREEN,
                 ),
             },

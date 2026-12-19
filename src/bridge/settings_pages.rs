@@ -1,7 +1,6 @@
 use super::Core;
 use super::commands::Level;
 use super::components::Parts;
-use super::member_list::ListWanted;
 use super::panel_pages::{Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
 use super::setting::Key;
@@ -65,18 +64,11 @@ pub(super) static ROLES: Page = Page {
     )
 };
 
-pub(super) static RANK_ROLES: Page = Page {
-    // The rank roles need the guild's ranks.
-    opened: |core, _, _| {
-        core.want_member_list(ListWanted::Any);
-        Vec::new()
-    },
-    ..Page::new(
-        "rank_roles",
-        Level::Admin,
-        Blocks::Settings("## Rank roles\nLinked members in the guild get the role of their rank."),
-    )
-};
+pub(super) static RANK_ROLES: Page = Page::new(
+    "rank_roles",
+    Level::Admin,
+    Blocks::Settings("## Rank roles\nLinked members in the guild get the role of their rank."),
+);
 
 pub(super) static NICKNAMES: Page =
     Page::new("nicknames", Level::Admin, Blocks::Settings("## Nicknames"));

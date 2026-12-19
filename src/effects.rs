@@ -94,7 +94,8 @@ impl Effects {
 
     fn update(&self, interaction: Interaction, edit: impl Future<Output = ()> + Send + 'static) {
         let poster = self.poster.clone();
-        // A deferred update, which leaves the message in Discord's loading state until the edit.
+        // Discord shows no loading state for a deferred update, so the message keeps its old
+        // content until the edit.
         self.answer(
             async move { poster.respond(interaction, Response::Unchanged).await },
             edit,

@@ -1,5 +1,4 @@
 use super::commands::{self, Kind};
-use super::member_list::ListWanted;
 use super::{Action, Autocomplete, Core, Response};
 
 // Discord shows no more than 25 suggestions.
@@ -17,7 +16,6 @@ impl Core {
             .map(|argument| argument.kind);
         let names = match kind {
             Some(Kind::GuildMember) => {
-                self.want_member_list(ListWanted::Any);
                 let names = self
                     .member_names()
                     .into_iter()
@@ -25,7 +23,6 @@ impl Core {
                 matching(names, &request.typed)
             }
             Some(Kind::Rank) => {
-                self.want_member_list(ListWanted::Any);
                 let typed = request.typed.to_ascii_lowercase();
                 self.rank_reach()
                     .ranks()

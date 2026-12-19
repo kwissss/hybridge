@@ -24,6 +24,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 use tokio::time::MissedTickBehavior;
+use tracing::field::Empty;
 use tracing::{Instrument, Span, error, info, info_span, warn};
 
 use crate::api::Api;
@@ -310,12 +311,21 @@ async fn run_core(
         }
         let name = instruments::event_name(&event);
         let now = Instant::now();
-        let event_span = || info_span!("event", otel.name = name);
+        let event_span = || {
+            info_span!(
+                "event",
+                otel.name = name,
+                hybridge.discord.interaction.id = Empty,
+                hybridge.discord.interaction.kind = Empty,
+                hybridge.discord.interaction.control = Empty,
+            )
+        };
         // Ticks come ten times a second, so only a tick with actions gets a span.
         let span = match event {
             Event::Tick => Span::none(),
             _ => event_span(),
         };
+        discord::record_interaction(&span, &event);
         let actions = span.in_scope(|| core.handle(event, now));
         let span = if span.is_none() && !actions.is_empty() {
             event_span()
