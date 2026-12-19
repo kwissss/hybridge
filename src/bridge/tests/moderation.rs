@@ -8,6 +8,7 @@ pub(super) const KICKED: &str = "[VIP] Steve was kicked from the guild by [MVP+]
 const PROMOTED: &str = "[VIP] Steve was promoted from Member to Officer";
 const HIGHER_RANK: &str = "You cannot mute a guild member with a higher guild rank!";
 
+const NO_ANSWER: &str = "Hypixel did not answer.";
 pub(super) const OFFICER: NonZeroU64 = NonZeroU64::new(7).unwrap();
 
 pub(super) fn officer_slash(name: &str, arguments: &[&str], token: &str) -> Event {
@@ -94,13 +95,14 @@ pub(super) fn result(token: &str, title: &str, reply: &str, color: u32) -> Actio
     }
 }
 
+// The audit entry of a command that stopped before it found its player.
 pub(super) fn audit(title: &str, command: &str, reply: &str, color: u32) -> Action {
-    audited(titled(
-        title,
-        "",
-        color,
-        &[("Member", "<@7>"), ("Command", command), ("Reply", reply)],
-    ))
+    audit_at(title, command, reply, color, 2)
+}
+
+pub(super) fn audit_at(title: &str, command: &str, reply: &str, color: u32, at: u64) -> Action {
+    let facts = [("By", "<@7>"), ("Command", command)];
+    entry_at(title, reply, color, None, &facts, at)
 }
 
 #[test]
@@ -119,7 +121,17 @@ fn mute_runs_in_game_and_answers_with_hypixels_reply() {
         after_the_wait(&mut core, line(MUTED), now),
         [
             result("t1", "Mute", MUTED, GREEN),
-            audit("Mute", "/mute Steve 1h", MUTED, GREEN),
+            entry(
+                "Member muted",
+                MUTED,
+                GREEN,
+                None,
+                &[
+                    ("Player", "Steve"),
+                    ("By", "<@7>"),
+                    ("Until", "<t:1700003602:f>")
+                ]
+            ),
             // The mute goes by UUID, so it waits for the player directory.
             Action::Fetch(Fetch::UuidOfName("steve".into())),
             card_to(
@@ -138,7 +150,13 @@ fn a_refusal_comes_back_to_the_officer_and_the_audit() {
         core.handle(line(HIGHER_RANK), now),
         [
             result("t1", "Mute", HIGHER_RANK, RED),
-            audit("Mute", "/mute Boss 1h", HIGHER_RANK, RED),
+            entry(
+                "Mute",
+                HIGHER_RANK,
+                RED,
+                None,
+                &[("Player", "Boss"), ("By", "<@7>")]
+            ),
         ]
     );
 }
@@ -157,7 +175,14 @@ fn a_late_refusal_answers_the_command_sent_before_a_query() {
         core.handle(line(HIGHER_RANK), later),
         [
             result("t1", "Mute", HIGHER_RANK, RED),
-            audit("Mute", "/mute Boss 1h", HIGHER_RANK, RED),
+            entry_at(
+                "Mute",
+                HIGHER_RANK,
+                RED,
+                None,
+                &[("Player", "Boss"), ("By", "<@7>")],
+                3
+            ),
         ]
     );
 }
@@ -217,14 +242,28 @@ fn hypixel_has_ten_seconds_after_the_send() {
         core.handle(Event::Tick, now + Duration::from_secs(11)),
         [
             result("t1", "Unmute", "Hypixel did not answer.", YELLOW),
-            audit("Unmute", "/unmute Steve", "Hypixel did not answer.", YELLOW),
+            entry_at(
+                "Unmute",
+                NO_ANSWER,
+                YELLOW,
+                None,
+                &[("Player", "Steve"), ("By", "<@7>")],
+                13
+            ),
         ]
     );
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(12)),
         [
             result("t2", "Unmute", "Hypixel did not answer.", YELLOW),
-            audit("Unmute", "/unmute Alex", "Hypixel did not answer.", YELLOW),
+            entry_at(
+                "Unmute",
+                NO_ANSWER,
+                YELLOW,
+                None,
+                &[("Player", "Alex"), ("By", "<@7>")],
+                14
+            ),
         ]
     );
 }
@@ -257,7 +296,10 @@ fn moderation_commands_check_their_input() {
                 let command = format!("/{command} {}", arguments.join(" "));
                 assert_eq!(
                     actions,
-                    [refused(title, text), audit(title, &command, text, RED)],
+                    [
+                        refused(title, text),
+                        audit_at(title, &command, text, RED, 3)
+                    ],
                     "{label}"
                 );
             }
@@ -383,7 +425,13 @@ fn a_line_that_rejects_any_send_also_rejects_the_command() {
         core.handle(line(rejection), now)[..2],
         [
             result("t1", "Unmute", rejection, RED),
-            audit("Unmute", "/unmute Steve", rejection, RED),
+            entry(
+                "Unmute",
+                rejection,
+                RED,
+                None,
+                &[("Player", "Steve"), ("By", "<@7>")]
+            ),
         ]
     );
 }
@@ -400,7 +448,14 @@ fn setrank_runs_and_names_the_officer() {
         core.handle(line(PROMOTED), now),
         [
             result("t1", "Set Rank", PROMOTED, GREEN),
-            audit("Set Rank", "/setrank Steve Officer", PROMOTED, GREEN),
+            entry_at(
+                "Rank changed",
+                PROMOTED,
+                GREEN,
+                Some(STEVE),
+                &[("Player", "Steve"), ("By", "<@7>")],
+                3
+            ),
             card_to(
                 GUILD_CHANNEL,
                 notification(

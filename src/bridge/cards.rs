@@ -92,8 +92,7 @@ impl Card {
         Self::new(color, None, vec![section], Vec::new())
     }
 
-    // Facts such as the member and the reply of an audit entry, one a line, in a section of
-    // their own.
+    // Facts such as the MOTD before and after, one a line, in a section of their own.
     pub fn with_facts(mut self, facts: Vec<(String, String)>) -> Self {
         let lines: Vec<String> = facts
             .into_iter()
@@ -141,13 +140,13 @@ impl Card {
 
     // The footer of an entry from `entry` ends with the time.
     pub fn stamp(&mut self, at: SystemTime) {
-        if let Some(last) = self.sections.last_mut()
-            && last
-                .rsplit('\n')
-                .next()
-                .is_some_and(|line| line.starts_with("-# "))
-        {
-            last.push_str(&format!(" · <t:{}:f>", unix(at)));
+        let Some(last) = self.sections.last_mut() else {
+            return;
+        };
+        let footer = last.rsplit('\n').next().unwrap_or_default();
+        if footer.starts_with("-# ") {
+            let gap = if footer == "-# " { "" } else { " · " };
+            last.push_str(&format!("{gap}<t:{}:f>", unix(at)));
         }
     }
 }

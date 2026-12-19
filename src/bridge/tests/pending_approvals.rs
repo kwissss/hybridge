@@ -1,6 +1,4 @@
-use super::approvals::{
-    SECOND_OFFICER, audit_of, kick_with_name_check, press_by, told, with_approval,
-};
+use super::approvals::{SECOND_OFFICER, kick_with_name_check, press_by, told, with_approval};
 use super::head_emojis::{head, listed};
 use super::moderation::{OFFICER, officer_slash, refused};
 use super::*;
@@ -63,11 +61,13 @@ fn a_restart_ends_each_kept_request() {
                 ),
                 enabled: true
             },
-            audit_of(
+            entry_at(
                 "Demote",
-                "/demote Steve",
                 "The bridge restarted, so the request ended.",
-                YELLOW
+                YELLOW,
+                None,
+                &[("By", "<@7>"), ("Command", "/demote Steve")],
+                0
             ),
             told(
                 "The bridge restarted, so your request for /demote Steve ended and did not run. \

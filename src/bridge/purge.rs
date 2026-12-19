@@ -202,7 +202,7 @@ impl Core {
         let admin = run.admin.clone();
         let player = self.shown_name(&uuid).to_string();
         let line = self.kick_line(&player, REASON);
-        let kick = OfficerAction::kick(&player, REASON, line, admin);
+        let kick = OfficerAction::kick(&player, uuid, REASON, line, admin);
         self.pass_gates(kick, Reply::Purge, now)
     }
 

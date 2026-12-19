@@ -39,20 +39,6 @@ pub(super) fn read_list(
     (later, feed(core, list, later))
 }
 
-fn promotion_audit(actions: &[Action]) -> Vec<Vec<(String, String)>> {
-    actions
-        .iter()
-        .filter_map(|action| match action {
-            Action::Audit { card, .. } => Some(facts_of(card)),
-            _ => None,
-        })
-        .collect()
-}
-
-fn field(name: &str, value: &str) -> (String, String) {
-    (name.into(), value.into())
-}
-
 #[test]
 fn the_daily_run_promotes_with_setrank_and_audits_each_promotion() {
     let rules = vec![
@@ -69,16 +55,22 @@ fn the_daily_run_promotes_with_setrank_and_audits_each_promotion() {
     );
     let promoted = "[MVP+] Alex was promoted from Member to Elite";
     let replied = core.handle(line(promoted), later + Duration::from_secs(6));
+    let audits: Vec<&Action> = replied
+        .iter()
+        .filter(|action| matches!(action, Action::Audit { .. }))
+        .collect();
+    let reason = "From Member to Elite, whose rule asks for 50,000 guild experience in 7 days and 200 days in the guild.";
+    let facts = [("Player", "Alex"), ("Reason", reason)];
     assert_eq!(
-        promotion_audit(&replied),
-        [vec![
-            field("Player", "Alex"),
-            field(
-                "Reason",
-                "From Member to Elite, whose rule asks for 50,000 guild experience in 7 days and 200 days in the guild."
-            ),
-            field("Reply", promoted),
-        ]]
+        audits,
+        [&entry_at(
+            "Member promoted",
+            promoted,
+            GREEN,
+            Some(ALEX),
+            &facts,
+            14
+        )]
     );
     let next = |core: &mut Core, after: Duration| {
         core.handle(Event::Tick, now + after)

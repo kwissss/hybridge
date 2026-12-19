@@ -70,6 +70,8 @@ pub struct Guild {
     // The rank change, which passes the officer's rank limit before it runs.
     pub(in crate::bridge) rank: Option<RankChange>,
     pub(in crate::bridge) player_check: Option<PlayerCheck>,
+    // The title of the audit entry of a success, for a command on a player.
+    pub(in crate::bridge) done: Option<&'static str>,
 }
 
 // What the player must be for the command to run, checked once the player directory gives the
@@ -91,6 +93,7 @@ const fn plain(
         prefix: false,
         rank: None,
         player_check: None,
+        done: None,
     }
 }
 
@@ -150,7 +153,10 @@ pub const MUTE: Definition = officer(
             kind: Kind::Text,
         },
     ],
-    plain(mute_line, muted),
+    Guild {
+        done: Some("Member muted"),
+        ..plain(mute_line, muted)
+    },
 );
 
 pub const UNMUTE: Definition = officer(
@@ -158,7 +164,10 @@ pub const UNMUTE: Definition = officer(
     "Unmute",
     "Unmute a guild member",
     &[PLAYER_OR_EVERYONE],
-    plain(unmute_line, unmuted),
+    Guild {
+        done: Some("Member unmuted"),
+        ..plain(unmute_line, unmuted)
+    },
 );
 
 // The notice of an invite names no one who acted.
@@ -182,6 +191,7 @@ pub const INVITE: Definition = officer(
         prefix: true,
         rank: Some(RankChange::OnJoining),
         player_check: Some(invitable),
+        done: Some("Player invited"),
         ..plain(invite_line, invited)
     },
 );
@@ -209,6 +219,7 @@ pub const KICK: Definition = officer(
             wrong: "player's name",
             doing: "Kicking",
         }),
+        done: Some("Member kicked"),
         ..plain(kick_line, kicked)
     },
 );
@@ -221,6 +232,7 @@ pub const PROMOTE: Definition = officer(
     Guild {
         rank: Some(RankChange::Up),
         player_check: Some(in_guild),
+        done: Some("Member promoted"),
         ..plain(promote_line, promoted)
     },
 );
@@ -233,6 +245,7 @@ pub const DEMOTE: Definition = officer(
     Guild {
         rank: Some(RankChange::Down),
         player_check: Some(in_guild),
+        done: Some("Member demoted"),
         ..plain(demote_line, demoted)
     },
 );
@@ -254,6 +267,7 @@ pub const SETRANK: Definition = officer(
     Guild {
         rank: Some(RankChange::Named),
         player_check: Some(in_guild),
+        done: Some("Rank changed"),
         ..plain(setrank_line, rank_set)
     },
 );
@@ -267,6 +281,7 @@ pub const ACCEPT: Definition = officer(
     Guild {
         explain: accept_explained,
         credit: false,
+        done: Some("Join request accepted"),
         ..plain(accept_line, accepted)
     },
 );

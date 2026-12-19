@@ -36,6 +36,22 @@ fn the_join_card(actions: Vec<Action>) -> Vec<Action> {
         .collect()
 }
 
+// The audit entry of an officer's invite, with the head once the player directory knows them.
+fn invite_entry(player: &str, uuid: Option<PlayerUuid>, reply: &str, color: u32) -> Action {
+    let title = if color == GREEN {
+        "Player invited"
+    } else {
+        "Invite"
+    };
+    entry(
+        title,
+        reply,
+        color,
+        uuid,
+        &[("Player", player), ("By", "<@7>")],
+    )
+}
+
 #[test]
 fn each_answer_to_an_invite_gets_a_clear_reply() {
     let cases = [
@@ -127,12 +143,15 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
             ],
             "{label}"
         );
-        let command = format!("/invite {player}");
+        let uuid = match player {
+            "Steve" => Some(STEVE),
+            _ => Some(members_page::BRIDGE_ACCOUNT),
+        };
         assert_eq!(
             core.handle(line(answer), now)[..2],
             [
                 result("t1", "Invite", reply, color),
-                audit("Invite", &command, reply, color),
+                invite_entry(player, uuid, reply, color),
             ],
             "{label}"
         );
@@ -169,7 +188,7 @@ fn inviting_a_member_or_a_banned_player_sends_nothing_and_says_why() {
             without_saves(invite(&mut core, "steve", now)),
             [
                 refused("Invite", reply),
-                audit("Invite", "/invite Steve", reply, RED),
+                invite_entry("Steve", Some(STEVE), reply, RED),
             ],
             "{label}"
         );
@@ -199,7 +218,7 @@ fn an_invite_waits_for_the_uuid_and_an_unknown_name_sends_nothing() {
         core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
         [
             result("t1", "Invite", reply, RED),
-            audit("Invite", "/invite NoSuchPlayer123", reply, RED),
+            invite_entry("NoSuchPlayer123", None, reply, RED),
         ]
     );
 }
@@ -293,7 +312,7 @@ fn an_invite_goes_out_unchecked_when_mojang_cannot_answer() {
             core.handle(line(INVITED), now)[..2],
             [
                 result("t1", "Invite", reply, GREEN),
-                audit("Invite", "/invite steve", reply, GREEN),
+                invite_entry("steve", None, reply, GREEN),
             ],
             "{label}"
         );
@@ -332,7 +351,7 @@ fn an_officer_invites_with_the_prefix_and_hears_the_outcome_in_the_channel() {
         core.handle(line(INVITED), now)[..2],
         [
             in_channel(answer("Invite", reply, GREEN)),
-            audit("Invite", "/invite Steve", reply, GREEN),
+            invite_entry("Steve", Some(STEVE), reply, GREEN),
         ]
     );
 }
@@ -345,7 +364,7 @@ fn an_invite_with_the_prefix_refuses_in_the_channel_after_the_checks() {
         without_saves(core.handle(prefix_invite("steve", &[OFFICER_ROLE]), now)),
         [
             in_channel(answer("Invite", reply, RED)),
-            audit("Invite", "/invite Steve", reply, RED),
+            invite_entry("Steve", Some(STEVE), reply, RED),
         ]
     );
     let (mut core, now) = ready_core();
@@ -360,7 +379,7 @@ fn an_invite_with_the_prefix_refuses_in_the_channel_after_the_checks() {
         core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
         [
             in_channel(answer("Invite", reply, RED)),
-            audit("Invite", "/invite steve", reply, RED),
+            invite_entry("steve", None, reply, RED),
         ]
     );
 }

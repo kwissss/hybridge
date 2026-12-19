@@ -45,7 +45,13 @@ fn a_role_given_invite_on_the_page_invites_with_the_slash_command_and_the_prefix
         core.handle(line(INVITED), now)[..2],
         [
             result("t1", "Invite", reply, GREEN),
-            audit("Invite", "/invite Steve", reply, GREEN),
+            entry(
+                "Player invited",
+                reply,
+                GREEN,
+                Some(STEVE),
+                &[("Player", "Steve"), ("By", "<@7>")]
+            ),
         ]
     );
     let later = now + Duration::from_secs(10);

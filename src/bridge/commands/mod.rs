@@ -216,6 +216,7 @@ pub fn failure_card(title: &str, text: &str) -> Card {
     Card::titled(title, text, RED)
 }
 
+// The audit entry of a command that names no player, or that stopped before it found one.
 pub fn audit_entry(
     title: &str,
     member: NonZeroU64,
@@ -223,13 +224,6 @@ pub fn audit_entry(
     reply: &str,
     color: u32,
 ) -> Card {
-    Card::titled(title, "", color).with_facts(audit_facts(member, command, reply))
-}
-
-pub fn audit_facts(member: NonZeroU64, command: &str, reply: &str) -> Vec<(String, String)> {
-    vec![
-        ("Member".into(), format!("<@{member}>")),
-        ("Command".into(), command.into()),
-        ("Reply".into(), reply.into()),
-    ]
+    let facts = [("By", format!("<@{member}>")), ("Command", command.into())];
+    Card::entry(color, None, title, reply, &facts, "")
 }

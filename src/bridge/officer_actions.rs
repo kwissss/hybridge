@@ -1,11 +1,11 @@
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use super::cards::{RED, YELLOW};
 use super::commands::approvals::Approval;
 use super::commands::moderation::Credit;
 use super::commands::run::level_text;
-use super::commands::{self, Definition, Level, audit_entry, audit_facts, failure_card, guild};
+use super::commands::{self, Definition, Level, audit_entry, failure_card, guild};
 use super::directory::{Missing, Player, Unknown};
 use super::limits::DailyLimit;
 use super::panel::PanelInput;
@@ -28,6 +28,8 @@ pub(super) struct OfficerAction {
     pub(super) lookup: Lookup,
     // Empty for an action other than a kick or a ban.
     pub(super) reason: String,
+    // The length of a mute.
+    pub(super) length: Option<Duration>,
     // The daily limit that the officer uses up when the action runs. None for an admin, for an
     // action without a limit, and for an action that belongs to another, such as the kick
     // after a ban.
@@ -189,6 +191,7 @@ impl OfficerAction {
             player: arguments.first().cloned().unwrap_or_default(),
             lookup: Lookup::NotNeeded(None),
             reason: String::new(),
+            length: None,
             limit: None,
             approval: Approval::NotNeeded,
             question: None,
@@ -199,10 +202,17 @@ impl OfficerAction {
     }
 
     // A kick that belongs to another action, the purge or a ban, so it counts against no limit.
-    pub(super) fn kick(player: &str, reason: &str, line: String, officer: Officer) -> Self {
+    pub(super) fn kick(
+        player: &str,
+        uuid: PlayerUuid,
+        reason: &str,
+        line: String,
+        officer: Officer,
+    ) -> Self {
         let arguments = [player.to_string(), reason.to_string()];
         Self {
             reason: reason.into(),
+            lookup: Lookup::NotNeeded(Some(uuid)),
             ..Self::new(&guild::KICK, &arguments, officer, Work::InGame(line))
         }
     }
@@ -230,27 +240,12 @@ impl OfficerAction {
         })
     }
 
-    pub(super) fn answered(self, outcome: Outcome) -> Vec<Action> {
+    pub(super) fn answered(self, outcome: Outcome, at: SystemTime) -> Vec<Action> {
         let (reply, color) = outcome.reply();
-        let audit = self.audit(&reply, color);
+        let audit = self.entry(&reply, color, Some(at));
         let card = Card::titled(self.definition.title, &reply, color);
         let answer = self.reply.and_then(|to| to.answer(card));
         answer.into_iter().chain([audit]).collect()
-    }
-
-    pub(super) fn audit(&self, reply: &str, color: u32) -> Action {
-        let title = self.definition.title;
-        let mut facts = audit_facts(self.officer.id, &self.command, reply);
-        if let Work::Invite {
-            rank: Some(rank), ..
-        } = &self.work
-        {
-            facts.push(("Rank".into(), rank.clone()));
-        }
-        if let Approval::By(approver) = self.approval {
-            facts.push(("Approved by".into(), format!("<@{approver}>")));
-        }
-        Action::audit(Card::titled(title, "", color).with_facts(facts))
     }
 
     // What the second officer sees once their approval starts the action.
@@ -309,9 +304,12 @@ impl Core {
         work: Work,
     ) -> OfficerAction {
         let level = officer.level;
+        // A known UUID shows the player's head on the audit entry.
+        let uuid = arguments.first().and_then(|player| self.uuid_of(player));
         OfficerAction {
             limit: DailyLimit::of(definition).filter(|_| level < Level::Admin),
             approval: self.approval(definition, level),
+            lookup: Lookup::NotNeeded(uuid),
             ..OfficerAction::new(definition, arguments, officer, work)
         }
     }

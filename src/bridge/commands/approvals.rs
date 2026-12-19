@@ -48,7 +48,7 @@ pub struct PendingApproval {
 }
 
 impl OfficerAction {
-    fn player_uuid(&self) -> Option<PlayerUuid> {
+    pub(in crate::bridge) fn player_uuid(&self) -> Option<PlayerUuid> {
         match self.lookup {
             Lookup::Found(uuid) | Lookup::NotNeeded(Some(uuid)) => Some(uuid),
             _ => None,

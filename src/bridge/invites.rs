@@ -2,11 +2,13 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::audit_entries::moderation_entry;
+use super::cards::escaped;
 use super::commands::guild;
 use super::directory::Player;
 use super::officer_actions::{Lookup, OfficerAction, Work};
 use super::runner::{Outcome, Owner};
-use super::{Action, Card, Core, Part, PlayerUuid};
+use super::{Action, Core, Part, PlayerUuid};
 
 // Hypixel keeps an offline invite until the player comes online, which the bridge cannot see,
 // so it keeps the officer as long as a waitlist offer holds a slot.
@@ -111,13 +113,14 @@ impl Core {
         now: Instant,
     ) -> Option<(SentInvite, Action)> {
         let invite = self.invites.sent.remove(&player.uuid)?;
-        let player = player.name.as_str();
+        let (uuid, player) = (player.uuid, player.name.as_str());
         if now >= invite.until {
             return None;
         }
         if let Some(rank) = &invite.rank {
             let owner = Owner::InviteRank {
                 player: player.into(),
+                uuid,
                 officer: invite.officer,
                 rank: rank.clone(),
             };
@@ -131,22 +134,26 @@ impl Core {
 // hand.
 pub(super) fn invite_rank_audit(
     player: String,
+    uuid: PlayerUuid,
     officer: NonZeroU64,
     rank: &str,
     outcome: Outcome,
 ) -> Action {
     let given = matches!(outcome, Outcome::Answered(_));
     let (mut reply, color) = outcome.reply();
-    if !given {
-        reply =
-            format!("{reply} {player} keeps the guild's default rank. Give {rank} with /setrank.");
-    }
-    Action::audit(
-        Card::titled(guild::SETRANK.title, "", color).with_facts(vec![
-            ("Player".into(), player),
-            ("Invited by".into(), format!("<@{officer}>")),
-            ("Rank".into(), rank.into()),
-            ("Reply".into(), reply),
-        ]),
-    )
+    let title = match given {
+        true => "Rank changed",
+        false => {
+            reply = format!(
+                "{reply} {player} keeps the guild's default rank. Give {rank} with /setrank."
+            );
+            guild::SETRANK.title
+        }
+    };
+    let facts = [
+        ("Player", escaped(&player)),
+        ("Invited by", format!("<@{officer}>")),
+        ("Rank", rank.into()),
+    ];
+    moderation_entry(title, &reply, color, Some(uuid), &facts)
 }

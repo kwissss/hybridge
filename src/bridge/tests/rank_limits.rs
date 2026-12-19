@@ -1,6 +1,6 @@
 use super::auto_links::uuid_for;
 use super::invite_ranks::{linked_officer, listed_core, ranked_guild};
-use super::moderation::{audit, refused, slash_interaction};
+use super::moderation::{refused, slash_interaction};
 use super::*;
 
 // The guild's members besides Steve, whom the directory already knows.
@@ -151,14 +151,14 @@ fn every_command_that_gives_a_rank_keeps_to_the_officers_rank_limit() {
                 [Action::SendInGame(line.into())],
                 "{label}"
             ),
-            Err(text) => assert_eq!(
-                actions,
-                [
-                    refused(guild_title(name), text),
-                    audit(guild_title(name), &label, text, RED),
-                ],
-                "{label}"
-            ),
+            Err(text) => {
+                assert_eq!(actions[..1], [refused(guild_title(name), text)], "{label}");
+                assert_eq!(
+                    entry_refusals(&actions),
+                    [(guild_title(name).to_string(), text.to_string())],
+                    "{label}"
+                );
+            }
         }
     }
 }

@@ -4,7 +4,7 @@ use super::invites::{INVITED, named};
 use super::join_requests::JOINED;
 use super::member_list::read_list;
 use super::members_page::{list_of, listed};
-use super::moderation::{OFFICER, audit, officer_slash, refused, slash_interaction};
+use super::moderation::{OFFICER, officer_slash, refused, slash_interaction};
 use super::*;
 
 // The bridge account is Staff, so it can give Officer, Veteran, Senior Member, and Member. The officer's
@@ -84,18 +84,18 @@ fn audits(actions: Vec<Action>) -> Vec<Action> {
         .collect()
 }
 
-fn rank_audit(reply: &str, color: u32) -> Action {
-    audited(titled(
-        "Set Rank",
-        "",
-        color,
-        &[
-            ("Player", "Steve"),
-            ("Invited by", "<@7>"),
-            ("Rank", "Veteran"),
-            ("Reply", reply),
-        ],
-    ))
+fn rank_audit(reply: &str, color: u32, at: u64) -> Action {
+    let title = if color == GREEN {
+        "Rank changed"
+    } else {
+        "Set Rank"
+    };
+    let facts = [
+        ("Player", "Steve"),
+        ("Invited by", "<@7>"),
+        ("Rank", "Veteran"),
+    ];
+    entry_at(title, reply, color, Some(STEVE), &facts, at)
 }
 
 // An officer invited Steve with Veteran, Hypixel took the invite, and Steve joined.
@@ -117,17 +117,14 @@ fn the_audit_entry_and_the_join_card_name_the_rank() {
     let reply = "Invited Steve, who has 5m to accept.";
     assert_eq!(
         audits(core.handle(line(INVITED), now + Duration::from_secs(6))),
-        [audited(titled(
-            "Invite",
-            "",
+        [entry_at(
+            "Player invited",
+            reply,
             GREEN,
-            &[
-                ("Member", "<@7>"),
-                ("Command", "/invite Steve veteran"),
-                ("Reply", reply),
-                ("Rank", "Veteran"),
-            ],
-        ))]
+            Some(STEVE),
+            &[("Player", "Steve"), ("By", "<@7>"), ("Rank", "Veteran")],
+            19,
+        )]
     );
     let joined = now + Duration::from_secs(60);
     let mut actions = core.handle(line(JOINED), joined);
@@ -151,7 +148,7 @@ fn the_answer_to_the_rank_after_the_join_is_audited() {
         (
             "research: given",
             Some(promoted),
-            rank_audit(promoted, GREEN),
+            rank_audit(promoted, GREEN, 74),
         ),
         (
             "refused",
@@ -160,6 +157,7 @@ fn the_answer_to_the_rank_after_the_join_is_audited() {
                 "Your guild rank does not have permission to use this! Steve keeps the guild's \
                  default rank. Give Veteran with /setrank.",
                 RED,
+                74,
             ),
         ),
         (
@@ -169,6 +167,7 @@ fn the_answer_to_the_rank_after_the_join_is_audited() {
                 "Hypixel did not answer. Steve keeps the guild's default rank. Give Veteran with \
                  /setrank.",
                 YELLOW,
+                84,
             ),
         ),
     ];
@@ -329,7 +328,14 @@ fn an_officer_gives_ranks_up_to_the_higher_of_their_guild_rank_and_rank_ceiling(
                 actions,
                 [
                     refused("Invite", text),
-                    audit("Invite", &format!("/invite Steve {rank}"), text, RED),
+                    entry_at(
+                        "Invite",
+                        text,
+                        RED,
+                        Some(STEVE),
+                        &[("Player", "Steve"), ("By", "<@7>")],
+                        13,
+                    ),
                 ],
                 "{label}: {rank}"
             ),

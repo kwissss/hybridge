@@ -331,8 +331,9 @@ impl Core {
                 promotion.rule.conditions().join(" and ")
             );
             let owner = Owner::Audit {
-                title: "Automatic rank",
+                titles: ("Automatic rank", "Member promoted"),
                 player: promotion.name.clone(),
+                uuid: self.uuid_of(&promotion.name),
                 reason,
             };
             let feature = Some(Feature::AutoRanks);

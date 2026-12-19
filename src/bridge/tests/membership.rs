@@ -1,5 +1,5 @@
 use super::moderation::{
-    audit, modal_interaction, officer_slash, press, slash_interaction, submit,
+    audit, audit_at, modal_interaction, officer_slash, press, slash_interaction, submit,
 };
 use super::*;
 
@@ -162,7 +162,7 @@ fn leave_without_an_answer_says_so_and_audits_it() {
                 token: "t1".into(),
                 card: answer("Leave", text, RED)
             },
-            audit("Leave", "/leave", text, RED),
+            audit_at("Leave", "/leave", text, RED, 12),
         ]
     );
 }

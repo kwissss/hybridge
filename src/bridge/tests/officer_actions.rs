@@ -355,11 +355,15 @@ fn ban_invite_and_promote_refuse_a_player_with_an_audit_entry() {
             false => refused(title, text),
         };
         match refusal {
-            Some(text) => assert_eq!(
-                without_saves(actions),
-                [reply(text), audit(title, command, text, RED)],
-                "{command}"
-            ),
+            Some(text) => {
+                let actions = without_saves(actions);
+                assert_eq!(actions[..1], [reply(text)], "{command}");
+                assert_eq!(
+                    entry_refusals(&actions),
+                    [(title.to_string(), text.to_string())],
+                    "{command}"
+                );
+            }
             None => assert_eq!(
                 sends_over_time(&mut core, actions, now),
                 [Action::SendInGame("g invite NoSuchPlayer123".into())],

@@ -1,7 +1,8 @@
 use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
-use super::cards::{GREEN, YELLOW, unix};
+use super::audit_entries::moderation_entry;
+use super::cards::{GREEN, YELLOW, escaped, unix};
 use super::commands::approvals::Approval;
 use super::commands::bans::BAN;
 use super::commands::guild;
@@ -53,16 +54,16 @@ fn ends(ban: &Ban) -> String {
 }
 
 fn ban_audit(ban: &Ban, player: &str, approval: Approval) -> Action {
-    let mut fields = vec![
-        ("Member".into(), format!("<@{}>", ban.officer)),
-        ("Player".into(), player.into()),
-        ("Reason".into(), ban.reason.clone()),
-        ("Ends".into(), ends(ban)),
+    let mut facts = vec![
+        ("Player", escaped(player)),
+        ("By", format!("<@{}>", ban.officer)),
+        ("Reason", ban.reason.clone()),
+        ("Until", ends(ban)),
     ];
     if let Approval::By(approver) = approval {
-        fields.push(("Approved by".into(), format!("<@{approver}>")));
+        facts.push(("Approved by", format!("<@{approver}>")));
     }
-    Action::audit(Card::titled("Ban", "", GREEN).with_facts(fields))
+    moderation_entry("Player banned", "", GREEN, Some(ban.uuid), &facts)
 }
 
 impl Core {
@@ -171,7 +172,8 @@ impl Core {
         } else {
             let line = self.kick_line(&player, &ban.reason);
             let level = action.officer.level;
-            let mut kick = OfficerAction::kick(&player, &ban.reason, line, action.officer);
+            let officer = action.officer;
+            let mut kick = OfficerAction::kick(&player, ban.uuid, &ban.reason, line, officer);
             // An approved ban brings its kick along.
             kick.approval = match action.approval {
                 Approval::By(approver) => Approval::By(approver),
@@ -222,12 +224,13 @@ impl Core {
     pub(super) fn lift_ban(&mut self, index: usize, officer: NonZeroU64) -> Vec<Action> {
         let ban = self.bans.list.remove(index);
         let player = self.shown_name(&ban.uuid).to_string();
+        let facts = [
+            ("Player", escaped(&player)),
+            ("By", format!("<@{officer}>")),
+        ];
         vec![
             Action::Save(Part::Bans(self.bans.list.clone())),
-            Action::audit(Card::titled("Unban", "", GREEN).with_facts(vec![
-                ("Member".into(), format!("<@{officer}>")),
-                ("Player".into(), player),
-            ])),
+            moderation_entry("Ban lifted", "", GREEN, Some(ban.uuid), &facts),
         ]
     }
 
@@ -243,8 +246,11 @@ impl Core {
         }
         let mut actions = vec![Action::Save(Part::Bans(self.bans.list.clone()))];
         actions.extend(ended.iter().map(|ban| {
-            let text = format!("The ban of {} ended.", self.shown_name(&ban.uuid));
-            Action::audit(Card::titled("Ban", &text, YELLOW))
+            let facts = [
+                ("Player", escaped(self.shown_name(&ban.uuid))),
+                ("Reason", ban.reason.clone()),
+            ];
+            moderation_entry("Ban ended", "", YELLOW, Some(ban.uuid), &facts)
         }));
         actions
     }
