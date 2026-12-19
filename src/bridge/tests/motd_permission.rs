@@ -74,8 +74,9 @@ fn without_modify_guild_motd_the_page_greys_its_buttons_and_says_why_at_the_top(
     );
     assert!(buttons_disabled(panel, true), "{panel:#?}");
     assert_eq!(panel.color, YELLOW);
+    // Without a scheduled MOTD, nothing waits, so the overview lists no problem.
     let overview = page(&mut core, "overview", now);
-    assert!(overview.contains(&format!("↳ {OFF}")), "{overview}");
+    assert!(!overview.contains(OFF), "{overview}");
 }
 
 #[test]

@@ -296,6 +296,10 @@ impl Core {
     pub(super) fn disabled_lines(&self) -> Vec<String> {
         self.disabled()
             .into_iter()
+            // MOTD changes only wait for an officer, unless a scheduled MOTD waits too.
+            .filter(|disabled| {
+                disabled.feature != Feature::MotdChanges || self.motd.schedule.is_some()
+            })
             .map(|disabled| notice(&format!("{} off", disabled.what), &disabled.until))
             .collect()
     }
