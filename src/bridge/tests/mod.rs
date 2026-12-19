@@ -51,6 +51,7 @@ mod logout;
 mod lookup_fetches;
 mod lookups;
 mod member_card;
+mod member_card_buttons;
 mod member_list;
 mod members_page;
 mod membership;
