@@ -522,6 +522,10 @@ pub fn spawn(
 }
 
 #[cfg(test)]
+mod database_tests;
+#[cfg(test)]
 mod link_tests;
+#[cfg(test)]
+mod player_tests;
 #[cfg(test)]
 mod tests;

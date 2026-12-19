@@ -1,0 +1,128 @@
+use super::tests::{Folder, kept, member, save};
+use super::*;
+use crate::bridge::tests::{POLARBLUNK, STEVE, player_uuid};
+use crate::bridge::{Departure, JoinDate, Kick, PlayerName};
+
+#[test]
+fn last_seen_survives_a_restart() {
+    let folder = Folder::new("last-seen");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).last_seen, []);
+    let seen = |uuid: PlayerUuid, at: u64| Seen {
+        uuid,
+        at: UNIX_EPOCH + Duration::from_secs(at),
+    };
+    save(
+        &store,
+        Part::LastSeen(vec![
+            seen(STEVE, 1_700_000_000),
+            seen(POLARBLUNK, 1_700_000_100),
+        ]),
+    );
+    save(&store, Part::LastSeen(vec![seen(STEVE, 1_700_000_200)]));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).last_seen, [seen(STEVE, 1_700_000_200)]);
+}
+
+#[test]
+fn player_names_survive_a_restart() {
+    let folder = Folder::new("player-names");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).player_names, []);
+    let named = |uuid: PlayerUuid, name: &str, at: u64| PlayerName {
+        uuid,
+        name: name.into(),
+        at: UNIX_EPOCH + Duration::from_secs(at),
+    };
+    let other = player_uuid("0123456789abcdef0123456789abcdef");
+    save(
+        &store,
+        Part::PlayerNames(vec![
+            named(STEVE, "Steve", 1_700_000_000),
+            named(POLARBLUNK, "PolarBlunk", 1_700_000_100),
+        ]),
+    );
+    save(
+        &store,
+        Part::PlayerNames(vec![
+            named(STEVE, "Alex", 1_700_000_200),
+            named(other, "POLARBLUNK", 1_700_000_300),
+        ]),
+    );
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(
+        kept(&store).player_names,
+        [
+            named(STEVE, "Alex", 1_700_000_200),
+            named(other, "POLARBLUNK", 1_700_000_300)
+        ]
+    );
+}
+
+#[test]
+fn join_dates_survive_a_restart_by_uuid() {
+    let folder = Folder::new("join-dates");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).join_dates, []);
+    let date = |uuid: PlayerUuid, joined: u64, celebrated: Option<u64>| JoinDate {
+        uuid,
+        joined: UNIX_EPOCH + Duration::from_secs(joined),
+        celebrated: celebrated.map(|at| UNIX_EPOCH + Duration::from_secs(at)),
+    };
+    save(
+        &store,
+        Part::JoinDates(vec![date(STEVE, 1_700_000_000, None)]),
+    );
+    save(
+        &store,
+        Part::JoinDates(vec![
+            date(STEVE, 1_700_000_000, Some(1_731_546_000)),
+            date(POLARBLUNK, 1_600_000_000, None),
+        ]),
+    );
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(
+        kept(&store).join_dates,
+        [
+            date(STEVE, 1_700_000_000, Some(1_731_546_000)),
+            date(POLARBLUNK, 1_600_000_000, None)
+        ]
+    );
+}
+
+#[test]
+fn departures_keep_every_row_across_a_restart() {
+    let folder = Folder::new("departures");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).departures, []);
+    let departure = |at: u64, kick: Option<Kick>| Departure {
+        uuid: STEVE,
+        at: UNIX_EPOCH + Duration::from_secs(at),
+        kick,
+    };
+    let rows = [
+        departure(1_600_000_000, None),
+        departure(
+            1_650_000_000,
+            Some(Kick::Game {
+                by: Some(player_uuid("ec561538f3fd461daff5086b22154bce")),
+            }),
+        ),
+        departure(1_660_000_000, Some(Kick::Game { by: None })),
+        departure(
+            1_700_000_000,
+            Some(Kick::Discord {
+                officer: member(1_234_567_890_123_456_789),
+                reason: "spam".into(),
+            }),
+        ),
+    ];
+    save(&store, Part::Departures(rows[..1].to_vec()));
+    save(&store, Part::Departures(rows.to_vec()));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).departures, rows);
+}

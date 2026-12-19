@@ -1,15 +1,14 @@
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use super::*;
-use crate::bridge::tests::{ALEX, POLARBLUNK, STEVE, player_uuid};
+use crate::bridge::tests::{ALEX, STEVE, player_uuid};
 use crate::bridge::{
-    Ban, DailyLimit, Departure, InactivityNotice, JoinDate, Kick, LimitUse, MessageRef,
-    MotdSchedule, Offer, PendingApproval, PlayerName, RankRule, RolePermissions, WaitlistState,
+    Ban, DailyLimit, InactivityNotice, LimitUse, MessageRef, MotdSchedule, Offer, PendingApproval,
+    RankRule, RolePermissions, WaitlistState,
 };
 
 // Each test gets its own folder, so the tests can run at the same time.
-pub(super) struct Folder(PathBuf);
+pub(super) struct Folder(pub(super) PathBuf);
 
 impl Folder {
     pub(super) fn new(name: &str) -> Self {
@@ -181,187 +180,6 @@ fn pending_approval_requests_survive_a_restart() {
 }
 
 #[test]
-fn the_microsoft_token_is_replaced_and_kept() {
-    let folder = Folder::new("token");
-    let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.microsoft_token(), None);
-    store.save_microsoft_token("first");
-    store.save_microsoft_token("second");
-    drop(store);
-    let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.microsoft_token().as_deref(), Some("second"));
-}
-
-#[test]
-fn a_setting_change_keeps_the_value_and_a_history_row() {
-    let folder = Folder::new("settings");
-    let store = Store::open(&folder.database()).unwrap();
-    let at = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
-    let set = Change {
-        at,
-        member: member(42),
-        setting: "discord.officer_channel".into(),
-        old: None,
-        new: Some("55".into()),
-    };
-    let reset = Change {
-        at: at + Duration::from_secs(60),
-        old: Some("55".into()),
-        new: None,
-        ..set.clone()
-    };
-    let prefix = Change {
-        setting: "commands.prefix".into(),
-        new: Some("?".into()),
-        ..set.clone()
-    };
-    store.change_setting(&set).unwrap();
-    store.change_setting(&prefix).unwrap();
-    assert_eq!(
-        store.settings(),
-        [
-            ("commands.prefix".to_string(), "?".to_string()),
-            ("discord.officer_channel".to_string(), "55".to_string()),
-        ]
-    );
-    // A change of kept state leaves the settings alone.
-    let rules = Change {
-        setting: "rank rules".into(),
-        old: Some("none".into()),
-        new: Some("Member".into()),
-        ..set.clone()
-    };
-    store.record_change(&rules).unwrap();
-    store.change_setting(&reset).unwrap();
-    drop(store);
-    let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(
-        store.settings(),
-        [("commands.prefix".to_string(), "?".to_string())]
-    );
-    assert_eq!(kept(&store).history, [reset, rules, prefix, set]);
-}
-
-#[test]
-fn a_refreshed_token_replaces_only_the_token_it_came_from() {
-    let folder = Folder::new("token-refresh");
-    let store = Store::open(&folder.database()).unwrap();
-    store.save_microsoft_token("old");
-    store.replace_microsoft_token("old", "refreshed");
-    assert_eq!(store.microsoft_token().as_deref(), Some("refreshed"));
-    // A /logout between the read and the refresh cleared the token.
-    store.clear_microsoft_token();
-    store.replace_microsoft_token("refreshed", "late");
-    assert_eq!(store.microsoft_token(), None);
-}
-
-#[test]
-fn a_database_from_a_newer_version_stops_the_start() {
-    let folder = Folder::new("newer");
-    drop(Store::open(&folder.database()).unwrap());
-    let connection = Connection::open(folder.database()).unwrap();
-    connection.pragma_update(None, "user_version", 2).unwrap();
-    drop(connection);
-    let Err(err) = Store::open(&folder.database()) else {
-        panic!("a newer database opened");
-    };
-    let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
-    assert_eq!(
-        err.to_string(),
-        "/config/hybridge.db has schema version 2, but this Hybridge knows only up to 1, so \
-         start the newer Hybridge that wrote it"
-    );
-}
-
-fn backups(folder: &Folder) -> Vec<String> {
-    let mut names: Vec<String> = std::fs::read_dir(&folder.0)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-        .filter(|name| name.ends_with(".bak"))
-        .collect();
-    names.sort();
-    names
-}
-
-#[test]
-fn a_fresh_or_current_database_gets_no_copy() {
-    let folder = Folder::new("no-backup");
-    drop(Store::open(&folder.database()).unwrap());
-    drop(Store::open(&folder.database()).unwrap());
-    assert_eq!(backups(&folder), Vec::<String>::new());
-}
-
-#[test]
-fn only_the_bridge_user_can_read_the_database() {
-    let folder = Folder::new("mode");
-    let store = Store::open(&folder.database()).unwrap();
-    store.save_microsoft_token("secret");
-    let mode = std::fs::metadata(folder.database())
-        .unwrap()
-        .permissions()
-        .mode();
-    assert_eq!(mode & 0o777, 0o600);
-}
-
-#[test]
-fn last_seen_survives_a_restart() {
-    let folder = Folder::new("last-seen");
-    let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(kept(&store).last_seen, []);
-    let seen = |uuid: PlayerUuid, at: u64| Seen {
-        uuid,
-        at: UNIX_EPOCH + Duration::from_secs(at),
-    };
-    save(
-        &store,
-        Part::LastSeen(vec![
-            seen(STEVE, 1_700_000_000),
-            seen(POLARBLUNK, 1_700_000_100),
-        ]),
-    );
-    save(&store, Part::LastSeen(vec![seen(STEVE, 1_700_000_200)]));
-    drop(store);
-    let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(kept(&store).last_seen, [seen(STEVE, 1_700_000_200)]);
-}
-
-#[test]
-fn player_names_survive_a_restart() {
-    let folder = Folder::new("player-names");
-    let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(kept(&store).player_names, []);
-    let named = |uuid: PlayerUuid, name: &str, at: u64| PlayerName {
-        uuid,
-        name: name.into(),
-        at: UNIX_EPOCH + Duration::from_secs(at),
-    };
-    let other = player_uuid("0123456789abcdef0123456789abcdef");
-    save(
-        &store,
-        Part::PlayerNames(vec![
-            named(STEVE, "Steve", 1_700_000_000),
-            named(POLARBLUNK, "PolarBlunk", 1_700_000_100),
-        ]),
-    );
-    save(
-        &store,
-        Part::PlayerNames(vec![
-            named(STEVE, "Alex", 1_700_000_200),
-            named(other, "POLARBLUNK", 1_700_000_300),
-        ]),
-    );
-    drop(store);
-    let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(
-        kept(&store).player_names,
-        [
-            named(STEVE, "Alex", 1_700_000_200),
-            named(other, "POLARBLUNK", 1_700_000_300)
-        ]
-    );
-}
-
-#[test]
 fn the_waitlist_survives_a_restart() {
     let folder = Folder::new("waitlist");
     let store = Store::open(&folder.database()).unwrap();
@@ -441,38 +259,6 @@ fn the_motd_schedule_survives_a_restart() {
 }
 
 #[test]
-fn join_dates_survive_a_restart_by_uuid() {
-    let folder = Folder::new("join-dates");
-    let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(kept(&store).join_dates, []);
-    let date = |uuid: PlayerUuid, joined: u64, celebrated: Option<u64>| JoinDate {
-        uuid,
-        joined: UNIX_EPOCH + Duration::from_secs(joined),
-        celebrated: celebrated.map(|at| UNIX_EPOCH + Duration::from_secs(at)),
-    };
-    save(
-        &store,
-        Part::JoinDates(vec![date(STEVE, 1_700_000_000, None)]),
-    );
-    save(
-        &store,
-        Part::JoinDates(vec![
-            date(STEVE, 1_700_000_000, Some(1_731_546_000)),
-            date(POLARBLUNK, 1_600_000_000, None),
-        ]),
-    );
-    drop(store);
-    let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(
-        kept(&store).join_dates,
-        [
-            date(STEVE, 1_700_000_000, Some(1_731_546_000)),
-            date(POLARBLUNK, 1_600_000_000, None)
-        ]
-    );
-}
-
-#[test]
 fn rank_rules_in_their_order_and_the_last_run_survive_a_restart() {
     let folder = Folder::new("rank-rules");
     let store = Store::open(&folder.database()).unwrap();
@@ -525,62 +311,4 @@ fn the_last_skyblock_version_survives_a_restart() {
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).skyblock_version.as_deref(), Some("0.28.0.12"));
-}
-
-#[test]
-fn departures_keep_every_row_across_a_restart() {
-    let folder = Folder::new("departures");
-    let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(kept(&store).departures, []);
-    let departure = |at: u64, kick: Option<Kick>| Departure {
-        uuid: STEVE,
-        at: UNIX_EPOCH + Duration::from_secs(at),
-        kick,
-    };
-    let rows = [
-        departure(1_600_000_000, None),
-        departure(
-            1_650_000_000,
-            Some(Kick::Game {
-                by: Some(player_uuid("ec561538f3fd461daff5086b22154bce")),
-            }),
-        ),
-        departure(1_660_000_000, Some(Kick::Game { by: None })),
-        departure(
-            1_700_000_000,
-            Some(Kick::Discord {
-                officer: member(1_234_567_890_123_456_789),
-                reason: "spam".into(),
-            }),
-        ),
-    ];
-    save(&store, Part::Departures(rows[..1].to_vec()));
-    save(&store, Part::Departures(rows.to_vec()));
-    drop(store);
-    let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(kept(&store).departures, rows);
-}
-
-#[test]
-fn a_failed_write_reports_its_error_and_keeps_nothing() {
-    let folder = Folder::new("no-journal");
-    let store = Store::open(&folder.database()).unwrap();
-    let ban = Ban {
-        uuid: STEVE,
-        reason: "griefing".into(),
-        officer: member(1),
-        at: UNIX_EPOCH,
-        until: None,
-    };
-    // SQLite cannot create its journal where a folder has the journal's name.
-    let journal = folder.0.join("hybridge.db-journal");
-    std::fs::create_dir(&journal).unwrap();
-    let Err(err) = store.save(&Part::Bans(vec![ban.clone()]), UNIX_EPOCH) else {
-        panic!("a write went through without a journal");
-    };
-    assert_eq!(err.to_string(), "disk I/O error");
-    std::fs::remove_dir(&journal).unwrap();
-    assert_eq!(kept(&store).bans, []);
-    save(&store, Part::Bans(vec![ban.clone()]));
-    assert_eq!(kept(&store).bans, [ban]);
 }
