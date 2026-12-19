@@ -206,3 +206,17 @@ fn the_audit_entry_of_an_auto_link_escapes_the_name() {
         "{actions:?}"
     );
 }
+
+#[test]
+fn the_notice_of_a_muted_linked_member_escapes_the_name() {
+    let (mut core, now) = connected_core_with(linked());
+    core.handle(line("[MVP++] Boss has muted [VIP] _Steve_K_ for 1h"), now);
+    let mut said = discord("Alice", "hi");
+    if let Event::DiscordMessage(message) = &mut said {
+        message.user = NonZeroU64::new(9).unwrap();
+    }
+    assert_eq!(
+        first_card(&core.handle(said, now)),
+        "Alice, \\_Steve\\_K\\_ is muted in guild chat for 1h 0m more, so this message didn't reach the game."
+    );
+}
