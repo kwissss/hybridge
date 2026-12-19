@@ -7,6 +7,7 @@ use super::guild_ranks::Rank;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, PanelButton, Select, Style, button};
 use super::setting::{Key, SettingValue};
+use super::setting_value::SettingKind;
 
 // How a page shows a setting: a title, a line under it that says what the setting does, and the
 // word on its control, which is the menu's placeholder or the form button's label. The setting's
@@ -275,9 +276,13 @@ impl Core {
     }
 }
 
-// The note of a setting that belongs to a switch starts with the switch's name.
+// The note of a setting that belongs to a switch starts with the switch's name. A setting of a
+// menu, such as the chat look, shows on the menu's own page, so its note leaves the name out.
 fn for_switch(key: Key, note: String) -> String {
-    let Some(belongs) = key.belongs() else {
+    let Some(belongs) = key
+        .belongs()
+        .filter(|b| b.switch.kind() == SettingKind::Flag)
+    else {
         return note;
     };
     let title = belongs.switch.field().title;
