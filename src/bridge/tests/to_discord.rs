@@ -310,3 +310,40 @@ fn bridge_account_lines_stay_in_the_game() {
         )]
     );
 }
+
+#[test]
+fn a_new_login_under_a_new_name_keeps_the_new_name_in_the_game() {
+    let mut core = core_from(settings());
+    let now = Instant::now();
+    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    let steps = [
+        (
+            Event::BridgeAccount {
+                name: "Bridgy".into(),
+                uuid: members_page::BRIDGE_ACCOUNT,
+            },
+            vec![],
+        ),
+        (
+            line("Guild > [VIP+] Bridgy [GM]: Alice: hello"),
+            vec![Action::SetAccountState(AccountState::Speaking)],
+        ),
+        (line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: hi"), vec![]),
+    ];
+    for (step, (event, expected)) in steps.into_iter().enumerate() {
+        assert_eq!(
+            without_last_seen(core.handle(event, now)),
+            expected,
+            "step {step}"
+        );
+    }
+    assert_eq!(
+        core.handle(Event::Tick, now + Duration::from_secs(1)),
+        [chat_post(
+            GUILD_CHANNEL,
+            vec![embed("KRISTIAAAAAAAAAN", GRAY, &["hi"])],
+            Chat::Guild,
+            1
+        )]
+    );
+}

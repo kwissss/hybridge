@@ -42,6 +42,8 @@ struct Session {
     held: Option<String>,
     // A handle for /logout, which stops the client from outside its handler.
     client: Option<Client>,
+    // Hypixel could not verify the username, so the client stopped for a new login.
+    relogin: bool,
 }
 
 // azalea needs a Default state, so the channels are optional although run always sets them.
@@ -66,6 +68,8 @@ pub async fn run(
 ) {
     let http = login_client();
     let to_minecraft = Arc::new(Mutex::new(to_minecraft));
+    // A new login after a refused username keeps the failures in a row, so the wait grows.
+    let mut carried_failures = 0;
     loop {
         let mut failures = 0;
         let account = loop {
@@ -87,7 +91,10 @@ pub async fn run(
                     .expect("a simple UUID is 32 lowercase hex digits"),
             })
             .await;
-        let session: Arc<Mutex<Session>> = Arc::default();
+        let session = Arc::new(Mutex::new(Session {
+            failures: std::mem::take(&mut carried_failures),
+            ..Session::default()
+        }));
         let client = ClientBuilder::new()
             .set_handler(handle)
             .reconnect_after(FIRST_DELAY)
@@ -100,7 +107,20 @@ pub async fn run(
         tokio::pin!(client);
         tokio::select! {
             _ = &mut client => {
-                error!("the Minecraft client stopped, logging in again");
+                let relogin = {
+                    let session = session
+                        .lock()
+                        .expect("no handler panics while it holds the lock");
+                    session.relogin.then_some(session.failures)
+                };
+                match relogin {
+                    Some(failures) => {
+                        info!("Hypixel could not verify the username, logging in again");
+                        tokio::time::sleep(backoff(failures)).await;
+                        carried_failures = failures;
+                    }
+                    None => error!("the Minecraft client stopped, logging in again"),
+                }
                 continue;
             }
             Some(()) = logout.recv() => info!("logging out of Minecraft for /logout"),
@@ -228,6 +248,13 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                 if stop_reason(&reason).is_some() {
                     client.ecs.write().remove_resource::<AutoReconnectDelay>();
                 }
+                // azalea reconnects with the account of the first login, whose name or session
+                // Hypixel no longer accepts, so only a new login can get in.
+                if needs_new_login(&reason) {
+                    session.relogin = true;
+                    client.ecs.write().remove_resource::<AutoReconnectDelay>();
+                    client.exit();
+                }
                 if !reason.is_empty() {
                     closed = Some(Event::Closed(reason));
                 }
@@ -248,6 +275,12 @@ async fn handle(client: Client, event: GameEvent, state: State) {
     for event in closed.into_iter().chain([event]) {
         let _ = events.send(event).await;
     }
+}
+
+fn needs_new_login(reason: &str) -> bool {
+    reason
+        .to_ascii_lowercase()
+        .contains("failed to verify username")
 }
 
 // Walks the components in the order that azalea's own text conversion uses.

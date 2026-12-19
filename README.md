@@ -193,6 +193,7 @@ Each variable also has a `_FILE` form that reads the value from a file. If a var
 - The database `hybridge.db` holds the Microsoft refresh token, so protect its backups like the bridge account.
 - If Hybridge cannot write to the database, for example because the disk is full, it posts an alert in the log channel, and another one when a write works again. Until then, changes stay in memory, and a restart loses them.
 - After a lost connection, Hybridge reconnects with a growing wait, up to 5 minutes. Some disconnects stop the reconnects until you restart Hybridge. These are a ban or a block, a login of the bridge account from somewhere else, and a Minecraft version that Hypixel refuses.
+- If Hypixel cannot verify the username of the bridge account, for example after a name change, Hybridge logs in to Minecraft again with the same growing wait. The Microsoft login stays, so nobody needs to open a new login link.
 
 ### Backup and restore
 
