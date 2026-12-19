@@ -11,24 +11,7 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, GuildMarker};
 
 use super::http::send;
-use crate::bridge::{Argument, Definition, Kind, all_commands};
-
-// A command with subcommands cannot run alone, so /config takes its area as a choice.
-const CONFIG_AREAS: [(&str, &str); 10] = [
-    ("channels", "Channels"),
-    ("access", "Access: officer and admin roles"),
-    ("roles", "Role sync: roles and nicknames from links"),
-    (
-        "messages",
-        "Messages: chat style, command prefix, links, filtered words",
-    ),
-    ("notifications", "Guild notifications"),
-    ("hypixel", "Hypixel API key"),
-    ("motd", "MOTD: the guild's message of the day"),
-    ("members", "Member list"),
-    ("bans", "Bans"),
-    ("joining", "Joining: auto-accept and the waitlist"),
-];
+use crate::bridge::{Argument, Definition, Kind, all_commands, config_areas};
 
 #[expect(
     deprecated,
@@ -66,14 +49,14 @@ pub async fn register_commands(
             )
         })
         .collect();
+    // A command with subcommands cannot run alone, so /config takes its area as a choice.
     let area = CommandOption {
         choices: Some(
-            CONFIG_AREAS
-                .iter()
+            config_areas()
                 .map(|(value, name)| CommandOptionChoice {
-                    name: (*name).into(),
+                    name,
                     name_localizations: None,
-                    value: CommandOptionChoiceValue::String((*value).into()),
+                    value: CommandOptionChoiceValue::String(value.into()),
                 })
                 .collect(),
         ),

@@ -120,6 +120,14 @@ pages! {
     Hypixel in BridgeTopic, "Hypixel" => settings_pages::HYPIXEL,
 }
 
+// Each page but the overview, by its name and its way from the overview, for /config's choices.
+pub fn config_areas() -> impl Iterator<Item = (&'static str, String)> {
+    AREAS
+        .into_iter()
+        .filter(|&area| area != Area::Overview)
+        .map(|area| (area.page().name, area.path()))
+}
+
 impl Area {
     fn find(name: &str) -> Option<Area> {
         AREAS.into_iter().find(|area| area.page().name == name)
