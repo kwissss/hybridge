@@ -32,11 +32,28 @@ fn without_a_key_the_list_holds_the_members_not_seen_for_longer_than_the_conditi
          Alex · Member · seen <t:1690000000:R>"
     );
     assert_eq!(
-        buttons(panel)[..2],
+        buttons(panel),
         [
             ("Kick 1 member", "cfg:900:purge:kick", Style::Danger),
-            ("Cancel", "cfg:900:purge:cancel", Style::Secondary),
+            ("Back", "cfg:900:purge:cancel", Style::Secondary),
         ]
+    );
+}
+
+#[test]
+fn an_empty_list_has_one_back_to_the_purge_page_and_no_reset() {
+    let (mut core, later) =
+        listed_without_key((stay(Some(3650), None), Kept::default()), four_members());
+    let actions = core.handle(click("purge:review", &[], "b1"), later);
+    let panel = panel_of(&actions);
+    assert!(
+        text(panel).contains("\nNo member fails the stay conditions."),
+        "{}",
+        text(panel)
+    );
+    assert_eq!(
+        buttons(panel),
+        [("Back", "cfg:900:purge:cancel", Style::Secondary)]
     );
 }
 

@@ -9,7 +9,7 @@ use super::components::{Paging, Parts};
 use super::connection::NOT_CONNECTED;
 use super::officer_actions::Asker;
 use super::panel::PanelInput;
-use super::panel_pages::{Answer, Area, Blocks, Page, Summary};
+use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, page_button};
 use super::purge::{PurgeRun, Review};
 use super::setting::{Key, SettingValue};
@@ -23,6 +23,12 @@ pub(super) static PAGE: Page = Page {
     opened: |core, _, now| core.read_guild_data(now),
     control: |core, click| core.purge_control(click.panel, click.action, click.input, click.now),
     closed: |core, panel| core.purge_closed(panel),
+    back: |core, _| {
+        core.purge
+            .review
+            .is_some()
+            .then(|| Control::Page(Area::Purge, "cancel".into()))
+    },
     ..Page::new(
         "purge",
         Level::Admin,
@@ -147,16 +153,7 @@ fn review_blocks(panel: NonZeroU64, review: &Review) -> Vec<Block> {
         if review.unseen > 0 {
             text.push_str(&unseen_note(review.unseen));
         }
-        return vec![
-            Block::Text(text),
-            Block::Buttons(vec![page_button(
-                panel,
-                Area::Purge,
-                "cancel",
-                "Back",
-                Style::Secondary,
-            )]),
-        ];
+        return vec![Block::Text(text)];
     }
     let paging = Paging::new(count, review.page);
     let mut lines = vec![if count == 1 {
@@ -177,16 +174,13 @@ fn review_blocks(panel: NonZeroU64, review: &Review) -> Vec<Block> {
     }
     let mut blocks = vec![Block::Text(text)];
     blocks.extend(paging.buttons(panel, Area::Purge));
-    blocks.push(Block::Buttons(vec![
-        page_button(
-            panel,
-            Area::Purge,
-            "kick",
-            &format!("Kick {}", plural(count as u64, "member")),
-            Style::Danger,
-        ),
-        page_button(panel, Area::Purge, "cancel", "Cancel", Style::Secondary),
-    ]));
+    blocks.push(Block::Buttons(vec![page_button(
+        panel,
+        Area::Purge,
+        "kick",
+        &format!("Kick {}", plural(count as u64, "member")),
+        Style::Danger,
+    )]));
     blocks
 }
 

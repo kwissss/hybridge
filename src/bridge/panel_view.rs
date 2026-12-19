@@ -178,17 +178,21 @@ impl Core {
         }
     }
 
-    // Back, and Reset to defaults while the page has a changed setting, or the question of a
-    // pressed Reset to defaults.
+    // Back, and Reset to defaults while the page shows its settings and one is changed, or the
+    // question of a pressed Reset to defaults.
     fn bottom_row(&self, panel: NonZeroU64, area: Area) -> Vec<Block> {
         if self.panels.asks_reset(panel) {
             return reset_question(panel, area);
         }
-        let back = (area.page().back)(self, panel).unwrap_or(Control::Area(area.parent()));
+        let inside = (area.page().back)(self, panel);
+        let back = inside.clone().unwrap_or(Control::Area(area.parent()));
         let mut row = vec![button(panel, back, "Back", Style::Secondary)];
-        if area.keys().iter().any(|&key| {
-            self.settings.locked(key).is_none() && key.stored(&self.settings.get(key)).is_some()
-        }) {
+        // A view inside the page, such as a list to check, shows none of the page's settings.
+        if inside.is_none()
+            && area.keys().iter().any(|&key| {
+                self.settings.locked(key).is_none() && key.stored(&self.settings.get(key)).is_some()
+            })
+        {
             row.push(button(
                 panel,
                 Control::Reset(area),
