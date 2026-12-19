@@ -155,5 +155,5 @@ pub(super) fn invite_rank_audit(
         ("Invited by", format!("<@{officer}>")),
         ("Rank", rank.to_string()),
     ];
-    moderation_entry(title, &reply, color, Some(uuid), &facts)
+    moderation_entry(title, &escaped(&reply), color, Some(uuid), &facts)
 }

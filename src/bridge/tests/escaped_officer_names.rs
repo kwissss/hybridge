@@ -2,6 +2,7 @@
 // escaped there. A form's description is plain text and keeps the name as it is.
 use super::approvals::{SECOND_OFFICER, press_by, with_approval};
 use super::bans::ban;
+use super::invite_ranks::{linked_officer, listed_core};
 use super::members_page::{feed, list_of, listed};
 use super::moderation::{modal_interaction, officer_slash, press, refused, result, submit};
 use super::*;
@@ -299,4 +300,36 @@ fn a_request_that_a_restart_ends_escapes_the_command() {
              Run the command again if it is still needed."
         )
     );
+}
+
+#[test]
+fn the_audit_entry_of_an_invites_rank_escapes_the_name() {
+    let mut kept = linked_officer();
+    kept.player_names[0].name = "_Steve_K_".into();
+    let (mut core, now) = listed_core(kept);
+    core.handle(
+        officer_slash("invite", &["_Steve_K_", "veteran"], "t1"),
+        now,
+    );
+    sends_over_time(&mut core, vec![], now);
+    let invited = "You invited [VIP] _Steve_K_ to your guild. They have 5 minutes to accept.";
+    core.handle(line(invited), now + Duration::from_secs(6));
+    let joined = now + Duration::from_secs(60);
+    let actions = core.handle(line("[VIP] _Steve_K_ joined the guild!"), joined);
+    assert_eq!(
+        sends_over_time(&mut core, actions, joined),
+        [Action::SendInGame("g setrank _Steve_K_ Veteran".into())]
+    );
+    let later = joined + Duration::from_secs(1);
+    let refused = "Your guild rank does not have permission to use this!";
+    let reply = "Your guild rank does not have permission to use this! \\_Steve\\_K\\_ keeps the \
+                 guild's default rank. Give Veteran with /setrank.";
+    let facts = [
+        ("Player", "\\_Steve\\_K\\_"),
+        ("Invited by", "<@7>"),
+        ("Rank", "Veteran"),
+    ];
+    let audit = entry_at("Set Rank", reply, RED, Some(STEVE), &facts, 74);
+    let actions = core.handle(line(refused), later);
+    assert!(actions.contains(&audit), "{actions:?}");
 }
