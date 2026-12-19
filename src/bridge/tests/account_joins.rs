@@ -167,11 +167,12 @@ fn an_account_already_in_a_guild_at_the_start_gets_no_join_alert() {
     );
 }
 
-const MC_GREEN: u32 = 0x55FF55;
+pub(super) const MC_GREEN: u32 = 0x55FF55;
 
 const MC_GOLD: u32 = 0xFFAA00;
 
-// Reported, not captured: what Hypixel shows the joiner, raw `§aYou joined §6MyGuild§a!`.
+// Captured on 2026-12-19, with a made-up guild name: what Hypixel shows the joiner, raw
+// `§aYou joined §6MyGuild§a!`.
 pub(super) fn you_joined() -> Event {
     Event::ChatLine(ChatText {
         text: "You joined MyGuild!".into(),

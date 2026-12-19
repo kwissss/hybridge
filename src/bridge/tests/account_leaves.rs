@@ -1,3 +1,4 @@
+use super::account_joins::MC_GREEN;
 use super::own_permissions::all_permissions;
 use super::*;
 
@@ -6,8 +7,20 @@ const ONLINE_LINE_BACK: &str = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge
 // Reported, not captured: what Hypixel shows the bridge account after /g leave.
 pub(super) const LEFT: &str = "You left the guild!";
 
-// Reported, not captured: what Hypixel shows a kicked player, here with the kicker's rank.
-pub(super) const KICKED: &str = "You were kicked from the guild by [MVP+] Steve_K!";
+// Captured on 2026-12-19, with a made-up name: what Hypixel shows the bridge account when an
+// officer kicks it with a reason. It came between two dashed lines.
+pub(super) const KICKED: &str =
+    "You were kicked from the guild by [VIP] Alice for reason 'stinky?'.";
+
+const MC_YELLOW: u32 = 0xFFFF55;
+
+// The captured line in its captured colors: yellow, the kicker green, then yellow again.
+fn kicked() -> Event {
+    Event::ChatLine(ChatText {
+        text: KICKED.into(),
+        colors: vec![(0, MC_YELLOW), (34, MC_GREEN), (46, MC_YELLOW)],
+    })
+}
 
 // Captured on 2026-12-19: what Hypixel shows the Guild Master after /g disband and /g confirm.
 pub(super) const DISBANDED: &str = "[VIP+] KRISTIAAAAAAAAAN disbanded the guild.";
@@ -31,22 +44,64 @@ fn outside_alert(reply: &str) -> Action {
 
 #[test]
 fn the_accounts_own_leave_or_kick_puts_it_outside_a_guild_at_once() {
-    for (text, reply) in [
-        (LEFT, LEFT),
-        (DISBANDED, DISBANDED),
+    for (event, reply) in [
+        (line(LEFT), LEFT),
         (
-            KICKED,
-            "You were kicked from the guild by [MVP+] Steve\\_K!",
+            line(DISBANDED),
+            "\\[VIP+] KRISTIAAAAAAAAAN disbanded the guild.",
+        ),
+        (
+            kicked(),
+            "You were kicked from the guild by \\[VIP] Alice for reason 'stinky?'.",
+        ),
+        (
+            line("You were kicked from the guild by [MVP+] Steve_K for reason 'spam'."),
+            "You were kicked from the guild by \\[MVP+] Steve\\_K for reason 'spam'.",
+        ),
+        (
+            line("You were kicked from the guild by Alice for reason 'rule 1: no spam'."),
+            "You were kicked from the guild by Alice for reason 'rule 1: no spam'.",
         ),
     ] {
         let (mut core, now) = in_guild_core();
         assert_eq!(
-            core.handle(line(text), now),
+            core.handle(event, now),
             [
                 outside_alert(reply),
                 Action::SetAccountState(AccountState::OutsideGuild),
             ],
-            "{text}"
+            "{reply}"
+        );
+    }
+}
+
+// An officer types the reason, so it must not ping or format anything in the alert.
+#[test]
+fn the_reason_of_the_accounts_own_kick_shows_as_typed_in_the_alert() {
+    for (reason, shown) in [
+        (
+            "**bold** _it_ ~~gone~~ ||spoiler||",
+            "\\*\\*bold\\*\\* \\_it\\_ \\~\\~gone\\~\\~ \\|\\|spoiler\\|\\|",
+        ),
+        ("`code` \\*", "\\`code\\` \\\\\\*"),
+        (
+            "<@123> <@&456> <#789> <t:1700000000:R>",
+            "\\<\\@123> \\<\\@&456> \\<#789> \\<t:1700000000:R>",
+        ),
+        ("@everyone @here", "\\@everyone \\@here"),
+        (
+            "[click](https://example.com)",
+            "\\[click](https://example.com)",
+        ),
+    ] {
+        let (mut core, now) = in_guild_core();
+        let kick = format!("You were kicked from the guild by Alice for reason '{reason}'.");
+        assert_eq!(
+            core.handle(line(&kick), now)[0],
+            outside_alert(&format!(
+                "You were kicked from the guild by Alice for reason '{shown}'."
+            )),
+            "{reason}"
         );
     }
 }

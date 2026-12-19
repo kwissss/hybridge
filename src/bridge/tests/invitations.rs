@@ -55,7 +55,7 @@ fn invitation_alert() -> Action {
         channel: Some(LOG_CHANNEL),
         card: Card {
             buttons: vec![Button {
-                id: "invitation-accept:Steve".into(),
+                id: "invitation-accept:Steve:Steve:MyGuild".into(),
                 label: "Accept",
                 danger: false,
                 emoji: None,
@@ -109,7 +109,7 @@ fn invitation_press(roles: Vec<NonZeroU64>, manager: bool) -> Event {
             id: NonZeroU64::new(700).unwrap(),
             token: "b1".into(),
         },
-        button: "invitation-accept:Steve".into(),
+        button: "invitation-accept:Steve:Steve:MyGuild".into(),
         user: OFFICER,
         author: user("Alice"),
         roles,
@@ -177,7 +177,7 @@ fn an_admin_accepts_an_invitation_with_the_button() {
             JOINED,
             GREEN,
             None,
-            &[("Player", "Steve"), ("By", "<@7>")],
+            &[("Inviter", "Steve"), ("Guild", "MyGuild"), ("By", "<@7>")],
             2
         )),
         "{answered:?}"
@@ -343,7 +343,7 @@ fn other_invitation_alert() -> Action {
         channel: Some(LOG_CHANNEL),
         card: Card {
             buttons: vec![Button {
-                id: "invitation-accept:Alex_2".into(),
+                id: "invitation-accept:Alex_2:Alex_2:Other Guild".into(),
                 label: "Accept",
                 danger: false,
                 emoji: None,

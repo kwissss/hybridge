@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, SystemTime};
 
+use super::chat_line::Invitation;
 use super::commands::approvals::Approval;
 use super::commands::moderation::Credit;
 use super::commands::{self, Definition, Level, guild};
@@ -40,6 +41,9 @@ pub(super) struct OfficerAction {
     pub(super) work: Work,
     // Where the outcome in the game goes, once the action runs.
     pub(super) reply: Option<Reply>,
+    // The invitation that an Accept button accepts, which the audit entry names instead of the
+    // player in Hypixel's hint.
+    pub(super) invitation: Option<Invitation>,
 }
 
 pub(super) enum Work {
@@ -216,6 +220,7 @@ impl OfficerAction {
             rank: None,
             work,
             reply: None,
+            invitation: None,
         }
     }
 

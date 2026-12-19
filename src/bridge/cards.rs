@@ -17,6 +17,23 @@ pub fn escaped(name: &str) -> String {
     name.replace('_', "\\_")
 }
 
+// Game text that an officer can type into, such as a kick's reason, shows with no markdown,
+// mention, or masked link. It goes in the middle of a line, so the markdown that only starts a
+// line needs no escape.
+pub fn unformatted(text: &str) -> String {
+    let mut shown = String::with_capacity(text.len());
+    for character in text.chars() {
+        if matches!(
+            character,
+            '\\' | '*' | '_' | '~' | '`' | '|' | '<' | '[' | '@'
+        ) {
+            shown.push('\\');
+        }
+        shown.push(character);
+    }
+    shown
+}
+
 // Discord shows a head small, so a 128 pixel face is enough. A head emoji is 128 pixels too.
 pub fn head(player: PlayerUuid) -> String {
     format!("https://nmsr.nickac.dev/face/{player}?width=128")

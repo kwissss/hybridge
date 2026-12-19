@@ -1,3 +1,5 @@
+use super::account_joins::JOINED;
+use super::auto_links::directory_knows;
 use super::invitations::{OUTSIDE_GUILD, admin_press, was_in_a_guild};
 use super::moderation::result;
 use super::*;
@@ -19,7 +21,7 @@ fn an_invitation_shows_the_inviter_and_its_button_accepts_the_hinted_name() {
             channel: Some(LOG_CHANNEL),
             card: Card {
                 buttons: vec![Button {
-                    id: "invitation-accept:Steve".into(),
+                    id: "invitation-accept:Steve:Alex:MyGuild".into(),
                     label: "Accept",
                     danger: false,
                     emoji: None,
@@ -71,4 +73,45 @@ fn an_expired_invitation_answers_the_button_and_the_next_refusal_does_not() {
             .any(|action| matches!(action, Action::EditResponse { .. })),
         "{later:?}"
     );
+}
+
+// The hinted name can be the Guild Master's, whom the directory knows. The entry names who
+// invited the account and to which guild, and shows no player.
+#[test]
+fn the_accepted_invitations_entry_names_the_inviter_and_the_guild() {
+    let (mut core, now) = ready_core_with(Kept {
+        player_names: directory_knows(&["Steve"]),
+        ..was_in_a_guild()
+    });
+    core.handle(line(OUTSIDE_GUILD), now);
+    core.handle(line(OTHER_NAME), now);
+    let pressed = core.handle(other_name_press(), now);
+    sends_over_time(&mut core, pressed, now);
+    let answered = core.handle(line(JOINED), now);
+    assert!(
+        answered.contains(&entry_at(
+            "Invitation accepted",
+            JOINED,
+            GREEN,
+            None,
+            &[("Inviter", "Alex"), ("Guild", "MyGuild"), ("By", "<@7>")],
+            2
+        )),
+        "{answered:?}"
+    );
+}
+
+fn other_name_press() -> Event {
+    Event::ButtonPress(ButtonPress {
+        interaction: Interaction {
+            id: NonZeroU64::new(700).unwrap(),
+            token: "b1".into(),
+        },
+        button: "invitation-accept:Steve:Alex:MyGuild".into(),
+        user: NonZeroU64::new(7).unwrap(),
+        author: user("Alice"),
+        roles: vec![NonZeroU64::new(ADMIN_ROLE).unwrap()],
+        manager: false,
+        server: Some(SERVER),
+    })
 }

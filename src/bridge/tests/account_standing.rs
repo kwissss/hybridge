@@ -80,7 +80,8 @@ fn each_feature_has_a_rule_for_a_standing_that_is_not_known_yet() {
             "the invitation's Accept",
             || {
                 let (mut core, now) = ready_core();
-                let actions = core.handle(admin_press("invitation-accept:Steve"), now);
+                let actions =
+                    core.handle(admin_press("invitation-accept:Steve:Steve:MyGuild"), now);
                 and_later_sends(&mut core, actions, now)
             },
             refused(
