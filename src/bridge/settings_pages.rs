@@ -99,7 +99,7 @@ pub(super) static RELAY: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### 📨 Relay\nChat style {} · Prefix {} · Links {} · Filtered {}",
+                "### 📨 Messages\nChat style {} · Prefix {} · Links {} · Filtered {}",
                 core.shown(Key::ChatStyle),
                 core.shown(Key::Prefix),
                 core.shown(Key::LinkEncoder),
@@ -109,9 +109,9 @@ pub(super) static RELAY: Page = Page {
         button: EDIT,
     }),
     ..Page::new(
-        "relay",
+        "messages",
         Level::Admin,
-        Blocks::Settings("## Relay\nHow chat goes between the game and Discord."),
+        Blocks::Settings("## Messages\nHow chat goes between the game and Discord."),
     )
 };
 

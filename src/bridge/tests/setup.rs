@@ -139,8 +139,8 @@ fn once_the_required_steps_are_done_the_checklist_gives_way_to_the_status() {
         top(&open(&mut core, now)),
         "## Hybridge settings\n\
         ---\n\
-        🟢 Connected to Hypixel as KRISTIAAAAAAAAAN\n\
-        🟢 Relaying guild chat in <#42>\n\
+        🟢 Hypixel: KRISTIAAAAAAAAAN\n\
+        🟢 Guild chat ↔ <#42>\n\
         ---"
     );
 }
@@ -161,7 +161,7 @@ fn the_overview_turns_yellow_while_it_does_not_relay() {
         "## Hybridge settings\n\
         ---\n\
         🔴 Not connected to Hypixel\n\
-        🔴 Not relaying: not connected to Hypixel\n\
+        🔴 Guild chat is off: not connected to Hypixel\n\
         ---"
     );
     assert_eq!(shown.color, YELLOW);
@@ -183,8 +183,8 @@ fn the_overview_names_why_it_does_not_relay() {
         top(&open(&mut core, now)),
         "## Hybridge settings\n\
         ---\n\
-        🟢 Connected to Hypixel as KRISTIAAAAAAAAAN\n\
-        🔴 Not relaying\n\
+        🟢 Hypixel: KRISTIAAAAAAAAAN\n\
+        🔴 Guild chat is off\n\
         ---\n\
         **⚠️ NEEDS ATTENTION**\n\
         The guild channel is off until the bot can view and post in <#42>.\n\
@@ -213,8 +213,8 @@ fn the_overview_lists_what_needs_attention_in_yellow() {
         top(&shown),
         "## Hybridge settings\n\
         ---\n\
-        🟢 Connected to Hypixel as KRISTIAAAAAAAAAN\n\
-        🟢 Relaying guild chat in <#42>\n\
+        🟢 Hypixel: KRISTIAAAAAAAAAN\n\
+        🟢 Guild chat ↔ <#42>\n\
         ---\n\
         **⚠️ NEEDS ATTENTION**\n\
         The officer channel is off until the bot can view and post in <#43>.\n\
@@ -242,7 +242,7 @@ fn an_open_overview_shows_the_guild_once_the_member_list_names_it() {
         panic!("{listed:?}");
     };
     assert!(
-        top(panel).contains("\n🟢 Relaying guild chat in <#42>\n"),
+        top(panel).contains("\n🟢 Guild chat ↔ <#42>\n"),
         "{panel:?}"
     );
 }
@@ -261,8 +261,8 @@ fn setting_the_log_channel_posts_one_status_card_there() {
                 head: None,
                 sections: vec![
                     "**Bridge status**\n\
-                    🟢 Connected to Hypixel as KRISTIAAAAAAAAAN\n\
-                    🟢 Relaying guild chat in <#42>"
+                    🟢 Hypixel: KRISTIAAAAAAAAAN\n\
+                    🟢 Guild chat ↔ <#42>"
                         .into()
                 ],
                 buttons: Vec::new(),
@@ -271,6 +271,25 @@ fn setting_the_log_channel_posts_one_status_card_there() {
     );
     let cleared = core.handle(click("set:discord.log_channel", &[], "b2"), now);
     assert_eq!(alerts(&cleared), Vec::<&Action>::new());
+}
+
+#[test]
+fn the_status_card_says_guild_chat_is_off_without_a_guild_channel() {
+    let (mut core, now) = ranked_core_with((
+        settings().with_log_channel(None).with_guild_channel(None),
+        ranked_kept(),
+    ));
+    open(&mut core, now);
+    let actions = core.handle(click("set:discord.log_channel", &["555"], "b1"), now);
+    let [Action::Alert { card, .. }] = alerts(&actions)[..] else {
+        panic!("{actions:?}");
+    };
+    assert_eq!(
+        card.sections[0],
+        "**Bridge status**\n\
+        🟢 Hypixel: KRISTIAAAAAAAAAN\n\
+        🔴 Guild chat is off: no guild channel is set"
+    );
 }
 
 #[test]
@@ -296,7 +315,7 @@ fn the_status_card_names_the_current_problems() {
                 sections: vec![
                     "**Bridge status**\n\
                     🔴 Not connected to Hypixel\n\
-                    🔴 Not relaying: not connected to Hypixel"
+                    🔴 Guild chat is off: not connected to Hypixel"
                         .into(),
                     "**⚠️ NEEDS ATTENTION**\n\
                     The officer channel is off until the bot can view and post in <#43>."

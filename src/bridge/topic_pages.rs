@@ -12,10 +12,10 @@ const OPEN: &str = "Open";
 pub(super) static MEMBERS: Page = Page {
     summary: Some(Summary {
         text: |_, level| match level {
-            Level::Admin => "### 👥\u{2002}Members\nThe member list, joining, bans, purge, \
-                automatic ranks, roles, and staff"
-                .into(),
-            _ => "### 👥\u{2002}Members\nThe member list, joining, and bans".into(),
+            Level::Admin => {
+                "### 👥\u{2002}Members\nJoining, bans, purge, ranks, roles, staff".into()
+            }
+            _ => "### 👥\u{2002}Members\nMember list, joining, bans".into(),
         },
         button: OPEN,
     }),
@@ -29,9 +29,7 @@ pub(super) static MEMBERS: Page = Page {
 pub(super) static CHAT: Page = Page {
     summary: Some(Summary {
         text: |_, level| match level {
-            Level::Admin => {
-                "### 🗨️\u{2002}Chat\nChannels, relay, notifications, MOTD, and Hypixel news".into()
-            }
+            Level::Admin => "### 🗨️\u{2002}Chat\nChannels, messages, MOTD, news".into(),
             _ => "### 🗨️\u{2002}Chat\nThe guild's MOTD".into(),
         },
         button: OPEN,
@@ -125,6 +123,10 @@ impl Core {
         blocks.extend(self.sub_page_sections(panel, Area::BridgeTopic, level));
         blocks.push(Block::Divider { big: false });
         blocks.extend(self.setting_fields(panel, Area::BridgeTopic));
+        blocks.extend([
+            Block::Divider { big: false },
+            Block::Text(self.history_text()),
+        ]);
         blocks
     }
 }

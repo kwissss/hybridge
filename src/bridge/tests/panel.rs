@@ -128,7 +128,7 @@ fn manage_server_or_an_admin_role_opens_the_panel() {
     let by_manager = text(panel_of(
         &core.handle(input("open:overview", &[], &[], true, "t1"), now),
     ));
-    assert!(by_manager.contains("Relaying guild chat"), "{by_manager}");
+    assert!(by_manager.contains("🟢 Guild chat ↔ <#42>"), "{by_manager}");
     let shown = text(&open(&mut core, now));
     assert!(shown.contains(" · Log <#45>"), "{shown}");
     let chat = text(panel_of(
@@ -253,7 +253,7 @@ fn filtered_words_stay_out_of_the_panel_and_the_audit_entry() {
         audits(&actions),
         ["<@7> changed the filtered words: 1 added, 1 removed."]
     );
-    let relay = core.handle(click("area:relay", &[], "b4"), now);
+    let relay = core.handle(click("area:messages", &[], "b4"), now);
     let shown = text(panel_of(&relay));
     assert!(
         labels(panel_of(&relay)).contains(&"Filtered words: 2"),
@@ -372,23 +372,47 @@ fn a_new_verified_role_syncs_every_linked_member_and_drops_the_old_role() {
 }
 
 #[test]
-fn the_overview_shows_the_last_five_changes() {
+fn the_overview_ends_with_the_last_change_and_the_bridge_page_lists_five() {
     let (mut core, now) = ready_core();
-    open(&mut core, now);
+    let before = open(&mut core, now);
+    assert!(matches!(
+        before.blocks.last(),
+        Some(Block::Divider { big: true })
+    ));
     for prefix in ["a", "b", "c", "d", "e", "f"] {
         core.handle(click("text:commands.prefix", &[prefix], "b1"), now);
     }
-    let shown = text(panel_of(
-        &core.handle(click("area:overview", &[], "b2"), now),
-    ));
-    let recent: Vec<&str> = shown
-        .lines()
-        .filter(|line| line.starts_with("-# <@7>"))
-        .collect();
-    assert_eq!(recent.len(), 5, "{shown}");
+    let overview = core.handle(click("area:overview", &[], "b2"), now);
     assert_eq!(
-        recent[0],
-        "-# <@7> set the command prefix to `f` · <t:1700000002:R>"
+        panel_of(&overview).blocks.last(),
+        Some(&Block::Text(
+            "-# Last change by <@7> · <t:1700000002:R>".into()
+        ))
+    );
+    let bridge = core.handle(click("area:bridge_topic", &[], "b3"), now);
+    let shown = text(panel_of(&bridge));
+    assert!(
+        shown.ends_with(
+            "\n-# **Recent changes**\n\
+            -# <@7> set the command prefix to `f` · <t:1700000002:R>\n\
+            -# <@7> set the command prefix to `e` · <t:1700000002:R>\n\
+            -# <@7> set the command prefix to `d` · <t:1700000002:R>\n\
+            -# <@7> set the command prefix to `c` · <t:1700000002:R>\n\
+            -# <@7> set the command prefix to `b` · <t:1700000002:R>"
+        ),
+        "{shown}"
+    );
+}
+
+#[test]
+fn the_bridge_page_says_when_nothing_changed_yet() {
+    let (mut core, now) = ready_core();
+    open(&mut core, now);
+    let bridge = core.handle(click("area:bridge_topic", &[], "b1"), now);
+    let shown = text(panel_of(&bridge));
+    assert!(
+        shown.ends_with("\n-# **Recent changes**\n-# None yet."),
+        "{shown}"
     );
 }
 

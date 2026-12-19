@@ -575,7 +575,7 @@ fn invite_explained(player: &str, reply: String) -> String {
 }
 
 fn logout_question(account: &str, _: &str) -> String {
-    format!("Log out **{account}**? The relay stops until someone logs in with the new link.")
+    format!("Log out **{account}**? Guild chat stops until someone logs in with the new link.")
 }
 
 fn kick_question(player: &str, reason: &str) -> String {
@@ -583,5 +583,5 @@ fn kick_question(player: &str, reason: &str) -> String {
 }
 
 pub(in crate::bridge) fn leave_question(guild: &str, _: &str) -> String {
-    format!("Leave **{guild}**? The relay stops until the bridge account joins a guild again.")
+    format!("Leave **{guild}**? Guild chat stops until the bridge account joins a guild again.")
 }

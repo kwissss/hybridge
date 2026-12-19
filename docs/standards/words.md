@@ -27,11 +27,13 @@ These rules cover every text that someone reads on Discord or in the game: panel
 | Kicks · 10 a day · with /kick, then a "Change kicks" button | A "Kicks: 10 a day" button |
 | An officer's action waits in the officer channel until another officer or an admin approves it. Admins need no approval. | Needs a second officer's OK |
 | Member · no conditions, so its members only move up | Member · Start, with "needs a condition" on each rank above it that has none |
+| 🟢 Connected to Hypixel as Steve | 🟢 Hypixel: Steve |
+| 🔴 Not relaying: no guild channel is set | 🔴 Guild chat is off: no guild channel is set |
 | Hypixel did not list the MOTD: You do not have a MOTD! Use /guild motd add to add one! | The guild has no MOTD yet. With a "Set MOTD" button, which reads "Edit MOTD" once the MOTD has lines |
 
 ## Problems on the panel
 
-A problem is a plain sentence with no emoji. Where a fix exists, the sentence says what to do. Under its title, the overview shows one status line for the connection to Hypixel and one for the relay. A line starts with 🟢 while it works, such as "🟢 Relaying guild chat in #channel", or with 🔴 and the reason, such as "🔴 Not connected to Hypixel" or "🔴 Not relaying: " and the reason. Until the required setup steps are done, the setup checklist shows in their place. While there is a problem, the next block lists each problem on its own line under a "**⚠️ NEEDS ATTENTION**" heading. A small divider sets each block apart. A page with a disabled feature shows its sentence over the bottom row, and a page with a feature that Hypixel refused has a "Check again" button under the lines. The "Bridge status" card in the log channel shows the same status lines, and the same heading over the same sentences. The panel's accent is yellow while its page shows a problem, or while the overview does not relay. These are the texts:
+A problem is a plain sentence with no emoji. Where a fix exists, the sentence says what to do. Under its title, the overview shows one status line for the connection to Hypixel and one for guild chat. A status line fits on one line of a phone screen. It starts with 🟢 while it works, such as "🟢 Hypixel: Steve" or "🟢 Guild chat ↔ #channel", or with 🔴 and the reason, such as "🔴 Not connected to Hypixel" or "🔴 Guild chat is off: " and the reason. Until the required setup steps are done, the setup checklist shows in their place. While there is a problem, the next block lists each problem on its own line under a "**⚠️ NEEDS ATTENTION**" heading. A small divider sets each block apart. A page with a disabled feature shows its sentence over the bottom row, and a page with a feature that Hypixel refused has a "Check again" button under the lines. The "Bridge status" card in the log channel shows the same status lines, and the same heading over the same sentences. The panel's accent is yellow while its page shows a problem, or while guild chat is off. These are the texts:
 
 ```text
 The guild channel is off until the bot can view and post in #channel.
@@ -48,6 +50,6 @@ Give the bridge account Change ranks in `/g permissions` to turn on automatic ra
 Give the bridge account Kick Members in `/g permissions` to kick banned players.
 Move the bot's role above @role.
 Nobody can move up to Elite, because it is not below the bridge account's rank.
-Not relaying
+Guild chat is off
 Steve joined the guild but is banned. Hybridge can't kick them until the bridge account has Kick Members in /g permissions.
 ```
