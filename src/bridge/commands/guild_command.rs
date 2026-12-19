@@ -54,6 +54,30 @@ pub enum RankChange {
     Kept,
 }
 
+// What the second argument of a guild command is.
+#[derive(PartialEq)]
+pub enum Second {
+    None,
+    // A kick's reason, which the audit entry and the guild notification of the kick show.
+    Reason,
+    // A mute's length, which the audit entry shows as its end.
+    Length,
+    // A guild rank, which the officer's rank limit checks.
+    Rank,
+}
+
+impl Second {
+    // The labels of a form that asks for it, such as the member card's.
+    pub(in crate::bridge) fn labels(&self) -> &'static [&'static str] {
+        match self {
+            Second::None => &[],
+            Second::Reason => &["Reason"],
+            Second::Length => &["Duration, such as 30m or 2 weeks"],
+            Second::Rank => &["Rank"],
+        }
+    }
+}
+
 pub struct Guild {
     // The game line, or why the arguments do not fit.
     pub(in crate::bridge) line: fn(&mut GuildInput) -> Result<String, &'static str>,
@@ -78,6 +102,12 @@ pub struct Guild {
     // The guild permission of the bridge account's rank that the game line needs. Hypixel's
     // refusal for it turns off every button and feature that needs it.
     pub(in crate::bridge) permission: Option<GamePermission>,
+    pub(in crate::bridge) second: Second,
+    // The player can be everyone, which Hypixel reads as the whole guild chat.
+    pub(in crate::bridge) everyone: bool,
+    // The first argument is the bridge account's guild, which Hypixel's guild info names before
+    // the question when the bridge does not know it yet.
+    pub(in crate::bridge) names_guild: bool,
 }
 
 // What the player must be for the command to run, checked once the player directory gives the
@@ -101,6 +131,9 @@ pub(super) const fn plain(
         player_check: None,
         done: None,
         permission: None,
+        second: Second::None,
+        everyone: false,
+        names_guild: false,
     }
 }
 

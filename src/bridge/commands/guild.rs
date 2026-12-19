@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 pub(in crate::bridge) use super::guild_command::of;
-pub use super::guild_command::{Guild, GuildInput, RankChange, Reply};
+pub use super::guild_command::{Guild, GuildInput, RankChange, Reply, Second};
 use super::guild_command::{NameCheck, officer, plain};
 use super::replies::{lacks_permission, mentions_player};
 use super::{
@@ -55,6 +55,8 @@ pub const MUTE: Definition = officer(
         player_check: Some(in_guild),
         done: Some("Member muted"),
         permission: Some(GamePermission::MuteMembers),
+        second: Second::Length,
+        everyone: true,
         ..plain(mute_line, muted)
     },
 );
@@ -67,6 +69,7 @@ pub const UNMUTE: Definition = officer(
     Guild {
         done: Some("Member unmuted"),
         permission: Some(GamePermission::MuteMembers),
+        everyone: true,
         ..plain(unmute_line, unmuted)
     },
 );
@@ -94,6 +97,7 @@ pub const INVITE: Definition = officer(
         player_check: Some(invitable),
         done: Some("Player invited"),
         permission: Some(GamePermission::Invite),
+        second: Second::Rank,
         ..plain(invite_line, invited)
     },
 );
@@ -125,6 +129,7 @@ pub const KICK: Definition = officer(
         player_check: Some(in_guild),
         done: Some("Member kicked"),
         permission: Some(GamePermission::Kick),
+        second: Second::Reason,
         ..plain(kick_line, kicked)
     },
 );
@@ -176,6 +181,7 @@ pub const SETRANK: Definition = officer(
         player_check: Some(in_guild),
         done: Some("Rank changed"),
         permission: Some(GamePermission::ChangeRanks),
+        second: Second::Rank,
         ..plain(setrank_line, rank_set)
     },
 );
@@ -211,6 +217,7 @@ pub const LEAVE: Definition = Definition {
                 wrong: "guild's name",
                 doing: "Leaving",
             }),
+            names_guild: true,
             ..plain(leave_line, left)
         },
     )
