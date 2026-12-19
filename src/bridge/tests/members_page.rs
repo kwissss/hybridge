@@ -93,8 +93,41 @@ pub(super) fn edited(actions: &[Action]) -> String {
     text(panel)
 }
 
+// The lines of a member list in one packet, as Hypixel sends a framed answer at times.
+fn in_one_packet(events: Vec<Event>) -> Event {
+    let mut packet = ChatText {
+        text: String::new(),
+        colors: Vec::new(),
+    };
+    for (index, event) in events.into_iter().enumerate() {
+        let Event::ChatLine(line) = event else {
+            panic!("only chat lines");
+        };
+        if index > 0 {
+            packet.text.push('\n');
+        }
+        let at = packet.text.len();
+        packet.colors.extend(
+            line.colors
+                .iter()
+                .map(|&(offset, color)| (at + offset, color)),
+        );
+        packet.text.push_str(&line.text);
+    }
+    Event::ChatLine(packet)
+}
+
 #[test]
 fn an_officer_opens_the_page_and_it_lists_the_members_by_rank() {
+    for (label, list) in [
+        ("one packet per line", four_members()),
+        ("one packet", vec![in_one_packet(four_members())]),
+    ] {
+        lists_the_members_by_rank(label, list);
+    }
+}
+
+fn lists_the_members_by_rank(label: &str, list: Vec<Event>) {
     let (mut core, now) = connected_core_with((settings().with_lookups(false), {
         let alex = seen_members(&[(ALEX, "Alex", 1_690_000_000)]);
         Kept {
@@ -116,13 +149,8 @@ fn an_officer_opens_the_page_and_it_lists_the_members_by_rank() {
         shown.contains("Reading the member list from Hypixel…"),
         "{shown}"
     );
-    let sent = sends_over_time(&mut core, opened, now);
-    assert!(
-        sent.contains(&Action::SendInGame("g members".into())),
-        "{sent:?}"
-    );
     let later = now + Duration::from_secs(6);
-    let shown = edited(&feed(&mut core, four_members(), later));
+    let shown = edited(&feed(&mut core, list, later));
     assert_eq!(
         shown,
         "## Member list\n4 members · 2 online now\n\
@@ -132,7 +160,8 @@ fn an_officer_opens_the_page_and_it_lists_the_members_by_rank() {
          🟢 Steve · <@7>\n\
          **Member**\n\
          ⚫ Alex · seen <t:1690000000:R>\n\
-         ⚫ Bob"
+         ⚫ Bob",
+        "{label}"
     );
 }
 

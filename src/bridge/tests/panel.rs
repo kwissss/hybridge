@@ -330,7 +330,13 @@ fn an_idle_panel_closes_into_a_summary_of_its_changes() {
         []
     );
     let closed = edits(core.handle(Event::Tick, later + Duration::from_secs(600)));
-    let [Action::EditPanel { token, panel }] = closed.as_slice() else {
+    let [
+        Action::EditPanel {
+            interaction: Interaction { token, .. },
+            panel,
+        },
+    ] = closed.as_slice()
+    else {
         panic!("{closed:?}");
     };
     assert_eq!(token, "b1");
@@ -360,7 +366,10 @@ fn an_idle_panel_closes_with_the_token_of_its_last_panel_answer() {
     let tokens: Vec<&str> = closed
         .iter()
         .filter_map(|action| match action {
-            Action::EditPanel { token, .. } => Some(token.as_str()),
+            Action::EditPanel {
+                interaction: Interaction { token, .. },
+                ..
+            } => Some(token.as_str()),
             _ => None,
         })
         .collect();

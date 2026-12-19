@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn game_commands_reply_in_the_same_chat_and_on_discord() {
-    let (mut core, now) = ready_core_with(knows_steve());
+    let (mut core, now) = settled_core_with(knows_steve());
     let mut actions =
         without_last_seen(core.handle(line("Officer > [VIP] Steve [Officer]: !status"), now));
     actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
@@ -12,7 +12,7 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
     assert_eq!(
         sent,
         [Action::SendInGame(
-            "oc Hypixel connected, Discord connected, up 2s.".into()
+            "oc Hypixel connected, Discord connected, up 4s.".into()
         )]
     );
     assert_eq!(
@@ -29,7 +29,7 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
                 vec![embed(
                     "KRISTIAAAAAAAAAN",
                     GRAY,
-                    &["Hypixel connected, Discord connected, up 2s."]
+                    &["Hypixel connected, Discord connected, up 4s."]
                 )]
             ),
         ]
@@ -38,7 +38,7 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
 
 #[test]
 fn game_online_answers_with_the_count() {
-    let (mut core, now) = ready_core_with(knows_steve());
+    let (mut core, now) = settled_core_with(knows_steve());
     let sent = sends(core.handle(line("Guild > [VIP] Steve [Member]: !online"), now));
     assert_eq!(sent, [Action::SendInGame("g online".into())]);
     feed_online_list(&mut core, now);
@@ -64,7 +64,7 @@ fn game_answers_hold_no_colon_with_a_space() {
     ];
     for command in commands {
         // The player directory knows Steve, so !unlink answers at once.
-        let (mut core, now) = ready_core_with(Kept {
+        let (mut core, now) = settled_core_with(Kept {
             player_names: super::auto_links::directory_knows(&["Steve"]),
             ..Kept::default()
         });
@@ -86,7 +86,7 @@ fn game_answers_hold_no_colon_with_a_space() {
 
 #[test]
 fn a_reply_that_hypixel_calls_a_repeat_goes_again_once_with_a_mark() {
-    let (mut core, now) = ready_core_with(knows_steve());
+    let (mut core, now) = settled_core_with(knows_steve());
     let at = |s| now + Duration::from_secs(s);
     let repeat = "You cannot say the same message twice!";
     core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);
@@ -107,7 +107,7 @@ fn a_reply_that_hypixel_calls_a_repeat_goes_again_once_with_a_mark() {
 
 #[test]
 fn game_commands_get_no_reply_while_the_bridge_account_cannot_speak() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     core.handle(discord("Alice", "hi"), now);
     core.handle(line("Your mute will expire in 6d 23h 59m"), now);
     core.handle(Event::Tick, now + Duration::from_secs(1));
@@ -130,7 +130,7 @@ fn game_commands_get_no_reply_while_the_bridge_account_cannot_speak() {
 
 #[test]
 fn refused_or_unknown_game_commands_get_no_reply() {
-    let (mut core, now) = ready_core_with(seen_members(&[(STEVE, "Steve", 1_690_000_000)]));
+    let (mut core, now) = settled_core_with(seen_members(&[(STEVE, "Steve", 1_690_000_000)]));
     core.handle(line("Guild > [VIP] Steve [Member]: !status"), now);
     let again = core.handle(
         line("Guild > [VIP] Steve [Member]: !status"),
@@ -151,7 +151,7 @@ fn refused_or_unknown_game_commands_get_no_reply() {
 
 #[test]
 fn prefix_commands_from_discord_run_after_the_relayed_message() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     let actions = core.handle(discord("Alice", "!status"), now);
     let mut posted = Vec::new();
     let mut sent = sends(actions);
@@ -166,7 +166,7 @@ fn prefix_commands_from_discord_run_after_the_relayed_message() {
         sent.extend(sends(actions));
     }
     // The relayed command itself still waits when the command runs.
-    let answer = "Hypixel connected, Discord connected, up 2s, 1 line waiting to send.";
+    let answer = "Hypixel connected, Discord connected, up 4s, 1 line waiting to send.";
     assert_eq!(sent, [gc("Alice: !status"), gc(answer)]);
     assert_eq!(
         posted,
@@ -182,7 +182,7 @@ fn prefix_commands_from_discord_run_after_the_relayed_message() {
 
 #[test]
 fn prefix_level_from_discord_needs_a_player_name() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     let actions = core.handle(discord("Alice", "!level"), now);
     assert_eq!(
         sends_over_time(&mut core, actions, now),
@@ -207,7 +207,7 @@ fn short_names_from_a_bridge_channel_run_their_commands() {
         ("!slayerz", None),
     ];
     for (command, runs) in cases {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = settled_core();
         let actions = core.handle(discord("Alice", command), now);
         let mut expected = vec![gc(&format!("Alice: {command}"))];
         if let Some(runs) = runs {
@@ -225,7 +225,7 @@ fn short_names_from_a_bridge_channel_run_their_commands() {
 
 #[test]
 fn prefix_commands_from_discord_respect_the_cooldown_and_a_mute() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     let first = core.handle(discord("Alice", "!status"), now);
     assert_eq!(sends_over_time(&mut core, first, now).len(), 2);
     let later = now + Duration::from_secs(6);
@@ -235,7 +235,7 @@ fn prefix_commands_from_discord_respect_the_cooldown_and_a_mute() {
         [gc("Alice: !status")]
     );
 
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     core.handle(line("Your mute will expire in 6d 23h 59m"), now);
     let muted = core.handle(discord("Alice", "!status"), now);
     assert!(

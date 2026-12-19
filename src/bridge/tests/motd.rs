@@ -13,7 +13,7 @@ fn the_motd_commands_are_gone() {
         ("motd preview", &[]),
     ];
     for (name, sent) in cases {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = settled_core();
         let actions = core.handle(officer_slash(name, &["1", "Welcome!"], "t1"), now);
         let sent: Vec<Action> = sent
             .iter()
@@ -144,7 +144,7 @@ pub(super) fn audit_fields(actions: &[Action]) -> (u32, Vec<(String, String)>) {
 
 #[test]
 fn the_page_reads_the_motd_and_shows_its_lines() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     let opened = open_page(&mut core, now);
     let Some(Action::PanelRespond {
         response: PanelResponse::Open(panel),
@@ -200,7 +200,7 @@ fn the_page_reads_the_motd_and_shows_its_lines() {
 #[test]
 fn a_guild_without_a_motd_shows_none_and_offers_to_set_one() {
     for reply in [NO_MOTD, "You do not have a MOTD!"] {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = settled_core();
         open_page(&mut core, now);
         let shown = core.handle(line(reply), now);
         let panel = edited(&shown);
@@ -227,7 +227,7 @@ fn a_guild_without_a_motd_shows_none_and_offers_to_set_one() {
 
 #[test]
 fn the_form_holds_the_lines_one_per_line() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     open_page(&mut core, now);
     feed(&mut core, &motd_list(&["Welcome!", "Be nice"]), now);
     assert_eq!(
@@ -288,8 +288,7 @@ fn the_form_refuses_more_than_9_lines_and_lines_too_long_after_the_filter() {
     ];
     for (text, refused) in cases {
         let (mut core, now) =
-            connected_core_with(settings().with_filtered_words(vec!["badword".into()]));
-        core.handle(Event::Connected(Side::Discord), now);
+            settled_core_with(settings().with_filtered_words(vec!["badword".into()]));
         let actions = submit(&mut core, &["Welcome!"], &text, now);
         match refused {
             Some(text) => assert_eq!(refusal(&actions), text),

@@ -7,6 +7,7 @@
 - The core answers every press, menu pick, and form, because Discord shows "This interaction failed" under one that gets no answer within 3 seconds. When no feature answers one, `Core::handle` adds `Response::Unchanged`, which leaves the message as it is.
 - An adapter result that the core acts on keeps a failed call apart from an empty answer, as `MemberSearch::Failed` does. The core can then keep its state, such as a pending notice, for another try.
 - Each module in `src/bridge/` has one responsibility, for example `chat_line.rs` parses lines and `chat_posts.rs` batches relayed lines into posts. A new responsibility gets a new module.
+- Game text enters the core through `src/bridge/game_text.rs`, which drops empty lines and turns Hypixel's dashed dividers into a `Boundary`. A reader that needs the start or the end of an answer uses the boundaries. No other code compares text with dashes or checks for empty lines.
 - A change that contradicts an ADR in `docs/adr/` names the ADR and says why.
 - A metric about a decision of the core comes from an action, as `Action::RelayedToGame` and `Action::SetAccountState` do. The effects record it.
 - A request to Discord goes through `discord::http::send`, and a request to Hypixel or Mojang goes through `Api`, which records it with `telemetry::HttpRequest`. So each request gets a span and a metric. The login requests to Microsoft and Minecraft are outside this rule. azalea sends the Microsoft requests with the client that Hybridge gives it, and it sends the Minecraft login with a client of its own, which Hybridge limits to 30 seconds.
@@ -36,7 +37,7 @@ Every queue between the parts has a size and a defined behavior when it is full.
 
 ## Commands
 
-- A command is one `Definition` in the file of its family in `src/bridge/commands/`, listed in that file's `COMMANDS`. Its `run` says how it runs: the core answers, the core answers without showing it in the game, the core answers on Discord only, an officer action that the core runs, such as a ban, a guild command, or a query. A guild command keeps its game line, how it reads Hypixel's reply, and what it asks the officer first in its entry in `guild.rs`.
+- A command is one `Definition` in the file of its family in `src/bridge/commands/`, listed in that file's `COMMANDS`. Its `run` says how it runs: the core answers, the core answers without showing it in the game, the core answers on Discord only, an officer action that the core runs, such as a ban, a guild command, or a query. A guild command keeps its game line, how it reads Hypixel's reply, what it asks the officer first, the guild permission that its game line needs, and what its second argument is in its entry in `guild.rs`. Other code reads them from the entry and never decides them by the command's name.
 - A new family is a new file in `src/bridge/commands/`, and its `COMMANDS` join the chain in `all()` in `mod.rs`.
 
 ## Panel pages

@@ -285,7 +285,7 @@ fn bridge_account_lines_stay_in_the_game() {
         (account_login("KRISTIAAAAAAAAAN"), vec![]),
         (
             line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hello"),
-            vec![Action::SetAccountState(AccountState::Speaking)],
+            vec![],
         ),
         (
             line("Officer > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hello"),
@@ -324,10 +324,7 @@ fn a_new_login_under_a_new_name_keeps_the_new_name_in_the_game() {
             },
             vec![],
         ),
-        (
-            line("Guild > [VIP+] Bridgy [GM]: Alice: hello"),
-            vec![Action::SetAccountState(AccountState::Speaking)],
-        ),
+        (line("Guild > [VIP+] Bridgy [GM]: Alice: hello"), vec![]),
         (line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: hi"), vec![]),
     ];
     for (step, (event, expected)) in steps.into_iter().enumerate() {
@@ -344,6 +341,41 @@ fn a_new_login_under_a_new_name_keeps_the_new_name_in_the_game() {
             vec![embed("KRISTIAAAAAAAAAN", GRAY, &["hi"])],
             Chat::Guild,
             1
+        )]
+    );
+}
+
+// Hypixel spaces its output with empty lines, alone or in the packet of a chat line. A player
+// cannot type a line break, so dashes at the end of a message are the player's.
+#[test]
+fn empty_lines_in_a_burst_of_chat_lines_change_nothing() {
+    let mut core = core_from(settings());
+    let start = Instant::now();
+    let mut actions = Vec::new();
+    for text in [
+        "Guild > [VIP] Steve: one",
+        "",
+        "   ",
+        "\nGuild > [VIP] Steve: two",
+        "Guild > [VIP] Steve: three\n \n",
+        "Guild > [VIP] Steve: four----------",
+    ] {
+        actions.extend(without_last_seen(core.handle(line(text), start)));
+    }
+    actions.extend(without_last_seen(
+        core.handle(Event::Tick, start + Duration::from_secs(1)),
+    ));
+    assert_eq!(
+        actions,
+        [chat_post(
+            GUILD_CHANNEL,
+            vec![embed(
+                "Steve",
+                GRAY,
+                &["one", "two", "three", "four----------"]
+            )],
+            Chat::Guild,
+            4
         )]
     );
 }

@@ -1,3 +1,4 @@
+use super::account_standing::LIMBO_GREETING;
 use super::queries::INFO;
 use super::*;
 
@@ -54,6 +55,8 @@ fn only_lines_that_the_bridge_does_not_handle_are_logged() {
             "You cannot say the same message twice!",
             vec![],
         ),
+        ("captured: Limbo greeting", LIMBO_GREETING[0], vec![]),
+        ("captured: Limbo hint", LIMBO_GREETING[1], vec![]),
         ("blank line", "  ", vec![]),
         (
             "frame line",
@@ -72,7 +75,7 @@ fn only_lines_that_the_bridge_does_not_handle_are_logged() {
         ),
     ];
     for (label, text, expected) in cases {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = settled_core();
         assert_eq!(logged(core.handle(line(text), now)), expected, "{label}");
     }
 }
@@ -139,4 +142,32 @@ fn past_1000_lines_the_oldest_is_forgotten_first() {
         [unhandled(&text(0), 1)],
         "the first line was forgotten"
     );
+}
+
+// Shaped like what Hypixel showed live after a login, one packet per line, with a made-up MOTD:
+// a line of spaces, the framed title, the MOTD, and the closing divider.
+pub(super) const LOGIN_MOTD: [&str; 5] = [
+    "                                    ",
+    "--------------  Guild: Message Of The Day  --------------",
+    "Welcome to Made Up Guild!",
+    "Be kind in guild chat.",
+    "-----------------------------------------------------",
+];
+
+#[test]
+fn the_guild_motd_at_login_is_a_known_block() {
+    let lobby = "[MVP+] KnightBoxer joined the lobby!";
+    let packets = [
+        LOGIN_MOTD.map(String::from).to_vec(),
+        vec![LOGIN_MOTD.join("\n")],
+    ];
+    for (label, packets) in ["one packet per line", "one packet"].iter().zip(packets) {
+        let (mut core, now) = settled_core();
+        let mut actions = Vec::new();
+        for text in packets.iter().map(String::as_str).chain(LIMBO_GREETING) {
+            actions.extend(core.handle(line(text), now));
+        }
+        actions.extend(core.handle(line(lobby), now));
+        assert_eq!(logged(actions), [unhandled(lobby, 1)], "{label}");
+    }
 }

@@ -4,8 +4,8 @@ use super::*;
 
 const OUTSIDE_GUILD: &str = "You must be in a guild to use this command!";
 
-// The bridge account's online line was refused, so the bridge knows it is in no guild. A rule
-// asks for a SkyBlock level, which a new member's join would fetch.
+// Hypixel refused the login's member list, so the bridge knows that the account is in no guild.
+// A rule asks for a SkyBlock level, which a new member's join would fetch.
 fn outside_core() -> (Core, Instant) {
     let rules = vec![
         rule("Member", None, None, None),
@@ -45,8 +45,8 @@ fn the_accounts_own_join_reads_the_member_list_at_once() {
 // From research of Hypixel's guild invitation, not captured.
 const INVITATION: &str = "-----------------------------------------------------\n[MVP++] Steve has invited you to join their guild, MyGuild!\nClick here to accept or type /guild accept Steve!\n-----------------------------------------------------";
 
-// The member list goes ahead of the online line that waits after the accept, so the bridge
-// knows the guild's name before the account speaks there.
+// The member list goes ahead of the online line, so the bridge knows the guild's name before the
+// account speaks there.
 #[test]
 fn an_accepted_invitation_reads_the_member_list_before_the_online_line() {
     let (mut core, now) = ready_core();
@@ -93,14 +93,12 @@ fn the_accounts_own_join_checks_that_it_can_speak_ahead_of_waiting_messages() {
     );
 }
 
-// The account joined, the member list named the guild, and the online line came back. The
-// actions are those of the online line.
-fn joined_and_spoke(core: &mut Core, now: Instant) -> Vec<Action> {
+// The account joined, and the member list showed it in the guild. The actions are those of the
+// member list.
+fn joined_and_listed(core: &mut Core, now: Instant) -> Vec<Action> {
     let joined = core.handle(line(ACCOUNT_JOINED), now);
     sends_over_time(core, joined, now);
-    let later = now + Duration::from_secs(5);
-    feed_online_list(core, later);
-    core.handle(line(ONLINE_LINE_BACK), later)
+    feed_online_list(core, now + Duration::from_secs(5))
 }
 
 fn joined_alert(text: &str) -> Action {
@@ -110,8 +108,8 @@ fn joined_alert(text: &str) -> Action {
 #[test]
 fn the_first_join_tells_admins_that_discord_messages_reach_the_game() {
     let (mut core, now) = outside_core();
-    let spoke = joined_and_spoke(&mut core, now);
-    let alerts: Vec<Action> = spoke
+    let listed = joined_and_listed(&mut core, now);
+    let alerts: Vec<Action> = listed
         .into_iter()
         .filter(|action| matches!(action, Action::Alert { .. }))
         .collect();
@@ -128,35 +126,35 @@ fn the_first_join_tells_admins_that_discord_messages_reach_the_game() {
 fn a_join_right_after_a_restart_tells_admins_too() {
     let (mut core, now) = ready_core();
     core.handle(line(INVITATION), now);
-    let spoke = joined_and_spoke(&mut core, now);
+    let listed = joined_and_listed(&mut core, now);
     assert!(
-        spoke.contains(&joined_alert(
+        listed.contains(&joined_alert(
             "The bridge account joined TEST Guild Pls Ignore. Discord messages reach the game now."
         )),
-        "{spoke:?}"
+        "{listed:?}"
     );
 }
 
+// The online line coming back shows that the account can speak, not that it joined.
 #[test]
-fn the_join_alert_says_a_guild_until_the_member_list_names_it() {
+fn the_join_alert_waits_for_the_member_list() {
     let (mut core, now) = outside_core();
-    core.handle(line(ACCOUNT_JOINED), now);
-    let spoke = core.handle(line(ONLINE_LINE_BACK), now);
-    assert!(
-        spoke.contains(&joined_alert(
-            "The bridge account joined a guild. Discord messages reach the game now."
-        )),
-        "{spoke:?}"
-    );
+    let joined = core.handle(line(ACCOUNT_JOINED), now);
+    sends_over_time(&mut core, joined, now);
+    let later = now + Duration::from_secs(5);
+    assert_eq!(core.handle(line(ONLINE_LINE_BACK), later), []);
+    assert!(feed_online_list(&mut core, later).contains(&joined_alert(
+        "The bridge account joined TEST Guild Pls Ignore. Discord messages reach the game now."
+    )));
 }
 
 // An account that was already in a guild at the first start joined nothing.
 #[test]
 fn an_account_already_in_a_guild_at_the_start_gets_no_join_alert() {
     let (mut core, now) = ready_core();
-    let spoke = core.handle(line(ONLINE_LINE_BACK), now);
+    let listed = feed_online_list(&mut core, now);
     assert_eq!(
-        without_sends(without_saves(spoke)),
+        without_sends(without_saves(listed)),
         [Action::SetAccountState(AccountState::Speaking)]
     );
 }
@@ -194,8 +192,9 @@ fn both_join_lines_read_the_member_list_and_write_the_online_line_once() {
     }
 }
 
+// Both join lines come, in either order, and the member list of the new guild gives one alert.
 #[test]
-fn the_join_alert_names_the_guild_from_the_joiners_line() {
+fn both_join_lines_give_one_join_alert_with_the_member_list() {
     for guild_line_first in [true, false] {
         let (mut core, now) = outside_core();
         let mut lines = [you_joined(), line(ACCOUNT_JOINED)];
@@ -205,12 +204,18 @@ fn the_join_alert_names_the_guild_from_the_joiners_line() {
         for event in lines {
             core.handle(event, now);
         }
-        let spoke = core.handle(line(ONLINE_LINE_BACK), now);
-        assert!(
-            spoke.contains(&joined_alert(
+        let listed: Vec<Action> = ONLINE_LIST
+            .iter()
+            .map(|text| text.replace("TEST Guild Pls Ignore", "MyGuild"))
+            .flat_map(|text| core.handle(line(&text), now))
+            .filter(|action| matches!(action, Action::Alert { .. }))
+            .collect();
+        assert_eq!(
+            listed,
+            [joined_alert(
                 "The bridge account joined MyGuild. Discord messages reach the game now."
-            )),
-            "{spoke:?}"
+            )],
+            "guild line first: {guild_line_first}"
         );
     }
 }

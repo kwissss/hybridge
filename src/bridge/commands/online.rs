@@ -44,6 +44,7 @@ fn online(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
     let Invocation {
         arguments,
         requester,
+        origin,
         ..
     } = invocation;
     if !core.connections.minecraft() {
@@ -65,7 +66,7 @@ fn online(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
     });
     request
         .requesters
-        .push((requester, OnlineOptions::from_arguments(&arguments)));
+        .push((requester, OnlineOptions::from_arguments(&arguments), origin));
     actions
 }
 
@@ -90,6 +91,11 @@ fn game_line(list: &OnlineList, options: &OnlineOptions, listed_on_discord: bool
     } else {
         line
     }
+}
+
+// The count option and a rank that nobody online has leave no list to send.
+fn has_list(list: &OnlineList, options: &OnlineOptions) -> bool {
+    !options.count && (options.rank.is_none() || !groups(list, options).is_empty())
 }
 
 fn groups<'a>(list: &'a OnlineList, options: &OnlineOptions) -> Vec<&'a (Rank, Vec<String>)> {
@@ -162,9 +168,9 @@ pub fn online_card(
     Card::titled(&title, &text, GREEN)
 }
 
-// The lines of Hypixel's /g online output, frames included.
+// The lines of Hypixel's /g online output, its boundaries included.
 pub(in crate::bridge) fn is_output(line: &ClassifiedLine) -> bool {
-    line.framed || matches!(line.chat, Some(ChatLine::List(_)))
+    line.framed() || matches!(line.chat, Some(ChatLine::List(_)))
 }
 
 impl Core {
@@ -177,15 +183,24 @@ impl Core {
             return vec![];
         };
         let mut actions = Vec::new();
-        for (requester, options) in request.requesters {
+        for (requester, options, origin) in request.requesters {
             if let Outcome::NoAnswer = outcome {
                 actions.extend(self.fail_online(requester, NO_ANSWER, true, now));
                 continue;
             }
             actions.extend(match requester {
                 Requester::Game(chat) => {
-                    let line = game_line(&request.list, &options, false);
-                    self.reply_in_game(chat, line, now)
+                    // A list for a prefix command from a bridge channel goes to Discord too.
+                    let sent = origin.filter(|_| has_list(&request.list, &options));
+                    let line = game_line(&request.list, &options, sent.is_some());
+                    let mut actions = self.reply_in_game(chat, line, now);
+                    if let Some(origin) = sent {
+                        let card = online_card(&request.list, &options, |name| {
+                            self.link_of_player(name).map(|link| link.discord)
+                        });
+                        actions.push(origin.reply(card));
+                    }
+                    actions
                 }
                 Requester::Slash(interaction, chat) => {
                     if let Some(chat) = chat {

@@ -50,7 +50,7 @@ fn info_shown() -> Action {
 
 #[test]
 fn guild_info_shows_hypixels_output_and_learns_the_guild_name() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     assert_eq!(
         core.handle(slash("guildinfo", 7, "t1"), now),
         [deferred(false), Action::SendInGame("g info".into())]
@@ -77,7 +77,7 @@ fn guild_info_shows_hypixels_output_and_learns_the_guild_name() {
 
 #[test]
 fn officer_queries_are_private_and_read_one_packet() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     let actions = core.handle(slash_with_roles("log", 7, "t1", &[OFFICER_ROLE]), now);
     assert_eq!(actions[0], deferred(true));
     assert_eq!(
@@ -112,7 +112,7 @@ fn a_one_line_answer_or_no_answer_ends_a_query() {
         ),
     ];
     for (label, command, answer_line, title) in cases {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = settled_core();
         let mut event = slash_with_roles(command, 7, "t1", &[OFFICER_ROLE]);
         if let Event::SlashCommand(slash) = &mut event
             && command == "member"
@@ -126,7 +126,7 @@ fn a_one_line_answer_or_no_answer_ends_a_query() {
             "{label}"
         );
     }
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     core.handle(slash("quest", 7, "t1"), now);
     assert_eq!(
         core.handle(line("[WATCHDOG ANNOUNCEMENT]"), now),
@@ -148,7 +148,7 @@ fn a_one_line_answer_or_no_answer_ends_a_query() {
 // rank!-----".
 #[test]
 fn a_one_line_answer_shows_without_the_frame_glued_to_it() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     core.handle(slash_with_roles("history", 7, "t1", &[OFFICER_ROLE]), now);
     assert_eq!(
         core.handle(
@@ -166,7 +166,7 @@ fn a_one_line_answer_shows_without_the_frame_glued_to_it() {
 
 #[test]
 fn queries_run_only_as_slash_commands() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     let actions = core.handle(line("Guild > [VIP] Steve [Member]: !quest"), now);
     assert!(
         !actions
@@ -193,7 +193,7 @@ fn queries_run_only_as_slash_commands() {
 
 #[test]
 fn chat_during_a_query_takes_its_usual_way() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     core.handle(slash("guildinfo", 7, "t1"), now);
     let mut actions = core.handle(line(INFO[0]), now);
     actions.extend(core.handle(
@@ -222,7 +222,7 @@ fn chat_during_a_query_takes_its_usual_way() {
 
 #[test]
 fn the_online_list_stays_with_online_when_a_query_went_out_after_it() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     let later = now + Duration::from_secs(1);
     core.handle(slash("online", 7, "t1"), now);
     core.handle(slash("guildinfo", 7, "t2"), now);
@@ -246,7 +246,7 @@ fn the_online_list_stays_with_online_when_a_query_went_out_after_it() {
 
 #[test]
 fn private_messages_and_party_chat_never_count_as_query_output() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     core.handle(slash("guildinfo", 7, "t1"), now);
     let mut actions = core.handle(line("From [VIP] Mallory: Invalid usage!"), now);
     actions.extend(core.handle(line(INFO[0]), now));
@@ -287,6 +287,15 @@ fn heard(core: &mut Core, event: Event, now: Instant) -> (Vec<Action>, Vec<Actio
 // Each case makes its line anew, because an event is used up.
 type News = fn() -> Event;
 
+// Hypixel never answered the member list of the login, so the standing is not known, and an
+// invitation goes to the admins.
+fn unknown_standing() -> (Core, Instant) {
+    let (mut core, now) = ready_core();
+    let now = now + Duration::from_secs(10);
+    core.handle(Event::Tick, now);
+    (core, now)
+}
+
 #[test]
 fn news_during_a_query_takes_its_usual_way_and_the_query_still_answers() {
     let cases: [(&str, News); 9] = [
@@ -301,12 +310,12 @@ fn news_during_a_query_takes_its_usual_way_and_the_query_still_answers() {
         ("quest tier", || framed("GUILD QUEST TIER 2 COMPLETED!")),
     ];
     for (label, news) in cases {
-        let (mut alone, now) = ready_core();
+        let (mut alone, now) = unknown_standing();
         let expected = heard(&mut alone, news(), now);
         assert_ne!(expected, (vec![], vec![]), "{label}");
         // The news comes before the output, or between its frames.
         for opened in [false, true] {
-            let (mut core, now) = ready_core();
+            let (mut core, now) = unknown_standing();
             core.handle(slash("guildinfo", 7, "t1"), now);
             let output = if opened { &INFO[1..] } else { &INFO[..] };
             if opened {

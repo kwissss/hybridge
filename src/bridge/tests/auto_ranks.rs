@@ -190,7 +190,7 @@ fn admins_choose_ranks_and_set_conditions_which_count_only_after_the_preview_and
         text(panel).ends_with(
             "### Preview\n\
              **1 member would move up now.** Check the list, then confirm.\n\
-             **Alex** · Member → Elite"
+             Alex · Member → Elite"
         ),
         "{}",
         text(panel)

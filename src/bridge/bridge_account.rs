@@ -5,10 +5,11 @@ use super::chat_line::{Invitation, Rejection};
 use super::commands::guild;
 use super::commands::moderation::invitation_alert;
 use super::directory::valid_player_name;
+use super::member_list::ListWanted;
 use super::{AccountState, Action, Core, GREEN, ONLINE_LINE, Part, PlayerUuid, RED, YELLOW, alert};
 
-// A mute can end without a line in chat, so a bridge account that cannot speak
-// writes the online line again after this long.
+// A mute can end without a line in chat, so a muted bridge account writes the online line
+// again after this long, and one outside a guild reads the member list again.
 const SPEAK_CHECK_INTERVAL: Duration = Duration::from_secs(300);
 
 const NOT_KNOWN: &str =
@@ -43,13 +44,15 @@ pub(super) struct BridgeAccount {
     uuid: Option<PlayerUuid>,
     // Learned from the guild's own output, such as the online list.
     guild: Option<String>,
-    // None until Hypixel shows how the bridge account stands.
-    state: Option<AccountState>,
+    // From the member list. None until Hypixel shows it after a start.
+    in_guild: Option<bool>,
+    // Hypixel's refusal of the account's own line while a mute lasts.
+    mute: Option<String>,
     next_speak_check: Option<Instant>,
     // The Microsoft login link while the account is not logged in.
     login_link: Option<String>,
     been_in_guild: bool,
-    // The account's own join line came, and the account has not spoken in the guild since.
+    // The account's own join line came, and the member list has not shown it in the guild since.
     joining: bool,
     // The bridge accepted an invitation on its own, and Hypixel has not shown since where the
     // account stands.
@@ -106,8 +109,8 @@ impl BridgeAccount {
 
     // The guild's name stays after Hypixel says that the account is in no guild.
     pub(super) fn current_guild(&self) -> Option<&str> {
-        match self.state {
-            Some(AccountState::OutsideGuild) => None,
+        match self.in_guild {
+            Some(false) => None,
             _ => self.guild(),
         }
     }
@@ -134,12 +137,12 @@ impl BridgeAccount {
     // outside one, so an accept runs only where the game reads it as meant. While Hypixel has
     // not shown where the account stands, no accept can tell.
     pub(super) fn may_accept(&self, meant: Accept) -> Result<(), &'static str> {
-        match (self.state, meant) {
+        match (self.in_guild, meant) {
             (None, _) => Err(NOT_KNOWN),
-            (Some(AccountState::OutsideGuild), Accept::JoinRequest) => Err(NO_JOIN_REQUESTS),
-            (Some(AccountState::OutsideGuild), Accept::Invitation) => Ok(()),
-            (Some(_), Accept::JoinRequest) => Ok(()),
-            (Some(_), Accept::Invitation) => Err(ALREADY_IN_GUILD),
+            (Some(false), Accept::JoinRequest) => Err(NO_JOIN_REQUESTS),
+            (Some(false), Accept::Invitation) => Ok(()),
+            (Some(true), Accept::JoinRequest) => Ok(()),
+            (Some(true), Accept::Invitation) => Err(ALREADY_IN_GUILD),
         }
     }
 
@@ -159,11 +162,15 @@ impl BridgeAccount {
     // Hypixel refuses the member list outside a guild. While the standing is not known yet,
     // the list is tried, and a refusal shows the standing.
     pub(super) fn may_read_member_list(&self) -> bool {
-        self.state != Some(AccountState::OutsideGuild)
+        self.in_guild != Some(false)
     }
 
     pub(super) fn outside_guild(&self) -> bool {
-        self.state == Some(AccountState::OutsideGuild)
+        self.in_guild == Some(false)
+    }
+
+    pub(super) fn standing_known(&self) -> bool {
+        self.in_guild.is_some()
     }
 
     // Outside a guild the run would fail and use up the day, so it waits until Hypixel shows
@@ -172,45 +179,70 @@ impl BridgeAccount {
         self.name.is_some() && self.in_guild()
     }
 
-    // While the standing is not known yet, the account tries, and a rejection shows it.
+    // While the standing is not known yet, the account tries, and a rejection shows a mute.
     pub(super) fn can_speak(&self) -> bool {
-        !matches!(
-            self.state,
-            Some(AccountState::Muted | AccountState::OutsideGuild)
-        )
+        self.mute.is_none() && self.in_guild != Some(false)
     }
 
     pub(super) fn in_guild(&self) -> bool {
-        matches!(
-            self.state,
-            Some(AccountState::Speaking | AccountState::Muted)
-        )
+        self.in_guild == Some(true)
     }
 
-    // Whether the online line is due again, to see if a mute has ended.
+    // A mute shows before the member list does.
+    fn state(&self) -> Option<AccountState> {
+        match (self.in_guild, &self.mute) {
+            (Some(false), _) => Some(AccountState::OutsideGuild),
+            (_, Some(_)) => Some(AccountState::Muted),
+            (Some(true), None) => Some(AccountState::Speaking),
+            (None, None) => None,
+        }
+    }
+
+    // Due every interval while the account is muted or outside a guild, whatever the checks
+    // showed, as a repeat refusal of the online line shows nothing.
     fn speak_check_due(&mut self, now: Instant) -> bool {
-        self.next_speak_check
-            .take_if(|check| now >= *check)
-            .is_some()
+        let due = self.next_speak_check.is_some_and(|check| now >= check);
+        if due {
+            self.next_speak_check = Some(now + SPEAK_CHECK_INTERVAL);
+        }
+        due
     }
 
-    fn set(&mut self, state: AccountState, reply: &str, now: Instant) -> Vec<Action> {
-        self.next_speak_check =
-            (state != AccountState::Speaking).then(|| now + SPEAK_CHECK_INTERVAL);
+    // The member list, its refusal, or Hypixel's line about a leave or a kick showed whether the
+    // account is in a guild.
+    fn listed(&mut self, in_guild: bool, reply: &str, now: Instant) -> Vec<Action> {
+        let before = self.state();
+        self.in_guild = Some(in_guild);
         self.accepting = false;
-        // A join that ends before the account spoke in the guild is over.
-        if state == AccountState::OutsideGuild {
+        // A join that ends before the member list showed the account in the guild is over.
+        if !in_guild {
             self.joining = false;
         }
-        let before = self.state.replace(state);
-        if before == Some(state) {
-            return vec![];
+        self.changed(before, reply, now)
+    }
+
+    // The account's own line came back, or Hypixel refused it for a mute.
+    fn spoke(&mut self, mute: Option<String>, now: Instant) -> Vec<Action> {
+        let before = self.state();
+        self.mute = mute;
+        self.changed(before, "", now)
+    }
+
+    fn changed(&mut self, before: Option<AccountState>, reply: &str, now: Instant) -> Vec<Action> {
+        if self.mute.is_some() || self.in_guild == Some(false) {
+            self.next_speak_check
+                .get_or_insert(now + SPEAK_CHECK_INTERVAL);
+        } else {
+            self.next_speak_check = None;
         }
         let mut actions = Vec::new();
         if self.in_guild() && !self.been_in_guild {
             self.been_in_guild = true;
             actions.push(Action::Save(Part::BeenInGuild(true)));
         }
+        let Some(state) = self.state().filter(|&state| before != Some(state)) else {
+            return actions;
+        };
         let joining = self.in_guild() && std::mem::take(&mut self.joining);
         // The first known state only sets the gauges; nothing changed for admins.
         if before.is_none() && state == AccountState::Speaking && !joining {
@@ -234,7 +266,8 @@ impl BridgeAccount {
             AccountState::Speaking => alert("The bridge account can speak again.".into(), GREEN),
             AccountState::Muted => alert(
                 format!(
-                    "The bridge account is muted, so Discord messages don't reach the game. Hypixel says: {reply}"
+                    "The bridge account is muted, so Discord messages don't reach the game. Hypixel says: {}",
+                    self.mute.as_deref().unwrap_or_default()
                 ),
                 RED,
             ),
@@ -254,44 +287,53 @@ impl BridgeAccount {
 impl Core {
     // The bridge account's own line came back from the game.
     pub(super) fn account_spoke(&mut self, now: Instant) -> Vec<Action> {
-        let actions = self.bridge_account.set(AccountState::Speaking, "", now);
-        self.read_permissions_if_due();
-        actions
+        self.bridge_account.spoke(None, now)
     }
 
-    // A repeat of the online line still shows that the account can speak.
+    // Only the member list shows whether the account is in a guild, so a line refused outside a
+    // guild reads it.
     pub(super) fn account_rejected(
         &mut self,
         rejection: Rejection,
-        online_line: bool,
         reply: &str,
         now: Instant,
     ) -> Vec<Action> {
-        let state = match rejection {
-            Rejection::Repeat if online_line => AccountState::Speaking,
-            Rejection::Muted => AccountState::Muted,
-            Rejection::OutsideGuild => AccountState::OutsideGuild,
+        match rejection {
+            Rejection::Muted => self.bridge_account.spoke(Some(reply.into()), now),
+            Rejection::OutsideGuild => {
+                self.want_member_list(ListWanted::Fresh);
+                vec![]
+            }
             // The bridge reads and writes guild chat, so it turns guild chat on again, and the
             // online line after it shows whether it can speak.
             Rejection::GuildChatOff => {
                 self.send_queue.push("g toggle");
                 self.probe(Probe::Last);
-                return vec![Action::alert(alert(
+                vec![Action::alert(alert(
                     "Guild chat was turned off for the bridge account, so Hybridge turned it on again.".into(),
                     YELLOW,
-                ))];
+                ))]
             }
-            Rejection::Repeat | Rejection::Message => return vec![],
-        };
-        let actions = self.bridge_account.set(state, reply, now);
+            Rejection::Repeat | Rejection::Message => vec![],
+        }
+    }
+
+    // The member list's answer, or Hypixel's refusal of it outside a guild.
+    pub(super) fn account_listed(
+        &mut self,
+        in_guild: bool,
+        reply: &str,
+        now: Instant,
+    ) -> Vec<Action> {
+        let actions = self.bridge_account.listed(in_guild, reply, now);
         self.read_permissions_if_due();
         actions
     }
 
-    // The member list and the online line show the new guild at once, ahead of the next retry
-    // and speak check and of the waiting messages. Each goes in first, so the member list goes
-    // in last to come before the online line. The daily rank run starts on a tick once Hypixel
-    // shows the account in the guild.
+    // The member list shows the new guild at once, and the online line greets it, ahead of the
+    // next retry and speak check and of the waiting messages. Each goes in first, so the member
+    // list goes in last to come before the online line. The daily rank run starts on a tick once
+    // the member list shows the account in the guild.
     pub(super) fn account_joined(&mut self, guild: Option<String>) {
         if self.bridge_account.joined(guild) {
             self.probe(Probe::First);
@@ -304,8 +346,7 @@ impl Core {
     // only reaction: the old guild's member list stays until the next join, because without it
     // role sync would take the guild roles from every member.
     pub(super) fn account_left(&mut self, reply: &str, now: Instant) -> Vec<Action> {
-        self.bridge_account
-            .set(AccountState::OutsideGuild, reply, now)
+        self.bridge_account.listed(false, reply, now)
     }
 
     // An invitation of the account, or the invitations that came while it was offline.
@@ -323,8 +364,6 @@ impl Core {
                     self.bridge_account.accepting = true;
                     let line = self.guild_line(&guild::ACCEPT, &invitation.accept_as, "");
                     self.send_queue.push(line);
-                    // The online line right after shows at once whether the account joined.
-                    self.probe(Probe::Last);
                     actions.push(Action::alert(alert(
                         format!(
                             "The bridge account accepts {}'s invitation to join {}.",
@@ -341,12 +380,16 @@ impl Core {
 
     pub(super) fn speak_check_tick(&mut self, now: Instant) {
         if self.connections.minecraft() && self.bridge_account.speak_check_due(now) {
-            self.probe(Probe::Last);
+            if self.bridge_account.outside_guild() {
+                self.want_member_list(ListWanted::Fresh);
+            } else {
+                self.probe(Probe::Last);
+            }
         }
     }
 
     // Hypixel answers the online line with the account's own line or a rejection, so it shows
-    // where the account stands after the lines before it. One that waits in that place is
+    // whether the account can speak after the lines before it. One that waits in that place is
     // enough.
     pub(super) fn probe(&mut self, place: Probe) {
         match place {

@@ -17,7 +17,7 @@ These rules cover every text that someone reads on Discord or in the game: panel
 7. The same thing has the same name everywhere, and the name comes from `GLOSSARY.md`.
 8. Each setting and each action of a page is a section: its name, one line that says what it does, and its value or action on the button at the right. A click on the button changes the setting or runs the action. A page with many settings of one kind, such as the daily limits, can keep one shared row of buttons such as "Kicks: 10 a day", with one line above the row that explains the group. A menu cannot sit in a section, so a setting with a menu shows its name and line above the menu.
 9. A setting that belongs to a switch shows right under the switch's row. Discord cannot indent a row, so its title starts with "↳ ", and its line starts with "For" and the switch's name, also when a variable sets it. The settings of the chat look belong to its menu in the same way, but the chat look has a page of its own, so their lines leave its name out and start with a capital letter.
-10. Hypixel's text on Discord, such as a command answer, an alert that quotes Hypixel, a notice, or an unhandled line, leaves out the empty lines and the dashed frame lines that space it in the game. A frame's title, such as "Guild Log (Page 1 of 1)", stays.
+10. Hypixel's text on Discord, such as a command answer, an alert that quotes Hypixel, a notice, or an unhandled line, leaves out the empty lines and the dashed divider lines that space it in the game. The bridge drops them where game text comes in, so no text on Discord needs to leave them out on its own. A title, such as "Guild Log (Page 1 of 1)", stays.
 
 ## Examples
 
@@ -40,6 +40,7 @@ These rules cover every text that someone reads on Discord or in the game: panel
 | ⚫ **Bob** · not seen yet | ⚫ Bob, with no last seen text until the bridge sees Bob online |
 | 🟢 **Steve** · online now | 🟢 Steve, with only the rank headings of the member list in bold |
 | **Alex** · Member · seen 2 months ago, in the purge list | Alex · Member · seen 2 months ago, with plain names as in the member list |
+| **Alex** · Member → Officer, in the Automatic ranks preview | Alex · Member → Officer, with plain names as in the member list and the purge list |
 | A "Pick a member" menu, and only a "Next" button on the first page | A "Pick a member on this page" menu, and "Previous" and "Next" on one row on every page, with "Previous" disabled on the first page and "Next" disabled on the last |
 
 ## Chat look

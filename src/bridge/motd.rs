@@ -4,7 +4,6 @@ use std::num::NonZeroU64;
 use super::cards::{GREEN, RED, YELLOW};
 use super::chat_line::{self, ClassifiedLine, MotdReply};
 use super::commands::replies;
-use super::disabled::Feature;
 use super::runner::{NO_ANSWER, Outcome, Owner, Reader};
 use super::{Action, Card, Core, MotdSchedule, in_game};
 
@@ -12,6 +11,8 @@ use super::{Action, Card, Core, MotdSchedule, in_game};
 pub(super) const MAX_LINES: usize = 9;
 // A longer line makes "g motd set 9 <line>" cross the limit of a command.
 const MAX_LINE: usize = in_game::LINE_LIMIT - "g motd set 9 ".len();
+// Hypixel shows the bridge account the MOTD under this title when it logs in.
+const LOGIN_TITLE: &str = "Guild: Message Of The Day";
 
 #[derive(Default)]
 pub(super) struct Motd {
@@ -28,6 +29,8 @@ pub(super) struct Motd {
     pub(super) told_waiting: bool,
     // The schedule that each panel shows for the officer to confirm.
     pub(super) drafts: HashMap<NonZeroU64, MotdSchedule>,
+    // The number of lines of the MOTD that Hypixel shows at login, while more can come.
+    at_login: Option<usize>,
 }
 
 impl Motd {
@@ -36,6 +39,26 @@ impl Motd {
             schedule,
             ..Self::default()
         }
+    }
+
+    // Whether the line belongs to the MOTD that Hypixel shows at login, which nothing reads. A
+    // guild command in flight would take its boundaries for its own answer's.
+    pub(super) fn login_line(&mut self, line: &ClassifiedLine) -> bool {
+        let opens = line.framed()
+            && line
+                .boundaries
+                .first()
+                .and_then(|start| start.title.as_deref())
+                == Some(LOGIN_TITLE);
+        let Some(came) = (if opens { Some(0) } else { self.at_login }) else {
+            return false;
+        };
+        let came = came + line.text.lines().count();
+        // The MOTD ends at its next boundary. It has at most 9 lines, so a lost boundary does
+        // not keep it open.
+        let ends = line.boundaries.len() > usize::from(opens) || came > MAX_LINES;
+        self.at_login = (!ends).then_some(came);
+        true
     }
 }
 
@@ -273,7 +296,7 @@ impl Core {
     fn next_motd_step(&mut self) {
         if let Some(step) = self.motd.save.as_ref().and_then(|save| save.steps.front()) {
             let (line, reader) = (step.line(), step.reader());
-            self.run_for(line, reader, Owner::MotdStep, Some(Feature::MotdChanges));
+            self.run_in_game(line, reader, Owner::MotdStep);
         }
     }
 

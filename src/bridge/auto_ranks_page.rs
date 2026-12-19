@@ -350,7 +350,7 @@ fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, preview: &Preview) -
     let paging = Paging::new(count, preview.page);
     lines.extend(paging.shown(promotions).iter().map(|promotion| {
         format!(
-            "**{}** · {} → {}",
+            "{} · {} → {}",
             escaped(&promotion.name),
             promotion.from,
             promotion.to

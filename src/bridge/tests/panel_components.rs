@@ -207,7 +207,7 @@ fn read_many_ranks(core: &mut Core, now: Instant) {
 
 #[test]
 fn a_configured_bridge_draws_every_page_within_discords_component_limit() {
-    let (mut core, now) = ready_core_with(configured());
+    let (mut core, now) = settled_core_with(configured());
     read_many_ranks(&mut core, now);
     with_icon(&mut core, now);
     assert_eq!(
@@ -261,7 +261,7 @@ fn fields(panel: &Panel) -> (usize, bool) {
 
 #[test]
 fn every_page_stays_within_its_field_budget() {
-    let (mut core, now) = ready_core_with(configured());
+    let (mut core, now) = settled_core_with(configured());
     read_many_ranks(&mut core, now);
     let over: Vec<String> = drawn(&mut core, now, &[ADMIN_ROLE], false)
         .into_iter()
@@ -283,7 +283,7 @@ fn changes_a_setting(id: &str) -> bool {
 // says what the setting, or its group, does.
 #[test]
 fn every_setting_on_every_page_has_a_line_that_says_what_it_does() {
-    let (mut core, now) = ready_core_with(configured());
+    let (mut core, now) = settled_core_with(configured());
     read_many_ranks(&mut core, now);
     let mut bare = Vec::new();
     for (name, panel) in drawn(&mut core, now, &[ADMIN_ROLE], false) {
@@ -316,7 +316,7 @@ fn every_setting_on_every_page_has_a_line_that_says_what_it_does() {
 
 #[test]
 fn a_control_that_does_not_fit_its_setting_says_to_open_the_panel_again() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     super::panel::open(&mut core, now);
     let clicked = core.handle(
         super::panel::click("toggle:discord.guild_channel", &[], "b1"),
@@ -344,7 +344,7 @@ fn a_bridge_with_disabled_features_draws_every_page_within_discords_component_li
         .with_notification_channel(Some(OTHER_CHANNEL))
         .with_waitlist_channel(None);
     kept.links = vec![super::auto_links::link(8, "Steve")];
-    let (mut core, now) = ready_core_with((settings, kept));
+    let (mut core, now) = settled_core_with((settings, kept));
     read_many_ranks(&mut core, now);
     // A closed waitlist lets auto-accept take the request.
     let asked = super::auto_accept::steve_requests(&mut core, now);

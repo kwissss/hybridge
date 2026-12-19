@@ -9,26 +9,39 @@ const ADMIN: &[u64] = &[ADMIN_ROLE];
 
 #[test]
 fn a_refusal_comes_back_to_the_officer_and_the_audit() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     core.handle(slash_as("mute", &["Boss", "1h"], ADMIN), now);
     assert_eq!(
         core.handle(line(HIGHER_RANK), now),
         [
             result("t1", "Mute", HIGHER_RANK, RED),
-            entry(
+            entry_at(
                 "Mute",
                 HIGHER_RANK,
                 RED,
                 None,
-                &[("Player", "Boss"), ("By", "<@7>")]
+                &[("Player", "Boss"), ("By", "<@7>")],
+                3
             ),
         ]
     );
 }
 
+// Hypixel glued its divider to the end of a refusal in the captured "…rank!-----".
+#[test]
+fn a_refusal_with_a_glued_divider_comes_back_without_it() {
+    let (mut core, now) = settled_core();
+    core.handle(slash_as("mute", &["Boss", "1h"], ADMIN), now);
+    let glued = format!("{HIGHER_RANK}----------------------------------------------------");
+    assert_eq!(
+        core.handle(line(&glued), now)[0],
+        result("t1", "Mute", HIGHER_RANK, RED)
+    );
+}
+
 #[test]
 fn a_late_refusal_answers_the_command_sent_before_a_query() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     let later = now + Duration::from_secs(1);
     core.handle(slash_as("mute", &["Boss", "1h"], ADMIN), now);
     core.handle(slash("guildinfo", 7, "t2"), now);
@@ -46,7 +59,7 @@ fn a_late_refusal_answers_the_command_sent_before_a_query() {
                 RED,
                 None,
                 &[("Player", "Boss"), ("By", "<@7>")],
-                3
+                4
             ),
         ]
     );
@@ -171,19 +184,20 @@ fn hypixels_refusals_come_back_to_the_officer() {
 
 #[test]
 fn a_line_that_rejects_any_send_also_rejects_the_command() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     core.handle(officer_slash("unmute", &["Steve"], "t1"), now);
     let rejection = "You are sending commands too fast!";
     assert_eq!(
         core.handle(line(rejection), now)[..2],
         [
             result("t1", "Unmute", rejection, RED),
-            entry(
+            entry_at(
                 "Unmute",
                 rejection,
                 RED,
                 None,
-                &[("Player", "Steve"), ("By", "<@7>")]
+                &[("Player", "Steve"), ("By", "<@7>")],
+                3
             ),
         ]
     );

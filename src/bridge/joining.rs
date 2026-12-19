@@ -177,7 +177,7 @@ impl Core {
             uuid: Some(ban.uuid),
             reason: format!("Banned: {}", ban.reason),
         };
-        self.run_on_own(&KICK, player, &ban.reason, owner, Some(Feature::BanKicks));
+        self.run_on_own(&KICK, player, &ban.reason, owner);
         let text = format!(
             "{} joined the guild but is banned, so Hybridge kicks them. Reason: {}",
             escaped(player),
@@ -268,7 +268,7 @@ impl Core {
             player: player.into(),
             member,
         };
-        self.run_on_own(&INVITE, player, "", owner, Some(Feature::WaitlistOffers));
+        self.run_on_own(&INVITE, player, "", owner);
     }
 
     fn accept_on_own(&mut self, player: &str, uuid: PlayerUuid, reason: String) {
@@ -278,7 +278,7 @@ impl Core {
             uuid: Some(uuid),
             reason,
         };
-        self.run_on_own(&ACCEPT, player, "", owner, Some(Feature::AutoAccept));
+        self.run_on_own(&ACCEPT, player, "", owner);
     }
 
     fn not_taken(

@@ -152,7 +152,7 @@ fn a_kick_reason_passes_the_filtered_words() {
 
 #[test]
 fn a_confirmed_kick_of_the_bridge_account_is_refused() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     let admin = &[ADMIN_ROLE];
     core.handle(slash_as("kick", &["KRISTIAAAAAAAAAN", "test"], admin), now);
     core.handle(press("confirm:600", "b1"), now);
@@ -163,7 +163,7 @@ fn a_confirmed_kick_of_the_bridge_account_is_refused() {
         core.handle(line(refusal), now),
         [
             result("m1", "Kick", refusal, RED),
-            entry(
+            entry_at(
                 "Kick",
                 refusal,
                 RED,
@@ -172,7 +172,8 @@ fn a_confirmed_kick_of_the_bridge_account_is_refused() {
                     ("Player", "KRISTIAAAAAAAAAN"),
                     ("By", "<@7>"),
                     ("Reason", "test")
-                ]
+                ],
+                3
             ),
         ]
     );

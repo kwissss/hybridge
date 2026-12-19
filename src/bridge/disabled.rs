@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::commands::{Definition, guild};
 use super::discord_access::Access;
 use super::game_permissions::GamePermission;
 use super::panel_pages::{Area, Control};
@@ -24,8 +25,6 @@ pub(super) enum Feature {
     AutoRanks,
     BanKicks,
     MotdChanges,
-    // The Mute and Unmute buttons of the member card.
-    MemberMutes,
 }
 
 impl Feature {
@@ -42,7 +41,7 @@ impl Feature {
             NicknameSync => Some(Key::SyncNicknames),
             AutoAccept => Some(Key::AutoAccept),
             AutoRanks => Some(Key::AutoRanks),
-            RoleSync | BanKicks | MotdChanges | MemberMutes => None,
+            RoleSync | BanKicks | MotdChanges => None,
         }
     }
 }
@@ -101,6 +100,12 @@ fn row(feature: Feature, area: Area, on: bool, need: Need, what: &'static str) -
     }
 }
 
+// A feature that runs a guild command needs the permission that the command's entry names.
+fn runs(definition: &Definition) -> Need {
+    let permission = guild::of(definition).permission;
+    Need::Game(permission.expect("a feature runs only a guild command that needs a permission"))
+}
+
 fn channel(feature: Feature, area: Area, channel: Option<NonZeroU64>, what: &'static str) -> Row {
     row(feature, area, channel.is_some(), Need::Post(channel), what)
 }
@@ -139,7 +144,6 @@ impl Core {
         let roles = Need::Discord("Manage Roles", |access| access.manage_roles());
         let nicknames = Need::Discord("Manage Nicknames", |access| access.manage_nicknames());
         let webhooks = Need::Webhooks([guild, officer].into_iter().flatten().collect());
-        let invite = || Need::Game(GamePermission::Invite);
         vec![
             channel(GuildChannel, Area::Channels, guild, "The guild channel is"),
             channel(
@@ -198,7 +202,7 @@ impl Core {
                 AutoAccept,
                 Area::Joining,
                 settings.auto_accept(),
-                invite(),
+                runs(&guild::ACCEPT),
                 "Auto-accept is",
             ),
             Row {
@@ -207,7 +211,7 @@ impl Core {
                     WaitlistOffers,
                     Area::Joining,
                     waitlist.is_some(),
-                    invite(),
+                    runs(&guild::INVITE),
                     "Waitlist is",
                 )
             },
@@ -218,7 +222,7 @@ impl Core {
                     AutoRanks,
                     Area::AutoRanks,
                     settings.auto_ranks(),
-                    Need::Game(GamePermission::ChangeRanks),
+                    runs(&guild::SETRANK),
                     "Automatic ranks are",
                 )
             },
@@ -226,7 +230,7 @@ impl Core {
                 BanKicks,
                 Area::Bans,
                 !self.bans.all().is_empty(),
-                Need::Game(GamePermission::Kick),
+                runs(&guild::KICK),
                 "Kicking banned players is",
             ),
             row(
@@ -235,15 +239,6 @@ impl Core {
                 true,
                 Need::Game(GamePermission::ModifyMotd),
                 "MOTD changes are",
-            ),
-            // An officer runs a mute once, so it is never disabled, and only the member card
-            // shows it.
-            row(
-                MemberMutes,
-                Area::Members,
-                false,
-                Need::Game(GamePermission::MuteMembers),
-                "Mute and Unmute are",
             ),
         ]
     }
@@ -325,17 +320,6 @@ impl Core {
                 _ => None,
             })
             .collect()
-    }
-
-    // Hypixel refused the feature a permission of the bridge account's rank.
-    pub(super) fn refused_in_game(&mut self, feature: Feature, now: Instant) {
-        let permission = self.rows().into_iter().find_map(|row| match row.need {
-            Need::Game(permission) if row.feature == feature => Some(permission),
-            _ => None,
-        });
-        if let Some(permission) = permission {
-            self.forbidden_in_game(permission, now);
-        }
     }
 
     pub(super) fn able(&self) -> Able {

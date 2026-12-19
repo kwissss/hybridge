@@ -3,13 +3,15 @@ use std::time::{Duration, Instant};
 
 use super::Action;
 use super::chat_line::ClassifiedLine;
-use super::to_discord::shown;
 
 // Lobby lines repeat all day, so each distinct line gets at most one entry a day.
 const PERIOD: Duration = Duration::from_secs(24 * 60 * 60);
 
 // Each private message from a player is a new line, so a flood of them would grow without end.
 const MOST_LINES: usize = 1000;
+
+// Hypixel greets the bridge account in Limbo after each login, where the bridge sends it.
+const LIMBO_GREETING: [&str; 2] = ["You were spawned in Limbo.", "/limbo for more information."];
 
 struct Entry {
     logged: Instant,
@@ -24,11 +26,11 @@ pub(super) struct Unhandled {
 
 impl Unhandled {
     pub(super) fn came(&mut self, line: ClassifiedLine, now: Instant) -> Option<Action> {
-        if line.framed {
+        if line.framed() {
             return None;
         }
-        let line = shown(&line.text);
-        if line.is_empty() {
+        let line = line.text;
+        if LIMBO_GREETING.contains(&line.as_str()) {
             return None;
         }
         if let Some(entry) = self.lines.get_mut(&line) {

@@ -114,9 +114,9 @@ impl Effects {
                 response: PanelResponse::Update(panel),
             } => {
                 let panel_poster = self.panel_poster.clone();
-                let token = interaction.token.clone();
+                let edited = interaction.clone();
                 self.update(interaction, async move {
-                    panel_poster.edit(&token, &panel).await
+                    panel_poster.edit(&edited, &panel).await
                 });
             }
             Action::PanelRespond {
@@ -129,9 +129,9 @@ impl Effects {
                     async {},
                 );
             }
-            Action::EditPanel { token, panel } => {
+            Action::EditPanel { interaction, panel } => {
                 let panel_poster = self.panel_poster.clone();
-                self.edit(async move { panel_poster.edit(&token, &panel).await });
+                self.edit(async move { panel_poster.edit(&interaction, &panel).await });
             }
             Action::SaveSetting(change) => {
                 let _ = self.store_jobs.send(StoreJob::Setting(change)).await;

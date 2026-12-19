@@ -176,9 +176,10 @@ impl OfficerAction {
     }
 
     pub(super) fn credit(&self) -> Option<Credit> {
-        guild::of(self.definition).credit.then(|| Credit {
+        let guild = guild::of(self.definition);
+        guild.credit.then(|| Credit {
             label: format!("{} (Discord)", self.officer.asker.name),
-            kick: (self.definition.name == guild::KICK.name).then(|| Kick::Discord {
+            kick: (guild.second == guild::Second::Reason).then(|| Kick::Discord {
                 officer: self.officer.asker.id,
                 reason: self.reason.clone(),
             }),

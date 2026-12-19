@@ -64,11 +64,9 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
             Action::Fetch(Fetch::UuidOfName("steve".into())),
         ]
     );
-    // Without a member list, Steve may still be in the guild, and his rank is not known.
-    assert_eq!(
-        core.handle(steve(), now),
-        [steve_stored(), Action::SendInGame("g members".into())]
-    );
+    // Without a member list, Steve may still be in the guild, and his rank is not known. The
+    // login's member list is on its way.
+    assert_eq!(core.handle(steve(), now), [steve_stored()]);
     assert_eq!(
         members_page::feed(&mut core, steve_a_member(), now),
         [
@@ -90,9 +88,12 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
             Action::Save(Part::Bans(vec![ban("griefing", None)])),
             ban_audit("griefing", "No end"),
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Ban, 2)])),
+            Action::Save(Part::BeenInGuild(true)),
+            Action::SetAccountState(AccountState::Speaking),
+            super::own_permissions::read_sent(),
         ]
     );
-    // The member list went out a second ago.
+    // The read of the permissions went out at once.
     let later = now + Duration::from_secs(1);
     core.handle(press("confirm:600", "b1"), later);
     assert_eq!(
@@ -123,13 +124,10 @@ pub(super) fn steve_a_member() -> Vec<Event> {
     ])
 }
 
-// The member list in the format of the captured /g online, with only the bridge account.
+// The login's member list in the format of the captured /g online, with only the bridge
+// account.
 fn core_with_member_list() -> (Core, Instant) {
     let (mut core, now) = connected_core_with(settings().with_sync_nicknames(true));
-    assert_eq!(
-        sends(core.handle(Event::Tick, now)),
-        [Action::SendInGame("g members".into())]
-    );
     for text in ONLINE_LIST {
         core.handle(line(text), now);
     }

@@ -58,7 +58,7 @@ fn a_form_does_not_keep_the_panel_open_past_its_token() {
     assert!(
         closed
             .iter()
-            .any(|action| matches!(action, Action::EditPanel { token, .. } if token == "t1")),
+            .any(|action| matches!(action, Action::EditPanel { interaction: Interaction { token, .. }, .. } if token == "t1")),
         "{closed:?}"
     );
 }
@@ -217,7 +217,10 @@ fn a_stop_closes_every_open_panel() {
     let closed: Vec<(&str, String)> = stop
         .iter()
         .filter_map(|action| match action {
-            Action::EditPanel { token, panel } => Some((token.as_str(), super::panel::text(panel))),
+            Action::EditPanel {
+                interaction: Interaction { token, .. },
+                panel,
+            } => Some((token.as_str(), super::panel::text(panel))),
             _ => None,
         })
         .collect();

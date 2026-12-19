@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 pub(in crate::bridge) use super::guild_command::of;
-pub use super::guild_command::{Guild, GuildInput, RankChange, Reply};
+pub use super::guild_command::{Guild, GuildInput, RankChange, Reply, Second};
 use super::guild_command::{NameCheck, officer, plain};
 use super::replies::{lacks_permission, mentions_player};
 use super::{
@@ -10,6 +10,7 @@ use super::{
 use crate::bridge::cards::{escaped, unix};
 use crate::bridge::chat_line::{ChatLine, LEFT_GUILD};
 use crate::bridge::directory::{Missing, Player};
+use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::{Core, answer_style, durations, in_game};
 
 // Like a moderation command, a logout asks for a typed name first and leaves an audit entry.
@@ -53,6 +54,9 @@ pub const MUTE: Definition = officer(
         rank: Some(RankChange::Kept),
         player_check: Some(in_guild),
         done: Some("Member muted"),
+        permission: Some(GamePermission::MuteMembers),
+        second: Second::Length,
+        everyone: true,
         ..plain(mute_line, muted)
     },
 );
@@ -64,6 +68,8 @@ pub const UNMUTE: Definition = officer(
     &[PLAYER_OR_EVERYONE],
     Guild {
         done: Some("Member unmuted"),
+        permission: Some(GamePermission::MuteMembers),
+        everyone: true,
         ..plain(unmute_line, unmuted)
     },
 );
@@ -90,6 +96,8 @@ pub const INVITE: Definition = officer(
         rank: Some(RankChange::OnJoining),
         player_check: Some(invitable),
         done: Some("Player invited"),
+        permission: Some(GamePermission::Invite),
+        second: Second::Rank,
         ..plain(invite_line, invited)
     },
 );
@@ -120,6 +128,8 @@ pub const KICK: Definition = officer(
         rank: Some(RankChange::Kept),
         player_check: Some(in_guild),
         done: Some("Member kicked"),
+        permission: Some(GamePermission::Kick),
+        second: Second::Reason,
         ..plain(kick_line, kicked)
     },
 );
@@ -133,6 +143,7 @@ pub const PROMOTE: Definition = officer(
         rank: Some(RankChange::Up),
         player_check: Some(in_guild),
         done: Some("Member promoted"),
+        permission: Some(GamePermission::ChangeRanks),
         ..plain(promote_line, promoted)
     },
 );
@@ -146,6 +157,7 @@ pub const DEMOTE: Definition = officer(
         rank: Some(RankChange::Down),
         player_check: Some(in_guild),
         done: Some("Member demoted"),
+        permission: Some(GamePermission::ChangeRanks),
         ..plain(demote_line, demoted)
     },
 );
@@ -168,6 +180,8 @@ pub const SETRANK: Definition = officer(
         rank: Some(RankChange::Named),
         player_check: Some(in_guild),
         done: Some("Rank changed"),
+        permission: Some(GamePermission::ChangeRanks),
+        second: Second::Rank,
         ..plain(setrank_line, rank_set)
     },
 );
@@ -182,6 +196,7 @@ pub const ACCEPT: Definition = officer(
         explain: accept_explained,
         credit: false,
         done: Some("Join request accepted"),
+        permission: Some(GamePermission::Invite),
         ..plain(accept_line, accepted)
     },
 );
@@ -202,6 +217,7 @@ pub const LEAVE: Definition = Definition {
                 wrong: "guild's name",
                 doing: "Leaving",
             }),
+            names_guild: true,
             ..plain(leave_line, left)
         },
     )

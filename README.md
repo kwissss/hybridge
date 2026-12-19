@@ -31,7 +31,7 @@ Commands work as slash commands, and with the prefix in the game and the bridge 
 | --- | --- |
 | `level [player]` | shows a SkyBlock level |
 | `skills <player> [skill]`, `catacombs <player> [class]`, `slayer <player> [slayer]` | shows skills, Catacombs, or slayer levels |
-| `online [rank] [count]` | lists the online guild members, and in the game only how many are online |
+| `online [rank] [count]` | lists the online guild members on Discord, and tells the game only how many are online |
 | `boop <player>` | boops a player on Hypixel |
 | `status` | shows the connections and the uptime |
 | `help` | lists the commands |

@@ -286,7 +286,7 @@ fn card_picked(core: &mut Core, value: &str, roles: &[u64], now: Instant) -> Pan
 }
 
 // The labels of the grey buttons without their emojis, and the line under the buttons.
-fn grey(card: &Panel) -> (Vec<&str>, Option<&str>) {
+pub(super) fn grey(card: &Panel) -> (Vec<&str>, Option<&str>) {
     let mut labels = Vec::new();
     let mut footnote = None;
     for block in &card.blocks {
@@ -346,10 +346,8 @@ fn a_role_with_a_command_permission_turns_on_that_button() {
     );
 }
 
-// The bridge account reads its rank's permissions after the login, once it shows in a guild.
+// The bridge account reads its rank's permissions once the member list shows it in a guild.
 fn permissions_read(core: &mut Core, permissions: &[&str], now: Instant) {
-    let back = core.handle(line(ONLINE_LINE_BACK), now);
-    sends_over_time(core, back, now);
     let lines = [
         "-----------------------------------------------------",
         "Recruit Rank Permissions",
@@ -400,40 +398,49 @@ fn a_button_that_needs_a_guild_permission_of_the_bridge_account_is_grey_without_
     }
 }
 
-// Like a page with a game permission notice, the card tries the permission again at once and
-// reads the permissions.
+// Like a page with a game permission notice, the card tries again at once every permission that
+// its grey buttons need, and reads the permissions.
 #[test]
 fn check_again_under_the_buttons_turns_them_back_on_and_reads_the_permissions() {
-    let (mut core, later) = page_open();
-    permissions_read(
-        &mut core,
-        &["Change ranks", "Invite members", "Kick Members"],
-        later,
-    );
-    let card = card_picked(&mut core, ALEX.as_str(), &[OFFICER_ROLE], later);
-    let check_again = format!("cfg:{}:check_again:members", super::panel::PANEL);
-    let footnote = Block::Section {
-        text: "-# Mute and Unmute are off until the bridge account's rank has the Mute Members permission."
-            .into(),
-        button: PanelButton {
-            id: check_again.clone(),
-            label: "Check again".into(),
-            style: Style::Secondary,
-            disabled: false,
-        },
-    };
-    assert!(card.blocks.contains(&footnote), "{card:#?}");
-    let pressed = super::panel::input(&check_again, &[], &[OFFICER_ROLE], false, "b1");
-    let checked = core.handle(pressed, later);
-    assert_eq!(grey(panel_of(&checked)), (vec![], None));
-    assert!(
-        sends_over_time(&mut core, checked, later)
-            .contains(&Action::SendInGame("g mypermissions".into()))
-    );
+    let rows: [(&[&str], &str); 2] = [
+        (
+            &["Change ranks", "Invite members", "Kick Members"],
+            "-# Mute and Unmute are off until the bridge account's rank has the Mute Members permission.",
+        ),
+        (
+            &["Invite members"],
+            "-# Promote, Demote, Set rank, Mute, Unmute, and Kick are off until the bridge account's rank has the Change ranks, Mute Members, and Kick Members permissions.",
+        ),
+    ];
+    for (permissions, footnote) in rows {
+        let (mut core, later) = page_open();
+        permissions_read(&mut core, permissions, later);
+        let card = card_picked(&mut core, ALEX.as_str(), &[OFFICER_ROLE], later);
+        let check_again = format!("cfg:{}:check_again:members", super::panel::PANEL);
+        let footnote = Block::Section {
+            text: footnote.into(),
+            button: PanelButton {
+                id: check_again.clone(),
+                label: "Check again".into(),
+                style: Style::Secondary,
+                disabled: false,
+            },
+        };
+        assert!(card.blocks.contains(&footnote), "{card:#?}");
+        let pressed = super::panel::input(&check_again, &[], &[OFFICER_ROLE], false, "b1");
+        let checked = core.handle(pressed, later);
+        assert_eq!(grey(panel_of(&checked)), (vec![], None), "{permissions:?}");
+        assert!(
+            sends_over_time(&mut core, checked, later)
+                .contains(&Action::SendInGame("g mypermissions".into()))
+        );
+    }
 }
 
-// The page opens again and reads this member list.
+// Hypixel lists every permission of the bridge account's rank, and the page opens again and
+// reads this member list.
 fn relisted(core: &mut Core, rows: Vec<Event>, now: Instant) -> Instant {
+    all_permissions(core, now);
     let opened = officer_opens(core, now);
     sends_over_time(core, opened, now);
     let later = now + Duration::from_secs(6);
