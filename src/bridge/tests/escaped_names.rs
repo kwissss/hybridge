@@ -139,13 +139,17 @@ fn the_kick_of_a_banned_player_who_joins_escapes_the_alert_and_the_audit_entry()
 #[test]
 fn a_banned_player_who_joins_while_kicks_are_off_escapes_the_alert() {
     let (mut core, now) = core_with_ban(ban("griefing", None));
+    feed_online_list(&mut core, now);
+    all_permissions(&mut core, now);
     core.handle(line("[VIP] _Steve_K_ joined the guild!"), now);
     core.handle(steve_k_found(), now);
+    let kicked = now + Duration::from_secs(1);
+    core.handle(Event::Tick, kicked);
     core.handle(
         line("You do not have permission to kick people from the guild!"),
-        now,
+        kicked,
     );
-    let actions = core.handle(line("[VIP] _Steve_K_ joined the guild!"), now);
+    let actions = core.handle(line("[VIP] _Steve_K_ joined the guild!"), kicked);
     let text = "\\_Steve\\_K\\_ joined the guild but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.";
     assert!(actions.contains(&alert(text, RED)), "{actions:?}");
 }
@@ -178,8 +182,17 @@ fn steve_k_offered() -> (Core, Instant, Vec<Action>) {
     kept.player_names[0].name = "_Steve_K_".into();
     let (mut core, now) = connected_core_with((settings, kept));
     core.handle(Event::Connected(Side::Discord), now);
+    feed_online_list(&mut core, now);
     let dm = offers::feed(&mut core, info("Members: 124/125"), now);
     (core, now, dm)
+}
+
+// The read of the permissions goes out before the invite, 2 seconds after the offer.
+fn invite_sent(core: &mut Core, now: Instant) -> Vec<Action> {
+    let read = now + Duration::from_secs(1);
+    core.handle(Event::Tick, read);
+    all_permissions(core, read);
+    sends(core.handle(Event::Tick, now + Duration::from_secs(2)))
 }
 
 #[test]
@@ -199,7 +212,7 @@ fn a_waitlist_offer_escapes_the_name_in_its_dm_and_audit_entry() {
     let text = format!("Offered <@8> (\\_Steve\\_K\\_) a slot until {OFFER_END}.");
     assert_eq!(untagged(dm)[1], offers::audit(&text, GREEN));
     assert_eq!(
-        sends(core.handle(Event::Tick, now + Duration::from_secs(1))),
+        invite_sent(&mut core, now),
         [Action::SendInGame("g invite _Steve_K_".into())]
     );
 }
@@ -207,8 +220,8 @@ fn a_waitlist_offer_escapes_the_name_in_its_dm_and_audit_entry() {
 #[test]
 fn a_waitlist_offers_alerts_escape_the_name() {
     let (mut core, now, dm) = steve_k_offered();
-    core.handle(Event::Tick, now + Duration::from_secs(1));
-    let later = now + Duration::from_secs(1);
+    invite_sent(&mut core, now);
+    let later = now + Duration::from_secs(2);
     let text = format!(
         "Hybridge couldn't invite \\_Steve\\_K\\_, who keeps their waitlist slot until {OFFER_END}. \\_Steve\\_K\\_ is in another guild. They must leave it first."
     );
@@ -225,8 +238,8 @@ fn a_waitlist_offers_alerts_escape_the_name() {
 #[test]
 fn a_waitlist_offers_buttons_escape_the_name() {
     let (mut core, now, _) = steve_k_offered();
-    core.handle(Event::Tick, now + Duration::from_secs(1));
-    let later = now + Duration::from_secs(2);
+    invite_sent(&mut core, now);
+    let later = now + Duration::from_secs(3);
     let text = "Hybridge invited \\_Steve\\_K\\_ again. Accept it in the game within 5 minutes of logging in.";
     assert_eq!(
         core.handle(auto_links::press("offer:invite", 8), later)[0],
