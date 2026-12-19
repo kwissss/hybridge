@@ -270,3 +270,19 @@ fn officers_accept_no_join_request_while_the_account_is_outside_a_guild() {
         ]
     );
 }
+
+#[test]
+fn the_auto_accept_alert_shows_underscores_in_names_as_typed() {
+    let (mut core, now) = ready_core();
+    let invitation = INVITATION
+        .replace("Steve", "Big_Steve")
+        .replace("MyGuild", "My_Guild");
+    let actions = without_sends(core.handle(line(&invitation), now));
+    assert_eq!(
+        actions,
+        [alert(
+            "The bridge account accepts Big\\_Steve's invitation to join My\\_Guild.",
+            YELLOW
+        )]
+    );
+}
