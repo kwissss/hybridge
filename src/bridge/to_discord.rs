@@ -5,8 +5,7 @@ use super::chat_authors::Author;
 use super::chat_line::ClassifiedLine;
 use super::commands::{officer_prefix, works_in_game};
 use super::{
-    Action, Chat, ChatLine, Core, NO_RANK_COLOR, ONLINE_LINE, Rejection, RelayLine, YELLOW, alert,
-    commands::moderation::Credit,
+    Action, Chat, ChatLine, Core, NO_RANK_COLOR, Rejection, RelayLine, commands::moderation::Credit,
 };
 
 impl Core {
@@ -26,38 +25,21 @@ impl Core {
             Some(ChatLine::Message { name, .. }) if self.bridge_account_named(&name) => {
                 let relayed = self.send_queue.delivered().map(Action::RelayedToGame);
                 let mut actions: Vec<Action> = relayed.into_iter().collect();
-                actions.extend(self.bridge_account.spoke(now));
+                actions.extend(self.account_spoke(now));
                 actions
             }
             // Hypixel answers a send at once, so a rejection belongs to the last send.
             Some(ChatLine::Rejected(rejection)) => {
                 let rejected = self.send_queue.rejected(rejection == Rejection::Repeat);
                 let mut actions = rejected.reactions;
-                actions.extend(self.bridge_account.rejected(
-                    rejection,
-                    rejected.online_line,
-                    &line,
-                    now,
-                ));
-                // The bridge reads and writes guild chat, so it turns guild chat on again, and
-                // the online line after it shows whether it can speak.
-                if rejection == Rejection::GuildChatOff {
-                    for text in ["g toggle", ONLINE_LINE] {
-                        self.send_queue.push(text);
-                    }
-                    actions.push(Action::alert(alert(
-                        "Guild chat was turned off for the bridge account, so Hybridge turned it on again.".into(),
-                        YELLOW,
-                    )));
-                }
+                actions.extend(self.account_rejected(rejection, rejected.online_line, &line, now));
                 actions
             }
             Some(ChatLine::JoinRequest { player }) => self.join_requested(&player, now),
-            Some(ChatLine::Invitation { inviter, guild }) => self.invited(&inviter, &guild),
-            Some(ChatLine::OfflineInvitations(invitations)) => invitations
-                .iter()
-                .flat_map(|(inviter, guild)| self.invited(inviter, guild))
-                .collect(),
+            Some(ChatLine::Invitation { inviter, guild }) => {
+                self.account_invited(&[(inviter, guild)])
+            }
+            Some(ChatLine::OfflineInvitations(invitations)) => self.account_invited(&invitations),
             Some(ChatLine::GuildNotification {
                 kind,
                 text,
@@ -68,7 +50,7 @@ impl Core {
                 self.account_joined(Some(guild));
                 vec![]
             }
-            Some(ChatLine::AccountLeft { text }) => self.bridge_account.left(&escaped(&text), now),
+            Some(ChatLine::AccountLeft { text }) => self.account_left(&escaped(&text), now),
             Some(ChatLine::List(list_line)) => {
                 self.collect_online(list_line);
                 vec![]

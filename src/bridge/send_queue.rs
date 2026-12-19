@@ -108,6 +108,14 @@ impl SendQueue {
         self.lines.iter().any(|queued| queued.text == line)
     }
 
+    pub(super) fn first(&self) -> Option<&str> {
+        self.lines.front().map(|line| line.text.as_str())
+    }
+
+    pub(super) fn last(&self) -> Option<&str> {
+        self.lines.back().map(|line| line.text.as_str())
+    }
+
     // A message in parts counts once.
     pub(super) fn messages(&self) -> usize {
         self.lines

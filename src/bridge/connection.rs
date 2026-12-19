@@ -1,9 +1,8 @@
 use std::time::{Duration, Instant};
 
+use super::bridge_account::Probe;
 use super::cards::escaped;
-use super::{
-    Action, Card, Core, GREEN, OFFLINE, ONLINE, ONLINE_LINE, RED, Side, YELLOW, alert, notice,
-};
+use super::{Action, Card, Core, GREEN, OFFLINE, ONLINE, RED, Side, YELLOW, alert, notice};
 
 const RECONNECTING: &str = "The bridge is reconnecting.";
 pub(super) const NOT_CONNECTED: &str = "The bridge is not connected to Hypixel.";
@@ -188,8 +187,10 @@ impl Core {
         if side == Side::Minecraft && up {
             // Ranks and members can change while the bridge is away.
             self.member_list_on_login();
-            // Limbo has no lobby chat, so the chat lines are mostly guild chat.
-            self.send_queue.push_first(&["limbo", ONLINE_LINE]);
+            self.probe(Probe::First);
+            // Limbo has no lobby chat, so the chat lines are mostly guild chat. It goes ahead
+            // of the online line.
+            self.send_queue.push_first(&["limbo"]);
             self.check_slots(now);
         }
         let mut actions: Vec<Action> = transition.alert.into_iter().map(Action::alert).collect();
