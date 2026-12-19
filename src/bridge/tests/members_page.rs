@@ -249,9 +249,9 @@ fn a_member_list_drops_the_rows_of_members_who_left() {
     );
 }
 
-// Captured from the guild endpoint on 2026-12-19, trimmed: each member's UUID, join time in
-// milliseconds, and guild experience by day for 7 days, and the guild's ranks without the
-// Guild Master.
+// Written by hand in the guild endpoint's shape: each member's UUID, join time in milliseconds,
+// and guild experience by day for 7 days. The guild's ranks, without the Guild Master, were
+// captured from the guild endpoint on 2026-12-19.
 pub(super) const HYPIXEL_GUILD: &str = include_str!("fixtures/hypixel_guild.json");
 pub(super) const BRIDGE_ACCOUNT: PlayerUuid = player_uuid("4e2d8f3a9b1c4d5e8f7a6b5c4d3e2f1a");
 
