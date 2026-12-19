@@ -223,7 +223,7 @@ fn purge_and_automatic_ranks_count_days_in_the_guild_from_the_same_join_date() {
     assert!(
         shown.contains(
             "**1 member would move up now.** Check the list, then confirm.\n\
-             **Alex** · Member → Officer"
+             Alex · Member → Officer"
         ),
         "{shown}"
     );
