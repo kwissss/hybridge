@@ -101,6 +101,29 @@ pub fn carded_player(text: &str) -> Option<String> {
     valid_player_name(&name).then_some(name)
 }
 
+// Game text keeps the markdown that players use on purpose, such as bold and spoilers. Markdown
+// that could make a line pass for something else shows as typed: a heading, subtext or block
+// quote at the start of a line, a masked link, and a `<...>` token such as a mention or a
+// timestamp. A backslash shows as typed too, so it cannot undo the escape before `<` or `[`.
+fn shown_as_typed(text: &str) -> String {
+    let lines = text.split('\n').map(|line| {
+        let mut shown = String::with_capacity(line.len());
+        let indent = line.len() - line.trim_start_matches(' ').len();
+        for (at, character) in line.char_indices() {
+            let starts_block = at == indent
+                && ["#", "-#", ">"]
+                    .iter()
+                    .any(|mark| line[at..].starts_with(mark));
+            if starts_block || matches!(character, '\\' | '<' | '[') {
+                shown.push('\\');
+            }
+            shown.push(character);
+        }
+        shown
+    });
+    lines.collect::<Vec<_>>().join("\n")
+}
+
 pub struct Batch {
     pub channel: NonZeroU64,
     pub opened: Instant,
@@ -288,10 +311,11 @@ impl Core {
     pub(super) fn add_to_batch(
         &mut self,
         channel: NonZeroU64,
-        line: RelayLine,
+        mut line: RelayLine,
         chat: Option<Chat>,
         now: Instant,
     ) -> Vec<Action> {
+        line.text = shown_as_typed(&line.text);
         let style = self.chat_style(channel, &line.name, now);
         let index = match self
             .chat_posts

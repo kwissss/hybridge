@@ -318,3 +318,68 @@ fn without_manage_webhooks_the_player_styles_post_embeds_until_the_bot_gets_it()
         [expected_post(ChatStyle::Player, "anyone?", 1)]
     );
 }
+
+// Each style shows the game text as Discord markdown, so `said` must show as `shown`.
+fn shows_in_each_style(said: &str, shown: &str) {
+    for style in STYLES {
+        let mut core = styled(style);
+        assert_eq!(
+            untagged(relay(&mut core, steve_says(said))),
+            [expected_post(style, shown, 1)],
+            "{style:?}: {said}"
+        );
+    }
+}
+
+#[test]
+fn bold_italics_underline_strikethrough_and_spoilers_pass_through() {
+    let said = "**bold** *italics* _italics_ __underline__ ~~gone~~ ||secret||";
+    shows_in_each_style(said, said);
+}
+
+#[test]
+fn a_heading_shows_as_text() {
+    shows_in_each_style("# BIG", "\\# BIG");
+    shows_in_each_style("## Big", "\\## Big");
+    shows_in_each_style("### big", "\\### big");
+}
+
+#[test]
+fn subtext_shows_as_text() {
+    shows_in_each_style("-# small", "\\-# small");
+}
+
+#[test]
+fn a_block_quote_shows_as_text() {
+    shows_in_each_style("> quoted", "\\> quoted");
+    shows_in_each_style(">>> all quoted", "\\>>> all quoted");
+}
+
+#[test]
+fn a_masked_link_shows_its_text_and_url() {
+    shows_in_each_style(
+        "see [free gems](https://example.com)",
+        "see \\[free gems](https://example.com)",
+    );
+}
+
+#[test]
+fn discord_tokens_show_as_text() {
+    let cases = [
+        ("at <t:0:R>", "at \\<t:0:R>"),
+        ("hi <@123>", "hi \\<@123>"),
+        ("hi <@&456>", "hi \\<@&456>"),
+        ("go to <#789>", "go to \\<#789>"),
+        ("nice <:pog:111>", "nice \\<:pog:111>"),
+        ("nice <a:dance:222>", "nice \\<a:dance:222>"),
+    ];
+    for (said, shown) in cases {
+        shows_in_each_style(said, shown);
+    }
+}
+
+// Without this, a backslash before `<` or `[` would itself be escaped by the one the bridge adds.
+#[test]
+fn a_backslash_shows_as_text() {
+    shows_in_each_style("\\<t:0:R>", "\\\\\\<t:0:R>");
+}
