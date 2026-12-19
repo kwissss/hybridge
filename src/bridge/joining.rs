@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
-use super::cards::{RED, YELLOW, alert};
+use super::cards::{RED, YELLOW, alert, escaped};
 use super::commands::guild::{ACCEPT, INVITE, KICK};
 use super::directory::{Player, Unknown, Waiting};
 use super::disabled::Feature;
@@ -178,7 +178,8 @@ impl Core {
         };
         self.run_on_own(&KICK, player, &ban.reason, owner, Some(Feature::BanKicks));
         let text = format!(
-            "{player} joined the guild but is banned, so Hybridge kicks them. Reason: {}",
+            "{} joined the guild but is banned, so Hybridge kicks them. Reason: {}",
+            escaped(player),
             ban.reason
         );
         actions.push(Action::alert(alert(text, RED)));

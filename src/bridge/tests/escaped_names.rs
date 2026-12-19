@@ -1,5 +1,6 @@
 // An underscore in a Minecraft name starts italics on Discord, so each name in Discord text shows
 // escaped. A webhook's username and a menu option's label are plain text and stay as they are.
+use super::bans::{ban, core_with_ban};
 use super::members_page::{edited, list_of, listed};
 use super::moderation::{officer_slash, result};
 use super::panel::{click, input, panel_of, text};
@@ -133,5 +134,30 @@ fn the_audit_entry_of_a_purge_kick_escapes_the_reply() {
     let audit = entry_at("Member kicked", reply, GREEN, Some(ALEX), &facts, 14);
     let later = now + Duration::from_secs(6);
     let actions = core.handle(line(kicked), later);
+    assert!(actions.contains(&audit), "{actions:?}");
+}
+
+const MOJANG_STEVE_K: &str = r#"{"id":"8667ba71b85a4004af54457a9734eed7","name":"_Steve_K_"}"#;
+
+fn steve_k_found() -> Event {
+    fetched(Fetch::UuidOfName("_steve_k_".into()), MOJANG_STEVE_K)
+}
+
+#[test]
+fn the_kick_of_a_banned_player_who_joins_escapes_the_alert_and_the_audit_entry() {
+    let (mut core, now) = core_with_ban(ban("griefing", None));
+    core.handle(line("[VIP] _Steve_K_ joined the guild!"), now);
+    let alert_text =
+        "\\_Steve\\_K\\_ joined the guild but is banned, so Hybridge kicks them. Reason: griefing";
+    let actions = core.handle(steve_k_found(), now);
+    assert!(actions.contains(&alert(alert_text, RED)), "{actions:?}");
+    let kicked = "[VIP] _Steve_K_ was kicked from the guild by [MVP+] KRISTIAAAAAAAAAN!";
+    let reply = "[VIP] \\_Steve\\_K\\_ was kicked from the guild by [MVP+] KRISTIAAAAAAAAAN!";
+    let facts = [
+        ("Player", "\\_Steve\\_K\\_"),
+        ("Reason", "Banned: griefing"),
+    ];
+    let audit = entry_at("Member kicked", reply, GREEN, Some(STEVE), &facts, 2);
+    let actions = core.handle(line(kicked), now);
     assert!(actions.contains(&audit), "{actions:?}");
 }
