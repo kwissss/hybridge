@@ -8,7 +8,7 @@ fn admin_commands_need_the_admin_role() {
         ("unknown role", vec![99]),
     ];
     for (name, roles) in cases {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = settled_core();
         assert_eq!(
             core.handle(slash_with_roles("reconnect", 7, "t1", &roles), now),
             [reply(
@@ -24,7 +24,7 @@ fn admin_commands_need_the_admin_role() {
 // The first message goes out at once, and the second waits in the send queue.
 #[test]
 fn status_counts_the_discord_messages_that_wait_on_the_card_and_in_the_game() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     core.handle(discord_with_id(1, "one"), now);
     core.handle(discord_with_id(2, "two"), now);
     let at = now + Duration::from_secs(3725);
@@ -48,14 +48,14 @@ fn status_counts_the_discord_messages_that_wait_on_the_card_and_in_the_game() {
 
 #[test]
 fn slash_status_answers_at_once() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     assert_eq!(
         core.handle(slash("status", 7, "t1"), now),
         [reply(
             "t1",
             answer(
                 "Status",
-                "Hypixel: connected\nDiscord: connected\nUptime: 2s",
+                "Hypixel: connected\nDiscord: connected\nUptime: 4s",
                 GREEN
             ),
             false
@@ -63,20 +63,20 @@ fn slash_status_answers_at_once() {
     );
 }
 
-// The core started two seconds before `now`.
+// The core started four seconds before `now`.
 #[test]
 fn status_shows_the_two_largest_parts_of_the_uptime() {
     let cases = [
-        (0, "2s"),
-        (58, "1m"),
-        (3 * 60 + 3, "3m 5s"),
+        (0, "4s"),
+        (56, "1m"),
+        (3 * 60 + 1, "3m 5s"),
         (3600 + 5, "1h"),
         (2 * 3600 + 15 * 60 + 40, "2h 15m"),
         (3 * 86_400 + 4 * 3600 + 5 * 60, "3d 4h"),
         (2 * 86_400 + 30 * 60, "2d"),
     ];
     for (seconds, uptime) in cases {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = settled_core();
         let at = now + Duration::from_secs(seconds);
         let actions = core.handle(slash_in(GUILD_CHANNEL, "status", None), at);
         let sent = sends_over_time(&mut core, actions, at);
@@ -89,7 +89,7 @@ fn status_shows_the_two_largest_parts_of_the_uptime() {
 
 #[test]
 fn slash_online_waits_for_the_guild_list() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     assert_eq!(
         core.handle(slash("online", 7, "t1"), now),
         [
@@ -115,7 +115,7 @@ fn slash_online_waits_for_the_guild_list() {
 
 #[test]
 fn slash_online_without_an_answer() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     core.handle(slash("online", 7, "t1"), now);
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_millis(9999)),
@@ -151,7 +151,7 @@ fn slash_online_while_hypixel_is_down() {
 
 #[test]
 fn slash_cooldown_answers_only_the_user() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     core.handle(slash("status", 7, "t1"), now);
     let refused = reply(
         "t2",
@@ -178,7 +178,7 @@ fn slash_cooldown_answers_only_the_user() {
             "t4",
             answer(
                 "Status",
-                "Hypixel: connected\nDiscord: connected\nUptime: 12s",
+                "Hypixel: connected\nDiscord: connected\nUptime: 14s",
                 GREEN
             ),
             false
@@ -188,7 +188,7 @@ fn slash_cooldown_answers_only_the_user() {
 
 #[test]
 fn online_timeout_starts_when_the_query_is_sent() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     let at = |s| now + Duration::from_secs(s);
     core.handle(discord_with_id(1, "one"), now);
     core.handle(discord_with_id(2, "two"), now);
@@ -211,7 +211,7 @@ fn online_timeout_starts_when_the_query_is_sent() {
 
 #[test]
 fn unknown_slash_commands_get_a_private_error() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     assert_eq!(
         core.handle(slash("dance", 7, "t1"), now),
         [reply(
@@ -225,7 +225,7 @@ fn unknown_slash_commands_get_a_private_error() {
 #[test]
 fn slash_commands_in_a_bridge_channel_also_answer_in_game() {
     for (channel, prefix) in [(GUILD_CHANNEL, "gc"), (OFFICER_CHANNEL, "oc")] {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = settled_core();
         let actions = core.handle(slash_in(channel, "status", None), now);
         assert_eq!(
             actions[0],
@@ -233,7 +233,7 @@ fn slash_commands_in_a_bridge_channel_also_answer_in_game() {
                 "t1",
                 answer(
                     "Status",
-                    "Hypixel: connected\nDiscord: connected\nUptime: 2s",
+                    "Hypixel: connected\nDiscord: connected\nUptime: 4s",
                     GREEN
                 ),
                 false
@@ -244,7 +244,7 @@ fn slash_commands_in_a_bridge_channel_also_answer_in_game() {
             [
                 Action::SendInGame(format!("{prefix} Alice: /status")),
                 Action::SendInGame(format!(
-                    "{prefix} Hypixel connected, Discord connected, up 2s."
+                    "{prefix} Hypixel connected, Discord connected, up 4s."
                 )),
             ]
         );
@@ -253,7 +253,7 @@ fn slash_commands_in_a_bridge_channel_also_answer_in_game() {
 
 #[test]
 fn slash_online_in_a_bridge_channel_also_answers_in_game() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     let mut actions = core.handle(slash_in(GUILD_CHANNEL, "online", None), now);
     actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
     actions.extend(feed_online_list(&mut core, now + Duration::from_secs(1)));
@@ -275,14 +275,14 @@ fn slash_commands_show_in_game_only_from_bridge_channels_and_for_members() {
             "status",
             vec![
                 gc("Alice: /status"),
-                gc("Hypixel connected, Discord connected, up 2s."),
+                gc("Hypixel connected, Discord connected, up 4s."),
             ],
         ),
         (OTHER_CHANNEL, "status", vec![]),
         (GUILD_CHANNEL, "reconnect", vec![]),
     ];
     for (channel, command, expected) in cases {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = settled_core();
         let actions = core.handle(slash_in(channel, command, None), now);
         let sent: Vec<Action> = sends_over_time(&mut core, actions, now)
             .into_iter()
@@ -294,14 +294,14 @@ fn slash_commands_show_in_game_only_from_bridge_channels_and_for_members() {
 
 #[test]
 fn refused_or_muted_slash_commands_send_nothing_in_game() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     let first = core.handle(slash_in(GUILD_CHANNEL, "status", None), now);
     assert_eq!(sends_over_time(&mut core, first, now).len(), 2);
     let later = now + Duration::from_secs(6);
     let again = core.handle(slash_in(GUILD_CHANNEL, "status", None), later);
     assert_eq!(sends_over_time(&mut core, again, later), []);
 
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     core.handle(line("Your mute will expire in 6d 23h 59m"), now);
     let muted = core.handle(slash_in(GUILD_CHANNEL, "status", None), now);
     assert_eq!(sends_over_time(&mut core, muted, now), []);

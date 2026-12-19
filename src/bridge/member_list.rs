@@ -2,7 +2,7 @@ use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use super::chat_line::{self, ChatLine, ListLine, Notification};
+use super::chat_line::{self, ChatLine, ListLine, Notification, Rejection};
 use super::directory::{Announcement, Player, Waiting};
 use super::guild_ranks::{GuildRanks, Place, Rank};
 use super::{Action, Core, PlayerUuid};
@@ -81,14 +81,21 @@ impl MemberList {
 }
 
 impl Core {
+    // Only the member list shows whether the bridge account is in a guild, so a login reads it
+    // ahead of the lines that wait.
     pub(super) fn member_list_on_login(&mut self) {
         self.member_list.next_refresh = None;
+        self.member_list_joined();
     }
 
     // The config panel asks for the list too, for the guild's ranks.
     pub(super) fn member_list_tick(&mut self, now: Instant) {
         let list = &self.member_list;
-        let due = (self.settings.role_sync_on() || list.wanted || self.auto_link_on())
+        let wanted = self.settings.role_sync_on()
+            || list.wanted
+            || self.auto_link_on()
+            || !self.bridge_account.standing_known();
+        let due = wanted
             && self.connections.minecraft()
             && self.bridge_account.may_read_member_list()
             && list.next_refresh.is_none_or(|next| now >= next);
@@ -114,12 +121,11 @@ impl Core {
         self.query_member_list(false);
     }
 
-    // The bridge account joined a guild, so the list goes ahead of the lines that wait.
+    // After a login or the bridge account's join, the list goes ahead of the lines that wait.
+    // A read that went out before shows the account as it stood then, so this one goes too.
     pub(super) fn member_list_joined(&mut self) {
-        if !self.member_list.reading {
-            self.member_list.reading = true;
-            self.query_member_list(true);
-        }
+        self.member_list.reading = true;
+        self.query_member_list(true);
     }
 
     // A refusal or a cut list would look like a guild without members, so the old list stays.
@@ -143,7 +149,14 @@ impl Core {
             )
         });
         if !complete {
-            return self.member_list_failed(now);
+            let mut actions = Vec::new();
+            if let [reply] = lines
+                && chat_line::rejection(reply) == Some(Rejection::OutsideGuild)
+            {
+                actions = self.account_listed(false, reply, now);
+            }
+            actions.extend(self.member_list_failed(now));
+            return actions;
         }
         let mut members = HashMap::new();
         let mut pending = HashMap::new();
@@ -199,6 +212,8 @@ impl Core {
             account_rank_changed,
         };
         actions.extend(self.list_announced(listed, now));
+        // After the list's guild name, which the join alert shows.
+        actions.extend(self.account_listed(true, "", now));
         actions
     }
 

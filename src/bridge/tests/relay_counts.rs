@@ -53,7 +53,7 @@ fn chat_lines_count_when_their_post_goes_to_discord() {
         ),
     ];
     for (name, text, expected) in cases {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = settled_core();
         let before = core.handle(line(text), now);
         assert_eq!(counts(before), [], "{name}: before the post");
         let posted = core.handle(Event::Tick, now + Duration::from_secs(1));
@@ -63,7 +63,7 @@ fn chat_lines_count_when_their_post_goes_to_discord() {
 
 #[test]
 fn a_post_counts_each_chat_line_in_it() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     let mut actions = Vec::new();
     for text in ["one", "two", "three"] {
         actions.extend(core.handle(line(&format!("Guild > [VIP] Steve [Member]: {text}")), now));
@@ -80,7 +80,7 @@ fn a_post_counts_each_chat_line_in_it() {
 
 #[test]
 fn one_channel_for_both_chats_counts_each_chat() {
-    let (mut core, now) = ready_core_with(settings().with_officer_channel(Some(GUILD_CHANNEL)));
+    let (mut core, now) = settled_core_with(settings().with_officer_channel(Some(GUILD_CHANNEL)));
     let mut actions = Vec::new();
     for text in [
         "Guild > [VIP] Steve [Member]: one",
@@ -107,7 +107,7 @@ fn one_channel_for_both_chats_counts_each_chat() {
 
 #[test]
 fn bridge_answers_do_not_count() {
-    let (mut core, now) = ready_core_with(knows_steve());
+    let (mut core, now) = settled_core_with(knows_steve());
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !help"), now);
     actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
     let posts = actions
@@ -126,7 +126,7 @@ fn bridge_answers_do_not_count() {
 
 #[test]
 fn a_chat_line_without_its_bridge_channel_does_not_count() {
-    let (mut core, now) = ready_core_with(settings().with_officer_channel(None));
+    let (mut core, now) = settled_core_with(settings().with_officer_channel(None));
     let mut actions = core.handle(line("Officer > [VIP] Steve [Officer]: hi"), now);
     actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
     assert_eq!(counts(actions), []);
@@ -163,7 +163,7 @@ fn discord_messages_count_when_the_game_shows_them() {
         ("no text and nothing attached", discord("Alice", ""), vec![]),
     ];
     for (name, event, expected) in cases {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = settled_core();
         assert_eq!(
             to_game(core.handle(event, now)),
             [],
@@ -179,7 +179,7 @@ fn discord_messages_count_when_the_game_shows_them() {
 
 #[test]
 fn a_message_in_parts_counts_once_with_its_last_part() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     let a = "a".repeat(240);
     let b = "b".repeat(20);
     core.handle(discord("Alice", &format!("{a} {b}")), now);
@@ -198,7 +198,7 @@ fn a_message_in_parts_counts_once_with_its_last_part() {
 #[test]
 fn a_rejected_message_does_not_count() {
     for reply in REJECTIONS {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = settled_core();
         core.handle(discord("Alice", "hi"), now);
         assert_eq!(to_game(core.handle(line(reply), now)), [], "{reply}");
         assert_eq!(to_game(core.handle(echo("Alice: hi"), now)), [], "{reply}");
@@ -207,7 +207,7 @@ fn a_rejected_message_does_not_count() {
 
 #[test]
 fn a_message_sent_before_a_disconnect_does_not_count_after_it() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     core.handle(discord("Alice", "hi"), now);
     core.handle(Event::Disconnected(Side::Minecraft), now);
     let later = now + Duration::from_secs(5);

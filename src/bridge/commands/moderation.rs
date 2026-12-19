@@ -5,7 +5,7 @@ use std::time::Instant;
 use super::approvals::PendingApproval;
 use super::guild::{self, Guild, GuildInput, LEAVE, RankChange};
 use super::guild_command::{officer, plain};
-use crate::bridge::bridge_account::{Accept, Probe};
+use crate::bridge::bridge_account::Accept;
 use crate::bridge::cards::{RED, YELLOW, escaped};
 use crate::bridge::chat_line::Invitation;
 use crate::bridge::commands::{self, Definition, Level, ModerationCommand, PLAYER, audit_entry};
@@ -250,16 +250,10 @@ impl Core {
         let refusal = "Only admins can accept an invitation.";
         // An Accept from before a join or a restart must not take a join request instead.
         let misplaced = self.bridge_account.may_accept(Accept::Invitation).err();
-        let line = self.guild_line(&INVITATION, &invitation.accept_as, "");
         let definition = &INVITATION;
         let refusals = (refusal, misplaced);
         let player = (invitation.accept_as.clone(), Some(invitation));
-        let actions = self.accept(definition, asker, interaction, player, refusals, now);
-        // The online line right after shows at once whether the account joined.
-        if self.send_queue.contains(&line) {
-            self.probe(Probe::Last);
-        }
-        actions
+        self.accept(definition, asker, interaction, player, refusals, now)
     }
 
     fn accept(

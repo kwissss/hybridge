@@ -172,6 +172,7 @@ fn more_matches_than_a_menu_holds_say_how_many_more() {
 #[test]
 fn opening_the_page_again_drops_the_results() {
     let (mut core, later) = page_open();
+    own_permissions::all_permissions(&mut core, later);
     finds(&mut core, "a", later);
     let opened = officer_opens(&mut core, later);
     sends_over_time(&mut core, opened, later);

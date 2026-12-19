@@ -119,8 +119,6 @@ fn the_ladder_waits_for_the_member_list_and_says_so_when_it_fails() {
     let (mut core, now) = ready_core();
     let opened = admin_opens(&mut core, now);
     assert_closed(panel_of(&opened), READING);
-    let sent = sends_over_time(&mut core, opened, now);
-    assert!(sent.contains(&Action::SendInGame("g members".into())));
     let failed = core.handle(Event::Tick, now + Duration::from_secs(20));
     assert_closed(
         last_panel(&failed),
@@ -146,8 +144,7 @@ fn outside_a_guild_the_ladder_offers_no_rank_but_still_shows_the_rules() {
         rule("Elite", Some(1), None, None),
     ];
     let (mut core, now, _) = opened((settings(), members(rules)));
-    let later = now + Duration::from_secs(3);
-    let left = core.handle(line("You must be in a guild to use this command!"), later);
+    let left = core.handle(line(account_leaves::LEFT), now + Duration::from_secs(3));
     let panel = last_panel(&left);
     assert_closed(
         panel,

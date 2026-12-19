@@ -65,25 +65,24 @@ fn a_private_message_with_dots_adds_nobody_to_the_member_list() {
     );
 }
 
+// The login's read of the member list is on its way.
 #[test]
-fn list_before_the_first_member_list_asks_the_game_for_it() {
+fn list_before_the_first_member_list_waits_for_it() {
     let (mut core, now) = steve_known();
     let actions = core.handle(slash("list", 9, "t0"), now);
     assert_eq!(
         actions,
-        [
-            reply(
-                "t0",
-                answer(
-                    "Guild Members",
-                    "The bridge has not read the member list yet. Try again in a minute.",
-                    RED
-                ),
-                true
+        [reply(
+            "t0",
+            answer(
+                "Guild Members",
+                "The bridge has not read the member list yet. Try again in a minute.",
+                RED
             ),
-            Action::SendInGame("g members".into())
-        ]
+            true
+        ),]
     );
+    assert_eq!(sends_over_time(&mut core, actions, now), []);
 }
 
 // 125 members, Hypixel's largest guild, in rows of 5 as the member list writes them, all online.
@@ -233,42 +232,45 @@ fn a_player_whom_mojang_cannot_name_shows_by_the_name_of_the_join() {
     );
 }
 
-// The page asks for a fresh list after the login, and /list for any list before it comes.
+// The page asks for a fresh list and /list for any list while the login's read is on its way,
+// and its answer serves both.
 #[test]
 fn requests_while_a_read_is_on_its_way_join_it() {
     let (mut core, now) = steve_known();
     let mut actions = super::members_page::officer_opens(&mut core, now);
     actions.extend(core.handle(slash("list", 9, "t0"), now));
+    assert_eq!(sends_over_time(&mut core, actions, now), []);
+    feed(&mut core, four_members(), now + Duration::from_secs(6));
+    let answered = core.handle(slash("list", 9, "t1"), now + Duration::from_secs(11));
     assert_eq!(
-        sends_over_time(&mut core, actions, now),
-        [Action::SendInGame("g members".into())]
+        card_of(&answered).sections[0],
+        "## Guild Members\n4 members, 2 online."
     );
 }
 
 const OUTSIDE_GUILD: &str = "You must be in a guild to use this command!";
 
 // Hypixel refuses the member list while the account is in no guild, so the bridge asks only
-// once the account speaks in a guild.
+// every five minutes, to see whether the account joined one.
 #[test]
 fn the_member_list_waits_while_the_account_is_outside_a_guild() {
     let (mut core, now) = steve_known();
     core.handle(line(OUTSIDE_GUILD), now);
     let asked = core.handle(slash("list", 9, "t0"), now);
     let mut sent = sends_over_time(&mut core, asked, now);
-    for minute in 1..=3 {
+    for minute in 1..=4 {
         let later = now + Duration::from_secs(60 * minute);
         sent.extend(sends_over_time(&mut core, Vec::new(), later));
     }
     assert_eq!(sent, []);
-    let later = now + Duration::from_secs(200);
-    let spoke = core.handle(
-        line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online."),
-        later,
-    );
+    let later = now + Duration::from_secs(300);
+    let checked = core.handle(Event::Tick, later);
     assert_eq!(
-        sends_over_time(&mut core, spoke, later),
-        [read_sent(), Action::SendInGame("g members".into())]
+        sends_over_time(&mut core, checked, later),
+        [Action::SendInGame("g members".into())]
     );
+    let listed = feed(&mut core, four_members(), later);
+    assert_eq!(sends_over_time(&mut core, listed, later), [read_sent()]);
 }
 
 // Hypixel frames a guild level-up with dashed lines, as it frames the member list.

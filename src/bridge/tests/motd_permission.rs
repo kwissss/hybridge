@@ -1,7 +1,7 @@
 use super::feature_permissions::page;
 use super::motd::{after, answer_steps, edited, feed, motd_list, officer, open_page, submit};
 use super::motd_schedule::{END, START, officer_posts, saved, schedule, wall};
-use super::own_permissions::{GUILD_MASTER, NO_PERMISSIONS, ONLINE_LINE_BACK, read_sent};
+use super::own_permissions::{GUILD_MASTER, NO_PERMISSIONS, read_sent};
 use super::panel::{PANEL, panel_of, text};
 use super::*;
 
@@ -20,8 +20,8 @@ fn answer(core: &mut Core, lines: &[&str], now: Instant) -> Vec<Action> {
 // The bridge account is in a guild, and the read of its permissions lists none.
 fn without_motd_permission(start: impl Start) -> (Core, Instant) {
     let (mut core, now) = ready_core_with(start);
-    let back = core.handle(line(ONLINE_LINE_BACK), now);
-    assert!(sends_over_time(&mut core, back, now).contains(&read_sent()));
+    let listed = feed_online_list(&mut core, now);
+    assert!(sends_over_time(&mut core, listed, now).contains(&read_sent()));
     let later = now + Duration::from_secs(6);
     answer(&mut core, &NO_PERMISSIONS, later);
     (core, later)
@@ -100,7 +100,7 @@ fn check_again_turns_the_buttons_back_on_and_reads_the_permissions() {
 
 #[test]
 fn a_refused_motd_change_turns_motd_changes_off() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     submit(&mut core, &["Welcome!"], "Welcome!\nBe nice", now);
     feed(&mut core, &motd_list(&["Welcome!"]), after(now, 1));
     let (sent, actions) = answer_steps(&mut core, &[REFUSAL], after(now, 1));
@@ -155,7 +155,7 @@ fn a_schedule_whose_end_passes_without_the_permission_ends_and_officers_hear_why
 
 #[test]
 fn a_refused_start_keeps_the_schedule_waiting_for_the_permission() {
-    let (mut core, now) = ready_core_with(Kept {
+    let (mut core, now) = settled_core_with(Kept {
         motd_schedule: Some(schedule(None)),
         ..Kept::default()
     });

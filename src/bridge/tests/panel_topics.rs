@@ -152,12 +152,9 @@ fn the_bridge_page_shows_the_account_the_connection_and_the_guild_on_their_own_l
 #[test]
 fn the_bridge_page_shows_no_guild_once_the_account_is_outside_it() {
     let (mut core, now) = ranked_core_with(settings());
-    let sent = core.handle(discord("Alice", "hi"), now);
-    sends_over_time(&mut core, sent, now);
-    let later = now + Duration::from_secs(6);
-    core.handle(line("You must be in a guild to use this command!"), later);
-    open(&mut core, later);
-    let page = core.handle(click("area:bridge_topic", &[], "b1"), later);
+    core.handle(line(account_leaves::LEFT), now);
+    open(&mut core, now);
+    let page = core.handle(click("area:bridge_topic", &[], "b1"), now);
     let text = super::panel::text(panel_of(&page));
     assert!(
         text.starts_with(

@@ -172,7 +172,8 @@ pub(super) fn stay(last_seen_days: Option<u32>, min_experience: Option<u32>) -> 
         .with_min_experience(min_experience)
 }
 
-// The page is open without a key, and the member list came.
+// The page is open without a key, the member list came, and the read of the permissions that
+// it started listed them all.
 pub(super) fn listed_without_key(start: (Settings, Kept), list: Vec<Event>) -> (Core, Instant) {
     let (settings, kept) = start;
     let settings = settings.with_lookups(false);
@@ -181,6 +182,7 @@ pub(super) fn listed_without_key(start: (Settings, Kept), list: Vec<Event>) -> (
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
     feed(&mut core, list, later);
+    own_permissions::all_permissions(&mut core, later);
     (core, later)
 }
 

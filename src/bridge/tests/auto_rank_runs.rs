@@ -9,18 +9,16 @@ pub(super) fn on(rules: Vec<RankRule>) -> (Settings, Kept) {
     (settings().with_auto_ranks(true), members(rules))
 }
 
-// Both connections are up, the bridge account logged in, and its online line came back from
-// guild chat. The actions are those of the online line, when the run starts.
+// Both connections are up, the bridge account logged in, and the member list of the login showed
+// it in a guild. The actions are those of the member list, when the run starts.
 pub(super) fn logged_in(start: (Settings, Kept)) -> (Core, Instant, Vec<Action>) {
     let (mut core, now) = connected_core_with(start);
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(account_login("KRISTIAAAAAAAAAN"), now);
-    let actions = core.handle(line(ONLINE_LINE_BACK), now);
+    let actions = feed(&mut core, ranked_list(), now);
     super::own_permissions::all_permissions(&mut core, now);
     (core, now, actions)
 }
-
-const ONLINE_LINE_BACK: &str = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
 
 // The run read the guild from the API and the member list in the game.
 pub(super) fn read(core: &mut Core, started: Vec<Action>, now: Instant) -> (Instant, Vec<Action>) {
@@ -97,7 +95,7 @@ fn automatic_ranks_that_are_off_or_only_a_start_never_run() {
 }
 
 // Hypixel refuses the guild's commands while the account is in no guild, so the run waits
-// for the account's online line to come back from guild chat.
+// for the member list to show the account in a guild.
 #[test]
 fn the_run_waits_while_the_account_is_outside_a_guild() {
     let rules = vec![
@@ -115,7 +113,7 @@ fn the_run_waits_while_the_account_is_outside_a_guild() {
             .any(|action| matches!(action, Action::Save(Part::LastRankRun(_))))
     };
     assert!(!ran(&actions), "{actions:?}");
-    let joined = core.handle(line(ONLINE_LINE_BACK), now + DAY);
+    let joined = feed(&mut core, ranked_list(), now + DAY);
     assert!(ran(&joined), "{joined:?}");
 }
 

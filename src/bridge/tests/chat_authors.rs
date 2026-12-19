@@ -16,7 +16,7 @@ fn commands() -> Vec<(&'static str, Action)> {
         ),
         (
             "!status",
-            gc("Hypixel connected, Discord connected, up 2s."),
+            gc("Hypixel connected, Discord connected, up 3s."),
         ),
         ("!online", Action::SendInGame("g online".into())),
         ("!boop alex", Action::SendInGame("boop alex".into())),
@@ -279,7 +279,7 @@ fn the_cooldown_of_an_unknown_author_starts_once_the_directory_names_them() {
     let first = over_time(&mut core, mojang("Steve"), now);
     assert_eq!(
         sends(first),
-        [gc("Hypixel connected, Discord connected, up 2s.")]
+        [gc("Hypixel connected, Discord connected, up 3s.")]
     );
     let later = now + Duration::from_secs(6);
     let again = over_time(&mut core, command_line("!status"), later);

@@ -1,6 +1,7 @@
 use super::motd::{
     after, answer_steps, audit_fields, feed, motd_list, officer, open_page, page_text, refusal,
 };
+use super::own_permissions::read_sent;
 use super::panel::panel_of;
 use super::*;
 
@@ -63,7 +64,7 @@ pub(super) fn saved(actions: &[Action]) -> Vec<&Option<MotdSchedule>> {
 
 #[test]
 fn the_schedule_form_holds_the_motd_and_asks_for_the_times_in_utc() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     open_page(&mut core, now);
     feed(&mut core, &motd_list(&["Welcome!", "Be nice"]), now);
     let field = |label: &str, value: &str, long, max_length, required| FormField {
@@ -107,7 +108,7 @@ fn the_schedule_form_holds_the_motd_and_asks_for_the_times_in_utc() {
 
 #[test]
 fn an_officer_sets_shows_and_cancels_a_schedule() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     let preview = fill(
         &mut core,
         &["Event at 11!", " 2023-11-14 23:00 ", "2023-11-15 00:00"],
@@ -190,7 +191,7 @@ fn the_form_refuses_times_it_cannot_read_and_an_end_before_the_start() {
         ("2024-02-29 12:30", "", None),
     ];
     for (start, end, refused) in cases {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = settled_core();
         let actions = fill(&mut core, &["Event at 11!", start, end], now);
         match refused {
             Some(text) => assert_eq!(refusal(&actions), text, "{start} {end}"),
@@ -200,7 +201,7 @@ fn the_form_refuses_times_it_cannot_read_and_an_end_before_the_start() {
             }
         }
     }
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     let ten = (1..=10)
         .map(|number| format!("Line {number}"))
         .collect::<Vec<_>>()
@@ -214,7 +215,7 @@ fn the_form_refuses_times_it_cannot_read_and_an_end_before_the_start() {
 
 #[test]
 fn the_scheduled_motd_is_written_at_the_start_and_the_motd_from_before_at_the_end() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     scheduled(&mut core, "2023-11-15 00:00", now);
     assert_eq!(
         sends_over_time(&mut core, vec![], wall(now, START - 10)),
@@ -264,7 +265,7 @@ fn the_scheduled_motd_is_written_at_the_start_and_the_motd_from_before_at_the_en
 
 #[test]
 fn a_schedule_without_an_end_is_done_after_the_start() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     scheduled(&mut core, "", now);
     let start = wall(now, START);
     core.handle(Event::Tick, start);
@@ -275,7 +276,7 @@ fn a_schedule_without_an_end_is_done_after_the_start() {
 
 #[test]
 fn a_motd_changed_in_the_game_during_the_schedule_stays_and_officers_hear_why() {
-    let (mut core, now) = ready_core_with(Kept {
+    let (mut core, now) = settled_core_with(Kept {
         motd_schedule: Some(schedule(Some(&["Welcome!"]))),
         ..Kept::default()
     });
@@ -303,7 +304,11 @@ fn after_downtime_a_schedule_starts_late_or_is_skipped_when_its_end_passed() {
             ..Kept::default()
         },
     ));
+    feed_online_list(&mut core, now);
     feed(&mut core, &motd_list(&["Welcome!"]), now);
+    let now = now + Duration::from_secs(1);
+    assert_eq!(sends(core.handle(Event::Tick, now)), [read_sent()]);
+    own_permissions::all_permissions(&mut core, now);
     let (sent, actions) = answer_steps(&mut core, &["Set line #1 to 'Event at 11!'!"], now);
     assert_eq!(sent, ["g motd set 1 Event at 11!"]);
     assert_eq!(saved(&actions), [&Some(schedule(Some(&["Welcome!"])))]);

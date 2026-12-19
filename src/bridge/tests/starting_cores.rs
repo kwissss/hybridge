@@ -60,18 +60,37 @@ pub(super) fn ready_core_with(start: impl Start) -> (Core, Instant) {
     (core, now)
 }
 
+// Like ready_core_with, once the member list showed the account in a guild and the read of its
+// permissions listed them all, so no guild command waits for an answer.
+pub(super) fn settled_core_with(start: impl Start) -> (Core, Instant) {
+    let (mut core, now) = ready_core_with(start);
+    feed_online_list(&mut core, now);
+    own_permissions::all_permissions(&mut core, now);
+    (core, now + Duration::from_secs(1))
+}
+
+pub(super) fn settled_core() -> (Core, Instant) {
+    settled_core_with(settings())
+}
+
 pub(super) fn connected_core() -> (Core, Instant) {
     connected_core_with(settings())
 }
 
-// The bridge account went to Limbo and sent its online line, a second apart, so the
-// next send goes out at once.
+// The bridge account went to Limbo, sent its online line, and asked for the member list, a
+// second apart, so the next send goes out at once. Hypixel has not answered the member list
+// yet, so the standing is not known. The wall clock starts a second early, so the core is ready
+// 2 seconds after the wall clock of the settings.
 pub(super) fn connected_core_with(start: impl Start) -> (Core, Instant) {
-    let mut core = core_from(start);
+    let (settings, kept) = start.start();
+    let wall_start = settings.wall_start() - Duration::from_secs(1);
+    let mut core = core_from((settings.with_wall_start(wall_start), kept));
     let start = Instant::now();
     core.handle(Event::Connected(Side::Minecraft), start);
-    core.handle(Event::Tick, start + Duration::from_secs(1));
-    (core, start + Duration::from_secs(2))
+    for second in 1..=2 {
+        core.handle(Event::Tick, start + Duration::from_secs(second));
+    }
+    (core, start + Duration::from_secs(3))
 }
 
 // Steve is a Member, and the officer role gives ranks up to Officer, so officers change his
@@ -113,10 +132,11 @@ pub(super) fn read_ranks(core: &mut Core, now: Instant) {
     members_page::feed(core, list, now);
 }
 
-// Like ready_core_with, after read_ranks, once the member list's request leaves room for the
-// next line to the game.
+// Like ready_core_with, after read_ranks answered the login's member list and the read of the
+// permissions listed them all, once that read leaves room for the next line to the game.
 pub(super) fn ranked_core_with(start: impl Start) -> (Core, Instant) {
     let (mut core, now) = ready_core_with(start);
     read_ranks(&mut core, now);
+    own_permissions::all_permissions(&mut core, now);
     (core, now + Duration::from_secs(1))
 }

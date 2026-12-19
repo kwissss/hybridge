@@ -78,13 +78,17 @@ fn the_kick_of_a_banned_player_who_joins_waits_for_its_answer_and_is_audited() {
 #[test]
 fn after_a_kick_refused_for_its_permission_a_banned_player_who_joins_only_alerts() {
     let (mut core, now) = core_with_ban(ban("griefing", None));
+    feed_online_list(&mut core, now);
+    own_permissions::all_permissions(&mut core, now);
     core.handle(line(JOINED), now);
     core.handle(steve(), now);
+    let kicked = now + Duration::from_secs(1);
+    core.handle(Event::Tick, kicked);
     // From Hypixel's rejections of a guild command, not captured.
     let refusal = "You do not have permission to kick people from the guild!";
     assert_eq!(
-        core.handle(line(refusal), now),
-        [banned_kick_audit(refusal, RED, 2)]
+        core.handle(line(refusal), kicked),
+        [banned_kick_audit(refusal, RED, 3)]
     );
     let later = now + Duration::from_secs(60);
     assert_eq!(

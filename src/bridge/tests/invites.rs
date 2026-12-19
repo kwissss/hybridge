@@ -38,17 +38,28 @@ fn the_join_card(actions: Vec<Action>) -> Vec<Action> {
 
 // The audit entry of an officer's invite, with the head once the player directory knows them.
 fn invite_entry(player: &str, uuid: Option<PlayerUuid>, reply: &str, color: u32) -> Action {
+    invite_entry_at(player, uuid, reply, color, 2)
+}
+
+fn invite_entry_at(
+    player: &str,
+    uuid: Option<PlayerUuid>,
+    reply: &str,
+    color: u32,
+    at: u64,
+) -> Action {
     let title = if color == GREEN {
         "Player invited"
     } else {
         "Invite"
     };
-    entry(
+    entry_at(
         title,
         reply,
         color,
         uuid,
         &[("Player", player), ("By", "<@7>")],
+        at,
     )
 }
 
@@ -135,6 +146,9 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
     ];
     for (label, player, answer, reply, color) in cases {
         let (mut core, now) = ready_core_with(named());
+        // Hypixel never answered the member list of the login, so the bridge knows no members.
+        let now = now + Duration::from_secs(10);
+        core.handle(Event::Tick, now);
         assert_eq!(
             invite(&mut core, player, now),
             [
@@ -151,7 +165,7 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
             core.handle(line(answer), now)[..2],
             [
                 result("t1", "Invite", reply, color),
-                invite_entry(player, uuid, reply, color),
+                invite_entry_at(player, uuid, reply, color, 12),
             ],
             "{label}"
         );

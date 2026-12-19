@@ -275,7 +275,7 @@ fn ban_of(uuid: PlayerUuid) -> Ban {
 
 #[test]
 fn hypixels_refusal_of_an_auto_accept_goes_into_the_audit_entry() {
-    let (mut core, now) = connected_core_with(auto_accept(0));
+    let (mut core, now) = settled_core_with(auto_accept(0));
     steve_requests(&mut core, now);
     let full = "Your guild is full!";
     assert_eq!(
@@ -285,7 +285,7 @@ fn hypixels_refusal_of_an_auto_accept_goes_into_the_audit_entry() {
             "Linked to <@8>, and not banned.",
             full,
             RED,
-            2
+            3
         )]
     );
     core.handle(line(REQUEST), now);
@@ -297,7 +297,7 @@ fn hypixels_refusal_of_an_auto_accept_goes_into_the_audit_entry() {
             "Linked to <@8>, and not banned.",
             "Hypixel did not answer.",
             YELLOW,
-            13
+            14
         )]
     );
 }
@@ -330,8 +330,7 @@ pub(super) fn accepts(actions: &[Action]) -> bool {
 #[test]
 fn auto_accept_refused_for_a_permission_stops_until_checked_again() {
     let (settings, kept) = auto_accept(0);
-    let (mut core, now) = connected_core_with((settings.with_lookups(false), kept));
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    let (mut core, now) = settled_core_with((settings.with_lookups(false), kept));
     assert!(accepts(&steve_requests(&mut core, now)));
     assert_eq!(
         core.handle(line(NO_INVITES), now),
@@ -340,7 +339,7 @@ fn auto_accept_refused_for_a_permission_stops_until_checked_again() {
             "Linked to <@8>, and not banned.",
             NO_INVITES,
             RED,
-            2
+            3
         )]
     );
     let later = now + Duration::from_secs(60);
@@ -364,8 +363,7 @@ fn auto_accept_refused_for_a_permission_stops_until_checked_again() {
 
 #[test]
 fn the_overview_names_a_feature_that_hypixel_refused() {
-    let (mut core, now) = connected_core_with(auto_accept(0));
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    let (mut core, now) = settled_core_with(auto_accept(0));
     steve_requests(&mut core, now);
     core.handle(line(NO_INVITES), now);
     let overview = super::panel::text(&super::panel::open(&mut core, now));
@@ -374,8 +372,7 @@ fn the_overview_names_a_feature_that_hypixel_refused() {
 
 #[test]
 fn auto_accept_tries_again_a_day_after_the_refusal_and_after_a_rank_change() {
-    let (mut core, now) = connected_core_with(auto_accept(0));
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    let (mut core, now) = settled_core_with(auto_accept(0));
     steve_requests(&mut core, now);
     core.handle(line(NO_INVITES), now);
     let almost = now + Duration::from_secs(86_399);
@@ -390,7 +387,7 @@ fn auto_accept_tries_again_a_day_after_the_refusal_and_after_a_rank_change() {
     assert!(!joining_page(&mut core, day).contains(DISABLED));
 }
 
-// Role sync reads the member list after the login and every 6 hours.
+// Role sync reads the member list every 6 hours.
 fn read_list_at(core: &mut Core, started: Event, list: Vec<Event>, at: Instant) {
     let started = core.handle(started, at);
     let sent = sends_over_time(core, started, at);
@@ -406,8 +403,9 @@ fn auto_accept_tries_again_when_a_member_list_read_shows_a_new_rank() {
     let (settings, kept) = auto_accept(0);
     let synced = settings.with_verified_role(NonZeroU64::new(31));
     let (mut core, now) = connected_core_with((synced, kept));
-    let login = account_login("KRISTIAAAAAAAAAN");
-    read_list_at(&mut core, login, ranked_guild(), now);
+    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    feed(&mut core, ranked_guild(), now);
+    super::own_permissions::all_permissions(&mut core, now);
     let refused = now + Duration::from_secs(60);
     steve_requests(&mut core, refused);
     core.handle(line(NO_INVITES), refused);

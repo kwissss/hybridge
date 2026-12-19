@@ -21,26 +21,21 @@ fn an_account_never_in_a_guild_accepts_an_invitation_at_once() {
             YELLOW
         )]
     );
-    // The online line right after shows whether the account joined.
     assert_eq!(
         sends_over_time(&mut core, sent, now),
-        [Action::SendInGame("g accept Steve".into()), online_line(),]
+        [Action::SendInGame("g accept Steve".into())]
     );
 }
 
 #[test]
 fn an_account_in_a_guild_ignores_invitations() {
     let (mut core, now) = ready_core();
-    core.handle(
-        line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online."),
-        now,
-    );
+    feed_online_list(&mut core, now);
     let actions = core.handle(line(INVITATION), now);
     assert_eq!(actions, []);
     assert_eq!(sends_over_time(&mut core, actions, now), []);
 }
 
-const ONLINE_LINE_BACK: &str = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
 pub(super) const OUTSIDE_GUILD: &str = "You must be in a guild to use this command!";
 
 pub(super) fn was_in_a_guild() -> Kept {
@@ -82,18 +77,21 @@ fn an_account_that_was_in_a_guild_asks_admins_about_an_invitation() {
 fn the_bridge_keeps_that_the_account_was_in_a_guild() {
     let (mut core, now) = ready_core();
     let saved = Action::Save(Part::BeenInGuild(true));
-    assert!(core.handle(line(ONLINE_LINE_BACK), now).contains(&saved));
-    core.handle(line(OUTSIDE_GUILD), now);
-    let again = core.handle(line(ONLINE_LINE_BACK), now);
-    assert!(!again.iter().any(|action| matches!(action, Action::Save(_))));
+    assert!(feed_online_list(&mut core, now).contains(&saved));
+    core.handle(line(super::account_leaves::LEFT), now);
+    let joined = core.handle(line(JOINED), now);
+    sends_over_time(&mut core, joined, now);
+    let later = now + Duration::from_secs(6);
+    let again = feed_online_list(&mut core, later);
+    assert!(!again.contains(&saved), "{again:?}");
 }
 
 #[test]
 fn a_kicked_account_asks_admins_about_an_invitation() {
     let (mut core, now) = ready_core();
-    core.handle(line(ONLINE_LINE_BACK), now);
+    feed_online_list(&mut core, now);
     all_permissions(&mut core, now);
-    core.handle(line(OUTSIDE_GUILD), now);
+    core.handle(line(super::account_leaves::KICKED), now);
     let actions = core.handle(line(INVITATION), now);
     assert_eq!(actions, [invitation_alert()]);
     assert_eq!(sends_over_time(&mut core, actions, now), []);
@@ -161,10 +159,9 @@ fn an_admin_accepts_an_invitation_with_the_button() {
             Action::SendInGame("g accept Steve".into()),
         ]
     );
-    // The online line right after shows whether the account joined.
     assert_eq!(
         sends_over_time(&mut core, pressed, now),
-        [Action::SendInGame("g accept Steve".into()), online_line()]
+        [Action::SendInGame("g accept Steve".into())]
     );
     let answered = core.handle(line(JOINED), now);
     assert!(
@@ -226,13 +223,18 @@ fn only_admins_can_accept_an_invitation() {
 #[test]
 fn an_invitation_is_not_accepted_once_the_account_is_in_a_guild() {
     let (mut core, now) = kicked_core();
-    core.handle(line(ONLINE_LINE_BACK), now);
+    core.handle(line(JOINED), now);
+    feed_online_list(&mut core, now);
     let pressed = core.handle(admin_press(), now);
     assert_eq!(
         pressed,
         refusal("The bridge account is already in a guild. Run /leave first.")
     );
-    assert_eq!(sends_over_time(&mut core, pressed, now), []);
+    let sent = sends_over_time(&mut core, pressed, now);
+    assert!(
+        !sent.contains(&Action::SendInGame("g accept Steve".into())),
+        "{sent:?}"
+    );
 }
 
 #[test]
@@ -315,8 +317,8 @@ fn the_auto_accept_alert_shows_underscores_in_names_as_typed() {
 #[test]
 fn an_invitation_during_a_query_is_still_an_invitation() {
     let (mut core, now) = ready_core();
-    let asked = core.handle(slash("list", 9, "t0"), now);
-    assert!(asked.contains(&Action::SendInGame("g members".into())));
+    let asked = core.handle(slash("guildinfo", 7, "t1"), now);
+    assert!(asked.contains(&Action::SendInGame("g info".into())));
     let actions = without_sends(core.handle(line(INVITATION), now));
     assert_eq!(
         actions,
@@ -378,7 +380,7 @@ fn an_account_never_in_a_guild_accepts_only_the_first_invitation_from_while_offl
     );
     assert_eq!(
         sends_over_time(&mut core, sent, now),
-        [Action::SendInGame("g accept Steve".into()), online_line()]
+        [Action::SendInGame("g accept Steve".into())]
     );
 }
 
@@ -411,6 +413,6 @@ fn an_account_never_in_a_guild_accepts_an_invitation_from_while_offline() {
     );
     assert_eq!(
         sends_over_time(&mut core, sent, now),
-        [Action::SendInGame("g accept Steve".into()), online_line()]
+        [Action::SendInGame("g accept Steve".into())]
     );
 }

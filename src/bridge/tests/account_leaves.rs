@@ -2,8 +2,6 @@ use super::account_joins::MC_GREEN;
 use super::own_permissions::all_permissions;
 use super::*;
 
-const ONLINE_LINE_BACK: &str = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
-
 // Reported, not captured: what Hypixel shows the bridge account after /g leave.
 pub(super) const LEFT: &str = "You left the guild!";
 
@@ -25,10 +23,10 @@ fn kicked() -> Event {
 // Captured on 2026-12-19: what Hypixel shows the Guild Master after /g disband and /g confirm.
 pub(super) const DISBANDED: &str = "[VIP+] KRISTIAAAAAAAAAN disbanded the guild.";
 
-// The online line came back, so the bridge knows that the account is in a guild.
+// The member list showed the account in a guild.
 fn in_guild_core() -> (Core, Instant) {
     let (mut core, now) = ready_core();
-    core.handle(line(ONLINE_LINE_BACK), now);
+    feed_online_list(&mut core, now);
     all_permissions(&mut core, now);
     (core, now + Duration::from_secs(1))
 }
@@ -165,8 +163,8 @@ fn a_join_after_a_kick_reads_the_member_list_again() {
 #[test]
 fn the_accounts_own_kick_during_a_query_still_puts_it_outside_a_guild() {
     let (mut core, now) = in_guild_core();
-    let asked = core.handle(slash("list", 9, "t0"), now);
-    assert!(asked.contains(&Action::SendInGame("g members".into())));
+    let asked = core.handle(slash("guildinfo", 7, "t1"), now);
+    assert!(asked.contains(&Action::SendInGame("g info".into())));
     let framed = format!(
         "-----------------------------------------------------\n{KICKED}\n-----------------------------------------------------"
     );

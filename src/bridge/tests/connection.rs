@@ -155,25 +155,27 @@ fn each_login_sends_the_online_line_after_limbo() {
     );
 }
 
+// Only the member list shows whether the bridge account is in a guild, so of the answers to the
+// online line only a mute sets a state.
 #[test]
-fn the_answer_to_the_online_line_shows_the_account_state() {
+fn of_the_answers_to_the_online_line_only_a_mute_sets_the_account_state() {
     let echo = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
     let cases = [
-        ("echo", echo, AccountState::Speaking),
+        ("echo", echo, None),
         (
             "repeat after a quick restart",
             "You cannot say the same message twice!",
-            AccountState::Speaking,
+            None,
         ),
         (
             "mute",
             "Your mute will expire in 6d 23h 59m",
-            AccountState::Muted,
+            Some(AccountState::Muted),
         ),
         (
             "outside a guild",
             "You must be in a guild to use this command!",
-            AccountState::OutsideGuild,
+            None,
         ),
     ];
     for (name, reply, state) in cases {
@@ -183,9 +185,17 @@ fn the_answer_to_the_online_line_shows_the_account_state() {
         core.handle(Event::Connected(Side::Minecraft), start);
         core.handle(Event::Tick, start + Duration::from_secs(1));
         let actions = core.handle(line(reply), start + Duration::from_secs(1));
-        assert!(
-            actions.contains(&Action::SetAccountState(state)),
-            "{name}: {actions:?}"
+        let set: Vec<&Action> = actions
+            .iter()
+            .filter(|action| matches!(action, Action::SetAccountState(_)))
+            .collect();
+        assert_eq!(
+            set,
+            state
+                .map(Action::SetAccountState)
+                .iter()
+                .collect::<Vec<_>>(),
+            "{name}"
         );
     }
 }

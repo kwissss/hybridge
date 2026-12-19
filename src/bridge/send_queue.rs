@@ -4,8 +4,7 @@ use std::time::Instant;
 use super::chat_authors::Author;
 use super::chat_look::{NameColors, Speaker};
 use super::{
-    Action, Chat, Core, MessageRef, NO_RANK_COLOR, ONLINE_LINE, REJECTED, RelayLine, SEND_INTERVAL,
-    in_game,
+    Action, Chat, Core, MessageRef, NO_RANK_COLOR, REJECTED, RelayLine, SEND_INTERVAL, in_game,
 };
 
 const WAITING: &str = "⏳";
@@ -25,7 +24,6 @@ struct Line {
 struct InFlight {
     origin: Option<MessageRef>,
     reply: Option<String>,
-    online_line: bool,
     relayed: Option<Chat>,
 }
 
@@ -37,7 +35,6 @@ pub(super) struct Sent {
 
 pub(super) struct Rejected {
     pub(super) reactions: Vec<Action>,
-    pub(super) online_line: bool,
 }
 
 // Lines for the game, one per SEND_INTERVAL, with the Discord messages that wait for them.
@@ -105,10 +102,6 @@ impl SendQueue {
         }
     }
 
-    pub(super) fn contains(&self, line: &str) -> bool {
-        self.lines.iter().any(|queued| queued.text == line)
-    }
-
     pub(super) fn first(&self) -> Option<&str> {
         self.lines.front().map(|line| line.text.as_str())
     }
@@ -137,7 +130,6 @@ impl SendQueue {
         self.in_flight = Some(InFlight {
             origin: line.origin,
             reply: line.reply.then(|| line.text.clone()),
-            online_line: line.text == ONLINE_LINE,
             relayed: line.relayed,
         });
         let mut reactions = Vec::new();
@@ -174,7 +166,6 @@ impl SendQueue {
         let Some(sent) = self.in_flight.take() else {
             return Rejected {
                 reactions: Vec::new(),
-                online_line: false,
             };
         };
         if let Some(reply) = sent.reply
@@ -191,10 +182,7 @@ impl SendQueue {
             self.lines.retain(|line| line.origin != Some(origin));
             reactions.extend(self.reject(origin));
         }
-        Rejected {
-            reactions,
-            online_line: sent.online_line,
-        }
+        Rejected { reactions }
     }
 
     // Queued messages never reach the game, so their senders learn it.

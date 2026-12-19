@@ -50,7 +50,7 @@ fn online_filters_by_rank_and_counts() {
         ("Officer", "true", "1 with the rank Officer online."),
     ];
     for (rank, count, description) in cases {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = settled_core();
         core.handle(online_slash(rank, count), now);
         let actions = feed(&mut core, now + Duration::from_secs(1));
         assert_eq!(
@@ -66,7 +66,7 @@ fn online_filters_by_rank_and_counts() {
 
 #[test]
 fn a_private_message_with_dots_adds_nobody_to_the_online_answer() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     core.handle(online_slash("", ""), now);
     let mut lines: Vec<&str> = ONLINE_LIST[..5].to_vec();
     lines.push("From [VIP] Mallory: [MVP] Mallory ●  ");
@@ -91,7 +91,7 @@ fn a_private_message_with_dots_adds_nobody_to_the_online_answer() {
 
 #[test]
 fn a_long_online_list_ends_with_the_number_left_out() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     core.handle(online_slash("", ""), now);
     let names: Vec<String> = (0..125)
         .map(|n| format!("[MVP++] Player_{n:02}_with_a_long_name ●  "))
@@ -118,12 +118,11 @@ fn a_long_online_list_ends_with_the_number_left_out() {
 
 #[test]
 fn linked_members_show_their_discord_name() {
-    let (mut core, now) = connected_core_with(Kept {
+    let (mut core, now) = settled_core_with(Kept {
         links: vec![super::auto_links::link(77, "steve")],
         player_names: super::auto_links::directory_knows(&["steve"]),
         ..Kept::default()
     });
-    core.handle(Event::Connected(Side::Discord), now);
     core.handle(online_slash("officer", ""), now);
     let actions = feed(&mut core, now + Duration::from_secs(1));
     assert!(
@@ -192,12 +191,11 @@ fn one_rank_too_long_for_a_card_ends_with_the_number_left_out() {
         })
         .collect();
     let known: Vec<&str> = names.iter().map(String::as_str).collect();
-    let (mut core, now) = connected_core_with(Kept {
+    let (mut core, now) = settled_core_with(Kept {
         links,
         player_names: super::auto_links::directory_knows(&known),
         ..Kept::default()
     });
-    core.handle(Event::Connected(Side::Discord), now);
     core.handle(online_slash("", ""), now);
     let actions = feed_lines(
         &mut core,
@@ -217,7 +215,7 @@ fn the_game_gets_the_same_online_facts_as_discord() {
         ("Member", "", "Nobody with the rank Member is online."),
     ];
     for (rank, count, expected) in cases {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = settled_core();
         let mut event = online_slash(rank, count);
         if let Event::SlashCommand(slash) = &mut event {
             slash.channel = GUILD_CHANNEL;
@@ -232,7 +230,7 @@ fn the_game_gets_the_same_online_facts_as_discord() {
 #[test]
 fn names_that_do_not_fit_the_game_line_become_a_count() {
     let names: Vec<String> = (0..40).map(|n| format!("Player_{n:02}")).collect();
-    let (mut core, now) = ready_core_with(knows_steve());
+    let (mut core, now) = settled_core_with(knows_steve());
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);
     actions.extend(feed_lines(
         &mut core,
@@ -253,7 +251,7 @@ fn names_that_do_not_fit_the_game_line_become_a_count() {
 fn a_line_that_the_filter_guard_lengthens_still_fits() {
     // Twelve digits are a valid name, and the guard writes them with commas.
     let names: Vec<String> = (0..60).map(|n| format!("1234567890{n:02}")).collect();
-    let (mut core, now) = ready_core_with(knows_steve());
+    let (mut core, now) = settled_core_with(knows_steve());
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);
     actions.extend(feed_lines(
         &mut core,

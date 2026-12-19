@@ -43,7 +43,7 @@ fn admin_press(button: &str) -> Event {
     })
 }
 
-// What each feature does right after a login, before the online line shows Hypixel's answer.
+// What each feature does right after a login, before the member list shows Hypixel's answer.
 // Hypixel reads /guild accept as a join request inside a guild and as an invitation outside
 // one, so no accept runs while the bridge cannot tell which.
 #[test]
@@ -98,8 +98,9 @@ fn each_feature_has_a_rule_for_a_standing_that_is_not_known_yet() {
                 let actions = core.handle(line(INVITATION), now);
                 sends_over_time(&mut core, actions, now)
             },
-            vec![Action::SendInGame("g accept Steve".into()), online_line()],
+            vec![Action::SendInGame("g accept Steve".into())],
         ),
+        // The member list of the login is on its way.
         (
             "the member list",
             || {
@@ -107,7 +108,7 @@ fn each_feature_has_a_rule_for_a_standing_that_is_not_known_yet() {
                 let actions = core.handle(slash("list", 9, "t0"), now);
                 sends_over_time(&mut core, actions, now)
             },
-            vec![Action::SendInGame("g members".into())],
+            vec![],
         ),
         (
             "the daily rank run",
@@ -141,4 +142,63 @@ fn each_feature_has_a_rule_for_a_standing_that_is_not_known_yet() {
         })
         .collect();
     assert!(failed.is_empty(), "{failed:#?}");
+}
+
+// captured: Hypixel's greeting when the account arrives in Limbo.
+pub(super) const LIMBO_GREETING: [&str; 2] =
+    ["You were spawned in Limbo.", "/limbo for more information."];
+
+// The member list of a made-up guild in which the account Bridgey is the Guild Master.
+fn bridgey_listed() -> Vec<Event> {
+    [
+        "-----------------------------------------------------",
+        "Guild Name: Made Up Guild",
+        "",
+        "                             -- Guild Master --",
+        "[MVP+] Bridgey ●  ",
+        "",
+        "Total Members: 1",
+        "Online Members: 1",
+        "Offline Members: 0",
+        "-----------------------------------------------------",
+    ]
+    .into_iter()
+    .map(line)
+    .collect()
+}
+
+// Live after a restart: the run before had said the online line two minutes earlier, so
+// Hypixel refused it as a repeat, after the member list.
+#[test]
+fn the_member_list_puts_the_account_in_a_guild_and_the_permissions_are_read_right_after() {
+    let mut core = core_from(settings());
+    let start = Instant::now();
+    let mut sent = sends(core.handle(Event::Connected(Side::Minecraft), start));
+    core.handle(account_login("Bridgey"), start);
+    for text in LIMBO_GREETING {
+        core.handle(line(text), start);
+    }
+    for second in 1..=2 {
+        sent.extend(sends(
+            core.handle(Event::Tick, start + Duration::from_secs(second)),
+        ));
+    }
+    assert_eq!(
+        sent,
+        [
+            limbo(),
+            online_line(),
+            Action::SendInGame("g members".into())
+        ]
+    );
+    let now = start + Duration::from_secs(3);
+    let mut actions = Vec::new();
+    for event in bridgey_listed() {
+        actions.extend(core.handle(event, now));
+    }
+    actions.extend(core.handle(line("You cannot say the same message twice!"), now));
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [Action::SendInGame("g mypermissions".into())]
+    );
 }

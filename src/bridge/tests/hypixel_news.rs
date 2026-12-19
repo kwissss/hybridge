@@ -12,7 +12,7 @@ const SKYBLOCK_VERSION: &str = include_str!("fixtures/hypixel_skyblock_version.j
 const READ_INTERVAL: Duration = Duration::from_secs(300);
 
 fn news_core(kept: Kept) -> (Core, Instant) {
-    ready_core_with((
+    settled_core_with((
         settings()
             .with_hypixel_status(true)
             .with_skyblock_updates(true),
@@ -211,7 +211,7 @@ const VERSION_UPDATED: u64 = 1_797_528_139;
 
 // The bridge starts this long after Hypixel updated the version, with the version before it kept.
 fn core_after_update(since: Duration) -> (Core, Instant) {
-    ready_core_with((
+    settled_core_with((
         settings()
             .with_hypixel_status(true)
             .with_skyblock_updates(true)

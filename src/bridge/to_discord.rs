@@ -33,7 +33,7 @@ impl Core {
             Some(ChatLine::Rejected(rejection)) => {
                 let rejected = self.send_queue.rejected(rejection == Rejection::Repeat);
                 let mut actions = rejected.reactions;
-                actions.extend(self.account_rejected(rejection, rejected.online_line, &line, now));
+                actions.extend(self.account_rejected(rejection, &line, now));
                 actions
             }
             Some(ChatLine::JoinRequest { player }) => self.join_requested(&player, now),

@@ -65,10 +65,9 @@ fn saves_links(actions: &[Action]) -> bool {
         .any(|action| matches!(action, Action::Save(Part::Links(_))))
 }
 
-// The member list lacks OldSteve, so Mojang names the UUID of the unknown Steve.
+// The login's member list lacks OldSteve, so Mojang names the UUID of the unknown Steve.
 fn list_then_mojang(core: &mut Core, now: Instant) -> Vec<Action> {
-    let sent = sends(core.handle(account_login("KRISTIAAAAAAAAAN"), now));
-    assert_eq!(sent, [Action::SendInGame("g members".into())]);
+    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
     let listed: Vec<Action> = MEMBERS
         .iter()
         .flat_map(|text| core.handle(line(text), now))

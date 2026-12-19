@@ -53,12 +53,12 @@ fn reads(actions: &[Action]) -> bool {
     actions.contains(&Action::SendInGame(READ.into()))
 }
 
-// The account logged in, and its online line came back, so it is in a guild.
+// The account logged in, and the member list showed it in a guild.
 fn in_guild(start: impl Start) -> (Core, Instant, Vec<Action>) {
     let (mut core, now) = connected_core_with(start);
     core.handle(account_login("KRISTIAAAAAAAAAN"), now);
-    let back = core.handle(line(ONLINE_LINE_BACK), now);
-    let sent = sends_over_time(&mut core, back, now);
+    let listed = feed_online_list(&mut core, now);
+    let sent = sends_over_time(&mut core, listed, now);
     (core, now + Duration::from_secs(6), sent)
 }
 
@@ -84,14 +84,16 @@ pub(super) fn read_sent() -> Action {
     Action::SendInGame(READ.into())
 }
 
+// The online line coming back shows that the account can speak, not that it is in a guild.
 #[test]
-fn the_bridge_reads_its_permissions_once_the_login_shows_it_in_a_guild() {
+fn the_bridge_reads_its_permissions_once_the_member_list_shows_it_in_a_guild() {
     let (mut core, now) = connected_core();
-    let login = core.handle(account_login("KRISTIAAAAAAAAAN"), now);
-    assert!(!reads(&sends_over_time(&mut core, login, now)));
+    let mut actions = core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    actions.extend(core.handle(line(ONLINE_LINE_BACK), now));
+    assert!(!reads(&sends_over_time(&mut core, actions, now)));
     let later = now + Duration::from_secs(6);
-    let back = core.handle(line(ONLINE_LINE_BACK), later);
-    assert!(reads(&sends_over_time(&mut core, back, later)));
+    let listed = feed_online_list(&mut core, later);
+    assert!(reads(&sends_over_time(&mut core, listed, later)));
 }
 
 #[test]
@@ -135,13 +137,20 @@ fn refused() -> (Core, Instant) {
     (core, later)
 }
 
-// The bridge logs in again, and its online line comes back.
+// The bridge logs in again, and the member list that it reads shows it in the guild.
 fn reconnect(core: &mut Core, now: Instant) -> Instant {
     core.handle(Event::Disconnected(Side::Minecraft), now);
-    core.handle(Event::Connected(Side::Minecraft), now);
-    let back = core.handle(line(ONLINE_LINE_BACK), now);
-    assert!(reads(&sends_over_time(core, back, now)));
-    now + Duration::from_secs(6)
+    let connected = core.handle(Event::Connected(Side::Minecraft), now);
+    let mut sent = sends_over_time(core, connected, now);
+    let later = now + Duration::from_secs(6);
+    let listed = feed_online_list(core, later);
+    sent.extend(sends_over_time(core, listed, later));
+    assert!(
+        sent.contains(&Action::SendInGame("g members".into())),
+        "{sent:?}"
+    );
+    assert!(reads(&sent), "{sent:?}");
+    later + Duration::from_secs(6)
 }
 
 #[test]
@@ -190,8 +199,12 @@ fn the_bridge_reads_its_permissions_again_after_its_own_join() {
     answer(&mut core, &GUILD_MASTER, now);
     core.handle(line(super::account_leaves::LEFT), now);
     let joined = core.handle(line(super::account_joins::JOINED), now);
-    sends_over_time(&mut core, joined, now);
+    let sent = sends_over_time(&mut core, joined, now);
+    assert!(
+        sent.contains(&Action::SendInGame("g members".into())),
+        "{sent:?}"
+    );
     let later = now + Duration::from_secs(6);
-    let back = core.handle(line(ONLINE_LINE_BACK), later);
-    assert!(reads(&sends_over_time(&mut core, back, later)));
+    let listed = feed_online_list(&mut core, later);
+    assert!(reads(&sends_over_time(&mut core, listed, later)));
 }

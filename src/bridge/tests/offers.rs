@@ -139,12 +139,17 @@ pub(super) fn core_with_offer() -> (Core, Instant) {
     (core, now)
 }
 
-// With the actions that hold the DM of the offer.
+// With the actions that hold the DM of the offer. Hypixel answers the login's member list
+// first, and the read of the permissions goes out before the invite.
 pub(super) fn core_with_offer_dm() -> (Core, Instant, Vec<Action>) {
     let (mut core, now) = connected_core_with(queued(&[8, 9]));
     core.handle(Event::Connected(Side::Discord), now);
+    feed_online_list(&mut core, now);
     let dm = feed(&mut core, info("Members: 124/125"), now);
-    core.handle(Event::Tick, now + Duration::from_secs(1));
+    let read = now + Duration::from_secs(1);
+    core.handle(Event::Tick, read);
+    super::own_permissions::all_permissions(&mut core, read);
+    core.handle(Event::Tick, now + Duration::from_secs(2));
     (core, now, dm)
 }
 
@@ -156,6 +161,7 @@ fn a_free_slot_gives_the_first_player_an_offer() {
         [Action::SendInGame("g info".into())],
         "each login reads the guild info"
     );
+    feed_online_list(&mut core, now);
     let dm = feed(&mut core, info("Members: 124/125"), now);
     let sent = posted(&dm, Some(dm_ref()));
     assert_eq!(
@@ -171,15 +177,22 @@ fn a_free_slot_gives_the_first_player_an_offer() {
             edited(ONE, "1 player is waiting."),
         ]
     );
+    // The read of the permissions that the member list started goes first.
+    let read = now + Duration::from_secs(1);
     assert_eq!(
-        sends(core.handle(Event::Tick, now + Duration::from_secs(1))),
+        sends(core.handle(Event::Tick, read)),
+        [super::own_permissions::read_sent()]
+    );
+    super::own_permissions::all_permissions(&mut core, read);
+    assert_eq!(
+        sends(core.handle(Event::Tick, now + Duration::from_secs(2))),
         [Action::SendInGame("g invite Steve".into())]
     );
     assert_eq!(
-        core.handle(sent, now + Duration::from_secs(1)),
+        core.handle(sent, now + Duration::from_secs(2)),
         [saved_offers(
             &[9],
-            vec![offer(DAY - Duration::from_secs(1), Some(dm_ref()))]
+            vec![offer(DAY - Duration::from_secs(2), Some(dm_ref()))]
         )]
     );
 }
@@ -188,7 +201,7 @@ fn a_free_slot_gives_the_first_player_an_offer() {
 fn an_invite_without_an_answer_alerts_the_officers() {
     let (mut core, now) = core_with_offer();
     assert_eq!(
-        core.handle(Event::Tick, now + Duration::from_secs(11)),
+        core.handle(Event::Tick, now + Duration::from_secs(12)),
         [alert(
             &format!(
                 "Hybridge couldn't invite Steve, who keeps their waitlist slot until {OFFER_END}. Hypixel did not answer."
@@ -218,6 +231,7 @@ fn the_offer_dm_shows_the_head_of_the_offers_uuid_however_old_the_name() {
     let (mut core, now) = connected_core_with((settings, kept));
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(listed(&[(STEVE.as_str(), 77)]), now);
+    feed_online_list(&mut core, now);
     let dm = feed(&mut core, info("Members: 124/125"), now);
     assert!(
         !dm.iter()
@@ -301,6 +315,7 @@ fn a_banned_player_gets_no_offer() {
         (settings, Kept { bans, ..kept })
     });
     core.handle(Event::Connected(Side::Discord), now);
+    feed_online_list(&mut core, now);
     let actions = feed(&mut core, info("Members: 124/125"), now);
     assert!(
         actions.contains(&audit(
