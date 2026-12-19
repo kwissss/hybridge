@@ -1,6 +1,7 @@
 use super::invites::{INVITED, in_channel, named, prefix_invite};
 use super::moderation::{OFFICER, audit, deferred_privately, result, slash_interaction};
-use super::panel::{audits, click, open, panel_of, text};
+use super::panel::{click, open, panel_of, text};
+use super::setting_entries::audits;
 use super::*;
 
 // A role that is neither an officer role nor an admin role.

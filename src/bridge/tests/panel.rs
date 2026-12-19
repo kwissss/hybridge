@@ -1,3 +1,4 @@
+use super::setting_entries::audits;
 use super::*;
 
 pub(super) const PANEL: u64 = 900;
@@ -110,16 +111,6 @@ pub(super) fn panel_of(actions: &[Action]) -> &Panel {
 
 pub(super) fn open(core: &mut Core, now: Instant) -> Panel {
     panel_of(&core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t1"), now)).clone()
-}
-
-pub(super) fn audits(actions: &[Action]) -> Vec<String> {
-    actions
-        .iter()
-        .filter_map(|action| match action {
-            Action::Audit { card, .. } => Some(card_text(card)),
-            _ => None,
-        })
-        .collect()
 }
 
 #[test]
