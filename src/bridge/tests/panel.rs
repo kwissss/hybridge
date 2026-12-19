@@ -138,7 +138,10 @@ fn manage_server_or_an_admin_role_opens_the_panel() {
     let by_manager = text(panel_of(
         &core.handle(input("open:overview", &[], &[], true, "t1"), now),
     ));
-    assert!(by_manager.contains("🟢 Guild chat: <#42>"), "{by_manager}");
+    assert!(
+        by_manager.contains("Guild chat goes to <#42>"),
+        "{by_manager}"
+    );
     let shown = text(&open(&mut core, now));
     assert!(shown.contains(" · Log <#45>"), "{shown}");
     let chat = text(panel_of(

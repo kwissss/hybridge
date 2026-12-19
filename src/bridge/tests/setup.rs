@@ -215,8 +215,8 @@ fn once_the_required_steps_are_done_the_checklist_gives_way_to_the_status() {
         top(&open(&mut core, now)),
         "## Hybridge settings\n\
         ---\n\
-        🟢 Hypixel: KRISTIAAAAAAAAAN\n\
-        🟢 Guild chat: <#42>\n\
+        Connected to Hypixel as KRISTIAAAAAAAAAN\n\
+        Guild chat goes to <#42>\n\
         ---"
     );
 }
@@ -259,7 +259,7 @@ fn the_overview_names_why_it_does_not_relay() {
         top(&open(&mut core, now)),
         "## Hybridge settings\n\
         ---\n\
-        🟢 Hypixel: KRISTIAAAAAAAAAN\n\
+        Connected to Hypixel as KRISTIAAAAAAAAAN\n\
         🔴 Guild chat is off\n\
         ---\n\
         **⚠️ NEEDS ATTENTION**\n\
@@ -289,8 +289,8 @@ fn the_overview_lists_what_needs_attention_in_yellow() {
         top(&shown),
         "## Hybridge settings\n\
         ---\n\
-        🟢 Hypixel: KRISTIAAAAAAAAAN\n\
-        🟢 Guild chat: <#42>\n\
+        Connected to Hypixel as KRISTIAAAAAAAAAN\n\
+        Guild chat goes to <#42>\n\
         ---\n\
         **⚠️ NEEDS ATTENTION**\n\
         ↳ ⚠️ **The officer channel is off** until the bot can view and post in <#43>.\n\
@@ -317,7 +317,10 @@ fn an_open_overview_shows_the_guild_once_the_member_list_names_it() {
     let [(_, panel)] = redrawn(&listed)[..] else {
         panic!("{listed:?}");
     };
-    assert!(top(panel).contains("\n🟢 Guild chat: <#42>\n"), "{panel:?}");
+    assert!(
+        top(panel).contains("\nGuild chat goes to <#42>\n"),
+        "{panel:?}"
+    );
 }
 
 #[test]
@@ -334,8 +337,8 @@ fn setting_the_log_channel_posts_one_status_card_there() {
                 head: None,
                 sections: vec![
                     "**Bridge status**\n\
-                    🟢 Hypixel: KRISTIAAAAAAAAAN\n\
-                    🟢 Guild chat: <#42>"
+                    Connected to Hypixel as KRISTIAAAAAAAAAN\n\
+                    Guild chat goes to <#42>"
                         .into()
                 ],
                 buttons: Vec::new(),
@@ -360,7 +363,7 @@ fn the_status_card_says_guild_chat_is_off_without_a_guild_channel() {
     assert_eq!(
         card.sections[0],
         "**Bridge status**\n\
-        🟢 Hypixel: KRISTIAAAAAAAAAN\n\
+        Connected to Hypixel as KRISTIAAAAAAAAAN\n\
         🔴 Guild chat is off: no guild channel is set"
     );
 }

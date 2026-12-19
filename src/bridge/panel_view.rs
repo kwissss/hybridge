@@ -221,12 +221,12 @@ impl Core {
     // The Hypixel connection and the relay, one line each.
     pub(super) fn status_lines(&self) -> String {
         let hypixel = match (self.connections.minecraft(), self.bridge_account.name()) {
-            (true, Some(name)) => format!("🟢 Hypixel: {}", escaped(name)),
-            (true, None) => "🟢 Connected to Hypixel".into(),
+            (true, Some(name)) => format!("Connected to Hypixel as {}", escaped(name)),
+            (true, None) => "Connected to Hypixel".into(),
             (false, _) => "🔴 Not connected to Hypixel".into(),
         };
         let relay = match (self.not_relaying(), self.settings.guild_channel()) {
-            (None, Some(channel)) => format!("🟢 Guild chat: <#{channel}>"),
+            (None, Some(channel)) => format!("Guild chat goes to <#{channel}>"),
             (reason, _) => format!("🔴 {}", reason.unwrap_or_default()),
         };
         format!("{hypixel}\n{relay}")
