@@ -25,9 +25,16 @@ pub struct Link {
 #[derive(Default)]
 pub struct Links {
     pub(super) links: Vec<Link>,
-    // A code waits for !link in guild chat, with the member and their /link reply.
-    codes: HashMap<String, (NonZeroU64, String, Instant)>,
+    // A code waits for !link in guild chat.
+    codes: HashMap<String, LinkCode>,
     pub(super) finding: Waiting<LinkFinding>,
+}
+
+struct LinkCode {
+    member: NonZeroU64,
+    // The token of the member's /link reply.
+    token: String,
+    expires: Instant,
 }
 
 pub(super) enum LinkFinding {
@@ -75,6 +82,12 @@ impl Links {
             .filter(|old: &Link| old.discord != link.discord)
             .collect()
     }
+
+    fn take_code(&mut self, code: &str, now: Instant) -> Option<LinkCode> {
+        self.codes
+            .remove(&code.to_ascii_uppercase())
+            .filter(|code| now < code.expires)
+    }
 }
 
 // Discord's interaction token is a secret, so a code from it cannot be guessed.
@@ -111,12 +124,14 @@ impl Core {
         interaction: Interaction,
         now: Instant,
     ) -> Vec<Action> {
-        self.links.codes.retain(|_, (_, _, expires)| now < *expires);
+        self.links.codes.retain(|_, code| now < code.expires);
         let code = code_from(&interaction.token);
-        self.links.codes.insert(
-            code.clone(),
-            (member, interaction.token.clone(), now + CODE_LIFETIME),
-        );
+        let waiting = LinkCode {
+            member,
+            token: interaction.token.clone(),
+            expires: now + CODE_LIFETIME,
+        };
+        self.links.codes.insert(code.clone(), waiting);
         let prefix = self.settings.command_prefix();
         // A code from a linked member switches their link to another account.
         let text = match self.links.of_discord(member) {
@@ -147,12 +162,7 @@ impl Core {
         chat: Chat,
         now: Instant,
     ) -> Vec<Action> {
-        let waiting = self
-            .links
-            .codes
-            .remove(&code.to_ascii_uppercase())
-            .filter(|(_, _, expires)| now < *expires);
-        let Some((member, token, _)) = waiting else {
+        let Some(LinkCode { member, token, .. }) = self.links.take_code(code, now) else {
             let text = if code.is_empty() {
                 format!(
                     "Run /link on Discord to get a code, then type {}link <code> here.",
@@ -192,11 +202,7 @@ impl Core {
         text: &str,
         now: Instant,
     ) -> Option<Action> {
-        let (_, token, _) = self
-            .links
-            .codes
-            .remove(&code.to_ascii_uppercase())
-            .filter(|(_, _, expires)| now < *expires)?;
+        let token = self.links.take_code(code, now)?.token;
         Some(Action::EditResponse {
             token,
             card: commands::failure_card(commands::link::LINK.title, text),
