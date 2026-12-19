@@ -168,7 +168,7 @@ struct Entry {
     line: String,
     reader: Reader,
     owner: Owner,
-    // The feature that runs the guild command on its own, which Hypixel's refusal turns off.
+    // The feature that runs the guild command, which Hypixel's refusal turns off.
     feature: Option<Feature>,
     // Set once the line goes out, so time in the send queue does not count.
     deadline: Option<Instant>,
@@ -240,7 +240,13 @@ impl Core {
         self.run_for(line, reader, owner, None);
     }
 
-    fn run_for(&mut self, line: String, reader: Reader, owner: Owner, feature: Option<Feature>) {
+    pub(super) fn run_for(
+        &mut self,
+        line: String,
+        reader: Reader,
+        owner: Owner,
+        feature: Option<Feature>,
+    ) {
         self.send_queue.push(line.clone());
         self.runner.entries.push_back(Entry {
             line,
@@ -329,7 +335,7 @@ impl Core {
     ) -> Vec<Action> {
         let forbidden = matches!(outcome, Outcome::Forbidden(_));
         let actions = self.answer_owner(owner, outcome, now);
-        // A feature that runs on its own stops after the refusal. A one-off command only answers.
+        // A feature stops after the refusal. A one-off command only answers.
         if let (Some(feature), true) = (feature, forbidden) {
             self.refused_in_game(feature, now);
         }

@@ -40,7 +40,7 @@ const MEMBER: [&str; 4] = [
 ];
 
 // captured 2026-12-19 in a real guild, with a made-up rank: a rank without any permission.
-const NO_PERMISSIONS: [&str; 4] = [
+pub(super) const NO_PERMISSIONS: [&str; 4] = [
     FRAME,
     "                     Recruit Rank Permissions",
     "Your rank does not have any permissions!",

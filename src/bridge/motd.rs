@@ -4,6 +4,7 @@ use std::num::NonZeroU64;
 use super::cards::{GREEN, RED, YELLOW};
 use super::chat_line::{self, ClassifiedLine, MotdReply};
 use super::commands::replies;
+use super::disabled::Feature;
 use super::runner::{NO_ANSWER, Outcome, Owner, Reader};
 use super::{Action, Card, Core, MotdSchedule, in_game};
 
@@ -95,7 +96,13 @@ pub(super) fn read_reply(wanted: MotdReply, line: &ClassifiedLine) -> Option<Out
         if reply == Some(wanted) {
             return Some(Outcome::Answered(part.into()));
         }
-        (!part.contains(':') && replies::rejects(part)).then(|| Outcome::Failed(part.into()))
+        if part.contains(':') || !replies::rejects(part) {
+            None
+        } else if replies::lacks_permission(part) {
+            Some(Outcome::Forbidden(part.into()))
+        } else {
+            Some(Outcome::Failed(part.into()))
+        }
     })
 }
 
@@ -264,12 +271,23 @@ impl Core {
     fn next_motd_step(&mut self) {
         if let Some(step) = self.motd.save.as_ref().and_then(|save| save.steps.front()) {
             let (line, reader) = (step.line(), step.reader());
-            self.run_in_game(line, reader, Owner::MotdStep);
+            self.run_for(line, reader, Owner::MotdStep, Some(Feature::MotdChanges));
         }
     }
 
     // Hypixel answers in order, so the outcome is the save's oldest step's.
     pub(super) fn motd_step_answered(&mut self, outcome: Outcome) -> Vec<Action> {
+        // The schedule waits for the permission, as it does when a read of the permissions lacks
+        // it.
+        if matches!(outcome, Outcome::Forbidden(_))
+            && self
+                .motd
+                .save
+                .take_if(|save| !matches!(save.purpose, Purpose::Form(_)))
+                .is_some()
+        {
+            return vec![];
+        }
         if !matches!(outcome, Outcome::Answered(_)) {
             return self.motd_saved(Some(outcome.reply().0));
         }
