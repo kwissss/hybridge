@@ -5,7 +5,6 @@ use super::answer_style::thousands;
 use super::cards::{YELLOW, alert, escaped};
 use super::commands::guild::SETRANK;
 use super::commands::level::skyblock_level;
-use super::directory::Player;
 use super::disabled::Feature;
 use super::guild_ranks::{Place, Rank};
 use super::lookups::{Profile, Question};
@@ -68,7 +67,7 @@ pub(super) struct Promotion {
 pub(super) struct Judgement {
     pub(super) promotions: Vec<Promotion>,
     // Each member whose SkyBlock level a rule asks for.
-    pub(super) wanted: Vec<Player>,
+    pub(super) wanted: Vec<PlayerUuid>,
     pub(super) known: usize,
     pub(super) waiting: Option<&'static str>,
     // The members of chosen ranks whose listed name is pending.
@@ -222,10 +221,7 @@ impl Core {
                 .collect();
             let mut level = None;
             if higher.iter().any(|(_, rule)| rule.level.is_some()) {
-                judgement.wanted.push(Player {
-                    uuid,
-                    name: name.clone(),
-                });
+                judgement.wanted.push(uuid);
                 level = self.auto_ranks.level(uuid);
                 judgement.known += usize::from(level.is_some());
             }
@@ -371,7 +367,7 @@ impl Core {
         let wall = self.wall_time(now);
         let Judgement { wanted, .. } = self.judge(rules, now);
         let mut actions = Vec::new();
-        for Player { uuid, .. } in wanted {
+        for uuid in wanted {
             let ranks = &self.auto_ranks;
             let fresh = ranks
                 .levels
