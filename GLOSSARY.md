@@ -190,6 +190,10 @@ _Avoid_: Loopback, mirror line
 A reply from Hypixel that it did not deliver a message or carry out a guild command from the bridge account. For example, the message repeats the last message, or the player outranks the bridge account.
 _Avoid_: Error, bounce
 
+**Boundary**:
+The place where an answer of Hypixel starts or ends, which Hypixel shows with a dashed divider line. Where game text comes in, the bridge turns each divider into a boundary, which is not text, and drops each empty line, so no other part of the bridge reads dashes or empty lines. A divider with a title, such as "Guild: Message Of The Day", keeps its title. A divider that Hypixel glues to the end of a line is a boundary after that line. Dashes at the end of a player's chat message are the player's text. In the code, `Boundary` holds it.
+_Avoid_: Frame line, separator
+
 **Guild command in flight**:
 A guild command that the bridge account sent, such as a kick or `/g online`, while the bridge waits for Hypixel's answer. Hypixel answers in order, so a line goes to the first command in flight that takes it. Each one has an owner, such as an officer's reply, an audit entry, the purge, an offer, a query, or a boop, which gets one outcome: answered, failed, or no answer after 10 seconds. In the code, the `Runner` keeps them.
 _Avoid_: Waiter, pending command
@@ -235,7 +239,7 @@ A message in the log channel that tells staff about the state of the bridge, suc
 _Avoid_: Log message, guild notification
 
 **Unhandled line**:
-A chat line from the game that the bridge does not understand and that no waiting guild command takes, such as a lobby line or a message that Hypixel changed. Blank lines and dashed frame lines do not count, and a logged line leaves them out. The bridge logs each one once a day with the number of times it came, so operators can send them in as feedback. It keeps at most 1,000 lines, and forgets the oldest first.
+A chat line from the game that the bridge does not understand and that no waiting guild command takes, such as a lobby line or a message that Hypixel changed. A packet that starts with a boundary does not count, and neither does the MOTD that Hypixel shows the bridge account when it logs in. The bridge logs each one once a day with the number of times it came, so operators can send them in as feedback. It keeps at most 1,000 lines, and forgets the oldest first.
 _Avoid_: Unknown message, unparsed line
 
 ## Commands

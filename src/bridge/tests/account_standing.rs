@@ -2,6 +2,7 @@ use super::auto_rank_runs::on;
 use super::auto_ranks::rule;
 use super::invitations::INVITATION;
 use super::moderation::{audit, audit_at, officer_slash, press, slash_interaction};
+use super::unhandled_lines::LOGIN_MOTD;
 use super::*;
 
 const NOT_KNOWN: &str =
@@ -197,6 +198,30 @@ fn the_member_list_puts_the_account_in_a_guild_and_the_permissions_are_read_righ
         actions.extend(core.handle(event, now));
     }
     actions.extend(core.handle(line("You cannot say the same message twice!"), now));
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [Action::SendInGame("g mypermissions".into())]
+    );
+}
+
+// The guild's MOTD at login can come while the member list waits for its answer.
+#[test]
+fn the_motd_at_login_is_not_the_member_list() {
+    let mut core = core_from(settings());
+    let start = Instant::now();
+    core.handle(Event::Connected(Side::Minecraft), start);
+    core.handle(account_login("Bridgey"), start);
+    for second in 1..=2 {
+        core.handle(Event::Tick, start + Duration::from_secs(second));
+    }
+    let now = start + Duration::from_secs(3);
+    let mut actions = Vec::new();
+    for text in LOGIN_MOTD {
+        actions.extend(core.handle(line(text), now));
+    }
+    for event in bridgey_listed() {
+        actions.extend(core.handle(event, now));
+    }
     assert_eq!(
         sends_over_time(&mut core, actions, now),
         [Action::SendInGame("g mypermissions".into())]

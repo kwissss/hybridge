@@ -168,9 +168,9 @@ pub fn online_card(
     Card::titled(&title, &text, GREEN)
 }
 
-// The lines of Hypixel's /g online output, frames included.
+// The lines of Hypixel's /g online output, its boundaries included.
 pub(in crate::bridge) fn is_output(line: &ClassifiedLine) -> bool {
-    line.framed || matches!(line.chat, Some(ChatLine::List(_)))
+    line.framed() || matches!(line.chat, Some(ChatLine::List(_)))
 }
 
 impl Core {

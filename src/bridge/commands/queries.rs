@@ -9,7 +9,6 @@ use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::officer_actions::OfficerAction;
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::runner::{NO_ANSWER, Outcome, Owner, Read, Reader};
-use crate::bridge::to_discord;
 use crate::bridge::{Action, Card, Core, Interaction, Response, commands::replies};
 
 const fn query(
@@ -130,12 +129,12 @@ impl QueryRequest {
 // A query's output as it comes in.
 #[derive(Default)]
 pub(in crate::bridge) struct Output {
-    // Hypixel frames the output with dashed lines, which arrive one by one or in one packet.
+    // Hypixel frames the output with boundaries, which arrive one by one or in one packet.
     open: bool,
     lines: Vec<String>,
     // The members with an online dot in the member list.
     online: Vec<String>,
-    // The closing frame came, so no line of the output is missing.
+    // The closing boundary came, so no line of the output is missing.
     whole: bool,
 }
 
@@ -149,30 +148,20 @@ impl Output {
     pub(in crate::bridge) fn read(&mut self, line: &ClassifiedLine) -> Option<Read> {
         // Only the dot's color shows whether a member is online.
         let online = chat_line::online_members(&line.text, &line.colors);
-        let parts: Vec<&str> = line.text.lines().map(str::trim_end).collect();
-        if parts.len() > 1
-            && let Some(title) = chat_line::frame(parts[0])
-        {
-            self.online.extend(online);
-            self.whole = parts[1..]
-                .iter()
-                .any(|part| chat_line::frame(part).is_some());
-            self.lines = std::iter::once(title)
-                .chain(
-                    parts[1..]
-                        .iter()
-                        .copied()
-                        .take_while(|part| chat_line::frame(part).is_none()),
-                )
-                .map(String::from)
-                .collect();
-            return Some(self.done());
-        }
-        let trimmed = line.text.trim();
-        if let Some(title) = chat_line::frame(trimmed) {
+        let lines = line.text.lines().map(|text| text.trim_end().to_string());
+        if let Some(start) = line.boundaries.first().filter(|_| line.framed()) {
+            // A packet that opens the output with lines in it holds the whole output.
+            if !line.text.is_empty() {
+                self.online.extend(online);
+                let end = line.boundaries.get(1);
+                self.whole = end.is_some();
+                let end = end.map_or(usize::MAX, |end| end.after);
+                self.lines = start.title.iter().cloned().chain(lines.take(end)).collect();
+                return Some(self.done());
+            }
             if !self.open {
                 self.open = true;
-                self.lines.push(title.to_string());
+                self.lines.extend(start.title.clone());
                 return Some(Read::More);
             }
             self.whole = true;
@@ -180,9 +169,15 @@ impl Output {
         }
         if self.open {
             self.online.extend(online);
-            self.lines.push(line.text.trim_end().to_string());
-            return Some(Read::More);
+            self.lines.extend(lines);
+            // Hypixel glued the closing divider to the last line.
+            if line.boundaries.is_empty() {
+                return Some(Read::More);
+            }
+            self.whole = true;
+            return Some(self.done());
         }
+        let trimmed = line.text.trim();
         let single = NOTHING_TO_SHOW
             .iter()
             .any(|answer| trimmed.starts_with(answer))
@@ -290,12 +285,7 @@ impl Core {
     }
 
     fn finish_query(&mut self, request: QueryRequest, output: Output, now: Instant) -> Vec<Action> {
-        let lines: Vec<&str> = output
-            .lines
-            .iter()
-            .map(|line| line.trim())
-            .filter(|line| !line.is_empty())
-            .collect();
+        let lines: Vec<&str> = output.lines.iter().map(|line| line.trim()).collect();
         if request.member_list {
             self.guild_listed(&lines);
             return self.member_list_read(&lines, output.online, now);
@@ -322,7 +312,7 @@ impl Core {
         }
         let text = match lines.as_slice() {
             [] => "Hypixel showed nothing.".to_string(),
-            [line] => to_discord::shown(line),
+            [line] => (*line).to_string(),
             _ => {
                 let mut text = lines.join("\n");
                 if text.len() > MAX_OUTPUT {

@@ -418,3 +418,23 @@ fn an_account_never_in_a_guild_accepts_an_invitation_from_while_offline() {
         [Action::SendInGame("g accept Steve".into())]
     );
 }
+
+// Hypixel glued its divider to the end of a line in the captured "…rank!-----".
+#[test]
+fn an_invitation_reads_the_same_with_a_glued_divider_or_empty_lines() {
+    let shapes = [
+        "[MVP++] Steve has invited you to join their guild, MyGuild!-----------------------------------------------------\nClick here to accept or type /guild accept Steve!",
+        "\n[MVP++] Steve has invited you to join their guild, MyGuild!\n\nClick here to accept or type /guild accept Steve!\n  \n-----------------------------------------------------",
+    ];
+    for shape in shapes {
+        let (mut core, now) = ready_core();
+        let actions = core.handle(line(shape), now);
+        assert!(
+            actions.contains(&alert(
+                "The bridge account accepts Steve's invitation to join MyGuild.",
+                YELLOW
+            )),
+            "{shape}: {actions:?}"
+        );
+    }
+}

@@ -27,6 +27,18 @@ fn a_refusal_comes_back_to_the_officer_and_the_audit() {
     );
 }
 
+// Hypixel glued its divider to the end of a refusal in the captured "…rank!-----".
+#[test]
+fn a_refusal_with_a_glued_divider_comes_back_without_it() {
+    let (mut core, now) = settled_core();
+    core.handle(slash_as("mute", &["Boss", "1h"], ADMIN), now);
+    let glued = format!("{HIGHER_RANK}----------------------------------------------------");
+    assert_eq!(
+        core.handle(line(&glued), now)[0],
+        result("t1", "Mute", HIGHER_RANK, RED)
+    );
+}
+
 #[test]
 fn a_late_refusal_answers_the_command_sent_before_a_query() {
     let (mut core, now) = settled_core();

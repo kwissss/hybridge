@@ -17,7 +17,7 @@ These rules cover every text that someone reads on Discord or in the game: panel
 7. The same thing has the same name everywhere, and the name comes from `GLOSSARY.md`.
 8. Each setting and each action of a page is a section: its name, one line that says what it does, and its value or action on the button at the right. A click on the button changes the setting or runs the action. A page with many settings of one kind, such as the daily limits, can keep one shared row of buttons such as "Kicks: 10 a day", with one line above the row that explains the group. A menu cannot sit in a section, so a setting with a menu shows its name and line above the menu.
 9. A setting that belongs to a switch shows right under the switch's row. Discord cannot indent a row, so its title starts with "↳ ", and its line starts with "For" and the switch's name, also when a variable sets it. The settings of the chat look belong to its menu in the same way, but the chat look has a page of its own, so their lines leave its name out and start with a capital letter.
-10. Hypixel's text on Discord, such as a command answer, an alert that quotes Hypixel, a notice, or an unhandled line, leaves out the empty lines and the dashed frame lines that space it in the game. A frame's title, such as "Guild Log (Page 1 of 1)", stays.
+10. Hypixel's text on Discord, such as a command answer, an alert that quotes Hypixel, a notice, or an unhandled line, leaves out the empty lines and the dashed divider lines that space it in the game. The bridge drops them where game text comes in, so no text on Discord needs to leave them out on its own. A title, such as "Guild Log (Page 1 of 1)", stays.
 
 ## Examples
 
