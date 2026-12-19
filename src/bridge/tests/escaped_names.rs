@@ -1,6 +1,8 @@
 // An underscore in a Minecraft name starts italics on Discord, so each name in Discord text shows
 // escaped. A webhook's username and a menu option's label are plain text and stay as they are.
-use super::panel::{input, panel_of, text};
+use super::members_page::{edited, list_of, listed};
+use super::panel::{click, input, panel_of, text};
+use super::purge::{LONG_AGO, listed_without_key, stay};
 use super::*;
 use crate::bridge::bans::Ban;
 
@@ -43,6 +45,38 @@ fn the_bans_page_escapes_the_names() {
     );
     assert!(
         shown.contains("-# Also banned: \\_Alex\\_. Use /unban to lift these."),
+        "{shown}"
+    );
+}
+
+#[test]
+fn the_purge_escapes_the_names_of_its_kicks() {
+    let list = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        line("                             -- Member --"),
+        listed("[MVP+] _Alex_1_ ●  _Bob_2_ ●  ", &[false, false]),
+    ]);
+    let seen = seen_members(&[(ALEX, "_Alex_1_", LONG_AGO), (BOB, "_Bob_2_", LONG_AGO)]);
+    let (mut core, now) = listed_without_key((stay(Some(30), None), seen), list);
+    core.handle(click("purge:review", &[], "b1"), now);
+    let actions = core.handle(click("purge:kick", &[], "b2"), now);
+    let shown = text(panel_of(&actions));
+    assert!(
+        shown.ends_with("Kicking **\\_Alex\\_1\\_**… 0 of 2 done."),
+        "{shown}"
+    );
+    sends_over_time(&mut core, actions, now);
+    let stopped = core.handle(click("purge:stop", &[], "b3"), now);
+    let shown = text(panel_of(&stopped));
+    assert!(
+        shown.ends_with("Stopping after the kick of **\\_Alex\\_1\\_**…"),
+        "{shown}"
+    );
+    let actions = core.handle(Event::Tick, now + Duration::from_secs(11));
+    let shown = edited(&actions);
+    assert!(
+        shown.ends_with("\n-# Hypixel did not kick \\_Alex\\_1\\_."),
         "{shown}"
     );
 }
