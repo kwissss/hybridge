@@ -3,10 +3,11 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::approvals::PendingApproval;
-use super::guild::{self, GuildInput, LEAVE, RankChange};
+use super::guild::{self, Guild, GuildInput, LEAVE, RankChange};
+use super::guild_command::{officer, plain};
 use crate::bridge::bridge_account::{Accept, Probe};
 use crate::bridge::cards::{RED, YELLOW, escaped};
-use crate::bridge::commands::{self, Definition, Level, ModerationCommand, audit_entry};
+use crate::bridge::commands::{self, Definition, Level, ModerationCommand, PLAYER, audit_entry};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::officer_actions::{Asker, Lookup, OfficerAction, Reply, Via, Work};
 use crate::bridge::rank_limits::RankAsked;
@@ -16,6 +17,23 @@ use crate::bridge::{
 };
 
 const INVITATION_ACCEPT: &str = "invitation-accept:";
+
+// What the Accept button of an invitation runs. It is no command, but it runs as an officer
+// action, which takes a definition. Its name is the game line, which the audit entry shows.
+const INVITATION: Definition = Definition {
+    level: Level::Admin,
+    ..officer(
+        "g accept",
+        "Accept invitation",
+        "Make the bridge account join the guild that invited it",
+        &[PLAYER],
+        Guild {
+            credit: false,
+            done: Some("Invitation accepted"),
+            ..plain(guild::accept_line, guild::joined)
+        },
+    )
+};
 
 // The inviter of the invitation that the Accept button accepts.
 pub(in crate::bridge) fn invitation_button(id: &str) -> Option<&str> {
@@ -218,7 +236,7 @@ impl Core {
         // An Accept from before a join or a restart must not take a join request instead.
         let misplaced = self.bridge_account.may_accept(Accept::Invitation).err();
         let line = format!("g accept {inviter}");
-        let definition = &guild::ACCEPT_INVITATION;
+        let definition = &INVITATION;
         let refusals = (refusal, misplaced);
         let actions = self.accept(definition, asker, interaction, inviter, refusals, now);
         // The online line right after shows at once whether the account joined.

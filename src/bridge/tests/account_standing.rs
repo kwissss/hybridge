@@ -86,7 +86,7 @@ fn each_feature_has_a_rule_for_a_standing_that_is_not_known_yet() {
             refused(
                 press_interaction(),
                 "Accept invitation",
-                audit_at("Accept invitation", "/accept Steve", NOT_KNOWN, RED, 2),
+                audit_at("Accept invitation", "/g accept Steve", NOT_KNOWN, RED, 2),
             ),
         ),
         // An account that was never in a guild takes its first invitation, for the setup.
