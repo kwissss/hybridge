@@ -144,7 +144,13 @@ fn an_open_overview_takes_the_guilds_name_and_size_from_the_member_list() {
         .iter()
         .filter(|action| matches!(action, Action::EditPanel { .. }))
         .collect();
-    let [Action::EditPanel { token, panel }] = &edits[..] else {
+    let [
+        Action::EditPanel {
+            interaction: Interaction { token, .. },
+            panel,
+        },
+    ] = &edits[..]
+    else {
         panic!("{listed:?}");
     };
     assert_eq!(token, "t1");

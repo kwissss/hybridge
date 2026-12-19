@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use tokio::sync::OnceCell;
-use tracing::warn;
+use tracing::{debug, warn};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_http::Client;
 use twilight_model::application::interaction::application_command::CommandOptionValue;
@@ -262,6 +262,11 @@ impl PanelPoster {
                 (InteractionResponseType::Modal, form_data(id, title, fields))
             }
         };
+        debug!(
+            interaction = interaction.id.get(),
+            callback = ?kind,
+            "answering in a settings panel"
+        );
         let response = InteractionResponse {
             kind,
             data: Some(data),
@@ -330,16 +335,20 @@ impl PanelPoster {
             .is_ok()
     }
 
-    pub async fn edit(&self, token: &str, panel: &Panel) {
+    pub async fn edit(&self, interaction: &Interaction, panel: &Panel) {
         let Some(application_id) = self.application_id().await else {
             return;
         };
+        debug!(
+            interaction = interaction.id.get(),
+            "editing a settings panel"
+        );
         let components = components(panel);
         let result = send(
             &self.client,
             self.client
                 .interaction(application_id)
-                .update_response(token)
+                .update_response(&interaction.token)
                 .components(Some(&components))
                 .allowed_mentions(Some(&AllowedMentions::default())),
         )

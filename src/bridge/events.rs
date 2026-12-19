@@ -393,7 +393,7 @@ pub enum Action {
     },
     // Replaces a settings panel, such as with its summary when it closes.
     EditPanel {
-        token: String,
+        interaction: Interaction,
         panel: Panel,
     },
     SaveSetting(Change),
