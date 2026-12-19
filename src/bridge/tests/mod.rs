@@ -33,6 +33,7 @@ mod invites;
 mod join_requests;
 mod join_roles;
 mod joining_page;
+mod kick_and_ban_approvals;
 mod kicks;
 mod last_seen;
 mod links;
