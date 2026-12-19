@@ -180,7 +180,7 @@ impl BridgeAccount {
         )
     }
 
-    fn in_guild(&self) -> bool {
+    pub(super) fn in_guild(&self) -> bool {
         matches!(
             self.state,
             Some(AccountState::Speaking | AccountState::Muted)
@@ -254,7 +254,9 @@ impl BridgeAccount {
 impl Core {
     // The bridge account's own line came back from the game.
     pub(super) fn account_spoke(&mut self, now: Instant) -> Vec<Action> {
-        self.bridge_account.set(AccountState::Speaking, "", now)
+        let actions = self.bridge_account.set(AccountState::Speaking, "", now);
+        self.read_permissions_if_due();
+        actions
     }
 
     // A repeat of the online line still shows that the account can speak.
@@ -281,7 +283,9 @@ impl Core {
             }
             Rejection::Repeat | Rejection::Message => return vec![],
         };
-        self.bridge_account.set(state, reply, now)
+        let actions = self.bridge_account.set(state, reply, now);
+        self.read_permissions_if_due();
+        actions
     }
 
     // The member list and the online line show the new guild at once, ahead of the next retry
@@ -292,6 +296,7 @@ impl Core {
         if self.bridge_account.joined(guild) {
             self.probe(Probe::First);
             self.member_list_joined();
+            self.read_permissions_once_in_guild();
         }
     }
 

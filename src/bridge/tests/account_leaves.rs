@@ -1,3 +1,4 @@
+use super::own_permissions::all_permissions;
 use super::*;
 
 const ONLINE_LINE_BACK: &str = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
@@ -12,7 +13,8 @@ pub(super) const KICKED: &str = "You were kicked from the guild by [MVP+] Steve_
 fn in_guild_core() -> (Core, Instant) {
     let (mut core, now) = ready_core();
     core.handle(line(ONLINE_LINE_BACK), now);
-    (core, now)
+    all_permissions(&mut core, now);
+    (core, now + Duration::from_secs(1))
 }
 
 fn outside_alert(reply: &str) -> Action {

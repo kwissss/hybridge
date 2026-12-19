@@ -1,3 +1,4 @@
+use super::own_permissions::all_permissions;
 use super::*;
 
 #[test]
@@ -112,6 +113,8 @@ fn game_commands_get_no_reply_while_the_bridge_account_cannot_speak() {
     let (mut core, now) = ready_core();
     core.handle(discord("Alice", "hi"), now);
     core.handle(line("Your mute will expire in 6d 23h 59m"), now);
+    core.handle(Event::Tick, now + Duration::from_secs(1));
+    all_permissions(&mut core, now + Duration::from_secs(1));
     let actions = core.handle(
         line("Guild > [VIP] Steve [Member]: !status"),
         now + Duration::from_secs(2),

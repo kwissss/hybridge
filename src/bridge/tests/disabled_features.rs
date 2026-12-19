@@ -222,7 +222,10 @@ const GATED: [Gated; 12] = [
             (core, now + Duration::from_secs(60), actions)
         },
         grant: || check_again("joining"),
-        runs: |core, _, now| accepts(&core.handle(line(REQUEST), now)),
+        runs: |core, _, now| {
+            let request = core.handle(line(REQUEST), now);
+            accepts(&sent(core, request, now))
+        },
     },
     Gated {
         page: "joining",

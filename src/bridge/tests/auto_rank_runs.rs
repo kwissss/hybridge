@@ -16,6 +16,7 @@ pub(super) fn logged_in(start: (Settings, Kept)) -> (Core, Instant, Vec<Action>)
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(account_login("KRISTIAAAAAAAAAN"), now);
     let actions = core.handle(line(ONLINE_LINE_BACK), now);
+    super::own_permissions::all_permissions(&mut core, now);
     (core, now, actions)
 }
 

@@ -357,7 +357,8 @@ fn auto_accept_refused_for_a_permission_stops_until_checked_again() {
         !super::panel::text(super::panel::panel_of(&checked)).contains("Disabled"),
         "{checked:?}"
     );
-    assert!(accepts(&core.handle(line(REQUEST), later)));
+    let request = core.handle(line(REQUEST), later);
+    assert!(accepts(&sends_over_time(&mut core, request, later)));
 }
 
 #[test]

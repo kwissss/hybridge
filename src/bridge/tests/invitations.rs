@@ -1,6 +1,7 @@
 use super::moderation::{
     OFFICER, audit, audit_at, officer_slash, press, result, slash_interaction,
 };
+use super::own_permissions::all_permissions;
 use super::*;
 
 // From research of Hypixel's guild invitation, not captured.
@@ -89,6 +90,7 @@ fn the_bridge_keeps_that_the_account_was_in_a_guild() {
 fn a_kicked_account_asks_admins_about_an_invitation() {
     let (mut core, now) = ready_core();
     core.handle(line(ONLINE_LINE_BACK), now);
+    all_permissions(&mut core, now);
     core.handle(line(OUTSIDE_GUILD), now);
     let actions = core.handle(line(INVITATION), now);
     assert_eq!(actions, [invitation_alert()]);

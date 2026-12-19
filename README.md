@@ -89,7 +89,7 @@ Hypixel lets a rank kick, mute, promote, and demote members only up to its own r
 | Modify Guild MOTD | the MOTD page |
 | Audit Log | `/log` |
 
-When Hypixel refuses a feature for a missing permission, `/config` shows the feature as disabled and names the permission.
+Hybridge reads the permissions of its rank with `/g mypermissions` after each login and join. When a permission is missing, or Hypixel refuses a feature for it, `/config` shows the feature as disabled and names the permission.
 
 ### Discord bot
 

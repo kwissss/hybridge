@@ -162,7 +162,7 @@ fn an_account_already_in_a_guild_at_the_start_gets_no_join_alert() {
     let (mut core, now) = ready_core();
     let spoke = core.handle(line(ONLINE_LINE_BACK), now);
     assert_eq!(
-        without_saves(spoke),
+        without_sends(without_saves(spoke)),
         [Action::SetAccountState(AccountState::Speaking)]
     );
 }

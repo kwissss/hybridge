@@ -1,6 +1,7 @@
 use super::auto_links::directory_knows;
 use super::guild_notifications::{LEVEL_UP, guild_news};
 use super::members_page::{feed, four_members, list_of, listed};
+use super::own_permissions::read_sent;
 use super::*;
 
 fn steve_known() -> (Core, Instant) {
@@ -266,7 +267,7 @@ fn the_member_list_waits_while_the_account_is_outside_a_guild() {
     );
     assert_eq!(
         sends_over_time(&mut core, spoke, later),
-        [Action::SendInGame("g members".into())]
+        [read_sent(), Action::SendInGame("g members".into())]
     );
 }
 

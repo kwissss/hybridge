@@ -91,6 +91,15 @@ const MOTD_LIST: Definition = query(
     "g motd list",
 );
 
+// The bridge reads its own permissions with this query, which no member runs.
+const MY_PERMISSIONS: Definition = query(
+    "mypermissions",
+    "Permissions",
+    "List the permissions of the bridge account's rank",
+    Level::Officer,
+    "g mypermissions",
+);
+
 // A card shows at most 4000 characters, and the title needs some of them.
 const MAX_OUTPUT: usize = 3900;
 // Hypixel's one-line answers when a query has nothing to show.
@@ -108,6 +117,8 @@ enum Then {
     FreeSlots,
     // The guild's name goes into the confirmation of /leave.
     Leave(Box<OfficerAction>, Interaction),
+    // The bridge learns which guild permissions its rank has.
+    Permissions,
 }
 
 pub(in crate::bridge) struct QueryRequest {
@@ -139,6 +150,8 @@ pub(in crate::bridge) struct Output {
     lines: Vec<String>,
     // The members with an online dot in the member list.
     online: Vec<String>,
+    // The closing frame came, so no line of the output is missing.
+    whole: bool,
 }
 
 impl Output {
@@ -156,6 +169,9 @@ impl Output {
             && let Some(title) = chat_line::frame(parts[0])
         {
             self.online.extend(online);
+            self.whole = parts[1..]
+                .iter()
+                .any(|part| chat_line::frame(part).is_some());
             self.lines = std::iter::once(title)
                 .chain(
                     parts[1..]
@@ -174,6 +190,7 @@ impl Output {
                 self.lines.push(title.to_string());
                 return Some(Read::More);
             }
+            self.whole = true;
             return Some(self.done());
         }
         if self.open {
@@ -268,6 +285,12 @@ impl Core {
         self.push_query(QueryRequest::new(&GUILD_INFO, line, then));
     }
 
+    pub(in crate::bridge) fn read_permissions(&mut self) {
+        let line = "g mypermissions".to_string();
+        let request = QueryRequest::new(&MY_PERMISSIONS, line, Some(Then::Permissions));
+        self.push_query(request);
+    }
+
     pub(in crate::bridge) fn query_slots(&mut self) {
         let line = "g info".to_string();
         self.push_query(QueryRequest::new(&GUILD_INFO, line, Some(Then::FreeSlots)));
@@ -290,6 +313,12 @@ impl Core {
         }
         if let Some(Then::ShowMotd) = request.then {
             return self.motd_listed(Ok(&lines));
+        }
+        if let Some(Then::Permissions) = request.then {
+            if !output.whole {
+                return vec![];
+            }
+            return self.permissions_listed(&lines, now);
         }
         // Hypixel centers the guild's name at the top of its info.
         if request.definition.name == GUILD_INFO.name
@@ -346,6 +375,7 @@ impl Core {
             Some(Then::ShowMotd) => self.motd_listed(Err(NO_ANSWER)),
             Some(Then::FreeSlots) => self.slots_read(&[], now),
             Some(Then::Leave(leave, interaction)) => no_guild_name(&leave, interaction),
+            Some(Then::Permissions) => vec![],
             None => vec![Action::EditResponse {
                 token: request.reply_token,
                 card: Card::titled(request.definition.title, NO_ANSWER, YELLOW),
