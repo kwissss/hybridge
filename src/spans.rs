@@ -61,7 +61,18 @@ pub fn event(name: &'static str, fields: &Fields, actions: usize, cause: SpanCon
     span
 }
 
-pub fn action(action: &Action) -> Span {
+// An action that only records a metric or writes a log line gets no span, and its line goes
+// under the event's span.
+pub fn action(action: &Action) -> Option<Span> {
+    if matches!(
+        action,
+        Action::SetAccountState(_)
+            | Action::RelayedToGame(_)
+            | Action::LogUnhandled { .. }
+            | Action::SetReadiness(_)
+    ) {
+        return None;
+    }
     let span = info_span!(
         "action",
         otel.name = action_name(action),
@@ -95,7 +106,7 @@ pub fn action(action: &Action) -> Span {
         }
         _ => {}
     }
-    span
+    Some(span)
 }
 
 // A name stays out, so only a fetch about a UUID names the player.

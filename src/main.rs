@@ -325,8 +325,10 @@ async fn run_core(
             let span = spans::event(name, &fields, actions.len(), cause);
             async {
                 for action in actions {
-                    let span = spans::action(&action);
-                    effects.apply(action).instrument(span).await;
+                    match spans::action(&action) {
+                        Some(span) => effects.apply(action).instrument(span).await,
+                        None => effects.apply(action).await,
+                    }
                 }
             }
             .instrument(span)
