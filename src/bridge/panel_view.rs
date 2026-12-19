@@ -26,7 +26,7 @@ pub struct Panel {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Block {
-    // A title beside a picture, such as the overview's title and status beside the bot's avatar.
+    // A title beside a picture, such as the overview's title beside the Discord server's icon.
     Header {
         text: String,
         avatar: Option<String>,
@@ -271,7 +271,7 @@ impl Core {
         let mut blocks = vec![
             Block::Header {
                 text: "## Hybridge settings".into(),
-                avatar: self.access().avatar(),
+                avatar: self.access().icon(),
             },
             Block::Divider { big: false },
         ];

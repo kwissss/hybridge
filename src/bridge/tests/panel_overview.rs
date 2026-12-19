@@ -60,7 +60,7 @@ fn the_overview_names_the_features_that_lack_a_bot_permission() {
             top_role: 5,
             role_positions: [(NonZeroU64::new(31).unwrap(), 9)].into(),
             channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, false)].into(),
-            avatar: None,
+            icon: None,
             webhooks: HashMap::new(),
         }),
         now,
@@ -87,7 +87,7 @@ fn the_overview_warns_about_a_join_role_above_the_bot_and_the_members_topic_show
             top_role: 5,
             role_positions: [(join, 9)].into(),
             channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, true)].into(),
-            avatar: None,
+            icon: None,
             webhooks: HashMap::new(),
         }),
         now,
@@ -101,4 +101,26 @@ fn the_overview_warns_about_a_join_role_above_the_bot_and_the_members_topic_show
         &core.handle(click("area:members_topic", &[], "b1"), now),
     ));
     assert!(topic.contains(" · Join <@&36> · "), "{topic}");
+}
+
+fn header(panel: &Panel) -> (&str, Option<&str>) {
+    match panel.blocks.first() {
+        Some(Block::Header { text, avatar }) => (text, avatar.as_deref()),
+        other => panic!("no header: {other:?}"),
+    }
+}
+
+#[test]
+fn the_overview_shows_the_discord_servers_icon_and_no_picture_without_one() {
+    let (mut core, now) = ready_core();
+    assert_eq!(header(&open(&mut core, now)).1, None);
+    let icon = "https://cdn.discordapp.com/icons/40/0123456789abcdef0123456789abcdef.png";
+    core.handle(
+        bot_access(BotAccess {
+            icon: Some(icon.into()),
+            ..BotAccess::default()
+        }),
+        now,
+    );
+    assert_eq!(header(&open(&mut core, now)).1, Some(icon));
 }
