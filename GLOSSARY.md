@@ -140,6 +140,10 @@ _Avoid_: GEXP, GXP
 The guild's data from the Hypixel API: its members by UUID, with each member's join date and guild experience. The bridge reads it, with a fresh member list, only when the Members, Purge, or Automatic ranks page opens, or for the daily run of automatic ranks, never on a timer, because Hypixel's API policy allows guild activity tracking only at a slow rate. The guild data keeps the time of its read, and it stays until the next read, except that a leave or kick removes the member. Without a Hypixel API key, the bridge has no guild data.
 _Avoid_: Guild API data, guild info
 
+**Member facts**:
+What the bridge knows about one guild member, gathered in one place: the rank from the member list, the last seen time, the link, the inactivity notice, the guild experience from the guild data, and the join date. The Members page, the member card, Purge, and automatic ranks all read them, so a fact means the same on each. Days in the guild count from the join date that the bridge keeps, for the new member protection of Purge as for a days rule of automatic ranks. While the guild data is not ready, each of them says so in the same words.
+_Avoid_: Member info, member data, member profile
+
 **Member card**:
 The private card that an officer opens for one guild member from the Members page. It shows the member's rank, last seen, link, inactivity notice, and ban, and its buttons run the commands for that member, such as /promote, /mute, /kick, and /ban, with the same checks.
 _Avoid_: Member panel, profile (a profile is a SkyBlock save)

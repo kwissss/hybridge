@@ -6,6 +6,7 @@ use super::answer_style::thousands;
 use super::cards::{escaped, unix};
 use super::commands::{Level, valid_player_name};
 use super::components::{Paging, turned};
+use super::guild_data::GuildDataState;
 use super::last_seen::Presence;
 use super::member_list::Member;
 use super::panel::PanelInput;
@@ -114,16 +115,11 @@ impl Core {
             }
             lines.push(self.member_row(member));
         }
-        match self.guild_data.guild() {
-            Some(Ok(_)) => {}
-            _ if self.guild_data.asking() => {
-                lines.push("-# Reading guild experience from the Hypixel API…".into())
-            }
-            Some(Err(_)) => lines.push(
-                "-# The Hypixel API didn't answer, so guild experience and join dates are missing."
-                    .into(),
-            ),
-            None => {}
+        let state = self.guild_data.state();
+        if state != GuildDataState::Unread
+            && let Some(why) = state.waiting()
+        {
+            lines.push(format!("-# {why}"));
         }
         lines.extend(paging.line());
         let mut blocks = vec![Block::Text(lines.join("\n"))];
@@ -153,22 +149,23 @@ impl Core {
         let Some(uuid) = member.uuid else {
             return format!("⚫ **{shown}** · not seen yet");
         };
-        let mut row = match self.presence(uuid) {
+        let facts = self.member_facts(uuid);
+        let mut row = match facts.presence {
             Presence::Online => format!("🟢 **{shown}** · online now"),
             Presence::Seen(at) => format!("⚫ **{shown}** · seen <t:{}:R>", unix(at)),
             Presence::NotSeen => format!("⚫ **{shown}** · not seen yet"),
         };
-        if let Some(link) = self.link_of_uuid(uuid) {
+        if let Some(link) = facts.link {
             row.push_str(&format!(" · <@{}>", link.discord));
-            if let Some(notice) = self.inactivity_notice(link.discord) {
-                row.push_str(&format!(" · away until <t:{}:f>", unix(notice.until)));
-            }
         }
-        if let Some(member) = self.guild_data.member(uuid) {
+        if let Some(notice) = facts.away {
+            row.push_str(&format!(" · away until <t:{}:f>", unix(notice.until)));
+        }
+        if let Some((experience, joined)) = facts.experience.zip(facts.joined) {
             row.push_str(&format!(
                 " · {} guild experience in 7 days · joined <t:{}:D>",
-                thousands(member.experience),
-                unix(member.joined)
+                thousands(experience),
+                unix(joined)
             ));
         }
         row

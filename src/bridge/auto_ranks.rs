@@ -18,8 +18,6 @@ const GUILD_FRESH: Duration = Duration::from_secs(3600);
 
 const NO_KEY: &str = "Guild experience and SkyBlock levels need a Hypixel API key.";
 const READING_LIST: &str = "Still reading the member list.";
-const READING_GUILD: &str = "Still reading guild experience from the Hypixel API.";
-const NO_GUILD: &str = "The Hypixel API didn't answer, so guild experience is missing.";
 
 // A guild rank on the ladder of automatic ranks, with the conditions to reach it.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -183,18 +181,9 @@ impl Core {
             judgement.waiting = Some(READING_LIST);
             return judgement;
         }
-        let guild = match self.guild_data.guild() {
-            Some(Ok(guild)) => Some(guild),
-            _ if !experience_rule => None,
-            Some(Err(_)) => {
-                judgement.waiting = Some(NO_GUILD);
-                None
-            }
-            None => {
-                judgement.waiting = Some(READING_GUILD);
-                None
-            }
-        };
+        if experience_rule {
+            judgement.waiting = self.guild_data.state().waiting();
+        }
         let wall = self.wall_time(now);
         let ranks = self.guild_ranks();
         let reach = self.rank_reach();
@@ -211,7 +200,8 @@ impl Core {
                 }
                 continue;
             };
-            if !chosen || self.bridge_account.is(uuid) {
+            let facts = self.member_facts(uuid);
+            if !chosen || facts.bridge_account {
                 continue;
             }
             let higher: Vec<(Place, &RankRule)> = rules
@@ -225,21 +215,13 @@ impl Core {
                 level = self.auto_ranks.level(uuid);
                 judgement.known += usize::from(level.is_some());
             }
-            let experience = guild
-                .and_then(|guild| guild.members.get(&uuid))
-                .map(|member| member.experience);
-            let days = self.join_dates.of(uuid).map(|date| {
-                wall.duration_since(date.joined)
-                    .unwrap_or_default()
-                    .as_secs()
-                    / DAY.as_secs()
-            });
+            let days = facts.days_in_guild(wall);
             if days.is_none() && higher.iter().any(|(_, rule)| rule.days.is_some()) {
                 judgement.no_join_date += 1;
             }
             let best = higher
                 .into_iter()
-                .filter(|(_, rule)| rule.meets(experience, days, level))
+                .filter(|(_, rule)| rule.meets(facts.experience, days, level))
                 .max_by_key(|&(to, _)| to);
             if let Some((to, rule)) = best {
                 judgement.promotions.push(Promotion {
