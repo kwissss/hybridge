@@ -238,3 +238,26 @@ fn a_waitlist_offers_buttons_escape_the_name() {
         "{actions:?}"
     );
 }
+
+// A webhook posts as the player under a plain-text username, which shows no markdown.
+#[test]
+fn a_post_as_the_player_keeps_the_name_plain() {
+    let settings = settings().with_chat_look(ChatLook::AsPlayer);
+    let mut core = core_from((settings, seen_members(&[(STEVE, "_Steve_K_", 0)])));
+    let actions = untagged(relay(&mut core, line("Guild > [VIP] _Steve_K_: hi")));
+    let names: Vec<&str> = actions
+        .iter()
+        .filter_map(|action| match action {
+            Action::Post {
+                post:
+                    Post::Chat(ChatPost {
+                        lines: RelayedLines::Player { player, .. },
+                        ..
+                    }),
+                ..
+            } => Some(player.name.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(names, ["_Steve_K_"], "{actions:?}");
+}
