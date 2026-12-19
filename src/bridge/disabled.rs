@@ -25,6 +25,25 @@ pub(super) enum Feature {
     BanKicks,
 }
 
+impl Feature {
+    // The setting whose row shows the feature's line, or None for a feature of the whole page.
+    fn setting(self) -> Option<Key> {
+        use Feature::*;
+        match self {
+            GuildChannel => Some(Key::GuildChannel),
+            OfficerChannel => Some(Key::OfficerChannel),
+            Notifications => Some(Key::NotificationChannel),
+            LogChannel => Some(Key::LogChannel),
+            Waitlist | WaitlistOffers => Some(Key::WaitlistChannel),
+            ChatStyle => Some(Key::ChatStyle),
+            NicknameSync => Some(Key::SyncNicknames),
+            AutoAccept => Some(Key::AutoAccept),
+            AutoRanks => Some(Key::AutoRanks),
+            RoleSync | BanKicks => None,
+        }
+    }
+}
+
 // What a feature needs. A Discord need clears with the next access that grants it. A game need
 // clears a day after Hypixel refused it, on Check again, or when the bridge account's rank
 // changes.
@@ -57,7 +76,7 @@ struct Row {
     // Whether an admin has the feature on, so that its page shows it as disabled.
     on: bool,
     need: Need,
-    // For a channel, the feature. Else what the permission is for.
+    // The feature and its verb, such as "Role sync is".
     what: &'static str,
     // The settings that the feature runs with. A new value starts it again.
     keys: fn(Key) -> bool,
@@ -148,7 +167,7 @@ impl Core {
             Row {
                 keys: Key::role_sync,
                 starts: &[Start::Resync],
-                ..row(RoleSync, Area::Roles, synced, roles, "turn on role sync")
+                ..row(RoleSync, Area::Roles, synced, roles, "Role sync is")
             },
             Row {
                 starts: &[Start::ForgetWebhookRefusals],
@@ -157,7 +176,7 @@ impl Core {
                     Area::Messages,
                     settings.chat_style().as_player(),
                     webhooks,
-                    "use the chat style",
+                    "The chat style is",
                 )
             },
             Row {
@@ -167,7 +186,7 @@ impl Core {
                     Area::Nicknames,
                     settings.sync_nicknames(),
                     nicknames,
-                    "turn on nickname sync",
+                    "Nickname sync is",
                 )
             },
             row(
@@ -175,7 +194,7 @@ impl Core {
                 Area::Joining,
                 settings.auto_accept(),
                 invite(),
-                "turn on auto-accept",
+                "Auto-accept is",
             ),
             Row {
                 starts: &[Start::CheckSlots],
@@ -184,7 +203,7 @@ impl Core {
                     Area::Joining,
                     waitlist.is_some(),
                     invite(),
-                    "turn on the waitlist",
+                    "Waitlist is",
                 )
             },
             Row {
@@ -195,7 +214,7 @@ impl Core {
                     Area::AutoRanks,
                     settings.auto_ranks(),
                     Need::Game(GamePermission::ChangeRanks),
-                    "turn on automatic ranks",
+                    "Automatic ranks are",
                 )
             },
             row(
@@ -203,7 +222,7 @@ impl Core {
                 Area::Bans,
                 !self.bans.all().is_empty(),
                 Need::Game(GamePermission::Kick),
-                "kick banned players",
+                "Kicking banned players is",
             ),
         ]
     }
@@ -251,13 +270,17 @@ impl Core {
             Need::Post(channel) => channel.map(|channel| {
                 format!("{what} off until the bot can view and post in <#{channel}>.")
             }),
-            Need::Discord(permission, _) => Some(format!("Give the bot {permission} to {what}.")),
+            Need::Discord(permission, _) => {
+                Some(format!("{what} off until the bot has {permission}."))
+            }
             Need::Webhooks(channels) => channels
                 .iter()
                 .find(|&&channel| !self.access().manage_webhooks(channel))
-                .map(|channel| format!("Give the bot Manage Webhooks in <#{channel}> to {what}.")),
+                .map(|channel| {
+                    format!("{what} off until the bot has Manage Webhooks in <#{channel}>.")
+                }),
             Need::Game(permission) => Some(format!(
-                "Give the bridge account {} in `/g permissions` to {what}.",
+                "{what} off until the bridge account has {} in `/g permissions`.",
                 permission.name()
             )),
         }
@@ -353,34 +376,80 @@ impl Core {
         }
     }
 
-    // The disabled features of a page, over its bottom row. The Joining page shows the
-    // waitlist's line itself.
-    pub(super) fn disabled_blocks(&self, panel: NonZeroU64, area: Area) -> Vec<Block> {
+    // The lines of the setting's disabled features under its row, and ⚠️ before its title.
+    pub(super) fn with_disabled(
+        &self,
+        panel: NonZeroU64,
+        key: Key,
+        mut row: Vec<Block>,
+    ) -> Vec<Block> {
         let disabled: Vec<Disabled> = self
             .disabled()
             .into_iter()
-            .filter(|disabled| disabled.area == area && disabled.feature != Feature::Waitlist)
+            .filter(|disabled| disabled.feature.setting() == Some(key))
             .collect();
-        if disabled.is_empty() {
-            return Vec::new();
+        if disabled.is_empty() || row.is_empty() {
+            return row;
+        }
+        if let Some(Block::Text(title) | Block::Section { text: title, .. }) = row.first_mut() {
+            *title = title.replacen("**", "**⚠️ ", 1);
         }
         let lines: Vec<&str> = disabled
             .iter()
             .map(|disabled| disabled.line.as_str())
             .collect();
-        let mut blocks = vec![Block::Divider { big: false }, Block::Text(lines.join("\n"))];
-        if disabled
-            .iter()
-            .any(|disabled| disabled.permission.is_some())
-        {
-            let check = Control::CheckAgain(area);
-            blocks.push(Block::Buttons(vec![button(
-                panel,
-                check,
-                "Check again",
-                Style::Secondary,
-            )]));
+        row.push(disabled_block(
+            panel,
+            key.page(),
+            &disabled,
+            lines.join("\n"),
+        ));
+        row
+    }
+
+    // The lines of the page's disabled features that no setting's row shows, such as those of a
+    // feature of the whole page or of a row that an officer does not see, under the heading.
+    pub(super) fn disabled_on_top(&self, panel: NonZeroU64, area: Area, blocks: &mut Vec<Block>) {
+        let shown = |line: &str| {
+            blocks.iter().any(|block| match block {
+                Block::Text(text) | Block::Section { text, .. } => text.contains(line),
+                _ => false,
+            })
+        };
+        let disabled: Vec<Disabled> = self
+            .disabled()
+            .into_iter()
+            .filter(|disabled| disabled.area == area && !shown(&disabled.line))
+            .collect();
+        if disabled.is_empty() {
+            return;
         }
-        blocks
+        let lines: Vec<String> = disabled
+            .iter()
+            .map(|disabled| format!("**⚠️ {}**", disabled.line))
+            .collect();
+        let block = disabled_block(panel, area, &disabled, lines.join("\n"));
+        blocks.insert(blocks.len().min(1), block);
+    }
+}
+
+// The lines, beside a "Check again" button while one of them needs a permission in the game.
+fn disabled_block(panel: NonZeroU64, area: Area, disabled: &[Disabled], text: String) -> Block {
+    if disabled
+        .iter()
+        .any(|disabled| disabled.permission.is_some())
+    {
+        let check = button(
+            panel,
+            Control::CheckAgain(area),
+            "Check again",
+            Style::Secondary,
+        );
+        Block::Section {
+            text,
+            button: check,
+        }
+    } else {
+        Block::Text(text)
     }
 }

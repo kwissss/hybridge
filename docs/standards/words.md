@@ -36,7 +36,7 @@ These rules cover every text that someone reads on Discord or in the game: panel
 
 ## Problems on the panel
 
-A problem is a plain sentence with no emoji. Where a fix exists, the sentence says what to do. Under its title, the overview shows one status line for the connection to Hypixel and one for guild chat. A status line fits on one line of a phone screen. It starts with 🟢 while it works, such as "🟢 Hypixel: Steve" or "🟢 Guild chat ↔ #channel", or with 🔴 and the reason, such as "🔴 Not connected to Hypixel" or "🔴 Guild chat is off: " and the reason. Until the required setup steps are done, the setup checklist shows in their place. While there is a problem, the next block lists each problem on its own line under a "**⚠️ NEEDS ATTENTION**" heading. A small divider sets each block apart. A page with a disabled feature shows its sentence over the bottom row. The Joining page shows the waitlist's sentence under the waitlist channel menu instead, or for an officer in place of the waitlist section, and puts ⚠️ before the setting's title. A page with a feature that Hypixel refused has a "Check again" button under the lines. The "Bridge status" card in the log channel shows the same status lines, and the same heading over the same sentences. The panel's accent is yellow while its page shows a problem, or while guild chat is off. These are the texts:
+A problem is a plain sentence with no emoji, except the ⚠️ that marks a disabled feature on its page. Where a fix exists, the sentence says what to do. Under its title, the overview shows one status line for the connection to Hypixel and one for guild chat. A status line fits on one line of a phone screen. It starts with 🟢 while it works, such as "🟢 Hypixel: Steve" or "🟢 Guild chat ↔ #channel", or with 🔴 and the reason, such as "🔴 Not connected to Hypixel" or "🔴 Guild chat is off: " and the reason. Until the required setup steps are done, the setup checklist shows in their place. While there is a problem, the next block lists each problem on its own line under a "**⚠️ NEEDS ATTENTION**" heading. A small divider sets each block apart. A disabled feature's sentence says what is off first, then what it needs, such as "Role sync is off until the bot has Manage Roles." Its page shows the sentence once. A feature of one setting, such as nickname sync, shows it on its own line under that setting, and puts ⚠️ before the setting's title. A feature of the whole page, such as role sync on the Role sync page, shows it in bold after ⚠️ right under the page's title and description. So does a feature whose setting the reader does not see, such as the waitlist for an officer. A feature that Hypixel refused has a "Check again" button beside its sentence. The "Bridge status" card in the log channel shows the same status lines, and the same heading over the same sentences. The panel's accent is yellow while its page shows a problem, or while guild chat is off. These are the texts:
 
 ```text
 The guild channel is off until the bot can view and post in #channel.
@@ -44,13 +44,13 @@ The officer channel is off until the bot can view and post in #channel.
 Guild notifications are off until the bot can view and post in #channel.
 The log channel is off until the bot can view and post in #channel.
 Waitlist is off until the bot can view and post in #channel.
-Give the bot Manage Roles to turn on role sync.
-Give the bot Manage Nicknames to turn on nickname sync.
-Give the bot Manage Webhooks in #channel to use the chat style.
-Give the bridge account Invite members in `/g permissions` to turn on auto-accept.
-Give the bridge account Invite members in `/g permissions` to turn on the waitlist.
-Give the bridge account Change ranks in `/g permissions` to turn on automatic ranks.
-Give the bridge account Kick Members in `/g permissions` to kick banned players.
+Role sync is off until the bot has Manage Roles.
+Nickname sync is off until the bot has Manage Nicknames.
+The chat style is off until the bot has Manage Webhooks in #channel.
+Auto-accept is off until the bridge account has Invite members in `/g permissions`.
+Waitlist is off until the bridge account has Invite members in `/g permissions`.
+Automatic ranks are off until the bridge account has Change ranks in `/g permissions`.
+Kicking banned players is off until the bridge account has Kick Members in `/g permissions`.
 Move the bot's role above @role.
 Nobody can move up to Elite, because it is not below the bridge account's rank.
 Guild chat is off

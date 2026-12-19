@@ -148,6 +148,10 @@ fn a_waitlist_channel_without_access_warns_under_its_menu_once() {
         input("open:joining", &[], &[OFFICER_ROLE], false, "t2"),
         now,
     );
+    assert_eq!(
+        panel_of(&officer).blocks[1],
+        Block::Text(format!("**⚠️ {notice}**"))
+    );
     let shown = text(panel_of(&officer));
     assert_eq!(shown.matches(notice).count(), 1, "{shown}");
     core.handle(channels(&[(SIGN_UP_CHANNEL, true)]), now);
