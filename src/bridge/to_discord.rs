@@ -51,8 +51,8 @@ impl Core {
                 kind,
                 text,
                 player,
-                good,
-            }) => self.guild_notification(kind, text, player, good, officer, now),
+                tone,
+            }) => self.guild_notification(kind, text, player, tone, officer, now),
             Some(ChatLine::List(list_line)) => {
                 self.collect_online(list_line);
                 vec![]
