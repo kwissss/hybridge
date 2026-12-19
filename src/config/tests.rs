@@ -134,6 +134,30 @@ fn values_and_sources() {
             ),
         ),
         (
+            "no Discord server by default",
+            &[TOKEN, CHANNEL],
+            &[],
+            |c| {
+                (
+                    c.discord.server.value.show(),
+                    c.discord.server.source.clone(),
+                )
+            },
+            ("none", Source::Default),
+        ),
+        (
+            "Discord server from variable",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__DISCORD__SERVER", "800")],
+            &[],
+            |c| {
+                (
+                    c.discord.server.value.show(),
+                    c.discord.server.source.clone(),
+                )
+            },
+            ("800", env_source("HYBRIDGE__DISCORD__SERVER")),
+        ),
+        (
             "guild channel from variable",
             &[TOKEN, CHANNEL],
             &[],

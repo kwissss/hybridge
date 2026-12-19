@@ -219,11 +219,13 @@ impl Settings {
     pub fn new(
         lookups: bool,
         wall_start: SystemTime,
+        server: Option<NonZeroU64>,
         values: &[(Key, SettingValue, Source)],
     ) -> Self {
         let mut settings = Settings {
             lookups,
             wall_start,
+            server,
             ..Settings::default()
         };
         for (key, value, source) in values {
@@ -239,6 +241,10 @@ impl Settings {
 
     pub fn wall_start(&self) -> SystemTime {
         self.wall_start
+    }
+
+    pub fn server(&self) -> Option<NonZeroU64> {
+        self.server
     }
 
     pub fn set_source(&mut self, key: Key, source: Source) {
@@ -265,6 +271,11 @@ impl Settings {
 
     pub(super) fn with_lookups(mut self, lookups: bool) -> Self {
         self.lookups = lookups;
+        self
+    }
+
+    pub(super) fn with_server(mut self, server: Option<NonZeroU64>) -> Self {
+        self.server = server;
         self
     }
 

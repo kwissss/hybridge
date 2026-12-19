@@ -83,6 +83,15 @@ fn errors() {
             }],
         ),
         (
+            "a Discord server that is no ID",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__DISCORD__SERVER", "my server")],
+            &[],
+            &[ConfigError::Invalid {
+                source: env_source("HYBRIDGE__DISCORD__SERVER"),
+                expected: "a Discord server ID",
+            }],
+        ),
+        (
             "all errors at once",
             &[
                 CHANNEL,

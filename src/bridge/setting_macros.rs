@@ -22,6 +22,8 @@ macro_rules! settings {
             lookups: bool,
             // The wall clock at the start, for the times in the change history.
             wall_start: SystemTime,
+            // The bridge's Discord server from a variable.
+            server: Option<NonZeroU64>,
         }
 
         impl Default for Settings {
@@ -32,6 +34,7 @@ macro_rules! settings {
                     sources: Vec::new(),
                     lookups: false,
                     wall_start: UNIX_EPOCH,
+                    server: None,
                 }
             }
         }

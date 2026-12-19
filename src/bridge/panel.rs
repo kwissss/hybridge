@@ -60,6 +60,8 @@ struct OpenPanel {
     changes: Vec<String>,
     // Reset to defaults was pressed, and the page asks before it resets.
     asks_reset: bool,
+    // Move to another server was pressed, and the page asks before it moves.
+    asks_move: bool,
     // The view that the member sees, from the last answer or edit.
     shown: Panel,
     // The last edit, which an answer to a press does not count as.
@@ -84,6 +86,10 @@ impl Panels {
 
     pub(super) fn asks_reset(&self, panel: NonZeroU64) -> bool {
         self.open.get(&panel).is_some_and(|open| open.asks_reset)
+    }
+
+    pub(super) fn asks_move(&self, panel: NonZeroU64) -> bool {
+        self.open.get(&panel).is_some_and(|open| open.asks_move)
     }
 
     // A change made on the panel, with its line for the closed panel's summary.
@@ -150,6 +156,7 @@ impl Core {
                     level,
                     changes: Vec::new(),
                     asks_reset: false,
+                    asks_move: false,
                     shown: panel.clone(),
                     edited: None,
                 },
@@ -214,7 +221,12 @@ impl Core {
                     }];
                 }
             }
-            Control::Reset(_) | Control::CancelReset(_) => {}
+            Control::Reset(_) | Control::CancelReset(_) | Control::Move | Control::CancelMove => {}
+            Control::ConfirmMove => {
+                if let Some(actions) = self.move_server(id, &input, now) {
+                    return actions;
+                }
+            }
             Control::CheckAgain(area) => actions.extend(self.check_again(*area, now)),
             Control::Login => {
                 if let Some(card) = self.login_reply() {
@@ -254,6 +266,7 @@ impl Core {
                 open.token = input.interaction.token.clone();
                 open.used = now;
                 open.asks_reset = matches!(control, Control::Reset(_));
+                open.asks_move = control == Control::Move;
                 (open.area, open.level)
             }
             None => (Area::Overview, level),
@@ -287,6 +300,19 @@ impl Core {
 
     pub(super) fn close_all_panels(&mut self) -> Vec<Action> {
         self.close_panels(|_| true)
+    }
+
+    // The panel closes with its answer to this interaction.
+    pub(super) fn close_panel(&mut self, panel: NonZeroU64, interaction: Interaction) -> Action {
+        for area in AREAS {
+            (area.page().closed)(self, panel);
+        }
+        let open = self.panels.open.remove(&panel);
+        let changes = open.map(|open| open.changes).unwrap_or_default();
+        Action::PanelRespond {
+            interaction,
+            response: PanelResponse::Update(super::panel_view::closed(&changes)),
+        }
     }
 
     fn close_panels(&mut self, closes: impl Fn(&OpenPanel) -> bool) -> Vec<Action> {

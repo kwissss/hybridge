@@ -123,6 +123,7 @@ impl Core {
         blocks.extend(self.sub_page_sections(panel, Area::BridgeTopic, level));
         blocks.push(Block::Divider { big: false });
         blocks.extend(self.setting_fields(panel, Area::BridgeTopic));
+        blocks.extend(self.move_blocks(panel));
         blocks.extend([
             Block::Divider { big: false },
             Block::Text(self.history_text()),

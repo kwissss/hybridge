@@ -2,6 +2,7 @@ use super::panel_pages::Area;
 use super::setting::{KEYS, Key, SettingValue};
 use super::setting_controls::Form;
 use super::setting_fields::Field;
+use super::setting_value::SettingKind;
 
 // What a setting is apart from its value: its name in the variables and the store, its label
 // in the audit entries, the page that shows and resets it, and its field there.
@@ -51,6 +52,18 @@ impl Key {
     // The value as the store keeps it, or None for the default.
     pub fn stored(self, value: &SettingValue) -> Option<String> {
         (*value != self.default_value()).then(|| value.encode())
+    }
+
+    // A channel or a role, which belongs to the bridge's Discord server.
+    pub(super) fn server_bound(self) -> bool {
+        matches!(
+            self.kind(),
+            SettingKind::Channel
+                | SettingKind::ChannelOrGuild
+                | SettingKind::Role
+                | SettingKind::Roles
+                | SettingKind::Ranks
+        )
     }
 
     pub fn role_sync(self) -> bool {

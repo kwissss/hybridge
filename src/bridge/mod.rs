@@ -82,6 +82,7 @@ mod roles;
 mod routes;
 mod runner;
 mod send_queue;
+mod server_moves;
 mod setting;
 mod setting_choices;
 mod setting_controls;
@@ -315,7 +316,10 @@ impl Core {
             role_sync: RoleSync::new(given_join_roles),
             mutes: Mutes::new(mutes),
             panels: Panels::new(history),
-            discord_access: DiscordAccess::new(bridge_server),
+            // The variable's server leaves the kept one as it is.
+            discord_access: DiscordAccess::new(
+                bridge_server.filter(|_| settings.server().is_none()),
+            ),
             last_seen: LastSeen::new(last_seen),
             directory: Directory::new(player_names),
             bans: Bans::new(bans),
@@ -419,8 +423,11 @@ impl Core {
                 Action::Alert { channel, .. } => {
                     *channel = self.access().log_channel();
                 }
+                // The entry of a move already names the old server's log channel.
                 Action::Audit { channel, card } => {
-                    *channel = self.access().log_channel();
+                    if channel.is_none() {
+                        *channel = self.access().log_channel();
+                    }
                     card.stamp(self.wall_time(now));
                 }
                 Action::SyncRoles { channel, .. }

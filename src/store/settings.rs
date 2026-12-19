@@ -29,6 +29,15 @@ impl Store {
         })
     }
 
+    pub fn forget_settings(&self, keys: &[&str]) -> rusqlite::Result<()> {
+        self.write("settings", |transaction| {
+            for key in keys {
+                transaction.execute("DELETE FROM settings WHERE key = ?1", [key])?;
+            }
+            Ok(())
+        })
+    }
+
     // A change of kept state, whose part saves on its own.
     pub fn record_change(&self, change: &Change) -> rusqlite::Result<()> {
         self.write("the change history", |transaction| {

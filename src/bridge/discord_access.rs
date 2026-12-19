@@ -25,9 +25,9 @@ pub struct BotAccess {
 
 // The bot's access on each server that it is in. Only the bridge's server counts.
 pub(super) struct DiscordAccess {
-    servers: HashMap<NonZeroU64, BotAccess>,
+    pub(super) servers: HashMap<NonZeroU64, BotAccess>,
     // Where /config was first used.
-    pinned: Option<NonZeroU64>,
+    pub(super) pinned: Option<NonZeroU64>,
 }
 
 impl DiscordAccess {
@@ -125,12 +125,13 @@ impl Access<'_> {
 }
 
 impl Core {
-    // The bridge's server is where /config was first used. Before that, a guild channel from a
-    // variable names it.
+    // The bridge's server comes from a variable, or else is where /config was first used.
+    // Before that, a guild channel from a variable names it.
     fn bridge_server(&self) -> Option<NonZeroU64> {
         let access = &self.discord_access;
-        access
-            .pinned
+        self.settings
+            .server()
+            .or(access.pinned)
             .or_else(|| access.holding(self.settings.guild_channel()))
     }
 
@@ -161,9 +162,10 @@ impl Core {
         }])
     }
 
-    // The server of the first panel that opens becomes the bridge's server.
+    // The server of the first panel that opens becomes the bridge's server, unless a variable
+    // names it.
     pub(super) fn pin_server(&mut self, server: NonZeroU64, now: Instant) -> Vec<Action> {
-        if self.discord_access.pinned.is_some() {
+        if self.discord_access.pinned.is_some() || self.settings.server().is_some() {
             return vec![];
         }
         let able = self.able();
