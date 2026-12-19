@@ -15,6 +15,7 @@ mod commands_in_flight;
 mod connection;
 mod daily_limits;
 mod delivery;
+mod discord_servers;
 mod durations;
 mod expected_cards;
 mod feature_permissions;
@@ -92,6 +93,22 @@ const OTHER_CHANNEL: NonZeroU64 = NonZeroU64::new(44).unwrap();
 const LOG_CHANNEL: NonZeroU64 = NonZeroU64::new(45).unwrap();
 
 const MESSAGE_ID: NonZeroU64 = NonZeroU64::new(1000).unwrap();
+
+// The bridge's Discord server, where the panel inputs come from.
+const SERVER: NonZeroU64 = NonZeroU64::new(800).unwrap();
+
+const OTHER_SERVER: NonZeroU64 = NonZeroU64::new(801).unwrap();
+
+fn access_on(server: NonZeroU64, access: BotAccess) -> Event {
+    Event::BotAccess { server, access }
+}
+
+// The bot's access on the bridge's server, which lists the guild channel as the adapter lists
+// every channel of the server.
+fn bot_access(mut access: BotAccess) -> Event {
+    access.channels.entry(GUILD_CHANNEL).or_insert(true);
+    access_on(SERVER, access)
+}
 
 fn unix_time(seconds: u64) -> SystemTime {
     std::time::UNIX_EPOCH + Duration::from_secs(seconds)

@@ -13,7 +13,7 @@ fn id(n: u64) -> NonZeroU64 {
 // The bot has an avatar, which the overview shows in a thumbnail.
 fn with_avatar(core: &mut Core, now: Instant) {
     core.handle(
-        Event::BotAccess(BotAccess {
+        bot_access(BotAccess {
             avatar: Some("https://cdn.discordapp.com/avatars/1/a.png".into()),
             ..BotAccess::default()
         }),

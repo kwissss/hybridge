@@ -174,7 +174,7 @@ fn exempt_roles_set_in_the_panel_apply_at_once() {
 }
 
 fn manage_nicknames(granted: bool) -> Event {
-    Event::BotAccess(BotAccess {
+    bot_access(BotAccess {
         manage_roles: true,
         manage_nicknames: granted,
         ..BotAccess::default()

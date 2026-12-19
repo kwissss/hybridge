@@ -504,7 +504,7 @@ fn join_roles_set_in_the_panel_go_to_linked_members_in_the_guild() {
 }
 
 fn manage_roles(granted: bool) -> Event {
-    Event::BotAccess(BotAccess {
+    bot_access(BotAccess {
         manage_roles: granted,
         manage_nicknames: true,
         ..BotAccess::default()

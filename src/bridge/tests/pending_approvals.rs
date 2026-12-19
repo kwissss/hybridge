@@ -139,7 +139,7 @@ fn the_restart_dm_shows_the_head_of_a_kept_uuid_and_none_without_one() {
 fn a_request_that_the_bot_cannot_post_says_where_the_bot_needs_access() {
     let (mut core, now) = ready_core_with((with_approval().with_log_channel(None), ranked_kept()));
     core.handle(
-        Event::BotAccess(BotAccess {
+        bot_access(BotAccess {
             channels: [(OFFICER_CHANNEL, false)].into(),
             ..BotAccess::default()
         }),

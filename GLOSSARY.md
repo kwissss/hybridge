@@ -9,8 +9,12 @@ A guild on the Hypixel Minecraft server. In this project, "guild" always means t
 _Avoid_: Using "guild" for the Discord side, even where Discord itself calls a server a guild
 
 **Discord server**:
-The Discord community that the guild uses. It contains the channels that the bridge relays to.
+The Discord community that the guild uses. It contains the channels that the bridge relays to. The bot can be in more servers than this one. The bridge's server is the one that holds the guild channel. Until a guild channel is set, it is the server where `/config` was used last.
 _Avoid_: Guild, Discord guild
+
+**Bot access**:
+What the bot may do on the bridge's Discord server: the channels where it can view and post, Manage Roles, Manage Nicknames, Manage Webhooks in each bridge channel, and the synced roles above the bot's role. The Discord adapter sends the access of a server after each change there. The access of another server changes nothing. Until the adapter tells, everything counts as allowed.
+_Avoid_: Bot permissions
 
 ## Chats
 

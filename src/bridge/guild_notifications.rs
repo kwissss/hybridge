@@ -166,11 +166,10 @@ impl Core {
     }
 
     fn notification_channel(&self) -> Option<NonZeroU64> {
-        self.postable(
-            self.settings
-                .notification_channel()
-                .or(self.settings.guild_channel()),
-        )
+        self.settings
+            .notification_channel()
+            .or(self.settings.guild_channel())
+            .filter(|&channel| self.access().can_post(channel))
     }
 
     fn notification_card(

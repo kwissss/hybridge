@@ -95,7 +95,7 @@ impl Core {
         level: Option<Result<u64, String>>,
         now: Instant,
     ) -> Vec<Action> {
-        let channel = self.officer_or_log_channel();
+        let channel = self.access().officer_or_log_channel();
         let Some(channel) = channel.filter(|_| commands::valid_player_name(player)) else {
             return vec![];
         };

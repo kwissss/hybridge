@@ -71,7 +71,8 @@ pub async fn run_gateway(
                 && let Some(guild) = access_changed(event, bot)
                 && let Some(access) = panel::server_access(guild, &cache, bot)
             {
-                let _ = priority.send(Event::BotAccess(access));
+                let server = guild.into_nonzero();
+                let _ = priority.send(Event::BotAccess { server, access });
             }
         }
         let event = match item {

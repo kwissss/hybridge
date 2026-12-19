@@ -171,7 +171,7 @@ fn the_overview_turns_yellow_while_it_does_not_relay() {
 fn the_overview_names_why_it_does_not_relay() {
     let (mut core, now) = ranked_core_with((settings().with_log_channel(None), ranked_kept()));
     core.handle(
-        Event::BotAccess(BotAccess {
+        bot_access(BotAccess {
             channels: [(GUILD_CHANNEL, false), (OFFICER_CHANNEL, true)].into(),
             manage_roles: true,
             manage_nicknames: true,
@@ -201,7 +201,7 @@ fn the_overview_lists_what_needs_attention_in_yellow() {
         ranked_kept(),
     ));
     core.handle(
-        Event::BotAccess(BotAccess {
+        bot_access(BotAccess {
             channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, false)].into(),
             manage_nicknames: true,
             ..BotAccess::default()
@@ -297,7 +297,7 @@ fn the_status_card_names_the_current_problems() {
     let mut core = core_from(settings().with_log_channel(None));
     let now = Instant::now();
     core.handle(
-        Event::BotAccess(BotAccess {
+        bot_access(BotAccess {
             channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, false)].into(),
             ..BotAccess::default()
         }),

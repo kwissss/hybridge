@@ -382,7 +382,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::ButtonPress(_) => "button_press",
         Event::ModalSubmit(_) => "modal_submit",
         Event::PanelInput(_) => "panel_input",
-        Event::BotAccess(_) => "bot_access",
+        Event::BotAccess { .. } => "bot_access",
         Event::Fetched(_) => "fetched",
         Event::CheckKey => "check_key",
         Event::DirectMessageFailed(_) => "direct_message_failed",

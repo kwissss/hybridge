@@ -11,7 +11,7 @@ use super::*;
 
 // What the adapter sends after a change on the Discord server.
 fn channels(access: &[(u64, bool)]) -> Event {
-    Event::BotAccess(BotAccess {
+    bot_access(BotAccess {
         manage_roles: true,
         manage_nicknames: true,
         channels: access
@@ -142,7 +142,7 @@ struct Gated {
 }
 
 fn with_access(access: BotAccess) -> Event {
-    Event::BotAccess(BotAccess {
+    bot_access(BotAccess {
         manage_roles: true,
         manage_nicknames: true,
         ..access
@@ -257,7 +257,7 @@ const GATED: [Gated; 12] = [
                 manage_nicknames: true,
                 ..BotAccess::default()
             };
-            let actions = core.handle(Event::BotAccess(withheld), now);
+            let actions = core.handle(bot_access(withheld), now);
             (core, now, actions)
         },
         grant: || with_access(BotAccess::default()),
@@ -304,7 +304,7 @@ const GATED: [Gated; 12] = [
         withheld: || {
             let (mut core, now) = connected_core_with(synced(settings().with_sync_nicknames(true)));
             let actions = core.handle(
-                Event::BotAccess(BotAccess {
+                bot_access(BotAccess {
                     manage_roles: true,
                     ..BotAccess::default()
                 }),

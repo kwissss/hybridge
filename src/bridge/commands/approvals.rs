@@ -107,7 +107,7 @@ impl Core {
                 response: Response::PrivateCard(card),
             },
         };
-        let Some(channel) = self.officer_or_log_channel() else {
+        let Some(channel) = self.access().officer_or_log_channel() else {
             let text = match self.settings.officer_channel() {
                 Some(channel) => format!(
                     "Another officer must approve this, but the bot can't post in <#{channel}>. \

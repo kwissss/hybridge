@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::discord_access::BotAccess;
+use super::discord_access::Access;
 use super::game_permissions::GamePermission;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Style, button};
@@ -32,7 +32,7 @@ enum Need {
     // A channel that the bot can view and post in.
     Post(Option<NonZeroU64>),
     // A permission of the bot on the Discord server, by its name.
-    Discord(&'static str, fn(&BotAccess) -> bool),
+    Discord(&'static str, fn(&Access) -> bool),
     // Manage Webhooks in each bridge channel.
     Webhooks(Vec<NonZeroU64>),
     // A guild permission of the bridge account's rank.
@@ -107,8 +107,8 @@ impl Core {
             .filter(|&own| Some(own) != guild);
         let waitlist = settings.waitlist_channel();
         let synced = settings.managed_roles().next().is_some() || !settings.join_roles().is_empty();
-        let roles = Need::Discord("Manage Roles", |access| access.manage_roles);
-        let nicknames = Need::Discord("Manage Nicknames", |access| access.manage_nicknames);
+        let roles = Need::Discord("Manage Roles", |access| access.manage_roles());
+        let nicknames = Need::Discord("Manage Nicknames", |access| access.manage_nicknames());
         let webhooks = Need::Webhooks([guild, officer].into_iter().flatten().collect());
         let invite = || Need::Game(GamePermission::Invite);
         vec![
@@ -204,11 +204,11 @@ impl Core {
 
     fn met(&self, need: &Need) -> bool {
         match need {
-            Need::Post(channel) => self.postable(*channel).is_some(),
-            Need::Discord(_, held) => self.bot_has(*held),
+            Need::Post(channel) => channel.is_some_and(|channel| self.access().can_post(channel)),
+            Need::Discord(_, held) => held(&self.access()),
             Need::Webhooks(channels) => channels
                 .iter()
-                .all(|&channel| self.may_use_webhooks(channel)),
+                .all(|&channel| self.access().manage_webhooks(channel)),
             Need::Game(permission) => self.may_in_game(*permission),
         }
     }
@@ -247,7 +247,7 @@ impl Core {
             Need::Discord(permission, _) => Some(format!("Give the bot {permission} to {what}.")),
             Need::Webhooks(channels) => channels
                 .iter()
-                .find(|&&channel| !self.may_use_webhooks(channel))
+                .find(|&&channel| !self.access().manage_webhooks(channel))
                 .map(|channel| format!("Give the bot Manage Webhooks in <#{channel}> to {what}.")),
             Need::Game(permission) => Some(format!(
                 "Give the bridge account {} in `/g permissions` to {what}.",

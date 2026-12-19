@@ -120,6 +120,7 @@ pub use departures::{Departure, Kick};
 pub use directory::PlayerName;
 use directory::{Directory, Player, Waiting};
 pub use discord_access::BotAccess;
+use discord_access::DiscordAccess;
 pub use events::{
     AccountState, Action, Attachment, Autocomplete, BridgePost, Button, ButtonPress, ChatText,
     DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberRoles,
@@ -263,6 +264,7 @@ pub struct Core {
     mutes: Mutes,
     moderation: Moderation,
     panels: Panels,
+    discord_access: DiscordAccess,
     motd: Motd,
     last_seen: LastSeen,
     directory: Directory,
@@ -326,6 +328,7 @@ impl Core {
             role_sync: RoleSync::new(given_join_roles),
             mutes: Mutes::new(mutes),
             panels: Panels::new(history),
+            discord_access: DiscordAccess::default(),
             last_seen: LastSeen::new(last_seen),
             directory: Directory::new(player_names),
             bans: Bans::new(bans),
@@ -429,7 +432,7 @@ impl Core {
         for action in actions {
             match action {
                 Action::Alert { channel, .. } | Action::Audit { channel, .. } => {
-                    *channel = self.postable(self.settings.log_channel());
+                    *channel = self.access().log_channel();
                 }
                 Action::SyncRoles { channel, .. }
                 | Action::ReadMemberRoles { channel, .. }
@@ -463,8 +466,13 @@ impl Core {
             Event::Tick => vec![],
             Event::ButtonPress(press) => self.button_pressed(press, now),
             Event::ModalSubmit(submit) => self.modal_submitted(submit, now),
-            Event::PanelInput(input) => self.panel_input(input, now),
-            Event::BotAccess(access) => self.bot_access(access, now),
+            Event::PanelInput(input) => {
+                let started = self.config_used(input.server, now);
+                let mut actions = self.panel_input(input, now);
+                actions.extend(started);
+                actions
+            }
+            Event::BotAccess { server, access } => self.bot_access(server, access, now),
             Event::Fetched(fetched) => self.fetched(fetched, now),
             Event::CheckKey if self.settings.lookups() => {
                 let outcomes = self.lookups.check_key();
@@ -526,10 +534,10 @@ impl Core {
     }
 
     fn bridge_channel(&self, chat: Chat) -> Option<NonZeroU64> {
-        self.postable(match chat {
-            Chat::Guild => self.settings.guild_channel(),
-            Chat::Officer => self.settings.officer_channel(),
-        })
+        match chat {
+            Chat::Guild => self.access().guild_channel(),
+            Chat::Officer => self.access().officer_channel(),
+        }
     }
 }
 

@@ -348,7 +348,7 @@ impl Core {
 
     // Lines that wait for their post go out first, so the new post keeps its place.
     pub(super) fn post_after_batches(&mut self, channel: NonZeroU64, post: Action) -> Vec<Action> {
-        if self.postable(Some(channel)).is_none() {
+        if !self.access().can_post(channel) {
             return vec![];
         }
         let waiting: Vec<Batch> = self
