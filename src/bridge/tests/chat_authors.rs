@@ -1,4 +1,5 @@
 use super::auto_links::mojang;
+use super::head_emojis::{head, listed};
 use super::*;
 
 const LINK_FIRST: &str = "Link your Minecraft account first, with /link on Discord.";
@@ -129,11 +130,7 @@ fn a_reply_to_a_player_post_names_the_author_whom_the_line_looked_up() {
 #[test]
 fn a_card_post_of_an_unknown_author_waits_for_the_head_from_the_lines_lookup() {
     let (mut core, now) = ready_core_with(settings().with_chat_style(ChatStyle::Card));
-    let head = HeadEmoji {
-        name: STEVE.as_str().into(),
-        id: NonZeroU64::new(77).unwrap(),
-    };
-    core.handle(Event::HeadEmojis(Some(vec![head])), now);
+    core.handle(listed(&[(STEVE.as_str(), 77)]), now);
     core.handle(command_line("hi all"), now);
     let later = now + Duration::from_secs(1);
     let held = core.handle(Event::Tick, later);
@@ -148,7 +145,7 @@ fn a_card_post_of_an_unknown_author_waits_for_the_head_from_the_lines_lookup() {
         color: GRAY,
         spaced: true,
         sections: vec![
-            format!("<:{STEVE}:77>\u{2002}**Steve**"),
+            format!("{}**Steve**", head(STEVE, 77)),
             "hi all".into(),
             "-# <t:1700000002:t>".into(),
         ],
