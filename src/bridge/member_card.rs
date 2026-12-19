@@ -113,7 +113,9 @@ impl Core {
         }
         let ban = uuid.and_then(|uuid| self.bans.of(uuid));
         let ban_line = match (uuid, ban) {
-            (None, _) => "Can't check the bans yet, because this player's UUID isn't known.".into(),
+            (None, _) => "Can't show bans yet, because Hybridge is still looking up this player. \
+                          Pick them again in a minute."
+                .into(),
             (Some(_), Some(ban)) => ban_text(ban),
             (Some(_), None) => "Not banned".into(),
         };
