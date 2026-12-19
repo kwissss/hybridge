@@ -126,7 +126,7 @@ impl Core {
         if !self.connections.minecraft() && !guild.offline {
             return refuse(self, reply, NOT_CONNECTED);
         }
-        if definition.name == guild::ACCEPT.name
+        if guild.accepts_join_request
             && let Err(text) = self.bridge_account.may_accept(Accept::JoinRequest)
         {
             return refuse(self, reply, text);

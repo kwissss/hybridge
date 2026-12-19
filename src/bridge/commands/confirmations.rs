@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::guild::{self, LOGOUT};
+use super::guild;
 use crate::bridge::cards::{GREEN, RED, YELLOW, escaped};
 use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
@@ -170,7 +170,8 @@ impl Core {
                 .chain([request.audit(EXPIRED, YELLOW)])
                 .collect();
         }
-        let check = guild::of(request.definition)
+        let guild = guild::of(request.definition);
+        let check = guild
             .name_check
             .as_ref()
             .expect("only name checks open a modal");
@@ -185,7 +186,7 @@ impl Core {
             self.moderation.confirmations.insert(id, (request, expires));
             return refused.into_iter().collect();
         }
-        if request.definition.name == LOGOUT.name {
+        if guild.logs_out {
             return self.log_out(request, reply);
         }
         if !self.connections.minecraft() {
