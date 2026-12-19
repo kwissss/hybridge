@@ -58,21 +58,21 @@ const MEMBERS: [&str; 11] = [
     "-----------------------------------------------------",
 ];
 
-// The member list goes out after login, and its answer syncs the linked members. No login
-// named the bridge account, so the member list asks Mojang for its UUID.
+// The member list went out with the login, and its answer syncs the linked members and shows
+// the account in a guild. No login named the bridge account, so the member list asks Mojang for
+// its UUID.
 fn core_with_member_list() -> (Core, Instant) {
     let (mut core, now) = connected_core_with(synced_settings());
-    let sent = sends(core.handle(Event::Tick, now));
-    assert_eq!(sent, [Action::SendInGame("g members".into())]);
     let actions: Vec<Action> = MEMBERS
         .iter()
         .flat_map(|text| core.handle(line(text), now))
         .collect();
     assert_eq!(
-        actions,
+        without_sends(without_saves(actions)),
         [
             account_lookup(),
-            sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN])
+            sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN]),
+            Action::SetAccountState(AccountState::Speaking),
         ]
     );
     (core, now)
@@ -195,10 +195,10 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
 #[test]
 fn the_member_list_comes_again_after_six_hours_and_only_with_a_sync() {
     let (mut core, now) = core_with_member_list();
-    // The first list went out at the login, two seconds before `now`.
-    let early = now + Duration::from_secs(6 * 3600 - 3);
+    // The first list went out at the login, three seconds before `now`.
+    let early = now + Duration::from_secs(6 * 3600 - 4);
     assert_eq!(sends(core.handle(Event::Tick, early)), []);
-    let due = now + Duration::from_secs(6 * 3600 - 2);
+    let due = now + Duration::from_secs(6 * 3600 - 3);
     let mut sent = sends(core.handle(Event::Tick, due));
     sent.extend(sends(
         core.handle(Event::Tick, due + Duration::from_secs(1)),
@@ -321,10 +321,11 @@ fn every_guild_member_role_is_given_in_the_guild_and_taken_on_leaving() {
         .flat_map(|text| core.handle(line(text), now))
         .collect();
     assert_eq!(
-        actions,
+        without_sends(without_saves(actions)),
         [
             account_lookup(),
-            sync(&[VERIFIED, MEMBER, EVENTS, OFFICER], &[PLAIN])
+            sync(&[VERIFIED, MEMBER, EVENTS, OFFICER], &[PLAIN]),
+            Action::SetAccountState(AccountState::Speaking),
         ]
     );
     let actions = core.handle(line("[VIP] Steve left the guild!"), now);
@@ -358,7 +359,14 @@ fn without_manage_roles_no_role_changes_until_the_bot_gets_it() {
         .iter()
         .flat_map(|text| core.handle(line(text), now))
         .collect();
-    assert_eq!(actions, [account_lookup(), sync(&[], &[])]);
+    assert_eq!(
+        without_sends(without_saves(actions)),
+        [
+            account_lookup(),
+            sync(&[], &[]),
+            Action::SetAccountState(AccountState::Speaking),
+        ]
+    );
     let page = super::panel::text(super::panel::panel_of(&core.handle(
         super::panel::input("open:roles", &[], &[ADMIN_ROLE], false, "t1"),
         now,

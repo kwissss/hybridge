@@ -215,8 +215,7 @@ const GATED: [Gated; 12] = [
         line: "> ⚠️ **Auto-accept is off** until the bridge account's rank has Invite members. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.",
         under: Some("Auto-accept"),
         withheld: || {
-            let (mut core, now) = connected_core_with(auto_accept(0));
-            core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+            let (mut core, now) = settled_core_with(auto_accept(0));
             steve_requests(&mut core, now);
             let actions = core.handle(line(NO_INVITES), now);
             (core, now + Duration::from_secs(60), actions)
@@ -249,11 +248,15 @@ const GATED: [Gated; 12] = [
         under: None,
         withheld: || {
             let (mut core, now) = core_with_ban(ban("griefing", None));
+            feed_online_list(&mut core, now);
+            all_permissions(&mut core, now);
             core.handle(line(JOINED), now);
             core.handle(super::bans::steve(), now);
+            let kicked = now + Duration::from_secs(1);
+            core.handle(Event::Tick, kicked);
             let refusal = "You do not have permission to kick people from the guild!";
-            let actions = core.handle(line(refusal), now);
-            (core, now, actions)
+            let actions = core.handle(line(refusal), kicked);
+            (core, kicked, actions)
         },
         grant: || check_again("bans"),
         runs: |core, _, now| {

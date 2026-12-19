@@ -135,7 +135,8 @@ use expected_cards::{
 };
 use starting_cores::{
     Start, account_login, connected_core, connected_core_with, core_from, knows_steve,
-    ranked_core_with, ranked_kept, read_ranks, ready_core, ready_core_with,
+    ranked_core_with, ranked_kept, read_ranks, ready_core, ready_core_with, settled_core,
+    settled_core_with,
 };
 
 const GUILD_CHANNEL: NonZeroU64 = NonZeroU64::new(42).unwrap();

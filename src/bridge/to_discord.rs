@@ -34,7 +34,7 @@ impl Core {
                 let rejected = self.send_queue.rejected(rejection == Rejection::Repeat);
                 let mut actions = rejected.reactions;
                 let reply = shown(&line);
-                actions.extend(self.account_rejected(rejection, rejected.online_line, &reply, now));
+                actions.extend(self.account_rejected(rejection, &reply, now));
                 actions
             }
             Some(ChatLine::JoinRequest { player }) => self.join_requested(&player, now),

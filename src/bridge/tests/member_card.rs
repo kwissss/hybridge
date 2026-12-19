@@ -346,10 +346,8 @@ fn a_role_with_a_command_permission_turns_on_that_button() {
     );
 }
 
-// The bridge account reads its rank's permissions after the login, once it shows in a guild.
+// The bridge account reads its rank's permissions once the member list shows it in a guild.
 fn permissions_read(core: &mut Core, permissions: &[&str], now: Instant) {
-    let back = core.handle(line(ONLINE_LINE_BACK), now);
-    sends_over_time(core, back, now);
     let lines = [
         "-----------------------------------------------------",
         "Recruit Rank Permissions",
@@ -439,8 +437,10 @@ fn check_again_under_the_buttons_turns_them_back_on_and_reads_the_permissions() 
     }
 }
 
-// The page opens again and reads this member list.
+// Hypixel lists every permission of the bridge account's rank, and the page opens again and
+// reads this member list.
 fn relisted(core: &mut Core, rows: Vec<Event>, now: Instant) -> Instant {
+    all_permissions(core, now);
     let opened = officer_opens(core, now);
     sends_over_time(core, opened, now);
     let later = now + Duration::from_secs(6);

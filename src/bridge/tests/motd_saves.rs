@@ -3,7 +3,7 @@ use super::*;
 
 #[test]
 fn a_save_stops_when_the_motd_changed_in_the_game() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     let saving = submit(&mut core, &["Welcome!"], "Welcome!\nBe nice", now);
     assert!(saving.contains(&Action::SendInGame("g motd list".into())));
     // The MOTD list edited the page, and the next edit can come 2 seconds later.
@@ -72,7 +72,7 @@ fn a_save_writes_only_what_changed_or_every_line_after_a_removal_or_a_move() {
         ),
     ];
     for (label, old, new, lines, replies) in cases {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = settled_core();
         submit(&mut core, old, new, now);
         feed(&mut core, &motd_list(old), after(now, 1));
         let (sent, actions) = answer_steps(&mut core, replies, after(now, 1));
@@ -86,7 +86,7 @@ fn a_save_writes_only_what_changed_or_every_line_after_a_removal_or_a_move() {
 
 #[test]
 fn one_audit_entry_shows_the_motd_before_and_after() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     submit(&mut core, &["Welcome!"], "Welcome!\nBe nice", now);
     feed(&mut core, &motd_list(&["Welcome!"]), after(now, 1));
     let (_, actions) = answer_steps(&mut core, &["Set line #2 to 'Be nice'!"], after(now, 1));
@@ -105,7 +105,7 @@ fn one_audit_entry_shows_the_motd_before_and_after() {
 
 #[test]
 fn a_step_without_an_answer_stops_the_save() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     submit(&mut core, &["Welcome!"], "Welcome!\nBe nice", now);
     feed(&mut core, &motd_list(&["Welcome!"]), after(now, 1));
     assert_eq!(
@@ -125,7 +125,7 @@ fn a_step_without_an_answer_stops_the_save() {
 
 #[test]
 fn a_refusal_partway_lists_the_lines_that_did_not_save() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     submit(
         &mut core,
         &["Welcome!"],

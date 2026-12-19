@@ -5,6 +5,7 @@ use super::*;
 fn a_full_guild_makes_no_offer() {
     let (mut core, now) = connected_core_with(queued(&[8]));
     core.handle(Event::Tick, now);
+    feed_online_list(&mut core, now);
     assert_eq!(feed(&mut core, info("Members: 125/125"), now), []);
     let (mut core, now) = core_with_offer();
     core.handle(
@@ -41,11 +42,12 @@ fn the_waitlist_reads_the_guild_info_when_a_slot_can_open() {
             true,
         ),
         ("an hour of waiting", Event::Tick, hour, true),
-        // The login read went out 2 seconds before now, and the event comes 1 second after now.
+        // The login asked for the guild info 3 seconds before now, and the event comes 2 seconds
+        // after now.
         (
             "less than an hour",
             Event::Tick,
-            hour - Duration::from_secs(4),
+            hour - Duration::from_secs(6),
             false,
         ),
         (
@@ -58,8 +60,12 @@ fn the_waitlist_reads_the_guild_info_when_a_slot_can_open() {
     for (label, event, wait, read) in cases {
         let (mut core, now) = connected_core_with(queued(&[8]));
         core.handle(Event::Tick, now);
+        feed_online_list(&mut core, now);
         feed(&mut core, info("Members: 125/125"), now);
-        let sent = sends(core.handle(event, now + Duration::from_secs(1) + wait));
+        let permissions = now + Duration::from_secs(1);
+        core.handle(Event::Tick, permissions);
+        all_permissions(&mut core, permissions);
+        let sent = sends(core.handle(event, now + Duration::from_secs(2) + wait));
         assert_eq!(
             sent.contains(&Action::SendInGame("g info".into())),
             read,

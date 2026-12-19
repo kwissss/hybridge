@@ -116,11 +116,6 @@ fn an_officer_opens_the_page_and_it_lists_the_members_by_rank() {
         shown.contains("Reading the member list from Hypixel…"),
         "{shown}"
     );
-    let sent = sends_over_time(&mut core, opened, now);
-    assert!(
-        sent.contains(&Action::SendInGame("g members".into())),
-        "{sent:?}"
-    );
     let later = now + Duration::from_secs(6);
     let shown = edited(&feed(&mut core, four_members(), later));
     assert_eq!(

@@ -20,15 +20,9 @@ pub(super) const NOT_LINKED: &str = "🔗 Not linked to a Discord account.";
 pub(super) const NOT_BANNED: &str = "✅ Not banned.";
 
 // Hypixel reads /guild accept as a join request only inside a guild, so an accept waits until
-// the online line came back from guild chat.
+// the member list shows the account in one.
 fn in_guild_core() -> (Core, Instant) {
-    let (mut core, now) = ready_core();
-    core.handle(
-        line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online."),
-        now,
-    );
-    all_permissions(&mut core, now);
-    (core, now + Duration::from_secs(1))
+    settled_core()
 }
 
 fn accept_button(player: &str) -> Button {
@@ -490,7 +484,7 @@ fn a_join_request_during_a_query_is_still_a_join_request() {
     let (mut core, now) = ready_core();
     let alone = core.handle(line(REQUEST), now);
     let (mut core, now) = ready_core();
-    let asked = core.handle(slash("list", 9, "t0"), now);
-    assert!(asked.contains(&Action::SendInGame("g members".into())));
+    let asked = core.handle(slash("guildinfo", 7, "t1"), now);
+    assert!(asked.contains(&Action::SendInGame("g info".into())));
     assert_eq!(core.handle(line(REQUEST), now), alone);
 }

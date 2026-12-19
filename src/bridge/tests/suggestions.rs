@@ -104,15 +104,7 @@ fn a_member_seen_since_the_start_is_suggested() {
 fn every_member_in_the_member_list_is_suggested_also_the_offline_ones() {
     let (mut core, now) = ready_core_with(stored(&["Alexander"]));
     let asked = core.handle(typing("kick", "player", "ale"), now);
-    let (sent, asked): (Vec<Action>, Vec<Action>) = asked
-        .into_iter()
-        .partition(|action| matches!(action, Action::SendInGame(_)));
     assert_eq!(suggestions(asked), names(&["Alexander"]));
-    let sent = sends_over_time(&mut core, sent, now);
-    assert!(
-        sent.contains(&Action::SendInGame("g members".into())),
-        "{sent:?}"
-    );
     feed(&mut core, four_members(), now + Duration::from_secs(6));
     let actions = core.handle(typing("kick", "player", ""), now + Duration::from_secs(7));
     assert_eq!(suggestions(actions), names(&["Alex", "Bob", "Steve"]));

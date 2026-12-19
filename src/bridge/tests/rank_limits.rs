@@ -208,16 +208,15 @@ fn a_rank_before_the_member_list_waits_for_the_list() {
     for (name, arguments, line) in cases {
         let (mut core, now) = ready_core_with(named_members());
         let actions = core.handle(slash_as(name, arguments, OFFICER_ONLY), now);
-        assert_eq!(
-            actions,
-            [deferred(), Action::SendInGame("g members".into())],
-            "{name}"
-        );
+        assert_eq!(actions, [deferred()], "{name}");
         let later = now + Duration::from_secs(1);
         let listed = feed_list(&mut core, later);
         assert_eq!(
             sends_over_time(&mut core, listed, later),
-            [Action::SendInGame(line.into())],
+            [
+                Action::SendInGame(line.into()),
+                Action::SendInGame("g mypermissions".into())
+            ],
             "{name}"
         );
     }

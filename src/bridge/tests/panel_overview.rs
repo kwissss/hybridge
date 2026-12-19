@@ -140,7 +140,11 @@ fn an_open_overview_takes_the_guilds_name_and_size_from_the_member_list() {
     let opened = core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t1"), now);
     assert_eq!(header(panel_of(&opened)).0, "## Hybridge settings");
     let listed = list_comes(&mut core, opened, now);
-    let [Action::EditPanel { token, panel }] = &listed[..] else {
+    let edits: Vec<&Action> = listed
+        .iter()
+        .filter(|action| matches!(action, Action::EditPanel { .. }))
+        .collect();
+    let [Action::EditPanel { token, panel }] = &edits[..] else {
         panic!("{listed:?}");
     };
     assert_eq!(token, "t1");

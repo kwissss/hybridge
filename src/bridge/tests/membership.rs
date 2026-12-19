@@ -11,11 +11,9 @@ fn admin_slash(name: &str, arguments: &[&str]) -> Event {
     event
 }
 
-// The captured online list names the guild.
+// The captured online list, as the login's member list, names the guild.
 fn core_in_guild() -> (Core, Instant) {
-    let (mut core, now) = ready_core();
-    feed_online_list(&mut core, now);
-    (core, now)
+    settled_core()
 }
 
 #[test]
@@ -92,7 +90,7 @@ fn leave_answers_with_the_accounts_own_leave() {
         "{left:?}"
     );
     assert!(
-        left.contains(&audit("Leave", "/leave", LEFT, GREEN)),
+        left.contains(&audit_at("Leave", "/leave", LEFT, GREEN, 3)),
         "{left:?}"
     );
     assert!(
@@ -101,9 +99,11 @@ fn leave_answers_with_the_accounts_own_leave() {
     );
 }
 
+// The login's member list got no answer, so the guild's name is not known.
 #[test]
 fn leave_looks_up_an_unknown_guild_name_first() {
     let (mut core, now) = ready_core();
+    let now = now + Duration::from_secs(10);
     assert_eq!(
         core.handle(admin_slash("leave", &[]), now),
         [
@@ -283,7 +283,7 @@ fn title(command: &str) -> String {
 fn hypixels_refusals_of_join_and_leave_come_back() {
     // Captured from Hypixel, with the bridge account as Guild Master.
     let already = "You're already in a guild!";
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
     core.handle(admin_slash("join", &["SomeGuild"]), now);
     assert_eq!(
         core.handle(line(already), now),
@@ -292,7 +292,7 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
                 token: "t1".into(),
                 card: answer("Join", already, RED)
             },
-            audit("Join", "/join SomeGuild", already, RED),
+            audit_at("Join", "/join SomeGuild", already, RED, 3),
         ]
     );
     let master =
@@ -308,7 +308,7 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
                 token: "m1".into(),
                 card: answer("Leave", master, RED)
             },
-            audit("Leave", "/leave", master, RED),
+            audit_at("Leave", "/leave", master, RED, 3),
         ]
     );
 }

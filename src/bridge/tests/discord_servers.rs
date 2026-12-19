@@ -159,7 +159,7 @@ fn slash_commands_and_buttons_from_another_server_are_refused() {
         let actions = core.handle(on(slash("status", user, "t2"), server), now);
         let status = answer(
             "Status",
-            "Hypixel: connected\nDiscord: connected\nUptime: 2s",
+            "Hypixel: connected\nDiscord: connected\nUptime: 3s",
             GREEN,
         );
         assert_eq!(actions[0], reply("t2", status, false), "{server:?}");

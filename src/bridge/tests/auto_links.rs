@@ -115,22 +115,18 @@ pub(super) fn find(username: &str) -> Action {
     }
 }
 
-// Only the fetches, without the role sync of linked members.
+// Only the fetches, without the role sync of linked members or the bridge account's standing.
 pub(super) fn members(core: &mut Core, now: Instant) -> Vec<Action> {
     MEMBERS
         .iter()
         .flat_map(|text| core.handle(line(text), now))
-        .filter(|action| !matches!(action, Action::SyncRoles { .. }))
+        .filter(|action| matches!(action, Action::Fetch(_)))
         .collect()
 }
 
-// The member list goes out after login, and its answer starts the check of its first player.
+// The member list went out with the login, and its answer starts the check of its first player.
 pub(super) fn core_with_members(start: impl Start) -> (Core, Instant) {
     let (mut core, now) = connected_core_with(start);
-    assert_eq!(
-        sends(core.handle(Event::Tick, now)),
-        [Action::SendInGame("g members".into())]
-    );
     assert_eq!(
         members(&mut core, now),
         [Action::Fetch(Fetch::Player(POLARBLUNK))]
@@ -327,10 +323,13 @@ fn auto_link_needs_its_setting_and_the_api_key() {
 }
 
 #[test]
-fn auto_link_alone_asks_for_the_member_list() {
+fn auto_link_alone_reads_the_member_list_again_after_six_hours() {
     let (mut core, now) = connected_core_with(settings().with_auto_link(true));
+    members(&mut core, now);
+    core.handle(Event::Tick, now + Duration::from_secs(1));
+    let later = now + Duration::from_secs(6 * 3600 + 1);
     assert_eq!(
-        sends(core.handle(Event::Tick, now)),
+        sends(core.handle(Event::Tick, later)),
         [Action::SendInGame("g members".into())]
     );
 }

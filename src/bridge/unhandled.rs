@@ -11,6 +11,9 @@ const PERIOD: Duration = Duration::from_secs(24 * 60 * 60);
 // Each private message from a player is a new line, so a flood of them would grow without end.
 const MOST_LINES: usize = 1000;
 
+// Hypixel greets the bridge account in Limbo after each login, where the bridge sends it.
+const LIMBO_GREETING: [&str; 2] = ["You were spawned in Limbo.", "/limbo for more information."];
+
 struct Entry {
     logged: Instant,
     // The times the line came since its last entry.
@@ -29,6 +32,9 @@ impl Unhandled {
         }
         let line = shown(&line.text);
         if line.is_empty() {
+            return None;
+        }
+        if LIMBO_GREETING.contains(&line.as_str()) {
             return None;
         }
         if let Some(entry) = self.lines.get_mut(&line) {

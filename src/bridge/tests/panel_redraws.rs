@@ -109,17 +109,11 @@ fn an_open_panel_gets_at_most_one_edit_in_2_seconds() {
 #[test]
 fn the_rank_roles_page_reads_the_ranks_and_shows_them_when_they_arrive() {
     let (mut core, now) = ready_core();
-    // The overview asks for the member list too.
     let page = core.handle(
         input("open:rank_roles", &[], &[ADMIN_ROLE], false, "b1"),
         now,
     );
     assert!(text(panel_of(&page)).contains("Reading the guild's ranks from its member list…"));
-    let sent = sends_over_time(&mut core, page, now);
-    assert!(
-        sent.contains(&Action::SendInGame("g members".into())),
-        "{sent:?}"
-    );
     let list = [
         "-----------------------------------------------------",
         "Guild Name: TEST Guild Pls Ignore",

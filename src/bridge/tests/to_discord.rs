@@ -285,7 +285,7 @@ fn bridge_account_lines_stay_in_the_game() {
         (account_login("KRISTIAAAAAAAAAN"), vec![]),
         (
             line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hello"),
-            vec![Action::SetAccountState(AccountState::Speaking)],
+            vec![],
         ),
         (
             line("Officer > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hello"),
@@ -324,10 +324,7 @@ fn a_new_login_under_a_new_name_keeps_the_new_name_in_the_game() {
             },
             vec![],
         ),
-        (
-            line("Guild > [VIP+] Bridgy [GM]: Alice: hello"),
-            vec![Action::SetAccountState(AccountState::Speaking)],
-        ),
+        (line("Guild > [VIP+] Bridgy [GM]: Alice: hello"), vec![]),
         (line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: hi"), vec![]),
     ];
     for (step, (event, expected)) in steps.into_iter().enumerate() {

@@ -1,3 +1,4 @@
+use super::own_permissions::read_sent;
 use super::roles::{
     EVENTS, JOIN, MEMBER, OFFICER, PLAIN, VERIFIED, account_lookup, manage_roles, read_members,
     role, sync, synced_settings,
@@ -31,6 +32,9 @@ fn join_roles_are_given_once_and_taken_when_the_member_leaves() {
             account_lookup(),
             sync(&[VERIFIED, MEMBER, OFFICER, EVENTS, JOIN], &[PLAIN]),
             given(&[EVENTS, JOIN]),
+            Action::Save(Part::BeenInGuild(true)),
+            Action::SetAccountState(AccountState::Speaking),
+            read_sent(),
         ]
     );
     // Steve took a join role off, which the bridge does not give back.
@@ -64,6 +68,9 @@ fn join_roles_given_before_a_restart_are_not_given_again() {
             account_lookup(),
             sync(&[VERIFIED, MEMBER, OFFICER, JOIN], &[PLAIN]),
             given(&[EVENTS, JOIN]),
+            Action::Save(Part::BeenInGuild(true)),
+            Action::SetAccountState(AccountState::Speaking),
+            read_sent(),
         ]
     );
 }

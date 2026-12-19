@@ -57,7 +57,7 @@ fn a_long_message_reaches_the_game_in_four_parts_at_most() {
 
 #[test]
 fn guild_chat_turned_off_is_turned_on_again() {
-    let (mut core, now) = connected_core();
+    let (mut core, now) = settled_core();
     core.handle(discord("Alice", "hi"), now);
     // Captured from Hypixel after /guild toggle.
     let reply =
