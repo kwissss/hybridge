@@ -10,6 +10,7 @@ pub(super) fn alert(text: &str, color: u32) -> Action {
         channel: Some(LOG_CHANNEL),
         card: Card {
             footnote: None,
+            spaced: false,
             color,
             head: None,
             sections: vec![text.into()],
@@ -52,6 +53,7 @@ pub(super) fn entry_at(
     });
     audited(Card {
         footnote: None,
+        spaced: false,
         color,
         head: player.map(CardHead::Thumbnail),
         sections: vec![lines.join("\n")],
@@ -87,6 +89,7 @@ pub(super) fn titled(title: &str, text: &str, color: u32, facts: &[(&str, &str)]
     }
     Card {
         footnote: None,
+        spaced: false,
         color,
         head: None,
         sections,
@@ -157,6 +160,7 @@ pub(super) fn facts_of(card: &Card) -> Vec<(String, String)> {
 pub(super) fn notification(text: &str, color: u32) -> Card {
     Card {
         footnote: None,
+        spaced: false,
         color,
         head: None,
         sections: vec![format!("**{}**", text.replace('_', "\\_"))],

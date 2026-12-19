@@ -27,10 +27,20 @@ const HEAD: &str = "https://mc-heads.net/avatar/Steve";
 fn lines_card(text: &str) -> Card {
     Card {
         footnote: None,
+        spaced: false,
         color: VIP_GREEN,
         head: None,
         sections: vec![text.into()],
         buttons: Vec::new(),
+    }
+}
+
+// A card post: the name, the lines, and the time, apart as an embed's lines are.
+pub(super) fn spaced_card(name: &str, text: &str) -> Card {
+    Card {
+        spaced: true,
+        sections: vec![name.into(), text.into(), "-# <t:1700000000:t>".into()],
+        ..lines_card("")
     }
 }
 
@@ -49,10 +59,10 @@ fn styled_lines(style: ChatStyle, text: &str) -> RelayedLines {
             color: VIP_GREEN,
             text: text.into(),
         }]),
-        ChatStyle::Card => RelayedLines::Card(lines_card(&format!("**Steve**\n{text}"))),
+        ChatStyle::Card => RelayedLines::Card(spaced_card("**Steve**", text)),
         ChatStyle::HeadCard => RelayedLines::Card(Card {
             head: Some(CardHead::Thumbnail(STEVE)),
-            ..lines_card(&format!("**Steve**\n{text}"))
+            ..spaced_card("**Steve**", text)
         }),
         ChatStyle::PlayerCard => RelayedLines::PlayerCard {
             player: steve(),
@@ -131,20 +141,20 @@ fn lines_of_one_player_join_one_post_in_each_style() {
 }
 
 // Discord allows 4000 characters of text in a card. The head card style has no head emoji in
-// its text, so "**Steve**", a line break, and 3990 characters of lines fill one card.
+// its text, so "**Steve**", 3971 characters of lines, and room for the time fill one card.
 #[test]
 fn a_head_card_holds_4000_characters_of_text() {
     let mut core = styled(ChatStyle::HeadCard);
     let now = Instant::now();
     let mut lines = vec!["a".repeat(99); 39];
-    lines.push("b".repeat(90));
+    lines.push("b".repeat(71));
     let mut actions = Vec::new();
     for text in lines.iter().chain([&"c".to_string()]) {
         actions.extend(core.handle(steve_says(text), now));
     }
     actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
     let full = lines.join("\n");
-    assert_eq!(full.chars().count(), 3990);
+    assert_eq!(full.chars().count(), 3971);
     assert_eq!(
         without_last_seen(actions),
         [
@@ -184,7 +194,7 @@ fn a_reply_to_a_relayed_line_names_the_player_in_each_style() {
             ChatStyle::Card,
             Reply {
                 author: bot(),
-                bridge_post: Some(BridgePost::Card("**Steve**\nhi all".into())),
+                bridge_post: Some(BridgePost::Card("**Steve**".into())),
                 message: POST,
             },
         ),
@@ -192,7 +202,7 @@ fn a_reply_to_a_relayed_line_names_the_player_in_each_style() {
             ChatStyle::HeadCard,
             Reply {
                 author: bot(),
-                bridge_post: Some(BridgePost::Card("**Steve**\nhi all".into())),
+                bridge_post: Some(BridgePost::Card("**Steve**".into())),
                 message: POST,
             },
         ),

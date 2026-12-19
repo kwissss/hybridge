@@ -146,7 +146,12 @@ fn a_card_post_of_an_unknown_author_waits_for_the_head_from_the_lines_lookup() {
     );
     let expected = Card {
         color: GRAY,
-        sections: vec![format!("<:{STEVE}:77>\u{2002}**Steve**\nhi all")],
+        spaced: true,
+        sections: vec![
+            format!("<:{STEVE}:77>\u{2002}**Steve**"),
+            "hi all".into(),
+            "-# <t:1700000002:t>".into(),
+        ],
         ..notification("", GRAY)
     };
     assert_eq!(
@@ -166,7 +171,12 @@ fn head_card_post(head: Option<CardHead>) -> Action {
     let card = Card {
         color: GRAY,
         head,
-        sections: vec!["**Steve**\nhi all".into()],
+        spaced: true,
+        sections: vec![
+            "**Steve**".into(),
+            "hi all".into(),
+            "-# <t:1700000002:t>".into(),
+        ],
         ..notification("", GRAY)
     };
     Action::PostChat(ChatPost {

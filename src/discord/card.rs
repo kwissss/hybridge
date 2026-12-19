@@ -19,18 +19,31 @@ pub fn components(card: &Card, head: &Head, enabled: bool) -> Vec<Component> {
         Head::Missing => None,
     };
     let mut inner = Vec::new();
-    for (index, section) in card.sections.iter().enumerate() {
-        if index > 0 {
-            inner.push(divider());
-        }
-        inner.push(match url.clone().filter(|_| index == 0) {
-            Some(url) => Component::Section(Section {
+    if card.spaced {
+        let texts: Vec<Component> = card.sections.iter().map(|section| text(section)).collect();
+        // A section holds at most three texts beside its thumbnail.
+        match url.filter(|_| texts.len() <= 3) {
+            Some(url) => inner.push(Component::Section(Section {
                 accessory: Box::new(thumbnail(url)),
-                components: vec![text(section)],
+                components: texts,
                 id: None,
-            }),
-            None => text(section),
-        });
+            })),
+            None => inner.extend(texts),
+        }
+    } else {
+        for (index, section) in card.sections.iter().enumerate() {
+            if index > 0 {
+                inner.push(divider());
+            }
+            inner.push(match url.clone().filter(|_| index == 0) {
+                Some(url) => Component::Section(Section {
+                    accessory: Box::new(thumbnail(url)),
+                    components: vec![text(section)],
+                    id: None,
+                }),
+                None => text(section),
+            });
+        }
     }
     if !card.buttons.is_empty() {
         inner.push(divider());

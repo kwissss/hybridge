@@ -1,8 +1,8 @@
 use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
-use super::cards::{RED, alert, chat_line_head, escaped};
+use super::cards::{RED, alert, chat_line_head, escaped, unix};
 use super::chat_authors::Author;
 use super::components::COMPONENTS;
 use super::directory::valid_player_name;
@@ -18,8 +18,10 @@ pub const NO_RANK_COLOR: u32 = 0xAAAAAA;
 // After Discord refuses the webhook of a channel, its lines go as embeds this long, and then the
 // bridge tries the webhook again.
 const REFUSAL: Duration = Duration::from_secs(3600);
-// The container, and in it the section of the text and the thumbnail.
-const HEAD_CARD_COMPONENTS: usize = 4;
+// The container, and in it the section of the name, the text, the time and the thumbnail.
+const HEAD_CARD_COMPONENTS: usize = 6;
+// The time under a card's text, such as "-# <t:1700000000:t>".
+const TIME_ROOM: usize = 20;
 // Replies to older posts name nobody.
 const REMEMBERED_POSTS: usize = 1000;
 
@@ -28,7 +30,7 @@ const REMEMBERED_POSTS: usize = 1000;
 pub enum ChatStyle {
     // The head and name as the author of an embed, in the rank color.
     Embed,
-    // The name in bold over the lines, in a card of the rank color.
+    // The name in bold, the lines, and the time, in a card of the rank color.
     Card,
     // The card style with the player's head as the card's thumbnail.
     HeadCard,
@@ -91,10 +93,11 @@ pub fn relayed_player<'a>(author_line: &'a str, icon_url: Option<&str>) -> Optio
     (icon_url == Some(chat_line_head(author_line).as_str())).then_some(author_line)
 }
 
-// Reads the player name back from a card of the card or head card style, whose first line is only
-// the name in bold, after the player's head emoji if it has one, over the lines.
+// Reads the player name back from a card of the card or head card style, whose first text is
+// only the name in bold, after the player's head emoji if it has one. A card from before the
+// name had a text of its own holds the lines under it.
 pub fn carded_player(text: &str) -> Option<String> {
-    let (first, _) = text.split_once('\n')?;
+    let first = text.lines().next()?;
     let first = match first.split_once(HEAD_GAP) {
         Some((head, name)) if head.starts_with("<:") && head.ends_with('>') => name,
         _ => first,
@@ -211,12 +214,12 @@ impl Batch {
                     && text + name * parts.len() <= 6000
             }
             ChatStyle::Card => {
-                parts.len() == 1 && HEAD_ROOM + length(&self.title()) + 1 + text <= 4000
+                parts.len() == 1 && HEAD_ROOM + length(&self.title()) + text + TIME_ROOM <= 4000
             }
             ChatStyle::HeadCard => {
                 parts.len() == 1
                     && HEAD_CARD_COMPONENTS <= COMPONENTS
-                    && length(&self.title()) + 1 + text <= 4000
+                    && length(&self.title()) + text + TIME_ROOM <= 4000
             }
             ChatStyle::PlayerCard => parts.len() == 1 && text <= 4000,
             ChatStyle::Player => parts.len() == 1 && text <= 2000,
@@ -238,7 +241,7 @@ impl Batch {
         }
     }
 
-    fn lines(&self) -> RelayedLines {
+    fn lines(&self, at: SystemTime) -> RelayedLines {
         let text = self.parts.join("\n");
         let avatar = chat_line_head(&self.name);
         match self.style {
@@ -254,7 +257,7 @@ impl Batch {
                     .collect(),
             ),
             ChatStyle::Card | ChatStyle::HeadCard => {
-                let section = format!("{}\n{text}", self.title());
+                let time = format!("-# <t:{}:t>", unix(at));
                 let head = if self.style == ChatStyle::HeadCard {
                     self.author.thumbnail()
                 } else {
@@ -262,7 +265,8 @@ impl Batch {
                 };
                 let card = Card {
                     head,
-                    ..self.card(vec![section])
+                    spaced: true,
+                    ..self.card(vec![self.title(), text, time])
                 };
                 RelayedLines::Card(card)
             }
@@ -360,7 +364,7 @@ impl Core {
     pub(super) fn post_batch(&mut self, batch: Batch) -> Action {
         let post = ChatPost {
             channel: batch.channel,
-            lines: batch.lines(),
+            lines: batch.lines(self.wall_time(batch.opened)),
             relayed: batch.relayed.clone(),
         };
         if !batch.style.as_player() {

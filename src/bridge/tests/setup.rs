@@ -335,6 +335,7 @@ fn setting_the_log_channel_posts_one_status_card_there() {
             channel: NonZeroU64::new(555),
             card: Card {
                 footnote: None,
+                spaced: false,
                 color: GREEN,
                 head: None,
                 sections: vec![
@@ -389,6 +390,7 @@ fn the_status_card_names_the_current_problems() {
             channel: NonZeroU64::new(555),
             card: Card {
                 footnote: None,
+                spaced: false,
                 color: YELLOW,
                 head: None,
                 sections: vec![

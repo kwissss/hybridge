@@ -177,6 +177,7 @@ fn picking_a_member_opens_a_private_card() {
             ],
             buttons: card_buttons("Steve"),
             footnote: None,
+            spaced: false,
         })]
     );
     assert_eq!(
@@ -190,6 +191,7 @@ fn picking_a_member_opens_a_private_card() {
             ],
             buttons: card_buttons("Alex"),
             footnote: None,
+            spaced: false,
         })]
     );
 }
@@ -264,6 +266,7 @@ fn the_card_of_a_banned_member_shows_the_ban() {
             ],
             buttons: card_buttons("Bob"),
             footnote: None,
+            spaced: false,
         })]
     );
 }

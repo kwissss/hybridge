@@ -229,6 +229,7 @@ fn a_join_after_an_invite_from_the_bridge_names_the_officer() {
         channel: GUILD_CHANNEL,
         card: Card {
             footnote: None,
+            spaced: false,
             color: GREEN,
             head: None,
             sections: vec![

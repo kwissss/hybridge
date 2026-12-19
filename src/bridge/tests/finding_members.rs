@@ -88,6 +88,7 @@ fn a_name_that_one_member_has_opens_their_card() {
             ],
             buttons: card_buttons("Steve"),
             footnote: None,
+            spaced: false,
         })]
     );
 }
@@ -130,6 +131,7 @@ fn a_name_that_several_members_have_shows_a_menu_of_them() {
             ],
             buttons: card_buttons("Alex"),
             footnote: None,
+            spaced: false,
         })]
     );
 }

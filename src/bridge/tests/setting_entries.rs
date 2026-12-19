@@ -25,6 +25,7 @@ fn a_setting_change_leaves_an_entry_with_the_admins_avatar_and_no_buttons() {
     let actions = core.handle(click("set:discord.join_roles", &["5"], "b1"), now);
     let entry = Card {
         footnote: None,
+        spaced: false,
         color: YELLOW,
         head: Some(CardHead::Picture(AVATAR.into())),
         sections: vec![

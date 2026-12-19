@@ -71,6 +71,7 @@ pub(super) fn polarblunk_level() -> Card {
     ]);
     Card {
         footnote: None,
+        spaced: false,
         color: GREEN,
         head: Some(CardHead::Thumbnail(POLARBLUNK)),
         sections: vec!["**PolarBlunk**".into(), facts],

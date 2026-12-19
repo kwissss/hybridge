@@ -25,6 +25,7 @@ fn card(color: u32, section: &str) -> Action {
         channel: GUILD_CHANNEL,
         card: Card {
             footnote: None,
+            spaced: false,
             color,
             head: None,
             sections: vec![section.into()],

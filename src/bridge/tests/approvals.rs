@@ -187,6 +187,7 @@ pub(super) fn told(text: &str) -> Action {
         member: OFFICER,
         card: Card {
             footnote: None,
+            spaced: false,
             color: RED,
             head: None,
             sections: vec![text.into()],
