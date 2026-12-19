@@ -121,7 +121,7 @@ The guild's message of the day: up to 9 lines that Hypixel shows to guild member
 _Avoid_: Welcome message (the line for a player who joins), guild description
 
 **Scheduled MOTD**:
-A MOTD that the bridge writes at a start time that an officer sets on the MOTD page. At the optional end time, the bridge writes the MOTD from before again, unless someone changed the MOTD in the game in between. There is one schedule at a time. While MOTD changes are off, a start or an end that comes due waits until they are on again, and Hypixel's refusal of the permission leaves the schedule waiting too. A schedule whose end passes before it starts ends, and officers hear why.
+A MOTD that the bridge writes at a start time that an officer sets on the MOTD page. At the optional end time, the bridge writes the MOTD from before again, unless someone changed the MOTD in the game in between. There is one schedule at a time. While MOTD changes are off, a start or an end that comes due waits until they are on again, and Hypixel's refusal of the permission leaves the schedule waiting too. A start that waits so gets one post to officers, which says that the MOTD didn't start and why, also for a schedule without an end. A schedule whose end passes before it starts ends, and officers hear why.
 _Avoid_: Timed MOTD, MOTD event
 
 **Member list**:
