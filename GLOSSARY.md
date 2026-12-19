@@ -101,7 +101,7 @@ What the bridge keeps in its database across a restart, other than the config: f
 _Avoid_: Restored state, persisted state, saved data
 
 **Page**:
-One screen of the `/config` panel, such as Channels or MOTD. The first page, the overview, shows the bridge's status and a section for each of three topic pages: Members, Chat, and Bridge. A topic page holds a section for each of its sub-pages, and a sub-page can have sub-pages of its own, such as Staff under Members with Access, Command permissions, and Limits. Each page other than the overview has a Back button to the page above it. Only admins use the settings pages. Officers use the guild pages, such as the MOTD page, and see only the topics and sections of the pages that they can use. In the code, a page is an `Area`, its `Page` describes it, and `pages!` names the page above each one.
+One screen of the `/config` panel, such as Channels or MOTD. The first page, the overview, shows the bridge's status and a section for each of three topic pages: Members, Chat, and Bridge. A topic page holds a section for each of its sub-pages, and a sub-page can have sub-pages of its own, such as Staff under Members with Access, Command permissions, and Limits. Each page other than the overview has a Back button to the page above it. While a page shows a view inside it, such as the member card or the purge list, its Back button leads back to the page instead, and the page shows no Reset to defaults, because the view shows none of its settings. Only admins use the settings pages. Officers use the guild pages, such as the MOTD page, and see only the topics and sections of the pages that they can use. In the code, a page is an `Area`, its `Page` describes it, and `pages!` names the page above each one.
 _Avoid_: Tab, screen
 
 **Overview**:
@@ -321,7 +321,7 @@ Hypixel's invitation of the bridge account to a guild, which any player can send
 _Avoid_: Invite (an officer's invite of a player), auto-accept (of a join request)
 
 **Purge**:
-The kicks of all guild members who fail a stay condition. An admin starts it on the Purge page, which is under the Members topic, checks the list, and confirms. The kicks then run one at a time until the list ends or the admin presses Stop. Each kick has an audit entry, and no kick counts against a daily limit, because only admins purge. Only members in the rank reach are on the list.
+The kicks of all guild members who fail a stay condition. An admin starts it on the Purge page, which is under the Members topic, checks the list, and confirms. While the list shows, the page's Back button leads back to the Purge page. The kicks then run one at a time until the list ends or the admin presses Stop. Each kick has an audit entry, and no kick counts against a daily limit, because only admins purge. Only members in the rank reach are on the list.
 _Avoid_: Cleanup, mass kick, prune
 
 **Stay condition**:
