@@ -56,7 +56,7 @@ fn ban(core: &mut Core, command: ModerationCommand, now: Instant) -> Vec<Action>
     let refused = reply.clone();
     let started = core.start_ban(&arguments, asker, reply, now);
     started.unwrap_or_else(|text| {
-        let answer = refused.answer(failure_card(BAN.title, &text));
+        let answer = core.answer_officer(refused, failure_card(BAN.title, &text));
         answer.into_iter().collect()
     })
 }

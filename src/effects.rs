@@ -133,8 +133,6 @@ impl Effects {
                 let panel_poster = self.panel_poster.clone();
                 self.edit(async move { panel_poster.edit(&token, &panel).await });
             }
-            // Core::handle keeps it.
-            Action::ShowOnCard { .. } => {}
             Action::SaveSetting(change) => {
                 let _ = self.store_jobs.send(StoreJob::Setting(change)).await;
             }

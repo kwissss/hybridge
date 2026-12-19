@@ -5,7 +5,8 @@ use super::commands::guild::{DEMOTE, RankChange};
 use super::commands::{Level, failure_card};
 use super::guild_ranks::{Place, Rank};
 use super::member_list::ListWanted;
-use super::officer_actions::{Lookup, Officer, OfficerAction, Reply, Work};
+use super::officer_actions::{Lookup, Officer, OfficerAction, Work};
+use super::officer_replies::Reply;
 use super::rank_reach::RANK_UNKNOWN;
 use super::{Action, Core};
 
@@ -34,15 +35,20 @@ enum Blocked {
     Refused(String),
 }
 
-pub(super) fn refused(action: &OfficerAction, reply: Reply, text: &str) -> Vec<Action> {
-    let answer = reply.answer(failure_card(action.definition.title, text));
-    answer
-        .into_iter()
-        .chain([action.audit(text, RED)])
-        .collect()
-}
-
 impl Core {
+    pub(super) fn refused(
+        &mut self,
+        action: &OfficerAction,
+        reply: Reply,
+        text: &str,
+    ) -> Vec<Action> {
+        let answer = self.answer_officer(reply, failure_card(action.definition.title, text));
+        answer
+            .into_iter()
+            .chain([action.audit(text, RED)])
+            .collect()
+    }
+
     // The gate of the rank limit, which every command that gives a rank, and an officer's
     // kick, mute, or ban, passes. An invite takes the guild's spelling of its rank.
     pub(super) fn pass_rank_limit(
@@ -64,11 +70,11 @@ impl Core {
                 }
                 return Ok((action, reply));
             }
-            Err(Blocked::Refused(text)) => return Err(refused(&action, reply, &text)),
+            Err(Blocked::Refused(text)) => return Err(self.refused(&action, reply, &text)),
             Err(Blocked::List) => {}
         }
         action.rank = Some(asked);
-        let (deferred, reply) = reply.deferred();
+        let (deferred, reply) = reply.waits();
         self.want_member_list(ListWanted::Any);
         self.rank_waits.listing.push((action, reply));
         Err(deferred.into_iter().collect())
@@ -199,7 +205,7 @@ impl Core {
         let waiting = std::mem::take(&mut self.rank_waits.listing);
         waiting
             .into_iter()
-            .flat_map(|(action, reply)| refused(&action, reply, LIST_FAILED))
+            .flat_map(|(action, reply)| self.refused(&action, reply, LIST_FAILED))
             .collect()
     }
 }
