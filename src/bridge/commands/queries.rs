@@ -309,6 +309,7 @@ impl Core {
             .filter(|line| !line.is_empty())
             .collect();
         if request.member_list {
+            self.guild_listed(&lines);
             return self.member_list_read(&lines, output.online, now);
         }
         if let Some(Then::ShowMotd) = request.then {
