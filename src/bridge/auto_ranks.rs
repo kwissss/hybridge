@@ -176,6 +176,7 @@ impl Core {
         };
         let wall = self.wall_time(now);
         let ranks = self.guild_ranks();
+        let reach = self.rank_reach();
         let place = |rank: &str| ranks.place(rank);
         for member in self.listed_members() {
             let Some(from) = member.rank.and_then(place) else {
@@ -195,7 +196,7 @@ impl Core {
             let higher: Vec<(usize, &RankRule)> = rules
                 .iter()
                 .filter_map(|rule| Some((place(&rule.rank)?, rule)))
-                .filter(|&(to, rule)| to < from && has_conditions(rule))
+                .filter(|&(to, rule)| to < from && reach.reaches(to) && has_conditions(rule))
                 .collect();
             let mut level = None;
             if higher.iter().any(|(_, rule)| rule.level.is_some()) {

@@ -8,6 +8,7 @@ use super::commands::guild::KICK;
 use super::last_seen::Presence;
 use super::officer_actions::{Asker, Officer, OfficerAction, Reply};
 use super::panel_pages::Area;
+use super::rank_reach::RANK_UNKNOWN;
 use super::runner::Outcome;
 use super::{Action, Core, PlayerUuid};
 
@@ -66,6 +67,10 @@ impl Core {
         if !self.member_list_known() {
             return Err("Still reading the member list. Try again in a moment.");
         }
+        let reach = self.rank_reach();
+        if reach.account().is_none() {
+            return Err(RANK_UNKNOWN);
+        }
         let guild = match (min_experience.or(new_member_days), self.guild_data.guild()) {
             (None, _) => None,
             (Some(_), Some(Ok(guild))) => Some(guild),
@@ -84,18 +89,11 @@ impl Core {
         let since = |at| wall.duration_since(at).unwrap_or_default();
         let mut members = Vec::new();
         let mut unseen = 0;
-        // Hypixel lets the bridge account kick only members below its own rank, or below Guild
-        // Master while its rank is not known.
-        let kickable = self.below_account();
         for member in self.listed_members() {
             // A member who joined after the member list has no known rank, so no protected
             // rank can be ruled out.
             let Some(rank) = member.rank else { continue };
-            if self
-                .guild_ranks()
-                .place(rank)
-                .is_some_and(|place| place < kickable)
-            {
+            if !reach.reaches_rank(rank) {
                 continue;
             }
             let protected = stay
