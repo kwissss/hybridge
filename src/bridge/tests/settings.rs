@@ -144,15 +144,12 @@ fn each_page_shows_each_of_its_settings() {
 // panel or a variable sets either one, and shows again on the redraw that turns the switch on.
 #[test]
 fn a_setting_hides_while_the_switch_that_it_needs_is_off() {
-    let pairs = [
-        ("joining", Key::AutoAccept, Key::MinLevel, "**Minimum level"),
-        (
-            "joining",
-            Key::Welcome,
-            Key::WelcomeTemplate,
-            "**Welcome message",
-        ),
-    ];
+    let pairs = [(
+        "joining",
+        Key::Welcome,
+        Key::WelcomeTemplate,
+        "**Welcome message",
+    )];
     let from_variable = |key: Key| {
         let var = format!("HYBRIDGE__{}", key.name().to_uppercase());
         (key, Source::Env { var })
@@ -288,14 +285,19 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
     }
 }
 
-// Nickname sync renames members as soon as it turns on, so the exceptions stay in view to be set
-// before that.
+// Nickname sync and auto-accept act as soon as they turn on, so the settings that limit them stay
+// in view to be set before that.
 #[test]
-fn nickname_exceptions_show_while_nickname_sync_is_off() {
-    let (mut core, now) = ready_core_with(settings());
-    let opened = core.handle(
-        input("open:nicknames", &[], &[ADMIN_ROLE], false, "t1"),
-        now,
-    );
-    assert!(text(panel_of(&opened)).contains("**Exceptions"));
+fn limits_show_while_their_switch_is_off() {
+    for (page, title) in [
+        ("nicknames", "**Exceptions"),
+        ("joining", "**Minimum level"),
+    ] {
+        let (mut core, now) = ready_core_with(settings());
+        let opened = core.handle(
+            input(&format!("open:{page}"), &[], &[ADMIN_ROLE], false, "t1"),
+            now,
+        );
+        assert!(text(panel_of(&opened)).contains(title), "{title} on {page}");
+    }
 }

@@ -217,11 +217,10 @@ settings! {
 
 impl Key {
     // The switch that the setting needs: the core reads the setting only while the switch is on.
-    // Nickname exceptions need nickname sync but stay shown: sync renames members as soon as it
-    // turns on, so admins set the exceptions first.
+    // Nickname exceptions and the minimum level need their switch but stay shown: nickname sync
+    // and auto-accept act as soon as they turn on, so admins set these first.
     fn needs(self) -> Option<Key> {
         match self {
-            Key::MinLevel => Some(Key::AutoAccept),
             Key::WelcomeTemplate => Some(Key::Welcome),
             _ => None,
         }
