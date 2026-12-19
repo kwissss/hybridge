@@ -406,7 +406,7 @@ impl SettingValue {
             SettingValue::Links(_) | SettingValue::Logins(_) | SettingValue::Style(_) => {
                 self.choice().name.into()
             }
-            SettingValue::Words(words) => format!("{} words", words.len()),
+            SettingValue::Words(words) => plural(words.len() as u64, "word"),
             SettingValue::RankList(ranks) => list(ranks.clone()),
             SettingValue::Level(0) => "none".into(),
             SettingValue::Level(level) => level.to_string(),
