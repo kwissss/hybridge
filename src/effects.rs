@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
 use tokio::task::JoinHandle;
-use tracing::{Instrument, info, warn};
+use tracing::{Instrument, Span, info, warn};
 
 use crate::api::Api;
 use crate::bridge::{
@@ -18,6 +18,7 @@ use crate::discord::role_sync::RoleJob;
 use crate::instruments::Instruments;
 use crate::minecraft::ToMinecraft;
 use crate::store::StoreJob;
+use crate::telemetry::{self, Linked};
 
 pub type PostJob = Pin<Box<dyn Future<Output = ()> + Send>>;
 
@@ -40,12 +41,12 @@ pub struct Effects {
     // The edits of interaction messages, such as a panel or a deferred answer, in order.
     pub edits: mpsc::Sender<PostJob>,
     pub api: Api,
-    pub priority: mpsc::UnboundedSender<Event>,
+    pub priority: Linked<Event>,
     pub readiness: Arc<AtomicBool>,
     pub panel_poster: Arc<PanelPoster>,
     pub member_finder: Arc<MemberFinder>,
-    pub role_jobs: mpsc::Sender<RoleJob>,
-    pub store_jobs: mpsc::Sender<StoreJob>,
+    pub role_jobs: mpsc::Sender<(RoleJob, Span)>,
+    pub store_jobs: mpsc::Sender<(StoreJob, Span)>,
     pub logout: mpsc::Sender<()>,
     pub instruments: Instruments,
     pub stopping: bool,
@@ -62,6 +63,7 @@ impl Effects {
         match self.posts.try_send(Box::pin(job.in_current_span())) {
             Err(TrySendError::Full(_)) => {
                 warn!("the queue of Discord posts is full, so a post is lost");
+                telemetry::failed("the queue of Discord posts is full");
                 false
             }
             _ => true,
@@ -105,6 +107,7 @@ impl Effects {
     fn edit(&self, job: impl Future<Output = ()> + Send + 'static) {
         if let Err(TrySendError::Full(_)) = self.edits.try_send(Box::pin(job.in_current_span())) {
             warn!("the queue of interaction edits is full, so an edit is lost");
+            telemetry::failed("the queue of interaction edits is full");
         }
     }
 
@@ -135,13 +138,22 @@ impl Effects {
                 self.edit(async move { panel_poster.edit(&interaction, &panel).await });
             }
             Action::SaveSetting(change) => {
-                let _ = self.store_jobs.send(StoreJob::Setting(change)).await;
+                let _ = self
+                    .store_jobs
+                    .send((StoreJob::Setting(change), Span::current()))
+                    .await;
             }
             Action::ForgetSettings(keys) => {
-                let _ = self.store_jobs.send(StoreJob::Forget(keys)).await;
+                let _ = self
+                    .store_jobs
+                    .send((StoreJob::Forget(keys), Span::current()))
+                    .await;
             }
             Action::RecordChange(change) => {
-                let _ = self.store_jobs.send(StoreJob::History(change)).await;
+                let _ = self
+                    .store_jobs
+                    .send((StoreJob::History(change), Span::current()))
+                    .await;
             }
             Action::PostChat(ChatPost {
                 channel,
@@ -170,7 +182,7 @@ impl Effects {
                 self.post(|poster| async move { poster.reply(channel, message, &card).await })
                     .await;
             }
-            Action::SendInGame(text) => self.to_game(ToMinecraft::Send(text)),
+            Action::SendInGame(text) => self.to_game(ToMinecraft::Send(text, Span::current())),
             // A full queue holds a /logout already, so a second adds nothing.
             Action::Logout => {
                 let _ = self.logout.try_send(());
@@ -280,7 +292,10 @@ impl Effects {
                     .await;
             }
             Action::Save(part) => {
-                let _ = self.store_jobs.send(StoreJob::Save(part)).await;
+                let _ = self
+                    .store_jobs
+                    .send((StoreJob::Save(part), Span::current()))
+                    .await;
             }
             Action::LinkNotice {
                 link,
@@ -329,11 +344,11 @@ impl Effects {
                     remove,
                     nickname,
                 };
-                let _ = self.role_jobs.send(job).await;
+                let _ = self.role_jobs.send((job, Span::current())).await;
             }
             Action::ReadMemberRoles { channel, member } => {
                 let job = RoleJob::ReadRoles { channel, member };
-                let _ = self.role_jobs.send(job).await;
+                let _ = self.role_jobs.send((job, Span::current())).await;
             }
             Action::Audit { channel, card } => {
                 info!(text = card.sections.join("\n"), "audit entry");
@@ -384,6 +399,7 @@ impl Effects {
     fn to_game(&self, message: ToMinecraft) {
         if let Err(TrySendError::Full(_)) = self.to_minecraft.try_send(message) {
             warn!("the queue to Minecraft is full, so a line is lost");
+            telemetry::failed("the queue to Minecraft is full");
         }
     }
 }

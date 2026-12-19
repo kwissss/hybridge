@@ -7,6 +7,7 @@ mod heads;
 mod instruments;
 mod microsoft_login;
 mod minecraft;
+mod spans;
 mod store;
 mod telemetry;
 
@@ -19,17 +20,18 @@ use std::time::{Duration, Instant, SystemTime};
 use axum::Router;
 use axum::http::{StatusCode, header};
 use axum::routing::get;
+use opentelemetry::trace::SpanContext;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 use tokio::time::MissedTickBehavior;
-use tracing::field::Empty;
-use tracing::{Instrument, Span, error, info, info_span, warn};
+use tracing::{Instrument, error, info, warn};
 
 use crate::api::Api;
 use crate::bridge::{Core, Event, Key, SettingValue, Settings};
 use crate::config::{Config, HEALTH_PORT};
+use crate::discord::application::Application;
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
 use crate::discord::post::Poster;
@@ -96,7 +98,7 @@ async fn main() -> ExitCode {
     let (events, events_rx) = mpsc::channel(1024);
     // The core drains this queue first, and each event on it belongs to something in flight,
     // so it stays small without a bound.
-    let (priority, priority_rx) = mpsc::unbounded_channel();
+    let (priority, priority_rx) = telemetry::linked();
     // The core sends at most one line a second, and the client takes the lines on each game
     // tick, so only a long disconnect fills the queue.
     let (to_minecraft, to_minecraft_rx) = mpsc::channel(64);
@@ -111,11 +113,16 @@ async fn main() -> ExitCode {
     let api = Api::new(api_key.clone());
     // One client holds one rate limiter, so calls to the same route wait for each other.
     let discord = Arc::new(twilight_http::Client::new(token.clone()));
-    let poster = Arc::new(Poster::new(discord.clone(), Heads::new()));
+    let application = Arc::new(Application::new(discord.clone()));
+    let poster = Arc::new(Poster::new(
+        discord.clone(),
+        Heads::new(),
+        application.clone(),
+    ));
     let (posts, mut post_worker) = effects::spawn_queue();
     let (edits, mut edit_worker) = effects::spawn_queue();
     let (role_jobs, mut role_worker) = discord::role_sync::spawn(discord.clone(), priority.clone());
-    let panel_poster = Arc::new(PanelPoster::new(discord.clone()));
+    let panel_poster = Arc::new(PanelPoster::new(discord.clone(), application));
     let member_finder = Arc::new(MemberFinder::new(discord.clone()));
     let wall_start = SystemTime::now();
     let settings = Settings::new(
@@ -286,19 +293,19 @@ fn log_config(config: &Config) {
 async fn run_core(
     mut core: Core,
     mut events: mpsc::Receiver<Event>,
-    mut priority: mpsc::UnboundedReceiver<Event>,
+    mut priority: mpsc::UnboundedReceiver<(Event, SpanContext)>,
     mut effects: Effects,
 ) {
     let mut ticks = tokio::time::interval(Duration::from_millis(100));
     // The core reads the time from each event, so a missed tick needs no catch-up burst.
     ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
     loop {
-        let event = tokio::select! {
+        let (event, cause) = tokio::select! {
             biased;
-            Some(event) = priority.recv() => event,
-            _ = ticks.tick() => Event::Tick,
+            Some(linked) = priority.recv() => linked,
+            _ = ticks.tick() => (Event::Tick, SpanContext::NONE),
             event = events.recv() => match event {
-                Some(event) => event,
+                Some(event) => (event, SpanContext::NONE),
                 None => return,
             },
         };
@@ -310,36 +317,23 @@ async fn run_core(
             _ => {}
         }
         let name = instruments::event_name(&event);
+        let fields = spans::event_fields(&event);
         let now = Instant::now();
-        let event_span = || {
-            info_span!(
-                "event",
-                otel.name = name,
-                hybridge.discord.interaction.id = Empty,
-                hybridge.discord.interaction.kind = Empty,
-                hybridge.discord.interaction.control = Empty,
-            )
-        };
-        // Ticks come ten times a second, so only a tick with actions gets a span.
-        let span = match event {
-            Event::Tick => Span::none(),
-            _ => event_span(),
-        };
-        discord::record_interaction(&span, &event);
-        let actions = span.in_scope(|| core.handle(event, now));
-        let span = if span.is_none() && !actions.is_empty() {
-            event_span()
-        } else {
-            span
-        };
-        async {
-            for action in actions {
-                let span = info_span!("action", otel.name = instruments::action_name(&action));
-                effects.apply(action).instrument(span).await;
+        let actions = core.handle(event, now);
+        // The core does not log, so an event without actions would be an empty span.
+        if !actions.is_empty() {
+            let span = spans::event(name, &fields, actions.len(), cause);
+            async {
+                for action in actions {
+                    match spans::action(&action) {
+                        Some(span) => effects.apply(action).instrument(span).await,
+                        None => effects.apply(action).await,
+                    }
+                }
             }
+            .instrument(span)
+            .await;
         }
-        .instrument(span)
-        .await;
         effects.instruments.event(name, now.elapsed());
         if stop {
             return;
