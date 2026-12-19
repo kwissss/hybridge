@@ -4,15 +4,13 @@ use std::time::{Duration, Instant, SystemTime};
 use super::answer_style::thousands;
 use super::cards::{YELLOW, alert, escaped};
 use super::commands::guild::SETRANK;
-use super::commands::level::skyblock_level;
 use super::disabled::Feature;
 use super::guild_ranks::{Place, Rank};
-use super::lookups::{Profile, Question};
 use super::panel_pages::Area;
 use super::runner::Owner;
 use super::{Action, Core, Part, PlayerUuid};
 
-const DAY: Duration = Duration::from_secs(86_400);
+pub(super) const DAY: Duration = Duration::from_secs(86_400);
 // As long as the lookups keep the guild data, so a fresh read would ask Hypixel nothing new.
 const GUILD_FRESH: Duration = Duration::from_secs(3600);
 
@@ -97,10 +95,10 @@ pub(super) struct AutoRanks {
     pub(super) draft: Vec<RankRule>,
     pub(super) preview: Option<Preview>,
     // Each member's SkyBlock level by UUID, with the time of Hypixel's answer.
-    levels: HashMap<PlayerUuid, (u64, SystemTime)>,
-    fetching: HashSet<PlayerUuid>,
+    pub(super) levels: HashMap<PlayerUuid, (u64, SystemTime)>,
+    pub(super) fetching: HashSet<PlayerUuid>,
     // Asked since the page opened or the run started, so a failed fetch waits for the next one.
-    tried: HashSet<PlayerUuid>,
+    pub(super) tried: HashSet<PlayerUuid>,
     running: bool,
 }
 
@@ -342,63 +340,5 @@ impl Core {
         }
         self.auto_ranks.rules = self.auto_ranks.draft.clone();
         Some(Part::RankRules(self.auto_ranks.rules.clone()))
-    }
-
-    // The UUIDs and the SkyBlock levels that the rules need and nobody asked for yet.
-    fn fetch_levels(&mut self, rules: &[RankRule], now: Instant) -> Vec<Action> {
-        let wall = self.wall_time(now);
-        let Judgement { wanted, .. } = self.judge(rules, now);
-        let mut actions = Vec::new();
-        for uuid in wanted {
-            let ranks = &self.auto_ranks;
-            let fresh = ranks
-                .levels
-                .get(&uuid)
-                .is_some_and(|(_, at)| wall.duration_since(*at).unwrap_or_default() < DAY);
-            if fresh || ranks.fetching.contains(&uuid) || ranks.tried.contains(&uuid) {
-                continue;
-            }
-            self.auto_ranks.tried.insert(uuid);
-            actions.extend(self.fetch_level(uuid, now));
-        }
-        actions
-    }
-
-    fn fetch_level(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
-        self.auto_ranks.fetching.insert(uuid);
-        self.ask_hypixel(Question::Profile(uuid), now)
-    }
-
-    // A player without a SkyBlock profile has level 0. When Hypixel did not answer, the level
-    // stays as it was.
-    pub(super) fn rank_level_found(
-        &mut self,
-        uuid: PlayerUuid,
-        profile: &Result<Option<Profile>, String>,
-        now: Instant,
-    ) {
-        if !self.auto_ranks.fetching.remove(&uuid) {
-            return;
-        }
-        let level = match profile {
-            Ok(Some(profile)) => skyblock_level(&profile.member),
-            Ok(None) => 0,
-            Err(_) => return,
-        };
-        let wall = self.wall_time(now);
-        self.auto_ranks.levels.insert(uuid, (level, wall));
-    }
-
-    // A new member's level is ready for the next run.
-    pub(super) fn auto_ranks_joined(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
-        let level_rule = self
-            .auto_ranks
-            .rules
-            .iter()
-            .any(|rule| rule.level.is_some());
-        if !self.settings.auto_ranks() || !level_rule || !self.settings.lookups() {
-            return vec![];
-        }
-        self.fetch_level(uuid, now)
     }
 }

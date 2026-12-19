@@ -4,6 +4,7 @@ mod anniversaries;
 mod answer_style;
 mod audit_entries;
 mod auto_link;
+mod auto_rank_levels;
 mod auto_ranks;
 mod auto_ranks_page;
 mod bans;
