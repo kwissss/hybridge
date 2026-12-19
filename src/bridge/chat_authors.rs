@@ -1,4 +1,4 @@
-use std::time::{Instant, SystemTime};
+use std::time::Instant;
 
 use super::commands::link::LINK;
 use super::commands::{Definition, Invocation};
@@ -16,8 +16,6 @@ pub(super) struct ChatAuthors {
 pub(super) struct Line {
     number: u64,
     chat: Chat,
-    // The time of the line, which is the author's last seen time.
-    at: SystemTime,
     command: Option<(&'static Definition, Vec<String>)>,
 }
 
@@ -66,7 +64,6 @@ impl Core {
         let line = Line {
             number,
             chat,
-            at: self.wall_time(now),
             command,
         };
         self.chat_authors.finding.push(name, line);
@@ -89,10 +86,10 @@ impl Core {
         self.held_card_found(HeadWait::ChatLine(line.number), uuid, Vec::new());
         let waits = HeadWait::ChatLineThumbnail(line.number);
         self.held_card_found(waits, uuid, Vec::new());
-        let mut actions = Vec::new();
-        if let Ok(player) = &found {
-            actions.extend(self.seen_found(player.uuid, line.at, true));
+        if let Some(uuid) = uuid {
+            self.seen_in_chat(uuid);
         }
+        let mut actions = Vec::new();
         // A muted account cannot answer, and Discord must not show a reply the game never saw.
         let Some((definition, arguments)) = line.command else {
             return actions;

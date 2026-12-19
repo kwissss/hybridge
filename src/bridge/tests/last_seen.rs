@@ -20,11 +20,16 @@ fn mojang_steve() -> Event {
     fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE)
 }
 
+fn written(rows: Vec<Seen>) -> Action {
+    Action::Save(Part::LastSeen(SeenChanges {
+        written: rows,
+        removed: Vec::new(),
+    }))
+}
+
 #[test]
-fn chat_and_logins_set_the_last_seen_time_by_uuid() {
+fn logins_and_logouts_set_the_last_seen_time_by_uuid() {
     let cases = [
-        ("guild chat", "Guild > [VIP] Steve [Member]: hi"),
-        ("officer chat", "Officer > [VIP] Steve [Officer]: hi"),
         ("login", "Guild > Steve joined."),
         // The time of the logout is the last time the member was in the game.
         ("logout", "Guild > Steve left."),
@@ -40,23 +45,30 @@ fn chat_and_logins_set_the_last_seen_time_by_uuid() {
         let answered = core.handle(mojang_steve(), now + Duration::from_secs(5));
         assert_eq!(
             stored(answered),
-            [Action::Save(Part::LastSeen(vec![steve_seen(
-                1_700_000_002
-            )]))],
+            [written(vec![steve_seen(1_700_000_002)])],
             "{name}"
         );
     }
 }
 
 #[test]
+fn a_chat_line_sets_no_last_seen_time() {
+    for text in [
+        "Guild > [VIP] Steve [Member]: hi",
+        "Officer > [VIP] Steve [Officer]: hi",
+    ] {
+        let (mut core, now) = connected_core_with(seen_members(&[(STEVE, "Steve", 1_600_000_000)]));
+        assert_eq!(stored(core.handle(line(text), now)), [], "{text}");
+    }
+}
+
+#[test]
 fn a_known_uuid_keeps_its_row_under_a_new_name() {
     let (mut core, now) = connected_core_with(seen_members(&[(STEVE, "OldSteve", 1_600_000_000)]));
-    core.handle(line("Guild > [VIP] Steve [Member]: hi"), now);
+    core.handle(line("Guild > Steve joined."), now);
     assert_eq!(
         stored(core.handle(mojang_steve(), now)),
-        [Action::Save(Part::LastSeen(vec![steve_seen(
-            1_700_000_002
-        )]))]
+        [written(vec![steve_seen(1_700_000_002)])]
     );
 }
 
@@ -85,7 +97,10 @@ fn a_member_who_leaves_the_guild_loses_their_row() {
         );
         assert_eq!(
             stored(actions),
-            [Action::Save(Part::LastSeen(Vec::new()))],
+            [Action::Save(Part::LastSeen(SeenChanges {
+                written: Vec::new(),
+                removed: vec![STEVE],
+            }))],
             "{name}"
         );
     }

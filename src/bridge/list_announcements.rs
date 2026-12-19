@@ -23,7 +23,6 @@ impl Core {
                 }
                 let mut actions = self.sync_all_links();
                 actions.extend(self.seen_in_list(online, now));
-                actions.extend(self.last_seen_listed());
                 self.guild_data_listed();
                 let mut players: Vec<(String, PlayerUuid)> = self
                     .listed_members()
