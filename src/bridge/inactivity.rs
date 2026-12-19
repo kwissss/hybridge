@@ -8,6 +8,9 @@ use super::{Action, Card, Core, Link, Part, durations};
 
 const LINK_FIRST: &str = "Link your Minecraft account first, with /link on Discord.";
 
+// The reason shows as one line of small text on the member card.
+pub(super) const LONGEST_REASON: u16 = 100;
+
 // A linked member's note to the officers that they are away until a time.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InactivityNotice {
@@ -74,6 +77,12 @@ impl Core {
     ) -> Result<NoticeChange, String> {
         let link = link.ok_or(LINK_FIRST)?;
         let length = durations::parse(length).ok_or(durations::UNREADABLE)?;
+        let reason = reason.split_whitespace().collect::<Vec<_>>().join(" ");
+        if reason.chars().count() > usize::from(LONGEST_REASON) {
+            return Err(format!(
+                "The reason is too long. It fits {LONGEST_REASON} characters."
+            ));
+        }
         // The purge skips members who are away, so a notice needs an end that admins accept.
         let longest = self.settings.max_inactivity();
         if length > longest {
@@ -85,13 +94,13 @@ impl Core {
         let until = self.wall_time(now) + length;
         self.inactivity_notices.set(InactivityNotice {
             member: link.discord,
-            reason: reason.into(),
+            reason: reason.clone(),
             until,
         });
         let ends = format!("<t:{}:f>", unix(until));
         let mut fields = vec![("Until".to_string(), ends.clone())];
         if !reason.is_empty() {
-            fields.push(("Reason".into(), reason.into()));
+            fields.push(("Reason".into(), reason));
         }
         let player = self.link_name(&link);
         let text = format!("{player} is away");

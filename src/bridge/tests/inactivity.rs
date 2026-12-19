@@ -106,6 +106,45 @@ fn a_notice_from_the_game_takes_the_duration_and_the_rest_as_the_reason() {
 }
 
 #[test]
+fn a_reason_with_line_breaks_stays_on_one_line() {
+    let (mut core, now) = ready_core_with(linked());
+    let actions = core.handle(
+        member_slash("inactivity", &["2 weeks", "off\nto the\n\n# sea"]),
+        now,
+    );
+    assert!(
+        actions.contains(&Action::Save(Part::InactivityNotices(vec![notice(
+            "off to the # sea",
+            wall(2 + TWO_WEEKS)
+        )]))),
+        "{actions:?}"
+    );
+}
+
+// The slash command holds the reason to 100 characters, but a Discord message can hold 4,000.
+#[test]
+fn a_reason_over_100_characters_is_refused() {
+    let (mut core, now) = ready_core_with(linked());
+    let fits = format!("!inactivity 2w {}", "é".repeat(100));
+    let actions = core.handle(discord("Alice", &fits), now);
+    assert_eq!(officer_posts(&actions).len(), 1, "{actions:?}");
+    let (mut core, now) = ready_core_with(linked());
+    let long = format!("!inactivity 2w {}", "a".repeat(101));
+    let actions = core.handle(discord("Alice", &long), now);
+    assert_eq!(officer_posts(&actions), Vec::<&Action>::new());
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, Action::Save(Part::InactivityNotices(_)))),
+        "{actions:?}"
+    );
+    assert!(
+        sends_over_time(&mut core, actions, now)
+            .contains(&gc("The reason is too long. It fits 100 characters.")),
+    );
+}
+
+#[test]
 fn a_notice_without_a_reason_shows_only_its_end() {
     let (mut core, now) = ready_core_with(linked());
     let actions = core.handle(line("Guild > [VIP] Steve [Member]: !inactivity 2w"), now);

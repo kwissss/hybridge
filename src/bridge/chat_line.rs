@@ -359,7 +359,20 @@ fn guild_news(line: &str) -> Option<ChatLine> {
     None
 }
 
+// A private message or party chat, whose text a player chooses.
+pub fn other_chat(line: &str) -> bool {
+    ["From ", "To ", "Party > ", "Co-op > "]
+        .iter()
+        .any(|prefix| {
+            line.strip_prefix(prefix)
+                .is_some_and(|rest| rest.contains(": "))
+        })
+}
+
 pub fn parse(line: &str) -> Option<ChatLine> {
+    if other_chat(line) {
+        return None;
+    }
     // Hypixel frames some replies with dashed lines in the same chat packet.
     let rejection = line.lines().find_map(|part| {
         REJECTIONS

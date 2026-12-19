@@ -228,12 +228,14 @@ impl Poster {
 
     pub async fn edit_card(&self, message: MessageRef, card: &Card, enabled: bool) {
         let (components, attachments) = self.draw(card, enabled).await;
+        let no_pings = AllowedMentions::default();
         // The new head replaces the old file, and without one the old file stays unseen.
         let mut request = self
             .client
             .update_message(Id::from(message.channel), Id::from(message.message))
             .flags(MessageFlags::IS_COMPONENTS_V2)
-            .components(Some(&components));
+            .components(Some(&components))
+            .allowed_mentions(Some(&no_pings));
         if !attachments.is_empty() {
             request = request.attachments(&attachments).keep_attachment_ids(&[]);
         }

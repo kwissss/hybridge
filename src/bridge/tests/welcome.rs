@@ -20,6 +20,16 @@ fn a_player_who_joins_gets_the_welcome_message_in_guild_chat() {
 }
 
 #[test]
+fn the_welcome_message_reaches_the_game_without_section_signs_or_control_characters() {
+    let template = "§aHi\u{0} {player},\nhave fun";
+    let (mut core, now) = connected_core_with(welcome_on().with_welcome_template(template.into()));
+    assert_eq!(
+        sends(core.handle(line(JOINED), now)),
+        [Action::SendInGame("gc aHi Steve, have fun".into())]
+    );
+}
+
+#[test]
 fn the_welcome_message_is_off_by_default() {
     let (mut core, now) = connected_core();
     assert_eq!(sends(core.handle(line(JOINED), now)), []);

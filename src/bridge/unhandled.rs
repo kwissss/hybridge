@@ -6,6 +6,9 @@ use super::Action;
 // Lobby lines repeat all day, so each distinct line gets at most one entry a day.
 const PERIOD: Duration = Duration::from_secs(24 * 60 * 60);
 
+// Each private message from a player is a new line, so a flood of them would grow without end.
+const MOST_LINES: usize = 1000;
+
 struct Entry {
     logged: Instant,
     // The times the line came since its last entry.
@@ -27,6 +30,13 @@ impl Unhandled {
         if let Some(entry) = self.lines.get_mut(&line) {
             entry.count += 1;
             return None;
+        }
+        if self.lines.len() >= MOST_LINES
+            && let Some(oldest) = (self.lines.iter())
+                .min_by_key(|(_, entry)| entry.logged)
+                .map(|(line, _)| line.clone())
+        {
+            self.lines.remove(&oldest);
         }
         self.lines.insert(
             line.clone(),
