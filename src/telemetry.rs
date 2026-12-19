@@ -80,7 +80,9 @@ fn filter() -> EnvFilter {
 }
 
 fn json<S: Subscriber + for<'a> LookupSpan<'a>>() -> impl Layer<S> {
-    tracing_subscriber::fmt::layer().json()
+    tracing_subscriber::fmt::layer()
+        .json()
+        .with_filter(filter_fn(not_twilight_span))
 }
 
 // The exporter's own logs and HTTP calls would export again with each batch, without end.
@@ -90,7 +92,8 @@ fn not_the_exporter(metadata: &Metadata) -> bool {
         .any(|target| metadata.target().starts_with(target))
 }
 
-// twilight's request span repeats the one from discord::http::send, without the status.
+// twilight's request span repeats the one from discord::http::send, without the status. Its
+// path holds the webhook or interaction token, which must stay out of logs and traces.
 fn not_twilight_span(metadata: &Metadata) -> bool {
     !(metadata.is_span() && metadata.target().starts_with("twilight_http"))
 }

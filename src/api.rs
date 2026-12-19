@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use reqwest::Client;
 use reqwest::header::HeaderMap;
+use reqwest::redirect::Policy;
 use tracing::{Instrument, warn};
 
 use crate::bridge::{ApiResponse, Fetch, Fetched, RateLimit, Source};
@@ -17,6 +18,9 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 #[derive(Clone)]
 pub struct Api {
     client: Client,
+    // reqwest keeps a custom header such as API-Key on a redirect to another host or to
+    // plain HTTP, so the client that sends the key follows no redirect.
+    hypixel: Client,
     key: String,
 }
 
@@ -25,6 +29,11 @@ impl Api {
         Self {
             client: Client::builder()
                 .timeout(TIMEOUT)
+                .build()
+                .expect("the HTTP client has a valid configuration"),
+            hypixel: Client::builder()
+                .timeout(TIMEOUT)
+                .redirect(Policy::none())
                 .build()
                 .expect("the HTTP client has a valid configuration"),
             key: key.unwrap_or_default(),
@@ -65,10 +74,12 @@ impl Api {
                 "/v2/resources/skyblock/skills".into(),
             ),
         };
-        let mut request = self.client.get(format!("https://{host}{path}"));
-        if fetch.source() == Source::Hypixel {
-            request = request.header("API-Key", &self.key);
-        }
+        let url = format!("https://{host}{path}");
+        let request = if fetch.source() == Source::Hypixel {
+            self.hypixel.get(url).header("API-Key", &self.key)
+        } else {
+            self.client.get(url)
+        };
         let http = HttpRequest::start(host, "GET", template.into());
         let span = http.span();
         let result = async {
