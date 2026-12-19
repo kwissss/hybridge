@@ -2,15 +2,13 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
-use super::cards::YELLOW;
 use super::commands::{Level, failure_card};
 use super::lookups::KeyState;
 use super::panel_pages::{AREAS, Answer, Area, Click, Control};
 use super::panel_view::{Panel, REOPEN};
 use super::rank_picker::same_rank;
 use super::setting::{Key, SettingValue};
-use super::{Action, Card, CardHead, Core, Interaction, PanelResponse, Response};
-use crate::config::Source;
+use super::{Action, Core, Interaction, PanelResponse, Response};
 
 // A panel without use for this long closes, before Discord's 15-minute interaction token
 // expires.
@@ -87,6 +85,15 @@ impl Panels {
 
     pub(super) fn asks_reset(&self, panel: NonZeroU64) -> bool {
         self.open.get(&panel).is_some_and(|open| open.asks_reset)
+    }
+
+    // A change made on the panel, with its line for the closed panel's summary.
+    pub(super) fn record(&mut self, panel: NonZeroU64, summary: String, change: Change) {
+        if let Some(open) = self.open.get_mut(&panel) {
+            open.changes.push(summary);
+        }
+        self.history.insert(0, change);
+        self.history.truncate(HISTORY);
     }
 }
 
@@ -260,51 +267,6 @@ impl Core {
         (area.page().opened)(self, panel, now)
     }
 
-    pub(super) fn change(
-        &mut self,
-        panel: NonZeroU64,
-        key: Key,
-        new: SettingValue,
-        by: &PanelInput,
-        now: Instant,
-    ) -> Vec<Action> {
-        if self.settings.locked(key).is_some() {
-            return vec![];
-        }
-        let old = self.settings.get(key);
-        if old == new {
-            return vec![];
-        }
-        let able = self.able();
-        let (summary, facts) = change_texts(key, by.user, &old, &new);
-        let (old_text, new_text) = (key.stored(&old), key.stored(&new));
-        self.settings.set(key, new);
-        if let Some(open) = self.panels.open.get_mut(&panel) {
-            open.changes.push(summary);
-        }
-        let change = Change {
-            at: self.wall_time(now),
-            member: by.user,
-            setting: key.name().into(),
-            old: old_text,
-            new: new_text.clone(),
-        };
-        self.panels.history.insert(0, change.clone());
-        self.panels.history.truncate(HISTORY);
-        let source = if new_text.is_some() {
-            Source::Discord
-        } else {
-            Source::Default
-        };
-        self.settings.set_source(key, source);
-        let mut actions = vec![Action::SaveSetting(change)];
-        let mut name = key.label().to_string();
-        name[..1].make_ascii_uppercase();
-        actions.push(setting_entry(by, &name, key.page(), facts));
-        actions.extend(self.start_able(able, now));
-        actions
-    }
-
     pub(super) fn wall_time(&self, now: Instant) -> SystemTime {
         let since_start = self.started.map_or(Duration::ZERO, |start| now - start);
         self.settings.wall_start() + since_start
@@ -371,48 +333,4 @@ impl Core {
     pub(super) fn panel_shows(&self, area: Area) -> bool {
         self.panels.open.values().any(|open| open.area == area)
     }
-}
-
-// The line for the closed panel's summary, and the facts of the audit entry.
-fn change_texts(
-    key: Key,
-    member: NonZeroU64,
-    old: &SettingValue,
-    new: &SettingValue,
-) -> (String, Vec<(&'static str, String)>) {
-    if let (SettingValue::Words(before), SettingValue::Words(after)) = (old, new) {
-        let added = after.iter().filter(|word| !before.contains(word)).count();
-        let removed = before.iter().filter(|word| !after.contains(word)).count();
-        let changed = format!(
-            "<@{member}> changed the {}: {added} added, {removed} removed",
-            key.label()
-        );
-        let facts = vec![
-            ("Added", added.to_string()),
-            ("Removed", removed.to_string()),
-        ];
-        return (changed, facts);
-    }
-    let (old, new) = (old.describe(), new.describe());
-    (
-        format!("<@{member}> changed the {}: {old} → {new}", key.label()),
-        vec![("Before", old), ("After", new)],
-    )
-}
-
-// The audit entry of an admin's change on the panel, beside the admin's avatar.
-pub(super) fn setting_entry(
-    by: &PanelInput,
-    setting: &str,
-    page: Area,
-    facts: Vec<(&str, String)>,
-) -> Action {
-    Action::audit(Card::entry(
-        YELLOW,
-        Some(CardHead::Picture(by.avatar.clone())),
-        "Setting changed",
-        &format!("{setting} · {}", page.path()),
-        &facts,
-        &format!("By <@{}>", by.user),
-    ))
 }

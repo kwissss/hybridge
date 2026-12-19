@@ -17,6 +17,7 @@ mod chat_posts;
 mod closed;
 mod commands;
 mod components;
+mod config_change;
 mod connection;
 mod departures;
 mod directory;

@@ -6,7 +6,7 @@ use super::game_permissions::GamePermission;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Style, button};
 use super::setting::{KEYS, Key, Settings};
-use super::{Action, Core};
+use super::{Action, Core, RankRule};
 
 // A feature that the bridge runs only while it has what the feature needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,6 +61,8 @@ struct Row {
     what: &'static str,
     // The settings that the feature runs with. A new value starts it again.
     keys: fn(Key) -> bool,
+    // Whether the feature runs with the rank rules, so that confirmed rules start it again.
+    rules: bool,
     starts: &'static [Start],
 }
 
@@ -72,6 +74,7 @@ fn row(feature: Feature, area: Area, on: bool, need: Need, what: &'static str) -
         need,
         what,
         keys: |_| false,
+        rules: false,
         starts: &[],
     }
 }
@@ -93,6 +96,7 @@ pub(super) struct Disabled {
 // What each feature had before a change, so that the features that it lets run can start.
 pub(super) struct Able {
     settings: Settings,
+    rules: Vec<RankRule>,
     met: Vec<bool>,
 }
 
@@ -183,6 +187,7 @@ impl Core {
                 )
             },
             Row {
+                rules: true,
                 starts: &[Start::RunRanksAgain],
                 ..row(
                     AutoRanks,
@@ -277,13 +282,14 @@ impl Core {
     pub(super) fn able(&self) -> Able {
         Able {
             settings: self.settings.clone(),
+            rules: self.auto_ranks.rules.clone(),
             met: self.rows().iter().map(|row| self.met(&row.need)).collect(),
         }
     }
 
-    // A feature starts once it has what it needs, and again when a setting that it runs with
-    // changes. A granted permission, a new setting, and a game permission tried again are
-    // the same change.
+    // A feature starts once it has what it needs, and again when a setting or the rank rules
+    // that it runs with change. A granted permission, a new setting, new rules, and a game
+    // permission tried again are the same change.
     pub(super) fn start_able(&mut self, before: Able, now: Instant) -> Vec<Action> {
         let mut starts: Vec<Start> = self
             .rows()
@@ -291,6 +297,7 @@ impl Core {
             .zip(before.met)
             .filter(|(row, met)| {
                 (!met && self.met(&row.need))
+                    || (row.rules && before.rules != self.auto_ranks.rules)
                     || KEYS.into_iter().any(|key| {
                         (row.keys)(key) && before.settings.get(key) != self.settings.get(key)
                     })
