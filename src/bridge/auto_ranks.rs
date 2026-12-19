@@ -314,14 +314,7 @@ impl Core {
                 uuid: Some(promotion.uuid),
                 reason,
             };
-            let feature = Some(Feature::AutoRanks);
-            self.run_on_own(
-                &SETRANK,
-                &promotion.name,
-                promotion.to.as_str(),
-                owner,
-                feature,
-            );
+            self.run_on_own(&SETRANK, &promotion.name, promotion.to.as_str(), owner);
         }
         actions
     }

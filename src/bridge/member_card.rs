@@ -4,7 +4,7 @@ use std::time::Instant;
 use super::bans::Ban;
 use super::cards::{YELLOW, escaped, head, unix};
 use super::commands::confirmations::{CANCELLED, EXPIRED, check_modal};
-use super::commands::{Definition, ModerationCommand, bans, guild};
+use super::commands::{Definition, ModerationCommand, Run, bans, guild};
 use super::components::BUTTONS_IN_A_ROW;
 use super::game_permissions::GamePermission;
 use super::guild_ranks::GUILD_MASTER;
@@ -36,11 +36,26 @@ struct CardAction {
     label: &'static str,
     emoji: &'static str,
     danger: bool,
+}
+
+impl CardAction {
     // The bridge account's guild permission for the command in the game. None for a ban, which
     // only Hybridge keeps.
-    permission: Option<GamePermission>,
+    fn permission(&self) -> Option<GamePermission> {
+        match &self.definition.run {
+            Run::Guild(guild) => guild.permission,
+            _ => None,
+        }
+    }
+
     // A form asks for the arguments after the player, with these labels.
-    fields: &'static [&'static str],
+    fn fields(&self) -> &'static [&'static str] {
+        match &self.definition.run {
+            Run::Guild(guild) => guild.second.labels(),
+            // A ban, the one button that runs no guild command.
+            _ => &["Reason", "Duration, such as 30d. Empty for forever"],
+        }
+    }
 }
 
 const ACTIONS: [CardAction; 7] = [
@@ -49,56 +64,42 @@ const ACTIONS: [CardAction; 7] = [
         label: "Promote",
         emoji: "⬆️",
         danger: false,
-        permission: Some(GamePermission::ChangeRanks),
-        fields: &[],
     },
     CardAction {
         definition: &guild::DEMOTE,
         label: "Demote",
         emoji: "⬇️",
         danger: false,
-        permission: Some(GamePermission::ChangeRanks),
-        fields: &[],
     },
     CardAction {
         definition: &guild::SETRANK,
         label: "Set rank",
         emoji: "🎖️",
         danger: false,
-        permission: Some(GamePermission::ChangeRanks),
-        fields: &["Rank"],
     },
     CardAction {
         definition: &guild::MUTE,
         label: "Mute",
         emoji: "🔇",
         danger: false,
-        permission: Some(GamePermission::MuteMembers),
-        fields: &["Duration, such as 30m or 2 weeks"],
     },
     CardAction {
         definition: &guild::UNMUTE,
         label: "Unmute",
         emoji: "🔊",
         danger: false,
-        permission: Some(GamePermission::MuteMembers),
-        fields: &[],
     },
     CardAction {
         definition: &guild::KICK,
         label: "Kick",
         emoji: "👢",
         danger: true,
-        permission: Some(GamePermission::Kick),
-        fields: &["Reason"],
     },
     CardAction {
         definition: &bans::BAN,
         label: "Ban",
         emoji: "🔨",
         danger: true,
-        permission: None,
-        fields: &["Reason", "Duration, such as 30d. Empty for forever"],
     },
 ];
 
@@ -378,7 +379,7 @@ impl Core {
         let player = self.card_player(shown);
         let card = shown.id;
         let arguments = vec![player.clone()];
-        if action.fields.is_empty() {
+        if action.fields().is_empty() {
             return self.run_from_card(panel, action.definition, arguments, asker, reply, now);
         }
         // A form that the first gate would refuse wastes the member's time.
@@ -386,7 +387,7 @@ impl Core {
             return Answer::Redraw(refused);
         }
         let fields = action
-            .fields
+            .fields()
             .iter()
             .zip(&action.definition.arguments[1..])
             .map(|(label, argument)| FormField {
@@ -489,12 +490,29 @@ impl Core {
         Answer::Redraw(actions)
     }
 
+    // The permissions that the card's grey buttons need, which its Check again tries again.
+    pub(super) fn card_lacks(&self, panel: NonZeroU64) -> Vec<GamePermission> {
+        let Some(shown) = self.members.cards.get(&panel) else {
+            return vec![];
+        };
+        let beyond_reach = self.beyond_reach(shown.uuid);
+        ACTIONS
+            .iter()
+            .filter_map(
+                |action| match self.grey(action, &shown.roles, beyond_reach) {
+                    Some(Grey::Permission(permission)) => Some(permission),
+                    _ => None,
+                },
+            )
+            .collect()
+    }
+
     // The card keeps to the roles, so Manage Server, which opens the panel, counts for nothing.
     fn grey(&self, action: &CardAction, roles: &[NonZeroU64], beyond_reach: bool) -> Option<Grey> {
         if self.level_for(roles, action.definition) < action.definition.level {
             return Some(Grey::Level);
         }
-        let permission = action.permission?;
+        let permission = action.permission()?;
         if beyond_reach {
             return Some(Grey::Rank);
         }

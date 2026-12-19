@@ -64,7 +64,10 @@ impl Core {
                     && self.bridge_account.can_speak()
                 {
                     let caller = Caller::Discord(message.user);
-                    let invocation = Invocation::in_game(definition, arguments, caller, chat);
+                    let invocation = Invocation {
+                        origin: Some(origin),
+                        ..Invocation::in_game(definition, arguments, caller, chat)
+                    };
                     actions.extend(self.run_command(invocation, now));
                 }
                 actions
