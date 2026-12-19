@@ -94,17 +94,17 @@ fn the_bridge_account_does_not_welcome_itself() {
 #[test]
 fn an_admin_turns_the_welcome_message_on_and_writes_it_in_config() {
     let (mut core, now) = ready_core();
-    let opened = core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
-    let shown = text(panel_of(&opened));
-    assert!(shown.contains("**Welcome message**"), "{shown}");
-    assert!(
-        shown.contains("`Welcome to the guild, {player}!`"),
-        "{shown}"
-    );
+    core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
     let actions = core.handle(click("toggle:joining.welcome", &[], "b1"), now);
     assert_eq!(
         audits(&actions),
         ["Welcome message · Members › Joining\n**Before:** off\n**After:** on"]
+    );
+    let shown = text(panel_of(&actions));
+    assert!(shown.contains("**Welcome message**"), "{shown}");
+    assert!(
+        shown.contains("`Welcome to the guild, {player}!`"),
+        "{shown}"
     );
     let form = core.handle(click("form:joining.welcome_template", &[], "b2"), now);
     assert_eq!(

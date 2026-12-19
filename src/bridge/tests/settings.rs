@@ -71,8 +71,9 @@ fn cancel_returns_the_reset_row_and_changes_nothing() {
 #[test]
 fn each_page_shows_each_of_its_settings() {
     let var = |key: Key| format!("HYBRIDGE__{}", key.name().to_uppercase());
+    // The welcome message shows only while Welcome is on.
     let (mut core, now) = ready_core_with(
-        settings().with_sources(
+        settings().with_welcome(true).with_sources(
             KEYS.into_iter()
                 .map(|key| (key, Source::Env { var: var(key) }))
                 .collect(),
