@@ -5,7 +5,8 @@ use super::bans::BAN;
 use super::guild::{DEMOTE, KICK};
 use super::moderation::Waiting;
 use super::{Definition, Level, audit_entry, failure_card, find};
-use crate::bridge::cards::{RED, YELLOW, unix};
+use crate::bridge::audit_entries::moderation_entry;
+use crate::bridge::cards::{RED, YELLOW, escaped, unix};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::officer_actions::{Lookup, OfficerAction, Reply, Work};
 use crate::bridge::posts::Owner;
@@ -307,19 +308,30 @@ impl Core {
                  command again if it is still needed.",
                 request.command
             );
+            let ended = "The bridge restarted, so the request ended.";
+            let entry = match request.player_uuid {
+                Some(uuid) => {
+                    let facts = [
+                        ("Player", escaped(self.shown_name(&uuid))),
+                        ("By", format!("<@{}>", request.officer)),
+                    ];
+                    moderation_entry(title, ended, YELLOW, Some(uuid), &facts)
+                }
+                None => Action::audit(audit_entry(
+                    title,
+                    request.officer,
+                    &request.command,
+                    ended,
+                    YELLOW,
+                )),
+            };
             actions.extend([
                 Action::EditMessage {
                     message: request.post,
                     card: Card::titled(title, RESTARTED, YELLOW),
                     enabled: true,
                 },
-                Action::audit(audit_entry(
-                    title,
-                    request.officer,
-                    &request.command,
-                    "The bridge restarted, so the request ended.",
-                    YELLOW,
-                )),
+                entry,
                 Action::DirectMessage {
                     member: request.officer,
                     card: Card::new(RED, request.player_uuid, vec![told], Vec::new()),
