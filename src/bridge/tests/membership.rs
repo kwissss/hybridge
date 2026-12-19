@@ -218,6 +218,35 @@ fn join_answers_with_the_accounts_own_join() {
     );
 }
 
+// Hypixel shows the join to the guild and to the account, in either order.
+#[test]
+fn join_answers_once_with_the_first_of_the_two_join_lines() {
+    let you_joined = "You joined MyGuild!";
+    for (lines, reply) in [
+        (
+            [super::account_joins::you_joined(), line(JOINED)],
+            you_joined,
+        ),
+        ([line(JOINED), super::account_joins::you_joined()], JOINED),
+    ] {
+        let (mut core, now) = ready_core();
+        core.handle(line("You must be in a guild to use this command!"), now);
+        let asked = core.handle(admin_slash("join", &["MyGuild"]), now);
+        sends_over_time(&mut core, asked, now);
+        let later = now + Duration::from_secs(5);
+        let answers: Vec<Action> = lines
+            .into_iter()
+            .flat_map(|event| core.handle(event, later))
+            .filter(|action| matches!(action, Action::EditResponse { .. }))
+            .collect();
+        assert_eq!(
+            answers,
+            [super::moderation::result("t1", "Join", reply, GREEN)],
+            "{reply}"
+        );
+    }
+}
+
 fn title(command: &str) -> String {
     let mut title = command.to_string();
     title[..1].make_ascii_uppercase();

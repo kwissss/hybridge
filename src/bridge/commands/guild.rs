@@ -432,9 +432,9 @@ fn accepted(reply: &Reply) -> bool {
     names_player(reply, &[" joined the guild!"])
 }
 
-// The guild announces the bridge account's own join.
+// The guild announces the bridge account's own join, and Hypixel shows it to the account.
 fn joined(reply: &Reply) -> bool {
-    reply.by_bridge && reply.line.contains(" joined the guild!")
+    reply.account_joined || reply.by_bridge && reply.line.contains(" joined the guild!")
 }
 
 fn left(reply: &Reply) -> bool {

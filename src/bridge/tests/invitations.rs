@@ -181,6 +181,26 @@ fn an_admin_accepts_an_invitation_with_the_button() {
 }
 
 #[test]
+fn the_accounts_own_join_line_answers_the_accept_button() {
+    let (mut core, now) = kicked_core();
+    let pressed = core.handle(admin_press(), now);
+    sends_over_time(&mut core, pressed, now);
+    let you_joined = "You joined MyGuild!";
+    let answered = core.handle(super::account_joins::you_joined(), now);
+    assert!(
+        answered.contains(&result("b1", "Accept invitation", you_joined, GREEN)),
+        "{answered:?}"
+    );
+    let again = core.handle(line(JOINED), now);
+    assert!(
+        !again
+            .iter()
+            .any(|action| matches!(action, Action::EditResponse { .. })),
+        "{again:?}"
+    );
+}
+
+#[test]
 fn manage_server_is_enough_to_accept_an_invitation() {
     let (mut core, now) = kicked_core();
     assert!(

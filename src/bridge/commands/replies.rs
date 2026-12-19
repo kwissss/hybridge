@@ -65,8 +65,13 @@ pub(in crate::bridge) fn answer(
     succeeded: fn(&Reply) -> bool,
     player: &str,
     line: &str,
+    colors: &[(usize, u32)],
     bridge_account: Option<&str>,
 ) -> Option<(String, bool)> {
+    let account_joined = matches!(
+        chat_line::parse_colored(line, colors),
+        Some(ChatLine::AccountJoined { .. })
+    );
     // Hypixel sometimes glues the closing dashed line to the reply.
     let parts = line
         .lines()
@@ -78,6 +83,7 @@ pub(in crate::bridge) fn answer(
             line: part,
             player,
             by_bridge,
+            account_joined,
         };
         if succeeded(&reply) {
             // A reply in guild chat, such as slow chat's, keeps only its text.
