@@ -33,7 +33,7 @@ One running instance that connects exactly one guild to exactly one Discord serv
 _Avoid_: Bot (ambiguous between the Minecraft and Discord sides)
 
 **Bridge account**:
-The Minecraft account that the bridge logs in with to read and write guild chat and officer chat. It is a member of the guild. In running text, "bot" also works where the Minecraft side is clear.
+The Minecraft account that the bridge logs in with to read and write guild chat and officer chat. It is a member of the guild. In running text, "bot" also works where the Minecraft side is clear. When Hypixel tells the bridge account that it left its guild or was kicked from it, the bridge holds the account as outside a guild at once and alerts admins. Guild chat with the same words changes nothing.
 _Avoid_: Alt
 
 **Bridge channel**:

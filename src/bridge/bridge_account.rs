@@ -140,6 +140,11 @@ impl BridgeAccount {
         self.set(state, reply, now)
     }
 
+    // Hypixel told the account that it left its guild or was kicked from it.
+    pub(super) fn left(&mut self, reply: &str, now: Instant) -> Vec<Action> {
+        self.set(AccountState::OutsideGuild, reply, now)
+    }
+
     // Whether the online line is due again, to see if a mute has ended.
     pub(super) fn speak_check_due(&mut self, now: Instant) -> bool {
         self.next_speak_check
@@ -150,6 +155,10 @@ impl BridgeAccount {
     fn set(&mut self, state: AccountState, reply: &str, now: Instant) -> Vec<Action> {
         self.next_speak_check =
             (state != AccountState::Speaking).then(|| now + SPEAK_CHECK_INTERVAL);
+        // A join that ends before the account spoke in the guild is over.
+        if state == AccountState::OutsideGuild {
+            self.joining = false;
+        }
         let before = self.state.replace(state);
         if before == Some(state) {
             return vec![];

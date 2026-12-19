@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use super::cards::escaped;
 use super::chat_authors::Author;
 use super::commands::{officer_prefix, works_in_game};
 use super::{
@@ -57,6 +58,7 @@ impl Core {
                 self.account_joined(Some(guild));
                 vec![]
             }
+            Some(ChatLine::AccountLeft { text }) => self.bridge_account.left(&escaped(&text), now),
             Some(ChatLine::List(list_line)) => {
                 self.collect_online(list_line);
                 vec![]

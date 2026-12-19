@@ -90,6 +90,10 @@ pub enum ChatLine {
     AccountJoined {
         guild: String,
     },
+    // What Hypixel shows only the bridge account when it leaves its guild or is kicked.
+    AccountLeft {
+        text: String,
+    },
 }
 
 // Whether a guild notification is good or bad news for the guild.
@@ -405,6 +409,9 @@ pub fn parse(line: &str) -> Option<ChatLine> {
     if let Some(&(_, rejection)) = rejection {
         return Some(ChatLine::Rejected(rejection));
     }
+    if let Some(left) = account_left(line) {
+        return Some(left);
+    }
     // Hypixel frames a join request with dashed lines and a hint to accept it.
     let request = line
         .lines()
@@ -432,6 +439,23 @@ pub fn parse(line: &str) -> Option<ChatLine> {
     }
     // A player's chat line can contain anything, so it goes before the list lines.
     parse_message(line).or_else(|| parse_list(line).map(ChatLine::List))
+}
+
+// Hypixel writes player names without colons, so a line with one is chat. "You left the
+// guild!" would otherwise read as the leave of a player named You.
+fn account_left(line: &str) -> Option<ChatLine> {
+    if line.contains(':') {
+        return None;
+    }
+    line.lines()
+        .map(str::trim)
+        .find(|part| {
+            *part == "You left the guild!"
+                || part
+                    .strip_prefix("You were kicked from the guild by ")
+                    .is_some_and(|kicker| !kicker.is_empty())
+        })
+        .map(|text| ChatLine::AccountLeft { text: text.into() })
 }
 
 fn parse_message(line: &str) -> Option<ChatLine> {
