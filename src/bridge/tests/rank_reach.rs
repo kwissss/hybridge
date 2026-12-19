@@ -95,6 +95,7 @@ fn preview_rows(list: Vec<Event>) -> Vec<String> {
     let (mut core, now, _) = opened_with((settings(), guild_members()), list);
     preview(&mut core, now)
         .lines()
+        .skip_while(|line| *line != "### Preview")
         .filter(|line| line.starts_with("**"))
         .map(String::from)
         .collect()

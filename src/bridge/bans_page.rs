@@ -93,12 +93,15 @@ impl Core {
                 )
             },
         ));
-        blocks.push(Block::Buttons(vec![button(
-            panel,
-            Control::Page(Area::Bans, "add".into()),
-            "Add ban",
-            Style::Secondary,
-        )]));
+        blocks.push(Block::Section {
+            text: "**Add ban**\nAsks for the player, a reason, and how long.".into(),
+            button: button(
+                panel,
+                Control::Page(Area::Bans, "add".into()),
+                "Add",
+                Style::Secondary,
+            ),
+        });
         blocks
     }
 

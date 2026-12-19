@@ -2,7 +2,7 @@ use super::joining_page::{audit_texts, private_text};
 use super::members_page::{
     BRIDGE_ACCOUNT, HYPIXEL_GUILD, edited, feed, four_members, list_of, listed,
 };
-use super::panel::{click, input, labels, linked_pages, panel_of, text};
+use super::panel::{click, input, linked_pages, panel_of, text, values};
 use super::player_directory::{MOJANG_BOB, guild_with};
 use super::*;
 
@@ -15,7 +15,8 @@ pub(super) fn buttons(panel: &Panel) -> Vec<(&str, &str, Style)> {
         .blocks
         .iter()
         .filter_map(|block| match block {
-            Block::Buttons(buttons) => Some(buttons),
+            Block::Buttons(buttons) => Some(buttons.iter().collect()),
+            Block::Section { button, .. } => Some(vec![button]),
             _ => None,
         })
         .flatten()
@@ -46,11 +47,11 @@ fn officers_can_neither_open_the_purge_nor_press_its_buttons() {
 fn with_a_key_admins_set_each_condition_in_a_form() {
     let (mut core, now) = ready_core();
     assert_eq!(
-        labels(panel_of(&admin_opens(&mut core, now)))[..3],
+        values(panel_of(&admin_opens(&mut core, now)))[..3],
         [
-            "Last seen within: off",
-            "Guild experience in 7 days: off",
-            "New members safe for: off",
+            ("Last seen within", "Off"),
+            ("Guild experience in 7 days", "Off"),
+            ("New members safe for", "Off"),
         ]
     );
     let form = core.handle(click("form:purge.min_experience", &[], "b1"), now);
@@ -110,10 +111,10 @@ fn with_a_key_admins_set_each_condition_in_a_form() {
     }
     let page = core.handle(click("area:purge", &[], "b4"), now);
     assert_eq!(
-        labels(panel_of(&page))[..2],
+        values(panel_of(&page))[..2],
         [
-            "Last seen within: 30 days",
-            "Guild experience in 7 days: 50,000",
+            ("Last seen within", "30 days"),
+            ("Guild experience in 7 days", "50,000"),
         ]
     );
 }
@@ -124,8 +125,11 @@ fn without_a_key_only_the_last_seen_condition_is_offered() {
     let opened = admin_opens(&mut core, now);
     let shown = text(panel_of(&opened));
     assert_eq!(
-        labels(panel_of(&opened))[..2],
-        ["Last seen within: off", "Find members to purge"]
+        values(panel_of(&opened)),
+        [
+            ("Last seen within", "Off"),
+            ("Find members to purge", "Find")
+        ]
     );
     assert!(
         shown.contains("-# The other stay conditions need a Hypixel API key."),

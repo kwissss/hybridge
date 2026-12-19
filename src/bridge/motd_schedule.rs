@@ -94,13 +94,11 @@ impl Core {
             let cancel = button(panel, control("cancel"), "Cancel schedule", Style::Danger);
             (text, schedule, vec![cancel])
         } else {
-            let schedule = button(
-                panel,
-                control("schedule"),
-                "Schedule MOTD",
-                Style::Secondary,
-            );
-            return vec![Block::Buttons(vec![schedule])];
+            return vec![Block::Section {
+                text: "**Schedule MOTD**\nShows a MOTD for a set time, then puts the old one back."
+                    .into(),
+                button: button(panel, control("schedule"), "Schedule", Style::Secondary),
+            }];
         };
         vec![
             Block::Divider { big: false },

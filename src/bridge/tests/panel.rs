@@ -57,17 +57,33 @@ pub(super) fn text(panel: &Panel) -> String {
     lines.join("\n")
 }
 
-// The labels of the panel's buttons in rows, which show the values of most settings.
+// The labels of the panel's buttons in rows and sections, which show the values of most
+// settings.
 pub(super) fn labels(panel: &Panel) -> Vec<&str> {
     panel
         .blocks
         .iter()
+        .flat_map(|block| match block {
+            Block::Buttons(buttons) => buttons.iter().collect(),
+            Block::Section { button, .. } => vec![button],
+            _ => Vec::new(),
+        })
+        .map(|button| button.label.as_str())
+        .collect()
+}
+
+// The name and the button of each section, which show a setting's value or a page's action.
+pub(super) fn values(panel: &Panel) -> Vec<(&str, &str)> {
+    panel
+        .blocks
+        .iter()
         .filter_map(|block| match block {
-            Block::Buttons(buttons) => Some(buttons),
+            Block::Section { text, button } => {
+                let name = text.lines().next()?;
+                Some((name.trim_matches('*'), button.label.as_str()))
+            }
             _ => None,
         })
-        .flatten()
-        .map(|button| button.label.as_str())
         .collect()
 }
 
@@ -216,7 +232,7 @@ fn a_setting_from_the_environment_is_locked() {
     let page = core.handle(click("area:channels", &[], "b2"), now);
     let shown = text(panel_of(&page));
     assert!(
-        shown.contains("**Officer channel: <#43>** 🔒\n-# Set by `HYBRIDGE__DISCORD__OFFICER_CHANNEL` on the host."),
+        shown.contains("**Officer channel: <#43>** 🔒\nOfficer chat shows here, and messages here go to the game.\n-# Set by `HYBRIDGE__DISCORD__OFFICER_CHANNEL` on the host."),
         "{shown}"
     );
     let pickers = panel_of(&page)
@@ -256,10 +272,7 @@ fn filtered_words_stay_out_of_the_panel_and_the_audit_entry() {
     );
     let relay = core.handle(click("area:messages", &[], "b4"), now);
     let shown = text(panel_of(&relay));
-    assert!(
-        labels(panel_of(&relay)).contains(&"Filtered words: 2"),
-        "{shown}"
-    );
+    assert!(labels(panel_of(&relay)).contains(&"2 words"), "{shown}");
     let overview = text(panel_of(
         &core.handle(click("area:overview", &[], "b5"), now),
     ));

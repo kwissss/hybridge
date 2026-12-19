@@ -7,15 +7,16 @@ use super::panel_view::{Block, PanelButton, Select, Style, button};
 use super::rank_picker::same_rank;
 use super::setting::{Key, SettingValue};
 
-// How a page shows a setting: a title, a note after it, and the word on its control, which is
-// the menu's placeholder or the form button's label. The setting's kind picks the control. A
-// setting whose value fits on a button shows only a button, "{title}: {value}". "{value}" in
-// the note becomes the setting's value.
+// How a page shows a setting: a title, a line under it that says what the setting does, and the
+// word on its control, which is the menu's placeholder or the form button's label. The setting's
+// kind picks the control. A setting whose value fits on a button shows the value on the button
+// beside its title and line, or in a group's row "{title}: {value}". "{value}" in the note
+// becomes the setting's value.
 pub(super) struct Field {
     title: &'static str,
     note: &'static str,
     control: &'static str,
-    // A heading and text over the settings of a group on the page.
+    // A heading and text over the settings of a group on the page, whose buttons share rows.
     group: Option<&'static str>,
     // Whether the title and note show over the control. The page's heading can explain a
     // control instead, which keeps the page within Discord's component limit.
@@ -32,8 +33,8 @@ pub(super) const fn field(title: &'static str, note: &'static str, control: &'st
     }
 }
 
-pub(super) const fn on_button(title: &'static str) -> Field {
-    field(title, "", "")
+pub(super) const fn on_button(title: &'static str, note: &'static str) -> Field {
+    field(title, note, "")
 }
 
 impl Field {
@@ -74,7 +75,7 @@ impl Core {
         blocks
     }
 
-    // The settings in their order, where the buttons of settings next to each other share rows.
+    // The settings in their order, where the buttons of a group's settings share rows.
     pub(super) fn some_setting_fields(&self, panel: NonZeroU64, keys: &[Key]) -> Vec<Block> {
         let mut blocks = Vec::new();
         let mut row = false;
@@ -84,10 +85,11 @@ impl Core {
         blocks
     }
 
-    // Adds the setting's blocks, and its button to the last row when that is a row of value
-    // buttons. Says whether the setting added a value button.
+    // Adds the setting's blocks, and a group's button to the last row when that is a row of value
+    // buttons. Says whether the setting added a button to a row.
     fn add_field(&self, blocks: &mut Vec<Block>, panel: NonZeroU64, key: Key, row: bool) -> bool {
-        let Some(button) = self.value_button(panel, key) else {
+        let grouped = key.field().group.is_some();
+        let Some(button) = self.value_button(panel, key).filter(|_| grouped) else {
             blocks.extend(self.setting_field(panel, key));
             return false;
         };
@@ -106,7 +108,12 @@ impl Core {
             return None;
         }
         let value = self.settings.get(key);
-        let label = format!("{}: {}", key.field().title, value.on_button()?);
+        let shown = value.on_button()?;
+        let field = key.field();
+        let label = match field.group {
+            Some(_) => format!("{}: {shown}", field.title),
+            None => capitalized(&shown),
+        };
         Some(match value {
             SettingValue::Flag(on) => button(
                 panel,
@@ -119,26 +126,36 @@ impl Core {
     }
 
     pub(super) fn setting_field(&self, panel: NonZeroU64, key: Key) -> Vec<Block> {
-        if let Some(button) = self.value_button(panel, key) {
-            return vec![Block::Buttons(vec![button])];
-        }
         let field = key.field();
         let value = self.settings.get(key);
         let described = value.describe();
+        let note = field.note.replace("{value}", &described);
+        let line = if note.is_empty() {
+            format!("**{}**", field.title)
+        } else {
+            format!("**{}**\n{note}", field.title)
+        };
+        if let Some(button) = self.value_button(panel, key) {
+            return vec![match field.group {
+                Some(_) => Block::Buttons(vec![button]),
+                None => Block::Section { text: line, button },
+            }];
+        }
         if let Some(variable) = self.settings.locked(key) {
+            // A note that shows the value itself would show it twice.
+            let note = if note.is_empty() || note == described {
+                String::new()
+            } else {
+                format!("\n{note}")
+            };
             return vec![Block::Text(format!(
-                "**{}: {described}** 🔒\n-# Set by `{variable}` on the host.",
+                "**{}: {described}** 🔒{note}\n-# Set by `{variable}` on the host.",
                 field.title
             ))];
         }
-        let note = field.note.replace("{value}", &described);
         let mut blocks = Vec::new();
         if field.line {
-            blocks.push(Block::Text(if note.is_empty() {
-                format!("**{}**", field.title)
-            } else {
-                format!("**{}**: {note}", field.title)
-            }));
+            blocks.push(Block::Text(line.clone()));
         }
         let id = Control::Set(key).id(panel);
         let placeholder = field.control.to_string();
@@ -174,12 +191,12 @@ impl Core {
             }
             // The page draws a button for each rank.
             SettingValue::RankList(_) => return blocks,
-            _ => Block::Buttons(vec![button(
-                panel,
-                Control::Form(key),
-                field.control,
-                Style::Secondary,
-            )]),
+            _ => {
+                return vec![Block::Section {
+                    text: line,
+                    button: button(panel, Control::Form(key), field.control, Style::Secondary),
+                }];
+            }
         });
         blocks
     }
@@ -206,4 +223,11 @@ impl Core {
         }
         blocks
     }
+}
+
+fn capitalized(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
 }

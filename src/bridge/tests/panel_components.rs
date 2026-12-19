@@ -235,6 +235,46 @@ fn every_page_stays_within_its_field_budget() {
     assert_eq!(over, Vec::<String>::new());
 }
 
+// Whether the control changes a setting from the table.
+fn changes_a_setting(id: &str) -> bool {
+    matches!(id.split(':').nth(2), Some("set" | "toggle" | "form"))
+}
+
+// A setting's control is a section with the setting's name and a line, or sits under a text that
+// says what the setting, or its group, does.
+#[test]
+fn every_setting_on_every_page_has_a_line_that_says_what_it_does() {
+    let (mut core, now) = ready_core_with(configured());
+    read_many_ranks(&mut core, now);
+    let mut bare = Vec::new();
+    for (name, panel) in drawn(&mut core, now, &[ADMIN_ROLE], false) {
+        let mut above = "";
+        for block in &panel.blocks {
+            let (ids, explained): (Vec<&str>, bool) = match block {
+                Block::Section { text, button } => (vec![&button.id], text.contains('\n')),
+                Block::Buttons(buttons) => (
+                    buttons.iter().map(|button| button.id.as_str()).collect(),
+                    above.contains('\n'),
+                ),
+                Block::Select(Select::Roles { id, .. } | Select::Channel { id, .. })
+                | Block::Select(Select::Choice { id, .. }) => (vec![id], above.contains('\n')),
+                _ => (Vec::new(), true),
+            };
+            let unexplained = ids.into_iter().filter(|id| changes_a_setting(id));
+            bare.extend(
+                unexplained
+                    .filter(|_| !explained)
+                    .map(|id| format!("{name}: {id}")),
+            );
+            above = match block {
+                Block::Text(text) => text,
+                _ => "",
+            };
+        }
+    }
+    assert_eq!(bare, Vec::<String>::new());
+}
+
 #[test]
 fn a_control_that_does_not_fit_its_setting_says_to_open_the_panel_again() {
     let (mut core, now) = ready_core();

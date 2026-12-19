@@ -133,55 +133,77 @@ const APPROVALS: &str = "### Approval requests\nNeeds a second officer's OK.";
 settings! {
     GuildChannel guild_channel with_guild_channel: Channel(Option<NonZeroU64>) = None,
         "discord.guild_channel", "guild channel", Channels, None,
-        field("Guild channel", "", "Guild channel");
+        field(
+            "Guild channel",
+            "Guild chat shows here, and messages here go to the game.",
+            "Guild channel",
+        );
     OfficerChannel officer_channel with_officer_channel: Channel(Option<NonZeroU64>) = None,
         "discord.officer_channel", "officer channel", Channels, None,
-        field("Officer channel", "", "Officer channel");
+        field(
+            "Officer channel",
+            "Officer chat shows here, and messages here go to the game.",
+            "Officer channel",
+        );
     LogChannel log_channel with_log_channel: Channel(Option<NonZeroU64>) = None,
         "discord.log_channel", "log channel", BridgeTopic, None,
-        field("Log", "alerts and audit entries.", "Log channel");
+        field("Log", "Alerts and audit entries show here.", "Log channel");
     NotificationChannel notification_channel with_notification_channel: ChannelOrGuild(Option<NonZeroU64>) = None,
         "guild_notifications.channel", "guild notifications channel", Channels, None,
-        field("Guild notifications", "", "Same as guild channel");
+        field(
+            "Guild notifications",
+            "Joins, leaves, and rank changes show here.",
+            "Same as guild channel",
+        );
     OfficerRoles officer_roles with_officer_roles: Roles(Vec<NonZeroU64>) -> &[NonZeroU64] = Vec::new(),
         "discord.officer_roles", "officer roles", Access, None,
-        field("Officer roles", "can moderate and see officer chat.", "Officer roles");
+        field("Officer roles", "Can moderate and see officer chat.", "Officer roles");
     AdminRoles admin_roles with_admin_roles: Roles(Vec<NonZeroU64>) -> &[NonZeroU64] = Vec::new(),
         "discord.admin_roles", "admin roles", Access, None,
-        field("Admin roles", "can also change settings.", "Admin roles");
+        field("Admin roles", "Can also change settings.", "Admin roles");
     // The roles and the nicknames of role sync are each off without their setting.
     VerifiedRole verified_role with_verified_role: Role(Option<NonZeroU64>) = None,
         "discord.verified_role", "verified role", Roles, None,
-        field("Verified role", "every linked member.", "Verified role");
+        field("Verified role", "Every linked member gets it.", "Verified role");
     GuildMemberRoles guild_member_roles with_guild_member_roles: Roles(Vec<NonZeroU64>) -> &[NonZeroU64] = Vec::new(),
         "discord.guild_member_roles", "guild member roles", Roles, None,
         field(
             "Guild member roles",
-            "linked members in the guild always have them.",
+            "Linked members in the guild always have them.",
             "Guild member roles",
         );
     // Given once on joining the guild or linking, so a member can take one off for good.
     JoinRoles join_roles with_join_roles: Roles(Vec<NonZeroU64>) -> &[NonZeroU64] = Vec::new(),
         "discord.join_roles", "join roles", Roles, None,
-        field("Join roles", "given once on joining the guild, taken on leaving.", "Join roles");
+        field("Join roles", "Given once on joining the guild, taken on leaving.", "Join roles");
     RankRoles rank_roles with_rank_roles: Ranks(Vec<(String, NonZeroU64)>) -> &[(String, NonZeroU64)] = Vec::new(),
         "discord.rank_roles", "rank roles", RankRoles, None,
         field("Rank roles", "", "").without_line();
     SyncNicknames sync_nicknames with_sync_nicknames: Flag(bool) = false,
         "discord.sync_nicknames", "nickname sync", Nicknames, None,
-        on_button("Nickname sync");
+        on_button(
+            "Nickname sync",
+            "Sets each linked member's nickname to their Minecraft name.",
+        );
     // Nickname sync leaves the nickname of a member with one of these roles alone.
     NicknameExemptRoles nickname_exempt_roles with_nickname_exempt_roles: Roles(Vec<NonZeroU64>) -> &[NonZeroU64] = Vec::new(),
         "discord.nickname_exempt_roles", "nickname exempt roles", Nicknames, None,
-        field("Nickname exempt roles", "", "Roles that keep their nickname").without_line();
+        field(
+            "Exceptions",
+            "Members with these roles keep their own nickname.",
+            "Roles that keep their nickname",
+        );
     // Links guild members whose Hypixel profile names their Discord account.
     AutoLink auto_link with_auto_link: Flag(bool) = true,
         "discord.auto_link", "auto-link", Roles, None,
-        on_button("Auto-link");
+        on_button(
+            "Auto-link",
+            "Links members whose Hypixel profile names their Discord account.",
+        );
     Prefix command_prefix with_command_prefix: Prefix(String) -> &str = DEFAULT_PREFIX.into(),
         "commands.prefix", "command prefix", Relay,
         short_form("Command prefix", "1 to 5 characters, no spaces", 5),
-        on_button("Command prefix");
+        on_button("Command prefix", "Goes before a command in chat.");
     FilteredWords filtered_words with_filtered_words: Words(Vec<String>) -> &[String] = Vec::new(),
         "relay.filtered_words", "filtered words", Relay,
         Some(Form {
@@ -190,33 +212,39 @@ settings! {
             long: true,
             max_length: 4000,
         }),
-        on_button("Filtered words");
+        on_button("Filtered words", "The game never sees these words.");
     ChatStyle chat_style with_chat_style: Style(ChatStyle) = ChatStyle::Embed,
         "relay.chat_style", "chat style", Relay, None,
-        field("Chat style", "how game chat looks on Discord.", "Pick one");
+        field("Chat style", "How game chat looks on Discord.", "Pick one");
     LinkEncoder link_encoder with_link_encoder: Links(LinkEncoder) = LinkEncoder::Pridge,
         "relay.link_encoder", "link format", Relay, None,
-        field("Links", "how Discord links look in the game.", "Pick one");
+        field("Links", "How Discord links look in the game.", "Pick one");
     LoginNotices login_notices with_login_notices: Logins(LoginNotices) = LoginNotices::Latest,
         "guild_notifications.logins", "login notices", Notifications, None,
         field(
             "Logins",
-            "latest only replaces a player's notice from the last hour.",
+            "Latest only replaces a player's notice from the last hour.",
             "Pick one",
         );
     // Accepts join requests from linked players who are not banned.
     AutoAccept auto_accept with_auto_accept: Flag(bool) = false,
         "joining.auto_accept", "auto-accept", Joining, None,
-        on_button("Auto-accept");
+        on_button(
+            "Auto-accept",
+            "Accepts join requests from linked players who aren't banned.",
+        );
     // The SkyBlock level that auto-accept asks for. 0 asks for none.
     MinLevel min_level with_min_level: Level(u16) = 0,
         "joining.min_level", "minimum SkyBlock level", Joining,
         short_form("Minimum SkyBlock level", "Level for auto-accept, 0 for none", 3),
-        on_button("Minimum level");
+        on_button(
+            "Minimum level",
+            "Auto-accept takes only players at this SkyBlock level or higher.",
+        );
     // Sends the welcome message in guild chat when a player joins the guild.
     Welcome welcome with_welcome: Flag(bool) = false,
         "joining.welcome", "welcome message", Joining, None,
-        on_button("Welcome");
+        on_button("Welcome", "Greets each new member in guild chat.");
     WelcomeTemplate welcome_template with_welcome_template: Template(String) -> &str = "Welcome to the guild, {player}!".into(),
         "joining.welcome_template", "welcome template", Joining,
         Some(Form {
@@ -229,63 +257,78 @@ settings! {
     // The waitlist is open while it has a channel for its sign-up message.
     WaitlistChannel waitlist_channel with_waitlist_channel: Channel(Option<NonZeroU64>) = None,
         "joining.waitlist_channel", "waitlist channel", Joining, None,
-        field("Waitlist", "the sign-up message goes in this channel.", "Closed");
+        field("Waitlist", "The sign-up message goes in this channel.", "Closed");
     // The longest inactivity notice that a member can set.
     MaxInactivity max_inactivity with_max_inactivity: Duration(Duration) = Duration::from_secs(30 * 86_400),
         "inactivity.max_duration", "longest inactivity notice", Members,
         short_form("Longest inactivity notice", "Duration, such as 30d or 2 weeks", 32),
-        on_button("Longest inactivity notice");
+        on_button(
+            "Longest inactivity notice",
+            "How long a member can be away with /inactivity.",
+        );
     // Each officer's kicks, mutes, and bans in 24 hours, or None for no limit.
     KickLimit kick_limit with_kick_limit: Limit(Option<u16>) = Some(10),
         "limits.kicks", "kick limit", Limits,
         short_form("Kick limit", "Kicks a day for each officer, or off", 5),
-        on_button("Kicks").in_group(LIMITS);
+        on_button("Kicks", "").in_group(LIMITS);
     MuteLimit mute_limit with_mute_limit: Limit(Option<u16>) = Some(20),
         "limits.mutes", "mute limit", Limits,
         short_form("Mute limit", "Mutes a day for each officer, or off", 5),
-        on_button("Mutes").in_group(LIMITS);
+        on_button("Mutes", "").in_group(LIMITS);
     BanLimit ban_limit with_ban_limit: Limit(Option<u16>) = Some(5),
         "limits.bans", "ban limit", Limits,
         short_form("Ban limit", "Bans a day for each officer, or off", 5),
-        on_button("Bans").in_group(LIMITS);
+        on_button("Bans", "").in_group(LIMITS);
     // Whether an officer's kick, ban, or demotion waits for a second officer.
     KickApproval kick_approval with_kick_approval: Flag(bool) = false,
         "approval.kick", "approval of kicks", Limits, None,
-        on_button("Kicks").in_group(APPROVALS);
+        on_button("Kicks", "").in_group(APPROVALS);
     BanApproval ban_approval with_ban_approval: Flag(bool) = false,
         "approval.ban", "approval of bans", Limits, None,
-        on_button("Bans").in_group(APPROVALS);
+        on_button("Bans", "").in_group(APPROVALS);
     DemoteApproval demote_approval with_demote_approval: Flag(bool) = false,
         "approval.demote", "approval of demotions", Limits, None,
-        on_button("Demotions").in_group(APPROVALS);
+        on_button("Demotions", "").in_group(APPROVALS);
     // The stay conditions of the purge: at most this many days since the member was last seen,
     // at least this much guild experience in the last 7 days, and the days that a new member is
     // never on the list.
     PurgeLastSeen last_seen_days with_last_seen_days: Condition(Option<u32>) = None,
         "purge.last_seen_days", "last seen condition", Purge,
         short_form("Last seen condition", "Most days since last seen, or off", 10),
-        on_button("Last seen within");
+        on_button(
+            "Last seen within",
+            "Members stay if they were seen in this many days.",
+        );
     PurgeExperience min_experience with_min_experience: Experience(Option<u32>) = None,
         "purge.min_experience", "guild experience condition", Purge,
         short_form("Guild experience condition", "Least guild experience in 7 days, or off", 10),
-        on_button("Guild experience in 7 days");
+        on_button(
+            "Guild experience in 7 days",
+            "Members stay with at least this much.",
+        );
     PurgeNewMembers new_member_days with_new_member_days: Condition(Option<u32>) = None,
         "purge.new_member_days", "new member protection", Purge,
         short_form("New member protection", "Days that a new member is protected, or off", 10),
-        on_button("New members safe for");
+        on_button(
+            "New members safe for",
+            "Members who joined this recently are never on the list.",
+        );
     ProtectedRanks protected_ranks with_protected_ranks: RankList(Vec<String>) -> &[String] = Vec::new(),
         "purge.protected_ranks", "protected ranks", Purge, None,
-        field("Protected ranks", "green ones are never on the list.", "");
+        field("Protected ranks", "Green ones are never on the list.", "");
     // Promotes members once a day by the confirmed rank rules.
     AutoRanks auto_ranks with_auto_ranks: Flag(bool) = false,
         "auto_ranks.enabled", "automatic ranks", AutoRanks, None,
-        on_button("Automatic ranks");
+        on_button(
+            "Automatic ranks",
+            "Once a day, moves members up to the highest rank whose conditions they meet.",
+        );
     HypixelStatus hypixel_status with_hypixel_status: Flag(bool) = true,
         "hypixel_news.status", "Hypixel status news", News, None,
-        on_button("Hypixel status");
+        on_button("Hypixel status", "Posts Hypixel outages and fixes.");
     SkyBlockUpdates skyblock_updates with_skyblock_updates: Flag(bool) = true,
         "hypixel_news.skyblock_updates", "SkyBlock update news", News, None,
-        on_button("SkyBlock updates");
+        on_button("SkyBlock updates", "Posts each new SkyBlock version.");
 }
 
 impl Settings {

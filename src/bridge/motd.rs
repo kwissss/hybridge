@@ -207,18 +207,21 @@ impl Core {
                 )));
             }
             Some(Ok(lines)) => {
-                let (text, label) = if lines.is_empty() {
-                    ("The guild has no MOTD yet.".into(), "Set MOTD")
+                let (text, name, label) = if lines.is_empty() {
+                    ("The guild has no MOTD yet.".into(), "Set MOTD", "Set")
                 } else {
-                    (numbered(lines), "Edit MOTD")
+                    (numbered(lines), "Edit MOTD", "Edit")
                 };
                 blocks.push(Block::Text(text));
-                blocks.push(Block::Buttons(vec![button(
-                    panel,
-                    Control::Page(Area::Motd, "edit".into()),
-                    label,
-                    Style::Secondary,
-                )]));
+                blocks.push(Block::Section {
+                    text: format!("**{name}**\nChanges the guild's MOTD now."),
+                    button: button(
+                        panel,
+                        Control::Page(Area::Motd, "edit".into()),
+                        label,
+                        Style::Secondary,
+                    ),
+                });
             }
         }
         blocks.extend(self.schedule_blocks(panel));

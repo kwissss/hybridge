@@ -23,12 +23,15 @@ pub(super) static PAGE: Page = Page {
                 Block::Divider { big: false },
             ];
             blocks.extend(core.setting_fields(panel, Area::Access));
-            blocks.push(Block::Buttons(vec![button(
-                panel,
-                Control::Area(Area::Permissions),
-                "Command permissions",
-                Style::Secondary,
-            )]));
+            blocks.push(Block::Section {
+                text: "**Command permissions**\nGives a role single moderation commands.".into(),
+                button: button(
+                    panel,
+                    Control::Area(Area::Permissions),
+                    "Edit",
+                    Style::Secondary,
+                ),
+            });
             blocks
         }),
     )

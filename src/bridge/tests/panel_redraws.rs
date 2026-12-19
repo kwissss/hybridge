@@ -1,4 +1,4 @@
-use super::panel::{input, labels, panel_of, text};
+use super::panel::{input, panel_of, text, values};
 use super::*;
 
 const OTHER_PANEL: u64 = 910;
@@ -41,7 +41,7 @@ fn a_change_on_one_panel_shows_on_the_other_open_panel_as_one_edit() {
     let (mut core, now) = two_panels_on_nicknames();
     let actions = core.handle(other("toggle:discord.sync_nicknames", "b2"), now);
     assert!(
-        labels(panel_of(&actions)).contains(&"Nickname sync: on"),
+        values(panel_of(&actions)).contains(&("Nickname sync", "On")),
         "{actions:?}"
     );
     let edits = edits(&actions);
@@ -49,9 +49,9 @@ fn a_change_on_one_panel_shows_on_the_other_open_panel_as_one_edit() {
         panic!("{edits:?}");
     };
     assert!(
-        labels(panel).contains(&"Nickname sync: on"),
+        values(panel).contains(&("Nickname sync", "On")),
         "{:?}",
-        labels(panel)
+        values(panel)
     );
 }
 
@@ -88,7 +88,7 @@ fn an_open_panel_gets_at_most_one_edit_in_2_seconds() {
     assert_eq!(edits(&first).len(), 1, "{first:?}");
     let soon = now + Duration::from_secs(1);
     let second = core.handle(other("toggle:discord.sync_nicknames", "b3"), soon);
-    assert!(labels(panel_of(&second)).contains(&"Nickname sync: off"));
+    assert!(values(panel_of(&second)).contains(&("Nickname sync", "Off")));
     assert_eq!(edits(&second), []);
     assert_eq!(
         edits(&core.handle(Event::Tick, now + Duration::from_millis(1900))),
@@ -100,9 +100,9 @@ fn an_open_panel_gets_at_most_one_edit_in_2_seconds() {
         panic!("{edits:?}");
     };
     assert!(
-        labels(panel).contains(&"Nickname sync: off"),
+        values(panel).contains(&("Nickname sync", "Off")),
         "{:?}",
-        labels(panel)
+        values(panel)
     );
 }
 

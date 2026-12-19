@@ -103,7 +103,7 @@ fn sections(panel: &Panel) -> usize {
     panel
         .blocks
         .iter()
-        .filter(|block| matches!(block, Block::Section { .. }))
+        .filter(|block| matches!(block, Block::Section { button, .. } if button.label == "Remove"))
         .count()
 }
 
