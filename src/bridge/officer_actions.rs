@@ -204,6 +204,9 @@ impl OfficerAction {
             Approval::By(approver) => format!("<@{approver}>"),
             _ => String::new(),
         };
-        format!("{approver} approved it. Running {}…", self.command)
+        format!(
+            "{approver} approved it. Running {}…",
+            super::cards::escaped(&self.command)
+        )
     }
 }

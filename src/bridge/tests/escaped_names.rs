@@ -1,5 +1,6 @@
 // An underscore in a Minecraft name starts italics on Discord, so each name in Discord text shows
 // escaped. A webhook's username and a menu option's label are plain text and stay as they are.
+use super::approvals::{SECOND_OFFICER, press_by, with_approval};
 use super::bans::{ban, core_with_ban};
 use super::members_page::{edited, feed, list_of, listed};
 use super::moderation::{modal_interaction, officer_slash, press, refused, result, submit};
@@ -258,10 +259,10 @@ fn a_ban_and_its_lift_escape_the_name() {
 }
 
 // Steve is a member under the name _Steve_K_, and officers may act up to Officer.
-fn ranked_steve_k() -> (Core, Instant) {
+fn ranked_steve_k(settings: Settings) -> (Core, Instant) {
     let mut kept = ranked_kept();
     kept.player_names[0].name = "_Steve_K_".into();
-    let (mut core, now) = ready_core_with(kept);
+    let (mut core, now) = ready_core_with((settings, kept));
     core.handle(slash("list", 9, "t0"), now);
     let list = list_of(vec![
         line("                             -- Guild Master --"),
@@ -277,7 +278,7 @@ fn ranked_steve_k() -> (Core, Instant) {
 // The form's description is plain text, so the name in it stays as it is.
 #[test]
 fn a_kicks_question_and_name_check_escape_the_name() {
-    let (mut core, now) = ranked_steve_k();
+    let (mut core, now) = ranked_steve_k(settings());
     let asked = core.handle(officer_slash("kick", &["_Steve_K_", "spam"], "t1"), now);
     let Action::Respond {
         response: Response::PrivateCard(question),
@@ -370,4 +371,97 @@ fn the_alert_of_a_reconnect_escapes_the_bridge_accounts_name() {
     let actions = core.handle(Event::Connected(Side::Minecraft), now);
     let text = "Connected to Hypixel as \\_Bridgy\\_.";
     assert!(actions.contains(&alert(text, GREEN)), "{actions:?}");
+}
+
+fn card_text(action: &Action) -> &str {
+    match action {
+        Action::Respond {
+            response: Response::UpdateCard(card) | Response::PrivateCard(card),
+            ..
+        }
+        | Action::DirectMessage { card, .. }
+        | Action::Post {
+            post: Post::Card { card, .. },
+            ..
+        } => &card.sections[0],
+        _ => panic!("no card: {action:?}"),
+    }
+}
+
+#[test]
+fn an_approval_request_escapes_the_command() {
+    let (mut core, now) = ranked_steve_k(with_approval());
+    let asked = core.handle(officer_slash("demote", &["_Steve_K_"], "t1"), now);
+    assert_eq!(
+        card_text(&asked[1]),
+        "**Demote**\n<@7> asks for /demote \\_Steve\\_K\\_. Another officer can approve it until <t:1700086403:f>."
+    );
+    let approved = core.handle(
+        press_by("approve:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
+        now + Duration::from_secs(1),
+    );
+    assert_eq!(
+        card_text(&approved[0]),
+        "**Demote**\n<@9> approved it. Running /demote \\_Steve\\_K\\_…"
+    );
+}
+
+#[test]
+fn a_denied_or_unanswered_request_escapes_the_command() {
+    let (mut core, now) = ranked_steve_k(with_approval());
+    core.handle(officer_slash("demote", &["_Steve_K_"], "t1"), now);
+    let denied = core.handle(
+        press_by("deny:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
+        now,
+    );
+    assert_eq!(
+        card_text(&denied[0]),
+        "**Demote**\n<@9> denied /demote \\_Steve\\_K\\_."
+    );
+    assert_eq!(
+        card_text(&denied[2]),
+        "<@9> denied your request for /demote \\_Steve\\_K\\_."
+    );
+    core.handle(officer_slash("demote", &["_Steve_K_"], "t2"), now);
+    let ended = core.handle(Event::Tick, now + Duration::from_secs(86_400));
+    let told = ended
+        .iter()
+        .find(|action| matches!(action, Action::DirectMessage { .. }))
+        .expect("a DM");
+    assert_eq!(
+        card_text(told),
+        "Nobody approved your request for /demote \\_Steve\\_K\\_ within 24 hours."
+    );
+}
+
+// Without a UUID, the restart's entry shows the command.
+#[test]
+fn a_request_that_a_restart_ends_escapes_the_command() {
+    let mut core = core_from((
+        with_approval(),
+        Kept {
+            pending_approvals: vec![PendingApproval {
+                post: MessageRef {
+                    channel: OFFICER_CHANNEL,
+                    message: NonZeroU64::new(5000).unwrap(),
+                },
+                officer: NonZeroU64::new(7).unwrap(),
+                command: "/kick _Steve_K_ spam".into(),
+                player_uuid: None,
+            }],
+            ..Kept::default()
+        },
+    ));
+    let actions = core.handle(Event::Tick, Instant::now());
+    let command = "/kick \\_Steve\\_K\\_ spam";
+    let facts = [("By", "<@7>"), ("Command", command)];
+    let ended = "The bridge restarted, so the request ended.";
+    assert_eq!(actions[1], entry_at("Kick", ended, YELLOW, None, &facts, 0));
+    assert_eq!(
+        card_text(&actions[2]),
+        format!(
+            "The bridge restarted, so your request for {command} ended and did not run. \
+             Run the command again if it is still needed."
+        )
+    );
 }
