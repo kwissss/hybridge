@@ -8,7 +8,6 @@ use super::commands::guild;
 use super::commands::{self, failure_card};
 use super::directory::{Player, Unknown, Waiting};
 use super::officer_actions::{Asker, Lookup, OfficerAction, Reply, Work};
-use super::panel_pages::Area;
 use super::{Action, Card, Core, Interaction, Part, PlayerUuid, Response, durations, in_game};
 
 // A player whom the guild keeps out. It follows the UUID, so a new name does not escape it.
@@ -184,7 +183,6 @@ impl Core {
         let audit = ban_audit(&ban, &player, action.approval);
         self.bans.list.push(ban);
         actions.extend([Action::Save(Part::Bans(self.bans.list.clone())), audit]);
-        actions.extend(self.redraw_panels(|area| area == Area::Bans));
         actions
     }
 
@@ -218,7 +216,6 @@ impl Core {
             card: Card::titled("Unban", &text, GREEN),
         }];
         actions.extend(self.lift_ban(index, officer));
-        actions.extend(self.redraw_panels(|area| area == Area::Bans));
         actions
     }
 
@@ -249,7 +246,6 @@ impl Core {
             let text = format!("The ban of {} ended.", self.shown_name(&ban.uuid));
             Action::audit(Card::titled("Ban", &text, YELLOW))
         }));
-        actions.extend(self.redraw_panels(|area| area == Area::Bans));
         actions
     }
 

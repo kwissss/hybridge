@@ -6,12 +6,6 @@ use super::lookups::{Ask, Purpose};
 use super::member_list::ListWanted;
 use super::{Action, Core, PlayerUuid};
 
-// What the guild data tells the pages that show it.
-pub(super) enum GuildDataAnnouncement {
-    // A read ended, or a member list came.
-    Read,
-}
-
 // The guild as the Hypixel API showed it at a read.
 pub(super) struct GuildRead {
     // Err when the Hypixel API did not answer.
@@ -106,15 +100,11 @@ impl Core {
         }
         self.guild_data.last = Some(GuildRead { guild, at: now });
         self.guild_data.asking = false;
-        if !self.guild_data.listing {
-            actions.extend(self.guild_data_announced(GuildDataAnnouncement::Read));
-        }
         actions
     }
 
     // The member list came, or Hypixel did not show it.
-    pub(super) fn guild_data_listed(&mut self) -> Vec<Action> {
+    pub(super) fn guild_data_listed(&mut self) {
         self.guild_data.listing = false;
-        self.guild_data_announced(GuildDataAnnouncement::Read)
     }
 }

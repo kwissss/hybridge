@@ -264,14 +264,14 @@ impl Core {
     }
 
     // Hypixel refused the feature a permission of the bridge account's rank.
-    pub(super) fn refused_in_game(&mut self, feature: Feature, now: Instant) -> Vec<Action> {
+    pub(super) fn refused_in_game(&mut self, feature: Feature, now: Instant) {
         let permission = self.rows().into_iter().find_map(|row| match row.need {
             Need::Game(permission) if row.feature == feature => Some(permission),
             _ => None,
         });
-        permission.map_or_else(Vec::new, |permission| {
-            self.forbidden_in_game(permission, now)
-        })
+        if let Some(permission) = permission {
+            self.forbidden_in_game(permission, now);
+        }
     }
 
     pub(super) fn able(&self) -> Able {

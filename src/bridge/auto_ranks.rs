@@ -389,18 +389,12 @@ impl Core {
     }
 
     // None when Hypixel did not answer.
-    pub(super) fn rank_level_found(
-        &mut self,
-        uuid: PlayerUuid,
-        level: Option<u64>,
-        now: Instant,
-    ) -> Vec<Action> {
+    pub(super) fn rank_level_found(&mut self, uuid: PlayerUuid, level: Option<u64>, now: Instant) {
         self.auto_ranks.fetching.remove(&uuid);
         if let Some(level) = level {
             let wall = self.wall_time(now);
             self.auto_ranks.levels.insert(uuid, (level, wall));
         }
-        self.redraw_panels(|area| area == Area::AutoRanks)
     }
 
     // A new member's level is ready for the next run.

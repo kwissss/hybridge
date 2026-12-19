@@ -156,7 +156,6 @@ use mute_sync::Mutes;
 pub use offers::Offer;
 use panel::Panels;
 pub use panel::{Change, PanelInput};
-use panel_pages::Area;
 pub use panel_view::{Block, Panel, PanelButton, Select, Style};
 use permissions::Permissions;
 pub use permissions::RolePermissions;
@@ -423,6 +422,7 @@ impl Core {
         }
         actions.extend(self.send_next(now));
         actions.extend(self.send_queue.waiting());
+        actions.extend(self.redraw_changed_panels(now));
         self.address(&mut actions);
         self.place_head_emojis(actions, stopping, now)
     }
@@ -461,7 +461,7 @@ impl Core {
             Event::Disconnected(side) => self.set_connection(side, false, now),
             Event::BridgeAccount { name, uuid } => {
                 self.bridge_account.logged_in(name, uuid);
-                self.redraw_panels(|area| matches!(area, Area::Overview | Area::BridgeTopic))
+                vec![]
             }
             Event::Tick => vec![],
             Event::ButtonPress(press) => self.button_pressed(press, now),
@@ -484,7 +484,6 @@ impl Core {
             Event::LoginPrompt(link) => {
                 let mut actions = vec![Action::alert(login_prompt(&link))];
                 self.bridge_account.prompted(link.clone());
-                actions.extend(self.redraw_panels(|area| area == Area::Overview));
                 if let Some(token) = self.logout_reply.take() {
                     let text = format!("Open {link} and log in with the bridge account.");
                     actions.push(Action::EditResponse {

@@ -4,7 +4,6 @@ use std::time::Instant;
 use super::cards::{GREEN, RED, YELLOW, alert};
 use super::disabled::Feature;
 use super::offers::{Held, Offer};
-use super::panel_pages::Area;
 use super::posts::Owner;
 use super::{
     Action, Button, ButtonPress, Card, Core, MessageRef, Part, PlayerUuid, Post, Response,
@@ -210,7 +209,6 @@ impl Core {
                 );
                 let mut actions = vec![reply(&text, GREEN)];
                 actions.extend(self.queue_changed(now));
-                actions.extend(self.redraw_panels(|area| area == Area::Joining));
                 self.check_slots(now);
                 actions
             }
@@ -218,7 +216,6 @@ impl Core {
                 self.waitlist.queue.remove(index);
                 let mut actions = vec![reply("You left the waitlist.", GREEN)];
                 actions.extend(self.queue_changed(now));
-                actions.extend(self.redraw_panels(|area| area == Area::Joining));
                 actions
             }
             ("leave", None) => vec![reply("You are not on the waitlist.", RED)],

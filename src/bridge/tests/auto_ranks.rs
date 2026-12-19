@@ -357,7 +357,11 @@ fn the_preview_fills_in_as_levels_arrive_and_confirm_waits_for_every_level() {
         private_text(&refused),
         "The preview isn't done yet. Confirm once it shows every member."
     );
-    let alex = core.handle(fetched(Fetch::Profiles(ALEX), &profile(ALEX, 23_456)), now);
+    // The guild data edited the page, and each level comes after the 2 seconds between edits.
+    let alex = core.handle(
+        fetched(Fetch::Profiles(ALEX), &profile(ALEX, 23_456)),
+        now + Duration::from_secs(2),
+    );
     assert!(edited(&alex).ends_with(
         "**Alex** · Member → Elite\n\
          -# SkyBlock levels known for 1 of 2. The list fills in as they come."
@@ -365,10 +369,13 @@ fn the_preview_fills_in_as_levels_arrive_and_confirm_waits_for_every_level() {
     // Bob has no SkyBlock profile, so his level is 0.
     let bob = core.handle(
         fetched(Fetch::Profiles(BOB), r#"{"success":true,"profiles":null}"#),
-        now,
+        now + Duration::from_secs(4),
     );
     assert!(edited(&bob).ends_with("**Alex** · Member → Elite"));
-    let confirmed = core.handle(click("auto_ranks:confirm", &[], "b2"), now);
+    let confirmed = core.handle(
+        click("auto_ranks:confirm", &[], "b2"),
+        now + Duration::from_secs(4),
+    );
     assert_eq!(audit_texts(&confirmed).len(), 1);
 }
 
@@ -411,7 +418,11 @@ fn a_member_whom_the_directory_does_not_know_keeps_the_preview_from_complete() {
             .iter()
             .any(|(label, _, _)| *label == "Confirm")
     );
-    let found = core.handle(fetched(Fetch::UuidOfName("dave".into()), MOJANG_DAVE), now);
+    // The guild data edited the page, and the next edit can come 2 seconds later.
+    let found = core.handle(
+        fetched(Fetch::UuidOfName("dave".into()), MOJANG_DAVE),
+        now + Duration::from_secs(2),
+    );
     let shown = edited(&found);
     assert!(
         shown.ends_with(
@@ -420,6 +431,9 @@ fn a_member_whom_the_directory_does_not_know_keeps_the_preview_from_complete() {
         ),
         "{shown}"
     );
-    let confirmed = core.handle(click("auto_ranks:confirm", &[], "b2"), now);
+    let confirmed = core.handle(
+        click("auto_ranks:confirm", &[], "b2"),
+        now + Duration::from_secs(2),
+    );
     assert_eq!(audit_texts(&confirmed).len(), 1);
 }

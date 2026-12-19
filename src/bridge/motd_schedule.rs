@@ -281,7 +281,6 @@ impl Core {
         if let Some(channel) = channel {
             actions.extend(self.post_now(channel, Card::titled("MOTD", text, YELLOW)));
         }
-        actions.extend(self.redraw_panels(|area| area == Area::Motd));
         actions
     }
 }

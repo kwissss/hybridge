@@ -282,10 +282,10 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let forbidden = matches!(outcome, Outcome::Forbidden(_));
-        let mut actions = self.answer_owner(owner, outcome, now);
+        let actions = self.answer_owner(owner, outcome, now);
         // A feature that runs on its own stops after the refusal. A one-off command only answers.
         if let (Some(feature), true) = (feature, forbidden) {
-            actions.extend(self.refused_in_game(feature, now));
+            self.refused_in_game(feature, now);
         }
         actions
     }

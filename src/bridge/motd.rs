@@ -390,7 +390,6 @@ impl Core {
                 (None, _) => self.next_motd_step(),
             }
         }
-        actions.extend(self.redraw_panels(|area| area == Area::Motd));
         actions
     }
 
@@ -469,7 +468,6 @@ impl Core {
         actions.push(Action::audit(
             Card::titled("MOTD", &text, color).with_facts(facts),
         ));
-        actions.extend(self.redraw_panels(|area| area == Area::Motd));
         actions
     }
 }

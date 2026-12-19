@@ -86,18 +86,25 @@ fn a_stored_answer_older_than_14_days_asks_mojang_again() {
 fn mojang_names_a_member_from_the_guild_data_whom_the_bridge_never_saw() {
     let (mut core, later) = opened_with_key();
     let guild = guild_with(&[(BRIDGE_ACCOUNT, 0), (STEVE, 12_345), (BOB, 500)]);
-    let answer = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild), later);
+    // Each answer comes after the 2 seconds between edits of the page.
+    let answer = core.handle(
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild),
+        later + Duration::from_secs(2),
+    );
     // The bridge account's UUID came from Mojang before, and Steve's from his last seen row.
     assert_eq!(fetches(&answer), [&Fetch::NameOfUuid(BOB)]);
     assert!(edited(&answer).contains("⚫ **Bob** · not seen yet\n"));
-    let named = core.handle(fetched(Fetch::NameOfUuid(BOB), MOJANG_BOB), later);
+    let named = core.handle(
+        fetched(Fetch::NameOfUuid(BOB), MOJANG_BOB),
+        later + Duration::from_secs(4),
+    );
     assert!(
         named.iter().any(|action| matches!(
             action,
             Action::Save(Part::PlayerNames(answers)) if answers.contains(&PlayerName {
                 uuid: BOB,
                 name: "Bob".into(),
-                at: wall(8),
+                at: wall(12),
             })
         )),
         "{named:?}"
@@ -131,7 +138,11 @@ fn a_stored_name_needs_no_mojang_request() {
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
     super::members_page::feed(&mut core, bob_listed(), later);
-    let answer = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild), later);
+    // The member list edited the page, and the next edit can come 2 seconds later.
+    let answer = core.handle(
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild),
+        later + Duration::from_secs(2),
+    );
     assert_eq!(fetches(&answer), [&Fetch::NameOfUuid(STEVE)]);
     assert!(
         edited(&answer).contains("⚫ **Bob** · not seen yet · 500 guild experience in 7 days"),

@@ -4,7 +4,6 @@ use std::time::{Duration, Instant};
 use super::cards::{GREEN, RED, YELLOW, alert, escaped, unix};
 use super::chat_line::{self, Notification};
 use super::disabled::Feature;
-use super::panel_pages::Area;
 use super::posts::Owner;
 use super::runner::Outcome;
 use super::{Action, Button, ButtonPress, Card, Core, MessageRef, PlayerUuid, Post, Response};
@@ -160,7 +159,6 @@ impl Core {
         }
         if self.waitlist.queue.len() != before {
             actions.extend(self.queue_changed(now));
-            actions.extend(self.redraw_panels(|area| area == Area::Joining));
         }
         actions
     }
@@ -265,7 +263,7 @@ impl Core {
                 Vec::new(),
             )))
         };
-        let mut actions = match action {
+        let actions = match action {
             "invite" => {
                 self.invite_on_own(&player, member);
                 let text = format!(
@@ -294,7 +292,6 @@ impl Core {
             }
             _ => return vec![],
         };
-        actions.extend(self.redraw_panels(|area| area == Area::Joining));
         self.check_slots(now);
         actions
     }
@@ -305,9 +302,7 @@ impl Core {
             return vec![];
         };
         let ended = self.end_offer(index, "they joined the guild");
-        let mut actions = vec![ended, self.save_waitlist(now)];
-        actions.extend(self.redraw_panels(|area| area == Area::Joining));
-        actions
+        vec![ended, self.save_waitlist(now)]
     }
 
     fn expire_offers(&mut self, now: Instant) -> Vec<Action> {
@@ -335,7 +330,6 @@ impl Core {
         }
         if !actions.is_empty() {
             actions.push(self.save_waitlist(now));
-            actions.extend(self.redraw_panels(|area| area == Area::Joining));
             self.check_slots(now);
         }
         actions

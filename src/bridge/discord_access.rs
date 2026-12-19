@@ -151,13 +151,8 @@ impl Core {
         access: BotAccess,
         now: Instant,
     ) -> Vec<Action> {
-        let before = self.disabled_lines();
         let able = self.able();
         self.discord_access.servers.insert(server, access);
-        let mut actions = self.start_able(able, now);
-        if before != self.disabled_lines() {
-            actions.extend(self.redraw_panels(|_| true));
-        }
-        actions
+        self.start_able(able, now)
     }
 }

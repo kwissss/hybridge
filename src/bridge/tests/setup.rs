@@ -78,7 +78,11 @@ fn an_open_panel_redraws_on_a_new_link_and_on_the_login() {
     };
     assert_eq!(token, "t1");
     assert!(top(panel).contains("Code: **WXYZ9876**"), "{panel:?}");
-    let logged_in = core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    // The new link edited the panel, and the next edit can come 2 seconds later.
+    let logged_in = core.handle(
+        account_login("KRISTIAAAAAAAAAN"),
+        now + Duration::from_secs(2),
+    );
     let [(token, panel)] = redrawn(&logged_in)[..] else {
         panic!("{logged_in:?}");
     };
