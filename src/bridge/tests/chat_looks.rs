@@ -489,3 +489,66 @@ fn the_chat_look_page_shows_the_settings_of_the_picked_look() {
         assert_eq!(titles, expected, "{chat_look:?} {player_post:?}");
     }
 }
+
+// The settings whose controls the chat look page draws, by their names in the variables.
+fn chat_look_page(settings: Settings) -> Vec<String> {
+    let (mut core, now) = ready_core_with(settings);
+    let opened = core.handle(
+        super::panel::input("open:chat_look", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    let ids = super::panel::panel_of(&opened)
+        .blocks
+        .iter()
+        .flat_map(|block| match block {
+            Block::Section { button, .. } => vec![&button.id],
+            Block::Buttons(buttons) => buttons.iter().map(|button| &button.id).collect(),
+            Block::Select(Select::Choice { id, .. }) => vec![id],
+            _ => Vec::new(),
+        });
+    ids.filter_map(|id| {
+        let (_, setting) = id.split_once(":toggle:").or(id.split_once(":set:"))?;
+        Some(setting.to_string())
+    })
+    .collect()
+}
+
+// A setting of the chat look by its name, and a change to it.
+type Change = (&'static str, fn(Settings) -> Settings);
+
+// Each look's page shows a setting of the chat look exactly when a change to it changes the post.
+#[test]
+fn the_chat_look_page_shows_the_settings_that_change_the_post() {
+    let changes: [Change; 7] = [
+        ("relay.card_head", |s| s.with_card_head(HeadSize::Large)),
+        ("relay.embed_head", |s| s.with_embed_head(false)),
+        ("relay.player_post", |s| {
+            let other = match s.player_post() {
+                PlayerPost::Text => PlayerPost::Card,
+                PlayerPost::Card => PlayerPost::Text,
+            };
+            s.with_player_post(other)
+        }),
+        ("relay.chat_time", |s| s.with_chat_time(true)),
+        ("relay.hypixel_rank", |s| s.with_chat_hypixel_rank(true)),
+        ("relay.guild_rank", |s| s.with_chat_guild_rank(false)),
+        ("relay.chat_color", |s| s.with_chat_color(ChatColor::Plain)),
+    ];
+    let posted = |settings| untagged(relay(&mut looked(settings), steve_says("hi")));
+    for chat_look in LOOKS {
+        for player_post in [PlayerPost::Text, PlayerPost::Card] {
+            let settings = look()
+                .with_chat_look(chat_look)
+                .with_player_post(player_post);
+            let shown = chat_look_page(settings.clone());
+            let before = posted(settings.clone());
+            for (setting, change) in changes {
+                assert_eq!(
+                    shown.iter().any(|name| name == setting),
+                    posted(change(settings.clone())) != before,
+                    "{setting} in {chat_look:?} with {player_post:?}"
+                );
+            }
+        }
+    }
+}
