@@ -108,6 +108,29 @@ impl Poster {
         }
     }
 
+    // Discord's loading state on the pressed message, which a later edit replaces.
+    pub async fn defer_update(&self, interaction: Interaction) {
+        let Some(application_id) = self.application_id().await else {
+            return;
+        };
+        let response = InteractionResponse {
+            kind: InteractionResponseType::DeferredUpdateMessage,
+            data: None,
+        };
+        let result = send(
+            &self.client,
+            self.client.interaction(application_id).create_response(
+                Id::from(interaction.id),
+                &interaction.token,
+                &response,
+            ),
+        )
+        .await;
+        if let Err(err) = result {
+            warn!(error = %err, "cannot answer a pressed button");
+        }
+    }
+
     pub async fn edit_response(&self, token: &str, card: &Card) {
         let Some(application_id) = self.application_id().await else {
             return;

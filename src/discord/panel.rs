@@ -346,7 +346,7 @@ impl PanelPoster {
         )
         .await;
         if let Err(err) = result {
-            warn!(error = %err, "cannot close a settings panel");
+            warn!(error = %err, "cannot edit a settings panel");
         }
     }
 }
