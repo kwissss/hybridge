@@ -1,6 +1,6 @@
 use super::auto_links::{MOJANG_STEVE, link};
 use super::joining_page::private_text;
-use super::panel::{PANEL, click, input, labels, panel_of, text};
+use super::panel::{PANEL, click, input, labels, panel_of, text, values};
 use super::setting_entries::audits;
 use super::*;
 
@@ -406,8 +406,8 @@ fn admins_change_the_longest_inactivity_notice_on_the_members_page() {
     assert_eq!(labels(panel_of(&opened)), ["Back"]);
     let opened = core.handle(input("open:members", &[], &[ADMIN_ROLE], false, "t2"), now);
     assert_eq!(
-        labels(panel_of(&opened)),
-        ["Longest inactivity notice: 30d", "Back"]
+        values(panel_of(&opened)),
+        [("Longest inactivity notice", "30d")]
     );
     let form = core.handle(click("form:inactivity.max_duration", &[], "b1"), now);
     assert_eq!(

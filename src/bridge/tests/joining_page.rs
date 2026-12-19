@@ -1,6 +1,6 @@
 use super::auto_links::link;
 use super::join_requests::REQUEST;
-use super::panel::{PANEL, click, input, labels, panel_of, text};
+use super::panel::{PANEL, click, input, labels, panel_of, text, values};
 use super::*;
 
 pub(super) fn private_text(actions: &[Action]) -> String {
@@ -24,8 +24,12 @@ fn an_admin_turns_auto_accept_on_from_the_joining_page() {
     });
     let opened = core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
     assert_eq!(
-        labels(panel_of(&opened))[..3],
-        ["Auto-accept: off", "Minimum level: none", "Welcome: off"]
+        values(panel_of(&opened))[..3],
+        [
+            ("Auto-accept", "Off"),
+            ("Minimum level", "None"),
+            ("Welcome", "Off")
+        ]
     );
     let actions = core.handle(click("toggle:joining.auto_accept", &[], "b1"), now);
     assert_eq!(

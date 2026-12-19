@@ -36,26 +36,30 @@ pub(super) static ROLES: Page = Page {
         Level::Admin,
         Blocks::Own(|core, panel, _| {
             let mut blocks = vec![
-                Block::Text(
-                    "## Role sync\nRoles follow linked accounts. Auto-link links members whose Hypixel profile names their Discord account.".into(),
-                ),
+                Block::Text("## Role sync\nRoles follow linked accounts.".into()),
                 Block::Divider { big: false },
             ];
             blocks.extend(core.setting_fields(panel, Area::Roles));
-            blocks.push(Block::Buttons(vec![
-                button(
-                    panel,
-                    Control::Area(Area::RankRoles),
-                    "Rank roles",
-                    Style::Secondary,
-                ),
-                button(
-                    panel,
-                    Control::Area(Area::Nicknames),
-                    "Nicknames",
-                    Style::Secondary,
-                ),
-            ]));
+            blocks.extend([
+                Block::Section {
+                    text: "**Rank roles**\nEach guild rank gets its own role.".into(),
+                    button: button(
+                        panel,
+                        Control::Area(Area::RankRoles),
+                        EDIT,
+                        Style::Secondary,
+                    ),
+                },
+                Block::Section {
+                    text: "**Nicknames**\nNicknames become Minecraft names.".into(),
+                    button: button(
+                        panel,
+                        Control::Area(Area::Nicknames),
+                        EDIT,
+                        Style::Secondary,
+                    ),
+                },
+            ]);
             blocks
         }),
     )
@@ -74,11 +78,8 @@ pub(super) static RANK_ROLES: Page = Page {
     )
 };
 
-pub(super) static NICKNAMES: Page = Page::new(
-    "nicknames",
-    Level::Admin,
-    Blocks::Settings("## Nicknames\nNicknames become Minecraft names, except for the roles below."),
-);
+pub(super) static NICKNAMES: Page =
+    Page::new("nicknames", Level::Admin, Blocks::Settings("## Nicknames"));
 
 pub(super) static LIMITS: Page = Page {
     summary: Some(Summary {

@@ -30,16 +30,14 @@ pub(super) static PAGE: Page = Page {
 
 impl Core {
     fn joining_page(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
-        let mut blocks = vec![Block::Text(
-            "## Joining\nAuto-accept takes linked players who aren't banned.".into(),
-        )];
-        // Officers see the queue, and only admins see the settings, which take the room of 3
+        let mut blocks = vec![Block::Text("## Joining".into())];
+        // Officers see the queue, and only admins see the settings, which take the room of 5
         // sections in Discord's 40 components.
         let mut shown = SECTIONS;
         if level == Level::Admin {
             blocks.push(Block::Divider { big: false });
             blocks.extend(self.setting_fields(panel, Area::Joining));
-            shown -= 3;
+            shown -= 5;
         }
         blocks.extend(self.queue_blocks(panel, shown));
         blocks

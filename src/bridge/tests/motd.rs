@@ -171,11 +171,26 @@ fn the_page_reads_the_motd_and_shows_its_lines() {
         "{panel:?}"
     );
     assert!(
-        panel.blocks.contains(&Block::Buttons(vec![PanelButton {
-            id: format!("cfg:{PANEL}:motd:edit"),
-            label: "Edit MOTD".into(),
-            style: Style::Secondary,
-        }])),
+        panel.blocks.contains(&Block::Section {
+            text: "**Edit MOTD**\nChanges the guild's MOTD now.".into(),
+            button: PanelButton {
+                id: format!("cfg:{PANEL}:motd:edit"),
+                label: "Edit".into(),
+                style: Style::Secondary,
+            },
+        }),
+        "{panel:?}"
+    );
+    assert!(
+        panel.blocks.contains(&Block::Section {
+            text: "**Schedule MOTD**\nShows a MOTD for a set time, then puts the old one back."
+                .into(),
+            button: PanelButton {
+                id: format!("cfg:{PANEL}:motd:schedule"),
+                label: "Schedule".into(),
+                style: Style::Secondary,
+            },
+        }),
         "{panel:?}"
     );
 }
@@ -194,11 +209,14 @@ fn a_guild_without_a_motd_shows_none_and_offers_to_set_one() {
         );
         assert!(!text.contains("Hypixel did not list"), "{reply}: {text}");
         assert!(
-            panel.blocks.contains(&Block::Buttons(vec![PanelButton {
-                id: format!("cfg:{PANEL}:motd:edit"),
-                label: "Set MOTD".into(),
-                style: Style::Secondary,
-            }])),
+            panel.blocks.contains(&Block::Section {
+                text: "**Set MOTD**\nChanges the guild's MOTD now.".into(),
+                button: PanelButton {
+                    id: format!("cfg:{PANEL}:motd:edit"),
+                    label: "Set".into(),
+                    style: Style::Secondary,
+                },
+            }),
             "{reply}: {panel:?}"
         );
     }

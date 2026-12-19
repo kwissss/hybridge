@@ -290,3 +290,32 @@ fn a_new_version_older_than_a_day_is_only_stored() {
     );
     assert_eq!(posts_and_lines(&mut core, actions, now), vec![]);
 }
+
+#[test]
+fn the_news_page_says_what_each_setting_does_beside_its_value() {
+    let (mut core, now) = news_core(Kept::default());
+    let opened = core.handle(
+        super::panel::input("open:news", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    let panel = super::panel::panel_of(&opened);
+    let section = |text: &str, key: &str| Block::Section {
+        text: text.into(),
+        button: PanelButton {
+            id: format!("cfg:{}:toggle:{key}", super::panel::PANEL),
+            label: "On".into(),
+            style: Style::Success,
+        },
+    };
+    let expected = [
+        section(
+            "**Hypixel status**\nPosts Hypixel outages and fixes.",
+            "hypixel_news.status",
+        ),
+        section(
+            "**SkyBlock updates**\nPosts each new SkyBlock version.",
+            "hypixel_news.skyblock_updates",
+        ),
+    ];
+    assert_eq!(panel.blocks[2..4], expected, "{panel:?}");
+}

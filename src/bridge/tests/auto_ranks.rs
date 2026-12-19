@@ -290,8 +290,8 @@ fn a_rank_that_becomes_the_start_drops_its_conditions_on_save() {
     let saved = preview(&mut core, now);
     assert!(
         saved.starts_with(
-            "## Automatic ranks\nOnce a day, members move up the ladder to the highest rank \
-             whose conditions they meet.\n"
+            "## Automatic ranks\n**Automatic ranks**\nOnce a day, moves members up to the highest \
+             rank whose conditions they meet.\n"
         ),
         "{saved}"
     );
