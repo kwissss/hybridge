@@ -288,3 +288,9 @@ fn a_control_that_does_not_fit_its_setting_says_to_open_the_panel_again() {
         "That control can't change this setting. Run /config again for a new panel."
     );
 }
+
+// Discord takes at most 25 choices for an option, and /config offers each page but the overview.
+#[test]
+fn every_page_fits_in_the_area_choices_of_config() {
+    assert!(AREAS.len() - 1 <= 25, "{} pages", AREAS.len());
+}

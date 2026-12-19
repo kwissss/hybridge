@@ -95,7 +95,9 @@ impl Core {
         };
         let row = self.permissions.of(role);
         let has = |name: &str| row.is_some_and(|row| row.commands.iter().any(|c| c == name));
-        blocks.push(Block::Text(format!("**Commands for <@&{role}>**")));
+        blocks.push(Block::Text(format!(
+            "**Commands for <@&{role}>**\nMembers with this role can use the green ones."
+        )));
         let toggles: Vec<PanelButton> = moderation_commands()
             .map(|definition| {
                 let style = if has(definition.name) {

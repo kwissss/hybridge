@@ -27,7 +27,12 @@ fn page(core: &mut Core, area: &str, now: Instant) -> String {
         input(&format!("open:{area}"), &[], &[ADMIN_ROLE], false, "t9"),
         now,
     );
-    text(panel_of(&opened))
+    let shown = text(panel_of(&opened));
+    assert!(
+        area == "overview" || !shown.starts_with("## Hybridge settings"),
+        "open:{area} showed the overview: {shown}"
+    );
+    shown
 }
 
 #[test]
@@ -268,7 +273,7 @@ const GATED: [Gated; 12] = [
         },
     },
     Gated {
-        page: "relay",
+        page: "messages",
         line: "Give the bot Manage Webhooks in <#43> to use the chat style.",
         withheld: || {
             let start = synced(settings().with_chat_style(ChatStyle::Player));

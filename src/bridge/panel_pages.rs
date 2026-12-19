@@ -113,11 +113,19 @@ pages! {
     Permissions in Staff, "Permissions" => permissions_page::PAGE,
     Limits in Staff, "Limits" => settings_pages::LIMITS,
     Channels in ChatTopic, "Channels" => settings_pages::CHANNELS,
-    Relay in ChatTopic, "Messages" => settings_pages::RELAY,
+    Messages in ChatTopic, "Messages" => settings_pages::MESSAGES,
     Notifications in ChatTopic, "Guild notifications" => settings_pages::NOTIFICATIONS,
     Motd in ChatTopic, "MOTD" => motd::PAGE,
     News in ChatTopic, "Hypixel news" => settings_pages::NEWS,
     Hypixel in BridgeTopic, "Hypixel" => settings_pages::HYPIXEL,
+}
+
+// Each page but the overview, by its name and its way from the overview, for /config's choices.
+pub fn config_areas() -> impl Iterator<Item = (&'static str, String)> {
+    AREAS
+        .into_iter()
+        .filter(|&area| area != Area::Overview)
+        .map(|area| (area.page().name, area.path()))
 }
 
 impl Area {

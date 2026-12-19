@@ -39,14 +39,14 @@ fn the_store_keeps_a_posted_request_until_it_is_answered() {
 }
 
 // A request does not survive a restart, so the next start ends each one that the store
-// kept.
+// kept. Steve took the name Stevie after the request.
 #[test]
 fn a_restart_ends_each_kept_request() {
     let mut core = core_from((
         with_approval(),
         Kept {
             pending_approvals: vec![pending()],
-            ..Kept::default()
+            ..seen_members(&[(STEVE, "Stevie", 1_700_000_000)])
         },
     ));
     assert_eq!(
@@ -65,8 +65,8 @@ fn a_restart_ends_each_kept_request() {
                 "Demote",
                 "The bridge restarted, so the request ended.",
                 YELLOW,
-                None,
-                &[("By", "<@7>"), ("Command", "/demote Steve")],
+                Some(STEVE),
+                &[("Player", "Stevie"), ("By", "<@7>")],
                 0
             ),
             told(
@@ -93,6 +93,34 @@ fn a_request_keeps_the_players_uuid_only_when_the_directory_knows_the_name() {
                 player_uuid: None,
             }
         ]))]
+    );
+}
+
+// Without a UUID, the entry can only show the command as the officer wrote it.
+#[test]
+fn the_restart_entry_of_a_request_without_a_uuid_shows_the_command() {
+    let mut core = core_from((
+        with_approval(),
+        Kept {
+            pending_approvals: vec![PendingApproval {
+                command: "/kick Bob spam".into(),
+                player_uuid: None,
+                ..pending()
+            }],
+            ..Kept::default()
+        },
+    ));
+    let actions = core.handle(Event::Tick, Instant::now());
+    assert!(
+        actions.contains(&entry_at(
+            "Kick",
+            "The bridge restarted, so the request ended.",
+            YELLOW,
+            None,
+            &[("By", "<@7>"), ("Command", "/kick Bob spam")],
+            0
+        )),
+        "{actions:?}"
     );
 }
 

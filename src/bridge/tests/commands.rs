@@ -23,22 +23,27 @@ fn admin_commands_need_the_admin_role() {
 
 // The first message goes out at once, and the second waits in the send queue.
 #[test]
-fn status_counts_the_discord_messages_that_wait() {
+fn status_counts_the_discord_messages_that_wait_on_the_card_and_in_the_game() {
     let (mut core, now) = ready_core();
     core.handle(discord_with_id(1, "one"), now);
     core.handle(discord_with_id(2, "two"), now);
+    let at = now + Duration::from_secs(3725);
+    let actions = core.handle(slash_in(GUILD_CHANNEL, "status", None), at);
     assert_eq!(
-        core.handle(slash("status", 7, "t1"), now + Duration::from_secs(3725))[0],
+        actions[0],
         reply(
             "t1",
             answer(
                 "Status",
-                "Hypixel: connected\nDiscord: connected\nUptime: 1h 2m\nSend queue: 1",
+                "Hypixel: connected\nDiscord: connected\nUptime: 1h 2m\n1 line waiting to send",
                 GREEN
             ),
             false
         )
     );
+    let sent = sends_over_time(&mut core, actions, at);
+    let expected = gc("Hypixel connected, Discord connected, up 1h 2m, 1 line waiting to send.");
+    assert!(sent.contains(&expected), "{sent:?}");
 }
 
 #[test]
@@ -467,7 +472,8 @@ fn prefix_commands_from_discord_run_after_the_relayed_message() {
         );
         sent.extend(sends(actions));
     }
-    let answer = "Hypixel connected, Discord connected, up 2s.";
+    // The relayed command itself still waits when the command runs.
+    let answer = "Hypixel connected, Discord connected, up 2s, 1 line waiting to send.";
     assert_eq!(sent, [gc("Alice: !status"), gc(answer)]);
     assert_eq!(
         posted,

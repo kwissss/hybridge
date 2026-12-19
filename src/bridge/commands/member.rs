@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::{Definition, Invocation, Level, Run, all, officer_prefix, works_in_game};
-use crate::bridge::answer_style::duration;
+use crate::bridge::answer_style::{duration, plural};
 use crate::bridge::cards::{GREEN, RED};
 use crate::bridge::{Action, Card, Core, Requester, Response};
 
@@ -43,19 +43,15 @@ pub(super) const COMMANDS: &[Definition] = &[STATUS, HELP, RECONNECT];
 fn status(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let (minecraft, discord) = (core.connections.minecraft(), core.connections.discord());
     let uptime = now.duration_since(core.started.unwrap_or(now));
-    let line = status_line(minecraft, discord, uptime);
+    let queued = core.send_queue.messages();
+    let line = status_line(minecraft, discord, uptime, queued);
     match invocation.requester {
         Requester::Game(chat) => core.reply_in_game(chat, line, now),
         Requester::Slash(interaction, chat) => {
             core.answer_in_game(chat, line);
             vec![Action::Respond {
                 interaction,
-                response: Response::Card(status_card(
-                    minecraft,
-                    discord,
-                    uptime,
-                    core.send_queue.messages(),
-                )),
+                response: Response::Card(status_card(minecraft, discord, uptime, queued)),
             }]
         }
     }
@@ -147,13 +143,21 @@ fn state(up: bool) -> &'static str {
     if up { "connected" } else { "disconnected" }
 }
 
-fn status_line(minecraft: bool, discord: bool, uptime: Duration) -> String {
-    format!(
-        "Hypixel {}, Discord {}, up {}.",
+fn waiting(queued: usize) -> String {
+    format!("{} waiting to send", plural(queued as u64, "line"))
+}
+
+fn status_line(minecraft: bool, discord: bool, uptime: Duration, queued: usize) -> String {
+    let mut line = format!(
+        "Hypixel {}, Discord {}, up {}",
         state(minecraft),
         state(discord),
         duration(uptime)
-    )
+    );
+    if queued > 0 {
+        line.push_str(&format!(", {}", waiting(queued)));
+    }
+    line + "."
 }
 
 fn status_card(minecraft: bool, discord: bool, uptime: Duration, queued: usize) -> Card {
@@ -164,7 +168,7 @@ fn status_card(minecraft: bool, discord: bool, uptime: Duration, queued: usize) 
         duration(uptime)
     );
     if queued > 0 {
-        description.push_str(&format!("\nSend queue: {queued}"));
+        description.push_str(&format!("\n{}", waiting(queued)));
     }
     let color = if minecraft && discord { GREEN } else { RED };
     Card::titled(STATUS.title, &description, color)

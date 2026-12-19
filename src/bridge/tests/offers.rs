@@ -204,7 +204,7 @@ fn an_invite_without_an_answer_alerts_the_officers() {
         core.handle(Event::Tick, now + Duration::from_secs(11)),
         [alert(
             &format!(
-                "Hybridge couldn't invite Steve for their waitlist offer. Hypixel did not answer. The slot stays theirs until {OFFER_END}."
+                "Hybridge couldn't invite Steve, who keeps their waitlist slot until {OFFER_END}. Hypixel did not answer."
             ),
             YELLOW
         )]
@@ -248,7 +248,7 @@ fn a_refused_invite_and_a_failed_dm_alert_the_officers() {
         core.handle(line("Your guild is full!"), later),
         [alert(
             &format!(
-                "Hybridge couldn't invite Steve for their waitlist offer. The guild is full. Make room before the next invite. The slot stays theirs until {OFFER_END}."
+                "Hybridge couldn't invite Steve, who keeps their waitlist slot until {OFFER_END}. The guild is full. Make room before the next invite."
             ),
             RED
         )]

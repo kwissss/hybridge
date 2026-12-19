@@ -149,7 +149,7 @@ impl Core {
                 starts: &[Start::ForgetWebhookRefusals],
                 ..row(
                     ChatStyle,
-                    Area::Relay,
+                    Area::Messages,
                     settings.chat_style().as_player(),
                     webhooks,
                     "use the chat style",

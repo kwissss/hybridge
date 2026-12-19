@@ -317,9 +317,9 @@ fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, preview: &Preview) -
     }
     match judgement.unknown.len() {
         0 => {}
-        1 => lines.push("-# Mojang has not given the UUID of 1 member yet.".into()),
+        1 => lines.push("-# Still looking up 1 member, so they're not on the list yet.".into()),
         count => lines.push(format!(
-            "-# Mojang has not given the UUIDs of {count} members yet."
+            "-# Still looking up {count} members, so they're not on the list yet."
         )),
     }
     match judgement.no_join_date {

@@ -275,7 +275,7 @@ fn the_card_of_a_member_whom_the_directory_does_not_know_says_so() {
     };
     assert_eq!(
         card.sections[1],
-        "Can't check the bans yet, because this player's UUID isn't known."
+        "Can't show bans yet, because Hybridge is still looking up this player. Pick them again in a minute."
     );
 }
 
