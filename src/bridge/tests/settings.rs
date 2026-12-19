@@ -189,6 +189,7 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
             &[
                 ("Embed with head and name", "embed"),
                 ("Card with name", "card"),
+                ("Card with head image", "head_card"),
                 ("Card as the player", "player_card"),
                 ("Text as the player", "player"),
             ],
@@ -198,8 +199,12 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
                     "Chat style · Chat › Messages\n**Before:** embed\n**After:** card",
                 ),
                 (
+                    "head_card",
+                    "Chat style · Chat › Messages\n**Before:** card\n**After:** card with head image",
+                ),
+                (
                     "player_card",
-                    "Chat style · Chat › Messages\n**Before:** card\n**After:** card as the player",
+                    "Chat style · Chat › Messages\n**Before:** card with head image\n**After:** card as the player",
                 ),
                 (
                     "player",

@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::cards::{RED, alert, chat_line_head, escaped};
 use super::chat_authors::Author;
+use super::components::COMPONENTS;
 use super::directory::valid_player_name;
 use super::disabled::Feature;
 use super::head_emojis::{HEAD_GAP, HEAD_ROOM};
@@ -17,6 +18,8 @@ pub const NO_RANK_COLOR: u32 = 0xAAAAAA;
 // After Discord refuses the webhook of a channel, its lines go as embeds this long, and then the
 // bridge tries the webhook again.
 const REFUSAL: Duration = Duration::from_secs(3600);
+// The container, and in it the section of the text and the thumbnail.
+const HEAD_CARD_COMPONENTS: usize = 4;
 // Replies to older posts name nobody.
 const REMEMBERED_POSTS: usize = 1000;
 
@@ -27,6 +30,8 @@ pub enum ChatStyle {
     Embed,
     // The name in bold over the lines, in a card of the rank color.
     Card,
+    // The card style with the player's head as the card's thumbnail.
+    HeadCard,
     // A webhook posts the card as the player.
     PlayerCard,
     // A webhook posts the lines as the player.
@@ -86,8 +91,8 @@ pub fn relayed_player<'a>(author_line: &'a str, icon_url: Option<&str>) -> Optio
     (icon_url == Some(chat_line_head(author_line).as_str())).then_some(author_line)
 }
 
-// Reads the player name back from a card of the card style, whose first line is only the name
-// in bold, after the player's head emoji if it has one, over the lines.
+// Reads the player name back from a card of the card or head card style, whose first line is only
+// the name in bold, after the player's head emoji if it has one, over the lines.
 pub fn carded_player(text: &str) -> Option<String> {
     let (first, _) = text.split_once('\n')?;
     let first = match first.split_once(HEAD_GAP) {
@@ -194,7 +199,7 @@ impl Batch {
     }
 
     // Discord's limits: 10 embeds of 4096 characters and 6000 in all, the text of a card 4000,
-    // and the content of a message 2000.
+    // 40 components in a card, and the content of a message 2000.
     fn fits(&self, parts: &[String]) -> bool {
         let length = |text: &str| text.chars().count();
         let text: usize = parts.iter().map(|part| length(part)).sum();
@@ -207,6 +212,11 @@ impl Batch {
             }
             ChatStyle::Card => {
                 parts.len() == 1 && HEAD_ROOM + length(&self.title()) + 1 + text <= 4000
+            }
+            ChatStyle::HeadCard => {
+                parts.len() == 1
+                    && HEAD_CARD_COMPONENTS <= COMPONENTS
+                    && length(&self.title()) + 1 + text <= 4000
             }
             ChatStyle::PlayerCard => parts.len() == 1 && text <= 4000,
             ChatStyle::Player => parts.len() == 1 && text <= 2000,
@@ -243,10 +253,15 @@ impl Batch {
                     })
                     .collect(),
             ),
-            ChatStyle::Card => {
+            ChatStyle::Card | ChatStyle::HeadCard => {
                 let section = format!("{}\n{text}", self.title());
+                let head = if self.style == ChatStyle::HeadCard {
+                    self.author.thumbnail()
+                } else {
+                    self.author.head()
+                };
                 let card = Card {
-                    head: self.author.head(),
+                    head,
                     ..self.card(vec![section])
                 };
                 RelayedLines::Card(card)

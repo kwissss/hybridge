@@ -234,6 +234,7 @@ fn each_choice_of_a_pick_one_setting_reads_from_its_word() {
     let rows = [
         ("relay.chat_style", "embed"),
         ("relay.chat_style", "card"),
+        ("relay.chat_style", "head_card"),
         ("relay.chat_style", "player_card"),
         ("relay.chat_style", "player"),
         ("relay.link_encoder", "pridge"),

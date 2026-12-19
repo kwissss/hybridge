@@ -38,6 +38,14 @@ impl Author {
             Author::Unknown => None,
         }
     }
+
+    pub fn thumbnail(self) -> Option<CardHead> {
+        match self {
+            Author::Finding(number) => Some(CardHead::ChatLineThumbnail(number)),
+            Author::Found(uuid) => Some(CardHead::Thumbnail(uuid)),
+            Author::Unknown => None,
+        }
+    }
 }
 
 impl Core {
@@ -79,6 +87,8 @@ impl Core {
         };
         self.chat_post_author_found(line.number, author);
         self.held_card_found(CardHead::ChatLine(line.number), author.head(), Vec::new());
+        let waits = CardHead::ChatLineThumbnail(line.number);
+        self.held_card_found(waits, author.thumbnail(), Vec::new());
         let mut actions = Vec::new();
         if let Ok(player) = &found {
             actions.extend(self.seen_found(player.uuid, line.at, true));

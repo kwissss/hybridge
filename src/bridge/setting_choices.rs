@@ -25,7 +25,7 @@ const fn choice(
 }
 
 // The menu lists the choices in the order of their table.
-static STYLES: [Choice; 4] = [
+static STYLES: [Choice; 5] = [
     choice(
         SettingValue::Style(ChatStyle::Embed),
         "embed",
@@ -37,6 +37,12 @@ static STYLES: [Choice; 4] = [
         "card",
         "card",
         "Card with name",
+    ),
+    choice(
+        SettingValue::Style(ChatStyle::HeadCard),
+        "head_card",
+        "card with head image",
+        "Card with head image",
     ),
     choice(
         SettingValue::Style(ChatStyle::PlayerCard),
