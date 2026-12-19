@@ -22,8 +22,8 @@ fn only_members_of_chosen_ranks_move_and_only_up() {
     );
     assert!(preview(&mut core, now).ends_with(
         "**2 members would move up now.** Check the list, then confirm.\n\
-         **Alex** · Member → Elite\n\
-         **Bob** · Member → Elite"
+         Alex · Member → Elite\n\
+         Bob · Member → Elite"
     ));
     core.handle(click("auto_ranks:cancel", &[], "b4"), now);
     core.handle(
@@ -67,7 +67,7 @@ fn the_preview_fills_in_as_levels_arrive_and_confirm_waits_for_every_level() {
         now + Duration::from_secs(2),
     );
     assert!(edited(&alex).ends_with(
-        "**Alex** · Member → Elite\n\
+        "Alex · Member → Elite\n\
          -# SkyBlock levels known for 1 of 2. The list fills in as they come."
     ));
     // Bob has no SkyBlock profile, so his level is 0.
@@ -75,7 +75,7 @@ fn the_preview_fills_in_as_levels_arrive_and_confirm_waits_for_every_level() {
         fetched(Fetch::Profiles(BOB), r#"{"success":true,"profiles":null}"#),
         now + Duration::from_secs(4),
     );
-    assert!(edited(&bob).ends_with("**Alex** · Member → Elite"));
+    assert!(edited(&bob).ends_with("Alex · Member → Elite"));
     let confirmed = core.handle(
         click("auto_ranks:confirm", &[], "b2"),
         now + Duration::from_secs(4),
@@ -99,8 +99,8 @@ fn a_member_whom_the_directory_does_not_know_keeps_the_preview_from_complete() {
     let panel = panel_of(&saved);
     assert!(
         text(panel).ends_with(
-            "**Alex** · Member → Elite\n\
-             **Bob** · Member → Elite\n\
+            "Alex · Member → Elite\n\
+             Bob · Member → Elite\n\
              -# Still looking up 1 member, so they're not on the list yet."
         ),
         "{}",
@@ -119,7 +119,7 @@ fn a_member_whom_the_directory_does_not_know_keeps_the_preview_from_complete() {
     let shown = edited(&found);
     assert!(
         shown.ends_with(
-            "**Bob** · Member → Elite\n\
+            "Bob · Member → Elite\n\
              -# 1 member has no join date yet, so days in the guild can't count for them."
         ),
         "{shown}"

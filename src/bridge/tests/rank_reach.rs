@@ -96,7 +96,7 @@ fn preview_rows(list: Vec<Event>) -> Vec<String> {
     preview(&mut core, now)
         .lines()
         .skip_while(|line| *line != "### Preview")
-        .filter(|line| line.starts_with("**"))
+        .filter(|line| line.starts_with("**") || line.contains(" → "))
         .map(String::from)
         .collect()
 }
@@ -140,7 +140,7 @@ fn every_reader_keeps_to_the_bridge_accounts_reach_and_reaches_nobody_while_its_
             preview_rows,
             &[
                 "**1 member would move up now.** Check the list, then confirm.",
-                "**Alex** · Member → Elite",
+                "Alex · Member → Elite",
             ],
             &["**Nobody would move up now.**"],
         ),
