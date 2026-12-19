@@ -46,7 +46,8 @@ impl Reader {
         match self {
             Reader::Reply { definition, player } => {
                 let guild = guild::of(definition);
-                let (reply, success) = replies::answer(guild.succeeded, player, line, account)?;
+                let (reply, success) =
+                    replies::answer(guild.succeeded, player, line, colors, account)?;
                 let forbidden = !success && replies::lacks_permission(&reply);
                 let reply = (guild.explain)(player, reply);
                 Some(Read::Done(match (success, forbidden) {

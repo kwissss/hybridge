@@ -154,13 +154,15 @@ impl Core {
     }
 
     // Any player can invite the bridge account, so only an account that was never in a guild
-    // takes the first invitation at once, for the setup. /leave undoes a wrong one.
+    // takes the first invitation at once, for the setup. /leave undoes a wrong one. During that
+    // join, Hypixel could read another accept as accepting a join request.
     pub(in crate::bridge) fn invited(&mut self, inviter: &str, guild: &str) -> Vec<Action> {
         let in_guild = self.bridge_account.in_guild();
         if in_guild || !commands::valid_player_name(inviter) {
             return vec![];
         }
-        if self.bridge_account.been_in_guild() {
+        let account = &self.bridge_account;
+        if account.been_in_guild() || account.join_in_progress() {
             let text = format!(
                 "**{}** invited the bridge account to join **{}**. Accept only if it's your guild.",
                 escaped(inviter),
@@ -177,6 +179,7 @@ impl Core {
             };
             return vec![Action::alert(card)];
         }
+        self.bridge_account.invitation_accepted();
         // The online line right after shows at once whether the account joined.
         for text in [format!("g accept {inviter}"), ONLINE_LINE.into()] {
             self.send_queue.push(text);

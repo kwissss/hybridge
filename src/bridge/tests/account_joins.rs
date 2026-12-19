@@ -154,7 +154,7 @@ const MC_GREEN: u32 = 0x55FF55;
 const MC_GOLD: u32 = 0xFFAA00;
 
 // Reported, not captured: what Hypixel shows the joiner, raw `§aYou joined §6MyGuild§a!`.
-fn you_joined() -> Event {
+pub(super) fn you_joined() -> Event {
     Event::ChatLine(ChatText {
         text: "You joined MyGuild!".into(),
         colors: vec![(0, MC_GREEN), (11, MC_GOLD), (18, MC_GREEN)],

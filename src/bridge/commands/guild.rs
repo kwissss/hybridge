@@ -218,7 +218,7 @@ pub const LEAVE: Definition = Definition {
                 wrong: "guild's name",
                 doing: "Leaving",
             }),
-            ..plain(leave_line, never)
+            ..plain(leave_line, left)
         },
     )
 };
@@ -432,9 +432,13 @@ fn accepted(reply: &Reply) -> bool {
     names_player(reply, &[" joined the guild!"])
 }
 
-// The guild announces the bridge account's own join.
+// The guild announces the bridge account's own join, and Hypixel shows it to the account.
 fn joined(reply: &Reply) -> bool {
-    reply.by_bridge && reply.line.contains(" joined the guild!")
+    reply.account_joined || reply.by_bridge && reply.line.contains(" joined the guild!")
+}
+
+fn left(reply: &Reply) -> bool {
+    reply.line == "You left the guild!"
 }
 
 fn slowed(reply: &Reply) -> bool {

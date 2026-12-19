@@ -77,6 +77,30 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
     );
 }
 
+// Reported, not captured: what Hypixel shows the bridge account after /g leave.
+const LEFT: &str = "You left the guild!";
+
+#[test]
+fn leave_answers_with_the_accounts_own_leave() {
+    let (mut core, now) = core_in_guild();
+    core.handle(admin_slash("leave", &[]), now);
+    core.handle(press("confirm:600", "b1"), now);
+    core.handle(submit("TEST Guild Pls Ignore"), now);
+    let left = core.handle(line(LEFT), now);
+    assert!(
+        left.contains(&super::moderation::result("m1", "Leave", LEFT, GREEN)),
+        "{left:?}"
+    );
+    assert!(
+        left.contains(&audit("Leave", "/leave", LEFT, GREEN)),
+        "{left:?}"
+    );
+    assert!(
+        left.contains(&Action::SetAccountState(AccountState::OutsideGuild)),
+        "{left:?}"
+    );
+}
+
 #[test]
 fn leave_looks_up_an_unknown_guild_name_first() {
     let (mut core, now) = ready_core();
@@ -192,6 +216,35 @@ fn join_answers_with_the_accounts_own_join() {
         joined.contains(&audit_at("Join", "/join MyGuild", JOINED, GREEN, 7)),
         "{joined:?}"
     );
+}
+
+// Hypixel shows the join to the guild and to the account, in either order.
+#[test]
+fn join_answers_once_with_the_first_of_the_two_join_lines() {
+    let you_joined = "You joined MyGuild!";
+    for (lines, reply) in [
+        (
+            [super::account_joins::you_joined(), line(JOINED)],
+            you_joined,
+        ),
+        ([line(JOINED), super::account_joins::you_joined()], JOINED),
+    ] {
+        let (mut core, now) = ready_core();
+        core.handle(line("You must be in a guild to use this command!"), now);
+        let asked = core.handle(admin_slash("join", &["MyGuild"]), now);
+        sends_over_time(&mut core, asked, now);
+        let later = now + Duration::from_secs(5);
+        let answers: Vec<Action> = lines
+            .into_iter()
+            .flat_map(|event| core.handle(event, later))
+            .filter(|action| matches!(action, Action::EditResponse { .. }))
+            .collect();
+        assert_eq!(
+            answers,
+            [super::moderation::result("t1", "Join", reply, GREEN)],
+            "{reply}"
+        );
+    }
 }
 
 fn title(command: &str) -> String {

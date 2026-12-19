@@ -21,6 +21,9 @@ pub struct Reply<'a> {
     pub(in crate::bridge) player: &'a str,
     // A mute, unmute, or kick names who did it, so one by an officer in the game does not count.
     pub(in crate::bridge) by_bridge: bool,
+    // The line that Hypixel shows only the bridge account when it joins a guild, which only its
+    // colors tell apart from chat.
+    pub(in crate::bridge) account_joined: bool,
 }
 
 // A command that cannot be undone from Discord, so the member types the name first.
