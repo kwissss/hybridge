@@ -9,7 +9,7 @@ use super::commands::moderation::Credit;
 use super::commands::online::is_output;
 use super::commands::queries::{Output, QueryRequest};
 use super::commands::{Definition, boop, guild, replies};
-use super::disabled::Feature;
+use super::game_permissions::GamePermission;
 use super::officer_actions::OfficerAction;
 use super::{Action, Core, PlayerUuid, Rank, Requester, motd};
 
@@ -71,6 +71,16 @@ impl Reader {
                 _ => Read::More,
             }),
             Reader::Boop(player) => boop::read(player, &line.text).map(Read::Done),
+        }
+    }
+
+    // The guild permission that the game line needs, which Hypixel's refusal shows the bridge
+    // account's rank lacks.
+    fn permission(&self) -> Option<GamePermission> {
+        match self {
+            Reader::Reply { definition, .. } => guild::of(definition).permission,
+            Reader::Motd(_) => Some(GamePermission::ModifyMotd),
+            Reader::Output(_) | Reader::Online | Reader::Boop(_) => None,
         }
     }
 
@@ -168,8 +178,6 @@ struct Entry {
     line: String,
     reader: Reader,
     owner: Owner,
-    // The feature that runs the guild command, which Hypixel's refusal turns off.
-    feature: Option<Feature>,
     // Set once the line goes out, so time in the send queue does not count.
     deadline: Option<Instant>,
 }
@@ -182,7 +190,7 @@ pub(super) struct Runner {
 }
 
 struct Taken {
-    settled: Option<(Owner, Option<Feature>, Outcome)>,
+    settled: Option<(Owner, Option<GamePermission>, Outcome)>,
     used_up: bool,
 }
 
@@ -217,19 +225,19 @@ impl Runner {
             Read::More => None,
             Read::Done(outcome) => {
                 let entry = self.entries.remove(index).expect("the entry read the line");
-                Some((entry.owner, entry.feature, outcome))
+                Some((entry.owner, entry.reader.permission(), outcome))
             }
         };
         Some(Taken { settled, used_up })
     }
 
-    fn expired(&mut self, now: Instant) -> Vec<(Owner, Option<Feature>, Outcome)> {
+    fn expired(&mut self, now: Instant) -> Vec<(Owner, Outcome)> {
         let (late, waiting) = std::mem::take(&mut self.entries)
             .into_iter()
             .partition(|entry| entry.deadline.is_some_and(|deadline| now >= deadline));
         self.entries = waiting;
         late.into_iter()
-            .map(|entry: Entry| (entry.owner, entry.feature, entry.reader.timed_out()))
+            .map(|entry: Entry| (entry.owner, entry.reader.timed_out()))
             .collect()
     }
 }
@@ -237,22 +245,11 @@ impl Runner {
 impl Core {
     // The line goes out through the send queue, and its owner gets one outcome.
     pub(super) fn run_in_game(&mut self, line: String, reader: Reader, owner: Owner) {
-        self.run_for(line, reader, owner, None);
-    }
-
-    pub(super) fn run_for(
-        &mut self,
-        line: String,
-        reader: Reader,
-        owner: Owner,
-        feature: Option<Feature>,
-    ) {
         self.send_queue.push(line.clone());
         self.runner.entries.push_back(Entry {
             line,
             reader,
             owner,
-            feature,
             deadline: None,
         });
     }
@@ -269,7 +266,6 @@ impl Core {
             line,
             reader,
             owner,
-            feature: None,
             deadline: None,
         };
         entries.insert(unsent, entry);
@@ -282,10 +278,9 @@ impl Core {
         player: &str,
         second: &str,
         owner: Owner,
-        feature: Option<Feature>,
     ) {
         let line = self.guild_line(definition, player, second);
-        self.run_for(line, Reader::reply(definition, player), owner, feature);
+        self.run_in_game(line, Reader::reply(definition, player), owner);
     }
 
     // None when no guild command in flight takes the line.
@@ -306,9 +301,12 @@ impl Core {
             .runner
             .read(line, self.bridge_account.name(), own_join)?;
         let (mut actions, credit) = match taken.settled {
-            Some((owner, feature, outcome)) => {
+            Some((owner, permission, outcome)) => {
                 let credit = owner.credit(&outcome);
-                (self.settle(owner, feature, outcome, now), credit)
+                if let (Some(permission), Outcome::Forbidden(_)) = (permission, &outcome) {
+                    self.forbidden_in_game(permission, now);
+                }
+                (self.answer_owner(owner, outcome, now), credit)
             }
             None => (vec![], None),
         };
@@ -320,24 +318,8 @@ impl Core {
 
     pub(super) fn in_flight_expired(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
-        for (owner, feature, outcome) in self.runner.expired(now) {
-            actions.extend(self.settle(owner, feature, outcome, now));
-        }
-        actions
-    }
-
-    fn settle(
-        &mut self,
-        owner: Owner,
-        feature: Option<Feature>,
-        outcome: Outcome,
-        now: Instant,
-    ) -> Vec<Action> {
-        let forbidden = matches!(outcome, Outcome::Forbidden(_));
-        let actions = self.answer_owner(owner, outcome, now);
-        // A feature stops after the refusal. A one-off command only answers.
-        if let (Some(feature), true) = (feature, forbidden) {
-            self.refused_in_game(feature, now);
+        for (owner, outcome) in self.runner.expired(now) {
+            actions.extend(self.answer_owner(owner, outcome, now));
         }
         actions
     }

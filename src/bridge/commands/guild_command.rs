@@ -4,6 +4,7 @@ use super::{Argument, Definition, Level, Run};
 use crate::bridge::Core;
 use crate::bridge::chat_line::ChatLine;
 use crate::bridge::directory::Player;
+use crate::bridge::game_permissions::GamePermission;
 
 // What a guild command reads to build its game line.
 pub struct GuildInput<'a> {
@@ -74,6 +75,9 @@ pub struct Guild {
     pub(in crate::bridge) player_check: Option<PlayerCheck>,
     // The title of the audit entry of a success, for a command on a player.
     pub(in crate::bridge) done: Option<&'static str>,
+    // The guild permission of the bridge account's rank that the game line needs. Hypixel's
+    // refusal for it turns off every button and feature that needs it.
+    pub(in crate::bridge) permission: Option<GamePermission>,
 }
 
 // What the player must be for the command to run, checked once the player directory gives the
@@ -96,6 +100,7 @@ pub(super) const fn plain(
         rank: None,
         player_check: None,
         done: None,
+        permission: None,
     }
 }
 

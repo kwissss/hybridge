@@ -286,7 +286,7 @@ fn card_picked(core: &mut Core, value: &str, roles: &[u64], now: Instant) -> Pan
 }
 
 // The labels of the grey buttons without their emojis, and the line under the buttons.
-fn grey(card: &Panel) -> (Vec<&str>, Option<&str>) {
+pub(super) fn grey(card: &Panel) -> (Vec<&str>, Option<&str>) {
     let mut labels = Vec::new();
     let mut footnote = None;
     for block in &card.blocks {
