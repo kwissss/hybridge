@@ -7,7 +7,7 @@ use super::replies::{lacks_permission, mentions_player};
 use super::{
     Argument, Definition, GUILD_MEMBER, Kind, Level, PLAYER, PLAYER_OR_EVERYONE, valid_player_name,
 };
-use crate::bridge::cards::unix;
+use crate::bridge::cards::{escaped, unix};
 use crate::bridge::chat_line::{ChatLine, LEFT_GUILD};
 use crate::bridge::directory::{Missing, Player};
 use crate::bridge::{Core, answer_style, durations, in_game};
@@ -491,7 +491,7 @@ fn logout_question(account: &str, _: &str) -> String {
 }
 
 fn kick_question(player: &str, reason: &str) -> String {
-    format!("Kick {player}? Reason: {reason}")
+    format!("Kick {}? Reason: {reason}", escaped(player))
 }
 
 pub(in crate::bridge) fn leave_question(guild: &str, _: &str) -> String {

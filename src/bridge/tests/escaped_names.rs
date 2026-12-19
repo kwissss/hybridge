@@ -1,8 +1,8 @@
 // An underscore in a Minecraft name starts italics on Discord, so each name in Discord text shows
 // escaped. A webhook's username and a menu option's label are plain text and stay as they are.
 use super::bans::{ban, core_with_ban};
-use super::members_page::{edited, list_of, listed};
-use super::moderation::{officer_slash, refused, result};
+use super::members_page::{edited, feed, list_of, listed};
+use super::moderation::{modal_interaction, officer_slash, press, refused, result, submit};
 use super::panel::{click, input, panel_of, text};
 use super::purge::{LONG_AGO, listed_without_key, stay};
 use super::*;
@@ -259,4 +259,66 @@ fn a_ban_and_its_lift_escape_the_name() {
     let actions = core.handle(no_player("_nobody_"), now);
     let text = "No player is named \\_Nobody\\_.";
     assert_eq!(actions, [result("t4", "Unban", text, RED)]);
+}
+
+// Steve is a member under the name _Steve_K_, and officers may act up to Officer.
+fn ranked_steve_k() -> (Core, Instant) {
+    let mut kept = ranked_kept();
+    kept.player_names[0].name = "_Steve_K_".into();
+    let (mut core, now) = ready_core_with(kept);
+    core.handle(slash("list", 9, "t0"), now);
+    let list = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        line("                             -- Officer --"),
+        line("                             -- Member --"),
+        listed("[VIP] _Steve_K_ ●  ", &[true]),
+    ]);
+    feed(&mut core, list, now);
+    (core, now + Duration::from_secs(1))
+}
+
+// The form's description is plain text, so the name in it stays as it is.
+#[test]
+fn a_kicks_question_and_name_check_escape_the_name() {
+    let (mut core, now) = ranked_steve_k();
+    let asked = core.handle(officer_slash("kick", &["_Steve_K_", "spam"], "t1"), now);
+    let Action::Respond {
+        response: Response::PrivateCard(question),
+        ..
+    } = &asked[0]
+    else {
+        panic!("no question: {asked:?}");
+    };
+    assert_eq!(
+        question.sections,
+        ["**Kick**\nKick \\_Steve\\_K\\_? Reason: spam"]
+    );
+    let actions = core.handle(press("confirm:600", "b1"), now);
+    let Action::Respond {
+        response: Response::Modal { description, .. },
+        ..
+    } = &actions[0]
+    else {
+        panic!("no form: {actions:?}");
+    };
+    assert_eq!(description, "Type _Steve_K_ to kick them.");
+    assert_eq!(
+        core.handle(submit("Alex"), now),
+        [Action::Respond {
+            interaction: modal_interaction(),
+            response: Response::PrivateCard(answer(
+                "Kick",
+                "That is not the player's name. Type **\\_Steve\\_K\\_** to kick them.",
+                RED
+            )),
+        }]
+    );
+    assert_eq!(
+        core.handle(submit("_steve_k_"), now)[0],
+        Action::Respond {
+            interaction: modal_interaction(),
+            response: Response::UpdateCard(answer("Kick", "Kicking **\\_Steve\\_K\\_**…", YELLOW)),
+        }
+    );
 }

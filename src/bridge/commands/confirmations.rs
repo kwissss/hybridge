@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::guild::{self, LOGOUT};
-use crate::bridge::cards::{GREEN, RED, YELLOW};
+use crate::bridge::cards::{GREEN, RED, YELLOW, escaped};
 use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::officer_actions::OfficerAction;
@@ -177,7 +177,9 @@ impl Core {
         if !value.trim().eq_ignore_ascii_case(&request.player) {
             let text = format!(
                 "That is not the {}. Type **{}** to {}.",
-                check.wrong, request.player, check.action
+                check.wrong,
+                escaped(&request.player),
+                check.action
             );
             let refused = refuse(self, &text);
             self.moderation.confirmations.insert(id, (request, expires));
