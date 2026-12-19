@@ -49,6 +49,7 @@ Give the bridge account Invite members in `/g permissions` to turn on the waitli
 Give the bridge account Change ranks in `/g permissions` to turn on automatic ranks.
 Give the bridge account Kick Members in `/g permissions` to kick banned players.
 Move the bot's role above @role.
+Nobody can move up to Elite, because it is not below the bridge account's rank.
 Guild chat is off
 Steve joined the guild but is banned. Hybridge can't kick them until the bridge account has Kick Members in /g permissions.
 ```

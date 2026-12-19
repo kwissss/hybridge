@@ -47,12 +47,9 @@ impl RankPicker {
 }
 
 impl Core {
-    // Only the ranks that the bridge account can give, which are below its own rank, or below
-    // Guild Master while its rank is not known.
+    // Only the ranks in the bridge account's rank reach.
     pub(super) fn rank_picker<'a>(&self, chosen: impl IntoIterator<Item = &'a str>) -> RankPicker {
-        let ranks = self.guild_ranks().names();
-        let below = self.below_account();
-        self.picker(&ranks[below.min(ranks.len())..], chosen)
+        self.picker(self.rank_reach().ranks(), chosen)
     }
 
     pub(super) fn every_rank_picker<'a>(

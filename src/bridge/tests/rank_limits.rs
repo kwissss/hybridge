@@ -16,7 +16,7 @@ fn named_members() -> Kept {
     kept
 }
 
-fn slash_as(name: &str, arguments: &[&str], roles: &[u64]) -> Event {
+pub(super) fn slash_as(name: &str, arguments: &[&str], roles: &[u64]) -> Event {
     Event::SlashCommand(SlashCommand {
         interaction: slash_interaction("t1"),
         name: name.into(),
