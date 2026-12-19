@@ -5,7 +5,7 @@ use twilight_model::channel::message::{AllowedMentions, MessageFlags};
 use twilight_model::http::attachment::Attachment;
 use twilight_model::http::interaction::InteractionResponseData;
 
-use super::panel::text;
+use super::panel_components::text;
 use super::post::row_of;
 use crate::bridge::{BUTTONS_IN_A_ROW, Card};
 use crate::heads::Head;

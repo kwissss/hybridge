@@ -13,9 +13,9 @@ use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
 use crate::discord::post::{Poster, Sent};
 use crate::discord::role_sync::RoleJob;
+use crate::instruments::Instruments;
 use crate::minecraft::ToMinecraft;
 use crate::store::StoreJob;
-use crate::telemetry::Instruments;
 
 pub type PostJob = Pin<Box<dyn Future<Output = ()> + Send>>;
 

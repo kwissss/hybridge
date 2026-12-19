@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use rusqlite::{Connection, OptionalExtension, ToSql, params};
+use rusqlite::{Connection, ToSql, params};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::warn;
@@ -20,12 +20,18 @@ mod inactivity;
 mod join_dates;
 mod limits;
 mod links;
+mod microsoft_token;
+mod migration;
 mod motd;
 mod permissions;
 mod player_names;
 mod rank_rules;
+mod settings;
 mod skyblock_version;
 mod waitlist;
+
+pub use migration::OpenError;
+use migration::migrate;
 
 pub const DATABASE: &str = "/config/hybridge.db";
 
@@ -120,47 +126,6 @@ const MIGRATIONS: &[&str] = &["
     CREATE TABLE skyblock_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL);
 "];
 
-#[derive(Debug)]
-pub enum OpenError {
-    Newer {
-        found: usize,
-        known: usize,
-    },
-    Backup {
-        version: usize,
-        err: Box<dyn std::error::Error + Send + Sync>,
-    },
-    Sqlite(rusqlite::Error),
-    File(std::io::Error),
-}
-
-impl std::fmt::Display for OpenError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            OpenError::Newer { found, known } => write!(
-                f,
-                "{DATABASE} has schema version {found}, but this Hybridge knows only up to \
-                 {known}, so start the newer Hybridge that wrote it"
-            ),
-            OpenError::Backup { version, err } => write!(
-                f,
-                "cannot copy {DATABASE} to {DATABASE}.v{version}.bak before its schema changes, \
-                 so Hybridge did not change it: {err}"
-            ),
-            OpenError::Sqlite(err) => write!(f, "cannot open {DATABASE}: {err}"),
-            OpenError::File(err) => write!(f, "cannot create {DATABASE}: {err}"),
-        }
-    }
-}
-
-impl std::error::Error for OpenError {}
-
-impl From<rusqlite::Error> for OpenError {
-    fn from(err: rusqlite::Error) -> Self {
-        OpenError::Sqlite(err)
-    }
-}
-
 #[derive(Clone)]
 pub struct Store {
     connection: Arc<Mutex<Connection>>,
@@ -187,95 +152,6 @@ impl Store {
         self.connection
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
-
-    pub fn microsoft_token(&self) -> Option<String> {
-        self.connection()
-            .query_row("SELECT token FROM microsoft_token", [], |row| row.get(0))
-            .optional()
-            .inspect_err(|err| warn!(error = %err, "cannot read the Microsoft token"))
-            .ok()
-            .flatten()
-    }
-
-    pub fn save_microsoft_token(&self, token: &str) {
-        let _ = self.write("the Microsoft token", |transaction| {
-            transaction.execute(
-                "INSERT OR REPLACE INTO microsoft_token (id, token) VALUES (1, ?1)",
-                [token],
-            )?;
-            Ok(())
-        });
-    }
-
-    // A refresh that started before /logout must not bring the old account back, so the
-    // refreshed token replaces only the token that it came from.
-    pub fn replace_microsoft_token(&self, old: &str, new: &str) {
-        let _ = self.write("the Microsoft token", |transaction| {
-            transaction.execute(
-                "UPDATE microsoft_token SET token = ?2 WHERE id = 1 AND token = ?1",
-                [old, new],
-            )?;
-            Ok(())
-        });
-    }
-
-    pub fn clear_microsoft_token(&self) {
-        let _ = self.write("the Microsoft token", |transaction| {
-            transaction.execute("DELETE FROM microsoft_token", [])?;
-            Ok(())
-        });
-    }
-
-    pub fn settings(&self) -> Vec<(String, String)> {
-        self.rows(
-            "settings",
-            "SELECT key, value FROM settings ORDER BY key",
-            [],
-            |row| Ok(Some((row.get(0)?, row.get(1)?))),
-        )
-    }
-
-    // The setting and its history row change together, so the history never misses a change.
-    pub fn change_setting(&self, change: &Change) -> rusqlite::Result<()> {
-        self.write("a setting", |transaction| {
-            match &change.new {
-                Some(value) => transaction.execute(
-                    "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
-                    [&change.setting, value],
-                )?,
-                None => {
-                    transaction.execute("DELETE FROM settings WHERE key = ?1", [&change.setting])?
-                }
-            };
-            add_history(transaction, change)
-        })
-    }
-
-    // A change of kept state, whose part saves on its own.
-    pub fn record_change(&self, change: &Change) -> rusqlite::Result<()> {
-        self.write("the change history", |transaction| {
-            add_history(transaction, change)
-        })
-    }
-
-    fn history(&self, limit: usize) -> Vec<Change> {
-        self.rows(
-            "the change history",
-            "SELECT at, member, setting, old, new FROM history ORDER BY id DESC LIMIT ?1",
-            [i64::try_from(limit).unwrap_or(i64::MAX)],
-            |row| {
-                let at = time(row.get(0)?);
-                let (setting, old, new) = (row.get(2)?, row.get(3)?, row.get(4)?);
-                Ok(discord_id(row.get(1)?).map(|member| Change {
-                    at,
-                    member,
-                    setting,
-                    old,
-                    new,
-                }))
-            },
-        )
     }
 
     fn last_seen(&self) -> Vec<Seen> {
@@ -395,52 +271,6 @@ impl Store {
     }
 }
 
-fn migrate(connection: &mut Connection, path: &Path) -> Result<(), OpenError> {
-    let found: usize = connection
-        .query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))
-        .map(|version| usize::try_from(version).unwrap_or(usize::MAX))?;
-    if found > MIGRATIONS.len() {
-        return Err(OpenError::Newer {
-            found,
-            known: MIGRATIONS.len(),
-        });
-    }
-    if found > 0 && found < MIGRATIONS.len() {
-        back_up(connection, path, found)?;
-    }
-    for (applied, migration) in MIGRATIONS.iter().enumerate().skip(found) {
-        let transaction = connection.transaction()?;
-        transaction.execute_batch(migration)?;
-        transaction.pragma_update(
-            None,
-            "user_version",
-            i64::try_from(applied + 1).unwrap_or(i64::MAX),
-        )?;
-        transaction.commit()?;
-    }
-    Ok(())
-}
-
-// VACUUM INTO writes a consistent copy of a live database, but only into a missing or empty
-// file. SQLite would create the file readable by all, so it gets the empty file with the
-// database's mode. A copy from an earlier try at the same version is replaced.
-fn back_up(connection: &Connection, path: &Path, version: usize) -> Result<(), OpenError> {
-    let mut backup = path.as_os_str().to_owned();
-    backup.push(format!(".v{version}.bak"));
-    let failed = |err| OpenError::Backup { version, err };
-    OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&backup)
-        .map_err(|err| failed(Box::new(err)))?;
-    connection
-        .execute("VACUUM INTO ?1", [backup.to_string_lossy()])
-        .map_err(|err| failed(Box::new(err)))?;
-    Ok(())
-}
-
 // Discord IDs stay below 2^63, so they fit SQLite's signed integers.
 fn sql_id(id: NonZeroU64) -> i64 {
     i64::try_from(id.get()).unwrap_or(i64::MAX)
@@ -459,20 +289,6 @@ impl ToSql for PlayerUuid {
     fn to_sql(&self, assign: rusqlite::types::Assign) -> rusqlite::Result<()> {
         self.as_str().to_sql(assign)
     }
-}
-
-fn add_history(transaction: &rusqlite::Transaction<'_>, change: &Change) -> rusqlite::Result<()> {
-    transaction.execute(
-        "INSERT INTO history (at, member, setting, old, new) VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![
-            unix(change.at),
-            sql_id(change.member),
-            change.setting,
-            change.old,
-            change.new
-        ],
-    )?;
-    Ok(())
 }
 
 fn unix(time: SystemTime) -> i64 {

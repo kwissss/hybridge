@@ -4,6 +4,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use super::panel_pages::Area;
 use super::setting_controls::{Form, short_form};
 use super::setting_fields::{field, on_button};
+#[cfg(test)]
+use super::setting_macros::builders;
+use super::setting_macros::{getter, settings};
 use super::setting_spec::Spec;
 pub use super::setting_spec::describe;
 use super::setting_value::SettingKind;
@@ -12,120 +15,6 @@ use super::{Chat, ChatStyle, LinkEncoder, LoginNotices, Rank, in_game};
 use crate::config::Source;
 
 pub const DEFAULT_PREFIX: &str = "!";
-
-// One entry gives a setting its key, its member and kind in Settings, the name of its test
-// builder, the view that its getter gives of a list or a text, its default, and its spec.
-macro_rules! settings {
-    ($(
-        $key:ident $member:ident $builder:ident: $kind:ident($type:ty) $(-> &$shown:ty)? = $default:expr,
-            $name:literal, $label:literal, $page:ident, $form:expr, $field:expr;
-    )*) => {
-        // The settings that /config changes.
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-        pub enum Key {
-            $($key,)*
-        }
-
-        pub const KEYS: [Key; [$(Key::$key),*].len()] = [$(Key::$key),*];
-
-        #[derive(Clone)]
-        pub struct Settings {
-            $($member: $type,)*
-            // Where each panel setting came from. A variable locks its setting in the panel.
-            sources: Vec<(Key, Source)>,
-            // Lookups need the admin's Hypixel API key.
-            lookups: bool,
-            // The wall clock at the start, for the times in the change history.
-            wall_start: SystemTime,
-        }
-
-        impl Default for Settings {
-            // Every panel setting at its default, and nothing else known yet.
-            fn default() -> Self {
-                Settings {
-                    $($member: $default,)*
-                    sources: Vec::new(),
-                    lookups: false,
-                    wall_start: UNIX_EPOCH,
-                }
-            }
-        }
-
-        impl Settings {
-            $(getter!($member: $type $(, &$shown)?);)*
-
-            pub fn get(&self, key: Key) -> SettingValue {
-                match key {
-                    $(Key::$key => SettingValue::$kind(self.$member.clone()),)*
-                }
-            }
-
-            pub fn set(&mut self, key: Key, value: SettingValue) {
-                match (key, value) {
-                    $((Key::$key, SettingValue::$kind(value)) => self.$member = value,)*
-                    (key, value) => unreachable!("{value:?} is not a value of {key:?}"),
-                }
-            }
-        }
-
-        impl Key {
-            pub fn default_value(self) -> SettingValue {
-                match self {
-                    $(Key::$key => SettingValue::$kind($default),)*
-                }
-            }
-
-            pub fn kind(self) -> SettingKind {
-                match self {
-                    $(Key::$key => SettingKind::$kind,)*
-                }
-            }
-
-            pub(super) fn spec(self) -> Spec {
-                match self {
-                    $(Key::$key => Spec {
-                        name: $name,
-                        label: $label,
-                        page: Area::$page,
-                        form: $form,
-                        field: $field,
-                    },)*
-                }
-            }
-        }
-
-        #[cfg(test)]
-        builders!($($member $builder: $type),*);
-    };
-}
-
-macro_rules! getter {
-    ($member:ident: $type:ty) => {
-        pub fn $member(&self) -> $type {
-            self.$member
-        }
-    };
-    ($member:ident: $type:ty, &$shown:ty) => {
-        pub fn $member(&self) -> &$shown {
-            &self.$member
-        }
-    };
-}
-
-// The fields are private, so that the core changes a setting only through set. Tests build
-// their settings with these.
-#[cfg(test)]
-macro_rules! builders {
-    ($($member:ident $builder:ident: $type:ty),*) => {
-        #[expect(dead_code, reason = "the tests need no builder for some settings")]
-        impl Settings {
-            $(pub(super) fn $builder(mut self, value: $type) -> Self {
-                self.$member = value;
-                self
-            })*
-        }
-    };
-}
 
 const LIMITS: &str = "### Daily limits\nHow many times one officer can do each per day.";
 const APPROVALS: &str = "### Approval requests\nNeeds a second officer's OK.";

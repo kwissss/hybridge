@@ -3,6 +3,7 @@ pub(super) mod bans;
 pub(super) mod boop;
 pub(super) mod confirmations;
 pub(super) mod guild;
+mod guild_command;
 pub(super) mod inactivity;
 pub(super) mod level;
 pub(super) mod link;

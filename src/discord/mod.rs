@@ -2,7 +2,10 @@ mod card;
 mod http;
 pub mod members;
 pub mod panel;
+mod panel_components;
 pub mod post;
+mod responses;
+mod retries;
 pub mod role_sync;
 mod slash_commands;
 mod webhook;
@@ -232,7 +235,7 @@ fn access_changed(event: &GatewayEvent, bot: Id<UserMarker>) -> Option<Id<GuildM
 // waits for room. A member can send a lost message or interaction again.
 fn forward(events: &mpsc::Sender<Event>, event: Event) {
     if let Err(TrySendError::Full(event)) = events.try_send(event) {
-        let event = crate::telemetry::event_name(&event);
+        let event = crate::instruments::event_name(&event);
         warn!(
             event,
             "the core's queue is full, so a Discord event is lost"

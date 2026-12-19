@@ -1,66 +1,36 @@
 use std::num::NonZeroU64;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use tokio::sync::OnceCell;
 use tracing::warn;
-use twilight_http::error::{Error, ErrorType};
 use twilight_http::request::channel::reaction::RequestReactionType;
 use twilight_http::{Client, Response as Posted};
-use twilight_model::application::command::{CommandOptionChoice, CommandOptionChoiceValue};
 use twilight_model::channel::message::component::{
-    ActionRow, Button as DiscordButton, ButtonStyle, Component, Label, TextInput, TextInputStyle,
+    ActionRow, Button as DiscordButton, ButtonStyle, Component,
 };
 use twilight_model::channel::message::embed::EmbedAuthor;
 use twilight_model::channel::message::{
     AllowedMentions, Embed as DiscordEmbed, Message, MessageFlags,
 };
 use twilight_model::http::attachment::Attachment;
-use twilight_model::http::interaction::{
-    InteractionResponse, InteractionResponseData, InteractionResponseType,
-};
 use twilight_model::id::Id;
 use twilight_model::id::marker::ApplicationMarker;
 use twilight_model::util::Timestamp;
 
 use super::card;
 use super::http::send;
+use super::retries::retried;
 pub use super::webhook::Sent;
 use super::webhook::{Body, Webhooks};
 use crate::bridge::{
-    AsPlayer, Button, Card, CardHead, ChatEmbed, HeadEmoji, Interaction, MessageRef, PlayerUuid,
-    RelayedLines, Response,
+    AsPlayer, Button, Card, CardHead, ChatEmbed, HeadEmoji, MessageRef, PlayerUuid, RelayedLines,
 };
 use crate::heads::{Head, Heads};
 
 type Failure = Box<dyn std::error::Error + Send + Sync>;
-
-// Discord's server errors and network errors often pass within seconds, so a request gets three
-// more tries before it fails.
-const WAITS: [Duration; 3] = [
-    Duration::from_secs(1),
-    Duration::from_secs(2),
-    Duration::from_secs(4),
-];
-
-pub(super) async fn retried<T, F>(mut attempt: impl FnMut() -> F) -> Result<T, Error>
-where
-    F: Future<Output = Result<T, Error>>,
-{
-    let mut waits = WAITS.iter();
-    loop {
-        let err = match attempt().await {
-            Ok(done) => return Ok(done),
-            Err(err) => err,
-        };
-        match waits.next().filter(|_| passes(&err)) {
-            Some(wait) => tokio::time::sleep(*wait).await,
-            None => return Err(err),
-        }
-    }
-}
 
 // None when Discord refused the post. A card has no embeds, and its head can come as a file.
 pub async fn create_message(
@@ -104,32 +74,6 @@ async fn message_id(posted: Posted<Message>) -> Option<NonZeroU64> {
     Some(message.ok()?.id.into_nonzero())
 }
 
-fn passes(err: &Error) -> bool {
-    match err.kind() {
-        ErrorType::RequestError | ErrorType::RequestTimedOut => true,
-        ErrorType::Response { status, .. } => status.is_server_error(),
-        _ => false,
-    }
-}
-
-#[expect(
-    deprecated,
-    reason = "twilight's TextInput still has the deprecated label field, and a literal must set it"
-)]
-fn text_input() -> Component {
-    Component::TextInput(TextInput {
-        custom_id: "value".into(),
-        id: None,
-        label: None,
-        max_length: Some(64),
-        min_length: Some(1),
-        placeholder: None,
-        required: Some(true),
-        style: TextInputStyle::Short,
-        value: None,
-    })
-}
-
 pub(super) fn row_of(buttons: &[Button], enabled: bool) -> Component {
     Component::ActionRow(ActionRow {
         components: buttons
@@ -158,7 +102,7 @@ fn discord_button(button: &Button, enabled: bool) -> Component {
 }
 
 pub struct Poster {
-    client: Arc<Client>,
+    pub(super) client: Arc<Client>,
     application_id: OnceCell<Id<ApplicationMarker>>,
     heads: Heads,
     webhooks: Webhooks,
@@ -174,7 +118,7 @@ impl Poster {
         }
     }
 
-    async fn head(&self, card: &Card) -> Head {
+    pub(super) async fn head(&self, card: &Card) -> Head {
         match &card.head {
             Some(CardHead::Thumbnail(uuid)) => self.heads.of(*uuid).await,
             Some(CardHead::Picture(url)) => Head::Url(url.clone()),
@@ -184,7 +128,11 @@ impl Poster {
         }
     }
 
-    async fn draw(&self, card: &Card, enabled: bool) -> (Vec<Component>, Vec<Attachment>) {
+    pub(super) async fn draw(
+        &self,
+        card: &Card,
+        enabled: bool,
+    ) -> (Vec<Component>, Vec<Attachment>) {
         let head = self.head(card).await;
         let components = card::components(card, &head, enabled);
         (components, card::attachments(head))
@@ -294,106 +242,6 @@ impl Poster {
             warn!(error = %err, "cannot edit a message");
         }
     }
-
-    pub async fn respond(&self, interaction: Interaction, response: Response) {
-        let Some(application_id) = self.application_id().await else {
-            return;
-        };
-        let response = match response {
-            Response::Deferred { ephemeral } => InteractionResponse {
-                kind: InteractionResponseType::DeferredChannelMessageWithSource,
-                data: Some(InteractionResponseData {
-                    flags: ephemeral.then_some(MessageFlags::EPHEMERAL),
-                    ..InteractionResponseData::default()
-                }),
-            },
-            Response::Modal {
-                id,
-                title,
-                label,
-                description,
-            } => InteractionResponse {
-                kind: InteractionResponseType::Modal,
-                data: Some(InteractionResponseData {
-                    components: Some(vec![Component::Label(Label {
-                        component: Box::new(text_input()),
-                        description: Some(description),
-                        id: None,
-                        label,
-                    })]),
-                    custom_id: Some(id),
-                    title: Some(title),
-                    ..InteractionResponseData::default()
-                }),
-            },
-            Response::UpdateCard(card) => InteractionResponse {
-                kind: InteractionResponseType::UpdateMessage,
-                data: Some(card::response_data(&card, self.head(&card).await)),
-            },
-            Response::PrivateCard(card) => InteractionResponse {
-                kind: InteractionResponseType::ChannelMessageWithSource,
-                data: Some(InteractionResponseData {
-                    flags: Some(MessageFlags::IS_COMPONENTS_V2 | MessageFlags::EPHEMERAL),
-                    ..card::response_data(&card, self.head(&card).await)
-                }),
-            },
-            Response::Card(card) => InteractionResponse {
-                kind: InteractionResponseType::ChannelMessageWithSource,
-                data: Some(card::response_data(&card, self.head(&card).await)),
-            },
-            Response::Suggestions(names) => InteractionResponse {
-                kind: InteractionResponseType::ApplicationCommandAutocompleteResult,
-                data: Some(InteractionResponseData {
-                    choices: Some(
-                        names
-                            .into_iter()
-                            .map(|name| CommandOptionChoice {
-                                name: name.clone(),
-                                name_localizations: None,
-                                value: CommandOptionChoiceValue::String(name),
-                            })
-                            .collect(),
-                    ),
-                    ..InteractionResponseData::default()
-                }),
-            },
-        };
-        let result = send(
-            &self.client,
-            self.client.interaction(application_id).create_response(
-                Id::from(interaction.id),
-                &interaction.token,
-                &response,
-            ),
-        )
-        .await;
-        if let Err(err) = result {
-            warn!(error = %err, "cannot answer a slash command");
-        }
-    }
-
-    pub async fn edit_response(&self, token: &str, card: &Card) {
-        let Some(application_id) = self.application_id().await else {
-            return;
-        };
-        let (components, attachments) = self.draw(card, true).await;
-        // twilight checks the components against the flags set before them.
-        let result = send(
-            &self.client,
-            self.client
-                .interaction(application_id)
-                .update_response(token)
-                .flags(MessageFlags::IS_COMPONENTS_V2)
-                .allowed_mentions(Some(&AllowedMentions::default()))
-                .components(Some(&components))
-                .attachments(&attachments),
-        )
-        .await;
-        if let Err(err) = result {
-            warn!(error = %err, "cannot answer a slash command");
-        }
-    }
-
     // None when Discord did not answer, so the bridge cannot tell which heads exist.
     pub async fn head_emojis(&self) -> Option<Vec<HeadEmoji>> {
         let application = self.application_id().await?;
@@ -439,7 +287,7 @@ impl Poster {
         Some(uploaded.ok()?.id.into_nonzero())
     }
 
-    async fn application_id(&self) -> Option<Id<ApplicationMarker>> {
+    pub(super) async fn application_id(&self) -> Option<Id<ApplicationMarker>> {
         let fetched = self
             .application_id
             .get_or_try_init(|| async {
