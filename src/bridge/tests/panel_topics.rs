@@ -201,8 +201,7 @@ fn only_topics_and_their_sections_have_emojis_and_every_title_has_a_divider_unde
         for block in &panel.blocks {
             if let Block::Section { text, .. } = block {
                 let first = text
-                    .strip_prefix("### ")
-                    .unwrap_or(text)
+                    .trim_start_matches(['#', '*', ' '])
                     .chars()
                     .next()
                     .unwrap();

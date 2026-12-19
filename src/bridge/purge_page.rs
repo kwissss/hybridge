@@ -59,13 +59,10 @@ impl Core {
         }
         blocks.extend(self.protected_ranks(panel));
         blocks.push(Block::Divider { big: false });
-        blocks.push(Block::Buttons(vec![page_button(
-            panel,
-            Area::Purge,
-            "review",
-            "Find members to purge",
-            Style::Secondary,
-        )]));
+        blocks.push(Block::Section {
+            text: "**Find members to purge**\nShows the list before any kick.".into(),
+            button: page_button(panel, Area::Purge, "review", "Find", Style::Secondary),
+        });
         blocks
     }
 

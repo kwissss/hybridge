@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::sync::LazyLock;
 use std::time::Duration;
 
-use super::answer_style::{duration, thousands};
+use super::answer_style::{duration, plural, thousands};
 use super::{ChatStyle, LinkEncoder, LoginNotices, durations, joining};
 
 // A setting's value by its kind. Each kind reads and writes its text in one way, for the
@@ -367,7 +367,7 @@ impl SettingValue {
         match self {
             SettingValue::Prefix(text) => Some(text.clone()),
             SettingValue::Words(words) if words.is_empty() => Some("none".into()),
-            SettingValue::Words(words) => Some(words.len().to_string()),
+            SettingValue::Words(words) => Some(plural(words.len() as u64, "word")),
             SettingValue::Flag(_)
             | SettingValue::Level(_)
             | SettingValue::Duration(_)

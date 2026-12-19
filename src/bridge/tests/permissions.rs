@@ -203,15 +203,13 @@ fn the_access_page_leads_to_the_permissions_page() {
         .blocks
         .iter()
         .filter_map(|block| match block {
-            Block::Buttons(buttons) => Some(buttons),
+            Block::Section { text, button } => Some((text.clone(), button.id.clone())),
             _ => None,
         })
-        .flatten()
-        .map(|button| (button.label.clone(), button.id.clone()))
         .collect();
     assert!(
         buttons.contains(&(
-            "Command permissions".into(),
+            "**Command permissions**\nGives a role single moderation commands.".into(),
             "cfg:900:area:permissions".into()
         )),
         "{buttons:?}"

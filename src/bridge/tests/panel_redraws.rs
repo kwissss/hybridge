@@ -1,4 +1,4 @@
-use super::panel::{input, labels, panel_of};
+use super::panel::{input, panel_of, text, values};
 use super::*;
 
 const OTHER_PANEL: u64 = 910;
@@ -41,7 +41,7 @@ fn a_change_on_one_panel_shows_on_the_other_open_panel_as_one_edit() {
     let (mut core, now) = two_panels_on_nicknames();
     let actions = core.handle(other("toggle:discord.sync_nicknames", "b2"), now);
     assert!(
-        labels(panel_of(&actions)).contains(&"Nickname sync: on"),
+        values(panel_of(&actions)).contains(&("Nickname sync", "On")),
         "{actions:?}"
     );
     let edits = edits(&actions);
@@ -49,9 +49,9 @@ fn a_change_on_one_panel_shows_on_the_other_open_panel_as_one_edit() {
         panic!("{edits:?}");
     };
     assert!(
-        labels(panel).contains(&"Nickname sync: on"),
+        values(panel).contains(&("Nickname sync", "On")),
         "{:?}",
-        labels(panel)
+        values(panel)
     );
 }
 
@@ -88,7 +88,7 @@ fn an_open_panel_gets_at_most_one_edit_in_2_seconds() {
     assert_eq!(edits(&first).len(), 1, "{first:?}");
     let soon = now + Duration::from_secs(1);
     let second = core.handle(other("toggle:discord.sync_nicknames", "b3"), soon);
-    assert!(labels(panel_of(&second)).contains(&"Nickname sync: off"));
+    assert!(values(panel_of(&second)).contains(&("Nickname sync", "Off")));
     assert_eq!(edits(&second), []);
     assert_eq!(
         edits(&core.handle(Event::Tick, now + Duration::from_millis(1900))),
@@ -100,8 +100,60 @@ fn an_open_panel_gets_at_most_one_edit_in_2_seconds() {
         panic!("{edits:?}");
     };
     assert!(
-        labels(panel).contains(&"Nickname sync: off"),
+        values(panel).contains(&("Nickname sync", "Off")),
         "{:?}",
-        labels(panel)
+        values(panel)
     );
+}
+
+#[test]
+fn the_rank_roles_page_reads_the_ranks_and_shows_them_when_they_arrive() {
+    let (mut core, now) = ready_core();
+    // The overview asks for the member list too.
+    let page = core.handle(
+        input("open:rank_roles", &[], &[ADMIN_ROLE], false, "b1"),
+        now,
+    );
+    assert!(text(panel_of(&page)).contains("Reading the guild's ranks from its member list…"));
+    let sent = sends_over_time(&mut core, page, now);
+    assert!(
+        sent.contains(&Action::SendInGame("g members".into())),
+        "{sent:?}"
+    );
+    let list = [
+        "-----------------------------------------------------",
+        "Guild Name: TEST Guild Pls Ignore",
+        "",
+        "                             -- Guild Master --",
+        "[VIP+] KRISTIAAAAAAAAAN ●  ",
+        "",
+        "                             -- Officer --",
+        "[VIP] Steve ●  ",
+        "Total Members: 2",
+        "Online Members: 1",
+        "-----------------------------------------------------",
+    ];
+    let later = now + Duration::from_secs(6);
+    let edits: Vec<Action> = list
+        .iter()
+        .flat_map(|line_text| core.handle(line(line_text), later))
+        .filter(|action| matches!(action, Action::EditPanel { .. }))
+        .collect();
+    let [Action::EditPanel { token, panel }] = edits.as_slice() else {
+        panic!("{edits:?}");
+    };
+    assert_eq!(token, "b1");
+    let ranks: Vec<&str> = panel
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Select(Select::Roles { placeholder, .. })
+                if placeholder.starts_with("Role for") =>
+            {
+                Some(placeholder.as_str())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(ranks, ["Role for Guild Master", "Role for Officer"]);
 }
