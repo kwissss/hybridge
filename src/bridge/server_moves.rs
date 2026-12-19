@@ -4,7 +4,7 @@ use std::time::Instant;
 use super::panel::PanelInput;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Style, button};
-use super::setting::KEYS;
+use super::setting::{KEYS, Key};
 use super::{Action, Core, Part};
 use crate::config::Source;
 
@@ -23,9 +23,14 @@ impl Core {
         actions
     }
 
+    // A guild channel from a variable keeps the bridge on that channel's server.
+    fn can_move(&self) -> bool {
+        self.discord_access.pinned.is_some() && self.settings.locked(Key::GuildChannel).is_none()
+    }
+
     // Move to another server on the Bridge page, or the question that it asks.
     pub(super) fn move_blocks(&self, panel: NonZeroU64) -> Vec<Block> {
-        if self.discord_access.pinned.is_none() {
+        if !self.can_move() {
             return vec![];
         }
         if self.panels.asks_move(panel) {
@@ -56,6 +61,9 @@ impl Core {
         by: &PanelInput,
         now: Instant,
     ) -> Option<Vec<Action>> {
+        if !self.can_move() {
+            return None;
+        }
         let what = "Discord server".to_string();
         let mut actions = self.change_kept(panel, by, now, what, Area::BridgeTopic, |core| {
             let server = core.discord_access.pinned.take()?;
