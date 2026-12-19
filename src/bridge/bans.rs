@@ -155,7 +155,7 @@ impl Core {
         let ban = Ban {
             uuid,
             reason: action.reason,
-            officer: action.officer.id,
+            officer: action.officer.asker.id,
             at,
             until: length.map(|length| at + length),
         };

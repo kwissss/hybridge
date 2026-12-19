@@ -61,7 +61,7 @@ impl Core {
             Ok(passed) => passed,
             Err(refused) => return refused,
         };
-        let officer_id = officer.id;
+        let officer_id = officer.asker.id;
         let command = commands::written(definition, &arguments);
         let refuse = |reply: Reply, text: &str| {
             let answer = reply.answer(commands::failure_card(definition.title, text));

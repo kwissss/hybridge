@@ -97,7 +97,7 @@ impl Core {
         let sent = &mut self.invites.sent;
         sent.retain(|_, sent| sent.until > now);
         let invite = SentInvite {
-            officer: action.officer.id,
+            officer: action.officer.asker.id,
             until: now + kept,
             rank: rank.clone(),
         };
