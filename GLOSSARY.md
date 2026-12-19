@@ -149,7 +149,7 @@ What the bridge knows about one guild member, gathered in one place: the rank fr
 _Avoid_: Member info, member data, member profile
 
 **Member card**:
-The private card that an officer opens for one guild member from the Members page. It shows the member's rank, last seen, link, inactivity notice, and ban, and its buttons run the commands for that member, such as /promote, /mute, /kick, and /ban, with the same checks.
+The private card that an officer opens for one guild member from the Members page, with its menu or with Find a member. It shows the member's rank, last seen, link, inactivity notice, and ban, and its buttons run the commands for that member, such as /promote, /mute, /kick, and /ban, with the same checks.
 _Avoid_: Member panel, profile (a profile is a SkyBlock save)
 
 **Inactivity notice**:
