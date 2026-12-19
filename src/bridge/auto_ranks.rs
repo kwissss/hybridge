@@ -7,6 +7,7 @@ use super::commands::guild::SETRANK;
 use super::commands::level::skyblock_level;
 use super::directory::Player;
 use super::disabled::Feature;
+use super::guild_ranks::{Place, Rank};
 use super::lookups::{Profile, Question};
 use super::panel_pages::Area;
 use super::runner::Owner;
@@ -24,7 +25,7 @@ const NO_GUILD: &str = "The Hypixel API didn't answer, so guild experience is mi
 // A guild rank on the ladder of automatic ranks, with the conditions to reach it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RankRule {
-    pub rank: String,
+    pub rank: Rank,
     // The least guild experience in the 7 days that Hypixel keeps.
     pub experience: Option<u32>,
     pub days: Option<u32>,
@@ -57,8 +58,8 @@ impl RankRule {
 pub(super) struct Promotion {
     pub(super) uuid: PlayerUuid,
     pub(super) name: String,
-    pub(super) from: String,
-    pub(super) to: String,
+    pub(super) from: Rank,
+    pub(super) to: Rank,
     pub(super) rule: RankRule,
 }
 
@@ -88,7 +89,7 @@ pub(super) struct Preview {
     // When the admin pressed Save, which counts the days in the guild.
     pub(super) at: Instant,
     // The rank that became the start on Save, if Save removed its conditions.
-    pub(super) new_start: Option<String>,
+    pub(super) new_start: Option<Rank>,
 }
 
 #[derive(Default)]
@@ -133,16 +134,16 @@ impl Core {
     // The rules whose rank the guild has, lowest first. The lowest is the start.
     pub(super) fn ladder<'a>(&self, rules: &'a [RankRule]) -> Vec<&'a RankRule> {
         let ranks = self.guild_ranks();
-        let mut ladder: Vec<(usize, &RankRule)> = rules
+        let mut ladder: Vec<(Place, &RankRule)> = rules
             .iter()
             .filter_map(|rule| Some((ranks.place(&rule.rank)?, rule)))
             .collect();
-        ladder.sort_by_key(|&(place, _)| std::cmp::Reverse(place));
+        ladder.sort_by_key(|&(place, _)| place);
         ladder.into_iter().map(|(_, rule)| rule).collect()
     }
 
     // The lowest rank above the start without a condition, which keeps the rules from use.
-    pub(super) fn needs_condition(&self, rules: &[RankRule]) -> Option<String> {
+    pub(super) fn needs_condition(&self, rules: &[RankRule]) -> Option<Rank> {
         let ladder = self.ladder(rules);
         let rule = ladder
             .into_iter()
@@ -164,7 +165,7 @@ impl Core {
             .map(|rule| {
                 format!(
                     "Nobody can move up to {}, because it is not below the bridge account's rank.",
-                    escaped(&rule.rank)
+                    escaped(rule.rank.as_str())
                 )
             })
             .collect()
@@ -198,7 +199,7 @@ impl Core {
         let wall = self.wall_time(now);
         let ranks = self.guild_ranks();
         let reach = self.rank_reach();
-        let place = |rank: &str| ranks.place(rank);
+        let place = |rank: &Rank| ranks.place(rank);
         for member in self.listed_members() {
             let Some(from) = member.rank.and_then(place) else {
                 continue;
@@ -214,10 +215,10 @@ impl Core {
             if !chosen || self.bridge_account.is(uuid) {
                 continue;
             }
-            let higher: Vec<(usize, &RankRule)> = rules
+            let higher: Vec<(Place, &RankRule)> = rules
                 .iter()
                 .filter_map(|rule| Some((place(&rule.rank)?, rule)))
-                .filter(|&(to, rule)| to < from && reach.reaches(to) && has_conditions(rule))
+                .filter(|&(to, rule)| to > from && reach.reaches(to) && has_conditions(rule))
                 .collect();
             let mut level = None;
             if higher.iter().any(|(_, rule)| rule.level.is_some()) {
@@ -243,13 +244,13 @@ impl Core {
             let best = higher
                 .into_iter()
                 .filter(|(_, rule)| rule.meets(experience, days, level))
-                .min_by_key(|&(to, _)| to);
+                .max_by_key(|&(to, _)| to);
             if let Some((to, rule)) = best {
                 judgement.promotions.push(Promotion {
                     uuid,
                     name,
-                    from: ranks.name(from).into(),
-                    to: ranks.name(to).into(),
+                    from: ranks.rank(from).clone(),
+                    to: ranks.rank(to).clone(),
                     rule: rule.clone(),
                 });
             }
@@ -338,7 +339,13 @@ impl Core {
                 reason,
             };
             let feature = Some(Feature::AutoRanks);
-            self.run_on_own(&SETRANK, &promotion.name, &promotion.to, owner, feature);
+            self.run_on_own(
+                &SETRANK,
+                &promotion.name,
+                promotion.to.as_str(),
+                owner,
+                feature,
+            );
         }
         actions
     }

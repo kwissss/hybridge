@@ -11,7 +11,7 @@ use super::commands::queries::{Output, QueryRequest};
 use super::commands::{Definition, boop, guild, replies};
 use super::disabled::Feature;
 use super::officer_actions::OfficerAction;
-use super::{Action, Core, PlayerUuid, Requester, motd};
+use super::{Action, Core, PlayerUuid, Rank, Requester, motd};
 
 // Hypixel answers a guild command at once, so a longer wait means no answer.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -124,7 +124,7 @@ pub(super) enum Owner {
         player: String,
         uuid: PlayerUuid,
         officer: NonZeroU64,
-        rank: String,
+        rank: Rank,
     },
     // The invite of a waitlist offer.
     Offer {

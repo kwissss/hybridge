@@ -8,7 +8,7 @@ use super::officer_actions::{Asker, Reply};
 use super::panel_view::BLURPLE;
 use super::{
     Action, Button, ButtonPress, Card, Core, FormField, Interaction, ModalSubmit, PanelResponse,
-    PlayerUuid, Response,
+    PlayerUuid, Rank, Response,
 };
 
 // The buttons of the member card and their forms, such as member:kick:Steve.
@@ -94,7 +94,7 @@ impl Core {
         interaction: Interaction,
     ) -> Vec<Action> {
         let rank = uuid.and_then(|uuid| self.listed_rank(uuid));
-        let rank = rank.unwrap_or("not known yet");
+        let rank = rank.map_or("not known yet", Rank::as_str);
         let seen = match uuid.map(|uuid| self.presence(uuid)) {
             Some(Presence::Online) => "🟢 Online now".to_string(),
             Some(Presence::Seen(at)) => format!("⚫ Seen <t:{}:R>", unix(at)),

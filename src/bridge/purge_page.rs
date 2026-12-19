@@ -72,7 +72,7 @@ impl Core {
         if self.settings.locked(key).is_some() {
             return blocks;
         }
-        let picker = self.rank_picker(self.settings.protected_ranks().iter().map(String::as_str));
+        let picker = self.rank_picker(self.settings.protected_ranks());
         blocks.extend(picker.note.map(|note| Block::Text(note.into())));
         blocks.extend(picker.buttons(panel, Area::Purge, "protect"));
         blocks
@@ -87,7 +87,7 @@ impl Core {
     ) -> Answer {
         if let Some(rank) = action.strip_prefix("protect:") {
             let mut ranks = self.settings.protected_ranks().to_vec();
-            self.toggle_rank(&mut ranks, rank, String::as_str, |rank| rank);
+            self.toggle_rank(&mut ranks, &rank.into(), |rank| rank, |rank| rank);
             let new = SettingValue::RankList(ranks);
             return Answer::Redraw(self.change(panel, Key::ProtectedRanks, new, input, now));
         }

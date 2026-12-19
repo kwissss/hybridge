@@ -8,7 +8,7 @@ use super::commands::guild;
 use super::directory::Player;
 use super::officer_actions::{Lookup, OfficerAction, Work};
 use super::runner::{Outcome, Owner};
-use super::{Action, Core, Part, PlayerUuid};
+use super::{Action, Core, Part, PlayerUuid, Rank};
 
 // Hypixel keeps an offline invite until the player comes online, which the bridge cannot see,
 // so it keeps the officer as long as a waitlist offer holds a slot.
@@ -38,7 +38,7 @@ pub struct Invite {
     // The invited player.
     pub uuid: PlayerUuid,
     pub officer: NonZeroU64,
-    pub rank: Option<String>,
+    pub rank: Option<Rank>,
     // The time left of Hypixel's invite.
     pub left: Duration,
 }
@@ -50,7 +50,7 @@ pub(super) struct SentInvite {
     // The end of Hypixel's invite.
     until: Instant,
     // The rank that the player gets on joining.
-    pub(super) rank: Option<String>,
+    pub(super) rank: Option<Rank>,
 }
 
 impl Core {
@@ -124,7 +124,7 @@ impl Core {
                 officer: invite.officer,
                 rank: rank.clone(),
             };
-            self.run_on_own(&guild::SETRANK, player, rank, owner, None);
+            self.run_on_own(&guild::SETRANK, player, rank.as_str(), owner, None);
         }
         Some((Some(invite), self.save_invites(now)))
     }
@@ -136,7 +136,7 @@ pub(super) fn invite_rank_audit(
     player: String,
     uuid: PlayerUuid,
     officer: NonZeroU64,
-    rank: &str,
+    rank: &Rank,
     outcome: Outcome,
 ) -> Action {
     let given = matches!(outcome, Outcome::Answered(_));
@@ -153,7 +153,7 @@ pub(super) fn invite_rank_audit(
     let facts = [
         ("Player", escaped(&player)),
         ("Invited by", format!("<@{officer}>")),
-        ("Rank", rank.into()),
+        ("Rank", rank.to_string()),
     ];
     moderation_entry(title, &reply, color, Some(uuid), &facts)
 }

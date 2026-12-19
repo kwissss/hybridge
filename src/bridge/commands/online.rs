@@ -8,7 +8,7 @@ use crate::bridge::components::grouped;
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::runner::{NO_ANSWER, Outcome, Owner, Reader};
 use crate::bridge::{
-    Action, Card, Core, ONLINE_QUERY, OnlineRequest, Requester, Response, commands, in_game,
+    Action, Card, Core, ONLINE_QUERY, OnlineRequest, Rank, Requester, Response, commands, in_game,
 };
 
 pub const ONLINE: Definition = Definition {
@@ -71,7 +71,7 @@ fn online(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
 
 #[derive(Debug, Default)]
 pub struct OnlineList {
-    pub groups: Vec<(String, Vec<String>)>,
+    pub groups: Vec<(Rank, Vec<String>)>,
     pub online: u32,
     pub total: u32,
 }
@@ -114,23 +114,18 @@ pub fn online_line(list: &OnlineList, options: &OnlineOptions, room: usize) -> S
     line
 }
 
-fn groups<'a>(list: &'a OnlineList, options: &OnlineOptions) -> Vec<&'a (String, Vec<String>)> {
+fn groups<'a>(list: &'a OnlineList, options: &OnlineOptions) -> Vec<&'a (Rank, Vec<String>)> {
     list.groups
         .iter()
-        .filter(|(rank, _)| {
-            options
-                .rank
-                .as_ref()
-                .is_none_or(|wanted| rank.eq_ignore_ascii_case(wanted))
-        })
+        .filter(|(rank, _)| options.rank.as_ref().is_none_or(|wanted| rank == wanted))
         .collect()
 }
 
-fn nobody(rank: &str) -> String {
+fn nobody(rank: &Rank) -> String {
     format!("Nobody with the rank {rank} is online.")
 }
 
-fn count(list: &OnlineList, options: &OnlineOptions, groups: &[&(String, Vec<String>)]) -> String {
+fn count(list: &OnlineList, options: &OnlineOptions, groups: &[&(Rank, Vec<String>)]) -> String {
     let online: usize = groups.iter().map(|(_, members)| members.len()).sum();
     match &options.rank {
         Some(rank) => format!("{online} with the rank {rank} online."),
@@ -139,14 +134,17 @@ fn count(list: &OnlineList, options: &OnlineOptions, groups: &[&(String, Vec<Str
 }
 
 pub struct OnlineOptions {
-    pub rank: Option<String>,
+    pub rank: Option<Rank>,
     pub count: bool,
 }
 
 impl OnlineOptions {
     pub fn from_arguments(arguments: &[String]) -> Self {
         Self {
-            rank: arguments.first().filter(|rank| !rank.is_empty()).cloned(),
+            rank: arguments
+                .first()
+                .filter(|rank| !rank.is_empty())
+                .map(|rank| Rank::from(rank.as_str())),
             count: arguments.get(1).is_some_and(|count| count == "true"),
         }
     }

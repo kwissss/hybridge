@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 
 use super::commands::{Definition, Level};
-use super::{Core, Part};
+use super::{Core, Part, Rank};
 
 // The command permissions and the rank ceiling of one Discord role.
 #[derive(Debug, Clone, PartialEq)]
@@ -10,7 +10,7 @@ pub struct RolePermissions {
     pub role: NonZeroU64,
     // The names of the moderation commands that the role may use.
     pub commands: Vec<String>,
-    pub rank_ceiling: Option<String>,
+    pub rank_ceiling: Option<Rank>,
 }
 
 #[derive(Default)]
@@ -81,11 +81,11 @@ impl Core {
 
     // The highest of the rank ceilings of the member's roles, by the order of the guild's
     // ranks. None when no role has one.
-    pub(super) fn rank_ceiling(&self, roles: &[NonZeroU64]) -> Option<&str> {
+    pub(super) fn rank_ceiling(&self, roles: &[NonZeroU64]) -> Option<&Rank> {
         let ranks = self.guild_ranks();
         roles
             .iter()
-            .filter_map(|&role| self.permissions.of(role)?.rank_ceiling.as_deref())
-            .min_by_key(|&ceiling| ranks.order(Some(ceiling)))
+            .filter_map(|&role| self.permissions.of(role)?.rank_ceiling.as_ref())
+            .max_by_key(|&ceiling| ranks.place(ceiling))
     }
 }

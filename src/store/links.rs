@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime};
 use rusqlite::params;
 
 use super::{Store, discord_id, player_uuid, sql_id, unix};
-use crate::bridge::{Invite, Link, PlayerUuid, Refusal};
+use crate::bridge::{Invite, Link, PlayerUuid, Rank, Refusal};
 
 impl Store {
     pub(super) fn links(&self) -> Vec<Link> {
@@ -164,13 +164,13 @@ impl Store {
             |row| {
                 let until: i64 = row.get(3)?;
                 let uuid = player_uuid(row.get(0)?);
-                let rank = row.get(2)?;
+                let rank: Option<String> = row.get(2)?;
                 Ok(uuid
                     .zip(discord_id(row.get(1)?))
                     .map(|(uuid, officer)| Invite {
                         uuid,
                         officer,
-                        rank,
+                        rank: rank.map(Rank::from),
                         left: Duration::from_secs(until.saturating_sub(now).unsigned_abs()),
                     }))
             },
@@ -189,7 +189,7 @@ impl Store {
                 insert.execute(params![
                     invite.uuid,
                     sql_id(invite.officer),
-                    invite.rank,
+                    invite.rank.as_ref().map(Rank::as_str),
                     now.saturating_add(left)
                 ])?;
             }

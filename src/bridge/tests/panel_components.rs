@@ -93,10 +93,10 @@ const RANKS: [&str; 6] = [
 // list that a page shows is longer than the page.
 fn configured() -> (Settings, Kept) {
     let roles = |from: u64| (from..from + 25).map(id).collect::<Vec<_>>();
-    let mut rank_roles: Vec<(String, NonZeroU64)> = RANKS
+    let mut rank_roles: Vec<(Rank, NonZeroU64)> = RANKS
         .iter()
         .zip(300..)
-        .map(|(rank, role)| (rank.to_string(), id(role)))
+        .map(|(rank, role)| (Rank::from(*rank), id(role)))
         .collect();
     rank_roles.push(("Former".into(), id(399)));
     let settings = settings()
@@ -144,7 +144,7 @@ fn configured() -> (Settings, Kept) {
         rank_rules: RANKS[1..]
             .iter()
             .map(|rank| RankRule {
-                rank: rank.to_string(),
+                rank: Rank::from(*rank),
                 experience: Some(100_000),
                 days: Some(30),
                 level: Some(200),

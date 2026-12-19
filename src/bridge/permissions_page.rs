@@ -1,6 +1,5 @@
 use std::num::NonZeroU64;
 
-use super::Core;
 use super::answer_style::plural;
 use super::commands::{self, Definition, Level};
 use super::components::BUTTONS_IN_A_ROW;
@@ -8,6 +7,7 @@ use super::member_list::ListWanted;
 use super::panel_pages::{Answer, Area, Blocks, Click, Control, Page, Summary};
 use super::panel_view::{Block, PanelButton, Select, Style, page_button};
 use super::permissions::RolePermissions;
+use super::{Core, Rank};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
@@ -42,7 +42,7 @@ fn moderation_commands() -> impl Iterator<Item = &'static Definition> {
     commands::all().filter(|definition| definition.level == Level::Officer)
 }
 
-fn role_line(row: &RolePermissions, ceiling: Option<&str>) -> String {
+fn role_line(row: &RolePermissions, ceiling: Option<&Rank>) -> String {
     let commands = if row.commands.is_empty() {
         "no commands".to_string()
     } else {
@@ -117,7 +117,7 @@ impl Core {
         for row in toggles.chunks(BUTTONS_IN_A_ROW) {
             blocks.push(Block::Buttons(row.to_vec()));
         }
-        let ceiling = row.and_then(|row| row.rank_ceiling.as_deref());
+        let ceiling = row.and_then(|row| row.rank_ceiling.as_ref());
         let picker = self.rank_picker(ceiling);
         let mut text = format!("**Highest rank that <@&{role}> may give**");
         if let Some(note) = picker.note {
@@ -132,7 +132,7 @@ impl Core {
             if rank.chosen {
                 selected.clone_from(&value);
             }
-            options.push((rank.name, value));
+            options.push((rank.name.to_string(), value));
         }
         blocks.push(Block::Select(Select::Choice {
             id: Control::Page(Area::Permissions, "rank".into()).id(panel),
@@ -185,7 +185,7 @@ impl Core {
         if click.action == "rank" {
             let ceiling = picked
                 .and_then(|value| value.strip_prefix("rank:"))
-                .map(String::from);
+                .map(Rank::from);
             let what = format!("highest rank that <@&{role}> may give");
             let (panel, by, now) = (click.panel, click.input, click.now);
             return Answer::Redraw(self.change_kept(
@@ -202,8 +202,10 @@ impl Core {
                     if ceiling == old {
                         return None;
                     }
-                    let text =
-                        |rank: &Option<String>| rank.clone().unwrap_or_else(|| "none".into());
+                    let text = |rank: &Option<Rank>| {
+                        rank.as_ref()
+                            .map_or_else(|| "none".into(), ToString::to_string)
+                    };
                     let (before, after) = (text(&old), text(&ceiling));
                     let part = core
                         .permissions

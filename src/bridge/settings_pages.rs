@@ -3,7 +3,6 @@ use super::commands::Level;
 use super::member_list::ListWanted;
 use super::panel_pages::{Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
-use super::rank_picker::same_rank;
 use super::setting::Key;
 
 const EDIT: &str = "Edit";
@@ -172,14 +171,14 @@ pub(super) static HYPIXEL: Page = Page {
 };
 
 fn roles_summary(core: &Core) -> String {
-    let ranks = core.guild_ranks().names();
+    let ranks = core.guild_ranks().ranks();
     let set = core.settings.rank_roles();
     let rank_count = if ranks.is_empty() {
         format!("{} set", set.len())
     } else {
         let count = ranks
             .iter()
-            .filter(|rank| set.iter().any(|(name, _)| same_rank(name, rank)))
+            .filter(|rank| set.iter().any(|(name, _)| name == *rank))
             .count();
         format!("{count} of {}", ranks.len())
     };

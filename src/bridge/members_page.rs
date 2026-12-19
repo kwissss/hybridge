@@ -11,7 +11,7 @@ use super::member_list::Member;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select};
-use super::{Action, Core, PlayerUuid};
+use super::{Action, Core, PlayerUuid, Rank};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
@@ -109,7 +109,7 @@ impl Core {
                 heading = Some(member.rank);
                 lines.push(format!(
                     "**{}**",
-                    member.rank.unwrap_or("Rank not known yet")
+                    member.rank.map_or("Rank not known yet", Rank::as_str)
                 ));
             }
             lines.push(self.member_row(member));

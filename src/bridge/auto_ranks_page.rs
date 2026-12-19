@@ -5,10 +5,10 @@ use super::auto_ranks::{Judgement, Preview, RankRule, has_conditions};
 use super::cards::escaped;
 use super::commands::Level;
 use super::components::{Paging, turned};
+use super::guild_ranks::Rank;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, page_button};
-use super::rank_picker::same_rank;
 use super::setting::Key;
 use super::{Action, Core, FormField, PanelResponse};
 
@@ -58,7 +58,7 @@ fn condition(text: &str) -> Result<Option<u32>, String> {
 
 fn rule_line(rule: &RankRule, start: bool) -> String {
     let conditions = rule.conditions();
-    let rank = escaped(&rule.rank);
+    let rank = escaped(rule.rank.as_str());
     if start {
         format!("**{rank}** · Start")
     } else if conditions.is_empty() {
@@ -75,7 +75,7 @@ fn rules_text(rules: &[RankRule]) -> String {
     let rules: Vec<String> = rules
         .iter()
         .map(|rule| match rule.conditions() {
-            conditions if conditions.is_empty() => rule.rank.clone(),
+            conditions if conditions.is_empty() => rule.rank.to_string(),
             conditions => format!("{} with {}", rule.rank, conditions.join(" and ")),
         })
         .collect();
@@ -110,7 +110,7 @@ impl Core {
 
     fn draft_blocks(&self, panel: NonZeroU64) -> Vec<Block> {
         let draft = &self.auto_ranks.draft;
-        let picker = self.rank_picker(draft.iter().map(|rule| rule.rank.as_str()));
+        let picker = self.rank_picker(draft.iter().map(|rule| &rule.rank));
         let mut shown = self.ladder(draft);
         let start = shown.first().map(|rule| rule.rank.clone());
         let ranks = self.guild_ranks();
@@ -138,7 +138,7 @@ impl Core {
         let options: Vec<(String, String)> = shown
             .iter()
             .filter(|rule| start.as_ref() != Some(&rule.rank))
-            .map(|rule| (rule.rank.clone(), rule.rank.clone()))
+            .map(|rule| (rule.rank.to_string(), rule.rank.to_string()))
             .collect();
         if !options.is_empty() {
             blocks.push(Block::Select(Select::Choice {
@@ -175,8 +175,8 @@ impl Core {
             let mut draft = std::mem::take(&mut self.auto_ranks.draft);
             self.toggle_rank(
                 &mut draft,
-                rank,
-                |rule| rule.rank.as_str(),
+                &rank.into(),
+                |rule| &rule.rank,
                 |rank| RankRule {
                     rank,
                     ..RankRule::default()
@@ -186,13 +186,15 @@ impl Core {
             return Answer::Redraw(vec![]);
         }
         if let Some(rank) = action.strip_prefix("conditions:") {
-            return self.set_conditions(rank, &input.values);
+            return self.set_conditions(&rank.into(), &input.values);
         }
         match action {
             "edit" => {
                 let rule = input.values.first().and_then(|rank| {
                     let draft = &self.auto_ranks.draft;
-                    draft.iter().find(|rule| same_rank(&rule.rank, rank))
+                    draft
+                        .iter()
+                        .find(|rule| rule.rank == Rank::from(rank.as_str()))
                 });
                 let Some(rule) = rule else {
                     return Answer::Redraw(vec![]);
@@ -270,7 +272,7 @@ impl Core {
         )))
     }
 
-    fn set_conditions(&mut self, rank: &str, values: &[String]) -> Answer {
+    fn set_conditions(&mut self, rank: &Rank, values: &[String]) -> Answer {
         let conditions: Vec<Option<u32>> =
             match values.iter().map(|value| condition(value)).collect() {
                 Ok(conditions) => conditions,
@@ -280,7 +282,7 @@ impl Core {
             .auto_ranks
             .draft
             .iter_mut()
-            .find(|rule| rule.rank == rank);
+            .find(|rule| rule.rank == *rank);
         if let (&[experience, days, level], Some(rule)) = (conditions.as_slice(), rule) {
             rule.experience = experience;
             rule.days = days;

@@ -2,16 +2,12 @@ use std::num::NonZeroU64;
 
 use super::Core;
 use super::components::BUTTONS_IN_A_ROW;
+use super::guild_ranks::Rank;
 use super::panel_pages::Area;
 use super::panel_view::{Block, Style, page_button};
 
-// Hypixel takes a rank name in any case, so the pages match ranks as the features do.
-pub(super) fn same_rank(one: &str, other: &str) -> bool {
-    one.eq_ignore_ascii_case(other)
-}
-
 pub(super) struct PickedRank {
-    pub(super) name: String,
+    pub(super) name: Rank,
     pub(super) chosen: bool,
 }
 
@@ -37,7 +33,7 @@ impl RankPicker {
                                 Style::Secondary
                             };
                             let action = format!("{prefix}:{}", rank.name);
-                            page_button(panel, area, &action, &rank.name, style)
+                            page_button(panel, area, &action, rank.name.as_str(), style)
                         })
                         .collect(),
                 )
@@ -48,34 +44,34 @@ impl RankPicker {
 
 impl Core {
     // Only the ranks in the bridge account's rank reach.
-    pub(super) fn rank_picker<'a>(&self, chosen: impl IntoIterator<Item = &'a str>) -> RankPicker {
+    pub(super) fn rank_picker<'a>(&self, chosen: impl IntoIterator<Item = &'a Rank>) -> RankPicker {
         self.picker(self.rank_reach().ranks(), chosen)
     }
 
     pub(super) fn every_rank_picker<'a>(
         &self,
-        chosen: impl IntoIterator<Item = &'a str>,
+        chosen: impl IntoIterator<Item = &'a Rank>,
     ) -> RankPicker {
-        self.picker(self.guild_ranks().names(), chosen)
+        self.picker(self.guild_ranks().ranks(), chosen)
     }
 
     fn picker<'a>(
         &self,
-        offered: &[String],
-        chosen: impl IntoIterator<Item = &'a str>,
+        offered: &[Rank],
+        chosen: impl IntoIterator<Item = &'a Rank>,
     ) -> RankPicker {
-        let chosen: Vec<&str> = chosen.into_iter().collect();
+        let chosen: Vec<&Rank> = chosen.into_iter().collect();
         let mut ranks: Vec<PickedRank> = offered
             .iter()
             .map(|name| PickedRank {
                 name: name.clone(),
-                chosen: chosen.iter().any(|rank| same_rank(rank, name)),
+                chosen: chosen.contains(&name),
             })
             .collect();
         for rank in chosen {
-            if !ranks.iter().any(|known| same_rank(&known.name, rank)) {
+            if !ranks.iter().any(|known| known.name == *rank) {
                 ranks.push(PickedRank {
-                    name: rank.into(),
+                    name: rank.clone(),
                     chosen: true,
                 });
             }
@@ -90,26 +86,18 @@ impl Core {
         RankPicker { ranks, note }
     }
 
-    pub(super) fn guild_spelling(&self, rank: &str) -> String {
-        let ranks = self.guild_ranks();
-        ranks
-            .place(rank)
-            .map_or(rank, |place| ranks.name(place))
-            .into()
-    }
-
-    // Removes the rank in any case, or adds it with the guild's spelling.
+    // Removes the rank, or adds it with the guild's spelling.
     pub(super) fn toggle_rank<T>(
         &self,
         chosen: &mut Vec<T>,
-        rank: &str,
-        name: impl Fn(&T) -> &str,
-        add: impl FnOnce(String) -> T,
+        rank: &Rank,
+        name: impl Fn(&T) -> &Rank,
+        add: impl FnOnce(Rank) -> T,
     ) {
         let before = chosen.len();
-        chosen.retain(|item| !same_rank(name(item), rank));
+        chosen.retain(|item| name(item) != rank);
         if chosen.len() == before {
-            chosen.push(add(self.guild_spelling(rank)));
+            chosen.push(add(self.guild_ranks().spelling(rank)));
         }
     }
 }

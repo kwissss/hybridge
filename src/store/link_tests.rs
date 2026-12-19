@@ -1,7 +1,7 @@
 use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::{ALEX, STEVE, player_uuid};
-use crate::bridge::{Invite, Link, Refusal};
+use crate::bridge::{Invite, Link, Rank, Refusal};
 
 fn link(discord: u64) -> Link {
     Link {
@@ -133,7 +133,7 @@ fn invites_keep_their_officer_rank_and_end_across_a_restart() {
     let invite = |uuid: PlayerUuid, rank: Option<&str>, left: u64| Invite {
         uuid,
         officer: member(1_234_567_890_123_456_789),
-        rank: rank.map(String::from),
+        rank: rank.map(Rank::from),
         left: Duration::from_secs(left),
     };
     store

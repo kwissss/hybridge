@@ -272,6 +272,10 @@ _Avoid_: Vote, sign-off, second approval
 An admin's choice on the Permissions page that lets the members of a Discord role use one moderation command that officers use, on top of the officer roles. Such a member runs it as an officer does, with the slash command or the prefix, and with the same daily limit and approval request. Permissions go to roles only, never to single members: a role with one member covers one member.
 _Avoid_: Grant, override, whitelist
 
+**Guild rank**:
+A rank in the guild, such as Member or Officer. Hypixel takes a rank's name in any case, so the bridge matches a rank in any case everywhere: in settings, rank rules, rank ceilings, invites, and the /online filter. It shows the guild's spelling where it knows it. The member list gives the guild's ranks in order, highest first. A rank's place in that order says which of two ranks is higher. In the code, a guild rank is a `Rank` and its place is a `Place`.
+_Avoid_: Guild role
+
 **Rank limit**:
 The highest guild rank that an officer may give with /invite, /setrank, /promote, or /demote. For /setrank, /promote, and /demote, the member's current rank must be within it too. An officer's rank limit is the rank below their own guild rank, which the bridge reads through their link and the member list, or the highest rank ceiling of their roles, whichever is higher. Admins have no rank limit, and every rank that the bridge gives is in the rank reach. A command that gives a rank before the bridge has the member list waits for it. Automatic ranks keep to the rank rules instead.
 _Avoid_: Rank cap, max rank

@@ -75,7 +75,7 @@ impl OfficerAction {
             rank: Some(rank), ..
         } = &self.work
         {
-            facts.push(("Rank", rank.clone()));
+            facts.push(("Rank", rank.to_string()));
         }
         if let Approval::By(approver) = self.approval {
             facts.push(("Approved by", format!("<@{approver}>")));

@@ -2,9 +2,9 @@ use std::num::NonZeroU64;
 
 use super::Core;
 use super::components::{BUTTONS_IN_A_ROW, MENU_OPTIONS};
+use super::guild_ranks::Rank;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, PanelButton, Select, Style, button};
-use super::rank_picker::same_rank;
 use super::setting::{Key, SettingValue};
 
 // How a page shows a setting: a title, a line under it that says what the setting does, and the
@@ -201,8 +201,8 @@ impl Core {
         blocks
     }
 
-    fn rank_roles(&self, panel: NonZeroU64, set: &[(String, NonZeroU64)]) -> Vec<Block> {
-        let picker = self.every_rank_picker(set.iter().map(|(rank, _)| rank.as_str()));
+    fn rank_roles(&self, panel: NonZeroU64, set: &[(Rank, NonZeroU64)]) -> Vec<Block> {
+        let picker = self.every_rank_picker(set.iter().map(|(rank, _)| rank));
         let mut blocks: Vec<Block> = picker
             .note
             .map(|note| Block::Text(note.into()))
@@ -211,7 +211,7 @@ impl Core {
         for rank in picker.ranks {
             let selected = set
                 .iter()
-                .filter(|(name, _)| same_rank(name, &rank.name))
+                .filter(|(name, _)| *name == rank.name)
                 .map(|(_, role)| *role)
                 .collect();
             blocks.push(Block::Select(Select::Roles {

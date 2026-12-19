@@ -502,6 +502,17 @@ fn rank_rules_in_their_order_and_the_last_run_survive_a_restart() {
     assert_eq!(kept(&store).last_rank_run, Some(run));
     save(&store, Part::LastRankRun(None));
     assert_eq!(kept(&store).last_rank_run, None);
+    let twice = vec![
+        rule("Member", None, Some(1), None),
+        rule("MEMBER", None, Some(2), None),
+    ];
+    save(&store, Part::RankRules(twice));
+    let days: Vec<_> = kept(&store)
+        .rank_rules
+        .iter()
+        .map(|rule| rule.days)
+        .collect();
+    assert_eq!(days, [Some(2)]);
 }
 
 #[test]
