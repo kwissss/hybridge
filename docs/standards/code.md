@@ -3,7 +3,7 @@
 ## Core and adapters
 
 - The bridge core in `src/bridge/` is pure. It takes an event and the current time, and it returns actions. It does no I/O, reads no clock, and uses no randomness. When it needs variety, it takes it from the event, as the censor reaction takes it from the message ID.
-- The adapters in `src/discord/` and `src/minecraft.rs`, and the effects in `src/effects.rs`, only translate between the core and the outside. A decision about what members see, such as which messages relay, how a line looks, or which color a card gets, belongs in the core.
+- The adapters in `src/discord/`, `src/minecraft.rs` and `src/microsoft_login.rs`, and the effects in `src/effects.rs`, only translate between the core and the outside. A decision about what members see, such as which messages relay, how a line looks, or which color a card gets, belongs in the core.
 - An adapter result that the core acts on keeps a failed call apart from an empty answer, as `MemberSearch::Failed` does. The core can then keep its state, such as a pending notice, for another try.
 - Each module in `src/bridge/` has one responsibility, for example `chat_line.rs` parses lines and `chat_posts.rs` batches relayed lines into posts. A new responsibility gets a new module.
 - A change that contradicts an ADR in `docs/adr/` names the ADR and says why.
