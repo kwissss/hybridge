@@ -162,6 +162,10 @@ impl BridgeAccount {
         self.state != Some(AccountState::OutsideGuild)
     }
 
+    pub(super) fn outside_guild(&self) -> bool {
+        self.state == Some(AccountState::OutsideGuild)
+    }
+
     // Outside a guild the run would fail and use up the day, so it waits until Hypixel shows
     // that the account is in one.
     pub(super) fn may_run_ranks(&self) -> bool {

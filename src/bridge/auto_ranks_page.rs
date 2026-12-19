@@ -9,6 +9,8 @@ use super::guild_ranks::Rank;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, page_button};
+use super::rank_picker::{RANKS_OFFLINE, READING_RANKS};
+use super::rank_reach::RANK_UNKNOWN;
 use super::setting::Key;
 use super::{Action, Core, FormField, PanelResponse};
 
@@ -32,6 +34,14 @@ pub(super) static PAGE: Page = Page {
         Blocks::Own(|core, panel, _| core.auto_ranks_page(panel)),
     )
 };
+
+const ADD_RANKS: &str = "Press a rank to add it. Each rank above the start needs a condition.";
+const OUTSIDE_GUILD: &str =
+    "The bridge account isn't in a guild. The guild's ranks show here once it joins one.";
+const RANKS_FAILED: &str = "Hypixel didn't send the guild's ranks. Open the page again.";
+const NO_RANKS: &str =
+    "The guild has no ranks to climb yet. Add ranks in the game, then open this page again.";
+const NONE_BELOW: &str = "Nobody can move up, because no rank is below the bridge account's rank.";
 
 const OFF: &str = "Write a whole number above 0, such as 30, or off.";
 
@@ -119,17 +129,17 @@ impl Core {
                 .iter()
                 .filter(|rule| ranks.place(&rule.rank).is_none()),
         );
-        let mut lines = vec![
-            "### Ladder\nPress a rank to add it. Each rank above the start needs a condition."
-                .to_string(),
-        ];
+        let closed = self.ladder_closed();
+        let mut lines = vec![format!("### Ladder\n{}", closed.unwrap_or(ADD_RANKS))];
         lines.extend(
             shown
                 .iter()
                 .map(|rule| rule_line(rule, start.as_ref() == Some(&rule.rank))),
         );
         lines.extend(self.out_of_reach(draft));
-        lines.extend(picker.note.map(String::from));
+        if closed.is_some() {
+            return vec![Block::Text(lines.join("\n"))];
+        }
         if *draft != self.auto_ranks.rules {
             lines.push("-# Save and confirm to apply the changes.".into());
         }
@@ -156,6 +166,30 @@ impl Core {
             Style::Success,
         )]));
         blocks
+    }
+
+    // Why no rank can be added to the ladder now.
+    fn ladder_closed(&self) -> Option<&'static str> {
+        if self.bridge_account.outside_guild() {
+            return Some(OUTSIDE_GUILD);
+        }
+        let reach = self.rank_reach();
+        if !reach.ranks().is_empty() {
+            return None;
+        }
+        Some(if !self.connections.minecraft() {
+            RANKS_OFFLINE
+        } else if self.guild_data.listing() {
+            READING_RANKS
+        } else if !self.member_list_known() {
+            RANKS_FAILED
+        } else {
+            match reach.account() {
+                None => RANK_UNKNOWN,
+                Some(own) if self.guild_ranks().above(own).is_none() => NO_RANKS,
+                Some(_) => NONE_BELOW,
+            }
+        })
     }
 
     fn auto_ranks_control(

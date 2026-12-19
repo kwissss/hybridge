@@ -6,6 +6,10 @@ use super::guild_ranks::Rank;
 use super::panel_pages::Area;
 use super::panel_view::{Block, Style, page_button};
 
+pub(super) const READING_RANKS: &str = "-# Reading the guild's ranks from its member list…";
+pub(super) const RANKS_OFFLINE: &str =
+    "-# The guild's ranks show once the bridge connects to Hypixel.";
+
 pub(super) struct PickedRank {
     pub(super) name: Rank,
     pub(super) chosen: bool,
@@ -78,9 +82,9 @@ impl Core {
         }
         let note = (!self.member_list_known()).then(|| {
             if self.connections.minecraft() {
-                "-# Reading the guild's ranks from its member list…"
+                READING_RANKS
             } else {
-                "-# The guild's ranks show once the bridge connects to Hypixel."
+                RANKS_OFFLINE
             }
         });
         RankPicker { ranks, note }
