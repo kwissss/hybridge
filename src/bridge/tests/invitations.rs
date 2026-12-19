@@ -270,3 +270,35 @@ fn officers_accept_no_join_request_while_the_account_is_outside_a_guild() {
         ]
     );
 }
+
+#[test]
+fn the_auto_accept_alert_shows_underscores_in_names_as_typed() {
+    let (mut core, now) = ready_core();
+    let invitation = INVITATION
+        .replace("Steve", "Big_Steve")
+        .replace("MyGuild", "My_Guild");
+    let actions = without_sends(core.handle(line(&invitation), now));
+    assert_eq!(
+        actions,
+        [alert(
+            "The bridge account accepts Big\\_Steve's invitation to join My\\_Guild.",
+            YELLOW
+        )]
+    );
+}
+
+// The invitation comes in one packet with dashed lines, as a query's output does.
+#[test]
+fn an_invitation_during_a_query_is_still_an_invitation() {
+    let (mut core, now) = ready_core();
+    let asked = core.handle(slash("list", 9, "t0"), now);
+    assert!(asked.contains(&Action::SendInGame("g members".into())));
+    let actions = without_sends(core.handle(line(INVITATION), now));
+    assert_eq!(
+        actions,
+        [alert(
+            "The bridge account accepts Steve's invitation to join MyGuild.",
+            YELLOW
+        )]
+    );
+}

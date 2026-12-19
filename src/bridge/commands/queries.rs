@@ -149,6 +149,10 @@ impl Output {
     // Chat and guild notifications between the frames are no output: they take their usual
     // way, so officer chat never shows in a public answer.
     pub(in crate::bridge) fn read(&mut self, line: &str, colors: &[(usize, u32)]) -> Option<Read> {
+        // An invitation comes framed like output.
+        if matches!(chat_line::parse(line), Some(ChatLine::Invitation { .. })) {
+            return None;
+        }
         // Only the dot's color shows whether a member is online.
         let online = chat_line::online_members(line, colors);
         let parts: Vec<&str> = line.lines().map(str::trim_end).collect();
@@ -258,12 +262,18 @@ impl Core {
         self.push_query(QueryRequest::new(&MOTD_LIST, line, Some(Then::ShowMotd)));
     }
 
-    pub(in crate::bridge) fn query_member_list(&mut self) {
+    pub(in crate::bridge) fn query_member_list(&mut self, first: bool) {
         let line = "g members".to_string();
-        self.push_query(QueryRequest {
+        let request = QueryRequest {
             member_list: true,
             ..QueryRequest::new(&ONLINE, line, None)
-        });
+        };
+        if first {
+            let reader = Reader::Output(Output::default());
+            self.run_first(request.line.clone(), reader, Owner::Query(request));
+        } else {
+            self.push_query(request);
+        }
     }
 
     // Hypixel's guild info starts with the guild's name, which the /leave confirmation shows.

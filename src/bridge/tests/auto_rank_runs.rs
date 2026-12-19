@@ -9,14 +9,17 @@ pub(super) fn on(rules: Vec<RankRule>) -> (Settings, Kept) {
     (settings().with_auto_ranks(true), members(rules))
 }
 
-// Both connections are up, and the bridge account logged in. The actions are those of the
-// login, when the run starts.
+// Both connections are up, the bridge account logged in, and its online line came back from
+// guild chat. The actions are those of the online line, when the run starts.
 pub(super) fn logged_in(start: (Settings, Kept)) -> (Core, Instant, Vec<Action>) {
     let (mut core, now) = connected_core_with(start);
     core.handle(Event::Connected(Side::Discord), now);
-    let actions = core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    let actions = core.handle(line(ONLINE_LINE_BACK), now);
     (core, now, actions)
 }
+
+const ONLINE_LINE_BACK: &str = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
 
 // The run read the guild from the API and the member list in the game.
 pub(super) fn read(core: &mut Core, started: Vec<Action>, now: Instant) -> (Instant, Vec<Action>) {
@@ -90,6 +93,29 @@ fn automatic_ranks_that_are_off_or_only_a_start_never_run() {
     assert_eq!(fetches(&started), Vec::<&Fetch>::new());
     let (_, _, started) = logged_in(on(vec![rule("Member", None, None, None)]));
     assert_eq!(fetches(&started), Vec::<&Fetch>::new());
+}
+
+// Hypixel refuses the guild's commands while the account is in no guild, so the run waits
+// for the account's online line to come back from guild chat.
+#[test]
+fn the_run_waits_while_the_account_is_outside_a_guild() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", Some(50_000), None, None),
+    ];
+    let (mut core, now) = connected_core_with(on(rules));
+    core.handle(Event::Connected(Side::Discord), now);
+    let mut actions = core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    actions.extend(core.handle(line("You must be in a guild to use this command!"), now));
+    actions.extend(core.handle(Event::Tick, now + DAY));
+    let ran = |actions: &[Action]| {
+        actions
+            .iter()
+            .any(|action| matches!(action, Action::Save(Part::LastRankRun(_))))
+    };
+    assert!(!ran(&actions), "{actions:?}");
+    let joined = core.handle(line(ONLINE_LINE_BACK), now + DAY);
+    assert!(ran(&joined), "{joined:?}");
 }
 
 #[test]

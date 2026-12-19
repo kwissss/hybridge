@@ -125,7 +125,7 @@ A MOTD that the bridge writes at a start time that an officer sets on the MOTD p
 _Avoid_: Timed MOTD, MOTD event
 
 **Member list**:
-The guild's members and their ranks, which the bridge reads in the game with `/g members`. The bridge holds each member by UUID: a listed name that the player directory does not know yet waits as pending until the directory answers, or until the next list when the directory finds no UUID for the name. While role sync or auto-link is on, the bridge reads the list after a login and every 6 hours. It also reads the list when a feature waits for the first one or needs a fresh one. Joins, leaves, kicks, and rank changes update it between reads.
+The guild's members and their ranks, which the bridge reads in the game with `/g members`. The bridge holds each member by UUID: a listed name that the player directory does not know yet waits as pending until the directory answers, or until the next list when the directory finds no UUID for the name. While role sync or auto-link is on, the bridge reads the list after a login and every 6 hours. It also reads the list when a feature waits for the first one or needs a fresh one, and at once after the bridge account's own join. It does not read the list on its own while the bridge account is outside a guild, because Hypixel refuses it. Joins, leaves, kicks, and rank changes update it between reads.
 _Avoid_: Roster
 
 **Last seen**:
@@ -305,7 +305,7 @@ A guild invite that an officer sends with /invite, or with `!invite` in a bridge
 _Avoid_: Invitation (Hypixel's invitation of the bridge account to a guild), offer (a waitlist offer holds a slot and includes an invite)
 
 **Invitation**:
-Hypixel's invitation of the bridge account to a guild, which any player can send. Until the bridge account has been in a guild once, the bridge accepts the first invitation by itself, for the setup. After that, it posts each invitation in the log channel with an Accept button, which only admins can press. The button works only while the bridge account is outside a guild, because in a guild Hypixel reads the same command as accepting a join request. The bridge keeps whether the account was ever in a guild across a restart.
+Hypixel's invitation of the bridge account to a guild, which any player can send. Until the bridge account has been in a guild once, the bridge accepts the first invitation by itself, for the setup. After that, it posts each invitation in the log channel with an Accept button, which only admins can press. The button works only while the bridge account is outside a guild, because in a guild Hypixel reads the same command as accepting a join request. The bridge keeps whether the account was ever in a guild across a restart. When the account joins a guild, admins get an alert in the log channel instead of a join card in the guild channel.
 _Avoid_: Invite (an officer's invite of a player), auto-accept (of a join request)
 
 **Purge**:
@@ -321,7 +321,7 @@ A guild rank whose members are never on the purge list. Admins pick the protecte
 _Avoid_: Exempt rank, immune rank
 
 **Automatic ranks**:
-The bridge's own promotions of guild members by the rank rules, once a day while an admin has turned them on. The ranks of the rules form a ladder in the guild's order, and the lowest is the starting rank. A member moves only up the ladder, to the highest rank whose conditions they meet, one or more steps at once, so officers demote by hand. Members of a rank off the ladder are never touched. A promotion outside the rank reach is left out, and the page and the overview say that nobody can move up to that rank. Each promotion has an audit entry and counts against no daily limit. The run uses guild data that the bridge read in the last hour, or else reads the guild data and the member list. It waits for the UUID of each member of a chosen rank, and while a rank rule asks for a SkyBlock level, it refreshes the levels that are a day old. If a UUID or a level is missing, or a rank above the starting rank has no condition, it skips the day with an alert.
+The bridge's own promotions of guild members by the rank rules, once a day while an admin has turned them on. The day's run starts only once Hypixel shows that the bridge account is in a guild. The ranks of the rules form a ladder in the guild's order, and the lowest is the starting rank. A member moves only up the ladder, to the highest rank whose conditions they meet, one or more steps at once, so officers demote by hand. Members of a rank off the ladder are never touched. A promotion outside the rank reach is left out, and the page and the overview say that nobody can move up to that rank. Each promotion has an audit entry and counts against no daily limit. The run uses guild data that the bridge read in the last hour, or else reads the guild data and the member list. It waits for the UUID of each member of a chosen rank, and while a rank rule asks for a SkyBlock level, it refreshes the levels that are a day old. If a UUID or a level is missing, or a rank above the starting rank has no condition, it skips the day with an alert.
 _Avoid_: Auto-promote, rank sync
 
 **Rank rule**:

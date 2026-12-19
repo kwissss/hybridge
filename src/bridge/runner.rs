@@ -236,6 +236,24 @@ impl Core {
         });
     }
 
+    // Ahead of the lines that wait, so its reply comes before theirs.
+    pub(super) fn run_first(&mut self, line: String, reader: Reader, owner: Owner) {
+        self.send_queue.push_first(&[&line]);
+        let entries = &mut self.runner.entries;
+        let unsent = entries
+            .iter()
+            .position(|entry| entry.deadline.is_none())
+            .unwrap_or(entries.len());
+        let entry = Entry {
+            line,
+            reader,
+            owner,
+            feature: None,
+            deadline: None,
+        };
+        entries.insert(unsent, entry);
+    }
+
     // A guild command that the bridge runs on its own, for a valid player.
     pub(super) fn run_on_own(
         &mut self,

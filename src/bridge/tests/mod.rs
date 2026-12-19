@@ -1,3 +1,4 @@
+mod account_joins;
 mod accounts;
 mod action_filters;
 mod anniversaries;

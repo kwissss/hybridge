@@ -1,0 +1,150 @@
+use super::auto_rank_runs::on;
+use super::auto_ranks::rule;
+use super::*;
+
+const OUTSIDE_GUILD: &str = "You must be in a guild to use this command!";
+
+// From research of Hypixel's join notification, not captured, with the bridge account as the
+// player.
+const JOINED: &str = "[VIP+] KRISTIAAAAAAAAAN joined the guild!";
+
+// The bridge account's online line was refused, so the bridge knows it is in no guild. A rule
+// asks for a SkyBlock level, which a new member's join would fetch.
+fn outside_core() -> (Core, Instant) {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", None, None, Some(200)),
+    ];
+    let (mut core, now) = ready_core_with(on(rules));
+    core.handle(line(OUTSIDE_GUILD), now);
+    (core, now)
+}
+
+#[test]
+fn the_accounts_own_join_posts_no_join_card_keeps_no_join_date_and_fetches_no_level() {
+    let (mut core, now) = outside_core();
+    let actions = core.handle(line(JOINED), now);
+    let unwanted: Vec<&Action> = actions
+        .iter()
+        .filter(|action| {
+            matches!(
+                action,
+                Action::PostCard { .. } | Action::Post { .. } | Action::Save(_) | Action::Fetch(_)
+            )
+        })
+        .collect();
+    assert_eq!(unwanted, Vec::<&Action>::new());
+}
+
+// Ranks, the guild's name, and the roles come from the member list.
+#[test]
+fn the_accounts_own_join_reads_the_member_list_at_once() {
+    let (mut core, now) = outside_core();
+    let actions = core.handle(line(JOINED), now);
+    assert!(
+        sends_over_time(&mut core, actions, now).contains(&Action::SendInGame("g members".into()))
+    );
+}
+
+// From research of Hypixel's guild invitation, not captured.
+const INVITATION: &str = "-----------------------------------------------------\n[MVP++] Steve has invited you to join their guild, MyGuild!\nClick here to accept or type /guild accept Steve!\n-----------------------------------------------------";
+
+// The member list goes ahead of the online line that waits after the accept, so the bridge
+// knows the guild's name before the account speaks there.
+#[test]
+fn an_accepted_invitation_reads_the_member_list_before_the_online_line() {
+    let (mut core, now) = ready_core();
+    core.handle(line(OUTSIDE_GUILD), now);
+    let invited = core.handle(line(INVITATION), now);
+    assert_eq!(
+        sends(invited),
+        [Action::SendInGame("g accept Steve".into())]
+    );
+    let joined = core.handle(line(JOINED), now);
+    assert_eq!(
+        sends_over_time(&mut core, joined, now),
+        [Action::SendInGame("g members".into()), online_line()]
+    );
+}
+
+// Discord messages wait while the account cannot speak, so the online line goes at once
+// instead of after the 5 minutes between speak checks.
+#[test]
+fn the_accounts_own_join_checks_at_once_that_it_can_speak() {
+    let (mut core, now) = outside_core();
+    let joined = core.handle(line(JOINED), now);
+    assert_eq!(
+        sends_over_time(&mut core, joined, now),
+        [Action::SendInGame("g members".into()), online_line()]
+    );
+}
+
+const ONLINE_LINE_BACK: &str = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
+
+// The account joined, the member list named the guild, and the online line came back. The
+// actions are those of the online line.
+fn joined_and_spoke(core: &mut Core, now: Instant) -> Vec<Action> {
+    let joined = core.handle(line(JOINED), now);
+    sends_over_time(core, joined, now);
+    let later = now + Duration::from_secs(5);
+    feed_online_list(core, later);
+    core.handle(line(ONLINE_LINE_BACK), later)
+}
+
+fn joined_alert(text: &str) -> Action {
+    alert(text, GREEN)
+}
+
+#[test]
+fn the_first_join_tells_admins_that_discord_messages_reach_the_game() {
+    let (mut core, now) = outside_core();
+    let spoke = joined_and_spoke(&mut core, now);
+    let alerts: Vec<Action> = spoke
+        .into_iter()
+        .filter(|action| matches!(action, Action::Alert { .. }))
+        .collect();
+    assert_eq!(
+        alerts,
+        [joined_alert(
+            "The bridge account joined TEST Guild Pls Ignore. Discord messages reach the game now."
+        )]
+    );
+}
+
+// After a restart the bridge does not know yet that the account is in no guild.
+#[test]
+fn a_join_right_after_a_restart_tells_admins_too() {
+    let (mut core, now) = ready_core();
+    core.handle(line(INVITATION), now);
+    let spoke = joined_and_spoke(&mut core, now);
+    assert!(
+        spoke.contains(&joined_alert(
+            "The bridge account joined TEST Guild Pls Ignore. Discord messages reach the game now."
+        )),
+        "{spoke:?}"
+    );
+}
+
+#[test]
+fn the_join_alert_says_a_guild_until_the_member_list_names_it() {
+    let (mut core, now) = outside_core();
+    core.handle(line(JOINED), now);
+    let spoke = core.handle(line(ONLINE_LINE_BACK), now);
+    assert!(
+        spoke.contains(&joined_alert(
+            "The bridge account joined a guild. Discord messages reach the game now."
+        )),
+        "{spoke:?}"
+    );
+}
+
+// An account that was already in a guild at the first start joined nothing.
+#[test]
+fn an_account_already_in_a_guild_at_the_start_gets_no_join_alert() {
+    let (mut core, now) = ready_core();
+    let spoke = core.handle(line(ONLINE_LINE_BACK), now);
+    assert_eq!(
+        without_saves(spoke),
+        [Action::SetAccountState(AccountState::Speaking)]
+    );
+}

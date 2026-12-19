@@ -182,7 +182,11 @@ impl Core {
             self.send_queue.push(text);
         }
         vec![Action::alert(alert(
-            format!("The bridge account accepts {inviter}'s invitation to join {guild}."),
+            format!(
+                "The bridge account accepts {}'s invitation to join {}.",
+                escaped(inviter),
+                escaped(guild)
+            ),
             YELLOW,
         ))]
     }
