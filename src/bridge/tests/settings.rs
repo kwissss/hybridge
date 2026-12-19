@@ -386,6 +386,7 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
 // A setting that belongs to a switch shows right under the switch's row, with ↳ before its title
 // and the switch's name at the start of its line, whether the panel or a variable sets either one.
 // A variable's setting shows its value in its title, so the welcome message's line leaves it out.
+// The chat look is a menu that has a page of its own, so its settings' lines leave its name out.
 #[test]
 fn a_setting_that_belongs_to_a_switch_shows_under_it() {
     let welcome = "For welcome: `Welcome to the guild, {player}!`";
@@ -416,7 +417,7 @@ fn a_setting_that_belongs_to_a_switch_shows_under_it() {
             Key::ChatLook,
             Key::EmbedHead,
             ("**Chat look", "**↳ Head"),
-            ["For chat look: the player's head before the name."; 2],
+            ["The player's head before the name."; 2],
         ),
     ];
     let from_variable = |key: Key| {
