@@ -2,7 +2,7 @@ use std::collections::{HashSet, VecDeque};
 use std::time::Instant;
 
 use super::chat_authors::Author;
-use super::chat_look::{NameColors, Speaker};
+use super::chat_look::{LineAuthor, NameColors};
 use super::{
     Action, Chat, Core, MessageRef, NO_RANK_COLOR, ONLINE_LINE, REJECTED, RelayLine, SEND_INTERVAL,
     in_game,
@@ -243,12 +243,12 @@ impl Core {
             return vec![];
         };
         let account = self.bridge_account.name().unwrap_or_default().to_string();
-        let author = self
+        let lookup = self
             .bridge_account
             .uuid()
             .map_or(Author::Unknown, Author::Found);
         let line = RelayLine {
-            speaker: Box::new(Speaker {
+            author: Box::new(LineAuthor {
                 name: account,
                 rank: None,
                 tag: None,
@@ -257,9 +257,9 @@ impl Core {
                     plus: None,
                     tag: None,
                 },
+                lookup,
             }),
             text,
-            author,
         };
         self.add_to_batch(channel, line, None, now)
     }

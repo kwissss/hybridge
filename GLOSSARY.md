@@ -215,7 +215,7 @@ How the bridge shows lines from the game in a bridge channel: a card, an embed, 
 _Avoid_: Chat style, chat format, message style, option
 
 **Author**:
-The player who wrote a line in guild chat or officer chat. The player directory looks up the author's UUID once for each line. The relay posts the line at once, and the author's last seen time, the head of a card in the chat look, the player of a reply to a post as the player, and a command on the line all take that one answer. A command waits for the answer, keeps its cooldown by the UUID, and answers with the directory's text when Mojang cannot name the author.
+The player who wrote a line in guild chat or officer chat. The player directory looks up the author's UUID once for each line. The relay posts the line at once, and the author's last seen time, the head of a card in the chat look, the player of a reply to a post as the player, and a command on the line all take that one answer. A command waits for the answer, keeps its cooldown by the UUID, and answers with the directory's text when Mojang cannot name the author. In the code, the author of relayed lines is a `LineAuthor`: the name, the Hypixel rank, and the guild rank's tag as the game shows them, their colors, and how far the lookup has come.
 _Avoid_: Sender, speaker
 
 **Post tag**:
