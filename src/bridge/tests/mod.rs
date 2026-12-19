@@ -31,6 +31,7 @@ mod discord_servers;
 mod durations;
 mod expected_cards;
 mod feature_permissions;
+mod finding_members;
 mod game_commands;
 mod guild_data;
 mod guild_notifications;
