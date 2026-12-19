@@ -64,6 +64,10 @@ impl Core {
             let card = self.notification_card(&line, None, None);
             return self.post_notification(kind, card, now).1;
         };
+        // The bridge account is no member to welcome, to date, or to rank.
+        if kind == Notification::JoinedGuild && self.bridge_account_named(&player) {
+            return vec![];
+        }
         line.welcomed = kind == Notification::JoinedGuild && self.guild_joined(&player);
         self.slot_freed(kind, now);
         // Made before the lookup, and posted only while it waits.
