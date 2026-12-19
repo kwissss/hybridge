@@ -29,7 +29,7 @@ fn without_a_key_the_list_holds_the_members_not_seen_for_longer_than_the_conditi
         "## Purge\nKicks members who fail a stay condition, once you check the list. \
          Protected ranks and members with an inactivity notice are never on it.\n\
          **1 member fails the stay conditions.** Check the list first.\n\
-         **Alex** · Member · seen <t:1690000000:R>"
+         Alex · Member · seen <t:1690000000:R>"
     );
     assert_eq!(
         buttons(panel)[..2],
@@ -96,7 +96,7 @@ fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list()
     assert!(
         shown.ends_with(
             "**1 member fails the stay conditions.** Check the list first.\n\
-             **Bob** · Member · seen <t:1690000000:R>\n\
+             Bob · Member · seen <t:1690000000:R>\n\
              -# 1 member is not on the list yet, because the stay conditions have no data on them."
         ),
         "{shown}"
@@ -136,7 +136,7 @@ fn with_a_key_the_list_holds_the_members_under_the_guild_experience() {
     let (mut core, later) = listed_with_key(stay(None, Some(20_000)));
     assert!(review(&mut core, later).ends_with(
         "**1 member fails the stay conditions.** Check the list first.\n\
-             **Steve** · Member · seen <t:1690000000:R> · 12,345 guild experience in 7 days\n\
+             Steve · Member · seen <t:1690000000:R> · 12,345 guild experience in 7 days\n\
              -# 1 member is not on the list yet, because the stay conditions have no data on them."
     ));
     let (mut core, later) = listed_with_key(stay(None, Some(12_345)));
@@ -155,8 +155,8 @@ fn guild_experience_judges_a_member_whom_the_bridge_never_saw() {
     assert!(
         shown.ends_with(
             "**2 members fail the stay conditions.** Check the list first.\n\
-             **Bob** · Member · 500 guild experience in 7 days\n\
-             **Steve** · Member · seen <t:1690000000:R> · 12,345 guild experience in 7 days"
+             Bob · Member · 500 guild experience in 7 days\n\
+             Steve · Member · seen <t:1690000000:R> · 12,345 guild experience in 7 days"
         ),
         "{shown}"
     );
@@ -171,7 +171,7 @@ fn a_member_who_joined_fewer_days_ago_than_the_protection_is_never_on_the_list()
     let (mut core, later) =
         listed_with_key(stay(Some(30), Some(20_000)).with_new_member_days(Some(1)));
     let day_later = later + Duration::from_secs(86_400);
-    assert!(review(&mut core, day_later).contains("**Steve** · Member"));
+    assert!(review(&mut core, day_later).contains("Steve · Member"));
 }
 
 // The page is open, and the member list and a guild without Alex came. The bridge keeps Alex's
@@ -206,7 +206,7 @@ fn purge_and_automatic_ranks_count_days_in_the_guild_from_the_same_join_date() {
     assert!(
         shown.contains(
             "**1 member fails the stay conditions.** Check the list first.\n\
-             **Alex** · Member · seen <t:1690000000:R>"
+             Alex · Member · seen <t:1690000000:R>"
         ),
         "{shown}"
     );
@@ -279,7 +279,7 @@ fn members_at_or_above_the_bridge_accounts_rank_are_never_on_the_list() {
     assert!(
         shown.ends_with(
             "**1 member fails the stay conditions.** Check the list first.\n\
-             **Alex** · Member · seen <t:1690000000:R>"
+             Alex · Member · seen <t:1690000000:R>"
         ),
         "{shown}"
     );

@@ -232,7 +232,13 @@ impl Core {
                     return actions;
                 }
             }
-            Control::CheckAgain(area) => actions.extend(self.check_again(*area, now)),
+            Control::CheckAgain(area) => {
+                let lacked = match area {
+                    Area::Members => self.card_lacks(id),
+                    _ => self.lacked_in_game(*area),
+                };
+                actions.extend(self.check_again(lacked, now));
+            }
             Control::Login => {
                 if let Some(card) = self.login_reply() {
                     return vec![Action::Respond {

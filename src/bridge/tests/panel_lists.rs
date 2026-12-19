@@ -87,6 +87,7 @@ fn a_long_list_shows_25_rows_on_each_page() {
         let shown = text(&first);
         assert!(shown.contains("Player\\_25"), "{page}: {shown}");
         assert!(!shown.contains("Player\\_26"), "{page}: {shown}");
+        assert!(!shown.contains("**Player"), "{page}: {shown}");
         assert!(shown.ends_with("-# Page 1 of 2"), "{page}: {shown}");
         let first_page = format!("cfg:900:{page}:page:0");
         let next = format!("cfg:900:{page}:page:1");
