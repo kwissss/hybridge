@@ -49,7 +49,7 @@ fn list(core: &mut Core, invocation: Invocation, _now: Instant) -> Vec<Action> {
         let shown = match presence {
             Some(Presence::Online) => {
                 online += 1;
-                format!("**{}**", escaped(member.name))
+                format!("🟢 {}", escaped(member.name))
             }
             _ => escaped(member.name),
         };
