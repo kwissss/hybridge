@@ -2,7 +2,7 @@
 // escaped. A webhook's username and a menu option's label are plain text and stay as they are.
 use super::bans::{ban, core_with_ban};
 use super::members_page::{edited, list_of, listed};
-use super::moderation::{officer_slash, result};
+use super::moderation::{officer_slash, refused, result};
 use super::panel::{click, input, panel_of, text};
 use super::purge::{LONG_AGO, listed_without_key, stay};
 use super::*;
@@ -183,4 +183,48 @@ fn a_join_that_the_ban_check_cannot_check_escapes_the_alert() {
     let actions = core.handle(no_player("_steve_k_"), now);
     let text = "Hybridge could not check whether \\_Steve\\_K\\_ is banned. No player is named \\_Steve\\_K\\_.";
     assert!(actions.contains(&alert(text, YELLOW)), "{actions:?}");
+}
+
+#[test]
+fn an_officers_refusal_escapes_the_name() {
+    let banned = Kept {
+        bans: vec![ban("griefing", None)],
+        ..steve_named("_Steve_K_")
+    };
+    let member = Kept {
+        last_seen: vec![Seen {
+            uuid: STEVE,
+            at: wall(0),
+        }],
+        ..steve_named("_Steve_K_")
+    };
+    let cases = [
+        (
+            banned,
+            "ban",
+            "_Steve_K_",
+            "Ban",
+            "\\_Steve\\_K\\_ is already banned.",
+        ),
+        (
+            member,
+            "invite",
+            "_Steve_K_",
+            "Invite",
+            "\\_Steve\\_K\\_ is already in the guild.",
+        ),
+    ];
+    for (kept, command, player, title, text) in cases {
+        let (mut core, now) = ready_core_with(kept);
+        let actions = core.handle(officer_slash(command, &[player, "spam"], "t1"), now);
+        assert!(actions.contains(&refused(title, text)), "{actions:?}");
+    }
+    let (mut core, now) = ready_core();
+    core.handle(officer_slash("ban", &["_Nobody_", "spam"], "t1"), now);
+    let actions = core.handle(no_player("_nobody_"), now);
+    let text = "No player is named \\_Nobody\\_.";
+    assert!(
+        actions.contains(&result("t1", "Ban", text, RED)),
+        "{actions:?}"
+    );
 }
