@@ -92,6 +92,10 @@ _Avoid_: Option
 A setting that takes one of a fixed list of choices: the chat style, the link format, and login notices. Each choice has a word for a variable and the store, which must match exactly, a short name for the panel, the audit entry, and the change history, and a label in the panel's menu. In the code, a choice is a `Choice`, one row in its setting's table.
 _Avoid_: Enum setting, option
 
+**Switch**:
+A setting that is on or off, such as Auto-accept, Welcome, or Nickname sync. A setting that only matters while a switch is on, such as the minimum level, the welcome message, or the nickname exceptions, hides on its page while the switch is off, whether the panel or a variable sets either one. `Key::needs` names the switch of each such setting.
+_Avoid_: Feature flag
+
 **Kept state**:
 What the bridge keeps in its database across a restart, other than the config: for example links, bans, last seen times, and pending approvals. It has one part for each table. The bridge loads all of it at the start, and after a change it writes the changed part whole.
 _Avoid_: Restored state, persisted state, saved data

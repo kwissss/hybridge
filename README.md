@@ -67,7 +67,7 @@ The Discord server where `/config` first opens becomes the bridge's server. Hybr
 
 When the bot is removed from the bridge's server, Hybridge forgets that server. It also clears each channel and role setting that `/config` set, the role permissions, and the waitlist's sign-up message, because they belong to the old server. The next `/config` in any server makes that server the bridge's server. A server that Discord marks as unavailable during an outage stays the bridge's server.
 
-To move the bridge to another server, an admin presses **Move to another server** on the Bridge page of `/config`, and then **Move**. Hybridge forgets the server and clears the same settings as for a removal, and the sign-up message shows that the waitlist is closed. The next `/config` in any server makes that server the bridge's server.
+To move the bridge to another server, an admin presses **Move to another server** on the Bridge page of `/config`, and then **Move**. Hybridge forgets the server and clears the same settings as for a removal, and the sign-up message shows that the waitlist is closed. The next `/config` in any server makes that server the bridge's server. If the variable `HYBRIDGE__DISCORD__GUILD_CHANNEL` sets the guild channel, the bridge stays on that channel's server, so the Bridge page has no **Move to another server**.
 
 The variable `HYBRIDGE__DISCORD__SERVER` can name the bridge's server by its ID instead. Then the variable always wins: Hybridge ignores the server that it stored and stores none, the Bridge page has no **Move to another server**, and a removal from a server clears nothing.
 

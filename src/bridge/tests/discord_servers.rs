@@ -367,3 +367,28 @@ fn the_server_from_a_variable_wins_and_never_moves() {
         assert_eq!(core.handle(Event::RemovedFromServer(server), now), []);
     }
 }
+
+// The guild channel from a variable keeps the bridge on that channel's server, so a move could
+// only clear settings.
+#[test]
+fn a_guild_channel_from_a_variable_hides_the_move() {
+    let (settings, kept) = pinned();
+    let settings = settings.with_sources(vec![(
+        Key::GuildChannel,
+        Source::Env {
+            var: "HYBRIDGE__DISCORD__GUILD_CHANNEL".into(),
+        },
+    )]);
+    let (mut core, now) = ready_core_with((settings, kept));
+    core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t1"), now);
+    let page = core.handle(click("area:bridge_topic", &[], "b1"), now);
+    assert!(
+        !labels(panel_of(&page)).contains(&"Move to another server"),
+        "{page:?}"
+    );
+    let pressed = core.handle(click("confirm_move:server", &[], "b2"), now);
+    assert!(
+        !pressed.contains(&Action::Save(Part::BridgeServer(None))),
+        "{pressed:?}"
+    );
+}
