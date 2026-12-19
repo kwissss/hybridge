@@ -95,10 +95,8 @@ pub fn webhook_player(name: &str) -> Option<&str> {
 }
 
 // Reads the player name back from a card of the card look, whose first text is only the name in
-// bold, after the player's head emoji if it has one. A card from before the name had a text of
-// its own holds the lines under it.
-pub fn carded_player(text: &str) -> Option<String> {
-    let first = text.lines().next()?;
+// bold, after the player's head emoji if it has one.
+pub fn carded_player(first: &str) -> Option<String> {
     let first = match first.split_once(HEAD_GAP) {
         Some((head, name)) if head.starts_with("<:") && head.ends_with('>') => name,
         _ => first,

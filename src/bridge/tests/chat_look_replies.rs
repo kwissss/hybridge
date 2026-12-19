@@ -111,7 +111,7 @@ fn a_reply_to_a_post_from_before_a_restart_names_the_player() {
             ChatLook::Card,
             Reply {
                 author: bot(),
-                bridge_post: Some(BridgePost::Card("**[MVP+] Steve**\nhi all".into())),
+                bridge_post: Some(BridgePost::Card("**[MVP+] Steve**".into())),
                 message: POST,
             },
         ),
