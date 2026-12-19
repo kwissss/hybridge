@@ -167,30 +167,34 @@ impl Paging {
 
     // Previous and Next, which the area's control reads back with turned. Both show on every
     // page of a list longer than one page, so they keep their places, and the one that leads
-    // past the list's end is disabled.
+    // past the list's end is disabled. Their IDs name no page, because Discord fails a press on a
+    // button that the message no longer has, such as a second quick press of Next.
     pub(super) fn buttons(&self, panel: NonZeroU64, area: Area) -> Option<Block> {
-        let turn = |page: usize, label: &str, disabled: bool| PanelButton {
+        let turn = |action: &str, label: &str, disabled: bool| PanelButton {
             disabled,
             ..button(
                 panel,
-                Control::Page(area, format!("page:{page}")),
+                Control::Page(area, action.into()),
                 label,
                 Style::Secondary,
             )
         };
-        let last = self.pages - 1;
         (self.pages > 1).then(|| {
             Block::Buttons(vec![
-                turn(self.page.saturating_sub(1), "Previous", self.page == 0),
-                turn((self.page + 1).min(last), "Next", self.page == last),
+                turn("prev", "Previous", self.page == 0),
+                turn("next", "Next", self.page == self.pages - 1),
             ])
         })
     }
-}
 
-// The page that a Previous or Next button asks for.
-pub(super) fn turned(action: &str) -> Option<usize> {
-    action.strip_prefix("page:")?.parse().ok()
+    // The page that a press of Previous or Next leads to from the shown page.
+    pub(super) fn turned(&self, action: &str) -> Option<usize> {
+        match action {
+            "prev" => Some(self.page.saturating_sub(1)),
+            "next" => Some((self.page + 1).min(self.pages - 1)),
+            _ => None,
+        }
+    }
 }
 
 // Each group's items under its heading, as many as fit in one message after the `used`

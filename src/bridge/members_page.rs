@@ -5,7 +5,7 @@ use std::time::Instant;
 use super::answer_style::thousands;
 use super::cards::{escaped, unix};
 use super::commands::{Level, valid_player_name};
-use super::components::{MENU_OPTIONS, Paging, Parts, turned};
+use super::components::{MENU_OPTIONS, Paging, Parts};
 use super::guild_data::GuildDataState;
 use super::last_seen::Presence;
 use super::member_card::ShownCard;
@@ -93,7 +93,8 @@ impl Core {
             }
             self.members.found.insert(panel, part.into());
         }
-        if let Some(page) = turned(action) {
+        let page = self.members.pages.get(&panel).copied().unwrap_or(0);
+        if let Some(page) = Paging::new(self.members_by_rank().len(), page).turned(action) {
             self.members.pages.insert(panel, page);
         }
         Answer::Redraw(vec![])

@@ -210,11 +210,7 @@ fn a_logout_after_the_list_shows_the_time_in_place_of_online_now() {
         fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
         later,
     );
-    let shown = text(panel_of(&officer_clicks(
-        &mut core,
-        "members:page:0",
-        later,
-    )));
+    let shown = text(panel_of(&officer_clicks(&mut core, "members:prev", later)));
     assert!(
         shown.contains("1 online now") && shown.contains("⚫ Steve · seen <t:1700000008:R>"),
         "{shown}"

@@ -50,7 +50,7 @@ fn results(panel: &Panel) -> (String, Vec<(String, String)>) {
 #[test]
 fn find_a_member_asks_for_a_name() {
     let (mut core, later) = page_open();
-    let page = officer_clicks(&mut core, "members:page:0", later);
+    let page = officer_clicks(&mut core, "members:prev", later);
     assert_eq!(labels(panel_of(&page)), ["Find a member", "Back"]);
     assert_eq!(
         officer_clicks(&mut core, "members:find", later),
@@ -98,7 +98,7 @@ fn a_name_that_several_members_have_shows_a_menu_of_them() {
         )
     );
     // The results stay while the page redraws.
-    let page = officer_clicks(&mut core, "members:page:0", later);
+    let page = officer_clicks(&mut core, "members:prev", later);
     assert_eq!(results(panel_of(&page)).0, "2 members match \"a\".");
     let picked = core.handle(
         input(
@@ -125,7 +125,7 @@ fn one_match_left_reads_in_the_singular() {
     let (mut core, later) = page_open();
     finds(&mut core, "a", later);
     core.handle(line("[MVP+] Alex left the guild!"), later);
-    let page = officer_clicks(&mut core, "members:page:0", later);
+    let page = officer_clicks(&mut core, "members:prev", later);
     assert_eq!(results(panel_of(&page)).0, "1 member matches \"a\".");
 }
 

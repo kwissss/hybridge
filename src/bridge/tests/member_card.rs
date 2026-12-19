@@ -72,7 +72,7 @@ pub(super) fn selects(panel: &Panel) -> Vec<&Select> {
 #[test]
 fn each_members_page_has_a_select_menu_of_its_members() {
     let (mut core, later) = page_open();
-    let page = officer_clicks(&mut core, "members:page:0", later);
+    let page = officer_clicks(&mut core, "members:prev", later);
     let options = |members: &[(&str, PlayerUuid)]| -> Vec<(String, String)> {
         members
             .iter()
@@ -104,7 +104,7 @@ fn the_select_menu_of_the_second_page_holds_only_its_members() {
     list.extend((1..=27).map(|n| listed(&format!("[VIP] Player_{n:02} ●  "), &[false])));
     let later = now + Duration::from_secs(6);
     feed(&mut core, list_of(list), later);
-    let page = officer_clicks(&mut core, "members:page:1", later);
+    let page = officer_clicks(&mut core, "members:next", later);
     assert_eq!(
         selects(panel_of(&page)),
         [&Select::Choice {
@@ -267,7 +267,7 @@ fn picking_a_member_whom_the_directory_does_not_know_opens_no_card() {
         super::joining_page::private_text(&picked),
         "Hybridge is still looking up Notch. Pick them again in a minute."
     );
-    let page = officer_clicks(&mut core, "members:page:0", later);
+    let page = officer_clicks(&mut core, "members:prev", later);
     assert!(
         !matches!(panel_of(&page).blocks.first(), Some(Block::Header { .. })),
         "{page:?}"
