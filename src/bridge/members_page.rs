@@ -5,7 +5,7 @@ use std::time::Instant;
 use super::answer_style::thousands;
 use super::cards::{escaped, unix};
 use super::commands::{Level, valid_player_name};
-use super::components::{Paging, turned};
+use super::components::{Paging, Parts, turned};
 use super::guild_data::GuildDataState;
 use super::last_seen::Presence;
 use super::member_list::Member;
@@ -69,13 +69,13 @@ impl Core {
         Answer::Redraw(vec![])
     }
 
-    fn members_page(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
-        let mut blocks = self.member_list(panel);
+    fn members_page(&self, panel: NonZeroU64, level: Level) -> Parts<'_> {
+        let mut parts = Parts::from(self.member_list(panel));
         if level == Level::Admin {
-            blocks.push(Block::Divider { big: false });
-            blocks.extend(self.setting_fields(panel, Area::Members));
+            parts.push(Block::Divider { big: false });
+            parts.settings(self.setting_fields(panel, Area::Members));
         }
-        blocks
+        parts
     }
 
     fn member_list(&self, panel: NonZeroU64) -> Vec<Block> {

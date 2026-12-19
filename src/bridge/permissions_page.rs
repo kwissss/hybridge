@@ -32,7 +32,7 @@ pub(super) static PAGE: Page = Page {
     ..Page::new(
         "permissions",
         Level::Admin,
-        Blocks::Own(|core, panel, _| core.permissions_page(panel)),
+        Blocks::Own(|core, panel, _| core.permissions_page(panel).into()),
     )
 };
 

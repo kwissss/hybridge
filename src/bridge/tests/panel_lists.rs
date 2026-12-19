@@ -107,9 +107,11 @@ fn sections(panel: &Panel) -> usize {
         .count()
 }
 
+// The rows that fit in Discord's 40 components beside the page and the question of a pressed Reset
+// to defaults, which takes 4: 9 bans beside 11 others, and 10 queued members beside 9 others.
 #[test]
-fn a_list_of_sections_names_the_rest_below_the_eighth() {
-    let bans = (1..=9)
+fn a_list_of_sections_names_the_rest_that_does_not_fit() {
+    let bans = (1..=12)
         .map(|n| Ban {
             uuid: player_uuid(&format!("{n:032x}")),
             reason: "griefing".into(),
@@ -118,7 +120,7 @@ fn a_list_of_sections_names_the_rest_below_the_eighth() {
             until: None,
         })
         .collect();
-    let player_names = (1..=9)
+    let player_names = (1..=12)
         .map(|n| PlayerName {
             uuid: player_uuid(&format!("{n:032x}")),
             name: format!("Player{n}"),
@@ -132,9 +134,10 @@ fn a_list_of_sections_names_the_rest_below_the_eighth() {
     });
     let page =
         panel_of(&core.handle(input("open:bans", &[], &[OFFICER_ROLE], false, "t1"), now)).clone();
-    assert_eq!(sections(&page), 8);
+    assert_eq!(sections(&page), 9);
     assert!(
-        text(&page).contains("-# Also banned: Player9. Use /unban to lift these."),
+        text(&page)
+            .contains("-# Also banned: Player10, Player11, Player12. Use /unban to lift these."),
         "{}",
         text(&page)
     );
@@ -142,7 +145,9 @@ fn a_list_of_sections_names_the_rest_below_the_eighth() {
         settings().with_waitlist_channel(NonZeroU64::new(50)),
         Kept {
             waitlist: WaitlistState {
-                queue: (1..=9).map(|n| NonZeroU64::new(100 + n).unwrap()).collect(),
+                queue: (1..=12)
+                    .map(|n| NonZeroU64::new(100 + n).unwrap())
+                    .collect(),
                 ..WaitlistState::default()
             },
             ..Kept::default()
@@ -153,6 +158,6 @@ fn a_list_of_sections_names_the_rest_below_the_eighth() {
         now,
     ))
     .clone();
-    assert_eq!(sections(&page), 8);
-    assert!(text(&page).contains("-# And 1 more."), "{}", text(&page));
+    assert_eq!(sections(&page), 10);
+    assert!(text(&page).contains("-# And 2 more."), "{}", text(&page));
 }

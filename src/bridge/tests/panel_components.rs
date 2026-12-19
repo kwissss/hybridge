@@ -40,7 +40,14 @@ fn drawn(core: &mut Core, now: Instant, roles: &[u64], manager: bool) -> Vec<(St
             input(&format!("open:{name}"), &[], roles, manager, "t1"),
             now,
         );
+        let asks = questions(&actions);
         keep(name.into(), actions);
+        // A pressed Reset to defaults or Move to another server asks on the page before it acts.
+        for (ask, cancel) in asks {
+            let asked = core.handle(input(&ask, &[], roles, manager, "b1"), now);
+            keep(format!("{name} asking {ask}"), asked);
+            core.handle(input(&cancel, &[], roles, manager, "b2"), now);
+        }
     }
     core.handle(input("open:permissions", &[], roles, manager, "t1"), now);
     let picked = core.handle(
@@ -56,6 +63,37 @@ fn drawn(core: &mut Core, now: Instant, roles: &[u64], manager: bool) -> Vec<(St
     keep("permissions with a role".into(), picked);
     assert!(!seen.is_empty(), "no page opened");
     seen
+}
+
+// The buttons on the drawn page that ask a question first, each with the button that cancels it.
+fn questions(actions: &[Action]) -> Vec<(String, String)> {
+    let Some(Action::PanelRespond {
+        response: PanelResponse::Open(panel) | PanelResponse::Update(panel),
+        ..
+    }) = actions.first()
+    else {
+        return Vec::new();
+    };
+    panel
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Buttons(buttons) => Some(buttons),
+            _ => None,
+        })
+        .flatten()
+        .filter_map(|button| {
+            let mut parts = button.id.splitn(4, ':');
+            let (cfg, panel, verb, argument) =
+                (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
+            matches!(verb, "reset" | "move").then(|| {
+                (
+                    button.id.clone(),
+                    format!("{cfg}:{panel}:cancel_{verb}:{argument}"),
+                )
+            })
+        })
+        .collect()
 }
 
 // The pages over Discord's limit, with their components.
@@ -150,6 +188,7 @@ fn configured() -> (Settings, Kept) {
                 level: Some(200),
             })
             .collect(),
+        bridge_server: Some(SERVER),
         ..Kept::default()
     };
     (settings, kept)

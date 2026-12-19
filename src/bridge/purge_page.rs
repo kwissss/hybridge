@@ -4,7 +4,7 @@ use std::time::Instant;
 use super::Core;
 use super::answer_style::plural;
 use super::commands::Level;
-use super::components::{Paging, turned};
+use super::components::{Paging, Parts, turned};
 use super::connection::NOT_CONNECTED;
 use super::officer_actions::Asker;
 use super::panel::PanelInput;
@@ -12,6 +12,7 @@ use super::panel_pages::{Answer, Area, Blocks, Page, Summary};
 use super::panel_view::{Block, Style, page_button};
 use super::purge::{PurgeRun, Review};
 use super::setting::{Key, SettingValue};
+use super::setting_fields::SettingRows;
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
@@ -29,21 +30,21 @@ pub(super) static PAGE: Page = Page {
 };
 
 impl Core {
-    fn purge_page(&self, panel: NonZeroU64) -> Vec<Block> {
-        let mut blocks = vec![Block::Text(
+    fn purge_page(&self, panel: NonZeroU64) -> Parts<'_> {
+        let mut parts = Parts::from(vec![Block::Text(
             "## Purge\nKicks members who fail a stay condition, once you check the list. Protected ranks and members with an inactivity notice are never on it.".into(),
-        )];
+        )]);
         if let Some(run) = &self.purge.run {
-            blocks.extend(self.run_blocks(panel, run));
-            return blocks;
+            parts.extend(self.run_blocks(panel, run));
+            return parts;
         }
         if let Some(review) = &self.purge.review {
-            blocks.extend(review_blocks(panel, review));
-            return blocks;
+            parts.extend(review_blocks(panel, review));
+            return parts;
         }
-        blocks.push(Block::Divider { big: false });
+        parts.push(Block::Divider { big: false });
         if self.settings.lookups() {
-            blocks.extend(self.some_setting_fields(
+            parts.settings(self.some_setting_fields(
                 panel,
                 &[
                     Key::PurgeLastSeen,
@@ -52,30 +53,32 @@ impl Core {
                 ],
             ));
         } else {
-            blocks.extend(self.setting_field(panel, Key::PurgeLastSeen));
-            blocks.push(Block::Text(
+            parts.settings(self.some_setting_fields(panel, &[Key::PurgeLastSeen]));
+            parts.push(Block::Text(
                 "-# The other stay conditions need a Hypixel API key.".into(),
             ));
         }
-        blocks.extend(self.protected_ranks(panel));
-        blocks.push(Block::Divider { big: false });
-        blocks.push(Block::Section {
+        parts.settings(self.protected_ranks(panel));
+        parts.push(Block::Divider { big: false });
+        parts.push(Block::Section {
             text: "**Find members to purge**\nShows the list before any kick.".into(),
             button: page_button(panel, Area::Purge, "review", "Find", Style::Secondary),
         });
-        blocks
+        parts
     }
 
-    fn protected_ranks(&self, panel: NonZeroU64) -> Vec<Block> {
+    fn protected_ranks(&self, panel: NonZeroU64) -> SettingRows {
         let key = Key::ProtectedRanks;
-        let mut blocks = self.setting_field(panel, key);
+        let mut rows = self.some_setting_fields(panel, &[key]);
         if self.settings.locked(key).is_some() {
-            return blocks;
+            return rows;
         }
         let picker = self.rank_picker(self.settings.protected_ranks());
-        blocks.extend(picker.note.map(|note| Block::Text(note.into())));
-        blocks.extend(picker.buttons(panel, Area::Purge, "protect"));
-        blocks
+        rows.blocks
+            .extend(picker.note.map(|note| Block::Text(note.into())));
+        rows.blocks
+            .extend(picker.buttons(panel, Area::Purge, "protect"));
+        rows
     }
 
     fn purge_control(

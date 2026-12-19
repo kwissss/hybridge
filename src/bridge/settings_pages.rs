@@ -1,5 +1,6 @@
 use super::Core;
 use super::commands::Level;
+use super::components::Parts;
 use super::member_list::ListWanted;
 use super::panel_pages::{Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
@@ -34,12 +35,12 @@ pub(super) static ROLES: Page = Page {
         "roles",
         Level::Admin,
         Blocks::Own(|core, panel, _| {
-            let mut blocks = vec![
+            let mut parts = Parts::from(vec![
                 Block::Text("## Role sync\nRoles follow linked accounts.".into()),
                 Block::Divider { big: false },
-            ];
-            blocks.extend(core.setting_fields(panel, Area::Roles));
-            blocks.extend([
+            ]);
+            parts.settings(core.setting_fields(panel, Area::Roles));
+            parts.extend([
                 Block::Section {
                     text: "**Rank roles**\nEach guild rank gets its own role.".into(),
                     button: button(
@@ -59,7 +60,7 @@ pub(super) static ROLES: Page = Page {
                     ),
                 },
             ]);
-            blocks
+            parts
         }),
     )
 };
@@ -166,6 +167,7 @@ pub(super) static HYPIXEL: Page = Page {
                 "## Hypixel\nAPI key: **{}**\n-# Set it with `HYBRIDGE__HYPIXEL__API_KEY` on the host, then restart. It never goes through Discord.",
                 core.key_status()
             ))]
+            .into()
         }),
     )
 };

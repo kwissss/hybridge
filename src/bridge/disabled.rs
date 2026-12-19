@@ -376,61 +376,45 @@ impl Core {
         }
     }
 
-    // The lines of the setting's disabled features under its row, and ⚠️ before its title.
-    pub(super) fn with_disabled(
-        &self,
-        panel: NonZeroU64,
-        key: Key,
-        mut row: Vec<Block>,
-    ) -> Vec<Block> {
-        let disabled: Vec<Disabled> = self
-            .disabled()
+    // The disabled features whose lines show under the setting's row.
+    pub(super) fn disabled_of(&self, key: Key) -> Vec<Disabled> {
+        self.disabled()
             .into_iter()
             .filter(|disabled| disabled.feature.setting() == Some(key))
-            .collect();
-        if disabled.is_empty() || row.is_empty() {
-            return row;
-        }
-        if let Some(Block::Text(title) | Block::Section { text: title, .. }) = row.first_mut() {
-            *title = title.replacen("**", "**⚠️ ", 1);
-        }
-        let lines: Vec<&str> = disabled
-            .iter()
-            .map(|disabled| disabled.line.as_str())
-            .collect();
-        row.push(disabled_block(
-            panel,
-            key.page(),
-            &disabled,
-            lines.join("\n"),
-        ));
-        row
+            .collect()
     }
 
     // The lines of the page's disabled features that no setting's row shows, such as those of a
-    // feature of the whole page or of a row that an officer does not see, under the heading.
-    pub(super) fn disabled_on_top(&self, panel: NonZeroU64, area: Area, blocks: &mut Vec<Block>) {
-        let shown = |line: &str| {
-            blocks.iter().any(|block| match block {
-                Block::Text(text) | Block::Section { text, .. } => text.contains(line),
-                _ => false,
-            })
-        };
+    // feature of the whole page or of a row that an officer does not see, for under the heading.
+    pub(super) fn disabled_on_top(
+        &self,
+        panel: NonZeroU64,
+        area: Area,
+        shown: &[Feature],
+    ) -> Option<Block> {
         let disabled: Vec<Disabled> = self
             .disabled()
             .into_iter()
-            .filter(|disabled| disabled.area == area && !shown(&disabled.line))
+            .filter(|disabled| disabled.area == area && !shown.contains(&disabled.feature))
             .collect();
         if disabled.is_empty() {
-            return;
+            return None;
         }
         let lines: Vec<String> = disabled
             .iter()
             .map(|disabled| format!("**⚠️ {}**", disabled.line))
             .collect();
-        let block = disabled_block(panel, area, &disabled, lines.join("\n"));
-        blocks.insert(blocks.len().min(1), block);
+        Some(disabled_block(panel, area, &disabled, lines.join("\n")))
     }
+}
+
+// The lines of the setting's disabled features, under its row.
+pub(super) fn disabled_under(panel: NonZeroU64, key: Key, disabled: &[Disabled]) -> Block {
+    let lines: Vec<&str> = disabled
+        .iter()
+        .map(|disabled| disabled.line.as_str())
+        .collect();
+    disabled_block(panel, key.page(), disabled, lines.join("\n"))
 }
 
 // The lines, beside a "Check again" button while one of them needs a permission in the game.
