@@ -36,8 +36,8 @@ impl GameRefusals {
     }
 
     // Whether the permission was not refused before.
-    fn refuse(&mut self, permission: GamePermission, now: Instant) -> bool {
-        self.0.insert(permission, now).is_none()
+    fn refuse(&mut self, permission: GamePermission, now: Instant) {
+        self.0.insert(permission, now);
     }
 
     fn due(&self, now: Instant) -> Vec<GamePermission> {
@@ -62,15 +62,8 @@ impl Core {
         !self.game_refusals.has(permission)
     }
 
-    pub(super) fn forbidden_in_game(
-        &mut self,
-        permission: GamePermission,
-        now: Instant,
-    ) -> Vec<Action> {
-        if !self.game_refusals.refuse(permission, now) {
-            return vec![];
-        }
-        self.redraw_panels(|_| true)
+    pub(super) fn forbidden_in_game(&mut self, permission: GamePermission, now: Instant) {
+        self.game_refusals.refuse(permission, now);
     }
 
     pub(super) fn game_refusals_tick(&mut self, now: Instant) -> Vec<Action> {
@@ -121,8 +114,6 @@ impl Core {
         for permission in permissions {
             self.game_refusals.forget(*permission);
         }
-        let mut actions = self.start_able(before, now);
-        actions.extend(self.redraw_panels(|_| true));
-        actions
+        self.start_able(before, now)
     }
 }

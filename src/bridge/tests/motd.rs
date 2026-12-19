@@ -67,9 +67,11 @@ pub(super) fn page_text(panel: &Panel) -> String {
     texts.join("\n")
 }
 
+// The page as the last edit shows it.
 pub(super) fn edited(actions: &[Action]) -> &Panel {
     actions
         .iter()
+        .rev()
         .find_map(|action| match action {
             Action::EditPanel { panel, .. } => Some(panel),
             _ => None,
@@ -101,13 +103,15 @@ fn submit(core: &mut Core, old: &[&str], new: &str, now: Instant) -> Vec<Action>
     core.handle(officer("motd:save", &[new], "f1"), after(now, 1))
 }
 
-// Each second the bridge sends the next step of the save, and Hypixel answers it.
+// Each second the bridge sends the next step of the save, and Hypixel answers it. A last tick
+// comes after the 2 seconds between edits of the page.
 pub(super) fn answer_steps(
     core: &mut Core,
     replies: &[&str],
     now: Instant,
 ) -> (Vec<String>, Vec<Action>) {
     let (mut sent, mut actions) = (Vec::new(), Vec::new());
+    let mut last = 1;
     for (second, reply) in (2..).zip(replies) {
         let at = after(now, second);
         for action in core.handle(Event::Tick, at) {
@@ -117,7 +121,9 @@ pub(super) fn answer_steps(
             }
         }
         actions.extend(core.handle(line(reply), at));
+        last = second;
     }
+    actions.extend(core.handle(Event::Tick, after(now, last + 2)));
     (sent, actions)
 }
 
@@ -279,10 +285,11 @@ fn a_save_stops_when_the_motd_changed_in_the_game() {
     let (mut core, now) = ready_core();
     let saving = submit(&mut core, &["Welcome!"], "Welcome!\nBe nice", now);
     assert!(saving.contains(&Action::SendInGame("g motd list".into())));
+    // The MOTD list edited the page, and the next edit can come 2 seconds later.
     let read = feed(
         &mut core,
         &motd_list(&["Welcome!", "Event at 8"]),
-        after(now, 1),
+        after(now, 2),
     );
     let shown = page_text(edited(&read));
     assert!(
@@ -293,7 +300,7 @@ fn a_save_stops_when_the_motd_changed_in_the_game() {
         shown.contains("Someone changed the MOTD in the game meanwhile, so nothing was saved."),
         "{shown}"
     );
-    assert_eq!(sends_over_time(&mut core, read, after(now, 1)), []);
+    assert_eq!(sends_over_time(&mut core, read, after(now, 2)), []);
 }
 
 #[test]

@@ -53,14 +53,9 @@ impl Core {
         if self.panels.from_other_server {
             return vec![];
         }
-        let before = self.disabled_lines();
         let able = self.able();
         self.panels.access = Some(access);
-        let mut actions = self.start_able(able, now);
-        if before != self.disabled_lines() {
-            actions.extend(self.redraw_panels(|_| true));
-        }
-        actions
+        self.start_able(able, now)
     }
 }
 

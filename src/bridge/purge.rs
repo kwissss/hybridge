@@ -7,7 +7,6 @@ use super::cards::{escaped, unix};
 use super::commands::guild::KICK;
 use super::last_seen::Presence;
 use super::officer_actions::{Asker, Officer, OfficerAction, Reply};
-use super::panel_pages::Area;
 use super::rank_reach::RANK_UNKNOWN;
 use super::runner::Outcome;
 use super::{Action, Core, PlayerUuid};
@@ -225,7 +224,6 @@ impl Core {
             }
         }
         actions.extend(self.purge_next(now));
-        actions.extend(self.redraw_panels(|area| area == Area::Purge));
         actions
     }
 

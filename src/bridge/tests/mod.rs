@@ -51,6 +51,7 @@ mod panel;
 mod panel_access;
 mod panel_components;
 mod panel_lists;
+mod panel_redraws;
 mod panel_topics;
 mod pending_approvals;
 mod permissions;

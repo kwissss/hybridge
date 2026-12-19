@@ -3,17 +3,12 @@ use std::time::Instant;
 use super::accounts::LinkFinding;
 use super::directory::{Announcement, Player};
 use super::joining::JoinFinding;
-use super::panel_pages::Area;
 use super::{Action, Core};
 
 impl Core {
-    // A UUID now has a name, which the pages that name members show.
+    // A UUID now has a name.
     pub(super) fn name_announced(&mut self, player: &Player, now: Instant) -> Vec<Action> {
-        let mut actions = self.member_list_named(player, now);
-        actions.extend(
-            self.redraw_panels(|area| matches!(area, Area::Members | Area::Purge | Area::Bans)),
-        );
-        actions
+        self.member_list_named(player, now)
     }
 
     // Each feature takes the entries that waited for the name from its own state.

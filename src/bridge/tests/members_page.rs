@@ -220,7 +220,7 @@ fn a_member_who_changed_their_name_keeps_their_time() {
     );
     let actions = core.handle(
         fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
-        later,
+        later + Duration::from_secs(2),
     );
     let shown = edited(&actions);
     assert!(
@@ -294,7 +294,11 @@ pub(super) fn opened_with_key() -> (Core, Instant) {
 #[test]
 fn with_a_key_the_page_shows_guild_experience_and_the_join_date() {
     let (mut core, later) = opened_with_key();
-    let answer = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), later);
+    // The member list edited the page, and the next edit can come 2 seconds later.
+    let answer = core.handle(
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD),
+        later + Duration::from_secs(2),
+    );
     assert_eq!(
         edited(&answer),
         "## Member list\n3 members · 1 online now\n\
@@ -352,7 +356,7 @@ fn a_failed_guild_answer_shows_the_game_data_with_a_note() {
     let (mut core, later) = opened_with_key();
     let answer = core.handle(
         fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), 502, "", None),
-        later,
+        later + Duration::from_secs(2),
     );
     assert_eq!(
         edited(&answer),

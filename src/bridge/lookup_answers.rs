@@ -194,7 +194,7 @@ impl Core {
                     answer,
                 ) => {
                     let level = answer.ok().map(|profile| skyblock_level(&profile));
-                    actions.extend(self.rank_level_found(uuid, level, now));
+                    self.rank_level_found(uuid, level, now);
                 }
                 Outcome::Answer(
                     Ask {

@@ -4,7 +4,6 @@ use std::time::{Instant, SystemTime};
 use super::answer_style::duration;
 use super::cards::{GREEN, YELLOW, notification, unix};
 use super::commands::Level;
-use super::panel_pages::Area;
 use super::{Action, Card, Core, Link, Part, durations};
 
 const LINK_FIRST: &str = "Link your Minecraft account first, with /link on Discord.";
@@ -135,7 +134,6 @@ impl Core {
         if let Some(channel) = self.settings.officer_channel() {
             actions.extend(self.post_now(channel, post));
         }
-        actions.extend(self.redraw_panels(|area| area == Area::Members));
         actions
     }
 
@@ -146,10 +144,8 @@ impl Core {
         if self.inactivity_notices.len() == before {
             return vec![];
         }
-        let mut actions = vec![Action::Save(Part::InactivityNotices(
+        vec![Action::Save(Part::InactivityNotices(
             self.inactivity_notices.clone(),
-        ))];
-        actions.extend(self.redraw_panels(|area| area == Area::Members));
-        actions
+        ))]
     }
 }

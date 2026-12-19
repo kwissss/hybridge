@@ -213,13 +213,8 @@ impl Core {
             Source::Mojang => self.directory_fetched(fetched, now),
             Source::News => self.news_fetched(fetched, now),
             Source::Hypixel => {
-                let key = self.lookups.key;
                 let outcomes = self.lookups.fetched(fetched, now);
-                let mut actions = self.lookup_outcomes(outcomes, now);
-                if self.lookups.key != key {
-                    actions.extend(self.redraw_panels(|_| true));
-                }
-                actions
+                self.lookup_outcomes(outcomes, now)
             }
         };
         actions.extend(self.fetch_tick(now));

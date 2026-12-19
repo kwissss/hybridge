@@ -4,10 +4,9 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::cards::YELLOW;
 use super::commands::{Level, failure_card};
-use super::guild_data::GuildDataAnnouncement;
 use super::lookups::KeyState;
 use super::panel_pages::{AREAS, Answer, Area, Click, Control};
-use super::panel_view::REOPEN;
+use super::panel_view::{Panel, REOPEN};
 use super::rank_picker::same_rank;
 use super::setting::{Key, SettingValue};
 use super::{Action, BotAccess, Card, Core, Interaction, PanelResponse, Response};
@@ -17,6 +16,9 @@ use crate::config::Source;
 // expires.
 const IDLE: Duration = Duration::from_secs(600);
 const HISTORY: usize = 5;
+// A page whose readout moves with each chat line, such as Members, would otherwise edit the
+// panel at the pace of the chat, and Discord rate-limits the edits.
+const EDIT_GAP: Duration = Duration::from_secs(2);
 const NOT_ALLOWED: &str = "Only admins can change settings.";
 const OFFICERS_ONLY: &str = "Only officers can use this page.";
 const OTHER_SERVER: &str =
@@ -57,6 +59,10 @@ struct OpenPanel {
     changes: Vec<String>,
     // Reset to defaults was pressed, and the page asks before it resets.
     asks_reset: bool,
+    // The view that the member sees, from the last answer or edit.
+    shown: Panel,
+    // The last edit, which an answer to a press does not count as.
+    edited: Option<Instant>,
 }
 
 #[derive(Default)]
@@ -126,6 +132,7 @@ impl Core {
                 let outcomes = self.lookups.check_key();
                 checks = self.lookup_outcomes(outcomes, now);
             }
+            let panel = self.panel_view(id, area, level);
             self.panels.open.insert(
                 id,
                 OpenPanel {
@@ -135,9 +142,10 @@ impl Core {
                     level,
                     changes: Vec::new(),
                     asks_reset: false,
+                    shown: panel.clone(),
+                    edited: None,
                 },
             );
-            let panel = self.panel_view(id, area, level);
             let response = if new_message {
                 PanelResponse::Open(panel)
             } else {
@@ -234,6 +242,9 @@ impl Core {
             None => (Area::Overview, level),
         };
         let panel = self.panel_view(id, area, level);
+        if let Some(open) = self.panels.open.get_mut(&id) {
+            open.shown = panel.clone();
+        }
         actions.insert(
             0,
             Action::PanelRespond {
@@ -327,35 +338,35 @@ impl Core {
             .collect()
     }
 
-    // An open Rank roles page shows the ranks once the member list arrives.
-    pub(super) fn show_ranks(&self) -> Vec<Action> {
-        self.redraw_panels(|area| area == Area::RankRoles)
-    }
-
-    // The pages that show the guild data draw each read.
-    pub(super) fn guild_data_announced(&self, announcement: GuildDataAnnouncement) -> Vec<Action> {
-        match announcement {
-            GuildDataAnnouncement::Read => self.redraw_panels(|area| {
-                matches!(area, Area::Members | Area::Purge | Area::AutoRanks)
-            }),
+    // A page's view depends only on the core's state, so a panel whose view changed shows news,
+    // such as a checked API key, without a click.
+    pub(super) fn redraw_changed_panels(&mut self, now: Instant) -> Vec<Action> {
+        let due: Vec<(NonZeroU64, Panel)> = self
+            .panels
+            .open
+            .iter()
+            .filter(|(_, open)| open.edited.is_none_or(|at| now - at >= EDIT_GAP))
+            .map(|(&id, open)| (id, self.panel_view(id, open.area, open.level)))
+            .collect();
+        let mut actions = Vec::new();
+        for (id, panel) in due {
+            let Some(open) = self.panels.open.get_mut(&id) else {
+                continue;
+            };
+            if open.shown != panel {
+                open.shown = panel.clone();
+                open.edited = Some(now);
+                actions.push(Action::EditPanel {
+                    token: open.token.clone(),
+                    panel,
+                });
+            }
         }
+        actions
     }
 
     pub(super) fn panel_shows(&self, area: Area) -> bool {
         self.panels.open.values().any(|open| open.area == area)
-    }
-
-    // Open panels show news, such as a checked API key, without a click.
-    pub(super) fn redraw_panels(&self, shows: impl Fn(Area) -> bool) -> Vec<Action> {
-        self.panels
-            .open
-            .iter()
-            .filter(|(_, open)| shows(open.area))
-            .map(|(&id, open)| Action::EditPanel {
-                token: open.token.clone(),
-                panel: self.panel_view(id, open.area, open.level),
-            })
-            .collect()
     }
 
     // The bot can be in more servers than the bridge's, and Manage Server in any of them would
