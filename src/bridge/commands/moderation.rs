@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::approvals::PendingApproval;
-use super::guild::{self, Guild, GuildInput, LEAVE, RankChange};
+use super::guild::{self, Guild, GuildInput, RankChange, Second};
 use super::guild_command::{officer, plain};
 use crate::bridge::bridge_account::{Accept, Probe};
 use crate::bridge::cards::{RED, YELLOW, escaped};
@@ -147,14 +147,13 @@ impl Core {
             return refuse(self, reply, "The reason is too long.");
         }
         let question = guild.question.map(|question| question(&player, &second));
-        let work = match definition.name == guild::INVITE.name {
+        let work = match guild.rank == Some(RankChange::OnJoining) {
             true => Work::Invite { line, rank: None },
             false => Work::InGame(line),
         };
         // Hypixel holds an admin to the bridge account's rank, and a mute of everyone acts on
         // guild chat, not on a member.
-        let everyone =
-            definition.name == guild::MUTE.name && player.eq_ignore_ascii_case("everyone");
+        let everyone = guild.everyone && player.eq_ignore_ascii_case("everyone");
         let unchecked =
             guild.rank == Some(RankChange::Kept) && (officer.level >= Level::Admin || everyone);
         let lookup = match guild.player_check {
@@ -169,13 +168,13 @@ impl Core {
                 change,
                 named: second.clone(),
             });
-        let length = match definition.name == guild::MUTE.name {
-            true => durations::parse(&second),
-            false => None,
+        let length = match guild.second {
+            Second::Length => durations::parse(&second),
+            _ => None,
         };
-        let reason = match definition.name == guild::KICK.name {
-            true => second,
-            false => String::new(),
+        let reason = match guild.second {
+            Second::Reason => second,
+            _ => String::new(),
         };
         let action = OfficerAction {
             player,
@@ -186,7 +185,7 @@ impl Core {
             rank,
             ..self.asked(definition, &arguments, officer, work)
         };
-        if definition.name == LEAVE.name && action.player.is_empty() {
+        if guild.names_guild && action.player.is_empty() {
             let (deferred, reply) = reply.waits();
             self.look_up_guild_then_leave(action, reply);
             return deferred.into_iter().collect();

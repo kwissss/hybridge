@@ -2,7 +2,6 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use super::member_list::ListAnnouncement;
-use super::panel_pages::Area;
 use super::{Action, Core};
 
 // A guild permission that a feature which runs on its own, or a button of the member card,
@@ -54,8 +53,8 @@ fn listed<'a>(lines: &[&'a str]) -> Option<Vec<&'a str>> {
 
 const RETRY: Duration = Duration::from_secs(86_400);
 
-// When Hypixel or a read of the permissions refused each permission to a feature that runs on its
-// own. The feature stays off until it tries again.
+// When Hypixel or a read of the permissions refused each permission to the bridge account. The
+// features and member card buttons that need it stay off until it tries again.
 #[derive(Default)]
 pub(super) struct GameRefusals(HashMap<GamePermission, Instant>);
 
@@ -150,8 +149,11 @@ impl Core {
         self.try_again_in_game(&all, now)
     }
 
-    pub(super) fn check_again(&mut self, area: Area, now: Instant) -> Vec<Action> {
-        let permissions = self.lacked_in_game(area);
+    pub(super) fn check_again(
+        &mut self,
+        permissions: Vec<GamePermission>,
+        now: Instant,
+    ) -> Vec<Action> {
         let before = self.able();
         for permission in permissions {
             self.game_refusals.forget(permission);
