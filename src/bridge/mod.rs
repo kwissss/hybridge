@@ -166,7 +166,7 @@ use join_cards::JoinCards;
 use joining::Joining;
 pub use kept::{Kept, Part};
 use last_seen::LastSeen;
-pub use last_seen::Seen;
+pub use last_seen::{Seen, SeenChanges};
 use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
 use listed_guild::ListedGuild;

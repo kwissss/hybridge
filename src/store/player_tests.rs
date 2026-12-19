@@ -1,7 +1,7 @@
 use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::{POLARBLUNK, STEVE, player_uuid};
-use crate::bridge::{Departure, JoinDate, Kick, PlayerName};
+use crate::bridge::{Departure, JoinDate, Kick, PlayerName, SeenChanges};
 
 #[test]
 fn last_seen_survives_a_restart() {
@@ -12,17 +12,32 @@ fn last_seen_survives_a_restart() {
         uuid,
         at: UNIX_EPOCH + Duration::from_secs(at),
     };
+    let other = player_uuid("0123456789abcdef0123456789abcdef");
+    let changes = |written: Vec<Seen>, removed: Vec<PlayerUuid>| {
+        Part::LastSeen(SeenChanges { written, removed })
+    };
     save(
         &store,
-        Part::LastSeen(vec![
-            seen(STEVE, 1_700_000_000),
-            seen(POLARBLUNK, 1_700_000_100),
-        ]),
+        changes(
+            vec![
+                seen(STEVE, 1_700_000_000),
+                seen(POLARBLUNK, 1_700_000_100),
+                seen(other, 1_700_000_050),
+            ],
+            vec![],
+        ),
     );
-    save(&store, Part::LastSeen(vec![seen(STEVE, 1_700_000_200)]));
+    // A save changes only the rows that it names.
+    save(
+        &store,
+        changes(vec![seen(STEVE, 1_700_000_200)], vec![other]),
+    );
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(kept(&store).last_seen, [seen(STEVE, 1_700_000_200)]);
+    assert_eq!(
+        kept(&store).last_seen,
+        [seen(STEVE, 1_700_000_200), seen(POLARBLUNK, 1_700_000_100)]
+    );
 }
 
 #[test]

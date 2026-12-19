@@ -97,7 +97,7 @@ A setting that is on or off, such as Auto-accept, Welcome, or Nickname sync. A s
 _Avoid_: Feature flag
 
 **Kept state**:
-What the bridge keeps in its database across a restart, other than the config: for example links, bans, last seen times, and pending approvals. It has one part for each table. The bridge loads all of it at the start, and after a change it writes the changed part whole.
+What the bridge keeps in its database across a restart, other than the config: for example links, bans, last seen times, and pending approvals. It has one part for each table. The bridge loads all of it at the start, and after a change it writes the changed part whole. Last seen is the exception: the table has a row for each guild member, so a save writes only the rows that changed and deletes only the rows that went.
 _Avoid_: Restored state, persisted state, saved data
 
 **Page**:
@@ -133,7 +133,7 @@ The guild's members and their ranks, which the bridge reads in the game with `/g
 _Avoid_: Roster
 
 **Last seen**:
-The last time that a guild member was in the game, as the bridge saw it: in guild chat or officer chat, in a login or logout, or with an online dot in the member list. Officers see it on the Members page. The bridge keeps it by the member's UUID, so a new name keeps it.
+The last time that a guild member was in the game, as the bridge saw it: in a login or logout, or with an online dot in the member list. A line in guild chat or officer chat shows its author online but sets no time, because chat comes often. A member who leaves the guild loses the time. A member list saves its times once, after the player directory has found its online names. Officers see it on the Members page. The bridge keeps it by the member's UUID, so a new name keeps it.
 _Avoid_: Last online, last active, activity
 
 **Player directory**:
@@ -223,7 +223,7 @@ How the bridge shows lines from the game in a bridge channel: a card, an embed, 
 _Avoid_: Chat style, chat format, message style, option
 
 **Author**:
-The player who wrote a line in guild chat or officer chat. The player directory looks up the author's UUID once for each line. The relay posts the line at once, and the author's last seen time, the head of a card in the chat look, the player of a reply to a post as the player, and a command on the line all take that one answer. A command waits for the answer, keeps its cooldown by the UUID, and answers with the directory's text when Mojang cannot name the author. In the code, the author of relayed lines is a `LineAuthor`: the name, the Hypixel rank, and the guild rank's tag as the game shows them, their colors, and how far the lookup has come.
+The player who wrote a line in guild chat or officer chat. The player directory looks up the author's UUID once for each line. The relay posts the line at once, and the author's online status, the head of a card in the chat look, the player of a reply to a post as the player, and a command on the line all take that one answer. A command waits for the answer, keeps its cooldown by the UUID, and answers with the directory's text when Mojang cannot name the author. In the code, the author of relayed lines is a `LineAuthor`: the name, the Hypixel rank, and the guild rank's tag as the game shows them, their colors, and how far the lookup has come.
 _Avoid_: Sender, speaker
 
 **Post tag**:

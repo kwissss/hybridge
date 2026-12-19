@@ -91,7 +91,7 @@ fn discord_shows_at_most_25_names() {
 #[test]
 fn a_member_seen_since_the_start_is_suggested() {
     let (mut core, now) = ready_core();
-    core.handle(line("Guild > [VIP] Steve [Member]: hi"), now);
+    core.handle(line("Guild > Steve joined."), now);
     core.handle(
         fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
         now,
