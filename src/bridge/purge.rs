@@ -132,7 +132,7 @@ impl Core {
             if !gone && !idle {
                 continue;
             }
-            let mut row = format!("**{}** · {rank}", escaped(member.name));
+            let mut row = format!("{} · {rank}", escaped(member.name));
             if let Some(at) = seen {
                 row.push_str(&format!(" · seen <t:{}:R>", unix(at)));
             }
