@@ -7,6 +7,7 @@ mod auto_link_refusals;
 mod auto_links;
 mod auto_rank_runs;
 mod auto_ranks;
+mod banned_joins;
 mod bans;
 mod boop;
 mod chat_authors;
