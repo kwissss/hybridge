@@ -47,6 +47,7 @@ mod membership;
 mod moderation;
 mod moderation_replies;
 mod motd;
+mod motd_saves;
 mod motd_schedule;
 mod mute_sync;
 mod name_changes;
