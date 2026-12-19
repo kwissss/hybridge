@@ -5,10 +5,11 @@ use super::audit_entries::moderation_entry;
 use super::cards::{GREEN, YELLOW, escaped, unix};
 use super::commands::approvals::Approval;
 use super::commands::bans::BAN;
-use super::commands::guild;
-use super::commands::{self, failure_card};
+use super::commands::guild::{self, RankChange};
+use super::commands::{self, Level, failure_card};
 use super::directory::{Player, Unknown, Waiting};
 use super::officer_actions::{Asker, Lookup, OfficerAction, Reply, Work};
+use super::rank_limits::RankAsked;
 use super::{Action, Card, Core, Interaction, Part, PlayerUuid, Response, durations, in_game};
 
 // A player whom the guild keeps out. It follows the UUID, so a new name does not escape it.
@@ -100,6 +101,11 @@ impl Core {
             player: player.into(),
             lookup: Lookup::NotLookedUp,
             reason: reason.into(),
+            // Admins have no rank limit.
+            rank: (officer.level < Level::Admin).then(|| RankAsked {
+                change: &RankChange::Kept,
+                named: String::new(),
+            }),
             ..self.asked(&BAN, arguments, officer, Work::Ban { length })
         };
         Ok(self.pass_gates(action, reply, now))
@@ -182,8 +188,10 @@ impl Core {
             actions.extend(self.pass_gates(kick, reply, now));
         }
         let audit = ban_audit(&ban, &player, action.approval);
+        let uuid = ban.uuid;
         self.bans.list.push(ban);
         actions.extend([Action::Save(Part::Bans(self.bans.list.clone())), audit]);
+        actions.extend(self.ban_left_queue(uuid, now));
         actions
     }
 

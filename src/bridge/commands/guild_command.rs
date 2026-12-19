@@ -44,6 +44,8 @@ pub enum RankChange {
     Up,
     // A guild member one rank down.
     Down,
+    // A guild member who keeps their rank, but whom a kick, a mute, or a ban acts on.
+    Kept,
 }
 
 pub struct Guild {

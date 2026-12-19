@@ -1,12 +1,16 @@
 use super::moderation::{HIGHER_RANK, MUTED, officer_slash, result, title};
+use super::rank_limits::slash_as;
 use super::*;
 
 const NO_ANSWER: &str = "Hypixel did not answer.";
 
+// Hypixel holds an admin to the bridge account's rank, so its refusals come back.
+const ADMIN: &[u64] = &[ADMIN_ROLE];
+
 #[test]
 fn a_refusal_comes_back_to_the_officer_and_the_audit() {
     let (mut core, now) = ready_core();
-    core.handle(officer_slash("mute", &["Boss", "1h"], "t1"), now);
+    core.handle(slash_as("mute", &["Boss", "1h"], ADMIN), now);
     assert_eq!(
         core.handle(line(HIGHER_RANK), now),
         [
@@ -26,7 +30,7 @@ fn a_refusal_comes_back_to_the_officer_and_the_audit() {
 fn a_late_refusal_answers_the_command_sent_before_a_query() {
     let (mut core, now) = ready_core();
     let later = now + Duration::from_secs(1);
-    core.handle(officer_slash("mute", &["Boss", "1h"], "t1"), now);
+    core.handle(slash_as("mute", &["Boss", "1h"], ADMIN), now);
     core.handle(slash("guildinfo", 7, "t2"), now);
     assert!(
         core.handle(Event::Tick, later)
@@ -51,7 +55,7 @@ fn a_late_refusal_answers_the_command_sent_before_a_query() {
 #[test]
 fn only_a_reply_about_the_player_answers() {
     let (mut core, now) = ready_core();
-    core.handle(officer_slash("mute", &["Steve", "1h"], "t1"), now);
+    core.handle(slash_as("mute", &["Steve", "1h"], ADMIN), now);
     let cases = [
         "[MVP+] KRISTIAAAAAAAAAN has muted [VIP] Alex for 1h",
         "[MVP++] Boss has muted [VIP] Steve for 1h",
@@ -150,7 +154,7 @@ fn hypixels_refusals_come_back_to_the_officer() {
     ];
     for (label, command, arguments, refusal) in cases {
         let (mut core, now) = ranked_core_with(ranked_kept());
-        core.handle(officer_slash(command, &arguments, "t1"), now);
+        core.handle(slash_as(command, &arguments, ADMIN), now);
         // Hypixel frames most refusals with dashed lines, each its own chat line.
         assert_eq!(core.handle(line(dashes), now), [], "{label}");
         let actions = core.handle(line(refusal), now);

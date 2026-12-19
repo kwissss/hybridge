@@ -147,11 +147,11 @@ impl Core {
         let before = self.waitlist.queue.len();
         while open > 0 && !self.waitlist.queue.is_empty() {
             let member = self.waitlist.queue.remove(0);
-            // A player who lost the link or joined meanwhile leaves the queue.
+            // A player who lost the link, joined, or got banned meanwhile leaves the queue.
             let Some(uuid) = self.links.of_discord(member).map(|link| link.uuid) else {
                 continue;
             };
-            if self.listed(uuid) == Some(true) {
+            if self.listed(uuid) == Some(true) || self.bans.of(uuid).is_some() {
                 continue;
             }
             actions.extend(self.offer(member, uuid, now));

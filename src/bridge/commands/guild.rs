@@ -49,6 +49,8 @@ pub const MUTE: Definition = officer(
         },
     ],
     Guild {
+        rank: Some(RankChange::Kept),
+        player_check: Some(in_guild),
         done: Some("Member muted"),
         ..plain(mute_line, muted)
     },
@@ -114,6 +116,8 @@ pub const KICK: Definition = officer(
             wrong: "player's name",
             doing: "Kicking",
         }),
+        rank: Some(RankChange::Kept),
+        player_check: Some(in_guild),
         done: Some("Member kicked"),
         ..plain(kick_line, kicked)
     },

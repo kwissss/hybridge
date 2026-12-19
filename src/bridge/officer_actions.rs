@@ -11,9 +11,10 @@ use super::runner::{Outcome, Reader};
 use super::{Action, Card, Interaction, Kick, MessageRef, PlayerUuid, Rank, Response};
 
 // An officer's guild command or ban, from any entry. It passes its gates in a fixed order: the
-// level, the daily limit, the player's UUID for an invite, a ban, or a rank change, the rank
-// limit, the name check, the approval request, the count, and the run. A gate that it passed
-// leaves its mark in the data, so a wait comes back to `pass_gates` and goes on at the next gate.
+// level, the daily limit, the player's UUID for an invite, a ban, a rank change, or an officer's
+// kick or mute, the rank limit, the name check, the approval request, the count, and the run. A
+// gate that it passed leaves its mark in the data, so a wait comes back to `pass_gates` and goes
+// on at the next gate.
 pub(super) struct OfficerAction {
     pub(super) definition: &'static Definition,
     pub(super) officer: Officer,
@@ -50,10 +51,12 @@ pub(super) enum Work {
     Ban { length: Option<Duration> },
 }
 
-// The player's UUID, which an invite, a ban, and a rank change check the player by.
+// The player's UUID, which an invite, a ban, a rank change, and an officer's kick or mute check
+// the player by.
 pub(super) enum Lookup {
-    // A kick or a mute runs by name, and Hypixel answers for an unknown name. The UUID if the
-    // player directory knew the name at an approval request, for the head on the DMs about it.
+    // An admin's kick or mute, or a mute of everyone, runs by name, and Hypixel answers for an
+    // unknown name. The UUID if the player directory knew the name at an approval request, for
+    // the head on the DMs about it.
     NotNeeded(Option<PlayerUuid>),
     NotLookedUp,
     Found(PlayerUuid),

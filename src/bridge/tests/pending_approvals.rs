@@ -1,4 +1,4 @@
-use super::approvals::{SECOND_OFFICER, kick_with_name_check, press_by, told, with_approval};
+use super::approvals::{SECOND_OFFICER, press_by, told, with_approval};
 use super::head_emojis::{head, listed};
 use super::moderation::{OFFICER, officer_slash, refused};
 use super::*;
@@ -75,24 +75,6 @@ fn a_restart_ends_each_kept_request() {
             ),
             Action::Save(Part::PendingApprovals(vec![])),
         ]
-    );
-}
-
-// The player directory knows Steve but not Bob at the request.
-#[test]
-fn a_request_keeps_the_players_uuid_only_when_the_directory_knows_the_name() {
-    let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
-    let asked = kick_with_name_check(&mut core, "Bob", 600, now);
-    assert_eq!(
-        core.handle(posted(&asked, Some(post())), now),
-        [Action::Save(Part::PendingApprovals(vec![
-            PendingApproval {
-                post: post(),
-                officer: OFFICER,
-                command: "/kick Bob spam".into(),
-                player_uuid: None,
-            }
-        ]))]
     );
 }
 

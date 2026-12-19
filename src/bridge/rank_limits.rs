@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use super::cards::RED;
-use super::commands::guild::RankChange;
+use super::commands::guild::{DEMOTE, RankChange};
 use super::commands::{Level, failure_card};
 use super::guild_ranks::{Place, Rank};
 use super::member_list::ListWanted;
@@ -10,12 +10,15 @@ use super::rank_reach::RANK_UNKNOWN;
 use super::{Action, Core};
 
 const NO_RANK: &str = "You can't give ranks without a guild rank or a role with a rank ceiling.";
+const NO_RANK_TO_ACT: &str =
+    "You can't kick, mute, or ban members without a guild rank or a role with a rank ceiling.";
 const LIST_FAILED: &str = "The bridge couldn't read the member list. Try again in a minute.";
 
 // The rank change that an officer asked for, until it passes the rank limit.
 pub(super) struct RankAsked {
     pub(super) change: &'static RankChange,
-    // The rank as the officer wrote it, empty for a promotion or a demotion.
+    // The second argument as the officer wrote it, which names the rank of a setrank or an
+    // invite. Empty for a promotion or a demotion.
     pub(super) named: String,
 }
 
@@ -40,8 +43,8 @@ pub(super) fn refused(action: &OfficerAction, reply: Reply, text: &str) -> Vec<A
 }
 
 impl Core {
-    // The gate of the rank limit, which every command that gives a rank passes. An invite
-    // takes the guild's spelling of its rank.
+    // The gate of the rank limit, which every command that gives a rank, and an officer's
+    // kick, mute, or ban, passes. An invite takes the guild's spelling of its rank.
     pub(super) fn pass_rank_limit(
         &mut self,
         mut action: OfficerAction,
@@ -51,9 +54,13 @@ impl Core {
             return Ok((action, reply));
         };
         match self.rank_given(&action, &asked) {
-            Ok(given) => {
+            Ok((given, lower)) => {
                 if let Work::Invite { rank, .. } = &mut action.work {
                     *rank = given;
+                }
+                // A setrank to a lower rank is a demotion.
+                if lower {
+                    action.approval = self.approval(&DEMOTE, action.officer.level);
                 }
                 return Ok((action, reply));
             }
@@ -68,14 +75,21 @@ impl Core {
     }
 
     // The guild's spelling of the rank that the action gives, for a rank that the officer
-    // named.
+    // named, and whether the rank is lower than the member's.
     fn rank_given(
         &self,
         action: &OfficerAction,
         asked: &RankAsked,
-    ) -> Result<Option<Rank>, Blocked> {
+    ) -> Result<(Option<Rank>, bool), Blocked> {
         if *asked.change == RankChange::OnJoining && asked.named.is_empty() {
-            return Ok(None);
+            return Ok((None, false));
+        }
+        let kept = *asked.change == RankChange::Kept;
+        // A ban of a player outside the guild acts on no member.
+        let outside =
+            matches!(action.lookup, Lookup::Found(uuid) if self.listed(uuid) == Some(false));
+        if kept && outside {
+            return Ok((None, false));
         }
         if !self.member_list_known() {
             return Err(Blocked::List);
@@ -91,9 +105,10 @@ impl Core {
             ))
         };
         let below_account = ranks.below(account).ok_or_else(beyond_reach)?;
+        let no_rank = if kept { NO_RANK_TO_ACT } else { NO_RANK };
         let limit = self
             .rank_limit(&action.officer, below_account)
-            .ok_or_else(|| refuse(NO_RANK.into()))?;
+            .ok_or_else(|| refuse(no_rank.into()))?;
         let player = &action.player;
         let current = match asked.change {
             RankChange::OnJoining => None,
@@ -116,6 +131,9 @@ impl Core {
                 Some(place)
             }
         };
+        if kept {
+            return Ok((None, false));
+        }
         let given = match (asked.change, current) {
             (RankChange::Up, Some(place)) => ranks.above(place),
             (RankChange::Down, Some(place)) => ranks.below(place),
@@ -129,7 +147,7 @@ impl Core {
         };
         // Hypixel answers a demotion of a member at the lowest rank itself.
         let Some(given) = given else {
-            return Ok(None);
+            return Ok((None, false));
         };
         if !reach.reaches(given) {
             return Err(beyond_reach());
@@ -141,7 +159,8 @@ impl Core {
             )));
         }
         let named = matches!(asked.change, RankChange::OnJoining | RankChange::Named);
-        Ok(named.then(|| ranks.rank(given).clone()))
+        let lower = current.is_some_and(|place| given < place);
+        Ok((named.then(|| ranks.rank(given).clone()), lower))
     }
 
     // The highest rank that the officer may give and change. Admins have no limit but the

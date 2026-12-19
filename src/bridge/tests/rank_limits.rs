@@ -243,3 +243,48 @@ fn a_rank_waits_for_the_uuid_of_a_member_whom_the_directory_does_not_know() {
         [Action::SendInGame("g promote Dave".into())]
     );
 }
+
+// A kick, a mute, and a ban change no rank, but the officer acts only on members up to their
+// rank limit, Veteran, and an officer without a limit acts on no member.
+#[test]
+fn a_kick_a_mute_and_a_ban_keep_to_the_officers_rank_limit() {
+    let above = "You can only change members at Veteran or below. Notch is Guild Master.";
+    let no_rank =
+        "You can't kick, mute, or ban members without a guild rank or a role with a rank ceiling.";
+    let unlinked = || Kept {
+        links: Vec::new(),
+        ..named_members()
+    };
+    let cases: [(&str, &[&str], Kept, &str, &str); 4] = [
+        ("kick", &["Notch", "spam"], named_members(), "Kick", above),
+        ("mute", &["Notch", "1h"], named_members(), "Mute", above),
+        ("ban", &["Notch", "spam"], named_members(), "Ban", above),
+        ("mute", &["Carl", "1h"], unlinked(), "Mute", no_rank),
+    ];
+    for (name, arguments, kept, title, text) in cases {
+        let (mut core, now) = listed_core(kept);
+        let actions = core.handle(slash_as(name, arguments, OFFICER_ONLY), now);
+        assert_eq!(actions[..1], [refused(title, text)], "/{name}");
+        assert_eq!(
+            entry_refusals(&actions),
+            [(title.to_string(), text.to_string())],
+            "/{name}"
+        );
+    }
+}
+
+// The ban of a player outside the guild acts on no member, so it needs no rank limit.
+#[test]
+fn an_officer_without_a_rank_limit_bans_a_player_outside_the_guild() {
+    let (mut core, now) = listed_core(Kept {
+        links: Vec::new(),
+        ..named_members()
+    });
+    let actions = core.handle(slash_as("ban", &["Steve", "spam"], OFFICER_ONLY), now);
+    assert!(
+        actions
+            .iter()
+            .any(|action| matches!(action, Action::Save(Part::Bans(bans)) if bans.len() == 1)),
+        "{actions:?}"
+    );
+}

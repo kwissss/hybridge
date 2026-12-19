@@ -3,10 +3,10 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::approvals::PendingApproval;
-use super::guild::{self, GuildInput, LEAVE};
+use super::guild::{self, GuildInput, LEAVE, RankChange};
 use crate::bridge::cards::alert;
 use crate::bridge::cards::{RED, YELLOW, escaped};
-use crate::bridge::commands::{self, Definition, ModerationCommand, audit_entry};
+use crate::bridge::commands::{self, Definition, Level, ModerationCommand, audit_entry};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::officer_actions::{Asker, Lookup, OfficerAction, Reply, Via, Work};
 use crate::bridge::rank_limits::RankAsked;
@@ -105,14 +105,24 @@ impl Core {
             true => Work::Invite { line, rank: None },
             false => Work::InGame(line),
         };
+        // Hypixel holds an admin to the bridge account's rank, and a mute of everyone acts on
+        // guild chat, not on a member.
+        let everyone =
+            definition.name == guild::MUTE.name && player.eq_ignore_ascii_case("everyone");
+        let unchecked =
+            guild.rank == Some(RankChange::Kept) && (officer.level >= Level::Admin || everyone);
         let lookup = match guild.player_check {
-            Some(_) => Lookup::NotLookedUp,
-            None => Lookup::NotNeeded(self.uuid_of(&player)),
+            Some(_) if !unchecked => Lookup::NotLookedUp,
+            _ => Lookup::NotNeeded(self.uuid_of(&player)),
         };
-        let rank = guild.rank.as_ref().map(|change| RankAsked {
-            change,
-            named: second.clone(),
-        });
+        let rank = guild
+            .rank
+            .as_ref()
+            .filter(|_| !unchecked)
+            .map(|change| RankAsked {
+                change,
+                named: second.clone(),
+            });
         let length = match definition.name == guild::MUTE.name {
             true => durations::parse(&second),
             false => None,

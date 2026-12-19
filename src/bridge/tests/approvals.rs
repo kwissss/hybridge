@@ -66,7 +66,7 @@ pub(super) fn waits(id: u64, title: &str, command: &str) -> Action {
     })
 }
 
-fn told_to_wait(title: &str) -> Action {
+pub(super) fn told_to_wait(title: &str) -> Action {
     Action::Respond {
         interaction: Interaction {
             id: NonZeroU64::new(600).unwrap(),
@@ -332,7 +332,8 @@ pub(super) fn kick_with_name_check(
 
 #[test]
 fn admins_turn_approval_on_for_each_action_on_the_limits_page() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(ranked_kept());
+    read_ranks(&mut core, now);
     let opened = core.handle(input("open:limits", &[], &[ADMIN_ROLE], false, "t1"), now);
     let shown = text(panel_of(&opened));
     assert!(shown.contains("### Approval requests"), "{shown}");
@@ -365,5 +366,45 @@ fn a_demote_from_the_member_card_waits_for_approval_too() {
             ),
             waits(700, "Demote", "/demote Steve"),
         ]
+    );
+}
+
+// Steve is an Officer, so /setrank Steve Member demotes him, while a rank above his promotes.
+#[test]
+fn a_setrank_to_a_lower_rank_waits_for_approval_like_a_demote() {
+    let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
+    core.handle(slash("list", 9, "t0"), now);
+    let list = members_page::list_of(vec![
+        line("                             -- Guild Master --"),
+        members_page::listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        line(""),
+        line("                             -- Officer --"),
+        members_page::listed("[VIP] Steve ●  ", &[true]),
+        line(""),
+        line("                             -- Member --"),
+    ]);
+    members_page::feed(&mut core, list, now);
+    assert_eq!(
+        untagged(core.handle(officer_slash("setrank", &["Steve", "Member"], "t1"), now)),
+        [
+            told_to_wait("Set Rank"),
+            waits(600, "Set Rank", "/setrank Steve Member")
+        ]
+    );
+    let later = now + Duration::from_secs(1);
+    assert_eq!(
+        sends(core.handle(
+            press_by("approve:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
+            later
+        )),
+        [Action::SendInGame("g setrank Steve Member".into())]
+    );
+
+    let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
+    read_ranks(&mut core, now);
+    let later = now + Duration::from_secs(1);
+    assert_eq!(
+        sends(core.handle(officer_slash("setrank", &["Steve", "Officer"], "t1"), later)),
+        [Action::SendInGame("g setrank Steve Officer".into())]
     );
 }

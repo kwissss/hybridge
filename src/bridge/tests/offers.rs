@@ -282,3 +282,22 @@ fn an_open_offer_keeps_its_slot_from_a_player_outside_the_waitlist() {
         )]
     );
 }
+
+// Steve (8) got banned while he waited, so the slot goes to Alex (9).
+#[test]
+fn a_banned_player_gets_no_offer() {
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = queued(&[8, 9]);
+        let bans = vec![super::bans::ban("griefing", None)];
+        (settings, Kept { bans, ..kept })
+    });
+    core.handle(Event::Connected(Side::Discord), now);
+    let actions = feed(&mut core, info("Members: 124/125"), now);
+    assert!(
+        actions.contains(&audit(
+            &format!("Offered <@9> (Alex) a slot until {OFFER_END}."),
+            GREEN
+        )),
+        "{actions:?}"
+    );
+}

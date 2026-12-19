@@ -1,4 +1,3 @@
-use super::auto_links::MOJANG_STEVE;
 use super::moderation::{OFFICER, audit, officer_slash, refused};
 use super::*;
 
@@ -34,7 +33,7 @@ fn mute_sends_each_unit_in_hypixels_format() {
         ("2 Weeks", "14d"),
     ];
     for (duration, hypixel) in cases {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = ranked_core_with(ranked_kept());
         let actions = core.handle(officer_slash("mute", &["Steve", duration], "t1"), now);
         assert_eq!(
             sends(actions),
@@ -87,17 +86,13 @@ fn ban_takes_plain_durations_without_a_limit() {
         ("1 month 2 weeks", 3_801_600),
     ];
     for (duration, seconds) in cases {
-        let (mut core, now) = ready_core();
-        core.handle(
+        let (mut core, now) = ranked_core_with(ranked_kept());
+        let actions = core.handle(
             officer_slash("ban", &["Steve", "spam", duration], "t1"),
             now,
         );
-        let actions = core.handle(
-            fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
-            now,
-        );
-        // ready_core starts 2 seconds after the wall clock of settings().
-        let at = std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_002);
+        // ranked_core_with starts 3 seconds after the wall clock of settings().
+        let at = std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_003);
         let saved = Action::Save(Part::Bans(vec![Ban {
             uuid: STEVE,
             reason: "spam".into(),
@@ -126,7 +121,7 @@ fn mute_names_hypixels_longest_mute() {
             "{duration}"
         );
     }
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ranked_core_with(ranked_kept());
     let actions = core.handle(officer_slash("mute", &["Steve", "43200m"], "t1"), now);
     assert_eq!(
         sends(actions),

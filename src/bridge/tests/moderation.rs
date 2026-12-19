@@ -109,33 +109,32 @@ pub(super) fn audit_at(title: &str, command: &str, reply: &str, color: u32, at: 
 
 #[test]
 fn mute_runs_in_game_and_answers_with_hypixels_reply() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ranked_core_with(ranked_kept());
     let actions = core.handle(officer_slash("mute", &["Steve", "1h"], "t1"), now);
     assert_eq!(
         actions,
         [
             deferred_privately("t1"),
-            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Mute, 2)])),
+            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Mute, 3)])),
             Action::SendInGame("g mute Steve 1h".into())
         ]
     );
     assert_eq!(
-        after_the_wait(&mut core, line(MUTED), now),
+        without_saves(after_the_wait(&mut core, line(MUTED), now)),
         [
             result("t1", "Mute", MUTED, GREEN),
-            entry(
+            entry_at(
                 "Member muted",
                 MUTED,
                 GREEN,
-                None,
+                Some(STEVE),
                 &[
                     ("Player", "Steve"),
                     ("By", "<@7>"),
-                    ("Until", "<t:1700003602:f>")
-                ]
+                    ("Until", "<t:1700003603:f>")
+                ],
+                3
             ),
-            // The mute goes by UUID, so it waits for the player directory.
-            Action::Fetch(Fetch::UuidOfName("steve".into())),
             card_to(
                 GUILD_CHANNEL,
                 notification("Alice (Discord) has muted [VIP] Steve for 1h", RED)

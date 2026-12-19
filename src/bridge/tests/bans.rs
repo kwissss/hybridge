@@ -48,7 +48,11 @@ fn confirm_buttons(id: u64) -> Vec<Button> {
 
 #[test]
 fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
-    let (mut core, now) = ready_core();
+    let ceiling = Kept {
+        role_permissions: ranked_kept().role_permissions,
+        ..Kept::default()
+    };
+    let (mut core, now) = ready_core_with(ceiling);
     assert_eq!(
         core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now),
         [
@@ -56,11 +60,18 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
             Action::Fetch(Fetch::UuidOfName("steve".into())),
         ]
     );
-    // Without a member list, Steve may still be in the guild.
+    // Without a member list, Steve may still be in the guild, and his rank is not known.
     assert_eq!(
         core.handle(steve(), now),
+        [steve_stored(), Action::SendInGame("g members".into())]
+    );
+    assert_eq!(
+        members_page::feed(&mut core, steve_a_member(), now),
         [
-            steve_stored(),
+            Action::Save(Part::LastSeen(vec![Seen {
+                uuid: STEVE,
+                at: wall(2)
+            }])),
             Action::EditResponse {
                 token: "t1".into(),
                 card: Card {
@@ -77,9 +88,11 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Ban, 2)])),
         ]
     );
-    core.handle(press("confirm:600", "b1"), now);
+    // The member list went out a second ago.
+    let later = now + Duration::from_secs(1);
+    core.handle(press("confirm:600", "b1"), later);
     assert_eq!(
-        core.handle(submit("Steve"), now),
+        core.handle(submit("Steve"), later),
         [
             Action::Respond {
                 interaction: modal_interaction(),
@@ -89,9 +102,21 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
         ]
     );
     assert_eq!(
-        core.handle(line(KICKED), now)[0],
+        core.handle(line(KICKED), later)[0],
         result("m1", "Kick", KICKED, GREEN)
     );
+}
+
+pub(super) fn steve_a_member() -> Vec<Event> {
+    members_page::list_of(vec![
+        line("                             -- Guild Master --"),
+        members_page::listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        line(""),
+        line("                             -- Officer --"),
+        line(""),
+        line("                             -- Member --"),
+        members_page::listed("[VIP] Steve ●  ", &[true]),
+    ])
 }
 
 // The member list in the format of the captured /g online, with only the bridge account.
