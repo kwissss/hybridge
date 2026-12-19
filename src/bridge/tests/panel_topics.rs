@@ -292,3 +292,13 @@ fn the_bridge_section_shows_the_api_key_and_the_log_channel() {
         ["### 🌉\u{2002}Bridge\nAPI key set, checking it with Hypixel · Log <#45>"]
     );
 }
+
+#[test]
+fn without_a_notification_channel_the_chat_topic_names_the_guild_channel() {
+    let (mut core, now) = ready_core_with(settings().with_notification_channel(None));
+    open(&mut core, now);
+    let chat = super::panel::text(panel_of(
+        &core.handle(click("area:chat_topic", &[], "b1"), now),
+    ));
+    assert!(chat.contains(" · Notifications <#42>"), "{chat}");
+}

@@ -15,7 +15,10 @@ pub(super) static CHANNELS: Page = Page {
                 "### 💬 Channels\nGuild {} · Officer {} · Notifications {}",
                 core.shown(Key::GuildChannel),
                 core.shown(Key::OfficerChannel),
-                core.shown(Key::NotificationChannel),
+                match core.settings.notification_channel() {
+                    Some(_) => core.shown(Key::NotificationChannel),
+                    None => core.shown(Key::GuildChannel),
+                },
             )
         },
         button: EDIT,
