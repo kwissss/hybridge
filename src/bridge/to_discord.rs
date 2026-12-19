@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use super::cards::escaped;
 use super::chat_authors::Author;
 use super::commands::{officer_prefix, works_in_game};
 use super::{
@@ -15,7 +16,7 @@ impl Core {
         officer: Option<Credit>,
         now: Instant,
     ) -> Vec<Action> {
-        match chat_line::parse(&line) {
+        match chat_line::parse_colored(&line, colors) {
             Some(ChatLine::Message { name, .. }) if self.bridge_account_named(&name) => {
                 let relayed = self.send_queue.delivered().map(Action::RelayedToGame);
                 let mut actions: Vec<Action> = relayed.into_iter().collect();
@@ -47,12 +48,21 @@ impl Core {
             }
             Some(ChatLine::JoinRequest { player }) => self.join_requested(&player, now),
             Some(ChatLine::Invitation { inviter, guild }) => self.invited(&inviter, &guild),
+            Some(ChatLine::OfflineInvitations(invitations)) => invitations
+                .iter()
+                .flat_map(|(inviter, guild)| self.invited(inviter, guild))
+                .collect(),
             Some(ChatLine::GuildNotification {
                 kind,
                 text,
                 player,
                 tone,
             }) => self.guild_notification(kind, text, player, tone, officer, now),
+            Some(ChatLine::AccountJoined { guild }) => {
+                self.account_joined(Some(guild));
+                vec![]
+            }
+            Some(ChatLine::AccountLeft { text }) => self.bridge_account.left(&escaped(&text), now),
             Some(ChatLine::List(list_line)) => {
                 self.collect_online(list_line);
                 vec![]

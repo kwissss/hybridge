@@ -461,3 +461,14 @@ fn two_requests_from_one_player_keep_their_own_cards() {
         [expired(second_card)]
     );
 }
+
+// The join request comes in one packet with dashed lines, as a query's output does.
+#[test]
+fn a_join_request_during_a_query_is_still_a_join_request() {
+    let (mut core, now) = ready_core();
+    let alone = core.handle(line(REQUEST), now);
+    let (mut core, now) = ready_core();
+    let asked = core.handle(slash("list", 9, "t0"), now);
+    assert!(asked.contains(&Action::SendInGame("g members".into())));
+    assert_eq!(core.handle(line(REQUEST), now), alone);
+}

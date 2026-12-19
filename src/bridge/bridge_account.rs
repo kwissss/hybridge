@@ -86,10 +86,18 @@ impl BridgeAccount {
         self.guild = Some(name);
     }
 
-    // The name of an earlier guild would be wrong now.
-    fn joined(&mut self) {
-        self.guild = None;
-        self.joining = true;
+    // The name of an earlier guild would be wrong now. Hypixel shows one join to the guild,
+    // and with the guild's name to the account, so only the first of them is new.
+    fn joined(&mut self, guild: Option<String>) -> bool {
+        let new = !self.joining;
+        if new {
+            self.guild = None;
+            self.joining = true;
+        }
+        if self.guild.is_none() {
+            self.guild = guild;
+        }
+        new
     }
 
     pub(super) fn can_speak(&self) -> bool {
@@ -132,6 +140,11 @@ impl BridgeAccount {
         self.set(state, reply, now)
     }
 
+    // Hypixel told the account that it left its guild or was kicked from it.
+    pub(super) fn left(&mut self, reply: &str, now: Instant) -> Vec<Action> {
+        self.set(AccountState::OutsideGuild, reply, now)
+    }
+
     // Whether the online line is due again, to see if a mute has ended.
     pub(super) fn speak_check_due(&mut self, now: Instant) -> bool {
         self.next_speak_check
@@ -142,6 +155,10 @@ impl BridgeAccount {
     fn set(&mut self, state: AccountState, reply: &str, now: Instant) -> Vec<Action> {
         self.next_speak_check =
             (state != AccountState::Speaking).then(|| now + SPEAK_CHECK_INTERVAL);
+        // A join that ends before the account spoke in the guild is over.
+        if state == AccountState::OutsideGuild {
+            self.joining = false;
+        }
         let before = self.state.replace(state);
         if before == Some(state) {
             return vec![];
@@ -194,8 +211,10 @@ impl BridgeAccount {
 impl Core {
     // The member list and the online line show the new guild at once, ahead of the next
     // retry and speak check.
-    pub(super) fn account_joined(&mut self) {
-        self.bridge_account.joined();
+    pub(super) fn account_joined(&mut self, guild: Option<String>) {
+        if !self.bridge_account.joined(guild) {
+            return;
+        }
         self.member_list_joined();
         if !self.send_queue.contains(ONLINE_LINE) {
             self.send_queue.push(ONLINE_LINE);

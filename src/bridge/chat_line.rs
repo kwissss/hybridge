@@ -86,6 +86,17 @@ pub enum ChatLine {
         tone: Tone,
     },
     List(ListLine),
+    // Hypixel's list at login of the invitations that came while the bridge account was
+    // offline, each as the inviter and the guild.
+    OfflineInvitations(Vec<(String, String)>),
+    // What Hypixel shows only the bridge account when it joins a guild.
+    AccountJoined {
+        guild: String,
+    },
+    // What Hypixel shows only the bridge account when it leaves its guild or is kicked.
+    AccountLeft {
+        text: String,
+    },
 }
 
 // Whether a guild notification is good or bad news for the guild.
@@ -146,8 +157,27 @@ fn parse_list(line: &str) -> Option<ListLine> {
         .then_some(ListLine::End)
 }
 
-// Minecraft's green, which Hypixel gives the dot after an online member in its member list.
-const ONLINE_DOT: u32 = 0x55FF55;
+// Minecraft's green, which Hypixel gives the dot after an online member in its member list,
+// and the joiner's own join line.
+const GREEN: u32 = 0x55FF55;
+
+// Minecraft's gold, which Hypixel gives the guild's name in the line that it shows the joiner.
+const GOLD: u32 = 0xFFAA00;
+
+// A player's line cannot have these colors, so the words alone do not make the account's join.
+fn account_joined(line: &str, colors: &[(usize, u32)]) -> Option<ChatLine> {
+    const START: &str = "You joined ";
+    let guild = line.strip_prefix(START)?.strip_suffix('!')?;
+    let runs = [(0, GREEN), (START.len(), GOLD), (line.len() - 1, GREEN)];
+    (!guild.is_empty() && colors == runs).then(|| ChatLine::AccountJoined {
+        guild: guild.into(),
+    })
+}
+
+// A line with the colors that it came in, which some lines need.
+pub fn parse_colored(line: &str, colors: &[(usize, u32)]) -> Option<ChatLine> {
+    account_joined(line, colors).or_else(|| parse(line))
+}
 
 // The members with a green dot in lines of the member list. The colors start at byte offsets
 // of the text, which can hold more than one line.
@@ -160,7 +190,7 @@ pub fn online_members(text: &str, colors: &[(usize, u32)]) -> Vec<String> {
             .take_while(|(offset, _)| *offset <= at)
             .last()
             .map(|(_, color)| *color);
-        if color == Some(ONLINE_DOT)
+        if color == Some(GREEN)
             && let Some(name) = text[start..at].split_whitespace().last()
         {
             online.push(name.to_string());
@@ -382,6 +412,9 @@ pub fn parse(line: &str) -> Option<ChatLine> {
     if let Some(&(_, rejection)) = rejection {
         return Some(ChatLine::Rejected(rejection));
     }
+    if let Some(left) = account_left(line) {
+        return Some(left);
+    }
     // Hypixel frames a join request with dashed lines and a hint to accept it.
     let request = line
         .lines()
@@ -404,11 +437,45 @@ pub fn parse(line: &str) -> Option<ChatLine> {
             guild: guild.trim_end_matches('!').into(),
         });
     }
+    if let Some(invitations) = offline_invitations(line) {
+        return Some(ChatLine::OfflineInvitations(invitations));
+    }
     if let Some(notification) = parse_notification(line) {
         return Some(notification);
     }
     // A player's chat line can contain anything, so it goes before the list lines.
     parse_message(line).or_else(|| parse_list(line).map(ChatLine::List))
+}
+
+// As in "...while offline: MyGuild (/guild accept Steve), Other Guild (/guild accept Alex)".
+// Guild names and player names hold no parentheses or commas.
+fn offline_invitations(line: &str) -> Option<Vec<(String, String)>> {
+    let list = line.lines().map(str::trim).find_map(|part| {
+        part.strip_prefix("You have been invited to these guilds while offline: ")
+    })?;
+    list.split("), ")
+        .map(|entry| {
+            let (guild, inviter) = entry.trim_end_matches(')').split_once(" (/guild accept ")?;
+            Some((inviter.trim().into(), guild.trim().into()))
+        })
+        .collect()
+}
+
+// Hypixel writes player names without colons, so a line with one is chat. "You left the
+// guild!" would otherwise read as the leave of a player named You.
+fn account_left(line: &str) -> Option<ChatLine> {
+    if line.contains(':') {
+        return None;
+    }
+    line.lines()
+        .map(str::trim)
+        .find(|part| {
+            *part == "You left the guild!"
+                || part
+                    .strip_prefix("You were kicked from the guild by ")
+                    .is_some_and(|kicker| !kicker.is_empty())
+        })
+        .map(|text| ChatLine::AccountLeft { text: text.into() })
 }
 
 fn parse_message(line: &str) -> Option<ChatLine> {
