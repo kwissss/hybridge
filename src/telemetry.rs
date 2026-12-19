@@ -250,24 +250,23 @@ impl HttpRequest {
 
     // The request's duration, which the metric records.
     pub fn finish(mut self, outcome: Outcome) -> Duration {
+        // The conventions give a failed status its code as the error type, on the span and the
+        // metric alike.
         let failure = match outcome {
             Outcome::Status(status) => {
                 self.span.record("http.response.status_code", status);
-                if status >= 400 {
-                    self.span.record("otel.status_code", "error");
-                }
                 self.attributes.push(KeyValue::new(
                     "http.response.status_code",
                     i64::from(status),
                 ));
-                None
+                (status >= 400).then(|| status.to_string())
             }
-            Outcome::Timeout => Some("timeout"),
-            Outcome::Invalid => Some("invalid_request"),
-            Outcome::Failed => Some("_OTHER"),
+            Outcome::Timeout => Some("timeout".into()),
+            Outcome::Invalid => Some("invalid_request".into()),
+            Outcome::Failed => Some("_OTHER".into()),
         };
         if let Some(kind) = failure {
-            self.span.record("error.type", kind);
+            self.span.record("error.type", kind.as_str());
             self.span.record("otel.status_code", "error");
             self.attributes.push(KeyValue::new("error.type", kind));
         }
