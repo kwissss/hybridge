@@ -185,7 +185,6 @@ settings! {
             "Nickname sync",
             "Sets each linked member's nickname to their Minecraft name.",
         );
-    // Nickname sync leaves the nickname of a member with one of these roles alone.
     NicknameExemptRoles nickname_exempt_roles with_nickname_exempt_roles: Roles(Vec<NonZeroU64>) -> &[NonZeroU64] = Vec::new(),
         "discord.nickname_exempt_roles", "nickname exempt roles", Nicknames, None,
         field(
@@ -193,7 +192,6 @@ settings! {
             "Members with these roles keep their own nickname.",
             "Roles that keep their nickname",
         );
-    // Links guild members whose Hypixel profile names their Discord account.
     AutoLink auto_link with_auto_link: Flag(bool) = true,
         "discord.auto_link", "auto-link", Roles, None,
         on_button(
@@ -226,7 +224,6 @@ settings! {
             "Latest only replaces a player's notice from the last hour.",
             "Pick one",
         );
-    // Accepts join requests from linked players who are not banned.
     AutoAccept auto_accept with_auto_accept: Flag(bool) = false,
         "joining.auto_accept", "auto-accept", Joining, None,
         on_button(
@@ -241,7 +238,6 @@ settings! {
             "Minimum level",
             "Auto-accept takes only players at this SkyBlock level or higher.",
         );
-    // Sends the welcome message in guild chat when a player joins the guild.
     Welcome welcome with_welcome: Flag(bool) = false,
         "joining.welcome", "welcome message", Joining, None,
         on_button("Welcome", "Greets each new member in guild chat.");
@@ -316,7 +312,6 @@ settings! {
     ProtectedRanks protected_ranks with_protected_ranks: RankList(Vec<String>) -> &[String] = Vec::new(),
         "purge.protected_ranks", "protected ranks", Purge, None,
         field("Protected ranks", "Green ones are never on the list.", "");
-    // Promotes members once a day by the confirmed rank rules.
     AutoRanks auto_ranks with_auto_ranks: Flag(bool) = false,
         "auto_ranks.enabled", "automatic ranks", AutoRanks, None,
         on_button(
