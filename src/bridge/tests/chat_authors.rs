@@ -90,7 +90,7 @@ fn uuid_fetches(actions: &[Action]) -> usize {
 #[test]
 fn a_reply_to_a_player_post_names_the_author_whom_the_line_looked_up() {
     for mojang_first in [false, true] {
-        let (mut core, now) = ready_core_with(settings().with_chat_style(ChatStyle::Player));
+        let (mut core, now) = ready_core_with(settings().with_chat_look(ChatLook::AsPlayer));
         core.handle(command_line("hi all"), now);
         if mojang_first {
             core.handle(mojang("Steve"), now);
@@ -126,9 +126,16 @@ fn a_reply_to_a_player_post_names_the_author_whom_the_line_looked_up() {
     }
 }
 
+// The card look with the time under the lines.
+fn card_with_time() -> Settings {
+    settings()
+        .with_chat_look(ChatLook::Card)
+        .with_chat_time(true)
+}
+
 #[test]
 fn a_card_post_of_an_unknown_author_waits_for_the_head_from_the_lines_lookup() {
-    let (mut core, now) = ready_core_with(settings().with_chat_style(ChatStyle::Card));
+    let (mut core, now) = ready_core_with(card_with_time());
     let head = HeadEmoji {
         name: STEVE.as_str().into(),
         id: NonZeroU64::new(77).unwrap(),
@@ -193,7 +200,7 @@ fn head_card_post(head: Option<CardHead>) -> Action {
 // also before the bridge lists the head emojis.
 #[test]
 fn a_head_card_post_of_an_unknown_author_waits_for_the_thumbnail_from_the_lines_lookup() {
-    let (mut core, now) = ready_core_with(settings().with_chat_style(ChatStyle::HeadCard));
+    let (mut core, now) = ready_core_with(card_with_time().with_card_head(HeadSize::Large));
     core.handle(command_line("hi all"), now);
     let later = now + Duration::from_secs(1);
     let held = core.handle(Event::Tick, later);
@@ -209,10 +216,10 @@ fn a_head_card_post_of_an_unknown_author_waits_for_the_thumbnail_from_the_lines_
     );
 }
 
-// Without a UUID, the post looks like one in the card style without a head.
+// Without a UUID, the post looks like a card without a head.
 #[test]
 fn a_head_card_post_goes_without_the_thumbnail_when_mojang_cannot_name_the_author_in_time() {
-    let (mut core, now) = ready_core_with(settings().with_chat_style(ChatStyle::HeadCard));
+    let (mut core, now) = ready_core_with(card_with_time().with_card_head(HeadSize::Large));
     core.handle(command_line("hi all"), now);
     let later = now + Duration::from_secs(1);
     core.handle(Event::Tick, later);
@@ -221,7 +228,7 @@ fn a_head_card_post_goes_without_the_thumbnail_when_mojang_cannot_name_the_autho
         [head_card_post(None)]
     );
 
-    let (mut core, now) = ready_core_with(settings().with_chat_style(ChatStyle::HeadCard));
+    let (mut core, now) = ready_core_with(card_with_time().with_card_head(HeadSize::Large));
     core.handle(command_line("hi all"), now);
     core.handle(Event::Tick, now + Duration::from_secs(1));
     let early = now + Duration::from_millis(5900);
@@ -236,14 +243,21 @@ fn a_head_card_post_goes_without_the_thumbnail_when_mojang_cannot_name_the_autho
 // head emoji or by a webhook's message ID.
 #[test]
 fn an_author_whom_mojang_cannot_name_costs_one_request_per_line() {
-    for style in [ChatStyle::Card, ChatStyle::PlayerCard, ChatStyle::Player] {
-        let (mut core, now) = ready_core_with(settings().with_chat_style(style));
+    let looks = [
+        card_with_time(),
+        settings()
+            .with_chat_look(ChatLook::AsPlayer)
+            .with_player_post(PlayerPost::Card),
+        settings().with_chat_look(ChatLook::AsPlayer),
+    ];
+    for (index, look) in looks.into_iter().enumerate() {
+        let (mut core, now) = ready_core_with(look);
         core.handle(Event::HeadEmojis(Some(Vec::new())), now);
         let mut actions = core.handle(command_line("hi all"), now);
         actions.extend(core.handle(no_player("steve"), now));
         let later = now + Duration::from_secs(1);
         let posts = core.handle(Event::Tick, later);
-        if style != ChatStyle::Card {
+        if index > 0 {
             let post = MessageRef {
                 channel: GUILD_CHANNEL,
                 message: POST,
@@ -251,12 +265,12 @@ fn an_author_whom_mojang_cannot_name_costs_one_request_per_line() {
             actions.extend(core.handle(posted(&posts, Some(post)), later));
         }
         actions.extend(posts);
-        assert_eq!(uuid_fetches(&actions), 1, "{style:?}: {actions:?}");
+        assert_eq!(uuid_fetches(&actions), 1, "{index}: {actions:?}");
         assert!(
             actions
                 .iter()
                 .any(|action| matches!(action, Action::PostChat(_) | Action::Post { .. })),
-            "{style:?}: {actions:?}"
+            "{index}: {actions:?}"
         );
     }
 }

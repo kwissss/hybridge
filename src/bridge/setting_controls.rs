@@ -47,7 +47,12 @@ impl Core {
             (Control::Set(_), SettingValue::Roles(_)) => SettingValue::Roles(ids),
             (
                 Control::Set(_),
-                SettingValue::Links(_) | SettingValue::Logins(_) | SettingValue::Style(_),
+                SettingValue::Links(_)
+                | SettingValue::Logins(_)
+                | SettingValue::Look(_)
+                | SettingValue::Head(_)
+                | SettingValue::Post(_)
+                | SettingValue::Color(_),
             ) => key.parse(first)?,
             (Control::Text(_), _) if key.form().is_some() => match key.parse(first)? {
                 // The filtered words can make the welcome message longer in the game.

@@ -224,14 +224,17 @@ impl Core {
             }
             SettingValue::Role(selected) => roles(selected.into_iter().collect(), 1),
             SettingValue::Roles(selected) => roles(selected, MENU_OPTIONS),
-            SettingValue::Links(_) | SettingValue::Logins(_) | SettingValue::Style(_) => {
-                Block::Select(Select::Choice {
-                    id,
-                    placeholder,
-                    options: key.kind().menu(),
-                    selected: value.encode(),
-                })
-            }
+            SettingValue::Links(_)
+            | SettingValue::Logins(_)
+            | SettingValue::Look(_)
+            | SettingValue::Head(_)
+            | SettingValue::Post(_)
+            | SettingValue::Color(_) => Block::Select(Select::Choice {
+                id,
+                placeholder,
+                options: key.kind().menu(),
+                selected: value.encode(),
+            }),
             SettingValue::Ranks(ranks) => {
                 blocks.extend(self.rank_roles(panel, &ranks));
                 return blocks;

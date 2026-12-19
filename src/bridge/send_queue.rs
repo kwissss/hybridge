@@ -2,6 +2,7 @@ use std::collections::{HashSet, VecDeque};
 use std::time::Instant;
 
 use super::chat_authors::Author;
+use super::chat_look::{NameColors, Speaker};
 use super::{
     Action, Chat, Core, MessageRef, NO_RANK_COLOR, ONLINE_LINE, REJECTED, RelayLine, SEND_INTERVAL,
     in_game,
@@ -247,8 +248,16 @@ impl Core {
             .uuid()
             .map_or(Author::Unknown, Author::Found);
         let line = RelayLine {
-            name: account,
-            color: NO_RANK_COLOR,
+            speaker: Box::new(Speaker {
+                name: account,
+                rank: None,
+                tag: None,
+                colors: NameColors {
+                    rank: NO_RANK_COLOR,
+                    plus: None,
+                    tag: None,
+                },
+            }),
             text,
             author,
         };

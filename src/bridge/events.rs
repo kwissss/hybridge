@@ -277,7 +277,7 @@ pub enum LinkEncoder {
 
 #[derive(Debug, PartialEq)]
 pub enum Action {
-    // Relayed lines in the embed style.
+    // Relayed lines in the card or embed look.
     PostChat(ChatPost),
     PostCard {
         channel: NonZeroU64,

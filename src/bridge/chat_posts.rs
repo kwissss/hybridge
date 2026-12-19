@@ -4,9 +4,9 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::cards::{RED, alert, chat_line_head, escaped, unix};
 use super::chat_authors::Author;
+use super::chat_look::{HeadSize, Look, Shape, Speaker};
 use super::components::COMPONENTS;
 use super::directory::valid_player_name;
-use super::disabled::Feature;
 use super::head_emojis::{HEAD_GAP, HEAD_ROOM};
 use super::posts::Owner;
 use super::{Action, Card, Chat, Core, MessageRef, PlayerUuid, Post, Relayed};
@@ -18,44 +18,26 @@ pub const NO_RANK_COLOR: u32 = 0xAAAAAA;
 // After Discord refuses the webhook of a channel, its lines go as embeds this long, and then the
 // bridge tries the webhook again.
 const REFUSAL: Duration = Duration::from_secs(3600);
-// The container, and in it the section of the name, the text, the time and the thumbnail.
+// The container, and in it the section of the name, the text, the footer and the thumbnail.
 const HEAD_CARD_COMPONENTS: usize = 6;
-// The time under a card's text, such as "-# <t:1700000000:t>".
-const TIME_ROOM: usize = 20;
+// The longest time in a card's footer, for the room that it takes.
+const LONGEST_TIME: &str = "<t:99999999999:t>";
 // Replies to older posts name nobody.
 const REMEMBERED_POSTS: usize = 1000;
 
-// How relayed lines from the game look in Discord.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum ChatStyle {
-    // The head and name as the author of an embed, in the rank color.
-    Embed,
-    // The name in bold, the lines, and the time, in a card of the rank color.
-    Card,
-    // The card style with the player's head as the card's thumbnail.
-    HeadCard,
-    // A webhook posts the card as the player.
-    PlayerCard,
-    // A webhook posts the lines as the player.
-    Player,
-}
-
-impl ChatStyle {
-    pub(super) fn as_player(self) -> bool {
-        matches!(self, ChatStyle::PlayerCard | ChatStyle::Player)
-    }
-}
-
-// The one embed of the bridge: a relayed chat line in the embed style.
+// The one embed of the bridge: relayed chat lines in the embed look. The guild rank's tag goes
+// in the footer, and the time in Unix seconds is the embed's timestamp.
 #[derive(Debug, PartialEq)]
 pub struct ChatEmbed {
     pub name: String,
-    pub head: String,
-    pub color: u32,
+    pub head: Option<String>,
+    pub color: Option<u32>,
     pub text: String,
+    pub footer: Option<String>,
+    pub time: Option<u64>,
 }
 
-// The lines of one player in one post, in the chat style.
+// The lines of one player in one post, in the chat look.
 #[derive(Debug, PartialEq)]
 pub enum RelayedLines {
     Embeds(Vec<ChatEmbed>),
@@ -79,33 +61,51 @@ pub struct ChatPost {
     pub relayed: Vec<Relayed>,
 }
 
-// A line for Discord: the player's name without the rank, and the rank color.
+// A line for Discord and its player, who is boxed to keep a refused line small.
 pub struct RelayLine {
-    pub name: String,
-    pub color: u32,
+    pub speaker: Box<Speaker>,
     pub text: String,
     pub author: Author,
 }
 
-// Reads the player name back from an embed of the embed style. Only a chat embed has the head
-// of the named player as its icon.
-pub fn relayed_player<'a>(author_line: &'a str, icon_url: Option<&str>) -> Option<&'a str> {
-    (icon_url == Some(chat_line_head(author_line).as_str())).then_some(author_line)
+// The name without the Hypixel rank before it, as in "[MVP+] Steve".
+fn without_rank(name: &str) -> &str {
+    match name.split_once("] ") {
+        Some((_, rest)) if name.starts_with('[') => rest,
+        _ => name,
+    }
 }
 
-// Reads the player name back from a card of the card or head card style, whose first text is
-// only the name in bold, after the player's head emoji if it has one. A card from before the
-// name had a text of its own holds the lines under it.
+// Reads the player name back from an embed of the embed look. A chat embed without a head has no
+// icon, and with one it has the head of the named player.
+pub fn relayed_player<'a>(author_line: &'a str, icon_url: Option<&str>) -> Option<&'a str> {
+    let name = without_rank(author_line);
+    let head = icon_url.is_none_or(|icon| icon == chat_line_head(name));
+    (head && valid_player_name(name)).then_some(name)
+}
+
+// Reads the player name back from the name of a webhook's post as the player, such as
+// "[MVP+] Steve [SWEAT]".
+pub fn webhook_player(name: &str) -> Option<&str> {
+    let name = without_rank(name);
+    let name = match name.rsplit_once(" [") {
+        Some((name, tag)) if tag.ends_with(']') => name,
+        _ => name,
+    };
+    valid_player_name(name).then_some(name)
+}
+
+// Reads the player name back from a card of the card look, whose first text is only the name in
+// bold, after the player's head emoji if it has one. A card from before the name had a text of
+// its own holds the lines under it.
 pub fn carded_player(text: &str) -> Option<String> {
     let first = text.lines().next()?;
     let first = match first.split_once(HEAD_GAP) {
         Some((head, name)) if head.starts_with("<:") && head.ends_with('>') => name,
         _ => first,
     };
-    let name = first
-        .strip_prefix("**")?
-        .strip_suffix("**")?
-        .replace("\\_", "_");
+    let name = first.strip_prefix("**")?.strip_suffix("**")?;
+    let name = without_rank(name).replace("\\_", "_");
     valid_player_name(&name).then_some(name)
 }
 
@@ -135,37 +135,30 @@ fn shown_as_typed(text: &str) -> String {
 pub struct Batch {
     pub channel: NonZeroU64,
     pub opened: Instant,
-    style: ChatStyle,
-    name: String,
-    // A post holds one player, so its first line names the author.
+    pub(super) look: Look,
+    // A post holds one player, so its first line names the speaker and the author.
+    speaker: Box<Speaker>,
     author: Author,
-    color: u32,
     parts: Vec<String>,
     relayed: Vec<Relayed>,
 }
 
 impl Batch {
-    fn new(channel: NonZeroU64, style: ChatStyle, line: &RelayLine, opened: Instant) -> Self {
+    fn new(channel: NonZeroU64, look: Look, line: &RelayLine, opened: Instant) -> Self {
         Self {
             channel,
             opened,
-            style,
-            name: line.name.clone(),
+            look,
+            speaker: line.speaker.clone(),
             author: line.author,
-            color: line.color,
             parts: Vec::new(),
             relayed: Vec::new(),
         }
     }
 
     // A relayed line from the game names its chat, and a bridge answer names none.
-    fn add(
-        &mut self,
-        style: ChatStyle,
-        line: RelayLine,
-        chat: Option<Chat>,
-    ) -> Result<(), RelayLine> {
-        self.join(style, line)?;
+    fn add(&mut self, look: Look, line: RelayLine, chat: Option<Chat>) -> Result<(), RelayLine> {
+        self.join(look, line)?;
         if let Some(chat) = chat {
             match self.relayed.iter_mut().find(|relayed| relayed.chat == chat) {
                 Some(relayed) => relayed.messages += 1,
@@ -176,8 +169,8 @@ impl Batch {
     }
 
     // A post holds one player, so a reply to it names that player.
-    fn join(&mut self, style: ChatStyle, line: RelayLine) -> Result<(), RelayLine> {
-        if style != self.style || line.name != self.name || line.color != self.color {
+    fn join(&mut self, look: Look, line: RelayLine) -> Result<(), RelayLine> {
+        if look != self.look || look.shown(&line.speaker) != look.shown(&self.speaker) {
             return Err(line);
         }
         if let Some(last) = self.parts.last() {
@@ -201,80 +194,109 @@ impl Batch {
         })
     }
 
-    // Discord's limits: 10 embeds of 4096 characters and 6000 in all, the text of a card 4000,
-    // 40 components in a card, and the content of a message 2000.
+    // Discord's limits: 10 embeds of 4096 characters and 6000 in all with their names and
+    // footers, the text of a card 4000, 40 components in a card, the name of a webhook's post 80,
+    // and the content of a message 2000.
     fn fits(&self, parts: &[String]) -> bool {
         let length = |text: &str| text.chars().count();
         let text: usize = parts.iter().map(|part| length(part)).sum();
-        let name = length(&self.name);
-        match self.style {
-            ChatStyle::Embed => {
+        match self.look.shape {
+            Shape::Embed { .. } => {
+                let name = length(&self.look.name(&self.speaker));
+                let footer = self.look.tag(&self.speaker).map_or(0, length);
                 parts.len() <= 10
                     && parts.iter().all(|part| length(part) <= 4096)
-                    && text + name * parts.len() <= 6000
+                    && text + (name + footer) * parts.len() <= 6000
             }
-            ChatStyle::Card => {
-                parts.len() == 1 && HEAD_ROOM + length(&self.title()) + text + TIME_ROOM <= 4000
-            }
-            ChatStyle::HeadCard => {
+            Shape::Card { head, .. } => {
+                let head = if head == HeadSize::Small {
+                    HEAD_ROOM
+                } else {
+                    0
+                };
+                let footer = self
+                    .footer(LONGEST_TIME)
+                    .map_or(0, |footer| length(&footer));
                 parts.len() == 1
                     && HEAD_CARD_COMPONENTS <= COMPONENTS
-                    && length(&self.title()) + text + TIME_ROOM <= 4000
+                    && head + length(&self.title()) + text + footer <= 4000
             }
-            ChatStyle::PlayerCard => parts.len() == 1 && text <= 4000,
-            ChatStyle::Player => parts.len() == 1 && text <= 2000,
+            Shape::AsPlayer { card } => {
+                let most = if card { 4000 } else { 2000 };
+                let name = length(&self.look.webhook_name(&self.speaker));
+                parts.len() == 1 && text <= most && name <= 80
+            }
         }
     }
 
     fn title(&self) -> String {
-        format!("**{}**", escaped(&self.name))
+        format!("**{}**", escaped(&self.look.name(&self.speaker)))
+    }
+
+    // The small line under a card's lines, such as "-# SWEAT · <t:1700000000:t>".
+    fn footer(&self, time: &str) -> Option<String> {
+        let Shape::Card { time: timed, .. } = self.look.shape else {
+            return None;
+        };
+        let tag = self.look.tag(&self.speaker).map(escaped);
+        let parts: Vec<String> = tag.into_iter().chain(timed.then(|| time.into())).collect();
+        (!parts.is_empty()).then(|| format!("-# {}", parts.join(" · ")))
     }
 
     fn card(&self, sections: Vec<String>) -> Card {
-        Card::new(self.color, None, sections, Vec::new())
+        Card {
+            color: self.look.color(self.speaker.colors),
+            head: None,
+            sections,
+            buttons: Vec::new(),
+            footnote: None,
+            spaced: false,
+        }
     }
 
     fn as_player(&self, avatar: String) -> AsPlayer {
         AsPlayer {
-            name: self.name.clone(),
+            name: self.look.webhook_name(&self.speaker),
             avatar,
         }
     }
 
     fn lines(&self, at: SystemTime) -> RelayedLines {
         let text = self.parts.join("\n");
-        let avatar = chat_line_head(&self.name);
-        match self.style {
-            ChatStyle::Embed => RelayedLines::Embeds(
+        let avatar = chat_line_head(&self.speaker.name);
+        match self.look.shape {
+            Shape::Embed { head, time } => RelayedLines::Embeds(
                 self.parts
                     .iter()
                     .map(|part| ChatEmbed {
-                        name: self.name.clone(),
-                        head: avatar.clone(),
-                        color: self.color,
+                        name: self.look.name(&self.speaker),
+                        head: head.then(|| avatar.clone()),
+                        color: self.look.color(self.speaker.colors),
                         text: part.clone(),
+                        footer: self.look.tag(&self.speaker).map(String::from),
+                        time: time.then(|| unix(at)),
                     })
                     .collect(),
             ),
-            ChatStyle::Card | ChatStyle::HeadCard => {
-                let time = format!("-# <t:{}:t>", unix(at));
-                let head = if self.style == ChatStyle::HeadCard {
-                    self.author.thumbnail()
-                } else {
-                    self.author.head()
+            Shape::Card { head, .. } => {
+                let mut sections = vec![self.title(), text];
+                sections.extend(self.footer(&format!("<t:{}:t>", unix(at))));
+                let head = match head {
+                    HeadSize::Off => None,
+                    HeadSize::Small => self.author.head(),
+                    HeadSize::Large => self.author.thumbnail(),
                 };
-                let card = Card {
+                RelayedLines::Card(Card {
                     head,
                     spaced: true,
-                    ..self.card(vec![self.title(), text, time])
-                };
-                RelayedLines::Card(card)
+                    ..self.card(sections)
+                })
             }
-            ChatStyle::PlayerCard => RelayedLines::PlayerCard {
+            Shape::AsPlayer { card: true } => RelayedLines::PlayerCard {
                 player: self.as_player(avatar),
                 card: self.card(vec![text]),
             },
-            ChatStyle::Player => RelayedLines::Player {
+            Shape::AsPlayer { card: false } => RelayedLines::Player {
                 player: self.as_player(avatar),
                 text,
             },
@@ -286,7 +308,7 @@ impl Batch {
 pub(super) struct ChatPosts {
     // The lines that wait for their post, at most one batch for each channel.
     batches: Vec<Batch>,
-    // By the message ID of a post in a player style, its author.
+    // By the message ID of a post as the player, its author.
     players: VecDeque<(NonZeroU64, Author)>,
     // When Discord last refused the webhook of each channel.
     refused: HashMap<NonZeroU64, Instant>,
@@ -303,7 +325,7 @@ impl ChatPosts {
             })
     }
 
-    fn refused(&self, channel: NonZeroU64, now: Instant) -> bool {
+    pub(super) fn refused(&self, channel: NonZeroU64, now: Instant) -> bool {
         self.refused
             .get(&channel)
             .is_some_and(|&at| now.duration_since(at) < REFUSAL)
@@ -311,22 +333,6 @@ impl ChatPosts {
 }
 
 impl Core {
-    // Discord refuses a webhook whose name holds "discord" or "clyde", so such a player's lines
-    // go as embeds.
-    fn chat_style(&self, channel: NonZeroU64, name: &str, now: Instant) -> ChatStyle {
-        let style = self.settings.chat_style();
-        let lower = name.to_ascii_lowercase();
-        let refused = self.chat_posts.refused(channel, now)
-            || !self.can_run(Feature::ChatStyle)
-            || lower.contains("discord")
-            || lower.contains("clyde");
-        if style.as_player() && refused {
-            ChatStyle::Embed
-        } else {
-            style
-        }
-    }
-
     pub(super) fn add_to_batch(
         &mut self,
         channel: NonZeroU64,
@@ -335,7 +341,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         line.text = shown_as_typed(&line.text);
-        let style = self.chat_style(channel, &line.name, now);
+        let look = self.look(channel, &line.speaker, now);
         let index = match self
             .chat_posts
             .batches
@@ -346,20 +352,20 @@ impl Core {
             None => {
                 self.chat_posts
                     .batches
-                    .push(Batch::new(channel, style, &line, now));
+                    .push(Batch::new(channel, look, &line, now));
                 self.chat_posts.batches.len() - 1
             }
         };
-        let Err(line) = self.chat_posts.batches[index].add(style, line, chat) else {
+        let Err(line) = self.chat_posts.batches[index].add(look, line, chat) else {
             return vec![];
         };
-        let mut fresh = Batch::new(channel, style, &line, now);
-        let _ = fresh.add(style, line, chat);
+        let mut fresh = Batch::new(channel, look, &line, now);
+        let _ = fresh.add(look, line, chat);
         let full = std::mem::replace(&mut self.chat_posts.batches[index], fresh);
         vec![self.post_batch(full)]
     }
 
-    // A post in the embed or card style names its player itself, and the core waits for the
+    // A post in the embed or card look names its player itself, and the core waits for the
     // message ID of a webhook's post.
     pub(super) fn post_batch(&mut self, batch: Batch) -> Action {
         let post = ChatPost {
@@ -367,7 +373,7 @@ impl Core {
             lines: batch.lines(self.wall_time(batch.opened)),
             relayed: batch.relayed.clone(),
         };
-        if !batch.style.as_player() {
+        if !batch.look.as_player() {
             return Action::PostChat(post);
         }
         self.posts.post(Owner::Chat(batch), Post::Chat(post)).1
@@ -449,13 +455,13 @@ impl Core {
         let channel = batch.channel;
         let alerted = self.chat_posts.refused(channel, now);
         self.chat_posts.refused.insert(channel, now);
-        batch.style = ChatStyle::Embed;
+        batch.look = batch.look.instead_of_webhook();
         let mut actions = vec![self.post_batch(batch)];
         if !alerted {
             let text = format!(
                 "Hybridge needs the Manage Webhooks permission in <#{channel}> to post chat lines \
                  as the player, so it posts them as embeds for now. Give the bot Manage Webhooks \
-                 in that channel, or pick another chat style on the Messages page of /config."
+                 in that channel, or pick another chat look on the Chat look page of /config."
             );
             actions.push(Action::alert(alert(text, RED)));
         }

@@ -72,18 +72,31 @@ fn cancel_returns_the_reset_row_and_changes_nothing() {
 #[test]
 fn each_page_shows_each_of_its_settings() {
     let var = |key: Key| format!("HYBRIDGE__{}", key.name().to_uppercase());
-    // A setting that needs a switch shows only while the switch is on.
-    let (mut core, now) = ready_core_with(
-        settings()
-            .with_auto_accept(true)
-            .with_welcome(true)
-            .with_sync_nicknames(true)
-            .with_sources(
-                KEYS.into_iter()
-                    .map(|key| (key, Source::Env { var: var(key) }))
-                    .collect(),
-            ),
-    );
+    // A setting that needs a switch shows only while the switch is on, and a setting of the chat
+    // look only under the looks that it applies to.
+    let looks = [
+        (ChatLook::Card, PlayerPost::Text),
+        (ChatLook::Embed, PlayerPost::Text),
+        (ChatLook::AsPlayer, PlayerPost::Card),
+    ];
+    let mut cores: Vec<(Core, Instant)> = looks
+        .into_iter()
+        .map(|(look, post)| {
+            ready_core_with(
+                settings()
+                    .with_auto_accept(true)
+                    .with_welcome(true)
+                    .with_sync_nicknames(true)
+                    .with_chat_look(look)
+                    .with_player_post(post)
+                    .with_sources(
+                        KEYS.into_iter()
+                            .map(|key| (key, Source::Env { var: var(key) }))
+                            .collect(),
+                    ),
+            )
+        })
+        .collect();
     let pages = [
         (Key::GuildChannel, "channels"),
         (Key::OfficerChannel, "channels"),
@@ -105,7 +118,14 @@ fn each_page_shows_each_of_its_settings() {
         (Key::NicknameExemptRoles, "nicknames"),
         (Key::AutoLink, "roles"),
         (Key::Prefix, "messages"),
-        (Key::ChatStyle, "messages"),
+        (Key::ChatLook, "chat_look"),
+        (Key::CardHead, "chat_look"),
+        (Key::EmbedHead, "chat_look"),
+        (Key::PlayerPost, "chat_look"),
+        (Key::ChatTime, "chat_look"),
+        (Key::ChatHypixelRank, "chat_look"),
+        (Key::ChatGuildRank, "chat_look"),
+        (Key::ChatColor, "chat_look"),
         (Key::LinkEncoder, "messages"),
         (Key::FilteredWords, "messages"),
         (Key::LoginNotices, "notifications"),
@@ -129,14 +149,21 @@ fn each_page_shows_each_of_its_settings() {
         "a key has no page here"
     );
     for (key, page) in pages {
-        let opened = core.handle(
-            input(&format!("open:{page}"), &[], &[ADMIN_ROLE], false, "t1"),
-            now,
-        );
-        let shown = text(panel_of(&opened));
+        let shown: Vec<String> = cores
+            .iter_mut()
+            .map(|(core, now)| {
+                let opened = core.handle(
+                    input(&format!("open:{page}"), &[], &[ADMIN_ROLE], false, "t1"),
+                    *now,
+                );
+                text(panel_of(&opened))
+            })
+            .collect();
         assert!(
-            shown.contains(&format!("Set by `{}`", var(key))),
-            "{key:?} on {page}: {shown}"
+            shown
+                .iter()
+                .any(|shown| shown.contains(&format!("Set by `{}`", var(key)))),
+            "{key:?} on {page}: {shown:?}"
         );
     }
 }
@@ -181,38 +208,97 @@ fn a_setting_hides_while_the_switch_that_it_needs_is_off() {
 #[test]
 fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
     type Pairs = &'static [(&'static str, &'static str)];
-    let cases: [(&str, &str, &str, Pairs, Pairs); 3] = [
+    let cases: [(&str, &str, &str, Pairs, Pairs); 6] = [
         (
-            "messages",
-            "relay.chat_style",
+            "chat_look",
+            "relay.chat_look",
             "embed",
             &[
-                ("Embed with head and name", "embed"),
-                ("Card with name", "card"),
-                ("Card with head image", "head_card"),
-                ("Card as the player", "player_card"),
-                ("Text as the player", "player"),
+                ("Card", "card"),
+                ("Embed", "embed"),
+                ("As the player", "player"),
             ],
             &[
                 (
                     "card",
-                    "Chat style · Chat › Messages\n**Before:** embed\n**After:** card",
-                ),
-                (
-                    "head_card",
-                    "Chat style · Chat › Messages\n**Before:** card\n**After:** card with head image",
-                ),
-                (
-                    "player_card",
-                    "Chat style · Chat › Messages\n**Before:** card with head image\n**After:** card as the player",
+                    "Chat look · Chat › Chat look\n**Before:** embed\n**After:** card",
                 ),
                 (
                     "player",
-                    "Chat style · Chat › Messages\n**Before:** card as the player\n**After:** text as the player",
+                    "Chat look · Chat › Chat look\n**Before:** card\n**After:** as the player",
                 ),
                 (
                     "embed",
-                    "Chat style · Chat › Messages\n**Before:** text as the player\n**After:** embed",
+                    "Chat look · Chat › Chat look\n**Before:** as the player\n**After:** embed",
+                ),
+            ],
+        ),
+        (
+            "chat_look",
+            "relay.card_head",
+            "small",
+            &[
+                ("No head", "off"),
+                ("Small, before the name", "small"),
+                ("Large, at the right", "large"),
+            ],
+            &[
+                (
+                    "large",
+                    "Card head · Chat › Chat look\n**Before:** small\n**After:** large",
+                ),
+                (
+                    "off",
+                    "Card head · Chat › Chat look\n**Before:** large\n**After:** off",
+                ),
+                (
+                    "small",
+                    "Card head · Chat › Chat look\n**Before:** off\n**After:** small",
+                ),
+            ],
+        ),
+        (
+            "chat_look",
+            "relay.player_post",
+            "text",
+            &[("Text", "text"), ("Card", "card")],
+            &[
+                (
+                    "card",
+                    "Player message · Chat › Chat look\n**Before:** text\n**After:** card",
+                ),
+                (
+                    "text",
+                    "Player message · Chat › Chat look\n**Before:** card\n**After:** text",
+                ),
+            ],
+        ),
+        (
+            "chat_look",
+            "relay.chat_color",
+            "rank",
+            &[
+                ("Hypixel rank's color", "rank"),
+                ("Color of the + in MVP+ and MVP++", "plus"),
+                ("Guild rank's color", "guild_rank"),
+                ("No color", "none"),
+            ],
+            &[
+                (
+                    "plus",
+                    "Chat color · Chat › Chat look\n**Before:** Hypixel rank\n**After:** + of MVP+",
+                ),
+                (
+                    "guild_rank",
+                    "Chat color · Chat › Chat look\n**Before:** + of MVP+\n**After:** guild rank",
+                ),
+                (
+                    "none",
+                    "Chat color · Chat › Chat look\n**Before:** guild rank\n**After:** none",
+                ),
+                (
+                    "rank",
+                    "Chat color · Chat › Chat look\n**Before:** none\n**After:** Hypixel rank",
                 ),
             ],
         ),
@@ -257,8 +343,14 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
             ],
         ),
     ];
+    // The look under which each setting of the chat look shows.
+    let start = |name: &str| match name {
+        "relay.card_head" => settings().with_chat_look(ChatLook::Card),
+        "relay.player_post" => settings().with_chat_look(ChatLook::AsPlayer),
+        _ => settings(),
+    };
     for (page, name, selected, choices, picks) in cases {
-        let (mut core, now) = ready_core();
+        let (mut core, now) = ready_core_with(start(name));
         open(&mut core, now);
         let shown = core.handle(click(&format!("area:{page}"), &[], "b1"), now);
         let id = format!("cfg:{PANEL}:set:{name}");
@@ -319,6 +411,13 @@ fn a_setting_that_belongs_to_a_switch_shows_under_it() {
             ("**Nickname sync", "**↳ Exceptions"),
             ["For nickname sync: members with these roles keep their own nickname."; 2],
         ),
+        (
+            "chat_look",
+            Key::ChatLook,
+            Key::EmbedHead,
+            ("**Chat look", "**↳ Head"),
+            ["For chat look: the player's head before the name."; 2],
+        ),
     ];
     let from_variable = |key: Key| {
         let var = format!("HYBRIDGE__{}", key.name().to_uppercase());
@@ -357,7 +456,9 @@ fn a_setting_that_belongs_to_a_switch_shows_under_it() {
                 .iter()
                 .position(|text| text.starts_with(title))
                 .unwrap_or_else(|| panic!("{case}"));
-            assert!(texts[row - 1].starts_with(switch_title), "{case}");
+            // A pick-one switch has its menu between its text and the setting.
+            let above = texts[..row].iter().rev().find(|text| !text.is_empty());
+            assert!(above.unwrap().starts_with(switch_title), "{case}");
             let expected = if setting_locked { locked_line } else { line };
             assert_eq!(texts[row].lines().nth(1), Some(expected), "{case}");
         }

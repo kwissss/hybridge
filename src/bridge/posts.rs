@@ -15,7 +15,7 @@ pub struct PostTag(u64);
 pub enum Post {
     Card { channel: NonZeroU64, card: Card },
     Dm { member: NonZeroU64, card: Card },
-    // Relayed lines in a card or player style.
+    // Relayed lines posted as the player.
     Chat(ChatPost),
 }
 

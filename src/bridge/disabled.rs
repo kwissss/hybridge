@@ -17,7 +17,7 @@ pub(super) enum Feature {
     LogChannel,
     Waitlist,
     RoleSync,
-    ChatStyle,
+    ChatLook,
     NicknameSync,
     AutoAccept,
     WaitlistOffers,
@@ -35,7 +35,7 @@ impl Feature {
             Notifications => Some(Key::NotificationChannel),
             LogChannel => Some(Key::LogChannel),
             Waitlist | WaitlistOffers => Some(Key::WaitlistChannel),
-            ChatStyle => Some(Key::ChatStyle),
+            ChatLook => Some(Key::ChatLook),
             NicknameSync => Some(Key::SyncNicknames),
             AutoAccept => Some(Key::AutoAccept),
             AutoRanks => Some(Key::AutoRanks),
@@ -174,11 +174,11 @@ impl Core {
             Row {
                 starts: &[Start::ForgetWebhookRefusals],
                 ..row(
-                    ChatStyle,
-                    Area::Messages,
-                    settings.chat_style().as_player(),
+                    ChatLook,
+                    Area::ChatLook,
+                    settings.chat_look() == super::ChatLook::AsPlayer,
                     webhooks,
-                    "The chat style is",
+                    "Posting as the player is",
                 )
             },
             Row {

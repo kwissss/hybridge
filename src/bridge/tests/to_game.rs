@@ -157,12 +157,12 @@ fn replies_name_the_target() {
             "Alice: hi",
         ),
         (
-            "reply to a relayed line in the card style",
+            "reply to a relayed line in the card look",
             bridge_card("**Steve\\_99**\nhi all\nanyone?"),
             "Alice [to] Steve_99: hi",
         ),
         (
-            "reply to a relayed line in the card style with the player's head",
+            "reply to a relayed line in the card look with the player's head",
             bridge_card("<:8667ba71b85a4004af54457a9734eed7:77>\u{2002}**Steve**\nhi all"),
             "Alice [to] Steve: hi",
         ),

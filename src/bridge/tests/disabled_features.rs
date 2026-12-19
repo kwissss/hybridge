@@ -157,11 +157,11 @@ const GATED: [Gated; 12] = [
         },
     },
     Gated {
-        page: "messages",
-        line: "> ⚠️ **The chat style is off** until the bot has Manage Webhooks in <#43>.",
-        under: Some("Chat style"),
+        page: "chat_look",
+        line: "> ⚠️ **Posting as the player is off** until the bot has Manage Webhooks in <#43>.",
+        under: Some("Chat look"),
         withheld: || {
-            let start = synced(settings().with_chat_style(ChatStyle::Player));
+            let start = synced(settings().with_chat_look(ChatLook::AsPlayer));
             let (mut core, now) = ranked_core_with(start);
             let withheld = with_access(BotAccess {
                 webhooks: [(OFFICER_CHANNEL, false)].into(),

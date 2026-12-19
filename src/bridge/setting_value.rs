@@ -3,7 +3,9 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use super::answer_style::{duration, plural, thousands};
-use super::{ChatStyle, LinkEncoder, LoginNotices, Rank, durations, joining};
+use super::{
+    ChatColor, ChatLook, HeadSize, LinkEncoder, LoginNotices, PlayerPost, Rank, durations, joining,
+};
 
 // A setting's value by its kind. Each kind reads and writes its text in one way, for the
 // variables, the store, and the forms alike.
@@ -19,7 +21,10 @@ pub enum SettingValue {
     Prefix(String),
     Links(LinkEncoder),
     Logins(LoginNotices),
-    Style(ChatStyle),
+    Look(ChatLook),
+    Head(HeadSize),
+    Post(PlayerPost),
+    Color(ChatColor),
     // Shown only as a count.
     Words(Vec<String>),
     RankList(Vec<Rank>),
@@ -47,7 +52,10 @@ pub enum SettingKind {
     Prefix,
     Links,
     Logins,
-    Style,
+    Look,
+    Head,
+    Post,
+    Color,
     Words,
     RankList,
     Level,
@@ -64,7 +72,10 @@ const LIMIT: &str = "Write the limit as a whole number, such as 10, or off.";
 const CONDITION: &str = "Write a whole number above 0, such as 30, or off.";
 
 // Built once, because the start error holds a &'static str.
-static STYLE_WORDS: LazyLock<String> = LazyLock::new(|| SettingKind::Style.words());
+static LOOK_WORDS: LazyLock<String> = LazyLock::new(|| SettingKind::Look.words());
+static HEAD_WORDS: LazyLock<String> = LazyLock::new(|| SettingKind::Head.words());
+static POST_WORDS: LazyLock<String> = LazyLock::new(|| SettingKind::Post.words());
+static COLOR_WORDS: LazyLock<String> = LazyLock::new(|| SettingKind::Color.words());
 static LINK_WORDS: LazyLock<String> = LazyLock::new(|| SettingKind::Links.words());
 static LOGIN_WORDS: LazyLock<String> = LazyLock::new(|| SettingKind::Logins.words());
 
@@ -125,7 +136,12 @@ impl SettingKind {
                 }
                 Some(SettingValue::Prefix(text.into()))
             }
-            SettingKind::Links | SettingKind::Logins | SettingKind::Style => self
+            SettingKind::Links
+            | SettingKind::Logins
+            | SettingKind::Look
+            | SettingKind::Head
+            | SettingKind::Post
+            | SettingKind::Color => self
                 .choices()
                 .iter()
                 .find(|choice| choice.word == text)
@@ -178,7 +194,10 @@ impl SettingKind {
             SettingKind::Prefix => "1 to 5 characters without spaces, such as !",
             SettingKind::Links => &LINK_WORDS,
             SettingKind::Logins => &LOGIN_WORDS,
-            SettingKind::Style => &STYLE_WORDS,
+            SettingKind::Look => &LOOK_WORDS,
+            SettingKind::Head => &HEAD_WORDS,
+            SettingKind::Post => &POST_WORDS,
+            SettingKind::Color => &COLOR_WORDS,
             SettingKind::Words | SettingKind::RankList => "a list of words",
             SettingKind::Level => "a SkyBlock level, such as 100, or 0 for none",
             SettingKind::Template => "a welcome message that fits one line of guild chat",
@@ -208,9 +227,12 @@ impl SettingValue {
             ),
             SettingValue::Flag(on) => on.to_string(),
             SettingValue::Prefix(text) | SettingValue::Template(text) => text.clone(),
-            SettingValue::Links(_) | SettingValue::Logins(_) | SettingValue::Style(_) => {
-                self.choice().word.into()
-            }
+            SettingValue::Links(_)
+            | SettingValue::Logins(_)
+            | SettingValue::Look(_)
+            | SettingValue::Head(_)
+            | SettingValue::Post(_)
+            | SettingValue::Color(_) => self.choice().word.into(),
             SettingValue::Words(words) => words.join(","),
             SettingValue::RankList(ranks) => joined(ranks, ","),
             SettingValue::Level(level) => level.to_string(),
@@ -290,9 +312,12 @@ impl SettingValue {
             ),
             SettingValue::Flag(on) => if *on { "on" } else { "off" }.into(),
             SettingValue::Prefix(text) | SettingValue::Template(text) => format!("`{text}`"),
-            SettingValue::Links(_) | SettingValue::Logins(_) | SettingValue::Style(_) => {
-                self.choice().name.into()
-            }
+            SettingValue::Links(_)
+            | SettingValue::Logins(_)
+            | SettingValue::Look(_)
+            | SettingValue::Head(_)
+            | SettingValue::Post(_)
+            | SettingValue::Color(_) => self.choice().name.into(),
             SettingValue::Words(words) => plural(words.len() as u64, "word"),
             SettingValue::RankList(ranks) => list(ranks.iter().map(ToString::to_string).collect()),
             SettingValue::Level(0) => "none".into(),

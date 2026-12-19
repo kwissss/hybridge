@@ -1,7 +1,7 @@
 use emojis::SkinTone;
 
 use super::chat_line::Chat;
-use super::chat_posts::{carded_player, relayed_player};
+use super::chat_posts::{carded_player, relayed_player, webhook_player};
 use super::{BridgePost, DiscordMessage, LinkEncoder, MentionNames, links};
 
 pub struct Rendered {
@@ -50,13 +50,17 @@ pub fn render(
     let mut speaker = clean(&in_game_name(&author.display_name, &author.username));
     if let Some(reply) = &message.reply_to {
         // Only chat embeds and chat cards name a player. A post holds one player, so its first
-        // embed names it.
+        // embed names it. A webhook's post as the player can show the ranks around the name.
         let target = match &reply.bridge_post {
             _ if relayed.is_some() => relayed.map(&mut clean),
-            None => Some(clean(&in_game_name(
-                &reply.author.display_name,
-                &reply.author.username,
-            ))),
+            None => {
+                let name = &reply.author.display_name;
+                let player = webhook_player(name).filter(|_| reply.author.bot);
+                Some(clean(&player.map_or_else(
+                    || in_game_name(name, &reply.author.username),
+                    String::from,
+                )))
+            }
             Some(BridgePost::Card(text)) => carded_player(text).map(|name| clean(&name)),
             Some(BridgePost::Embeds(embeds)) => embeds
                 .first()

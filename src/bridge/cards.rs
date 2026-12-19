@@ -54,7 +54,7 @@ pub enum CardHead {
     Notification(u64),
     // The card of relayed lines whose chat line with this number waits for its author's UUID.
     ChatLine(u64),
-    // Like ChatLine, for the card of the head card style, which shows the head as its thumbnail.
+    // Like ChatLine, for a card of the card look with the large head, as its thumbnail.
     ChatLineThumbnail(u64),
     // A picture from this URL beside the first section, such as a Discord member's avatar.
     Picture(String),

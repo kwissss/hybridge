@@ -80,6 +80,8 @@ pub enum ChatLine {
         // The Hypixel rank and the byte offset of its opening bracket in the line.
         rank: Option<(String, usize)>,
         name: String,
+        // The guild rank's tag after the name and the byte offset of its opening bracket.
+        tag: Option<(String, usize)>,
         message: String,
     },
     Rejected(Rejection),
@@ -571,13 +573,16 @@ fn parse_message(line: &str) -> Option<ChatLine> {
     } else {
         (Chat::Officer, line.strip_prefix("Officer > ")?)
     };
-    let rank = rest
-        .strip_prefix('[')
-        .and_then(|inner| inner.split_once(']'))
-        .map(|(rank, _)| (rank.to_string(), line.len() - rest.len()));
+    let bracketed = |rest: &str| {
+        let (inner, _) = rest.strip_prefix('[')?.split_once(']')?;
+        Some((inner.to_string(), line.len() - rest.len()))
+    };
+    let rank = bracketed(rest);
     let rest = skip_bracketed(rest);
     let (name, rest) = rest.split_at(rest.find([' ', ':'])?);
-    let rest = skip_bracketed(rest.strip_prefix(' ').unwrap_or(rest));
+    let rest = rest.strip_prefix(' ').unwrap_or(rest);
+    let tag = bracketed(rest);
+    let rest = skip_bracketed(rest);
     // A player cannot type a line break, so a later line is Hypixel's, such as its warning after
     // a message that mentions Discord.
     let message = rest.strip_prefix(": ")?.lines().next()?;
@@ -588,6 +593,7 @@ fn parse_message(line: &str) -> Option<ChatLine> {
         chat,
         rank,
         name: name.into(),
+        tag,
         message: message.into(),
     })
 }
