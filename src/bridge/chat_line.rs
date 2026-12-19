@@ -86,6 +86,9 @@ pub enum ChatLine {
         tone: Tone,
     },
     List(ListLine),
+    // Hypixel's list at login of the invitations that came while the bridge account was
+    // offline, each as the inviter and the guild.
+    OfflineInvitations(Vec<(String, String)>),
     // What Hypixel shows only the bridge account when it joins a guild.
     AccountJoined {
         guild: String,
@@ -434,11 +437,28 @@ pub fn parse(line: &str) -> Option<ChatLine> {
             guild: guild.trim_end_matches('!').into(),
         });
     }
+    if let Some(invitations) = offline_invitations(line) {
+        return Some(ChatLine::OfflineInvitations(invitations));
+    }
     if let Some(notification) = parse_notification(line) {
         return Some(notification);
     }
     // A player's chat line can contain anything, so it goes before the list lines.
     parse_message(line).or_else(|| parse_list(line).map(ChatLine::List))
+}
+
+// As in "...while offline: MyGuild (/guild accept Steve), Other Guild (/guild accept Alex)".
+// Guild names and player names hold no parentheses or commas.
+fn offline_invitations(line: &str) -> Option<Vec<(String, String)>> {
+    let list = line.lines().map(str::trim).find_map(|part| {
+        part.strip_prefix("You have been invited to these guilds while offline: ")
+    })?;
+    list.split("), ")
+        .map(|entry| {
+            let (guild, inviter) = entry.trim_end_matches(')').split_once(" (/guild accept ")?;
+            Some((inviter.trim().into(), guild.trim().into()))
+        })
+        .collect()
 }
 
 // Hypixel writes player names without colons, so a line with one is chat. "You left the

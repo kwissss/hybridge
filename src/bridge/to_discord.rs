@@ -48,6 +48,10 @@ impl Core {
             }
             Some(ChatLine::JoinRequest { player }) => self.join_requested(&player, now),
             Some(ChatLine::Invitation { inviter, guild }) => self.invited(&inviter, &guild),
+            Some(ChatLine::OfflineInvitations(invitations)) => invitations
+                .iter()
+                .flat_map(|(inviter, guild)| self.invited(inviter, guild))
+                .collect(),
             Some(ChatLine::GuildNotification {
                 kind,
                 text,
