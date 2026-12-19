@@ -67,7 +67,7 @@ impl Posts {
 }
 
 impl Core {
-    pub(super) fn post_now(&self, channel: NonZeroU64, card: Card) -> Vec<Action> {
+    pub(super) fn post_card(&self, channel: NonZeroU64, card: Card) -> Vec<Action> {
         self.post_where_allowed(channel, Action::PostCard { channel, card })
     }
 

@@ -170,7 +170,7 @@ impl Core {
     fn inactivity_changed(&mut self, post: Card) -> Vec<Action> {
         let mut actions = vec![self.inactivity_notices.save()];
         if let Some(channel) = self.settings.officer_channel() {
-            actions.extend(self.post_now(channel, post));
+            actions.extend(self.post_card(channel, post));
         }
         actions
     }

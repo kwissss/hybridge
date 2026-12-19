@@ -15,7 +15,6 @@ use twilight_model::channel::message::{
 };
 use twilight_model::http::attachment::Attachment;
 use twilight_model::id::Id;
-use twilight_model::id::marker::ApplicationMarker;
 use twilight_model::util::Timestamp;
 
 use super::application::Application;
@@ -111,7 +110,7 @@ fn discord_button(button: &Button, enabled: bool) -> Component {
 
 pub struct Poster {
     pub(super) client: Arc<Client>,
-    application: Arc<Application>,
+    pub(super) application: Arc<Application>,
     heads: Heads,
     webhooks: Webhooks,
 }
@@ -169,7 +168,7 @@ impl Poster {
     }
 
     async fn as_player(&self, channel: NonZeroU64, player: &AsPlayer, body: Body<'_>) -> Sent {
-        let Some(application) = self.application_id().await else {
+        let Some(application) = self.application.id().await else {
             return Sent::Failed;
         };
         (self.webhooks)
@@ -178,7 +177,7 @@ impl Poster {
     }
 
     pub async fn prepare_webhook(&self, channel: NonZeroU64) {
-        if let Some(application) = self.application_id().await {
+        if let Some(application) = self.application.id().await {
             self.webhooks.prepare(application, channel).await;
         }
     }
@@ -263,7 +262,7 @@ impl Poster {
     }
     // None when Discord did not answer, so the bridge cannot tell which heads exist.
     pub async fn head_emojis(&self) -> Option<Vec<HeadEmoji>> {
-        let application = self.application_id().await?;
+        let application = self.application.id().await?;
         let listed = async {
             let request = self.client.get_application_emojis(application);
             Ok::<_, Failure>(send(&self.client, request).await?.model().await?)
@@ -288,7 +287,7 @@ impl Poster {
         uuid: PlayerUuid,
         replaces: Option<NonZeroU64>,
     ) -> Option<NonZeroU64> {
-        let application = self.application_id().await?;
+        let application = self.application.id().await?;
         if let Some(old) = replaces {
             let request = self
                 .client
@@ -310,10 +309,6 @@ impl Poster {
             telemetry::failed(err);
         });
         Some(uploaded.ok()?.id.into_nonzero())
-    }
-
-    pub(super) async fn application_id(&self) -> Option<Id<ApplicationMarker>> {
-        self.application.id().await
     }
 
     pub async fn add_reaction(&self, channel: NonZeroU64, message: NonZeroU64, emoji: &str) {

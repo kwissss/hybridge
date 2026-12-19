@@ -13,7 +13,7 @@ use twilight_model::channel::message::{AllowedMentions, MessageFlags};
 use twilight_model::guild::{PartialMember, Permissions};
 use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
 use twilight_model::id::Id;
-use twilight_model::id::marker::{ApplicationMarker, GuildMarker, UserMarker};
+use twilight_model::id::marker::{GuildMarker, UserMarker};
 use twilight_model::user::User;
 
 use super::application::Application;
@@ -237,12 +237,8 @@ impl PanelPoster {
         }
     }
 
-    async fn application_id(&self) -> Option<Id<ApplicationMarker>> {
-        self.application.id().await
-    }
-
     pub async fn respond(&self, interaction: Interaction, response: PanelResponse) {
-        let Some(application_id) = self.application_id().await else {
+        let Some(application_id) = self.application.id().await else {
             return;
         };
         let (kind, data, counted) = match response {
@@ -345,7 +341,7 @@ impl PanelPoster {
     }
 
     pub async fn edit(&self, interaction: &Interaction, panel: &Panel) {
-        let Some(application_id) = self.application_id().await else {
+        let Some(application_id) = self.application.id().await else {
             return;
         };
         let components = components(panel);

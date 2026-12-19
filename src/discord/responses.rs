@@ -33,7 +33,7 @@ fn text_input() -> Component {
 
 impl Poster {
     pub async fn respond(&self, interaction: Interaction, response: Response) {
-        let Some(application_id) = self.application_id().await else {
+        let Some(application_id) = self.application.id().await else {
             return;
         };
         let response = match response {
@@ -120,7 +120,7 @@ impl Poster {
     }
 
     pub async fn edit_response(&self, token: &str, card: &Card) {
-        let Some(application_id) = self.application_id().await else {
+        let Some(application_id) = self.application.id().await else {
             return;
         };
         let (components, attachments) = self.draw(card, true).await;
