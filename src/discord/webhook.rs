@@ -14,7 +14,7 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, WebhookMarker};
 
 use super::http::send;
-use super::post::retried;
+use super::retries::retried;
 use crate::bridge::AsPlayer;
 
 // Discord refuses a webhook name with "discord" in it.

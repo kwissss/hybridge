@@ -63,88 +63,6 @@ const LEVEL: &str = "Write the level as a whole number, such as 100.";
 const LIMIT: &str = "Write the limit as a whole number, such as 10, or off.";
 const CONDITION: &str = "Write a whole number above 0, such as 30, or off.";
 
-// A choice of a pick-one setting: its word in a variable, the store, and the menu, its name in
-// the panel's title, the audit entry, and the change history, and its label in the menu.
-struct Choice {
-    value: SettingValue,
-    word: &'static str,
-    name: &'static str,
-    label: &'static str,
-}
-
-const fn choice(
-    value: SettingValue,
-    word: &'static str,
-    name: &'static str,
-    label: &'static str,
-) -> Choice {
-    Choice {
-        value,
-        word,
-        name,
-        label,
-    }
-}
-
-// The menu lists the choices in the order of their table.
-static STYLES: [Choice; 4] = [
-    choice(
-        SettingValue::Style(ChatStyle::Embed),
-        "embed",
-        "embed",
-        "Embed with head and name",
-    ),
-    choice(
-        SettingValue::Style(ChatStyle::Card),
-        "card",
-        "card",
-        "Card with name",
-    ),
-    choice(
-        SettingValue::Style(ChatStyle::PlayerCard),
-        "player_card",
-        "card as the player",
-        "Card as the player",
-    ),
-    choice(
-        SettingValue::Style(ChatStyle::Player),
-        "player",
-        "text as the player",
-        "Text as the player",
-    ),
-];
-
-static LINKS: [Choice; 2] = [
-    choice(
-        SettingValue::Links(LinkEncoder::Pridge),
-        "pridge",
-        "Pridge",
-        "Pridge links",
-    ),
-    choice(
-        SettingValue::Links(LinkEncoder::Placeholder),
-        "none",
-        "[link] and [image]",
-        "[link] and [image]",
-    ),
-];
-
-static LOGINS: [Choice; 3] = [
-    choice(
-        SettingValue::Logins(LoginNotices::On),
-        "on",
-        "all",
-        "All logins and logouts",
-    ),
-    choice(
-        SettingValue::Logins(LoginNotices::Latest),
-        "latest",
-        "latest only",
-        "Only each player's latest",
-    ),
-    choice(SettingValue::Logins(LoginNotices::Off), "off", "off", "Off"),
-];
-
 // Built once, because the start error holds a &'static str.
 static STYLE_WORDS: LazyLock<String> = LazyLock::new(|| SettingKind::Style.words());
 static LINK_WORDS: LazyLock<String> = LazyLock::new(|| SettingKind::Links.words());
@@ -271,45 +189,9 @@ impl SettingKind {
             }
         }
     }
-
-    fn choices(self) -> &'static [Choice] {
-        match self {
-            SettingKind::Links => &LINKS,
-            SettingKind::Logins => &LOGINS,
-            SettingKind::Style => &STYLES,
-            _ => &[],
-        }
-    }
-
-    // The words of a pick-one setting, such as "on, latest, or off".
-    fn words(self) -> String {
-        let words: Vec<&str> = self.choices().iter().map(|choice| choice.word).collect();
-        let (last, rest) = words.split_last().expect("a pick-one setting has choices");
-        match rest {
-            [only] => format!("{only} or {last}"),
-            _ => format!("{}, or {last}", rest.join(", ")),
-        }
-    }
-
-    // The label and the word of each choice of a pick-one setting, for its menu.
-    pub(super) fn menu(self) -> Vec<(String, String)> {
-        self.choices()
-            .iter()
-            .map(|choice| (choice.label.into(), choice.word.into()))
-            .collect()
-    }
 }
 
 impl SettingValue {
-    fn choice(&self) -> &'static Choice {
-        LINKS
-            .iter()
-            .chain(&LOGINS)
-            .chain(&STYLES)
-            .find(|choice| choice.value == *self)
-            .expect("each choice has a row")
-    }
-
     // The text in the store, which parse reads back.
     pub(super) fn encode(&self) -> String {
         let join = |parts: Vec<String>| parts.join(",");

@@ -7,7 +7,7 @@ use super::panel_view::Block;
 use super::setting::{KEYS, Key};
 use super::{
     Action, Core, PanelResponse, Rank, access_page, auto_ranks_page, bans_page, joining_page,
-    members_page, motd, panel_view, permissions_page, purge_page, settings_pages, topic_pages,
+    members_page, motd_page, panel_view, permissions_page, purge_page, settings_pages, topic_pages,
 };
 
 // A page of the panel: its name in control IDs, who can open it, its section on the page above
@@ -115,7 +115,7 @@ pages! {
     Channels in ChatTopic, "Channels" => settings_pages::CHANNELS,
     Messages in ChatTopic, "Messages" => settings_pages::MESSAGES,
     Notifications in ChatTopic, "Guild notifications" => settings_pages::NOTIFICATIONS,
-    Motd in ChatTopic, "MOTD" => motd::PAGE,
+    Motd in ChatTopic, "MOTD" => motd_page::PAGE,
     News in ChatTopic, "Hypixel news" => settings_pages::NEWS,
     Hypixel in BridgeTopic, "Hypixel" => settings_pages::HYPIXEL,
 }
