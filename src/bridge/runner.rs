@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::audit_entries::own_entry;
 use super::cards::{GREEN, RED, YELLOW};
-use super::chat_line::{ChatLine, ClassifiedLine, ListLine, MotdReply};
+use super::chat_line::{ChatLine, ClassifiedLine, ListLine, MotdReply, Notification};
 use super::commands::moderation::Credit;
 use super::commands::online::is_output;
 use super::commands::queries::{Output, QueryRequest};
@@ -42,11 +42,17 @@ impl Reader {
         }
     }
 
-    fn read(&mut self, line: &ClassifiedLine, account: Option<&str>) -> Option<Read> {
+    fn read(
+        &mut self,
+        line: &ClassifiedLine,
+        account: Option<&str>,
+        own_join: bool,
+    ) -> Option<Read> {
         match self {
             Reader::Reply { definition, player } => {
                 let guild = guild::of(definition);
-                let (reply, success) = replies::answer(guild.succeeded, player, line, account)?;
+                let (reply, success) =
+                    replies::answer(guild.succeeded, player, line, account, own_join)?;
                 let forbidden = !success && replies::lacks_permission(&reply);
                 let reply = (guild.explain)(player, reply);
                 Some(Read::Done(match (success, forbidden) {
@@ -191,14 +197,21 @@ impl Runner {
         }
     }
 
-    fn read(&mut self, line: &ClassifiedLine, account: Option<&str>) -> Option<Taken> {
+    fn read(
+        &mut self,
+        line: &ClassifiedLine,
+        account: Option<&str>,
+        own_join: bool,
+    ) -> Option<Taken> {
         let (index, read) = self
             .entries
             .iter_mut()
             .enumerate()
             .filter(|(_, entry)| entry.deadline.is_some())
             .filter(|(_, entry)| line.may_answer() || !entry.reader.swallows())
-            .find_map(|(index, entry)| Some((index, entry.reader.read(line, account)?)))?;
+            .find_map(|(index, entry)| {
+                Some((index, entry.reader.read(line, account, own_join)?))
+            })?;
         let used_up = self.entries[index].reader.swallows();
         let settled = match read {
             Read::More => None,
@@ -275,7 +288,17 @@ impl Core {
         line: &ClassifiedLine,
         now: Instant,
     ) -> Option<Vec<Action>> {
-        let taken = self.runner.read(line, self.bridge_account.name())?;
+        let own_join = matches!(
+            &line.chat,
+            Some(ChatLine::GuildNotification {
+                kind: Notification::JoinedGuild,
+                player: Some(player),
+                ..
+            }) if self.bridge_account_named(player)
+        );
+        let taken = self
+            .runner
+            .read(line, self.bridge_account.name(), own_join)?;
         let (mut actions, credit) = match taken.settled {
             Some((owner, feature, outcome)) => {
                 let credit = owner.credit(&outcome);

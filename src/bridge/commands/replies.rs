@@ -66,6 +66,7 @@ pub(in crate::bridge) fn answer(
     player: &str,
     line: &ClassifiedLine,
     bridge_account: Option<&str>,
+    own_join: bool,
 ) -> Option<(String, bool)> {
     for part in line.parts().filter(|part| !part.contains(':')) {
         let by_bridge = bridge_account.is_some_and(|account| mentions_player(part, account));
@@ -74,6 +75,7 @@ pub(in crate::bridge) fn answer(
             player,
             by_bridge,
             chat: line.chat.as_ref(),
+            own_join,
         };
         if succeeded(&reply) {
             // A reply in guild chat, such as slow chat's, keeps only its text.

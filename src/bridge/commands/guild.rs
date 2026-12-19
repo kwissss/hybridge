@@ -418,8 +418,7 @@ fn accepted(reply: &Reply) -> bool {
 
 // The guild announces the bridge account's own join, and Hypixel shows it to the account.
 pub(super) fn joined(reply: &Reply) -> bool {
-    matches!(reply.chat, Some(ChatLine::AccountJoined { .. }))
-        || reply.by_bridge && reply.line.contains(" joined the guild!")
+    matches!(reply.chat, Some(ChatLine::AccountJoined { .. })) || reply.own_join
 }
 
 fn left(reply: &Reply) -> bool {
