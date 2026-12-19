@@ -233,11 +233,7 @@ fn an_officers_refusal_escapes_the_name() {
 fn a_ban_and_its_lift_escape_the_name() {
     let (mut core, now) = ready_core_with(steve_named("_Steve_K_"));
     // Admins have no rank limit, so the ban does not wait for the member list.
-    let mut ban = officer_slash("ban", &["_Steve_K_", "spam"], "t1");
-    if let Event::SlashCommand(slash) = &mut ban {
-        slash.roles = vec![NonZeroU64::new(ADMIN_ROLE).unwrap()];
-    }
-    let actions = core.handle(ban, now);
+    let actions = core.handle(admin_slash("ban", &["_Steve_K_", "spam"], "t1"), now);
     let Action::Respond {
         response: Response::PrivateCard(question),
         ..
@@ -319,6 +315,46 @@ fn a_kicks_question_and_name_check_escape_the_name() {
         Action::Respond {
             interaction: modal_interaction(),
             response: Response::UpdateCard(answer("Kick", "Kicking **\\_Steve\\_K\\_**…", YELLOW)),
+        }
+    );
+}
+
+fn admin_slash(name: &str, arguments: &[&str], token: &str) -> Event {
+    let mut slash = officer_slash(name, arguments, token);
+    if let Event::SlashCommand(slash) = &mut slash {
+        slash.roles = vec![NonZeroU64::new(ADMIN_ROLE).unwrap()];
+    }
+    slash
+}
+
+#[test]
+fn a_logout_escapes_the_bridge_accounts_name() {
+    let (mut core, now) = ready_core();
+    core.handle(account_login("_Bridgy_"), now);
+    let asked = core.handle(admin_slash("logout", &[], "t1"), now);
+    let Action::Respond {
+        response: Response::PrivateCard(question),
+        ..
+    } = &asked[0]
+    else {
+        panic!("no question: {asked:?}");
+    };
+    assert_eq!(
+        question.sections,
+        [
+            "**Log out**\nLog out **\\_Bridgy\\_**? Guild chat stops until someone logs in with the new link."
+        ]
+    );
+    core.handle(press("confirm:600", "b1"), now);
+    assert_eq!(
+        core.handle(submit("_bridgy_"), now)[0],
+        Action::Respond {
+            interaction: modal_interaction(),
+            response: Response::UpdateCard(answer(
+                "Log out",
+                "Logging out **\\_Bridgy\\_**. The login link follows here and in the log channel.",
+                YELLOW
+            )),
         }
     );
 }

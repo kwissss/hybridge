@@ -487,7 +487,10 @@ fn invite_explained(player: &str, reply: String) -> String {
 }
 
 fn logout_question(account: &str, _: &str) -> String {
-    format!("Log out **{account}**? Guild chat stops until someone logs in with the new link.")
+    format!(
+        "Log out **{}**? Guild chat stops until someone logs in with the new link.",
+        escaped(account)
+    )
 }
 
 fn kick_question(player: &str, reason: &str) -> String {

@@ -204,7 +204,7 @@ impl Core {
         self.bridge_account.logged_out();
         let text = format!(
             "Logging out **{}**. The login link follows here and in the log channel.",
-            request.player
+            escaped(&request.player)
         );
         let card = Card::titled(request.definition.title, &text, YELLOW);
         let (answer, reply) = self.answer_in_place(reply, card);
