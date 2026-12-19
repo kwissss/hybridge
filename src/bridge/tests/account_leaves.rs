@@ -23,10 +23,7 @@ pub(super) const DISBANDED: &str = "[VIP+] KRISTIAAAAAAAAAN disbanded the guild.
 
 // The member list showed the account in a guild.
 fn in_guild_core() -> (Core, Instant) {
-    let (mut core, now) = ready_core();
-    feed_online_list(&mut core, now);
-    all_permissions(&mut core, now);
-    (core, now + Duration::from_secs(1))
+    settled_core()
 }
 
 fn outside_alert(reply: &str) -> Action {

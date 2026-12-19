@@ -105,7 +105,7 @@ fn the_audit_entry_of_a_purge_kick_escapes_the_reply() {
         ("Reason", "Did not meet the stay conditions"),
     ];
     let reply = "[MVP+] \\_Alex\\_1\\_ was kicked from the guild by [VIP+] KRISTIAAAAAAAAAN!";
-    let audit = entry_at("Member kicked", reply, GREEN, Some(ALEX), &facts, 14);
+    let audit = entry_at("Member kicked", reply, GREEN, Some(ALEX), &facts, 16);
     let later = now + Duration::from_secs(6);
     let actions = core.handle(line(kicked), later);
     assert!(actions.contains(&audit), "{actions:?}");
@@ -143,7 +143,7 @@ fn a_banned_player_who_joins_while_kicks_are_off_escapes_the_alert() {
     all_permissions(&mut core, now);
     core.handle(line("[VIP] _Steve_K_ joined the guild!"), now);
     core.handle(steve_k_found(), now);
-    let kicked = now + Duration::from_secs(1);
+    let kicked = guild_info_answered(&mut core, now);
     core.handle(Event::Tick, kicked);
     core.handle(
         line("You do not have permission to kick people from the guild!"),
@@ -187,12 +187,16 @@ fn steve_k_offered() -> (Core, Instant, Vec<Action>) {
     (core, now, dm)
 }
 
-// The read of the permissions goes out before the invite, 2 seconds after the offer.
+// The reads of the permissions and the guild info go out before the invite, 3 seconds after the
+// offer.
 fn invite_sent(core: &mut Core, now: Instant) -> Vec<Action> {
     let read = now + Duration::from_secs(1);
     core.handle(Event::Tick, read);
     all_permissions(core, read);
-    sends(core.handle(Event::Tick, now + Duration::from_secs(2)))
+    let info_read = now + Duration::from_secs(2);
+    core.handle(Event::Tick, info_read);
+    core.handle(guild_info_packet(), info_read);
+    sends(core.handle(Event::Tick, now + Duration::from_secs(3)))
 }
 
 #[test]
@@ -221,7 +225,7 @@ fn a_waitlist_offer_escapes_the_name_in_its_dm_and_audit_entry() {
 fn a_waitlist_offers_alerts_escape_the_name() {
     let (mut core, now, dm) = steve_k_offered();
     invite_sent(&mut core, now);
-    let later = now + Duration::from_secs(2);
+    let later = now + Duration::from_secs(3);
     let text = format!(
         "Hybridge couldn't invite \\_Steve\\_K\\_, who keeps their waitlist slot until {OFFER_END}. \\_Steve\\_K\\_ is in another guild. They must leave it first."
     );

@@ -171,7 +171,8 @@ fn bridgey_listed() -> Vec<Event> {
 // Live after a restart: the run before had said the online line two minutes earlier, so
 // Hypixel refused it as a repeat, after the member list.
 #[test]
-fn the_member_list_puts_the_account_in_a_guild_and_the_permissions_are_read_right_after() {
+fn the_member_list_puts_the_account_in_a_guild_and_the_permissions_and_guild_info_are_read_right_after()
+ {
     let mut core = core_from(settings());
     let start = Instant::now();
     let mut sent = sends(core.handle(Event::Connected(Side::Minecraft), start));
@@ -200,7 +201,10 @@ fn the_member_list_puts_the_account_in_a_guild_and_the_permissions_are_read_righ
     actions.extend(core.handle(line("You cannot say the same message twice!"), now));
     assert_eq!(
         sends_over_time(&mut core, actions, now),
-        [Action::SendInGame("g mypermissions".into())]
+        [
+            Action::SendInGame("g mypermissions".into()),
+            Action::SendInGame("g info".into())
+        ]
     );
 }
 
@@ -224,6 +228,9 @@ fn the_motd_at_login_is_not_the_member_list() {
     }
     assert_eq!(
         sends_over_time(&mut core, actions, now),
-        [Action::SendInGame("g mypermissions".into())]
+        [
+            Action::SendInGame("g mypermissions".into()),
+            Action::SendInGame("g info".into())
+        ]
     );
 }

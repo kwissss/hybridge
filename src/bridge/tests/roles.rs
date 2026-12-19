@@ -195,6 +195,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
 #[test]
 fn the_member_list_comes_again_after_six_hours_and_only_with_a_sync() {
     let (mut core, now) = core_with_member_list();
+    guild_info_sent(&mut core, now);
     // The first list went out at the login, three seconds before `now`.
     let early = now + Duration::from_secs(6 * 3600 - 4);
     assert_eq!(sends(core.handle(Event::Tick, early)), []);
@@ -222,6 +223,7 @@ fn a_join_before_the_member_list_keeps_the_guild_member_roles_as_they_are() {
 #[test]
 fn a_refused_member_list_keeps_the_old_one_and_tries_again() {
     let (mut core, now) = core_with_member_list();
+    guild_info_sent(&mut core, now);
     let due = now + Duration::from_secs(6 * 3600 - 2);
     let mut sent = sends(core.handle(Event::Tick, due));
     sent.extend(sends(

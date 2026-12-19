@@ -198,7 +198,7 @@ fn the_checklist_names_the_guild_and_the_rank_of_the_bridge_account() {
     assert_eq!(
         top(&open(&mut core, now)),
         "## TEST Guild Pls Ignore\n\
-        -# Hybridge settings · 4/125 members · 2 online\n\
+        -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
         **Setup**\n\
         ✅ Logged in as **KRISTIAAAAAAAAAN**\n\
@@ -219,7 +219,7 @@ fn once_the_required_steps_are_done_the_checklist_gives_way_to_the_status() {
     assert_eq!(
         top(&open(&mut core, now)),
         "## TEST Guild Pls Ignore\n\
-        -# Hybridge settings · 4/125 members · 2 online\n\
+        -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
         Connected to Hypixel as KRISTIAAAAAAAAAN\n\
         Guild chat goes to <#42>\n\
@@ -241,7 +241,7 @@ fn the_overview_turns_yellow_while_it_does_not_relay() {
     assert_eq!(
         top(&shown),
         "## TEST Guild Pls Ignore\n\
-        -# Hybridge settings · 4/125 members · 2 online\n\
+        -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
         🔴 Not connected to Hypixel\n\
         🔴 Guild chat is off: not connected to Hypixel\n\
@@ -265,7 +265,7 @@ fn the_overview_names_why_it_does_not_relay() {
     assert_eq!(
         top(&open(&mut core, now)),
         "## TEST Guild Pls Ignore\n\
-        -# Hybridge settings · 4/125 members · 2 online\n\
+        -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
         Connected to Hypixel as KRISTIAAAAAAAAAN\n\
         🔴 Guild chat is off\n\
@@ -296,7 +296,7 @@ fn the_overview_lists_what_needs_attention_in_yellow() {
     assert_eq!(
         top(&shown),
         "## TEST Guild Pls Ignore\n\
-        -# Hybridge settings · 4/125 members · 2 online\n\
+        -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
         Connected to Hypixel as KRISTIAAAAAAAAAN\n\
         Guild chat goes to <#42>\n\

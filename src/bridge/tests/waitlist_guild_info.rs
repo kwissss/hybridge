@@ -42,12 +42,12 @@ fn the_waitlist_reads_the_guild_info_when_a_slot_can_open() {
             true,
         ),
         ("an hour of waiting", Event::Tick, hour, true),
-        // The login asked for the guild info 3 seconds before now, and the event comes 2 seconds
+        // The login asked for the guild info 3 seconds before now, and the event comes 3 seconds
         // after now.
         (
             "less than an hour",
             Event::Tick,
-            hour - Duration::from_secs(6),
+            hour - Duration::from_secs(7),
             false,
         ),
         (
@@ -65,7 +65,10 @@ fn the_waitlist_reads_the_guild_info_when_a_slot_can_open() {
         let permissions = now + Duration::from_secs(1);
         core.handle(Event::Tick, permissions);
         all_permissions(&mut core, permissions);
-        let sent = sends(core.handle(event, now + Duration::from_secs(2) + wait));
+        let overview = now + Duration::from_secs(2);
+        core.handle(Event::Tick, overview);
+        core.handle(guild_info_packet(), overview);
+        let sent = sends(core.handle(event, now + Duration::from_secs(3) + wait));
         assert_eq!(
             sent.contains(&Action::SendInGame("g info".into())),
             read,

@@ -38,6 +38,7 @@ mod feature_permissions;
 mod finding_members;
 mod game_commands;
 mod guild_data;
+mod guild_info;
 mod guild_notifications;
 mod guild_settings;
 mod head_emojis;
@@ -137,9 +138,9 @@ use expected_cards::{
     notice, notification, titled,
 };
 use starting_cores::{
-    Start, account_login, connected_core, connected_core_with, core_from, knows_steve,
-    ranked_core_with, ranked_kept, read_ranks, ready_core, ready_core_with, settled_core,
-    settled_core_with,
+    Start, account_login, connected_core, connected_core_with, core_from, guild_info_answered,
+    guild_info_sent, knows_steve, ranked_core_with, ranked_kept, read_ranks, ready_core,
+    ready_core_with, settled_core, settled_core_with,
 };
 
 const GUILD_CHANNEL: NonZeroU64 = NonZeroU64::new(42).unwrap();
@@ -377,6 +378,15 @@ fn all_permissions(core: &mut Core, now: Instant) {
 // The same answer in one packet, as Hypixel sends a framed answer at times.
 fn all_permissions_packet() -> Event {
     line(&GUILD_MASTER.join("\n"))
+}
+
+// Hypixel's answer to the read of the guild info after a login, in one packet.
+fn guild_info_packet() -> Event {
+    line(&queries::INFO.join("\n"))
+}
+
+fn guild_info_read() -> Action {
+    Action::SendInGame("g info".into())
 }
 
 // The card for the line "[VIP] Steve joined the guild!".

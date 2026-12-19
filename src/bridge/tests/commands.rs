@@ -55,7 +55,7 @@ fn slash_status_answers_at_once() {
             "t1",
             answer(
                 "Status",
-                "Hypixel: connected\nDiscord: connected\nUptime: 4s",
+                "Hypixel: connected\nDiscord: connected\nUptime: 5s",
                 GREEN
             ),
             false
@@ -63,13 +63,13 @@ fn slash_status_answers_at_once() {
     );
 }
 
-// The core started four seconds before `now`.
+// The core started five seconds before `now`.
 #[test]
 fn status_shows_the_two_largest_parts_of_the_uptime() {
     let cases = [
-        (0, "4s"),
-        (56, "1m"),
-        (3 * 60 + 1, "3m 5s"),
+        (0, "5s"),
+        (55, "1m"),
+        (3 * 60, "3m 5s"),
         (3600 + 5, "1h"),
         (2 * 3600 + 15 * 60 + 40, "2h 15m"),
         (3 * 86_400 + 4 * 3600 + 5 * 60, "3d 4h"),
@@ -178,7 +178,7 @@ fn slash_cooldown_answers_only_the_user() {
             "t4",
             answer(
                 "Status",
-                "Hypixel: connected\nDiscord: connected\nUptime: 14s",
+                "Hypixel: connected\nDiscord: connected\nUptime: 15s",
                 GREEN
             ),
             false
@@ -233,7 +233,7 @@ fn slash_commands_in_a_bridge_channel_also_answer_in_game() {
                 "t1",
                 answer(
                     "Status",
-                    "Hypixel: connected\nDiscord: connected\nUptime: 4s",
+                    "Hypixel: connected\nDiscord: connected\nUptime: 5s",
                     GREEN
                 ),
                 false
@@ -244,7 +244,7 @@ fn slash_commands_in_a_bridge_channel_also_answer_in_game() {
             [
                 Action::SendInGame(format!("{prefix} Alice: /status")),
                 Action::SendInGame(format!(
-                    "{prefix} Hypixel connected, Discord connected, up 4s."
+                    "{prefix} Hypixel connected, Discord connected, up 5s."
                 )),
             ]
         );
@@ -275,7 +275,7 @@ fn slash_commands_show_in_game_only_from_bridge_channels_and_for_members() {
             "status",
             vec![
                 gc("Alice: /status"),
-                gc("Hypixel connected, Discord connected, up 4s."),
+                gc("Hypixel connected, Discord connected, up 5s."),
             ],
         ),
         (OTHER_CHANNEL, "status", vec![]),

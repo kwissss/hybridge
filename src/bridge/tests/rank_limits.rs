@@ -215,7 +215,8 @@ fn a_rank_before_the_member_list_waits_for_the_list() {
             sends_over_time(&mut core, listed, later),
             [
                 Action::SendInGame(line.into()),
-                Action::SendInGame("g mypermissions".into())
+                Action::SendInGame("g mypermissions".into()),
+                Action::SendInGame("g info".into())
             ],
             "{name}"
         );

@@ -12,7 +12,7 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
     assert_eq!(
         sent,
         [Action::SendInGame(
-            "oc Hypixel connected, Discord connected, up 4s.".into()
+            "oc Hypixel connected, Discord connected, up 5s.".into()
         )]
     );
     assert_eq!(
@@ -29,7 +29,7 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
                 vec![embed(
                     "KRISTIAAAAAAAAAN",
                     GRAY,
-                    &["Hypixel connected, Discord connected, up 4s."]
+                    &["Hypixel connected, Discord connected, up 5s."]
                 )]
             ),
         ]
@@ -166,7 +166,7 @@ fn prefix_commands_from_discord_run_after_the_relayed_message() {
         sent.extend(sends(actions));
     }
     // The relayed command itself still waits when the command runs.
-    let answer = "Hypixel connected, Discord connected, up 4s, 1 line waiting to send.";
+    let answer = "Hypixel connected, Discord connected, up 5s, 1 line waiting to send.";
     assert_eq!(sent, [gc("Alice: !status"), gc(answer)]);
     assert_eq!(
         posted,
