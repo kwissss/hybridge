@@ -61,6 +61,10 @@ impl Core {
                 tag,
                 message,
             }) => {
+                // Discord takes no post without text.
+                if message.is_empty() {
+                    return vec![];
+                }
                 let command =
                     self.prefix_command(&message, |d| works_in_game(d) || officer_prefix(d));
                 let number = self.next_chat_line();
