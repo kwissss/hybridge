@@ -30,6 +30,7 @@ mod disabled_features;
 mod discord_inputs;
 mod discord_servers;
 mod durations;
+mod escaped_names;
 mod expected_cards;
 mod feature_permissions;
 mod finding_members;
