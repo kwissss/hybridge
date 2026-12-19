@@ -281,12 +281,13 @@ impl Core {
     }
 
     // The member list and the online line show the new guild at once, ahead of the next retry
-    // and speak check. The daily rank run starts on a tick once Hypixel shows the account in
-    // the guild.
+    // and speak check and of the waiting messages. Each goes in first, so the member list goes
+    // in last to come before the online line. The daily rank run starts on a tick once Hypixel
+    // shows the account in the guild.
     pub(super) fn account_joined(&mut self, guild: Option<String>) {
         if self.bridge_account.joined(guild) {
+            self.probe(Probe::First);
             self.member_list_joined();
-            self.probe(Probe::Last);
         }
     }
 

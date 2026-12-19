@@ -79,6 +79,24 @@ fn the_accounts_own_join_checks_at_once_that_it_can_speak() {
     );
 }
 
+// A Discord message that waits in the queue goes after the online line, which shows at once
+// whether the account can speak in the new guild.
+#[test]
+fn the_accounts_own_join_checks_that_it_can_speak_ahead_of_waiting_messages() {
+    let (mut core, now) = ready_core();
+    core.handle(discord("Alice", "hi"), now);
+    core.handle(discord("Alice", "there"), now);
+    let joined = core.handle(line(JOINED), now);
+    assert_eq!(
+        sends_over_time(&mut core, joined, now),
+        [
+            Action::SendInGame("g members".into()),
+            online_line(),
+            Action::SendInGame("gc Alice: there".into()),
+        ]
+    );
+}
+
 const ONLINE_LINE_BACK: &str = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
 
 // The account joined, the member list named the guild, and the online line came back. The
