@@ -212,6 +212,7 @@ impl Core {
                  Type more of the name to find the other {}.",
                 count - MENU_OPTIONS
             ),
+            1 => format!("1 member matches \"{part}\"."),
             count => format!("{count} members match \"{part}\"."),
         };
         let shown = &matching[..matching.len().min(MENU_OPTIONS)];

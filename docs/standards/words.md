@@ -80,6 +80,7 @@ The Members page has a "Find a member" button under its menu and its Previous an
 
 ```text
 No member matches "Herobrine".
+1 member matches "a".
 2 members match "a".
 30 members match "player". The menu shows the first 25. Type more of the name to find the other 5.
 ```
