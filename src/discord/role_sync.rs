@@ -3,9 +3,10 @@ use std::sync::Arc;
 
 use super::http::send;
 use crate::bridge::{Event, MemberRoles};
+use crate::telemetry::{self, Linked};
 use tokio::sync::{Mutex, mpsc};
 use tokio::task::JoinHandle;
-use tracing::{info, warn};
+use tracing::{Instrument, Span, info, warn};
 use twilight_http::Client;
 use twilight_http::error::{Error, ErrorType};
 use twilight_model::id::Id;
@@ -39,6 +40,7 @@ impl RoleSyncer {
             Ok(server) => server,
             Err(err) => {
                 warn!(error = %err, "cannot find the Discord server for the role sync");
+                telemetry::failed(&err);
                 return false;
             }
         };
@@ -52,6 +54,7 @@ impl RoleSyncer {
             .await;
             if let Err(err) = result {
                 warn!(error = %err, %role, "cannot give a synced role");
+                telemetry::failed(&err);
             }
         }
         for &role in remove {
@@ -63,6 +66,7 @@ impl RoleSyncer {
             .await;
             if let Err(err) = result {
                 warn!(error = %err, %role, "cannot take a synced role");
+                telemetry::failed(&err);
             }
         }
         if let Some(nickname) = nickname {
@@ -78,7 +82,10 @@ impl RoleSyncer {
                     info!(error = %err, "Discord refuses to rename a member, so nickname sync skips them");
                     return true;
                 }
-                Err(err) => warn!(error = %err, "cannot set a synced nickname"),
+                Err(err) => {
+                    warn!(error = %err, "cannot set a synced nickname");
+                    telemetry::failed(&err);
+                }
                 Ok(_) => {}
             }
         }
@@ -104,6 +111,7 @@ impl RoleSyncer {
             }
             Err(err) => {
                 warn!(error = %err, "cannot read the roles of a linked member");
+                telemetry::failed(&err);
                 MemberRoles::Failed
             }
         }
@@ -166,31 +174,35 @@ pub enum RoleJob {
 // The task ends once the sender is gone and the queue is empty, so a stop can wait for it.
 pub fn spawn(
     client: Arc<Client>,
-    priority: mpsc::UnboundedSender<Event>,
-) -> (mpsc::Sender<RoleJob>, JoinHandle<()>) {
-    let (jobs, mut queue) = mpsc::channel::<RoleJob>(256);
+    priority: Linked<Event>,
+) -> (mpsc::Sender<(RoleJob, Span)>, JoinHandle<()>) {
+    let (jobs, mut queue) = mpsc::channel::<(RoleJob, Span)>(256);
     let syncer = RoleSyncer::new(client);
     let worker = tokio::spawn(async move {
-        while let Some(job) = queue.recv().await {
-            let event = match job {
-                RoleJob::Sync {
-                    channel,
-                    member,
-                    add,
-                    remove,
-                    nickname,
-                } => syncer
-                    .sync(channel, member, &add, &remove, nickname.as_deref())
-                    .await
-                    .then_some(Event::NicknameRefused(member)),
-                RoleJob::ReadRoles { channel, member } => {
-                    let roles = syncer.read_roles(channel, member).await;
-                    Some(Event::MemberRoles { member, roles })
+        while let Some((job, span)) = queue.recv().await {
+            async {
+                let event = match job {
+                    RoleJob::Sync {
+                        channel,
+                        member,
+                        add,
+                        remove,
+                        nickname,
+                    } => syncer
+                        .sync(channel, member, &add, &remove, nickname.as_deref())
+                        .await
+                        .then_some(Event::NicknameRefused(member)),
+                    RoleJob::ReadRoles { channel, member } => {
+                        let roles = syncer.read_roles(channel, member).await;
+                        Some(Event::MemberRoles { member, roles })
+                    }
+                };
+                if let Some(event) = event {
+                    let _ = priority.send(event);
                 }
-            };
-            if let Some(event) = event {
-                let _ = priority.send(event);
             }
+            .instrument(span)
+            .await;
         }
     });
     (jobs, worker)

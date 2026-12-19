@@ -5,7 +5,8 @@ use azalea::auto_reconnect::AutoReconnectDelay;
 use azalea::prelude::*;
 use azalea::{ClientBuilder, Event as GameEvent, FormattedText};
 use tokio::sync::mpsc;
-use tracing::{debug, error, info, warn};
+use tracing::{Span, debug, error, info, warn};
+use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use crate::bridge::{ChatText, Event, PlayerUuid, SEND_INTERVAL, Side, stop_reason};
 use crate::microsoft_login::{blocking, login, login_client};
@@ -27,7 +28,8 @@ const PLAYER_SUBCOMMANDS: [&str; 9] = [
 ];
 
 pub enum ToMinecraft {
-    Send(String),
+    // With the span of the action, which stays open until the line goes out.
+    Send(String, Span),
     Reconnect,
 }
 
@@ -39,7 +41,7 @@ struct Session {
     // The core spaces its sends, but a slow Discord request can delay one send
     // until the next is due, so the gap is kept here too.
     last_command: Option<Instant>,
-    held: Option<String>,
+    held: Option<(String, Span)>,
     // A handle for /logout, which stops the client from outside its handler.
     client: Option<Client>,
     // Hypixel could not verify the username, so the client stopped for a new login.
@@ -185,30 +187,33 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                     .lock()
                     .expect("no handler panics while it holds the lock");
                 loop {
-                    let message = match session.held.take() {
-                        Some(command) => ToMinecraft::Send(command),
+                    let (message, was_held) = match session.held.take() {
+                        Some((command, span)) => (ToMinecraft::Send(command, span), true),
                         None => match to_minecraft.try_recv() {
-                            Ok(message) => message,
+                            Ok(message) => (message, false),
                             Err(_) => break,
                         },
                     };
                     match message {
-                        ToMinecraft::Send(command)
+                        ToMinecraft::Send(command, span)
                             if session
                                 .last_command
                                 .is_some_and(|last| last.elapsed() < SEND_INTERVAL) =>
                         {
-                            session.held = Some(command);
+                            if !was_held {
+                                span.add_event("held", Vec::new());
+                            }
+                            session.held = Some((command, span));
                             break;
                         }
                         // A command packet carries no signature, so the bridge sends unsigned chat.
-                        ToMinecraft::Send(command) => {
+                        ToMinecraft::Send(command, span) => span.in_scope(|| {
                             let (kind, player) = kind_and_player(&command);
                             info!(kind, player, "sending a command");
                             debug!(command, "sending a command");
                             session.last_command = Some(Instant::now());
                             client.write_command_packet(&command);
-                        }
+                        }),
                         ToMinecraft::Reconnect => {
                             info!("starting a new Minecraft session");
                             session.forced = true;
@@ -314,7 +319,7 @@ fn flatten_chat(component: &FormattedText, parent_color: Option<u32>, line: &mut
 }
 
 // Info logs keep members' words out: chat, officer chat, a kick reason, or an MOTD line.
-fn kind_and_player(line: &str) -> (String, Option<&str>) {
+pub fn kind_and_player(line: &str) -> (String, Option<&str>) {
     let mut words = line.split(' ');
     let first = words.next().unwrap_or_default();
     let Some(subcommand) = words.next().filter(|_| first == "g") else {

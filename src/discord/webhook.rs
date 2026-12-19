@@ -16,6 +16,7 @@ use twilight_model::id::marker::{ApplicationMarker, WebhookMarker};
 use super::http::send;
 use super::retries::retried;
 use crate::bridge::AsPlayer;
+use crate::telemetry;
 
 // Discord refuses a webhook name with "discord" in it.
 const NAME: &str = "Hybridge";
@@ -100,12 +101,14 @@ impl Webhooks {
                 Ok(message) => Sent::Posted(message.id.into_nonzero()),
                 Err(err) => {
                     warn!(error = %err, "cannot read a post");
+                    telemetry::failed(&err);
                     Sent::Failed
                 }
             },
             Ok(Err(sent)) => sent,
             Err(err) => {
                 warn!(error = %err, "cannot post to Discord as the player");
+                telemetry::failed(&err);
                 Sent::Failed
             }
         }
@@ -128,6 +131,7 @@ impl Webhooks {
                     Sent::Refused
                 } else {
                     warn!(error = %err, "cannot find the webhook of a channel");
+                    telemetry::failed(&err);
                     Sent::Failed
                 }
             })?;

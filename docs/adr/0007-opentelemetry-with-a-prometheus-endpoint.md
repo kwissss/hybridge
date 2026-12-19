@@ -22,4 +22,7 @@ The only transport is HTTP with protobuf. The OTLP specification makes it the de
 - `/metrics` serves the Prometheus text format, not OpenMetrics, and each series has an `otel_scope_name` label.
 - `/metrics` has a `target_info` series with the resource attributes, such as `service_name`, so a scraped series can be joined to the traces and logs of the same service.
 - The instruments come from the global meter provider, which `Telemetry::init` sets. An instrument made before that stays a no-op, so the shared ones start on first use.
-- twilight opens its own span for each Discord request, but without the status. The trace export drops that span and keeps the one from `discord::http::send`.
+- The trace export keeps only Hybridge's own spans. A library's span can hold a secret: twilight opens a span for each Discord request whose path holds the webhook or interaction token, without the status. Each request to Discord, Hypixel, or Mojang gets a client span from Hybridge instead, such as the one from `discord::http::send`. A library's logs stay, as events of Hybridge's spans.
+- An event gets a span only when the core returns actions for it, so the traces show work and not each chat line. The span attributes of Hybridge start with `hybridge.` and hold IDs, counts, and fixed names. They never hold a token, a message, or a command argument.
+- The event span records its trace ID as the `trace_id` field, so a line of the JSON logs on stdout leads to its trace.
+- A request that fails with a status of 400 or more has that status as `error.type`, on its span and on `http.client.request.duration`.

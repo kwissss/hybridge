@@ -3,7 +3,6 @@ use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use tokio::sync::OnceCell;
 use tracing::warn;
 use twilight_http::request::channel::reaction::RequestReactionType;
 use twilight_http::{Client, Response as Posted};
@@ -19,6 +18,7 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::ApplicationMarker;
 use twilight_model::util::Timestamp;
 
+use super::application::Application;
 use super::card;
 use super::http::send;
 use super::retries::retried;
@@ -28,6 +28,7 @@ use crate::bridge::{
     AsPlayer, Button, Card, CardHead, ChatEmbed, HeadEmoji, MessageRef, PlayerUuid, RelayedLines,
 };
 use crate::heads::{Head, Heads};
+use crate::telemetry;
 
 type Failure = Box<dyn std::error::Error + Send + Sync>;
 
@@ -63,13 +64,19 @@ pub async fn create_message(
     })
     .await;
     posted
-        .inspect_err(|err| warn!(error = %err, "cannot post to Discord"))
+        .inspect_err(|err| {
+            warn!(error = %err, "cannot post to Discord");
+            telemetry::failed(err);
+        })
         .ok()
 }
 
 async fn message_id(posted: Posted<Message>) -> Option<NonZeroU64> {
     let message = posted.model().await;
-    let message = message.inspect_err(|err| warn!(error = %err, "cannot read a post"));
+    let message = message.inspect_err(|err| {
+        warn!(error = %err, "cannot read a post");
+        telemetry::failed(err);
+    });
     Some(message.ok()?.id.into_nonzero())
 }
 
@@ -104,17 +111,17 @@ fn discord_button(button: &Button, enabled: bool) -> Component {
 
 pub struct Poster {
     pub(super) client: Arc<Client>,
-    application_id: OnceCell<Id<ApplicationMarker>>,
+    application: Arc<Application>,
     heads: Heads,
     webhooks: Webhooks,
 }
 
 impl Poster {
-    pub fn new(client: Arc<Client>, heads: Heads) -> Self {
+    pub fn new(client: Arc<Client>, heads: Heads, application: Arc<Application>) -> Self {
         Self {
             webhooks: Webhooks::new(client.clone()),
             client,
-            application_id: OnceCell::new(),
+            application,
             heads,
         }
     }
@@ -175,6 +182,7 @@ impl Poster {
             (self.client).delete_message(Id::from(message.channel), Id::from(message.message));
         if let Err(err) = send(&self.client, request).await {
             warn!(error = %err, "cannot delete a message");
+            telemetry::failed(&err);
         }
     }
 
@@ -218,7 +226,10 @@ impl Poster {
         };
         let channel = channel
             .await
-            .inspect_err(|err| warn!(error = %err, "cannot open a DM"))
+            .inspect_err(|err| {
+                warn!(error = %err, "cannot open a DM");
+                telemetry::failed(err);
+            })
             .ok()?
             .into_nonzero();
         let message = self.post_card(channel, card).await?;
@@ -241,6 +252,7 @@ impl Poster {
         let result = send(&self.client, request).await;
         if let Err(err) = result {
             warn!(error = %err, "cannot edit a message");
+            telemetry::failed(&err);
         }
     }
     // None when Discord did not answer, so the bridge cannot tell which heads exist.
@@ -251,7 +263,10 @@ impl Poster {
             Ok::<_, Failure>(send(&self.client, request).await?.model().await?)
         };
         let listed = listed.await;
-        let listed = listed.inspect_err(|err| warn!(error = %err, "cannot list the app's emojis"));
+        let listed = listed.inspect_err(|err| {
+            warn!(error = %err, "cannot list the app's emojis");
+            telemetry::failed(err);
+        });
         let emojis = listed.ok()?.items.into_iter();
         let emojis = emojis.map(|emoji| HeadEmoji {
             name: emoji.name,
@@ -274,6 +289,7 @@ impl Poster {
                 .delete_application_emoji(application, Id::from(old));
             if let Err(err) = send(&self.client, request).await {
                 warn!(error = %err, "cannot delete a head emoji");
+                telemetry::failed(&err);
             }
         }
         let image = self.heads.emoji_image(uuid).await?;
@@ -283,27 +299,15 @@ impl Poster {
             Ok::<_, Failure>(send(&self.client, request).await?.model().await?)
         };
         let uploaded = uploaded.await;
-        let uploaded =
-            uploaded.inspect_err(|err| warn!(error = %err, "cannot upload a head emoji"));
+        let uploaded = uploaded.inspect_err(|err| {
+            warn!(error = %err, "cannot upload a head emoji");
+            telemetry::failed(err);
+        });
         Some(uploaded.ok()?.id.into_nonzero())
     }
 
     pub(super) async fn application_id(&self) -> Option<Id<ApplicationMarker>> {
-        let fetched = self
-            .application_id
-            .get_or_try_init(|| async {
-                let response = send(&self.client, self.client.current_user_application()).await?;
-                let application = response.model().await?;
-                Ok::<_, Box<dyn std::error::Error + Send + Sync>>(application.id)
-            })
-            .await;
-        match fetched {
-            Ok(id) => Some(*id),
-            Err(err) => {
-                warn!(error = %err, "cannot read the Discord application");
-                None
-            }
-        }
+        self.application.id().await
     }
 
     pub async fn add_reaction(&self, channel: NonZeroU64, message: NonZeroU64, emoji: &str) {
@@ -316,6 +320,7 @@ impl Poster {
         .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot add a reaction");
+            telemetry::failed(&err);
         }
     }
 
@@ -329,6 +334,7 @@ impl Poster {
         .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot remove a reaction");
+            telemetry::failed(&err);
         }
     }
 }

@@ -14,6 +14,19 @@ pub async fn send<T: Unpin, R>(client: &Client, request: R) -> Result<Response<T
 where
     R: TryIntoRequest + IntoFuture<Output = Result<Response<T>, Error>>,
 {
+    send_counted(client, request, None).await
+}
+
+// The span of a panel's request counts its components, so a slow edit can be matched to a large
+// page.
+pub async fn send_counted<T: Unpin, R>(
+    client: &Client,
+    request: R,
+    components: Option<usize>,
+) -> Result<Response<T>, Error>
+where
+    R: TryIntoRequest + IntoFuture<Output = Result<Response<T>, Error>>,
+{
     let request = match request.try_into_request() {
         Ok(request) => request,
         Err(err) => {
@@ -26,6 +39,9 @@ where
     let http = HttpRequest::start(HOST, method, route.clone());
     if let Some(body) = request.body() {
         http.body_size(body.len());
+    }
+    if let Some(count) = components {
+        http.components(count);
     }
     let result = client.request::<T>(request).instrument(http.span()).await;
     let (outcome, status) = match &result {

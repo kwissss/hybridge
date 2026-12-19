@@ -89,7 +89,7 @@ impl Instruments {
     }
 }
 
-fn side_name(side: Side) -> &'static str {
+pub fn side_name(side: Side) -> &'static str {
     match side {
         Side::Minecraft => "minecraft",
         Side::Discord => "discord",

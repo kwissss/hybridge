@@ -5,7 +5,7 @@ use axum::Router;
 use axum::http::header;
 use axum::routing::get;
 use opentelemetry::metrics::{Counter, Gauge, Histogram, Meter};
-use opentelemetry::trace::TracerProvider;
+use opentelemetry::trace::{SpanContext, Status, TraceContextExt, TracerProvider};
 use opentelemetry::{KeyValue, global};
 use opentelemetry_appender_tracing::layer::OpenTelemetryTracingBridge;
 use opentelemetry_otlp::{LogExporter, MetricExporter, SpanExporter};
@@ -15,8 +15,10 @@ use opentelemetry_sdk::metrics::{PeriodicReader, SdkMeterProvider};
 use opentelemetry_sdk::resource::{EnvResourceDetector, TelemetryResourceDetector};
 use opentelemetry_sdk::trace::SdkTracerProvider;
 use prometheus::{Registry, TextEncoder};
+use tokio::sync::mpsc;
 use tracing::field::Empty;
 use tracing::{Metadata, Span, Subscriber, info_span};
+use tracing_opentelemetry::OpenTelemetrySpanExt;
 use tracing_subscriber::filter::filter_fn;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::registry::LookupSpan;
@@ -107,6 +109,13 @@ fn not_twilight_span(metadata: &Metadata) -> bool {
     !(metadata.is_span() && metadata.target().starts_with("twilight_http"))
 }
 
+// A library's span can hold a secret, as twilight's request span holds the webhook or interaction
+// token in its path. Each request to Discord, Hypixel, or Mojang has a client span of Hybridge's
+// own, so the trace export keeps only Hybridge's spans, and a library's logs as their events.
+fn own_span_or_event(metadata: &Metadata) -> bool {
+    !metadata.is_span() || metadata.target().starts_with("hybridge")
+}
+
 impl Telemetry {
     // Installs the global subscriber, so it runs once.
     pub fn init(otlp: &Otlp) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
@@ -155,7 +164,7 @@ impl Telemetry {
             tracing_opentelemetry::layer()
                 .with_tracer(provider.tracer("hybridge"))
                 .with_filter(filter_fn(|metadata| {
-                    not_the_exporter(metadata) && not_twilight_span(metadata)
+                    not_the_exporter(metadata) && own_span_or_event(metadata)
                 }))
         });
         let logs = logger.as_ref().map(|provider| {
@@ -224,6 +233,7 @@ impl HttpRequest {
             server.address = host,
             url.template = %template,
             http.request.body.size = Empty,
+            hybridge.discord.components = Empty,
             http.response.status_code = Empty,
             error.type = Empty,
         );
@@ -248,26 +258,32 @@ impl HttpRequest {
         self.span.record("http.request.body.size", bytes);
     }
 
+    // The components of a panel, which Discord limits to 40. An i64, because tracing-opentelemetry
+    // exports an unsigned number as text.
+    pub fn components(&self, count: usize) {
+        self.span
+            .record("hybridge.discord.components", count as i64);
+    }
+
     // The request's duration, which the metric records.
     pub fn finish(mut self, outcome: Outcome) -> Duration {
+        // The conventions give a failed status its code as the error type, on the span and the
+        // metric alike.
         let failure = match outcome {
             Outcome::Status(status) => {
                 self.span.record("http.response.status_code", status);
-                if status >= 400 {
-                    self.span.record("otel.status_code", "error");
-                }
                 self.attributes.push(KeyValue::new(
                     "http.response.status_code",
                     i64::from(status),
                 ));
-                None
+                (status >= 400).then(|| status.to_string())
             }
-            Outcome::Timeout => Some("timeout"),
-            Outcome::Invalid => Some("invalid_request"),
-            Outcome::Failed => Some("_OTHER"),
+            Outcome::Timeout => Some("timeout".into()),
+            Outcome::Invalid => Some("invalid_request".into()),
+            Outcome::Failed => Some("_OTHER".into()),
         };
         if let Some(kind) = failure {
-            self.span.record("error.type", kind);
+            self.span.record("error.type", kind.as_str());
             self.span.record("otel.status_code", "error");
             self.attributes.push(KeyValue::new("error.type", kind));
         }
@@ -284,6 +300,35 @@ pub enum Outcome {
     Invalid,
     // No response came, for example after a network error.
     Failed,
+}
+
+// tracing-opentelemetry sets a span's error status only for an ERROR event, and a final failure
+// logs at warn. A retried or expected failure, such as a refused nickname, leaves the status.
+pub fn failed(err: impl std::fmt::Display) {
+    Span::current().set_status(Status::error(err.to_string()));
+}
+
+// The priority queue carries the span context of each event's sender, such as the post whose
+// message ID comes back, so the event's span links to its cause while the core stays pure.
+pub struct Linked<T>(mpsc::UnboundedSender<(T, SpanContext)>);
+
+impl<T> Clone for Linked<T> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+impl<T> Linked<T> {
+    // False once the receiver is gone.
+    pub fn send(&self, item: T) -> bool {
+        let cause = Span::current().context().span().span_context().clone();
+        self.0.send((item, cause)).is_ok()
+    }
+}
+
+pub fn linked<T>() -> (Linked<T>, mpsc::UnboundedReceiver<(T, SpanContext)>) {
+    let (sender, receiver) = mpsc::unbounded_channel();
+    (Linked(sender), receiver)
 }
 
 pub fn hypixel_rate_limit(remaining: u32) {
