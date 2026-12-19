@@ -402,7 +402,7 @@ impl Core {
             let text = format!(
                 "Hybridge needs the Manage Webhooks permission in <#{channel}> to post chat lines \
                  as the player, so it posts them as embeds for now. Give the bot Manage Webhooks \
-                 in that channel, or pick another chat style on the Relay page of /config."
+                 in that channel, or pick another chat style on the Messages page of /config."
             );
             actions.push(Action::alert(alert(text, RED)));
         }

@@ -105,7 +105,7 @@ A feature that the bridge does not run because it lacks a permission: on Discord
 _Avoid_: Warning, broken feature, missing permission alert
 
 **Rank picker**:
-The guild's ranks on a page, for an admin to choose from: the protected ranks, the rank roles, a rank ceiling, or the ranks of the rank rules. It lists the guild's ranks in the member list's order, then each chosen rank that the guild does not have. It matches a rank in any case, as Hypixel does, and shows the guild's spelling. Until the bridge reads the member list, a note says that the ranks are on their way, or, while the bridge is not connected to Hypixel, that they show once it is.
+The guild's ranks on a page, for an admin to choose from: the protected ranks, the rank roles, a rank ceiling, or the ranks of the rank rules. It lists the guild's ranks in the member list's order, then each chosen rank that the guild does not have. It matches a rank in any case, as Hypixel does, and shows the guild's spelling. The pickers of the protected ranks, a rank ceiling, and the rank rules offer only the ranks in the rank reach. Until the bridge reads the member list, a note says that the ranks are on their way, or, while the bridge is not connected to Hypixel, that they show once it is.
 _Avoid_: Rank selector, rank menu
 
 **MOTD**:
@@ -269,8 +269,12 @@ An admin's choice on the Permissions page that lets the members of a Discord rol
 _Avoid_: Grant, override, whitelist
 
 **Rank limit**:
-The highest guild rank that an officer may give with /invite, /setrank, /promote, or /demote. For /setrank, /promote, and /demote, the member's current rank must be within it too. An officer's rank limit is the rank below their own guild rank, which the bridge reads through their link and the member list, or the highest rank ceiling of their roles, whichever is higher. Admins have no rank limit, and every rank that the bridge gives is below the bridge account's rank. A command that gives a rank before the bridge has the member list waits for it. Automatic ranks keep to the rank rules instead.
+The highest guild rank that an officer may give with /invite, /setrank, /promote, or /demote. For /setrank, /promote, and /demote, the member's current rank must be within it too. An officer's rank limit is the rank below their own guild rank, which the bridge reads through their link and the member list, or the highest rank ceiling of their roles, whichever is higher. Admins have no rank limit, and every rank that the bridge gives is in the rank reach. A command that gives a rank before the bridge has the member list waits for it. Automatic ranks keep to the rank rules instead.
 _Avoid_: Rank cap, max rank
+
+**Rank reach**:
+The ranks that the bridge account can give, and the members that it can kick or move: those below its own rank, because Hypixel holds it to them. Until the member list names the bridge account's rank, the rank reach holds nobody, so the rank pickers and the rank suggestions offer no rank, and the purge and a rank change answer "The bridge account's guild rank is not known yet."
+_Avoid_: Account rank, kickable ranks
 
 **Rank ceiling**:
 The highest guild rank that the members of a Discord role may give, which admins set on the Permissions page. It covers officers who have no guild rank in this guild, such as officers of a sister guild. A member with several roles has the highest of their roles' rank ceilings.
@@ -285,7 +289,7 @@ A guild invite that an officer sends with /invite, or with `!invite` in a bridge
 _Avoid_: Invitation (Hypixel's invitation of the bridge account to a guild), offer (a waitlist offer holds a slot and includes an invite)
 
 **Purge**:
-The kicks of all guild members who fail a stay condition. An admin starts it on the Purge page, which is under the Members topic, checks the list, and confirms. The kicks then run one at a time until the list ends or the admin presses Stop. Each kick has an audit entry, and no kick counts against a daily limit, because only admins purge. Hypixel lets the bridge account kick only members below its own rank, so the Guild Master and members at or above the bridge account's rank are never on the list. While the bridge account's rank is not known, only the Guild Master is left out.
+The kicks of all guild members who fail a stay condition. An admin starts it on the Purge page, which is under the Members topic, checks the list, and confirms. The kicks then run one at a time until the list ends or the admin presses Stop. Each kick has an audit entry, and no kick counts against a daily limit, because only admins purge. Only members in the rank reach are on the list.
 _Avoid_: Cleanup, mass kick, prune
 
 **Stay condition**:
@@ -297,7 +301,7 @@ A guild rank whose members are never on the purge list. Admins pick the protecte
 _Avoid_: Exempt rank, immune rank
 
 **Automatic ranks**:
-The bridge's own promotions of guild members by the rank rules, once a day while an admin has turned them on. The ranks of the rules form a ladder in the guild's order, and the lowest is the starting rank. A member moves only up the ladder, to the highest rank whose conditions they meet, one or more steps at once, so officers demote by hand. Members of a rank off the ladder are never touched. Each promotion has an audit entry and counts against no daily limit. The run uses guild data that the bridge read in the last hour, or else reads the guild data and the member list. It waits for the UUID of each member of a chosen rank, and while a rank rule asks for a SkyBlock level, it refreshes the levels that are a day old. If a UUID or a level is missing, or a rank above the starting rank has no condition, it skips the day with an alert.
+The bridge's own promotions of guild members by the rank rules, once a day while an admin has turned them on. The ranks of the rules form a ladder in the guild's order, and the lowest is the starting rank. A member moves only up the ladder, to the highest rank whose conditions they meet, one or more steps at once, so officers demote by hand. Members of a rank off the ladder are never touched. A promotion outside the rank reach is left out, and the page and the overview say that nobody can move up to that rank. Each promotion has an audit entry and counts against no daily limit. The run uses guild data that the bridge read in the last hour, or else reads the guild data and the member list. It waits for the UUID of each member of a chosen rank, and while a rank rule asks for a SkyBlock level, it refreshes the levels that are a day old. If a UUID or a level is missing, or a rank above the starting rank has no condition, it skips the day with an alert.
 _Avoid_: Auto-promote, rank sync
 
 **Rank rule**:

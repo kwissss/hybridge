@@ -80,7 +80,7 @@ fn a_page_with_a_disabled_feature_turns_yellow() {
         "{joining:?}"
     );
     assert_eq!(joining.color, YELLOW);
-    assert_eq!(open(&mut core, "relay").color, BLURPLE);
+    assert_eq!(open(&mut core, "messages").color, BLURPLE);
 }
 
 #[test]
@@ -90,7 +90,7 @@ fn a_guild_channel_without_access_relays_nothing_until_the_bot_can_post() {
     let hi = || line("Guild > Steve [Member]: hi");
     assert_eq!(relay(&mut core, hi()), []);
     let overview = page(&mut core, "overview", now);
-    assert!(overview.contains("🔴 Not relaying\n"), "{overview}");
+    assert!(overview.contains("🔴 Guild chat is off\n"), "{overview}");
     assert!(
         overview.contains("The guild channel is off until the bot can view and post in <#42>."),
         "{overview}"

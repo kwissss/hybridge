@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant, SystemTime};
 
 use super::answer_style::thousands;
-use super::cards::{YELLOW, alert};
+use super::cards::{YELLOW, alert, escaped};
 use super::commands::guild::SETRANK;
 use super::directory::Player;
 use super::disabled::Feature;
@@ -149,6 +149,25 @@ impl Core {
         Some(rule.rank.clone())
     }
 
+    // A problem for each rank above the start that the bridge account can't give.
+    pub(super) fn out_of_reach(&self, rules: &[RankRule]) -> Vec<String> {
+        let reach = self.rank_reach();
+        if reach.account().is_none() {
+            return Vec::new();
+        }
+        self.ladder(rules)
+            .into_iter()
+            .skip(1)
+            .filter(|rule| !reach.reaches_rank(&rule.rank))
+            .map(|rule| {
+                format!(
+                    "Nobody can move up to {}, because it is not below the bridge account's rank.",
+                    escaped(&rule.rank)
+                )
+            })
+            .collect()
+    }
+
     pub(super) fn judge(&self, rules: &[RankRule], now: Instant) -> Judgement {
         let mut judgement = Judgement::default();
         let experience_rule = rules.iter().any(|rule| rule.experience.is_some());
@@ -176,6 +195,7 @@ impl Core {
         };
         let wall = self.wall_time(now);
         let ranks = self.guild_ranks();
+        let reach = self.rank_reach();
         let place = |rank: &str| ranks.place(rank);
         for member in self.listed_members() {
             let Some(from) = member.rank.and_then(place) else {
@@ -195,7 +215,7 @@ impl Core {
             let higher: Vec<(usize, &RankRule)> = rules
                 .iter()
                 .filter_map(|rule| Some((place(&rule.rank)?, rule)))
-                .filter(|&(to, rule)| to < from && has_conditions(rule))
+                .filter(|&(to, rule)| to < from && reach.reaches(to) && has_conditions(rule))
                 .collect();
             let mut level = None;
             if higher.iter().any(|(_, rule)| rule.level.is_some()) {

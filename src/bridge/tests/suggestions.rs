@@ -11,7 +11,7 @@ fn stored(names: &[&str]) -> Kept {
     seen_members(&rows)
 }
 
-fn typing(command: &str, option: &str, typed: &str) -> Event {
+pub(super) fn typing(command: &str, option: &str, typed: &str) -> Event {
     Event::Autocomplete(Autocomplete {
         interaction: interaction("a1"),
         command: command.into(),
@@ -20,7 +20,7 @@ fn typing(command: &str, option: &str, typed: &str) -> Event {
     })
 }
 
-fn suggestions(actions: Vec<Action>) -> Vec<Vec<String>> {
+pub(super) fn suggestions(actions: Vec<Action>) -> Vec<Vec<String>> {
     actions
         .into_iter()
         .filter_map(|action| match action {

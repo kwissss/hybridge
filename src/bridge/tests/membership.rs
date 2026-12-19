@@ -69,7 +69,7 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
     };
     assert_eq!(
         card_text(embed),
-        "Leave **TEST Guild Pls Ignore**? The relay stops until the bridge account joins a guild again."
+        "Leave **TEST Guild Pls Ignore**? Guild chat stops until the bridge account joins a guild again."
     );
     assert_eq!(
         core.handle(press("confirm:600", "b1"), now),

@@ -23,7 +23,7 @@ pub(super) fn read(core: &mut Core, started: Vec<Action>, now: Instant) -> (Inst
     read_list(core, started, now, ranked_list())
 }
 
-fn read_list(
+pub(super) fn read_list(
     core: &mut Core,
     started: Vec<Action>,
     now: Instant,

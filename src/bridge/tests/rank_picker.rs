@@ -1,7 +1,7 @@
 use super::auto_ranks::{members, rule};
 use super::invite_ranks::ranked_guild;
 use super::joining_page::audit_texts;
-use super::members_page::{feed, four_members, list_of, listed};
+use super::members_page::{feed, four_members};
 use super::panel::{click, panel_of, text};
 use super::purge::{admin_opens, buttons};
 use super::*;
@@ -11,7 +11,7 @@ fn ranks_read(start: impl Start) -> (Core, Instant) {
     ranks_read_from(start, four_members())
 }
 
-fn ranks_read_from(start: impl Start, list: Vec<Event>) -> (Core, Instant) {
+pub(super) fn ranks_read_from(start: impl Start, list: Vec<Event>) -> (Core, Instant) {
     let (mut core, now) = ready_core_with(start);
     let opened = admin_opens(&mut core, now);
     sends_over_time(&mut core, opened, now);
@@ -41,7 +41,7 @@ fn option(label: &str, value: &str) -> (String, String) {
     (label.to_string(), value.to_string())
 }
 
-fn rank_buttons<'a>(panel: &'a Panel, action: &str) -> Vec<(&'a str, Style)> {
+pub(super) fn rank_buttons<'a>(panel: &'a Panel, action: &str) -> Vec<(&'a str, Style)> {
     buttons(panel)
         .into_iter()
         .filter(|(_, id, _)| id.contains(action))
@@ -281,26 +281,5 @@ fn a_stored_rank_that_is_no_longer_offered_still_shows_as_chosen() {
             ],
             "rank:Guild Master".into()
         ))
-    );
-}
-
-// The member list does not hold the bridge account.
-#[test]
-fn while_the_bridge_accounts_rank_is_unknown_the_pages_offer_the_ranks_below_guild_master() {
-    let list = list_of(vec![
-        line("                             -- Guild Master --"),
-        listed("[MVP++] Notch ●  ", &[false]),
-        line(""),
-        line("                             -- Officer --"),
-        listed("[VIP] Steve ●  ", &[true]),
-        line(""),
-        line("                             -- Member --"),
-        listed("[MVP+] Alex ●  ", &[false]),
-    ]);
-    let (mut core, now) = ranks_read_from(settings(), list);
-    let purge = core.handle(click("area:purge", &[], "b1"), now);
-    assert_eq!(
-        rank_buttons(panel_of(&purge), ":protect:"),
-        [("Officer", Style::Secondary), ("Member", Style::Secondary)]
     );
 }

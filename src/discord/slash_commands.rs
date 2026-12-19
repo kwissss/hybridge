@@ -18,7 +18,10 @@ const CONFIG_AREAS: [(&str, &str); 10] = [
     ("channels", "Channels"),
     ("access", "Access: officer and admin roles"),
     ("roles", "Role sync: roles and nicknames from links"),
-    ("relay", "Relay: command prefix, links, filtered words"),
+    (
+        "messages",
+        "Messages: chat style, command prefix, links, filtered words",
+    ),
     ("notifications", "Guild notifications"),
     ("hypixel", "Hypixel API key"),
     ("motd", "MOTD: the guild's message of the day"),

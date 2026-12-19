@@ -15,7 +15,10 @@ pub(super) static CHANNELS: Page = Page {
                 "### 💬 Channels\nGuild {} · Officer {} · Notifications {}",
                 core.shown(Key::GuildChannel),
                 core.shown(Key::OfficerChannel),
-                core.shown(Key::NotificationChannel),
+                match core.settings.notification_channel() {
+                    Some(_) => core.shown(Key::NotificationChannel),
+                    None => core.shown(Key::GuildChannel),
+                },
             )
         },
         button: EDIT,
@@ -99,7 +102,7 @@ pub(super) static RELAY: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### 📨 Relay\nChat style {} · Prefix {} · Links {} · Filtered {}",
+                "### 📨 Messages\nChat style {} · Prefix {} · Links {} · Filtered {}",
                 core.shown(Key::ChatStyle),
                 core.shown(Key::Prefix),
                 core.shown(Key::LinkEncoder),
@@ -109,9 +112,9 @@ pub(super) static RELAY: Page = Page {
         button: EDIT,
     }),
     ..Page::new(
-        "relay",
+        "messages",
         Level::Admin,
-        Blocks::Settings("## Relay\nHow chat goes between the game and Discord."),
+        Blocks::Settings("## Messages\nHow chat goes between the game and Discord."),
     )
 };
 
