@@ -235,7 +235,7 @@ impl Core {
         let refusal = "Only admins can accept an invitation.";
         // An Accept from before a join or a restart must not take a join request instead.
         let misplaced = self.bridge_account.may_accept(Accept::Invitation).err();
-        let line = format!("g accept {inviter}");
+        let line = self.guild_line(&INVITATION, &inviter, "");
         let definition = &INVITATION;
         let refusals = (refusal, misplaced);
         let actions = self.accept(definition, asker, interaction, inviter, refusals, now);
@@ -281,7 +281,7 @@ impl Core {
         if let Some(text) = misplaced {
             return refuse(text);
         }
-        let work = Work::InGame(format!("g accept {player}"));
+        let work = Work::InGame(self.guild_line(definition, &player, ""));
         let action = self.asked(definition, &arguments, officer, work);
         // The card is in Discord's layout components, which take no embed, so the officer
         // gets the reply on their own.
