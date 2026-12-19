@@ -9,7 +9,7 @@ A guild on the Hypixel Minecraft server. In this project, "guild" always means t
 _Avoid_: Using "guild" for the Discord side, even where Discord itself calls a server a guild
 
 **Discord server**:
-The Discord community that the guild uses. It contains the channels that the bridge relays to. The bot can be in more servers than this one. The bridge's server is the one that holds the guild channel. Until a guild channel is set, it is the server where `/config` was used last.
+The Discord community that the guild uses. It contains the channels that the bridge relays to. The bot can be in more servers than this one. The bridge's server is the one where `/config` first opened, and the bridge keeps it in the database. Before that, a guild channel from a variable names it. The bridge refuses `/config`, slash commands, and buttons from any other server. Slash commands and buttons in a DM still work.
 _Avoid_: Guild, Discord guild
 
 **Bot access**:
@@ -101,7 +101,7 @@ One screen of the `/config` panel, such as Channels or MOTD. The first page, the
 _Avoid_: Tab, screen
 
 **Setup checklist**:
-The steps of a first run at the top of the overview, each done or not done. Three are required: the bridge account logged in, the bridge account in a guild, with the guild's name and the account's rank from the member list, and the guild channel set. The log channel, the officer roles, the admin roles, and the Hypixel API key show as optional. While the bridge account is not logged in, admins see the Microsoft login link and its code there. Once the required steps are done, the overview shows only the bridge's status.
+The steps of a first run at the top of the overview, each done or not done. Three are required: the bridge account logged in, the bridge account in a guild, with the guild's name and the account's rank from the member list, and the guild channel set. The log channel, the officer roles, the admin roles, and the Hypixel API key show as optional. While the bridge account is not logged in, an admin's panel has a Log in button there. The panel is a public message, so a press answers an admin with the Microsoft login link and its code in a reply that only that admin sees. Once the required steps are done, the overview shows only the bridge's status.
 _Avoid_: Wizard, onboarding, setup guide
 
 **Disabled feature**:
@@ -227,7 +227,7 @@ A message in the log channel that tells staff about the state of the bridge, suc
 _Avoid_: Log message, guild notification
 
 **Unhandled line**:
-A chat line from the game that the bridge does not understand and that no waiting guild command takes, such as a lobby line or a message that Hypixel changed. Blank lines and dashed frame lines do not count. The bridge logs each one once a day with the number of times it came, so operators can send them in as feedback.
+A chat line from the game that the bridge does not understand and that no waiting guild command takes, such as a lobby line or a message that Hypixel changed. Blank lines and dashed frame lines do not count. The bridge logs each one once a day with the number of times it came, so operators can send them in as feedback. It keeps at most 1,000 lines, and forgets the oldest first.
 _Avoid_: Unknown message, unparsed line
 
 ## Commands
@@ -299,6 +299,10 @@ _Avoid_: Moderation request, ban request
 **Invite**:
 A guild invite that an officer sends with /invite, or with `!invite` in a bridge channel. The bridge first finds the player's UUID, and it sends no invite to a guild member or a banned player. It keeps each invite that Hypixel took by the UUID for as long as Hypixel's invite lasts: 5 minutes, or 24 hours for an offline player, whose 5 minutes start when they come online. A player who joins in that time gets a join notice that names the officer. An invite can give a rank within the rank limit, which the bridge gives the player with `/g setrank` once they join. The bridge keeps its invites, with the officer and the rank, across a restart. An invite that an officer sends in the game is not the bridge's.
 _Avoid_: Invitation (Hypixel's invitation of the bridge account to a guild), offer (a waitlist offer holds a slot and includes an invite)
+
+**Invitation**:
+Hypixel's invitation of the bridge account to a guild, which any player can send. Until the bridge account has been in a guild once, the bridge accepts the first invitation by itself, for the setup. After that, it posts each invitation in the log channel with an Accept button, which only admins can press. The button works only while the bridge account is outside a guild, because in a guild Hypixel reads the same command as accepting a join request. The bridge keeps whether the account was ever in a guild across a restart.
+_Avoid_: Invite (an officer's invite of a player), auto-accept (of a join request)
 
 **Purge**:
 The kicks of all guild members who fail a stay condition. An admin starts it on the Purge page, which is under the Members topic, checks the list, and confirms. The kicks then run one at a time until the list ends or the admin presses Stop. Each kick has an audit entry, and no kick counts against a daily limit, because only admins purge. Only members in the rank reach are on the list.

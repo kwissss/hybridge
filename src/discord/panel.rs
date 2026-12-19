@@ -11,7 +11,7 @@ use twilight_model::application::interaction::{
     Interaction as DiscordInteraction, InteractionData,
 };
 use twilight_model::channel::message::{AllowedMentions, MessageFlags};
-use twilight_model::guild::Permissions;
+use twilight_model::guild::{PartialMember, Permissions};
 use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, GuildMarker, UserMarker};
@@ -47,6 +47,15 @@ fn typed(component: &ModalInteractionComponent) -> Option<String> {
     }
 }
 
+// Discord's Manage Server permission makes a member an admin of the bridge.
+pub fn manages_server(member: Option<&PartialMember>) -> bool {
+    member
+        .and_then(|member| member.permissions)
+        .is_some_and(|permissions| {
+            permissions.intersects(Permissions::MANAGE_GUILD | Permissions::ADMINISTRATOR)
+        })
+}
+
 // The bot's access goes first, so the panel's warnings are current.
 pub fn events(
     interaction: &DiscordInteraction,
@@ -75,11 +84,7 @@ pub fn events(
         _ => return Vec::new(),
     };
     let member = interaction.member.as_ref();
-    let manager = member
-        .and_then(|member| member.permissions)
-        .is_some_and(|permissions| {
-            permissions.intersects(Permissions::MANAGE_GUILD | Permissions::ADMINISTRATOR)
-        });
+    let manager = manages_server(member);
     let input = PanelInput {
         interaction: Interaction {
             id: interaction.id.into_nonzero(),
@@ -336,7 +341,8 @@ impl PanelPoster {
             self.client
                 .interaction(application_id)
                 .update_response(token)
-                .components(Some(&components)),
+                .components(Some(&components))
+                .allowed_mentions(Some(&AllowedMentions::default())),
         )
         .await;
         if let Err(err) = result {

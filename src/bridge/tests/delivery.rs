@@ -173,7 +173,7 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
     ];
     for (step, (event, s, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
-            without_alerts(core.handle(event, at(s))),
+            without_saves(without_alerts(core.handle(event, at(s)))),
             expected,
             "step {step}"
         );
@@ -381,7 +381,7 @@ fn the_first_delivered_message_sets_the_state_quietly() {
     let (mut core, now) = ready_core();
     core.handle(discord("Alice", "hi"), now);
     assert_eq!(
-        core.handle(line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hi"), now),
+        without_saves(core.handle(line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hi"), now)),
         [
             Action::RelayedToGame(Chat::Guild),
             Action::SetAccountState(AccountState::Speaking),

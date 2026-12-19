@@ -262,21 +262,19 @@ impl Core {
 
     // The status, then a section for each topic that the member can open.
     fn overview(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
-        let checklist = self.setup_checklist(level);
-        let status = if checklist.is_empty() {
-            self.status_lines()
-        } else {
-            checklist.join("\n")
-        };
+        let mut status = self.setup_checklist(panel, level);
+        if status.is_empty() {
+            status.push(Block::Text(self.status_lines()));
+        }
         let mut blocks = vec![
             Block::Header {
                 text: "## Hybridge settings".into(),
                 avatar: self.access().avatar(),
             },
             Block::Divider { big: false },
-            Block::Text(status),
-            Block::Divider { big: false },
         ];
+        blocks.extend(status);
+        blocks.push(Block::Divider { big: false });
         if let Some(problems) = self.needs_attention() {
             blocks.extend([Block::Text(problems), Block::Divider { big: false }]);
         }

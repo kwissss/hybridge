@@ -108,6 +108,8 @@ pub struct SlashCommand {
     pub user: NonZeroU64,
     pub author: DiscordUser,
     pub roles: Vec<NonZeroU64>,
+    // None in a DM.
+    pub server: Option<NonZeroU64>,
 }
 
 // A member types into an option of a slash command, and Discord asks for suggestions.
@@ -126,6 +128,10 @@ pub struct ButtonPress {
     pub user: NonZeroU64,
     pub author: DiscordUser,
     pub roles: Vec<NonZeroU64>,
+    // Discord's Manage Server permission, which makes the member an admin as on /config.
+    pub manager: bool,
+    // None in a DM, such as on a waitlist offer.
+    pub server: Option<NonZeroU64>,
 }
 
 #[derive(Debug, PartialEq)]

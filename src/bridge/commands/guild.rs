@@ -185,6 +185,23 @@ pub const ACCEPT: Definition = officer(
     },
 );
 
+// Hypixel's invitation of the bridge account, from the Accept button in the log channel. It is
+// no slash command, and it has /accept's name because the game line is the same.
+pub const ACCEPT_INVITATION: Definition = Definition {
+    level: Level::Admin,
+    ..officer(
+        "accept",
+        "Accept invitation",
+        "Make the bridge account join the guild that invited it",
+        &[PLAYER],
+        Guild {
+            credit: false,
+            done: Some("Invitation accepted"),
+            ..plain(accept_line, joined)
+        },
+    )
+};
+
 pub const LEAVE: Definition = Definition {
     level: Level::Admin,
     ..officer(
@@ -413,6 +430,11 @@ fn rank_set(reply: &Reply) -> bool {
 
 fn accepted(reply: &Reply) -> bool {
     names_player(reply, &[" joined the guild!"])
+}
+
+// The guild announces the bridge account's own join.
+fn joined(reply: &Reply) -> bool {
+    reply.by_bridge && reply.line.contains(" joined the guild!")
 }
 
 fn slowed(reply: &Reply) -> bool {

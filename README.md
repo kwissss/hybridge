@@ -54,14 +54,16 @@ Commands work as slash commands, and with the prefix in the game and the bridge 
 The bridge account is the Minecraft account that Hybridge logs in with.
 
 1. Use a separate Minecraft account, not your own.
-2. Invite it to your guild. Hybridge accepts the invitation by itself.
+2. Invite it to your guild. On the first setup, Hybridge accepts the invitation by itself. Once the bridge account has been in a guild, Hybridge posts each invitation in the log channel, and an admin presses Accept there.
 3. Give it a guild rank as described in [Guild rank](#guild-rank).
 4. Keep its game language on English, and its guild join and leave notifications on.
 
 > [!WARNING]
 > Hypixel can ban a bridge account.
 
-On the first start, open the Microsoft login link from `/config` or the log, and log in with the bridge account.
+On the first start, press Log in on the first page of `/config`. Hybridge answers with the Microsoft login link in a reply that only you can see, and the log also has the link. Open it and log in with the bridge account.
+
+The Discord server where `/config` first opens becomes the bridge's server. Hybridge refuses `/config`, slash commands, and buttons from any other server.
 
 Until setup is done, the first page of `/config` shows a checklist, and the log channel gets a status card.
 

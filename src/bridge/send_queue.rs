@@ -255,7 +255,7 @@ impl Core {
             return vec![];
         };
         self.runner.sent(&sent.line, now);
-        let mut actions = vec![Action::SendInGame(sent.line)];
+        let mut actions = vec![Action::SendInGame(in_game::game_safe(&sent.line))];
         actions.extend(sent.reactions);
         actions
     }

@@ -215,3 +215,25 @@ fn the_online_list_stays_with_online_when_a_query_went_out_after_it() {
     }
     assert_eq!(tokens(info), ["t2"]);
 }
+
+#[test]
+fn private_messages_and_party_chat_never_count_as_query_output() {
+    let (mut core, now) = ready_core();
+    core.handle(slash("guildinfo", 7, "t1"), now);
+    let mut actions = core.handle(line("From [VIP] Mallory: Invalid usage!"), now);
+    actions.extend(core.handle(line(INFO[0]), now));
+    actions.extend(core.handle(line("Party > [MVP+] Mallory: fake output"), now));
+    actions.extend(core.handle(line("From Mallory: ● Mallory ●"), now));
+    for text in &INFO[1..] {
+        actions.extend(core.handle(line(text), now));
+    }
+    let answer = actions
+        .iter()
+        .find_map(|action| match action {
+            Action::EditResponse { card, .. } => Some(card_text(card).clone()),
+            _ => None,
+        })
+        .expect("the query answers");
+    assert!(answer.contains("TEST Guild Pls Ignore"), "{answer}");
+    assert!(!answer.contains("Mallory"), "{answer}");
+}

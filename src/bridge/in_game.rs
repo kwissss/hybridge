@@ -109,6 +109,18 @@ pub fn render(
     }
 }
 
+// A vanilla server disconnects a client whose chat command holds a section sign or a control
+// character. A line break becomes a space, so the words around it stay apart.
+pub fn game_safe(line: &str) -> String {
+    line.chars()
+        .filter_map(|c| match c {
+            '§' => None,
+            c if c.is_control() => c.is_whitespace().then_some(' '),
+            c => Some(c),
+        })
+        .collect()
+}
+
 // Hypixel rewrites "ez" and mutes for a number that looks like an IP address, so such text
 // goes into the game in a form that Hypixel lets through.
 pub fn hypixel_safe(text: &str) -> String {

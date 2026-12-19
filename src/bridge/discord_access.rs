@@ -2,8 +2,11 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::commands::failure_card;
 use super::setting::Settings;
-use super::{Action, Core};
+use super::{Action, Core, Interaction, Part, Response};
+
+const OTHER_SERVER: &str = "This bridge belongs to another Discord server.";
 
 // What the bot may do on one Discord server. The adapter sends it after each change that can
 // change it, and before each panel input.
@@ -21,14 +24,20 @@ pub struct BotAccess {
 }
 
 // The bot's access on each server that it is in. Only the bridge's server counts.
-#[derive(Default)]
 pub(super) struct DiscordAccess {
     servers: HashMap<NonZeroU64, BotAccess>,
-    // Where /config was used last.
-    config: Option<NonZeroU64>,
+    // Where /config was first used.
+    pinned: Option<NonZeroU64>,
 }
 
 impl DiscordAccess {
+    pub(super) fn new(pinned: Option<NonZeroU64>) -> Self {
+        Self {
+            servers: HashMap::new(),
+            pinned,
+        }
+    }
+
     fn holding(&self, channel: Option<NonZeroU64>) -> Option<NonZeroU64> {
         let channel = channel?;
         self.servers
@@ -116,36 +125,52 @@ impl Access<'_> {
 }
 
 impl Core {
-    // The bridge's server holds the guild channel. Until a guild channel is set, or while no
-    // server holds it, it is the server where /config was used last.
-    pub(super) fn access(&self) -> Access<'_> {
+    // The bridge's server is where /config was first used. Before that, a guild channel from a
+    // variable names it.
+    fn bridge_server(&self) -> Option<NonZeroU64> {
         let access = &self.discord_access;
-        let server = access
-            .holding(self.settings.guild_channel())
-            .or(access.config);
+        access
+            .pinned
+            .or_else(|| access.holding(self.settings.guild_channel()))
+    }
+
+    pub(super) fn access(&self) -> Access<'_> {
+        let server = self.bridge_server();
         Access {
             settings: &self.settings,
-            bot: server.and_then(|server| access.servers.get(&server)),
+            bot: server.and_then(|server| self.discord_access.servers.get(&server)),
         }
     }
 
     // The bot can be in more servers than the bridge's, and Manage Server in any of them would
-    // open the panel. A deleted guild channel is in no server, so the bridge's own server can
-    // still pick a new one. Before the setup, any server can.
+    // open the panel. Before the first /config, any server can.
     pub(super) fn is_other_server(&self, server: NonZeroU64) -> bool {
-        self.discord_access
-            .holding(self.settings.guild_channel())
-            .is_some_and(|bridge| bridge != server)
+        self.bridge_server().is_some_and(|bridge| bridge != server)
     }
 
-    // /config was used on a server that may set up the bridge.
-    pub(super) fn config_used(&mut self, server: NonZeroU64, now: Instant) -> Vec<Action> {
-        if self.is_other_server(server) {
+    // A slash command or a button from another server. A DM has no server.
+    pub(super) fn refuse_other_server(
+        &self,
+        server: Option<NonZeroU64>,
+        interaction: &Interaction,
+    ) -> Option<Vec<Action>> {
+        server.filter(|&server| self.is_other_server(server))?;
+        Some(vec![Action::Respond {
+            interaction: interaction.clone(),
+            response: Response::PrivateCard(failure_card("Not allowed", OTHER_SERVER)),
+        }])
+    }
+
+    // The server of the first panel that opens becomes the bridge's server.
+    pub(super) fn pin_server(&mut self, server: NonZeroU64, now: Instant) -> Vec<Action> {
+        if self.discord_access.pinned.is_some() {
             return vec![];
         }
         let able = self.able();
-        self.discord_access.config = Some(server);
-        self.start_able(able, now)
+        self.discord_access.pinned = Some(server);
+        let mut actions = vec![Action::Save(Part::BridgeServer(Some(server)))];
+        actions.extend(self.start_able(able, now));
+        actions
     }
 
     // A disabled feature starts once the bot may do what it needs.

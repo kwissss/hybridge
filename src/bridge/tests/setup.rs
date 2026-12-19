@@ -1,4 +1,4 @@
-use super::panel::{click, input, open, panel_of};
+use super::panel::{PANEL, click, input, open, panel_of};
 use super::*;
 
 const LINK: &str = "https://www.microsoft.com/link?otc=ABCD1234";
@@ -8,9 +8,13 @@ fn top(panel: &Panel) -> String {
     let lines: Vec<&str> = panel
         .blocks
         .iter()
-        .take_while(|block| !matches!(block, Block::Section { .. }))
+        .take_while(
+            |block| !matches!(block, Block::Section { button, .. } if button.id.contains(":area:")),
+        )
         .map(|block| match block {
-            Block::Header { text, .. } | Block::Text(text) => text.as_str(),
+            Block::Header { text, .. } | Block::Text(text) | Block::Section { text, .. } => {
+                text.as_str()
+            }
             Block::Divider { big: false } => "---",
             other => panic!("not in the top: {other:?}"),
         })
@@ -44,40 +48,108 @@ fn alerts(actions: &[Action]) -> Vec<&Action> {
         .collect()
 }
 
+// The overview of a public panel shows no link or code, because whoever opens the link picks
+// the bridge account.
 #[test]
-fn an_admin_sees_the_login_link_and_code_and_an_officer_does_not() {
+fn an_admin_sees_a_log_in_button_and_no_one_sees_the_link_on_the_panel() {
     let mut core = core_from(settings());
     let now = Instant::now();
     core.handle(Event::LoginPrompt(LINK.into()), now);
-    let shown = top(&open(&mut core, now));
+    let by_admin = open(&mut core, now);
     assert!(
-        shown.contains(&format!(
-            "❌ Log in the bridge account\nOpen {LINK} and log in with the bridge account.\nCode: **ABCD1234**"
-        )),
-        "{shown}"
+        by_admin.blocks.contains(&Block::Section {
+            text: "❌ Log in the bridge account".into(),
+            button: PanelButton {
+                id: format!("cfg:{PANEL}:login:account"),
+                label: "Log in".into(),
+                style: Style::Secondary,
+            },
+        }),
+        "{by_admin:?}"
     );
-    let by_officer = top(&officer_opens(&mut core, now));
+    let by_officer = officer_opens(&mut core, now);
     assert!(
-        by_officer.contains("❌ Log in the bridge account\n"),
-        "{by_officer}"
+        top(&by_officer).contains("❌ Log in the bridge account\n"),
+        "{by_officer:?}"
     );
-    assert!(!by_officer.contains("microsoft.com"), "{by_officer}");
-    assert!(!by_officer.contains("ABCD1234"), "{by_officer}");
+    for panel in [&by_admin, &by_officer] {
+        let shown = format!("{panel:?}");
+        assert!(!shown.contains("microsoft.com"), "{shown}");
+        assert!(!shown.contains("ABCD1234"), "{shown}");
+    }
+    assert!(
+        !format!("{by_officer:?}").contains(":login:"),
+        "{by_officer:?}"
+    );
 }
 
 #[test]
-fn an_open_panel_redraws_on_a_new_link_and_on_the_login() {
+fn log_in_answers_an_admin_with_the_link_and_code_only_they_see() {
     let mut core = core_from(settings());
     let now = Instant::now();
     core.handle(Event::LoginPrompt(LINK.into()), now);
     open(&mut core, now);
-    let newer = "https://www.microsoft.com/link?otc=WXYZ9876";
-    let prompted = core.handle(Event::LoginPrompt(newer.into()), now);
+    assert_eq!(
+        core.handle(click("login:account", &[], "b1"), now),
+        [Action::Respond {
+            interaction: Interaction {
+                id: NonZeroU64::new(901).unwrap(),
+                token: "b1".into(),
+            },
+            response: Response::PrivateCard(answer(
+                "Microsoft login",
+                &format!("Open {LINK} and log in with the bridge account.\nCode: **ABCD1234**"),
+                YELLOW,
+            )),
+        }]
+    );
+    // The private reply cannot edit the panel, so the panel closes with its own token.
+    let closed = core.handle(Event::Tick, now + Duration::from_secs(600));
+    assert!(
+        closed
+            .iter()
+            .any(|action| matches!(action, Action::EditPanel { token, .. } if token == "t1")),
+        "{closed:?}"
+    );
+}
+
+#[test]
+fn log_in_refuses_an_officer_or_a_member_without_the_link() {
+    let mut core = core_from(settings());
+    let now = Instant::now();
+    core.handle(Event::LoginPrompt(LINK.into()), now);
+    open(&mut core, now);
+    let control = format!("cfg:{PANEL}:login:account");
+    for roles in [&[OFFICER_ROLE][..], &[]] {
+        assert_eq!(
+            core.handle(input(&control, &[], roles, false, "b1"), now),
+            [Action::Respond {
+                interaction: Interaction {
+                    id: NonZeroU64::new(901).unwrap(),
+                    token: "b1".into(),
+                },
+                response: Response::PrivateCard(answer(
+                    "Settings",
+                    "Only admins can change settings.",
+                    RED,
+                )),
+            }],
+            "{roles:?}"
+        );
+    }
+}
+
+#[test]
+fn an_open_panel_redraws_on_the_first_link_and_on_the_login() {
+    let mut core = core_from(settings());
+    let now = Instant::now();
+    open(&mut core, now);
+    let prompted = core.handle(Event::LoginPrompt(LINK.into()), now);
     let [(token, panel)] = redrawn(&prompted)[..] else {
         panic!("{prompted:?}");
     };
     assert_eq!(token, "t1");
-    assert!(top(panel).contains("Code: **WXYZ9876**"), "{panel:?}");
+    assert!(format!("{panel:?}").contains(":login:account"), "{panel:?}");
     // The new link edited the panel, and the next edit can come 2 seconds later.
     let logged_in = core.handle(
         account_login("KRISTIAAAAAAAAAN"),
@@ -91,7 +163,7 @@ fn an_open_panel_redraws_on_a_new_link_and_on_the_login() {
         top(panel).contains("✅ Logged in as **KRISTIAAAAAAAAAN**\n"),
         "{panel:?}"
     );
-    assert!(!top(panel).contains("microsoft.com"), "{panel:?}");
+    assert!(!format!("{panel:?}").contains(":login:"), "{panel:?}");
 }
 
 #[test]
@@ -338,5 +410,21 @@ fn the_overview_reads_the_member_list_for_the_guild() {
     assert!(
         sends_over_time(&mut core, opened, now).contains(&Action::SendInGame("g members".into())),
         "the member list was not read"
+    );
+}
+
+#[test]
+fn after_a_guild_the_checklist_points_to_the_invitation_in_the_log_channel() {
+    let kept = Kept {
+        been_in_guild: true,
+        ..ranked_kept()
+    };
+    let (mut core, now) = ready_core_with((settings(), kept));
+    let shown = top(&open(&mut core, now));
+    assert!(
+        shown.contains(
+            "❌ Invite **KRISTIAAAAAAAAAN** to your guild, then press Accept on the invitation in the log channel\n"
+        ),
+        "{shown}"
     );
 }

@@ -132,6 +132,7 @@ impl Core {
             if level < area.page().level {
                 return private(input.interaction, refusal(area.page().level));
             }
+            let pinned = self.pin_server(input.server, now);
             let opened = self.area_opened(id, area, now);
             // A key that failed to answer before gets another check when someone looks.
             let mut checks = Vec::new();
@@ -164,6 +165,7 @@ impl Core {
             }];
             actions.extend(checks);
             actions.extend(opened);
+            actions.extend(pinned);
             return actions;
         }
         let Some((id, control)) = Control::parse(&input.control) else {
@@ -214,6 +216,14 @@ impl Core {
             }
             Control::Reset(_) | Control::CancelReset(_) => {}
             Control::CheckAgain(area) => actions.extend(self.check_again(*area, now)),
+            Control::Login => {
+                if let Some(card) = self.login_reply() {
+                    return vec![Action::Respond {
+                        interaction: input.interaction,
+                        response: Response::PrivateCard(card),
+                    }];
+                }
+            }
             Control::ConfirmReset(area) => {
                 for key in area.keys() {
                     actions.extend(self.change(id, key, key.default_value(), &input, now));

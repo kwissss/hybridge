@@ -3,48 +3,12 @@ use super::moderation::{
 };
 use super::*;
 
-// From research of Hypixel's guild invitation, not captured.
-const INVITATION: &str = "-----------------------------------------------------\n[MVP++] Steve has invited you to join their guild, MyGuild!\nClick here to accept or type /guild accept Steve!\n-----------------------------------------------------";
-
 fn admin_slash(name: &str, arguments: &[&str]) -> Event {
     let mut event = officer_slash(name, arguments, "t1");
     if let Event::SlashCommand(slash) = &mut event {
         slash.roles = vec![NonZeroU64::new(ADMIN_ROLE).unwrap()];
     }
     event
-}
-
-#[test]
-fn an_account_in_no_guild_accepts_an_invitation_at_once() {
-    let (mut core, now) = ready_core();
-    let (sent, rest): (Vec<Action>, Vec<Action>) = core
-        .handle(line(INVITATION), now)
-        .into_iter()
-        .partition(|action| matches!(action, Action::SendInGame(_)));
-    assert_eq!(
-        rest,
-        [alert(
-            "The bridge account accepts Steve's invitation to join MyGuild.",
-            YELLOW
-        )]
-    );
-    // The online line right after shows whether the account joined.
-    assert_eq!(
-        sends_over_time(&mut core, sent, now),
-        [Action::SendInGame("g accept Steve".into()), online_line(),]
-    );
-}
-
-#[test]
-fn an_account_in_a_guild_ignores_invitations() {
-    let (mut core, now) = ready_core();
-    core.handle(
-        line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online."),
-        now,
-    );
-    let actions = core.handle(line(INVITATION), now);
-    assert_eq!(actions, []);
-    assert_eq!(sends_over_time(&mut core, actions, now), []);
 }
 
 // The captured online list names the guild.

@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use super::{Argument, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, Run, failure_card};
 use crate::bridge::cards::GREEN;
-use crate::bridge::inactivity::NoticeChange;
+use crate::bridge::inactivity::{LONGEST_REASON, NoticeChange};
 use crate::bridge::{Action, Caller, Card, Core, Link, Requester, Response, durations};
 
 pub const INACTIVITY: Definition = Definition {
@@ -23,7 +23,7 @@ pub const INACTIVITY: Definition = Definition {
         Argument {
             name: "reason",
             description: "Why you are away",
-            max_length: 100,
+            max_length: LONGEST_REASON,
             required: false,
             kind: Kind::Text,
         },

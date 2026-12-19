@@ -176,10 +176,11 @@ impl Output {
             }
             return Some(self.done());
         }
-        let chat = matches!(
-            chat_line::parse(line),
-            Some(ChatLine::Message { .. } | ChatLine::GuildNotification { .. })
-        );
+        let chat = chat_line::other_chat(line)
+            || matches!(
+                chat_line::parse(line),
+                Some(ChatLine::Message { .. } | ChatLine::GuildNotification { .. })
+            );
         if self.open && !chat {
             self.online.extend(online);
             self.lines.push(line.trim_end().to_string());
