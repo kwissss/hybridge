@@ -116,7 +116,12 @@ async fn main() -> ExitCode {
     let panel_poster = Arc::new(PanelPoster::new(discord.clone()));
     let member_finder = Arc::new(MemberFinder::new(discord.clone()));
     let wall_start = SystemTime::now();
-    let settings = Settings::new(api_key.is_some(), wall_start, &config.settings);
+    let settings = Settings::new(
+        api_key.is_some(),
+        wall_start,
+        config.discord.server.value,
+        &config.settings,
+    );
     let core = Core::new(settings, store.kept(wall_start));
     let (store_jobs, mut store_worker) = store::spawn(store.clone(), priority.clone());
     let shutdown = events.clone();

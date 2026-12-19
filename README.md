@@ -69,6 +69,8 @@ When the bot is removed from the bridge's server, Hybridge forgets that server. 
 
 To move the bridge to another server, an admin presses **Move to another server** on the Bridge page of `/config`, and then **Move**. Hybridge forgets the server and clears the same settings as for a removal, and the sign-up message shows that the waitlist is closed. The next `/config` in any server makes that server the bridge's server.
 
+The variable `HYBRIDGE__DISCORD__SERVER` can name the bridge's server by its ID instead. Then the variable always wins: Hybridge ignores the server that it stored and stores none, the Bridge page has no **Move to another server**, and a removal from a server clears nothing.
+
 Until setup is done, the first page of `/config` shows a checklist, and the log channel gets a status card.
 
 To keep Hypixel from muting the bridge account, Hybridge cuts a Discord message to four lines in the game and breaks up numbers that look like an IP address.
@@ -137,6 +139,7 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | Setting | Variable | Default |
 | --- | --- | --- |
 | `discord.token` | `HYBRIDGE__DISCORD__TOKEN` | required |
+| `discord.server` | `HYBRIDGE__DISCORD__SERVER` | none, the server where `/config` first opens |
 | `discord.guild_channel` | `HYBRIDGE__DISCORD__GUILD_CHANNEL` | none |
 | `discord.officer_channel` | `HYBRIDGE__DISCORD__OFFICER_CHANNEL` | none |
 | `discord.log_channel` | `HYBRIDGE__DISCORD__LOG_CHANNEL` | none |

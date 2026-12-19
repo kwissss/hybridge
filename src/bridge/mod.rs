@@ -316,7 +316,10 @@ impl Core {
             role_sync: RoleSync::new(given_join_roles),
             mutes: Mutes::new(mutes),
             panels: Panels::new(history),
-            discord_access: DiscordAccess::new(bridge_server),
+            // The variable's server leaves the kept one as it is.
+            discord_access: DiscordAccess::new(
+                bridge_server.filter(|_| settings.server().is_none()),
+            ),
             last_seen: LastSeen::new(last_seen),
             directory: Directory::new(player_names),
             bans: Bans::new(bans),

@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::io;
+use std::num::NonZeroU64;
 
 use crate::bridge::{KEYS, Key, SettingValue};
 
@@ -42,6 +43,7 @@ impl Config {
         }
         let mut rows = vec![
             row("discord.token", &self.discord.token),
+            row("discord.server", &self.discord.server),
             row("hypixel.api_key", &self.hypixel.api_key),
             row("metrics.enabled", &self.metrics.enabled),
             row("metrics.port", &self.metrics.port),
@@ -62,6 +64,8 @@ pub struct Hypixel {
 #[derive(Debug)]
 pub struct Discord {
     pub token: Setting<Secret>,
+    // The bridge's Discord server, which wins over the server that /config pinned.
+    pub server: Setting<Option<NonZeroU64>>,
 }
 
 #[derive(Debug)]
@@ -321,6 +325,7 @@ pub fn resolve(
         errors,
     };
     let token = r.required("discord", "token");
+    let server = r.optional("discord", "server", None);
     let settings = KEYS.into_iter().map(|key| r.setting(key)).collect();
     let hypixel = Hypixel {
         api_key: r.optional("hypixel", "api_key", None),
@@ -340,7 +345,7 @@ pub fn resolve(
     }
     match token {
         Some(token) if r.errors.is_empty() => Ok(Config {
-            discord: Discord { token },
+            discord: Discord { token, server },
             hypixel,
             metrics,
             otlp,

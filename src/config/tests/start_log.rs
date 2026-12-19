@@ -17,6 +17,7 @@ fn rows_show_values_and_sources_without_secrets() {
         row("discord.guild_channel"),
         Some(("1234567890", "HYBRIDGE__DISCORD__GUILD_CHANNEL"))
     );
+    assert_eq!(row("discord.server"), Some(("none", "default")));
     assert_eq!(row("metrics.port"), Some(("9090", "default")));
     assert_eq!(row("commands.prefix"), Some(("!", "default")));
     assert_eq!(row("discord.officer_channel"), Some(("none", "default")));
@@ -42,7 +43,7 @@ fn rows_show_values_and_sources_without_secrets() {
         row("guild_notifications.logins"),
         Some(("latest", "default"))
     );
-    assert_eq!(rows.len(), 47);
+    assert_eq!(rows.len(), 48);
     assert!(!format!("{rows:?}").contains("t0ken"));
 }
 

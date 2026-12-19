@@ -341,3 +341,29 @@ fn moving_to_another_server_asks_first_and_forgets_the_server() {
         [&Action::Save(Part::BridgeServer(Some(OTHER_SERVER)))]
     );
 }
+
+// The variable's server wins over the kept one, which then stays as it is.
+#[test]
+fn the_server_from_a_variable_wins_and_never_moves() {
+    let (settings, kept) = pinned();
+    let kept = Kept {
+        bridge_server: Some(OTHER_SERVER),
+        ..kept
+    };
+    let mut core = core_from((settings.with_server(Some(SERVER)), kept));
+    let now = Instant::now();
+    assert_eq!(
+        core.handle(manager_on(OTHER_SERVER, "t1"), now),
+        panel_refusal("t1", OTHER_SERVER_TEXT)
+    );
+    let opened = core.handle(manager_on(SERVER, "t2"), now);
+    assert_eq!(pins(&opened), Vec::<&Action>::new());
+    let page = core.handle(click("area:bridge_topic", &[], "b1"), now);
+    assert!(
+        !labels(panel_of(&page)).contains(&"Move to another server"),
+        "{page:?}"
+    );
+    for server in [SERVER, OTHER_SERVER] {
+        assert_eq!(core.handle(Event::RemovedFromServer(server), now), []);
+    }
+}
