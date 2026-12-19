@@ -107,8 +107,10 @@ fn channel(feature: Feature, area: Area, channel: Option<NonZeroU64>, what: &'st
 pub(super) struct Disabled {
     pub(super) feature: Feature,
     pub(super) area: Area,
-    // What is off, or what to grant to turn it on.
-    pub(super) line: String,
+    // The feature and its verb, such as "Role sync is".
+    what: &'static str,
+    // What to grant to turn it on, such as "until the bot has Manage Roles.".
+    until: String,
     // A permission in the game, which Check again tries at once.
     pub(super) permission: Option<GamePermission>,
 }
@@ -254,7 +256,8 @@ impl Core {
                 Some(Disabled {
                     feature: row.feature,
                     area: row.area,
-                    line: self.disabled_line(&row)?,
+                    what: row.what,
+                    until: self.disabled_until(&row)?,
                     permission: match row.need {
                         Need::Game(permission) => Some(permission),
                         _ => None,
@@ -264,32 +267,28 @@ impl Core {
             .collect()
     }
 
-    fn disabled_line(&self, row: &Row) -> Option<String> {
-        let what = row.what;
+    fn disabled_until(&self, row: &Row) -> Option<String> {
         match &row.need {
-            Need::Post(channel) => channel.map(|channel| {
-                format!("{what} off until the bot can view and post in <#{channel}>.")
-            }),
-            Need::Discord(permission, _) => {
-                Some(format!("{what} off until the bot has {permission}."))
+            Need::Post(channel) => {
+                channel.map(|channel| format!("until the bot can view and post in <#{channel}>."))
             }
+            Need::Discord(permission, _) => Some(format!("until the bot has {permission}.")),
             Need::Webhooks(channels) => channels
                 .iter()
                 .find(|&&channel| !self.access().manage_webhooks(channel))
-                .map(|channel| {
-                    format!("{what} off until the bot has Manage Webhooks in <#{channel}>.")
-                }),
+                .map(|channel| format!("until the bot has Manage Webhooks in <#{channel}>.")),
             Need::Game(permission) => Some(format!(
-                "{what} off until the bridge account has {} in `/g permissions`.",
+                "until the bridge account has {} in `/g permissions`.",
                 permission.name()
             )),
         }
     }
 
+    // The sentences as the overview and the status card list them.
     pub(super) fn disabled_lines(&self) -> Vec<String> {
         self.disabled()
             .into_iter()
-            .map(|disabled| disabled.line)
+            .map(|disabled| format!("{} off {}", disabled.what, disabled.until))
             .collect()
     }
 
@@ -400,25 +399,23 @@ impl Core {
         if disabled.is_empty() {
             return None;
         }
-        let lines: Vec<String> = disabled
-            .iter()
-            .map(|disabled| format!("**⚠️ {}**", disabled.line))
-            .collect();
-        Some(disabled_block(panel, area, &disabled, lines.join("\n")))
+        Some(disabled_block(panel, area, &disabled))
     }
 }
 
 // The lines of the setting's disabled features, under its row.
 pub(super) fn disabled_under(panel: NonZeroU64, key: Key, disabled: &[Disabled]) -> Block {
-    let lines: Vec<&str> = disabled
-        .iter()
-        .map(|disabled| disabled.line.as_str())
-        .collect();
-    disabled_block(panel, key.page(), disabled, lines.join("\n"))
+    disabled_block(panel, key.page(), disabled)
 }
 
-// The lines, beside a "Check again" button while one of them needs a permission in the game.
-fn disabled_block(panel: NonZeroU64, area: Area, disabled: &[Disabled], text: String) -> Block {
+// The lines on the page, each a quote with what is off in bold, beside a "Check again" button
+// while one of them needs a permission in the game.
+fn disabled_block(panel: NonZeroU64, area: Area, disabled: &[Disabled]) -> Block {
+    let text = disabled
+        .iter()
+        .map(|disabled| format!("> ⚠️ **{} off** {}", disabled.what, disabled.until))
+        .collect::<Vec<_>>()
+        .join("\n");
     if disabled
         .iter()
         .any(|disabled| disabled.permission.is_some())

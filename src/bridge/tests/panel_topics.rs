@@ -169,8 +169,8 @@ fn the_bridge_page_shows_no_guild_once_the_account_is_outside_it() {
     );
 }
 
-// Emojis mark the overview, the topics and the sections of a topic page that lead to a page.
-// Every page has a divider under its title.
+// Emojis mark the overview, the topics and the sections of a topic page that lead to a page, and
+// the ↳ of a setting that belongs to a switch is no emoji. Every page has a divider under its title.
 #[test]
 fn only_topics_and_their_sections_have_emojis_and_every_title_has_a_divider_under_it() {
     let (mut core, now) = ranked_core_with(settings());
@@ -202,7 +202,7 @@ fn only_topics_and_their_sections_have_emojis_and_every_title_has_a_divider_unde
         for block in &panel.blocks {
             if let Block::Section { text, button } = block {
                 let first = text
-                    .trim_start_matches(['#', '*', ' '])
+                    .trim_start_matches(['#', '*', ' ', '↳'])
                     .chars()
                     .next()
                     .unwrap();

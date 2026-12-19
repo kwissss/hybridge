@@ -47,7 +47,7 @@ fn a_waitlist_channel_without_access_shows_disabled_and_opens_once_the_bot_can_p
     );
     assert!(
         text(panel_of(&actions))
-            .contains("Waitlist is off until the bot can view and post in <#50>."),
+            .contains("> ⚠️ **Waitlist is off** until the bot can view and post in <#50>."),
         "{actions:?}"
     );
     let granted = untagged(core.handle(channels(&[(SIGN_UP_CHANNEL, true)]), now));
@@ -58,7 +58,7 @@ fn a_waitlist_channel_without_access_shows_disabled_and_opens_once_the_bot_can_p
         })),
         "{granted:?}"
     );
-    assert!(!page(&mut core, "joining", now).contains("is off until"));
+    assert!(!page(&mut core, "joining", now).contains("is off**"));
 }
 
 #[test]
@@ -75,7 +75,8 @@ fn a_page_with_a_disabled_feature_turns_yellow() {
     };
     let joining = open(&mut core, "joining");
     assert!(
-        text(&joining).contains("Waitlist is off until the bot can view and post in <#50>."),
+        text(&joining)
+            .contains("> ⚠️ **Waitlist is off** until the bot can view and post in <#50>."),
         "{joining:?}"
     );
     assert_eq!(joining.color, YELLOW);

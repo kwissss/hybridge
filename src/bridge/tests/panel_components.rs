@@ -368,8 +368,8 @@ fn a_bridge_with_disabled_features_draws_every_page_within_discords_component_li
     );
     let joining = super::feature_permissions::page(&mut core, "joining", now);
     assert!(
-        joining.contains("Auto-accept is off until")
-            && joining.contains("Waitlist is off until")
+        joining.contains("**Auto-accept is off** until")
+            && joining.contains("**Waitlist is off** until")
             && joining.contains("### Waitlist"),
         "{joining}"
     );

@@ -148,7 +148,7 @@ fn a_setting_hides_while_the_switch_that_it_needs_is_off() {
         "joining",
         Key::Welcome,
         Key::WelcomeTemplate,
-        "**Welcome message",
+        "**↳ Welcome message",
     )];
     let from_variable = |key: Key| {
         let var = format!("HYBRIDGE__{}", key.name().to_uppercase());
@@ -285,13 +285,86 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
     }
 }
 
+// A setting that belongs to a switch shows right under the switch's row, with ↳ before its title
+// and the switch's name at the start of its line, whether the panel or a variable sets either one.
+// A variable's setting shows its value in its title, so the welcome message's line leaves it out.
+#[test]
+fn a_setting_that_belongs_to_a_switch_shows_under_it() {
+    let welcome = "For welcome: `Welcome to the guild, {player}!`";
+    let cases = [
+        (
+            "joining",
+            Key::AutoAccept,
+            Key::MinLevel,
+            ("**Auto-accept", "**↳ Minimum level"),
+            ["For auto-accept: only players at this SkyBlock level or higher."; 2],
+        ),
+        (
+            "joining",
+            Key::Welcome,
+            Key::WelcomeTemplate,
+            ("**Welcome", "**↳ Welcome message"),
+            [welcome, "For welcome."],
+        ),
+        (
+            "nicknames",
+            Key::SyncNicknames,
+            Key::NicknameExemptRoles,
+            ("**Nickname sync", "**↳ Exceptions"),
+            ["For nickname sync: members with these roles keep their own nickname."; 2],
+        ),
+    ];
+    let from_variable = |key: Key| {
+        let var = format!("HYBRIDGE__{}", key.name().to_uppercase());
+        (key, Source::Env { var })
+    };
+    let switched_on = settings()
+        .with_auto_accept(true)
+        .with_welcome(true)
+        .with_sync_nicknames(true);
+    for (page, switch, setting, (switch_title, title), [line, locked_line]) in cases {
+        for (switch_locked, setting_locked) in
+            [(false, false), (true, false), (false, true), (true, true)]
+        {
+            let sources = [(switch, switch_locked), (setting, setting_locked)]
+                .into_iter()
+                .filter(|(_, locked)| *locked)
+                .map(|(key, _)| from_variable(key))
+                .collect();
+            let (mut core, now) = ready_core_with(switched_on.clone().with_sources(sources));
+            let opened = core.handle(
+                input(&format!("open:{page}"), &[], &[ADMIN_ROLE], false, "t1"),
+                now,
+            );
+            let texts: Vec<&str> = panel_of(&opened)
+                .blocks
+                .iter()
+                .map(|block| match block {
+                    Block::Text(text) | Block::Section { text, .. } => text.as_str(),
+                    _ => "",
+                })
+                .collect();
+            let case = format!(
+                "{setting:?}, switch locked {switch_locked}, setting locked {setting_locked}: {texts:#?}"
+            );
+            let row = texts
+                .iter()
+                .position(|text| text.starts_with(title))
+                .unwrap_or_else(|| panic!("{case}"));
+            assert!(texts[row - 1].starts_with(switch_title), "{case}");
+            let expected = if setting_locked { locked_line } else { line };
+            assert_eq!(texts[row].lines().nth(1), Some(expected), "{case}");
+        }
+    }
+}
+
 // Nickname sync and auto-accept act as soon as they turn on, so the settings that limit them stay
 // in view to be set before that.
 #[test]
 fn limits_show_while_their_switch_is_off() {
     for (page, title) in [
-        ("nicknames", "**Exceptions"),
-        ("joining", "**Minimum level"),
+        ("nicknames", "**↳ Exceptions"),
+        ("joining", "**↳ Minimum level"),
     ] {
         let (mut core, now) = ready_core_with(settings());
         let opened = core.handle(

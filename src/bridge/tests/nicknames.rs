@@ -199,7 +199,7 @@ fn without_manage_nicknames_nobody_is_renamed_until_the_bot_gets_it() {
         later,
     )));
     assert!(
-        page.contains("Nickname sync is off until the bot has Manage Nicknames."),
+        page.contains("> ⚠️ **Nickname sync is off** until the bot has Manage Nicknames."),
         "{page}"
     );
     let granted: Vec<Action> = core

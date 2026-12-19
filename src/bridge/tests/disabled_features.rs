@@ -78,7 +78,7 @@ const INFO: &str = "g info";
 const GATED: [Gated; 12] = [
     Gated {
         page: "channels",
-        line: "The guild channel is off until the bot can view and post in <#42>.",
+        line: "> ⚠️ **The guild channel is off** until the bot can view and post in <#42>.",
         under: Some("Guild channel"),
         withheld: || withheld_channel((settings(), ranked_kept()), 42),
         grant: || channels(&[(42, true)]),
@@ -86,7 +86,7 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "channels",
-        line: "The officer channel is off until the bot can view and post in <#43>.",
+        line: "> ⚠️ **The officer channel is off** until the bot can view and post in <#43>.",
         under: Some("Officer channel"),
         withheld: || withheld_channel((settings(), ranked_kept()), 43),
         grant: || channels(&[(43, true)]),
@@ -94,7 +94,7 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "channels",
-        line: "Guild notifications are off until the bot can view and post in <#44>.",
+        line: "> ⚠️ **Guild notifications are off** until the bot can view and post in <#44>.",
         under: Some("Guild notifications"),
         withheld: || {
             let start = settings().with_notification_channel(Some(OTHER_CHANNEL));
@@ -108,7 +108,7 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "bridge_topic",
-        line: "The log channel is off until the bot can view and post in <#45>.",
+        line: "> ⚠️ **The log channel is off** until the bot can view and post in <#45>.",
         under: Some("Log"),
         withheld: || withheld_channel((settings(), ranked_kept()), 45),
         grant: || channels(&[(45, true)]),
@@ -121,7 +121,7 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "joining",
-        line: "Waitlist is off until the bot can view and post in <#50>.",
+        line: "> ⚠️ **Waitlist is off** until the bot can view and post in <#50>.",
         under: Some("Waitlist"),
         withheld: || {
             let (mut core, now) = ready_core();
@@ -137,7 +137,7 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "roles",
-        line: "Role sync is off until the bot has Manage Roles.",
+        line: "> ⚠️ **Role sync is off** until the bot has Manage Roles.",
         under: None,
         withheld: || {
             let (mut core, now) =
@@ -158,7 +158,7 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "messages",
-        line: "The chat style is off until the bot has Manage Webhooks in <#43>.",
+        line: "> ⚠️ **The chat style is off** until the bot has Manage Webhooks in <#43>.",
         under: Some("Chat style"),
         withheld: || {
             let start = synced(settings().with_chat_style(ChatStyle::Player));
@@ -190,7 +190,7 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "nicknames",
-        line: "Nickname sync is off until the bot has Manage Nicknames.",
+        line: "> ⚠️ **Nickname sync is off** until the bot has Manage Nicknames.",
         under: Some("Nickname sync"),
         withheld: || {
             let (mut core, now) = connected_core_with(synced(settings().with_sync_nicknames(true)));
@@ -212,7 +212,7 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "joining",
-        line: "Auto-accept is off until the bridge account has Invite members in `/g permissions`.",
+        line: "> ⚠️ **Auto-accept is off** until the bridge account has Invite members in `/g permissions`.",
         under: Some("Auto-accept"),
         withheld: || {
             let (mut core, now) = connected_core_with(auto_accept(0));
@@ -226,7 +226,7 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "joining",
-        line: "Waitlist is off until the bridge account has Invite members in `/g permissions`.",
+        line: "> ⚠️ **Waitlist is off** until the bridge account has Invite members in `/g permissions`.",
         under: Some("Waitlist"),
         withheld: || {
             let (mut core, now) = core_with_offer();
@@ -242,7 +242,7 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "bans",
-        line: "Kicking banned players is off until the bridge account has Kick Members in `/g permissions`.",
+        line: "> ⚠️ **Kicking banned players is off** until the bridge account has Kick Members in `/g permissions`.",
         under: None,
         withheld: || {
             let (mut core, now) = core_with_ban(ban("griefing", None));
@@ -262,7 +262,7 @@ const GATED: [Gated; 12] = [
     },
     Gated {
         page: "auto_ranks",
-        line: "Automatic ranks are off until the bridge account has Change ranks in `/g permissions`.",
+        line: "> ⚠️ **Automatic ranks are off** until the bridge account has Change ranks in `/g permissions`.",
         under: Some("Automatic ranks"),
         withheld: || {
             let rules = vec![
@@ -295,8 +295,8 @@ fn block_text(block: &Block) -> Option<&str> {
     }
 }
 
-// Whether the page shows the line once: in bold after ⚠️ right under the page's heading, or on
-// its own line under the setting's row, whose title then starts with ⚠️.
+// Whether the page shows the line once: right under the page's heading, or on its own line under
+// the setting's row, whose title then starts with ⚠️.
 fn placed(panel: &Panel, gated: &Gated) -> bool {
     let line = gated.line;
     let Some(at) = panel
@@ -309,7 +309,7 @@ fn placed(panel: &Panel, gated: &Gated) -> bool {
     let shown = block_text(&panel.blocks[at]).unwrap_or_default();
     text(panel).matches(line).count() == 1
         && match gated.under {
-            None => at == 1 && shown.contains(&format!("**⚠️ {line}**")),
+            None => at == 1 && shown.lines().any(|shown| shown == line),
             Some(title) => {
                 let row = panel.blocks[..at].iter().rev().find_map(block_text);
                 row.is_some_and(|row| row.starts_with(&format!("**⚠️ {title}**")))

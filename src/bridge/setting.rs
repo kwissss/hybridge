@@ -78,7 +78,7 @@ settings! {
         "discord.nickname_exempt_roles", "nickname exempt roles", Nicknames, None,
         field(
             "Exceptions",
-            "Members with these roles keep their own nickname.",
+            "members with these roles keep their own nickname.",
             "Roles that keep their nickname",
         );
     AutoLink auto_link with_auto_link: Flag(bool) = true,
@@ -125,7 +125,7 @@ settings! {
         short_form("Minimum SkyBlock level", "Level for auto-accept, 0 for none", 3),
         on_button(
             "Minimum level",
-            "Auto-accept takes only players at this SkyBlock level or higher.",
+            "only players at this SkyBlock level or higher.",
         );
     Welcome welcome with_welcome: Flag(bool) = false,
         "joining.welcome", "welcome message", Joining, None,
@@ -215,23 +215,33 @@ settings! {
         on_button("SkyBlock updates", "Posts each new SkyBlock version.");
 }
 
+// The switch that a setting belongs to. The panel draws the setting right under the switch, and
+// the core reads the setting only while the switch is on.
+pub(super) struct Belongs {
+    pub(super) switch: Key,
+    // Whether the setting hides in the panel while the switch is off.
+    pub(super) hides: bool,
+}
+
 impl Key {
-    // The switch that the setting needs: the core reads the setting only while the switch is on.
-    // Nickname exceptions and the minimum level need their switch but stay shown: nickname sync
-    // and auto-accept act as soon as they turn on, so admins set these first.
-    fn needs(self) -> Option<Key> {
-        match self {
-            Key::WelcomeTemplate => Some(Key::Welcome),
-            _ => None,
-        }
+    // Nickname exceptions and the minimum level stay shown while their switch is off: nickname
+    // sync and auto-accept act as soon as they turn on, so admins set these first.
+    pub(super) fn belongs(self) -> Option<Belongs> {
+        let (switch, hides) = match self {
+            Key::MinLevel => (Key::AutoAccept, false),
+            Key::WelcomeTemplate => (Key::Welcome, true),
+            Key::NicknameExemptRoles => (Key::SyncNicknames, false),
+            _ => return None,
+        };
+        Some(Belongs { switch, hides })
     }
 }
 
 impl Settings {
-    // A setting that needs a switch is out of use, and hides in the panel, while the switch is off.
     pub(super) fn in_use(&self, key: Key) -> bool {
-        key.needs()
-            .is_none_or(|switch| self.get(switch) == SettingValue::Flag(true))
+        key.belongs()
+            .filter(|belongs| belongs.hides)
+            .is_none_or(|belongs| self.get(belongs.switch) == SettingValue::Flag(true))
     }
 
     pub fn new(
