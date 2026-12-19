@@ -112,8 +112,7 @@ impl Core {
             if let Some(channel) = self.settings.guild_channel() {
                 let section = format!("### 🎉 {}", escaped(&text));
                 let card = Card::new(GREEN, Some(joined.uuid), vec![section], Vec::new());
-                actions
-                    .extend(self.post_after_batches(channel, Action::PostCard { channel, card }));
+                actions.extend(self.post_now(channel, card));
             }
             self.answer_in_game(Some(Chat::Guild), text);
         }

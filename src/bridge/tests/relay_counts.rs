@@ -54,28 +54,9 @@ fn chat_lines_count_when_their_post_goes_to_discord() {
     ];
     for (name, text, expected) in cases {
         let (mut core, now) = settled_core();
-        let before = core.handle(line(text), now);
-        assert_eq!(counts(before), [], "{name}: before the post");
-        let posted = core.handle(Event::Tick, now + Duration::from_secs(1));
+        let posted = core.handle(line(text), now);
         assert_eq!(counts(posted), expected, "{name}");
     }
-}
-
-#[test]
-fn a_post_counts_each_chat_line_in_it() {
-    let (mut core, now) = settled_core();
-    let mut actions = Vec::new();
-    for text in ["one", "two", "three"] {
-        actions.extend(core.handle(line(&format!("Guild > [VIP] Steve [Member]: {text}")), now));
-    }
-    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
-    assert_eq!(
-        counts(actions),
-        [Relayed {
-            chat: Chat::Guild,
-            messages: 3,
-        }]
-    );
 }
 
 #[test]
@@ -89,18 +70,13 @@ fn one_channel_for_both_chats_counts_each_chat() {
     ] {
         actions.extend(core.handle(line(text), now));
     }
-    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+    let relayed = |chat| Relayed { chat, messages: 1 };
     assert_eq!(
         counts(actions),
         [
-            Relayed {
-                chat: Chat::Guild,
-                messages: 2,
-            },
-            Relayed {
-                chat: Chat::Officer,
-                messages: 1,
-            },
+            relayed(Chat::Guild),
+            relayed(Chat::Officer),
+            relayed(Chat::Guild)
         ]
     );
 }
@@ -108,8 +84,7 @@ fn one_channel_for_both_chats_counts_each_chat() {
 #[test]
 fn bridge_answers_do_not_count() {
     let (mut core, now) = settled_core_with(knows_steve());
-    let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !help"), now);
-    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+    let actions = core.handle(line("Guild > [VIP] Steve [Member]: !help"), now);
     let posts = actions
         .iter()
         .filter(|action| matches!(action, Action::PostChat(_)))
@@ -127,8 +102,7 @@ fn bridge_answers_do_not_count() {
 #[test]
 fn a_chat_line_without_its_bridge_channel_does_not_count() {
     let (mut core, now) = settled_core_with(settings().with_officer_channel(None));
-    let mut actions = core.handle(line("Officer > [VIP] Steve [Officer]: hi"), now);
-    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+    let actions = core.handle(line("Officer > [VIP] Steve [Officer]: hi"), now);
     assert_eq!(counts(actions), []);
 }
 

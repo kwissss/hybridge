@@ -74,7 +74,11 @@ impl Core {
                         colors: name_colors(&rank, &tag, &colors),
                         rank: rank.map(|(rank, _)| rank),
                         tag: tag.map(|(tag, _)| tag),
-                        lookup: Author::Finding(number),
+                        // The post goes out before the lookup, so a known name's head
+                        // must not wait for it.
+                        lookup: self
+                            .uuid_of(&name)
+                            .map_or(Author::Finding(number), Author::Found),
                     }),
                     text: message,
                 };
@@ -90,7 +94,7 @@ impl Core {
         let Some(channel) = self.bridge_channel(chat) else {
             return vec![];
         };
-        self.add_to_batch(channel, line, Some(chat), now)
+        self.post_line(channel, line, Some(chat), now)
     }
 }
 

@@ -92,12 +92,11 @@ fn uuid_fetches(actions: &[Action]) -> usize {
 fn a_reply_to_a_player_post_names_the_author_whom_the_line_looked_up() {
     for mojang_first in [false, true] {
         let (mut core, now) = ready_core_with(settings().with_chat_look(ChatLook::AsPlayer));
-        core.handle(command_line("hi all"), now);
+        let actions = core.handle(command_line("hi all"), now);
         if mojang_first {
             core.handle(mojang("Steve"), now);
         }
         let later = now + Duration::from_secs(1);
-        let actions = core.handle(Event::Tick, later);
         let post = MessageRef {
             channel: GUILD_CHANNEL,
             message: POST,
@@ -138,10 +137,8 @@ fn card_with_time() -> Settings {
 fn a_card_post_of_an_unknown_author_waits_for_the_head_from_the_lines_lookup() {
     let (mut core, now) = ready_core_with(card_with_time());
     core.handle(listed(&[(STEVE.as_str(), 77)]), now);
-    core.handle(command_line("hi all"), now);
-    let later = now + Duration::from_secs(1);
-    let held = core.handle(Event::Tick, later);
-    assert_eq!(uuid_fetches(&held), 0, "{held:?}");
+    let held = core.handle(command_line("hi all"), now);
+    assert_eq!(uuid_fetches(&held), 1, "{held:?}");
     assert!(
         !held
             .iter()
@@ -159,7 +156,7 @@ fn a_card_post_of_an_unknown_author_waits_for_the_head_from_the_lines_lookup() {
         ..notification("", GRAY)
     };
     assert_eq!(
-        without_saves(core.handle(mojang("Steve"), later)),
+        without_saves(core.handle(mojang("Steve"), now)),
         [Action::PostChat(ChatPost {
             channel: GUILD_CHANNEL,
             lines: RelayedLines::Card(expected),
@@ -198,9 +195,7 @@ fn head_card_post(head: Option<CardHead>) -> Action {
 #[test]
 fn a_head_card_post_of_an_unknown_author_waits_for_the_thumbnail_from_the_lines_lookup() {
     let (mut core, now) = ready_core_with(card_with_time().with_card_head(HeadSize::Large));
-    core.handle(command_line("hi all"), now);
-    let later = now + Duration::from_secs(1);
-    let held = core.handle(Event::Tick, later);
+    let held = core.handle(command_line("hi all"), now);
     assert!(
         !held
             .iter()
@@ -208,7 +203,7 @@ fn a_head_card_post_of_an_unknown_author_waits_for_the_thumbnail_from_the_lines_
         "{held:?}"
     );
     assert_eq!(
-        without_saves(core.handle(mojang("Steve"), later)),
+        without_saves(core.handle(mojang("Steve"), now)),
         [head_card_post(Some(CardHead::Thumbnail(STEVE)))]
     );
 }
@@ -218,20 +213,17 @@ fn a_head_card_post_of_an_unknown_author_waits_for_the_thumbnail_from_the_lines_
 fn a_head_card_post_goes_without_the_thumbnail_when_mojang_cannot_name_the_author_in_time() {
     let (mut core, now) = ready_core_with(card_with_time().with_card_head(HeadSize::Large));
     core.handle(command_line("hi all"), now);
-    let later = now + Duration::from_secs(1);
-    core.handle(Event::Tick, later);
     assert_eq!(
-        without_saves(core.handle(no_player("steve"), later)),
+        without_saves(core.handle(no_player("steve"), now)),
         [head_card_post(None)]
     );
 
     let (mut core, now) = ready_core_with(card_with_time().with_card_head(HeadSize::Large));
     core.handle(command_line("hi all"), now);
-    core.handle(Event::Tick, now + Duration::from_secs(1));
-    let early = now + Duration::from_millis(5900);
+    let early = now + Duration::from_millis(4900);
     assert_eq!(without_saves(core.handle(Event::Tick, early)), []);
     assert_eq!(
-        without_saves(core.handle(Event::Tick, now + Duration::from_secs(6))),
+        without_saves(core.handle(Event::Tick, now + Duration::from_secs(5))),
         [head_card_post(None)]
     );
 }
@@ -252,16 +244,14 @@ fn an_author_whom_mojang_cannot_name_costs_one_request_per_line() {
         core.handle(Event::HeadEmojis(Some(Vec::new())), now);
         let mut actions = core.handle(command_line("hi all"), now);
         actions.extend(core.handle(no_player("steve"), now));
-        let later = now + Duration::from_secs(1);
-        let posts = core.handle(Event::Tick, later);
         if index > 0 {
             let post = MessageRef {
                 channel: GUILD_CHANNEL,
                 message: POST,
             };
-            actions.extend(core.handle(posted(&posts, Some(post)), later));
+            let named = core.handle(posted(&actions, Some(post)), now);
+            actions.extend(named);
         }
-        actions.extend(posts);
         assert_eq!(uuid_fetches(&actions), 1, "{index}: {actions:?}");
         assert!(
             actions

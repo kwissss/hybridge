@@ -418,7 +418,6 @@ impl Core {
         actions.extend(self.waitlist_tick(now));
         actions.extend(self.close_idle_panels(now));
         self.member_list_tick(now);
-        actions.extend(self.post_due_batches(now));
         self.speak_check_tick(now);
         actions.extend(self.send_next(now));
         actions.extend(self.send_queue.waiting());

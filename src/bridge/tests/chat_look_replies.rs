@@ -190,8 +190,7 @@ fn without_manage_webhooks_a_post_as_the_player_goes_as_an_embed_with_one_alert(
             "{player_post:?}"
         );
         let later = now + Duration::from_secs(10);
-        core.handle(steve_says("anyone?"), later);
-        let posted = core.handle(Event::Tick, later + Duration::from_secs(1));
+        let posted = core.handle(steve_says("anyone?"), later);
         assert_eq!(
             without_last_seen(posted),
             [embed_instead("anyone?")],

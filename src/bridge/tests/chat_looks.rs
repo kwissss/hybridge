@@ -324,53 +324,6 @@ fn in_look(look: ChatLook, text: &str) -> RelayedLines {
     }
 }
 
-#[test]
-fn lines_of_one_player_join_one_post_in_each_look() {
-    for chat_look in LOOKS {
-        let mut core = looked(look().with_chat_look(chat_look));
-        let now = Instant::now();
-        core.handle(steve_says("hi all"), now);
-        core.handle(steve_says("how are you"), now + Duration::from_millis(300));
-        let posted = core.handle(Event::Tick, now + Duration::from_secs(1));
-        assert_eq!(
-            untagged(without_last_seen(posted)),
-            [post(in_look(chat_look, "hi all\nhow are you"), 2)],
-            "{chat_look:?}"
-        );
-    }
-}
-
-// Discord allows 4000 characters of text in a card. A card with the large head has no head emoji
-// in its text, so "**Steve**", 3983 characters of lines, and "-# SWEAT" fill one card.
-#[test]
-fn a_card_holds_4000_characters_of_text_with_its_footer() {
-    let mut core = looked(look().with_card_head(HeadSize::Large));
-    let now = Instant::now();
-    let mut lines = vec!["a".repeat(99); 39];
-    lines.push("b".repeat(83));
-    let mut actions = Vec::new();
-    for text in lines.iter().chain([&"c".to_string()]) {
-        actions.extend(core.handle(steve_says(text), now));
-    }
-    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
-    let full = lines.join("\n");
-    assert_eq!(full.chars().count(), 3983);
-    let large = || Some(CardHead::Thumbnail(STEVE));
-    assert_eq!(
-        without_last_seen(actions),
-        [
-            post(
-                card(&["**Steve**", &full, "-# SWEAT"], large(), Some(AQUA)),
-                40
-            ),
-            post(
-                card(&["**Steve**", "c", "-# SWEAT"], large(), Some(AQUA)),
-                1
-            ),
-        ]
-    );
-}
-
 // Each look shows the game text as Discord markdown, so `said` must show as `shown`.
 fn shows_in_each_look(said: &str, shown: &str) {
     for chat_look in LOOKS {

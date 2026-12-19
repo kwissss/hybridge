@@ -87,21 +87,21 @@ fn guild_notifications_go_to_their_own_channel() {
 }
 
 #[test]
-fn guild_notifications_comes_after_waiting_lines() {
+fn a_guild_notification_comes_after_the_lines_before_it() {
     let mut core = core_from(settings().with_login_notices(LoginNotices::On));
     let now = Instant::now();
-    core.handle(line("Guild > [VIP] Steve: bye all"), now);
+    assert_eq!(
+        without_last_seen(core.handle(line("Guild > [VIP] Steve: bye all"), now)),
+        [chat_post(
+            GUILD_CHANNEL,
+            vec![embed("Steve", GRAY, &["bye all"])],
+            Chat::Guild,
+            1
+        )]
+    );
     assert_eq!(
         after_the_wait(&mut core, line("Guild > Steve left."), now),
-        [
-            chat_post(
-                GUILD_CHANNEL,
-                vec![embed("Steve", GRAY, &["bye all"])],
-                Chat::Guild,
-                1
-            ),
-            card_to(GUILD_CHANNEL, notification("Steve left.", RED)),
-        ]
+        [card_to(GUILD_CHANNEL, notification("Steve left.", RED))]
     );
 }
 

@@ -283,12 +283,8 @@ fn chat_post(channel: NonZeroU64, embeds: Vec<ChatEmbed>, chat: Chat, messages: 
     })
 }
 
-// Lines wait up to a second for more lines, so the post comes with a tick.
 fn relay(core: &mut Core, event: Event) -> Vec<Action> {
-    let now = Instant::now();
-    let mut actions = core.handle(event, now);
-    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
-    without_last_seen(actions)
+    without_last_seen(core.handle(event, Instant::now()))
 }
 
 fn join_card(section: &str) -> Action {

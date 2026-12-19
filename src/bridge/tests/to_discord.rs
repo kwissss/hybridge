@@ -161,55 +161,33 @@ fn embed_color_is_the_rank_color() {
 }
 
 #[test]
-fn each_post_holds_one_player() {
+fn each_line_posts_at_once() {
     let mut core = core_from(settings());
-    let start = Instant::now();
-    let at = |ms| start + Duration::from_millis(ms);
-    let steve = |lines: &[&str]| {
-        chat_post(
-            GUILD_CHANNEL,
-            vec![embed("Steve", GRAY, lines)],
-            Chat::Guild,
-            lines.len() as u32,
-        )
-    };
+    let now = Instant::now();
+    let post =
+        |channel, name, text, chat| chat_post(channel, vec![embed(name, GRAY, &[text])], chat, 1);
     let steps = [
-        (line("Guild > [VIP] Steve: one"), 0, vec![]),
-        (line("Guild > [VIP] Steve: two"), 300, vec![]),
         (
-            line("Guild > Alex: three"),
-            600,
-            vec![steve(&["one", "two"])],
-        ),
-        (line("Officer > Alex: secret"), 700, vec![]),
-        (Event::Tick, 1599, vec![]),
-        (
-            Event::Tick,
-            1600,
-            vec![chat_post(
-                GUILD_CHANNEL,
-                vec![embed("Alex", GRAY, &["three"])],
-                Chat::Guild,
-                1,
-            )],
+            "Guild > [VIP] Steve: one",
+            post(GUILD_CHANNEL, "Steve", "one", Chat::Guild),
         ),
         (
-            Event::Tick,
-            1700,
-            vec![chat_post(
-                OFFICER_CHANNEL,
-                vec![embed("Alex", GRAY, &["secret"])],
-                Chat::Officer,
-                1,
-            )],
+            "Guild > [VIP] Steve: two",
+            post(GUILD_CHANNEL, "Steve", "two", Chat::Guild),
         ),
-        (line("Guild > [VIP] Steve: four"), 1800, vec![]),
-        (Event::Tick, 2800, vec![steve(&["four"])]),
+        (
+            "Guild > Alex: three",
+            post(GUILD_CHANNEL, "Alex", "three", Chat::Guild),
+        ),
+        (
+            "Officer > Alex: secret",
+            post(OFFICER_CHANNEL, "Alex", "secret", Chat::Officer),
+        ),
     ];
-    for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
+    for (step, (text, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
-            without_last_seen(core.handle(event, at(ms))),
-            expected,
+            without_last_seen(core.handle(line(text), now)),
+            [expected],
             "step {step}"
         );
     }
@@ -225,44 +203,6 @@ fn chat_with_a_list_dot_is_still_chat() {
             vec![embed("Steve", GRAY, &["hi ● there"])],
             Chat::Guild,
             1
-        )]
-    );
-}
-
-#[test]
-fn long_runs_respect_discord_text_limits() {
-    let mut core = core_from(settings());
-    let now = Instant::now();
-    let text = "x".repeat(250);
-    let chat = format!("Guild > Steve: {text}");
-    for n in 1..=23 {
-        assert_eq!(
-            without_last_seen(core.handle(line(&chat), now)),
-            [],
-            "line {n}"
-        );
-    }
-    let lines = |count| vec![text.as_str(); count];
-    assert_eq!(
-        core.handle(line(&chat), now),
-        [chat_post(
-            GUILD_CHANNEL,
-            vec![
-                embed("Steve", GRAY, &lines(16)),
-                embed("Steve", GRAY, &lines(7)),
-            ],
-            Chat::Guild,
-            23
-        )]
-    );
-    core.handle(line(&chat), now);
-    assert_eq!(
-        core.handle(Event::Tick, now + Duration::from_secs(1)),
-        [chat_post(
-            GUILD_CHANNEL,
-            vec![embed("Steve", GRAY, &lines(2))],
-            Chat::Guild,
-            2
         )]
     );
 }
@@ -291,7 +231,15 @@ fn bridge_account_lines_stay_in_the_game() {
             line("Officer > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hello"),
             vec![],
         ),
-        (line("Guild > [MVP+] Steve [Officer]: hello"), vec![]),
+        (
+            line("Guild > [MVP+] Steve [Officer]: hello"),
+            vec![chat_post(
+                GUILD_CHANNEL,
+                vec![embed("Steve", GRAY, &["hello"])],
+                Chat::Guild,
+                1,
+            )],
+        ),
     ];
     for (step, (event, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
@@ -300,15 +248,6 @@ fn bridge_account_lines_stay_in_the_game() {
             "step {step}"
         );
     }
-    assert_eq!(
-        core.handle(Event::Tick, now + Duration::from_secs(1)),
-        [chat_post(
-            GUILD_CHANNEL,
-            vec![embed("Steve", GRAY, &["hello"])],
-            Chat::Guild,
-            1
-        )]
-    );
 }
 
 #[test]
@@ -325,7 +264,15 @@ fn a_new_login_under_a_new_name_keeps_the_new_name_in_the_game() {
             vec![],
         ),
         (line("Guild > [VIP+] Bridgy [GM]: Alice: hello"), vec![]),
-        (line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: hi"), vec![]),
+        (
+            line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: hi"),
+            vec![chat_post(
+                GUILD_CHANNEL,
+                vec![embed("KRISTIAAAAAAAAAN", GRAY, &["hi"])],
+                Chat::Guild,
+                1,
+            )],
+        ),
     ];
     for (step, (event, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
@@ -334,15 +281,6 @@ fn a_new_login_under_a_new_name_keeps_the_new_name_in_the_game() {
             "step {step}"
         );
     }
-    assert_eq!(
-        core.handle(Event::Tick, now + Duration::from_secs(1)),
-        [chat_post(
-            GUILD_CHANNEL,
-            vec![embed("KRISTIAAAAAAAAAN", GRAY, &["hi"])],
-            Chat::Guild,
-            1
-        )]
-    );
 }
 
 // Hypixel spaces its output with empty lines, alone or in the packet of a chat line. A player
@@ -362,20 +300,21 @@ fn empty_lines_in_a_burst_of_chat_lines_change_nothing() {
     ] {
         actions.extend(without_last_seen(core.handle(line(text), start)));
     }
-    actions.extend(without_last_seen(
-        core.handle(Event::Tick, start + Duration::from_secs(1)),
-    ));
+    let steve = |text| {
+        chat_post(
+            GUILD_CHANNEL,
+            vec![embed("Steve", GRAY, &[text])],
+            Chat::Guild,
+            1,
+        )
+    };
     assert_eq!(
         actions,
-        [chat_post(
-            GUILD_CHANNEL,
-            vec![embed(
-                "Steve",
-                GRAY,
-                &["one", "two", "three", "four----------"]
-            )],
-            Chat::Guild,
-            4
-        )]
+        [
+            steve("one"),
+            steve("two"),
+            steve("three"),
+            steve("four----------")
+        ]
     );
 }

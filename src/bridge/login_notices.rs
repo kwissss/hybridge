@@ -54,7 +54,7 @@ impl Core {
             replaced: false,
         };
         self.login_notices.notices.insert(tag, notice);
-        (tag, self.post_after_batches(channel, post))
+        (tag, self.post_where_allowed(channel, post))
     }
 
     // A player whom Mojang cannot name keeps every notice.

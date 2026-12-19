@@ -249,7 +249,7 @@ impl Core {
             }),
             text,
         };
-        self.add_to_batch(channel, line, None, now)
+        self.post_line(channel, line, None, now)
     }
 
     pub(super) fn send_next(&mut self, now: Instant) -> Vec<Action> {
