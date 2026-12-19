@@ -132,6 +132,7 @@ impl Core {
             if level < area.page().level {
                 return private(input.interaction, refusal(area.page().level));
             }
+            let pinned = self.pin_server(input.server, now);
             let opened = self.area_opened(id, area, now);
             // A key that failed to answer before gets another check when someone looks.
             let mut checks = Vec::new();
@@ -164,6 +165,7 @@ impl Core {
             }];
             actions.extend(checks);
             actions.extend(opened);
+            actions.extend(pinned);
             return actions;
         }
         let Some((id, control)) = Control::parse(&input.control) else {

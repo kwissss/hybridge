@@ -63,6 +63,8 @@ The bridge account is the Minecraft account that Hybridge logs in with.
 
 On the first start, press Log in on the first page of `/config`. Hybridge answers with the Microsoft login link in a reply that only you can see, and the log also has the link. Open it and log in with the bridge account.
 
+The Discord server where `/config` first opens becomes the bridge's server. Hybridge refuses `/config`, slash commands, and buttons from any other server.
+
 Until setup is done, the first page of `/config` shows a checklist, and the log channel gets a status card.
 
 To keep Hypixel from muting the bridge account, Hybridge cuts a Discord message to four lines in the game and breaks up numbers that look like an IP address.

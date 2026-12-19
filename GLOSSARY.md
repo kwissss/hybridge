@@ -9,7 +9,7 @@ A guild on the Hypixel Minecraft server. In this project, "guild" always means t
 _Avoid_: Using "guild" for the Discord side, even where Discord itself calls a server a guild
 
 **Discord server**:
-The Discord community that the guild uses. It contains the channels that the bridge relays to. The bot can be in more servers than this one. The bridge's server is the one that holds the guild channel. Until a guild channel is set, it is the server where `/config` was used last.
+The Discord community that the guild uses. It contains the channels that the bridge relays to. The bot can be in more servers than this one. The bridge's server is the one where `/config` first opened, and the bridge keeps it in the database. Before that, a guild channel from a variable names it. The bridge refuses `/config`, slash commands, and buttons from any other server. Slash commands and buttons in a DM still work.
 _Avoid_: Guild, Discord guild
 
 **Bot access**:
