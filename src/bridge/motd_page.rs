@@ -23,7 +23,7 @@ pub(super) static PAGE: Page = Page {
     ..Page::new(
         "motd",
         Level::Officer,
-        Blocks::Own(|core, panel, _| core.motd_page(panel)),
+        Blocks::Own(|core, panel, _| core.motd_page(panel).into()),
     )
 };
 

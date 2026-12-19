@@ -2,6 +2,7 @@ use std::num::NonZeroU64;
 
 use super::Core;
 use super::components::{BUTTONS_IN_A_ROW, MENU_OPTIONS};
+use super::disabled::{Feature, disabled_under};
 use super::guild_ranks::Rank;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, PanelButton, Select, Style, button};
@@ -53,68 +54,96 @@ impl Field {
     }
 }
 
+// A page's setting rows, and the features whose disabled lines they show.
+#[derive(Default)]
+pub(super) struct SettingRows {
+    pub(super) blocks: Vec<Block>,
+    pub(super) disabled: Vec<Feature>,
+}
+
 impl Core {
     // The page's settings in the table's order, each group under its heading.
-    pub(super) fn setting_fields(&self, panel: NonZeroU64, area: Area) -> Vec<Block> {
-        let mut blocks = Vec::new();
+    pub(super) fn setting_fields(&self, panel: NonZeroU64, area: Area) -> SettingRows {
+        let mut rows = SettingRows::default();
         let mut group = None;
         let mut row = false;
         for key in area.keys() {
             let next = key.field().group;
             if let Some(heading) = next.filter(|_| next != group) {
                 // The page puts a divider above its settings.
-                if !blocks.is_empty() {
-                    blocks.push(Block::Divider { big: false });
+                if !rows.blocks.is_empty() {
+                    rows.blocks.push(Block::Divider { big: false });
                 }
-                blocks.push(Block::Text(heading.into()));
+                rows.blocks.push(Block::Text(heading.into()));
                 row = false;
             }
             group = next;
-            row = self.add_field(&mut blocks, panel, key, row);
+            row = self.add_field(&mut rows, panel, key, row);
         }
-        blocks
+        rows
     }
 
     // The settings in their order, where the buttons of a group's settings share rows.
-    pub(super) fn some_setting_fields(&self, panel: NonZeroU64, keys: &[Key]) -> Vec<Block> {
-        let mut blocks = Vec::new();
+    pub(super) fn some_setting_fields(&self, panel: NonZeroU64, keys: &[Key]) -> SettingRows {
+        let mut rows = SettingRows::default();
         let mut row = false;
         for &key in keys {
-            row = self.add_field(&mut blocks, panel, key, row);
+            row = self.add_field(&mut rows, panel, key, row);
         }
-        blocks
+        rows
     }
 
-    // Adds the setting's blocks, and a group's button to the last row when that is a row of value
-    // buttons. Says whether the setting added a button to a row.
-    fn add_field(&self, blocks: &mut Vec<Block>, panel: NonZeroU64, key: Key, row: bool) -> bool {
+    // Adds the setting's blocks, or a group's button to the last row when that is a row of value
+    // buttons, and the lines of its disabled features under them. Says whether the setting added
+    // a button to a row.
+    fn add_field(&self, rows: &mut SettingRows, panel: NonZeroU64, key: Key, row: bool) -> bool {
         if !self.settings.in_use(key) {
             return row;
         }
-        let grouped = key.field().group.is_some();
-        let Some(button) = self.value_button(panel, key).filter(|_| grouped) else {
-            blocks.extend(self.setting_field(panel, key));
-            return false;
+        let disabled = self.disabled_of(key);
+        let field = key.field();
+        let title = if disabled.is_empty() {
+            field.title.to_string()
+        } else {
+            format!("⚠️ {}", field.title)
         };
-        match blocks.last_mut() {
-            Some(Block::Buttons(buttons)) if row && buttons.len() < BUTTONS_IN_A_ROW => {
-                buttons.push(button)
+        let joined = match self.value_button(panel, key, &title) {
+            Some(button) if field.group.is_some() => {
+                match rows.blocks.last_mut() {
+                    Some(Block::Buttons(buttons)) if row && buttons.len() < BUTTONS_IN_A_ROW => {
+                        buttons.push(button)
+                    }
+                    _ => rows.blocks.push(Block::Buttons(vec![button])),
+                }
+                true
             }
-            _ => blocks.push(Block::Buttons(vec![button])),
+            button => {
+                let blocks = self.setting_blocks(panel, key, &title, button);
+                if blocks.is_empty() {
+                    return false;
+                }
+                rows.blocks.extend(blocks);
+                false
+            }
+        };
+        if disabled.is_empty() {
+            return joined;
         }
-        true
+        rows.blocks.push(disabled_under(panel, key, &disabled));
+        rows.disabled
+            .extend(disabled.iter().map(|disabled| disabled.feature));
+        false
     }
 
     // The button that shows the setting's value and changes it, for a value that fits on one.
-    fn value_button(&self, panel: NonZeroU64, key: Key) -> Option<PanelButton> {
+    fn value_button(&self, panel: NonZeroU64, key: Key, title: &str) -> Option<PanelButton> {
         if self.settings.locked(key).is_some() {
             return None;
         }
         let value = self.settings.get(key);
         let shown = value.on_button()?;
-        let field = key.field();
-        let label = match field.group {
-            Some(_) => format!("{}: {shown}", field.title),
+        let label = match key.field().group {
+            Some(_) => format!("{title}: {shown}"),
             None => capitalized(&shown),
         };
         Some(match value {
@@ -128,28 +157,25 @@ impl Core {
         })
     }
 
-    pub(super) fn setting_field(&self, panel: NonZeroU64, key: Key) -> Vec<Block> {
-        self.with_disabled(panel, key, self.setting_blocks(panel, key))
-    }
-
-    fn setting_blocks(&self, panel: NonZeroU64, key: Key) -> Vec<Block> {
-        if !self.settings.in_use(key) {
-            return Vec::new();
-        }
+    // The blocks of a setting outside a group's row of buttons.
+    fn setting_blocks(
+        &self,
+        panel: NonZeroU64,
+        key: Key,
+        title: &str,
+        on_button: Option<PanelButton>,
+    ) -> Vec<Block> {
         let field = key.field();
         let value = self.settings.get(key);
         let described = value.describe();
         let note = field.note.replace("{value}", &described);
         let line = if note.is_empty() {
-            format!("**{}**", field.title)
+            format!("**{title}**")
         } else {
-            format!("**{}**\n{note}", field.title)
+            format!("**{title}**\n{note}")
         };
-        if let Some(button) = self.value_button(panel, key) {
-            return vec![match field.group {
-                Some(_) => Block::Buttons(vec![button]),
-                None => Block::Section { text: line, button },
-            }];
+        if let Some(button) = on_button {
+            return vec![Block::Section { text: line, button }];
         }
         if let Some(variable) = self.settings.locked(key) {
             // A note that shows the value itself would show it twice.
@@ -159,8 +185,7 @@ impl Core {
                 format!("\n{note}")
             };
             return vec![Block::Text(format!(
-                "**{}: {described}** 🔒{note}\n-# Set by `{variable}` on the host.",
-                field.title
+                "**{title}: {described}** 🔒{note}\n-# Set by `{variable}` on the host."
             ))];
         }
         let mut blocks = Vec::new();

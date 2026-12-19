@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use super::cards::escaped;
 use super::commands::Level;
-use super::components::{SECTIONS, sections};
+use super::components::{List, Parts};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
@@ -29,33 +29,30 @@ pub(super) static PAGE: Page = Page {
 };
 
 impl Core {
-    fn joining_page(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
-        let mut blocks = vec![Block::Text("## Joining".into())];
-        // Officers see the queue, and only admins see the settings, which take the room of 5
-        // sections in Discord's 40 components.
-        let mut shown = SECTIONS;
+    // Officers see the queue, and only admins see the settings.
+    fn joining_page(&self, panel: NonZeroU64, level: Level) -> Parts<'_> {
+        let mut parts = Parts::from(vec![Block::Text("## Joining".into())]);
         if level == Level::Admin {
-            blocks.push(Block::Divider { big: false });
-            blocks.extend(self.setting_fields(panel, Area::Joining));
-            shown -= 5;
+            parts.push(Block::Divider { big: false });
+            parts.settings(self.setting_fields(panel, Area::Joining));
         }
         if self.waitlist_open() {
-            blocks.extend(self.queue_blocks(panel, shown));
+            self.queue(panel, &mut parts);
         }
-        blocks
+        parts
     }
 
-    fn queue_blocks(&self, panel: NonZeroU64, shown: usize) -> Vec<Block> {
+    fn queue(&self, panel: NonZeroU64, parts: &mut Parts) {
         let queue = &self.waitlist.queue;
         let mut text = format!("### Waitlist\n{}", waiting(queue.len()));
         for offer in self.offer_lines() {
             text.push_str(&format!("\n🎟️ {offer}"));
         }
-        let mut blocks = vec![Block::Divider { big: false }, Block::Text(text)];
-        blocks.extend(sections(
-            queue,
-            shown,
-            |index, &member| {
+        parts.extend([Block::Divider { big: false }, Block::Text(text)]);
+        let rows = queue
+            .iter()
+            .enumerate()
+            .map(|(index, &member)| {
                 let player = self
                     .links
                     .of_discord(member)
@@ -69,10 +66,12 @@ impl Core {
                         Style::Danger,
                     ),
                 }
-            },
-            |rest| format!("-# And {} more.", rest.len()),
-        ));
-        blocks
+            })
+            .collect();
+        let total = queue.len();
+        parts.list(List::new(rows, move |shown| {
+            format!("-# And {} more.", total - shown)
+        }));
     }
 
     fn joining_control(&mut self, action: &str, input: &PanelInput, now: Instant) -> Vec<Action> {

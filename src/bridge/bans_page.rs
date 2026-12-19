@@ -5,7 +5,7 @@ use super::answer_style::plural;
 use super::bans::Ban;
 use super::cards::unix;
 use super::commands::Level;
-use super::components::{SECTIONS, sections};
+use super::components::{List, Parts};
 use super::officer_actions::{Asker, Reply};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
@@ -62,21 +62,20 @@ impl Core {
             .collect()
     }
 
-    fn bans_page(&self, panel: NonZeroU64) -> Vec<Block> {
-        let mut blocks = vec![
+    fn bans_page(&self, panel: NonZeroU64) -> Parts<'_> {
+        let mut parts = Parts::from(vec![
             Block::Text(
                 "## Bans\nBanned players can't join the guild, even with a new name.".into(),
             ),
             Block::Divider { big: false },
-        ];
+        ]);
         let bans = self.bans.all();
         if bans.is_empty() {
-            blocks.push(Block::Text("No player is banned.".into()));
+            parts.push(Block::Text("No player is banned.".into()));
         }
-        blocks.extend(sections(
-            bans,
-            SECTIONS,
-            |_, ban| Block::Section {
+        let rows = bans
+            .iter()
+            .map(|ban| Block::Section {
                 text: ban_line(ban, self.shown_name(&ban.uuid)),
                 button: button(
                     panel,
@@ -84,16 +83,19 @@ impl Core {
                     "Remove",
                     Style::Danger,
                 ),
-            },
-            |rest| {
-                let names: Vec<&str> = rest.iter().map(|ban| self.shown_name(&ban.uuid)).collect();
-                format!(
-                    "-# Also banned: {}. Use /unban to lift these.",
-                    names.join(", ")
-                )
-            },
-        ));
-        blocks.push(Block::Section {
+            })
+            .collect();
+        parts.list(List::new(rows, move |shown| {
+            let names: Vec<&str> = bans[shown..]
+                .iter()
+                .map(|ban| self.shown_name(&ban.uuid))
+                .collect();
+            format!(
+                "-# Also banned: {}. Use /unban to lift these.",
+                names.join(", ")
+            )
+        }));
+        parts.push(Block::Section {
             text: "**Add ban**\nAsks for the player, a reason, and how long.".into(),
             button: button(
                 panel,
@@ -102,7 +104,7 @@ impl Core {
                 Style::Secondary,
             ),
         });
-        blocks
+        parts
     }
 
     fn bans_control(

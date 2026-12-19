@@ -1,27 +1,25 @@
 use std::num::NonZeroU64;
 
+use super::disabled::Feature;
 use super::panel_pages::{Area, Control};
-use super::panel_view::{Block, Style, button};
+use super::panel_view::{Block, Panel, Style, button};
+use super::setting_fields::SettingRows;
 
 // Discord allows 5 buttons in a row.
 pub const BUTTONS_IN_A_ROW: usize = 5;
 // Discord allows 25 options in a select menu, and 25 picks in a menu of roles.
 pub(super) const MENU_OPTIONS: usize = 25;
-// Discord allows 40 components in a message, and a section with its button takes 3.
-pub(super) const SECTIONS: usize = 8;
-#[cfg(test)]
+// Discord allows 40 components in a message.
 pub(super) const COMPONENTS: usize = 40;
 // Discord allows 4000 characters of text in a message with layout components. A byte count is
 // never below the character count.
 const TEXT: usize = 4000;
 
-// The components that the adapter in src/discord/panel_components.rs draws for the panel. Discord counts
-// each one toward COMPONENTS, also those inside a container or a section, so this count must
-// change with the adapter's mapping.
-#[cfg(test)]
-pub(super) fn component_count(panel: &super::Panel) -> usize {
-    let blocks: usize = panel
-        .blocks
+// The components that the adapter in src/discord/panel_components.rs draws for the blocks.
+// Discord counts each one toward COMPONENTS, also those inside a container or a section, so this
+// count must change with the adapter's mapping.
+fn block_count(blocks: &[Block]) -> usize {
+    blocks
         .iter()
         .map(|block| match block {
             // A section with the text and the avatar's thumbnail.
@@ -35,9 +33,111 @@ pub(super) fn component_count(panel: &super::Panel) -> usize {
             Block::Buttons(buttons) => 1 + buttons.len(),
             Block::Select(_) => 2,
         })
-        .sum();
+        .sum()
+}
+
+pub(super) fn component_count(panel: &Panel) -> usize {
     // The container around the blocks.
-    1 + blocks
+    1 + block_count(&panel.blocks)
+}
+
+// What a page draws, in order: its heading first, then blocks, setting rows, and at most one list
+// that the panel frame shortens to the room that Discord's limit leaves.
+pub(super) struct Parts<'a> {
+    blocks: Vec<Block>,
+    // The features whose disabled lines the setting rows show.
+    disabled: Vec<Feature>,
+    // The list, and its place among the blocks.
+    list: Option<(usize, List<'a>)>,
+}
+
+// Rows that the page shows as many of as fit, and a line about the rest.
+pub(super) struct List<'a> {
+    rows: Vec<Block>,
+    // The line about the rows from this index on.
+    rest: Box<dyn Fn(usize) -> String + 'a>,
+}
+
+impl<'a> List<'a> {
+    pub(super) fn new(rows: Vec<Block>, rest: impl Fn(usize) -> String + 'a) -> List<'a> {
+        List {
+            rows,
+            rest: Box::new(rest),
+        }
+    }
+}
+
+impl From<Vec<Block>> for Parts<'_> {
+    fn from(blocks: Vec<Block>) -> Self {
+        Parts {
+            blocks,
+            disabled: Vec::new(),
+            list: None,
+        }
+    }
+}
+
+impl Extend<Block> for Parts<'_> {
+    fn extend<T: IntoIterator<Item = Block>>(&mut self, blocks: T) {
+        self.blocks.extend(blocks);
+    }
+}
+
+impl<'a> Parts<'a> {
+    pub(super) fn push(&mut self, block: Block) {
+        self.blocks.push(block);
+    }
+
+    pub(super) fn settings(&mut self, rows: SettingRows) {
+        self.blocks.extend(rows.blocks);
+        self.disabled.extend(rows.disabled);
+    }
+
+    pub(super) fn list(&mut self, list: List<'a>) {
+        debug_assert!(self.list.is_none(), "a page has one list");
+        self.list = Some((self.blocks.len(), list));
+    }
+
+    pub(super) fn disabled(&self) -> &[Feature] {
+        &self.disabled
+    }
+
+    // The blocks with `top` under the heading and `bottom` at the end, and as many of the list's
+    // rows as fit while the bottom keeps room for `largest`, its largest form.
+    pub(super) fn laid_out(
+        self,
+        top: Option<Block>,
+        bottom: Vec<Block>,
+        largest: &[Block],
+    ) -> Vec<Block> {
+        let mut blocks = self.blocks;
+        if let Some((at, list)) = self.list {
+            let fixed = Panel {
+                color: 0,
+                blocks: [&blocks, top.as_slice(), largest].concat(),
+            };
+            let room = COMPONENTS.saturating_sub(component_count(&fixed));
+            let mut rows = list.rows;
+            // The line about the rest is one text block.
+            let fits = |shown: usize| {
+                block_count(&rows[..shown]) + usize::from(shown < rows.len()) <= room
+            };
+            let shown = (0..=rows.len())
+                .rev()
+                .find(|&shown| fits(shown))
+                .unwrap_or(0);
+            if shown < rows.len() {
+                rows.truncate(shown);
+                rows.push(Block::Text((list.rest)(shown)));
+            }
+            blocks.splice(at..at, rows);
+        }
+        if let Some(top) = top {
+            blocks.insert(blocks.len().min(1), top);
+        }
+        blocks.extend(bottom);
+        blocks
+    }
 }
 
 // A list over pages as long as a select menu, so a page can offer its rows in one menu.
@@ -89,25 +189,6 @@ impl Paging {
 // The page that a Previous or Next button asks for.
 pub(super) fn turned(action: &str) -> Option<usize> {
     action.strip_prefix("page:")?.parse().ok()
-}
-
-// A section for each of the first `shown` rows, and a line about the rest.
-pub(super) fn sections<T>(
-    rows: &[T],
-    shown: usize,
-    section: impl Fn(usize, &T) -> Block,
-    rest: impl FnOnce(&[T]) -> String,
-) -> Vec<Block> {
-    let mut blocks: Vec<Block> = rows
-        .iter()
-        .take(shown)
-        .enumerate()
-        .map(|(index, row)| section(index, row))
-        .collect();
-    if rows.len() > shown {
-        blocks.push(Block::Text(rest(&rows[shown..])));
-    }
-    blocks
 }
 
 // Each group's items under its heading, as many as fit in one message after the `used`

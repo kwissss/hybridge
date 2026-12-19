@@ -4,7 +4,7 @@ use std::time::Instant;
 use super::auto_ranks::{Judgement, Preview, RankRule, has_conditions};
 use super::cards::escaped;
 use super::commands::Level;
-use super::components::{Paging, turned};
+use super::components::{Paging, Parts, turned};
 use super::guild_ranks::Rank;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
@@ -91,21 +91,21 @@ impl Core {
         self.read_guild_data(now)
     }
 
-    fn auto_ranks_page(&self, panel: NonZeroU64) -> Vec<Block> {
-        let mut blocks = vec![
+    fn auto_ranks_page(&self, panel: NonZeroU64) -> Parts<'_> {
+        let mut parts = Parts::from(vec![
             Block::Text("## Automatic ranks".into()),
             Block::Divider { big: false },
-        ];
-        blocks.extend(self.setting_fields(panel, Area::AutoRanks));
-        blocks.push(Block::Divider { big: false });
+        ]);
+        parts.settings(self.setting_fields(panel, Area::AutoRanks));
+        parts.push(Block::Divider { big: false });
         match &self.auto_ranks.preview {
             Some(preview) => {
                 let judgement = self.judge(&self.auto_ranks.draft, preview.at);
-                blocks.extend(preview_blocks(panel, &judgement, preview));
+                parts.extend(preview_blocks(panel, &judgement, preview));
             }
-            None => blocks.extend(self.draft_blocks(panel)),
+            None => parts.extend(self.draft_blocks(panel)),
         }
-        blocks
+        parts
     }
 
     fn draft_blocks(&self, panel: NonZeroU64) -> Vec<Block> {

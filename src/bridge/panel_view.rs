@@ -3,6 +3,7 @@ use std::num::NonZeroU64;
 use super::answer_style::plural;
 use super::cards::{YELLOW, escaped, unix};
 use super::commands::Level;
+use super::components::Parts;
 use super::lookups::KeyState;
 use super::member_list::ListWanted;
 use super::panel::Change;
@@ -86,7 +87,7 @@ pub(super) static OVERVIEW: Page = Page {
     ..Page::new(
         "overview",
         Level::Officer,
-        Blocks::Own(|core, panel, level| core.overview(panel, level)),
+        Blocks::Own(|core, panel, level| core.overview(panel, level).into()),
     )
 };
 
@@ -140,32 +141,44 @@ pub(super) fn page_button(
 
 impl Core {
     pub(super) fn panel_view(&self, panel: NonZeroU64, area: Area, level: Level) -> Panel {
-        let mut blocks = match area.page().blocks {
+        let parts = match area.page().blocks {
             Blocks::Settings(heading) => {
-                let mut blocks = vec![Block::Text(heading.into()), Block::Divider { big: false }];
-                blocks.extend(self.setting_fields(panel, area));
-                blocks
+                let mut parts = Parts::from(vec![
+                    Block::Text(heading.into()),
+                    Block::Divider { big: false },
+                ]);
+                parts.settings(self.setting_fields(panel, area));
+                parts
             }
             Blocks::Topic(heading) => {
-                let mut blocks = vec![Block::Text(heading.into()), Block::Divider { big: false }];
-                blocks.extend(self.sub_page_sections(panel, area, level));
-                blocks
+                let mut parts = Parts::from(vec![
+                    Block::Text(heading.into()),
+                    Block::Divider { big: false },
+                ]);
+                parts.extend(self.sub_page_sections(panel, area, level));
+                parts
             }
             Blocks::Own(blocks) => blocks(self, panel, level),
         };
         // The overview is the panel's home, with no way back.
-        let attention = if area == Area::Overview {
-            self.not_relaying().is_some() || !self.problems().is_empty()
-        } else {
-            let attention = self.disabled().iter().any(|disabled| disabled.area == area);
-            self.disabled_on_top(panel, area, &mut blocks);
-            blocks.push(Block::Divider { big: true });
-            blocks.extend(self.bottom_row(panel, area));
-            attention
-        };
+        if area == Area::Overview {
+            let attention = self.not_relaying().is_some() || !self.problems().is_empty();
+            return Panel {
+                color: if attention { YELLOW } else { BLURPLE },
+                blocks: parts.laid_out(None, Vec::new(), &[]),
+            };
+        }
+        let attention = self.disabled().iter().any(|disabled| disabled.area == area);
+        let top = self.disabled_on_top(panel, area, parts.disabled());
+        let mut bottom = vec![Block::Divider { big: true }];
+        bottom.extend(self.bottom_row(panel, area));
+        // The list keeps room for the question of a pressed Reset to defaults, the bottom row's
+        // largest form, so the question never takes the page over Discord's limit.
+        let mut largest = vec![Block::Divider { big: true }];
+        largest.extend(reset_question(panel, area));
         Panel {
             color: if attention { YELLOW } else { BLURPLE },
-            blocks,
+            blocks: parts.laid_out(top, bottom, &largest),
         }
     }
 
@@ -173,18 +186,7 @@ impl Core {
     // pressed Reset to defaults.
     fn bottom_row(&self, panel: NonZeroU64, area: Area) -> Vec<Block> {
         if self.panels.asks_reset(panel) {
-            return vec![
-                Block::Text("Reset all settings on this page?".into()),
-                Block::Buttons(vec![
-                    button(panel, Control::ConfirmReset(area), "Reset", Style::Danger),
-                    button(
-                        panel,
-                        Control::CancelReset(area),
-                        "Cancel",
-                        Style::Secondary,
-                    ),
-                ]),
-            ];
+            return reset_question(panel, area);
         }
         let mut row = vec![button(
             panel,
@@ -309,6 +311,21 @@ impl Core {
             KeyState::Rejected => "rejected by Hypixel",
         }
     }
+}
+
+fn reset_question(panel: NonZeroU64, area: Area) -> Vec<Block> {
+    vec![
+        Block::Text("Reset all settings on this page?".into()),
+        Block::Buttons(vec![
+            button(panel, Control::ConfirmReset(area), "Reset", Style::Danger),
+            button(
+                panel,
+                Control::CancelReset(area),
+                "Cancel",
+                Style::Secondary,
+            ),
+        ]),
+    ]
 }
 
 fn history_line(change: &Change) -> String {
