@@ -86,6 +86,7 @@ fn channel(feature: Feature, area: Area, channel: Option<NonZeroU64>, what: &'st
 // A feature that the bridge does not run until it has a permission that the feature needs.
 // Admins can still set it up.
 pub(super) struct Disabled {
+    pub(super) feature: Feature,
     pub(super) area: Area,
     // What is off, or what to grant to turn it on.
     pub(super) line: String,
@@ -232,6 +233,7 @@ impl Core {
             .filter(|row| row.on && !self.met(&row.need))
             .filter_map(|row| {
                 Some(Disabled {
+                    feature: row.feature,
                     area: row.area,
                     line: self.disabled_line(&row)?,
                     permission: match row.need {
@@ -351,12 +353,13 @@ impl Core {
         }
     }
 
-    // The disabled features of a page, over its bottom row.
+    // The disabled features of a page, over its bottom row. The Joining page shows the
+    // waitlist's line itself.
     pub(super) fn disabled_blocks(&self, panel: NonZeroU64, area: Area) -> Vec<Block> {
         let disabled: Vec<Disabled> = self
             .disabled()
             .into_iter()
-            .filter(|disabled| disabled.area == area)
+            .filter(|disabled| disabled.area == area && disabled.feature != Feature::Waitlist)
             .collect();
         if disabled.is_empty() {
             return Vec::new();

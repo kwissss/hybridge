@@ -138,13 +138,16 @@ fn a_list_of_sections_names_the_rest_below_the_eighth() {
         "{}",
         text(&page)
     );
-    let (mut core, now) = ready_core_with(Kept {
-        waitlist: WaitlistState {
-            queue: (1..=9).map(|n| NonZeroU64::new(100 + n).unwrap()).collect(),
-            ..WaitlistState::default()
+    let (mut core, now) = ready_core_with((
+        settings().with_waitlist_channel(NonZeroU64::new(50)),
+        Kept {
+            waitlist: WaitlistState {
+                queue: (1..=9).map(|n| NonZeroU64::new(100 + n).unwrap()).collect(),
+                ..WaitlistState::default()
+            },
+            ..Kept::default()
         },
-        ..Kept::default()
-    });
+    ));
     let page = panel_of(&core.handle(
         input("open:joining", &[], &[OFFICER_ROLE], false, "t1"),
         now,
