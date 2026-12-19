@@ -27,6 +27,7 @@ mod durations;
 mod expected_cards;
 mod feature_permissions;
 mod game_commands;
+mod guild_data;
 mod guild_notifications;
 mod guild_settings;
 mod head_emojis;

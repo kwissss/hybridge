@@ -202,7 +202,7 @@ fn core_with_rows(rows: &[(PlayerUuid, &str, u64)]) -> (Core, Instant) {
 }
 
 // The bridge account and Steve, who is offline.
-fn steve_offline() -> Vec<Event> {
+pub(super) fn steve_offline() -> Vec<Event> {
     list_of(vec![
         line("                             -- Guild Master --"),
         listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
@@ -265,7 +265,7 @@ pub(super) fn fetches(actions: &[Action]) -> Vec<&Fetch> {
 }
 
 // The bridge account, Steve, and Bob, who are both offline. Only Steve has a last seen row.
-fn steve_and_bob_offline() -> Vec<Event> {
+pub(super) fn steve_and_bob_offline() -> Vec<Event> {
     list_of(vec![
         line("                             -- Guild Master --"),
         listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
@@ -290,116 +290,6 @@ pub(super) fn opened_with_key() -> (Core, Instant) {
     // Steve's last seen row gives his UUID, so only Bob's name asks Mojang.
     assert_eq!(fetches(&listed), [&Fetch::UuidOfName("bob".into())]);
     (core, later)
-}
-
-#[test]
-fn with_a_key_the_page_shows_guild_experience_and_the_join_date() {
-    let (mut core, later) = opened_with_key();
-    // The member list edited the page, and the next edit can come 2 seconds later.
-    let answer = core.handle(
-        fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD),
-        later + Duration::from_secs(2),
-    );
-    assert_eq!(
-        edited(&answer),
-        "## Member list\n3 members · 1 online now\n\
-         **Guild Master**\n\
-         🟢 **KRISTIAAAAAAAAAN** · online now · 0 guild experience in 7 days · joined <t:1690000000:D>\n\
-         **Member**\n\
-         ⚫ **Bob** · not seen yet\n\
-         ⚫ **Steve** · seen <t:1690000000:R> · 12,345 guild experience in 7 days · joined <t:1700000000:D>"
-    );
-}
-
-#[test]
-fn a_second_opening_within_an_hour_uses_the_cached_guild() {
-    let (mut core, later) = opened_with_key();
-    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), later);
-    let again = later + Duration::from_secs(59 * 60);
-    let opened = officer_opens(&mut core, again);
-    assert_eq!(fetches(&opened), Vec::<&Fetch>::new());
-    sends_over_time(&mut core, opened, again);
-    let listed = feed(&mut core, steve_offline(), again + Duration::from_secs(6));
-    assert_eq!(fetches(&listed), Vec::<&Fetch>::new());
-    let shown = edited(&listed);
-    assert!(
-        shown.contains("⚫ **Steve** · seen <t:1690000000:R> · 12,345 guild experience in 7 days"),
-        "{shown}"
-    );
-}
-
-#[test]
-fn after_an_hour_only_an_opening_reads_the_guild_again() {
-    let (mut core, later) = opened_with_key();
-    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), later);
-    let ticks: Vec<Action> = (1..=120)
-        .flat_map(|minute| core.handle(Event::Tick, later + Duration::from_secs(minute * 60)))
-        .collect();
-    assert_eq!(fetches(&ticks), Vec::<&Fetch>::new());
-    let opened = officer_opens(&mut core, later + Duration::from_secs(121 * 60));
-    assert_eq!(fetches(&opened), [&Fetch::Guild(BRIDGE_ACCOUNT)]);
-}
-
-#[test]
-fn without_a_key_the_page_asks_no_api() {
-    let (mut core, now) = ready_core_with(settings().with_lookups(false));
-    let opened = officer_opens(&mut core, now);
-    assert_eq!(fetches(&opened), Vec::<&Fetch>::new());
-    sends_over_time(&mut core, opened, now);
-    let listed = feed(&mut core, steve_offline(), now + Duration::from_secs(6));
-    // Only Mojang hears of Steve, whose name the directory does not know.
-    assert_eq!(fetches(&listed), [&Fetch::UuidOfName("steve".into())]);
-    assert!(edited(&listed).ends_with("⚫ **Steve** · not seen yet"));
-}
-
-#[test]
-fn a_failed_guild_answer_shows_the_game_data_with_a_note() {
-    let (mut core, later) = opened_with_key();
-    let answer = core.handle(
-        fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), 502, "", None),
-        later + Duration::from_secs(2),
-    );
-    assert_eq!(
-        edited(&answer),
-        "## Member list\n3 members · 1 online now\n\
-         **Guild Master**\n\
-         🟢 **KRISTIAAAAAAAAAN** · online now\n\
-         **Member**\n\
-         ⚫ **Bob** · not seen yet\n\
-         ⚫ **Steve** · seen <t:1690000000:R>\n\
-         -# The Hypixel API didn't answer, so the guild data is missing."
-    );
-}
-
-#[test]
-fn the_members_page_and_automatic_ranks_wait_for_the_guild_data_with_the_same_words() {
-    let reading = "-# Still reading the guild data from the Hypixel API.";
-    let (mut core, now) = ready_core_with(seen_members(&[(STEVE, "Steve", 1_690_000_000)]));
-    let opened = officer_opens(&mut core, now);
-    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
-    sends_over_time(&mut core, opened, now);
-    let listed = feed(
-        &mut core,
-        steve_and_bob_offline(),
-        now + Duration::from_secs(6),
-    );
-    let shown = edited(&listed);
-    assert!(shown.ends_with(reading), "{shown}");
-    let rules = vec![
-        super::auto_ranks::rule("Member", None, None, None),
-        super::auto_ranks::rule("Elite", Some(50_000), None, None),
-    ];
-    let (mut core, now) = ready_core_with((settings(), super::auto_ranks::members(rules)));
-    let opened = core.handle(
-        input("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
-        now,
-    );
-    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
-    sends_over_time(&mut core, opened, now);
-    let later = now + Duration::from_secs(6);
-    feed(&mut core, super::auto_ranks::ranked_list(), later);
-    let shown = super::auto_ranks::preview(&mut core, later);
-    assert!(shown.contains(reading), "{shown}");
 }
 
 #[test]
