@@ -3,11 +3,13 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::calendar::{days_in_month, midnight};
 use super::cards::{YELLOW, unix};
+use super::disabled::Feature;
+use super::game_permissions::GamePermission;
 use super::motd::{Purpose, numbered};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, Style, button};
-use super::{Action, Card, Core, FormField, PanelResponse, Part};
+use super::{Action, Card, Core, FormField, PanelButton, PanelResponse, Part};
 
 // A MOTD that the bridge writes at the start and takes back at the end.
 #[derive(Debug, Clone, PartialEq)]
@@ -97,7 +99,10 @@ impl Core {
             return vec![Block::Section {
                 text: "**Schedule MOTD**\nShows a MOTD for a set time, then puts the old one back."
                     .into(),
-                button: button(panel, control("schedule"), "Schedule", Style::Secondary),
+                button: PanelButton {
+                    disabled: !self.can_run(Feature::MotdChanges),
+                    ..button(panel, control("schedule"), "Schedule", Style::Secondary)
+                },
             }];
         };
         vec![
@@ -205,15 +210,24 @@ impl Core {
             return vec![];
         };
         let ended = schedule.end.filter(|&end| wall >= end);
+        let permitted = self.can_run(Feature::MotdChanges);
         if let (None, Some(end)) = (&schedule.previous, ended) {
+            let why = if permitted {
+                "the bridge was offline the whole time".into()
+            } else {
+                format!(
+                    "the bridge account's rank doesn't have the {} permission",
+                    GamePermission::ModifyMotd.name()
+                )
+            };
             let text = format!(
-                "The scheduled MOTD from <t:{}:f> to <t:{}:f> didn't start, because the bridge was offline the whole time.",
+                "The scheduled MOTD from <t:{}:f> to <t:{}:f> didn't start, because {why}.",
                 unix(schedule.start),
                 unix(end)
             );
             return self.schedule_over(&text);
         }
-        if self.motd_saving() || !self.connections.minecraft() {
+        if self.motd_saving() || !self.connections.minecraft() || !permitted {
             return vec![];
         }
         let (purpose, expected, wanted) = match &schedule.previous {

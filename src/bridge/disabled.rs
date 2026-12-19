@@ -23,6 +23,7 @@ pub(super) enum Feature {
     WaitlistOffers,
     AutoRanks,
     BanKicks,
+    MotdChanges,
 }
 
 impl Feature {
@@ -39,7 +40,7 @@ impl Feature {
             NicknameSync => Some(Key::SyncNicknames),
             AutoAccept => Some(Key::AutoAccept),
             AutoRanks => Some(Key::AutoRanks),
-            RoleSync | BanKicks => None,
+            RoleSync | BanKicks | MotdChanges => None,
         }
     }
 }
@@ -225,6 +226,13 @@ impl Core {
                 !self.bans.all().is_empty(),
                 Need::Game(GamePermission::Kick),
                 "Kicking banned players is",
+            ),
+            row(
+                MotdChanges,
+                Area::Motd,
+                true,
+                Need::Game(GamePermission::ModifyMotd),
+                "MOTD changes are",
             ),
         ]
     }
