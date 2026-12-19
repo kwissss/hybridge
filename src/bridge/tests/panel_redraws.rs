@@ -19,7 +19,10 @@ fn edits(actions: &[Action]) -> Vec<(&str, &Panel)> {
     actions
         .iter()
         .filter_map(|action| match action {
-            Action::EditPanel { token, panel } => Some((token.as_str(), panel)),
+            Action::EditPanel {
+                interaction: Interaction { token, .. },
+                panel,
+            } => Some((token.as_str(), panel)),
             _ => None,
         })
         .collect()
@@ -133,7 +136,13 @@ fn the_rank_roles_page_reads_the_ranks_and_shows_them_when_they_arrive() {
         .flat_map(|line_text| core.handle(line(line_text), later))
         .filter(|action| matches!(action, Action::EditPanel { .. }))
         .collect();
-    let [Action::EditPanel { token, panel }] = edits.as_slice() else {
+    let [
+        Action::EditPanel {
+            interaction: Interaction { token, .. },
+            panel,
+        },
+    ] = edits.as_slice()
+    else {
         panic!("{edits:?}");
     };
     assert_eq!(token, "b1");
