@@ -258,9 +258,11 @@ impl HttpRequest {
         self.span.record("http.request.body.size", bytes);
     }
 
-    // The components of a panel, which Discord limits to 40.
+    // The components of a panel, which Discord limits to 40. An i64, because tracing-opentelemetry
+    // exports an unsigned number as text.
     pub fn components(&self, count: usize) {
-        self.span.record("hybridge.discord.components", count);
+        self.span
+            .record("hybridge.discord.components", count as i64);
     }
 
     // The request's duration, which the metric records.

@@ -10,7 +10,8 @@ use crate::minecraft::kind_and_player;
 // The attributes of an event or action span. They hold IDs, counts, and fixed names, never an
 // interaction token, a message, a command argument, or a form value. No field takes the Debug of
 // an event or an action, because it holds the token. A Discord ID is text, because a trace viewer
-// in a browser rounds a number above 2^53.
+// in a browser rounds a number above 2^53. A count is an i64, because tracing-opentelemetry exports
+// an unsigned number as text.
 pub type Fields = Vec<(&'static str, String)>;
 
 pub fn event_fields(event: &Event) -> Fields {
@@ -41,7 +42,7 @@ pub fn event(name: &'static str, fields: &Fields, actions: usize, cause: SpanCon
         "event",
         otel.name = name,
         trace_id = Empty,
-        hybridge.actions = actions,
+        hybridge.actions = actions as i64,
         hybridge.side = Empty,
         hybridge.discord.channel.id = Empty,
         hybridge.discord.interaction.id = Empty,
@@ -90,7 +91,7 @@ pub fn action(action: &Action) -> Option<Span> {
         } => {
             span.record("hybridge.discord.channel.id", post.channel.to_string());
             let messages: u32 = post.relayed.iter().map(|relayed| relayed.messages).sum();
-            span.record("hybridge.messages", messages);
+            span.record("hybridge.messages", i64::from(messages));
         }
         Action::PostCard { channel, .. }
         | Action::Reply { channel, .. }
