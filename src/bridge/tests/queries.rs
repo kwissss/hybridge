@@ -1,4 +1,3 @@
-use super::account_joins::{JOINED, you_joined};
 use super::account_leaves::{KICKED, LEFT};
 use super::guild_notifications::LEVEL_UP;
 use super::invitations::{INVITATION, OFFLINE_INVITATIONS};
@@ -275,7 +274,7 @@ fn news_during_a_query_takes_its_usual_way_and_the_query_still_answers() {
         ("offline invitations", || framed(OFFLINE_INVITATIONS)),
         ("join request", || line(REQUEST)),
         ("the account's join", you_joined),
-        ("the guild's line of the join", || line(JOINED)),
+        ("the guild's line of the join", || line(ACCOUNT_JOINED)),
         ("the account's leave", || framed(LEFT)),
         ("the account's kick", || framed(KICKED)),
         ("guild level-up", || line(LEVEL_UP)),

@@ -1,6 +1,5 @@
 use super::auto_links::{MOJANG_POLARBLUNK, directory_knows, link};
 use super::moderation::{audit, officer_slash, press, result, slash_interaction};
-use super::own_permissions::all_permissions;
 use super::waitlist::{open_waitlist, state};
 use super::*;
 

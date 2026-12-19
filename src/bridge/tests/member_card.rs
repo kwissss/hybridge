@@ -346,7 +346,7 @@ fn a_role_with_a_command_permission_turns_on_that_button() {
 
 // The bridge account reads its rank's permissions after the login, once it shows in a guild.
 fn permissions_read(core: &mut Core, permissions: &[&str], now: Instant) {
-    let back = core.handle(line(super::own_permissions::ONLINE_LINE_BACK), now);
+    let back = core.handle(line(ONLINE_LINE_BACK), now);
     sends_over_time(core, back, now);
     let lines = [
         "-----------------------------------------------------",

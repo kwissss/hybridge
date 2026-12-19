@@ -318,6 +318,61 @@ fn known(mut action: Action, uuid: PlayerUuid) -> Action {
     action
 }
 
+// The bridge account's own line in guild chat, which shows that it is in a guild.
+const ONLINE_LINE_BACK: &str = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
+
+// Shaped like a join notification captured on 2026-12-19, with the bridge account as the
+// player.
+const ACCOUNT_JOINED: &str = "[VIP+] KRISTIAAAAAAAAAN joined the guild!";
+
+const MC_GREEN: u32 = 0x55FF55;
+
+const MC_GOLD: u32 = 0xFFAA00;
+
+// Captured on 2026-12-19, with a made-up guild name: what Hypixel shows the joiner, raw
+// `§aYou joined §6MyGuild§a!`.
+fn you_joined() -> Event {
+    Event::ChatLine(ChatText {
+        text: "You joined MyGuild!".into(),
+        colors: vec![(0, MC_GREEN), (11, MC_GOLD), (18, MC_GREEN)],
+    })
+}
+
+// captured 2026-12-19: the bridge account's answer as the Guild Master of the test guild.
+const GUILD_MASTER: [&str; 18] = [
+    "-----------------------------------------------------",
+    "                      Guild Master Rank Permissions",
+    " - Audit Log",
+    " - Change Guild Discord",
+    " - Change ranks",
+    " - Guild Finder options",
+    " - Guild Party",
+    " - Guild Settings",
+    " - Invite members",
+    " - Kick Members",
+    " - Modify Guild MOTD",
+    " - Modify Guild Name",
+    " - Modify Guild Tag",
+    " - Mute Members",
+    " - Officer Chat",
+    " - View Stats",
+    "",
+    "-----------------------------------------------------",
+];
+
+// Hypixel answers the read of the bridge account's permissions with every permission, as for
+// the Guild Master.
+fn all_permissions(core: &mut Core, now: Instant) {
+    for text in GUILD_MASTER {
+        core.handle(line(text), now);
+    }
+}
+
+// The same answer in one packet, as Hypixel sends a framed answer at times.
+fn all_permissions_packet() -> Event {
+    line(&GUILD_MASTER.join("\n"))
+}
+
 // The card for the line "[VIP] Steve joined the guild!".
 fn steve_joined() -> Action {
     join_card("### 👋 [VIP] Steve joined the guild!")

@@ -4,32 +4,8 @@ use super::join_requests::REQUEST;
 use super::panel::{click, text};
 use super::*;
 
-pub(super) const ONLINE_LINE_BACK: &str =
-    "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
 const READ: &str = "g mypermissions";
 const FRAME: &str = "-----------------------------------------------------";
-
-// captured 2026-12-19: the bridge account's answer as the Guild Master of the test guild.
-pub(super) const GUILD_MASTER: [&str; 18] = [
-    FRAME,
-    "                      Guild Master Rank Permissions",
-    " - Audit Log",
-    " - Change Guild Discord",
-    " - Change ranks",
-    " - Guild Finder options",
-    " - Guild Party",
-    " - Guild Settings",
-    " - Invite members",
-    " - Kick Members",
-    " - Modify Guild MOTD",
-    " - Modify Guild Name",
-    " - Modify Guild Tag",
-    " - Mute Members",
-    " - Officer Chat",
-    " - View Stats",
-    "",
-    FRAME,
-];
 
 // captured 2026-12-19 as a Member of another guild, in the frame of the capture above.
 const MEMBER: [&str; 4] = [
@@ -67,17 +43,6 @@ fn answer(core: &mut Core, lines: &[&str], now: Instant) -> Vec<Action> {
         .iter()
         .flat_map(|text| core.handle(line(text), now))
         .collect()
-}
-
-// Hypixel answers the read of the bridge account's permissions with every permission, as for
-// the Guild Master.
-pub(super) fn all_permissions(core: &mut Core, now: Instant) {
-    answer(core, &GUILD_MASTER, now);
-}
-
-// The same answer in one packet, as Hypixel sends a framed answer at times.
-pub(super) fn all_permissions_packet() -> Event {
-    line(&GUILD_MASTER.join("\n"))
 }
 
 pub(super) fn read_sent() -> Action {
@@ -189,7 +154,7 @@ fn the_bridge_reads_its_permissions_again_after_its_own_join() {
     let (mut core, now, _) = in_guild(settings());
     answer(&mut core, &GUILD_MASTER, now);
     core.handle(line(super::account_leaves::LEFT), now);
-    let joined = core.handle(line(super::account_joins::JOINED), now);
+    let joined = core.handle(line(ACCOUNT_JOINED), now);
     sends_over_time(&mut core, joined, now);
     let later = now + Duration::from_secs(6);
     let back = core.handle(line(ONLINE_LINE_BACK), later);

@@ -4,10 +4,6 @@ use super::*;
 
 const OUTSIDE_GUILD: &str = "You must be in a guild to use this command!";
 
-// Shaped like a join notification captured on 2026-12-19, with the bridge account as the
-// player.
-pub(super) const JOINED: &str = "[VIP+] KRISTIAAAAAAAAAN joined the guild!";
-
 // The bridge account's online line was refused, so the bridge knows it is in no guild. A rule
 // asks for a SkyBlock level, which a new member's join would fetch.
 fn outside_core() -> (Core, Instant) {
@@ -23,7 +19,7 @@ fn outside_core() -> (Core, Instant) {
 #[test]
 fn the_accounts_own_join_posts_no_join_card_keeps_no_join_date_and_fetches_no_level() {
     let (mut core, now) = outside_core();
-    let actions = core.handle(line(JOINED), now);
+    let actions = core.handle(line(ACCOUNT_JOINED), now);
     let unwanted: Vec<&Action> = actions
         .iter()
         .filter(|action| {
@@ -40,7 +36,7 @@ fn the_accounts_own_join_posts_no_join_card_keeps_no_join_date_and_fetches_no_le
 #[test]
 fn the_accounts_own_join_reads_the_member_list_at_once() {
     let (mut core, now) = outside_core();
-    let actions = core.handle(line(JOINED), now);
+    let actions = core.handle(line(ACCOUNT_JOINED), now);
     assert!(
         sends_over_time(&mut core, actions, now).contains(&Action::SendInGame("g members".into()))
     );
@@ -60,7 +56,7 @@ fn an_accepted_invitation_reads_the_member_list_before_the_online_line() {
         sends(invited),
         [Action::SendInGame("g accept Steve".into())]
     );
-    let joined = core.handle(line(JOINED), now);
+    let joined = core.handle(line(ACCOUNT_JOINED), now);
     assert_eq!(
         sends_over_time(&mut core, joined, now),
         [Action::SendInGame("g members".into()), online_line()]
@@ -72,7 +68,7 @@ fn an_accepted_invitation_reads_the_member_list_before_the_online_line() {
 #[test]
 fn the_accounts_own_join_checks_at_once_that_it_can_speak() {
     let (mut core, now) = outside_core();
-    let joined = core.handle(line(JOINED), now);
+    let joined = core.handle(line(ACCOUNT_JOINED), now);
     assert_eq!(
         sends_over_time(&mut core, joined, now),
         [Action::SendInGame("g members".into()), online_line()]
@@ -86,7 +82,7 @@ fn the_accounts_own_join_checks_that_it_can_speak_ahead_of_waiting_messages() {
     let (mut core, now) = ready_core();
     core.handle(discord("Alice", "hi"), now);
     core.handle(discord("Alice", "there"), now);
-    let joined = core.handle(line(JOINED), now);
+    let joined = core.handle(line(ACCOUNT_JOINED), now);
     assert_eq!(
         sends_over_time(&mut core, joined, now),
         [
@@ -97,12 +93,10 @@ fn the_accounts_own_join_checks_that_it_can_speak_ahead_of_waiting_messages() {
     );
 }
 
-const ONLINE_LINE_BACK: &str = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
-
 // The account joined, the member list named the guild, and the online line came back. The
 // actions are those of the online line.
 fn joined_and_spoke(core: &mut Core, now: Instant) -> Vec<Action> {
-    let joined = core.handle(line(JOINED), now);
+    let joined = core.handle(line(ACCOUNT_JOINED), now);
     sends_over_time(core, joined, now);
     let later = now + Duration::from_secs(5);
     feed_online_list(core, later);
@@ -146,7 +140,7 @@ fn a_join_right_after_a_restart_tells_admins_too() {
 #[test]
 fn the_join_alert_says_a_guild_until_the_member_list_names_it() {
     let (mut core, now) = outside_core();
-    core.handle(line(JOINED), now);
+    core.handle(line(ACCOUNT_JOINED), now);
     let spoke = core.handle(line(ONLINE_LINE_BACK), now);
     assert!(
         spoke.contains(&joined_alert(
@@ -167,19 +161,6 @@ fn an_account_already_in_a_guild_at_the_start_gets_no_join_alert() {
     );
 }
 
-pub(super) const MC_GREEN: u32 = 0x55FF55;
-
-const MC_GOLD: u32 = 0xFFAA00;
-
-// Captured on 2026-12-19, with a made-up guild name: what Hypixel shows the joiner, raw
-// `§aYou joined §6MyGuild§a!`.
-pub(super) fn you_joined() -> Event {
-    Event::ChatLine(ChatText {
-        text: "You joined MyGuild!".into(),
-        colors: vec![(0, MC_GREEN), (11, MC_GOLD), (18, MC_GREEN)],
-    })
-}
-
 #[test]
 fn the_joiners_own_line_is_the_accounts_own_join() {
     let (mut core, now) = outside_core();
@@ -196,7 +177,7 @@ fn both_join_lines_read_the_member_list_and_write_the_online_line_once() {
     for second_line_first in [false, true] {
         let (mut core, now) = outside_core();
         let mut sent = Vec::new();
-        let mut lines = [you_joined(), line(JOINED)];
+        let mut lines = [you_joined(), line(ACCOUNT_JOINED)];
         if second_line_first {
             lines.reverse();
         }
@@ -217,7 +198,7 @@ fn both_join_lines_read_the_member_list_and_write_the_online_line_once() {
 fn the_join_alert_names_the_guild_from_the_joiners_line() {
     for guild_line_first in [true, false] {
         let (mut core, now) = outside_core();
-        let mut lines = [you_joined(), line(JOINED)];
+        let mut lines = [you_joined(), line(ACCOUNT_JOINED)];
         if !guild_line_first {
             lines.reverse();
         }

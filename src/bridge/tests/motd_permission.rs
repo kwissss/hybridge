@@ -1,7 +1,7 @@
 use super::feature_permissions::page;
 use super::motd::{after, answer_steps, edited, feed, motd_list, officer, open_page, submit};
 use super::motd_schedule::{END, START, officer_posts, saved, schedule, wall};
-use super::own_permissions::{GUILD_MASTER, NO_PERMISSIONS, ONLINE_LINE_BACK, read_sent};
+use super::own_permissions::{NO_PERMISSIONS, read_sent};
 use super::panel::{PANEL, panel_of, text};
 use super::*;
 
