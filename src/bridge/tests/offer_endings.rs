@@ -10,7 +10,7 @@ use super::*;
 #[test]
 fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
     let (mut core, now) = core_with_offer();
-    let later = now + Duration::from_secs(3);
+    let later = now + Duration::from_secs(4);
     assert_eq!(core.handle(line(INVITED), later), []);
     assert_eq!(
         core.handle(line(REQUEST), later),
@@ -29,14 +29,14 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
                     ("Player", "Steve"),
                     ("Reason", "Holds an offer from the waitlist.")
                 ],
-                5
+                6
             ),
             ended("they joined the guild"),
             saved_offers(&[9], vec![]),
-            // The offer found Steve's UUID, 5 seconds after the wall clock started.
+            // The offer found Steve's UUID, 6 seconds after the wall clock started.
             Action::Save(Part::JoinDates(vec![JoinDate {
                 uuid: STEVE,
-                joined: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_005),
+                joined: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_006),
                 celebrated: None,
             }])),
             steve_joined(),
@@ -47,7 +47,7 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
 #[test]
 fn later_moves_the_player_to_the_end_and_no_thanks_drops_them() {
     let (mut core, now) = core_with_offer();
-    let later = now + Duration::from_secs(3);
+    let later = now + Duration::from_secs(4);
     let actions = core.handle(press("offer:later", 8), later);
     assert_eq!(
         actions[..5],
@@ -67,7 +67,7 @@ fn later_moves_the_player_to_the_end_and_no_thanks_drops_them() {
         ]
     );
     let (mut core, now) = core_with_offer();
-    let actions = core.handle(press("offer:decline", 8), now + Duration::from_secs(3));
+    let actions = core.handle(press("offer:decline", 8), now + Duration::from_secs(4));
     assert_eq!(
         actions[..4],
         [
@@ -85,7 +85,7 @@ fn later_moves_the_player_to_the_end_and_no_thanks_drops_them() {
         ]
     );
     assert_eq!(
-        core.handle(press("offer:later", 8), now + Duration::from_secs(4)),
+        core.handle(press("offer:later", 8), now + Duration::from_secs(5)),
         [refused("You have no offer now.")]
     );
 }
@@ -149,7 +149,7 @@ fn an_offer_survives_a_restart() {
 #[test]
 fn the_offer_holder_can_ask_for_the_invite_again() {
     let (mut core, now) = core_with_offer();
-    let later = now + Duration::from_secs(3);
+    let later = now + Duration::from_secs(4);
     assert_eq!(
         core.handle(press("offer:invite", 8), later),
         [
@@ -168,7 +168,7 @@ fn the_offer_holder_can_ask_for_the_invite_again() {
 #[test]
 fn the_offer_follows_its_holder_to_a_new_name() {
     let (mut core, now) = core_with_offer();
-    let later = now + Duration::from_secs(3);
+    let later = now + Duration::from_secs(4);
     // Steve's UUID under the name that Steve took after the offer.
     let mojang = r#"{"id":"8667ba71b85a4004af54457a9734eed7","name":"Stevie"}"#;
     let request = line(&REQUEST.replace("Steve", "Stevie"));

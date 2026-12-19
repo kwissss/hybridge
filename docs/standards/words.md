@@ -91,9 +91,11 @@ No member matches "Herobrine".
 
 ## The overview's title
 
-While the bridge account is in a guild whose name the member list gave, the overview's title is the guild's name. One small line under it says what the panel is and how big the guild is, with Hypixel's limit of 125 members. A later fact about the guild joins that line after another "·". The Discord server's icon shows beside the title. Outside a guild, or before the member list names the guild, the title is "Hybridge settings" with no line under it. The status card in the log channel keeps its own title. These are the texts:
+While the bridge account is in a guild whose name the member list gave, the overview's title is the guild's name. One small line under it says what the panel is, then the guild's level, how big the guild is, with Hypixel's limit of 125 members, how many are online, and since when the guild exists, each after a "·". The level and the date come from the guild info, so until it comes, the line leaves them out. The date is a Discord timestamp, so each reader sees it in their own format. A later fact about the guild joins that line after another "·". The Discord server's icon shows beside the title. Outside a guild, or before the member list names the guild, the title is "Hybridge settings" with no line under it. The status card in the log channel keeps its own title. These are the texts:
 
 ```text
+## Lunar Foxes
+-# Hybridge settings · Level 54 · 75/125 members · 16 online · since <t:1743099240:D>
 ## Lunar Foxes
 -# Hybridge settings · 75/125 members · 16 online
 ## Hybridge settings

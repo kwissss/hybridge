@@ -252,7 +252,7 @@ const GATED: [Gated; 12] = [
             all_permissions(&mut core, now);
             core.handle(line(JOINED), now);
             core.handle(super::bans::steve(), now);
-            let kicked = now + Duration::from_secs(1);
+            let kicked = guild_info_answered(&mut core, now);
             core.handle(Event::Tick, kicked);
             let refusal = "You do not have permission to kick people from the guild!";
             let actions = core.handle(line(refusal), kicked);

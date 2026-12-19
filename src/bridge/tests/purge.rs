@@ -172,8 +172,8 @@ pub(super) fn stay(last_seen_days: Option<u32>, min_experience: Option<u32>) -> 
         .with_min_experience(min_experience)
 }
 
-// The page is open without a key, the member list came, and the read of the permissions that
-// it started listed them all.
+// The page is open without a key, the member list came, and the read of the permissions and the
+// guild info that it started came.
 pub(super) fn listed_without_key(start: (Settings, Kept), list: Vec<Event>) -> (Core, Instant) {
     let (settings, kept) = start;
     let settings = settings.with_lookups(false);
@@ -183,7 +183,8 @@ pub(super) fn listed_without_key(start: (Settings, Kept), list: Vec<Event>) -> (
     let later = now + Duration::from_secs(6);
     feed(&mut core, list, later);
     all_permissions(&mut core, later);
-    (core, later)
+    let settled = guild_info_answered(&mut core, later);
+    (core, settled)
 }
 
 pub(super) fn review(core: &mut Core, now: Instant) -> String {

@@ -142,7 +142,7 @@ pub(super) fn core_with_offer() -> (Core, Instant) {
 }
 
 // With the actions that hold the DM of the offer. Hypixel answers the login's member list
-// first, and the read of the permissions goes out before the invite.
+// first, and the read of the permissions and the guild info go out before the invite.
 pub(super) fn core_with_offer_dm() -> (Core, Instant, Vec<Action>) {
     let (mut core, now) = connected_core_with(queued(&[8, 9]));
     core.handle(Event::Connected(Side::Discord), now);
@@ -151,7 +151,10 @@ pub(super) fn core_with_offer_dm() -> (Core, Instant, Vec<Action>) {
     let read = now + Duration::from_secs(1);
     core.handle(Event::Tick, read);
     all_permissions(&mut core, read);
-    core.handle(Event::Tick, now + Duration::from_secs(2));
+    let info_read = now + Duration::from_secs(2);
+    core.handle(Event::Tick, info_read);
+    core.handle(guild_info_packet(), info_read);
+    core.handle(Event::Tick, now + Duration::from_secs(3));
     (core, now, dm)
 }
 
@@ -186,15 +189,22 @@ fn a_free_slot_gives_the_first_player_an_offer() {
         [super::own_permissions::read_sent()]
     );
     all_permissions(&mut core, read);
+    let info_read = now + Duration::from_secs(2);
     assert_eq!(
-        sends(core.handle(Event::Tick, now + Duration::from_secs(2))),
+        sends(core.handle(Event::Tick, info_read)),
+        [guild_info_read()]
+    );
+    core.handle(guild_info_packet(), info_read);
+    let invited = now + Duration::from_secs(3);
+    assert_eq!(
+        sends(core.handle(Event::Tick, invited)),
         [Action::SendInGame("g invite Steve".into())]
     );
     assert_eq!(
-        core.handle(sent, now + Duration::from_secs(2)),
+        core.handle(sent, invited),
         [saved_offers(
             &[9],
-            vec![offer(DAY - Duration::from_secs(2), Some(dm_ref()))]
+            vec![offer(DAY - Duration::from_secs(3), Some(dm_ref()))]
         )]
     );
 }
@@ -203,7 +213,7 @@ fn a_free_slot_gives_the_first_player_an_offer() {
 fn an_invite_without_an_answer_alerts_the_officers() {
     let (mut core, now) = core_with_offer();
     assert_eq!(
-        core.handle(Event::Tick, now + Duration::from_secs(12)),
+        core.handle(Event::Tick, now + Duration::from_secs(13)),
         [alert(
             &format!(
                 "Hybridge couldn't invite Steve, who keeps their waitlist slot until {OFFER_END}. Hypixel did not answer."

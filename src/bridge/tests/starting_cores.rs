@@ -60,13 +60,39 @@ pub(super) fn ready_core_with(start: impl Start) -> (Core, Instant) {
     (core, now)
 }
 
-// Like ready_core_with, once the member list showed the account in a guild and the read of its
-// permissions listed them all, so no guild command waits for an answer.
+// Like ready_core_with, once the member list showed the account in a guild, and the read of its
+// permissions and the guild info came, so no guild command waits for an answer. The core is
+// settled 3 seconds after the wall clock of the settings.
 pub(super) fn settled_core_with(start: impl Start) -> (Core, Instant) {
-    let (mut core, now) = ready_core_with(start);
+    let (mut core, now) = ready_core_with(wall_clock_earlier(start));
     feed_online_list(&mut core, now);
     all_permissions(&mut core, now);
-    (core, now + Duration::from_secs(1))
+    let settled = guild_info_answered(&mut core, now);
+    (core, settled)
+}
+
+// The read of the permissions went out with the member list, and the guild info goes out a
+// second later. The time returned is when the next line can go out.
+pub(super) fn guild_info_sent(core: &mut Core, now: Instant) -> Instant {
+    core.handle(Event::Tick, now + Duration::from_secs(1));
+    now + Duration::from_secs(2)
+}
+
+// The guild info goes out a second after the read of the permissions, and Hypixel answers it.
+// The time returned is when the next line can go out.
+pub(super) fn guild_info_answered(core: &mut Core, now: Instant) -> Instant {
+    let later = guild_info_sent(core, now);
+    for text in queries::INFO {
+        core.handle(line(text), now + Duration::from_secs(1));
+    }
+    later
+}
+
+// The guild info takes a second of its own after the read of the permissions.
+fn wall_clock_earlier(start: impl Start) -> (Settings, Kept) {
+    let (settings, kept) = start.start();
+    let wall_start = settings.wall_start() - Duration::from_secs(1);
+    (settings.with_wall_start(wall_start), kept)
 }
 
 pub(super) fn settled_core() -> (Core, Instant) {
@@ -132,11 +158,13 @@ pub(super) fn read_ranks(core: &mut Core, now: Instant) {
     members_page::feed(core, list, now);
 }
 
-// Like ready_core_with, after read_ranks answered the login's member list and the read of the
-// permissions listed them all, once that read leaves room for the next line to the game.
+// Like ready_core_with, after read_ranks answered the login's member list, the read of the
+// permissions listed them all, and the guild info came, once they leave room for the next line
+// to the game. The core is ready 3 seconds after the wall clock of the settings.
 pub(super) fn ranked_core_with(start: impl Start) -> (Core, Instant) {
-    let (mut core, now) = ready_core_with(start);
+    let (mut core, now) = ready_core_with(wall_clock_earlier(start));
     read_ranks(&mut core, now);
     all_permissions(&mut core, now);
-    (core, now + Duration::from_secs(1))
+    let settled = guild_info_answered(&mut core, now);
+    (core, settled)
 }
