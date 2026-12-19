@@ -92,7 +92,9 @@ fn a_guild_channel_without_access_relays_nothing_until_the_bot_can_post() {
     let overview = page(&mut core, "overview", now);
     assert!(overview.contains("🔴 Guild chat is off\n"), "{overview}");
     assert!(
-        overview.contains("The guild channel is off until the bot can view and post in <#42>."),
+        overview.contains(
+            "> ⚠️ **The guild channel is off** until the bot can view and post in <#42>."
+        ),
         "{overview}"
     );
     core.handle(channels(&[(GUILD_CHANNEL.get(), true)]), now);

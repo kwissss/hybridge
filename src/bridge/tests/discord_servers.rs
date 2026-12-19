@@ -28,7 +28,9 @@ fn before_a_guild_channel_is_set_another_server_changes_nothing() {
     let overview = core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t2"), now);
     let shown = text(panel_of(&overview));
     assert!(
-        shown.contains("The officer channel is off until the bot can view and post in <#43>."),
+        shown.contains(
+            "> ⚠️ **The officer channel is off** until the bot can view and post in <#43>."
+        ),
         "{shown}"
     );
 }

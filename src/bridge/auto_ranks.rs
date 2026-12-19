@@ -4,7 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 use super::answer_style::thousands;
 use super::cards::{YELLOW, alert, escaped};
 use super::commands::guild::SETRANK;
-use super::disabled::Feature;
+use super::disabled::{Feature, notice};
 use super::guild_ranks::{Place, Rank};
 use super::panel_pages::Area;
 use super::runner::Owner;
@@ -158,9 +158,9 @@ impl Core {
             .skip(1)
             .filter(|rule| !reach.reaches_rank(&rule.rank))
             .map(|rule| {
-                format!(
-                    "Nobody can move up to {}, because it is not below the bridge account's rank.",
-                    escaped(rule.rank.as_str())
+                notice(
+                    &format!("Nobody can move up to {}", escaped(rule.rank.as_str())),
+                    "because it is not below the bridge account's rank.",
                 )
             })
             .collect()

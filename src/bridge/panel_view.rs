@@ -4,6 +4,7 @@ use super::answer_style::plural;
 use super::cards::{YELLOW, escaped, unix};
 use super::commands::Level;
 use super::components::Parts;
+use super::disabled::notice;
 use super::lookups::KeyState;
 use super::member_list::ListWanted;
 use super::panel::Change;
@@ -225,7 +226,7 @@ impl Core {
             (false, _) => "🔴 Not connected to Hypixel".into(),
         };
         let relay = match (self.not_relaying(), self.settings.guild_channel()) {
-            (None, Some(channel)) => format!("🟢 Guild chat ↔ <#{channel}>"),
+            (None, Some(channel)) => format!("🟢 Guild chat: <#{channel}>"),
             (reason, _) => format!("🔴 {}", reason.unwrap_or_default()),
         };
         format!("{hypixel}\n{relay}")
@@ -256,7 +257,7 @@ impl Core {
             lines.extend(self.out_of_reach(&self.auto_ranks.rules));
         }
         for role in self.access().roles_above_bot() {
-            lines.push(format!("Move the bot's role above <@&{role}>."));
+            lines.push(notice("Move the bot's role", &format!("above <@&{role}>.")));
         }
         lines
     }
