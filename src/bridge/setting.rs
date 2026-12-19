@@ -244,25 +244,24 @@ settings! {
 pub(super) struct Belongs {
     pub(super) switch: Key,
     // Whether the setting applies, which it shows in the panel.
-    applies: fn(&Settings) -> bool,
+    applies: fn(&Settings, Key) -> bool,
 }
 
 impl Key {
     // Nickname exceptions and the minimum level stay shown while their switch is off: nickname
     // sync and auto-accept act as soon as they turn on, so admins set these first.
     pub(super) fn belongs(self) -> Option<Belongs> {
-        let (switch, applies): (Key, fn(&Settings) -> bool) = match self {
-            Key::MinLevel => (Key::AutoAccept, |_| true),
-            Key::WelcomeTemplate => (Key::Welcome, Settings::welcome),
-            Key::NicknameExemptRoles => (Key::SyncNicknames, |_| true),
-            Key::CardHead => (Key::ChatLook, |s| s.chat_look() == ChatLook::Card),
-            Key::EmbedHead => (Key::ChatLook, |s| s.chat_look() == ChatLook::Embed),
-            Key::PlayerPost => (Key::ChatLook, |s| s.chat_look() == ChatLook::AsPlayer),
-            Key::ChatTime => (Key::ChatLook, |s| s.chat_look() != ChatLook::AsPlayer),
-            Key::ChatHypixelRank | Key::ChatGuildRank => (Key::ChatLook, |_| true),
-            Key::ChatColor => (Key::ChatLook, |s| {
-                s.chat_look() != ChatLook::AsPlayer || s.player_post() == PlayerPost::Card
-            }),
+        let (switch, applies): (Key, fn(&Settings, Key) -> bool) = match self {
+            Key::MinLevel => (Key::AutoAccept, |_, _| true),
+            Key::WelcomeTemplate => (Key::Welcome, |s, _| s.welcome()),
+            Key::NicknameExemptRoles => (Key::SyncNicknames, |_, _| true),
+            Key::CardHead
+            | Key::EmbedHead
+            | Key::PlayerPost
+            | Key::ChatTime
+            | Key::ChatHypixelRank
+            | Key::ChatGuildRank
+            | Key::ChatColor => (Key::ChatLook, |s, key| s.chat_shape().shows(key)),
             _ => return None,
         };
         Some(Belongs { switch, applies })
@@ -271,7 +270,8 @@ impl Key {
 
 impl Settings {
     pub(super) fn in_use(&self, key: Key) -> bool {
-        key.belongs().is_none_or(|belongs| (belongs.applies)(self))
+        key.belongs()
+            .is_none_or(|belongs| (belongs.applies)(self, key))
     }
 
     pub fn new(

@@ -16,11 +16,9 @@ pub(super) fn logged_in(start: (Settings, Kept)) -> (Core, Instant, Vec<Action>)
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(account_login("KRISTIAAAAAAAAAN"), now);
     let actions = core.handle(line(ONLINE_LINE_BACK), now);
-    super::own_permissions::all_permissions(&mut core, now);
+    all_permissions(&mut core, now);
     (core, now, actions)
 }
-
-const ONLINE_LINE_BACK: &str = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
 
 // The run read the guild from the API and the member list in the game.
 pub(super) fn read(core: &mut Core, started: Vec<Action>, now: Instant) -> (Instant, Vec<Action>) {

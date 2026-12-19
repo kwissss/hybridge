@@ -7,6 +7,7 @@ use super::guild_ranks::Rank;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, PanelButton, Select, Style, button};
 use super::setting::{Key, SettingValue};
+use super::setting_choices::pick_one_value;
 use super::setting_value::SettingKind;
 
 // How a page shows a setting: a title, a line under it that says what the setting does, and the
@@ -225,12 +226,7 @@ impl Core {
             }
             SettingValue::Role(selected) => roles(selected.into_iter().collect(), 1),
             SettingValue::Roles(selected) => roles(selected, MENU_OPTIONS),
-            SettingValue::Links(_)
-            | SettingValue::Logins(_)
-            | SettingValue::Look(_)
-            | SettingValue::Head(_)
-            | SettingValue::Post(_)
-            | SettingValue::Color(_) => Block::Select(Select::Choice {
+            pick_one_value!() => Block::Select(Select::Choice {
                 id,
                 placeholder,
                 options: key.kind().menu(),

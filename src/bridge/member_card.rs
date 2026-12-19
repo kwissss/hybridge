@@ -9,6 +9,7 @@ use super::components::BUTTONS_IN_A_ROW;
 use super::game_permissions::GamePermission;
 use super::guild_ranks::GUILD_MASTER;
 use super::last_seen::Presence;
+use super::member_card_control::CardControl;
 use super::officer_actions::{Asker, Reply};
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
@@ -19,9 +20,7 @@ use super::{Action, Core, FormField, PanelResponse, PlayerUuid, Rank};
 pub(super) struct ShownCard {
     // The pick that opened the card, which its controls and the answers to its actions name.
     id: NonZeroU64,
-    // None for a pending member, whom the directory could not name yet.
-    uuid: Option<PlayerUuid>,
-    player: String,
+    uuid: PlayerUuid,
     // The roles of the member who last used the card, which grey its buttons.
     roles: Vec<NonZeroU64>,
     // The answer to the last action from the card.
@@ -166,14 +165,12 @@ impl Core {
     pub(super) fn member_picked(
         &mut self,
         panel: NonZeroU64,
-        uuid: Option<PlayerUuid>,
-        player: &str,
+        uuid: PlayerUuid,
         input: &PanelInput,
     ) {
         let card = ShownCard {
             id: input.interaction.id,
             uuid,
-            player: player.into(),
             roles: input.roles.clone(),
             line: None,
             asks: None,
@@ -183,43 +180,37 @@ impl Core {
 
     // The card follows the member's UUID, so a new name shows on it.
     fn card_player(&self, shown: &ShownCard) -> String {
-        match &shown.uuid {
-            Some(uuid) => self.shown_name(uuid).to_string(),
-            None => shown.player.clone(),
-        }
+        self.shown_name(&shown.uuid).to_string()
     }
 
     pub(super) fn card_blocks(&self, panel: NonZeroU64) -> Option<Vec<Block>> {
         let shown = self.members.cards.get(&panel)?;
         let uuid = shown.uuid;
         let player = self.card_player(shown);
-        let facts = uuid.map(|uuid| self.member_facts(uuid));
-        let rank = facts.as_ref().and_then(|facts| facts.rank);
+        let facts = self.member_facts(uuid);
         let mut lines = vec![
             format!("## {}", escaped(&player)),
-            format!("Rank **{}**", rank.map_or("not known yet", Rank::as_str)),
+            format!(
+                "Rank **{}**",
+                facts.rank.map_or("not known yet", Rank::as_str)
+            ),
         ];
-        match facts.as_ref().map(|facts| &facts.presence) {
-            Some(Presence::Online) => lines.push("🟢 Online now".into()),
-            Some(Presence::Seen(at)) => lines.push(format!("⚫ Seen <t:{}:R>", unix(*at))),
-            Some(Presence::NotSeen) | None => {}
+        match facts.presence {
+            Presence::Online => lines.push("🟢 Online now".into()),
+            Presence::Seen(at) => lines.push(format!("⚫ Seen <t:{}:R>", unix(at))),
+            Presence::NotSeen => {}
         }
-        lines.push(match facts.as_ref().and_then(|facts| facts.link) {
+        lines.push(match facts.link {
             Some(link) => format!("Linked to <@{}>", link.discord),
             None => "Not linked".into(),
         });
-        if let Some(notice) = facts.as_ref().and_then(|facts| facts.away) {
+        if let Some(notice) = facts.away {
             lines.push(format!("Away until <t:{}:f>", unix(notice.until)));
             if !notice.reason.is_empty() {
                 lines.push(format!("-# {}", notice.reason));
             }
         }
-        let ban_line = match uuid {
-            None => "Can't show bans yet, because Hybridge is still looking up this player. \
-                     Pick them again in a minute."
-                .into(),
-            Some(uuid) => self.bans.of(uuid).map_or("Not banned".into(), ban_text),
-        };
+        let ban_line = self.bans.of(uuid).map_or("Not banned".into(), ban_text);
         let beyond_reach = self.beyond_reach(uuid);
         let mut greys = Vec::new();
         let buttons: Vec<PanelButton> = ACTIONS
@@ -231,10 +222,7 @@ impl Core {
                     disabled: grey.is_some(),
                     ..button(
                         panel,
-                        Control::Page(
-                            Area::Members,
-                            format!("act:{}:{}", action.definition.name, shown.id),
-                        ),
+                        CardControl::Act(action.definition.name, shown.id).control(),
                         &format!("{} {}", action.emoji, action.label),
                         if action.danger {
                             Style::Danger
@@ -248,7 +236,7 @@ impl Core {
         let mut blocks = vec![
             Block::Header {
                 text: lines.join("\n"),
-                avatar: uuid.map(head),
+                avatar: Some(head(uuid)),
             },
             Block::Divider { big: false },
             Block::Text(ban_line),
@@ -259,7 +247,20 @@ impl Core {
                 .chunks(BUTTONS_IN_A_ROW)
                 .map(|row| Block::Buttons(row.to_vec())),
         );
-        blocks.extend(footnote(&greys).map(Block::Text));
+        let permission = greys
+            .iter()
+            .any(|(_, grey)| matches!(grey, Grey::Permission(_)));
+        blocks.extend(footnote(&greys).map(|text| {
+            if permission {
+                let check = Control::CheckAgain(Area::Members);
+                Block::Section {
+                    text,
+                    button: button(panel, check, "Check again", Style::Secondary),
+                }
+            } else {
+                Block::Text(text)
+            }
+        }));
         let asking = shown
             .asks
             .filter(|(id, _)| self.moderation.confirmations.contains_key(id));
@@ -270,10 +271,19 @@ impl Core {
             _ => blocks.extend(shown.line.clone().map(Block::Text)),
         }
         if let Some((id, _)) = asking {
-            let control = |verb: &str| Control::Page(Area::Members, format!("{verb}:{id}"));
             blocks.push(Block::Buttons(vec![
-                button(panel, control("confirm"), "Confirm", Style::Danger),
-                button(panel, control("cancel"), "Cancel", Style::Secondary),
+                button(
+                    panel,
+                    CardControl::Confirm(id).control(),
+                    "Confirm",
+                    Style::Danger,
+                ),
+                button(
+                    panel,
+                    CardControl::Cancel(id).control(),
+                    "Cancel",
+                    Style::Secondary,
+                ),
             ]));
         }
         Some(blocks)
@@ -299,20 +309,16 @@ impl Core {
             self.members.cards.remove(&panel);
             return Some(Answer::Redraw(vec![]));
         }
-        let (verb, argument) = action.split_once(':')?;
-        if !matches!(verb, "act" | "run" | "confirm" | "cancel" | "check") {
-            return None;
-        }
-        // A card that another pick replaced takes no more controls.
-        let (name, number) = argument.rsplit_once(':').unwrap_or(("", argument));
-        let number = number.parse().ok();
+        let control = CardControl::parse(action)?;
         let shown = self
             .members
             .cards
             .get_mut(&panel)
-            .filter(|shown| match verb {
-                "act" | "run" => Some(shown.id) == number,
-                _ => shown.asks.map(|(id, _)| id) == number,
+            .filter(|shown| match control {
+                CardControl::Act(_, id) | CardControl::Run(_, id) => shown.id == id,
+                CardControl::Confirm(id) | CardControl::Cancel(id) | CardControl::Check(id) => {
+                    shown.asks.map(|(asked, _)| asked) == Some(id)
+                }
             });
         let Some(shown) = shown else {
             return Some(Answer::Redraw(vec![]));
@@ -325,21 +331,22 @@ impl Core {
             card,
         };
         let asker = Asker::command(input.user, input.name.clone(), input.roles.clone());
-        let id = number.expect("the card matched the number");
-        Some(match verb {
-            "act" => self.card_button_pressed(panel, name, asker, reply, now),
-            "run" => match ACTIONS.iter().find(|action| action.definition.name == name) {
-                Some(action) => {
-                    let player = self.card_player(&self.members.cards[&panel]);
-                    let mut arguments = vec![player];
-                    arguments.extend(input.values.iter().cloned());
-                    self.run_from_card(panel, action.definition, arguments, asker, reply, now)
+        Some(match control {
+            CardControl::Act(name, _) => self.card_button_pressed(panel, name, asker, reply, now),
+            CardControl::Run(name, _) => {
+                match ACTIONS.iter().find(|action| action.definition.name == name) {
+                    Some(action) => {
+                        let player = self.card_player(&self.members.cards[&panel]);
+                        let mut arguments = vec![player];
+                        arguments.extend(input.values.iter().cloned());
+                        self.run_from_card(panel, action.definition, arguments, asker, reply, now)
+                    }
+                    None => Answer::Redraw(vec![]),
                 }
-                None => Answer::Redraw(vec![]),
-            },
-            "confirm" => match self.moderation.confirmations.get(&id) {
+            }
+            CardControl::Confirm(id) => match self.moderation.confirmations.get(&id) {
                 Some((request, _)) => {
-                    let form = Control::Page(Area::Members, format!("check:{id}")).id(panel);
+                    let form = CardControl::Check(id).control().id(panel);
                     Answer::Reply(vec![Action::Respond {
                         interaction: input.interaction.clone(),
                         response: check_modal(form, request),
@@ -347,8 +354,8 @@ impl Core {
                 }
                 None => Answer::Redraw(vec![]),
             },
-            "cancel" => self.cancel_on_card(panel, id),
-            _ => {
+            CardControl::Cancel(id) => self.cancel_on_card(panel, id),
+            CardControl::Check(id) => {
                 let value = input.values.first().map_or("", String::as_str);
                 self.check_on_card(panel, id, value, reply, now)
             }
@@ -391,9 +398,8 @@ impl Core {
                 required: argument.required,
             })
             .collect();
-        let form = format!("run:{name}:{card}");
         Answer::Form(PanelResponse::Form {
-            id: Control::Page(Area::Members, form).id(panel),
+            id: CardControl::Run(name, card).control().id(panel),
             title: format!("{}: {player}", action.label),
             fields,
         })
@@ -512,10 +518,7 @@ impl Core {
 
     // Hypixel acts on no member at or above the bridge account's rank, and on no Guild Master.
     // A member or a bridge account of an unknown rank is in reach until the gates find out.
-    fn beyond_reach(&self, uuid: Option<PlayerUuid>) -> bool {
-        let Some(uuid) = uuid else {
-            return false;
-        };
+    fn beyond_reach(&self, uuid: PlayerUuid) -> bool {
         let Some(place) = self.member_place(uuid) else {
             return false;
         };

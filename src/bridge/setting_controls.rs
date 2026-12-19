@@ -2,6 +2,7 @@ use std::num::NonZeroU64;
 
 use super::panel_pages::Control;
 use super::setting::{Key, SettingValue};
+use super::setting_choices::pick_one_value;
 use super::{Core, FormField, PanelResponse, joining};
 
 // The form that changes a setting of text.
@@ -45,15 +46,7 @@ impl Core {
             }
             (Control::Set(_), SettingValue::Role(_)) => SettingValue::Role(ids.first().copied()),
             (Control::Set(_), SettingValue::Roles(_)) => SettingValue::Roles(ids),
-            (
-                Control::Set(_),
-                SettingValue::Links(_)
-                | SettingValue::Logins(_)
-                | SettingValue::Look(_)
-                | SettingValue::Head(_)
-                | SettingValue::Post(_)
-                | SettingValue::Color(_),
-            ) => key.parse(first)?,
+            (Control::Set(_), pick_one_value!()) => key.parse(first)?,
             (Control::Text(_), _) if key.form().is_some() => match key.parse(first)? {
                 // The filtered words can make the welcome message longer in the game.
                 SettingValue::Template(text) => SettingValue::Template(joining::welcome_template(

@@ -3,7 +3,7 @@ use std::time::Instant;
 use super::cards::unformatted;
 use super::chat_authors::Author;
 use super::chat_line::{ClassifiedLine, frame};
-use super::chat_look::{NameColors, Speaker};
+use super::chat_look::{LineAuthor, NameColors};
 use super::commands::{officer_prefix, works_in_game};
 use super::{
     Action, Chat, ChatLine, Core, NO_RANK_COLOR, Rejection, RelayLine, commands::moderation::Credit,
@@ -62,18 +62,22 @@ impl Core {
                 tag,
                 message,
             }) => {
+                // Discord takes no post without text.
+                if message.is_empty() {
+                    return vec![];
+                }
                 let command =
                     self.prefix_command(&message, |d| works_in_game(d) || officer_prefix(d));
                 let number = self.next_chat_line();
                 let line = RelayLine {
-                    speaker: Box::new(Speaker {
+                    author: Box::new(LineAuthor {
                         name: name.clone(),
                         colors: name_colors(&rank, &tag, &colors),
                         rank: rank.map(|(rank, _)| rank),
                         tag: tag.map(|(tag, _)| tag),
+                        lookup: Author::Finding(number),
                     }),
                     text: message,
-                    author: Author::Finding(number),
                 };
                 let mut actions = self.relay_line(chat, line, now);
                 actions.extend(self.find_author(&name, number, chat, command, now));

@@ -13,6 +13,7 @@ pub(super) fn alert(text: &str, color: u32) -> Action {
             spaced: false,
             color: Some(color),
             head: None,
+            waits: None,
             sections: vec![text.into()],
             buttons: Vec::new(),
         },
@@ -56,6 +57,7 @@ pub(super) fn entry_at(
         spaced: false,
         color: Some(color),
         head: player.map(CardHead::Thumbnail),
+        waits: None,
         sections: vec![lines.join("\n")],
         buttons: Vec::new(),
     })
@@ -92,6 +94,7 @@ pub(super) fn titled(title: &str, text: &str, color: u32, facts: &[(&str, &str)]
         spaced: false,
         color: Some(color),
         head: None,
+        waits: None,
         sections,
         buttons: Vec::new(),
     }
@@ -163,6 +166,7 @@ pub(super) fn notification(text: &str, color: u32) -> Card {
         spaced: false,
         color: Some(color),
         head: None,
+        waits: None,
         sections: vec![format!("**{}**", text.replace('_', "\\_"))],
         buttons: Vec::new(),
     }

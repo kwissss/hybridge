@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 use super::setting_value::{SettingKind, SettingValue};
 use super::{ChatColor, ChatLook, HeadSize, LinkEncoder, LoginNotices, PlayerPost};
 
@@ -120,17 +122,63 @@ static LOGINS: [Choice; 3] = [
     choice(SettingValue::Logins(LoginNotices::Off), "off", "off", "Off"),
 ];
 
+// The kinds of the pick-one settings, with their tables. The patterns below list the same kinds.
+static TABLES: [(SettingKind, &[Choice]); 6] = [
+    (SettingKind::Links, &LINKS),
+    (SettingKind::Logins, &LOGINS),
+    (SettingKind::Look, &LOOKS),
+    (SettingKind::Head, &HEADS),
+    (SettingKind::Post, &POSTS),
+    (SettingKind::Color, &COLORS),
+];
+
+macro_rules! pick_one_kind {
+    () => {
+        $crate::bridge::setting_value::SettingKind::Links
+            | $crate::bridge::setting_value::SettingKind::Logins
+            | $crate::bridge::setting_value::SettingKind::Look
+            | $crate::bridge::setting_value::SettingKind::Head
+            | $crate::bridge::setting_value::SettingKind::Post
+            | $crate::bridge::setting_value::SettingKind::Color
+    };
+}
+
+macro_rules! pick_one_value {
+    () => {
+        $crate::bridge::setting_value::SettingValue::Links(_)
+            | $crate::bridge::setting_value::SettingValue::Logins(_)
+            | $crate::bridge::setting_value::SettingValue::Look(_)
+            | $crate::bridge::setting_value::SettingValue::Head(_)
+            | $crate::bridge::setting_value::SettingValue::Post(_)
+            | $crate::bridge::setting_value::SettingValue::Color(_)
+    };
+}
+
+pub(super) use {pick_one_kind, pick_one_value};
+
+// Built once, because the start error holds a &'static str.
+static WORDS: LazyLock<Vec<(SettingKind, String)>> = LazyLock::new(|| {
+    TABLES
+        .iter()
+        .map(|&(kind, _)| (kind, kind.words()))
+        .collect()
+});
+
 impl SettingKind {
     pub(super) fn choices(self) -> &'static [Choice] {
-        match self {
-            SettingKind::Links => &LINKS,
-            SettingKind::Logins => &LOGINS,
-            SettingKind::Look => &LOOKS,
-            SettingKind::Head => &HEADS,
-            SettingKind::Post => &POSTS,
-            SettingKind::Color => &COLORS,
-            _ => &[],
-        }
+        TABLES
+            .iter()
+            .find(|(kind, _)| *kind == self)
+            .map_or(&[], |&(_, choices)| choices)
+    }
+
+    // What a variable of a pick-one setting must hold, such as "on, latest, or off".
+    pub(super) fn choice_words(self) -> &'static str {
+        WORDS
+            .iter()
+            .find(|(kind, _)| *kind == self)
+            .map(|(_, words)| words.as_str())
+            .expect("a pick-one setting has choices")
     }
 
     // The words of a pick-one setting, such as "on, latest, or off".
@@ -154,13 +202,9 @@ impl SettingKind {
 
 impl SettingValue {
     pub(super) fn choice(&self) -> &'static Choice {
-        LINKS
+        TABLES
             .iter()
-            .chain(&LOGINS)
-            .chain(&LOOKS)
-            .chain(&HEADS)
-            .chain(&POSTS)
-            .chain(&COLORS)
+            .flat_map(|(_, choices)| choices.iter())
             .find(|choice| choice.value == *self)
             .expect("each choice has a row")
     }

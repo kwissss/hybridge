@@ -1,4 +1,3 @@
-use super::own_permissions::all_permissions;
 use super::*;
 
 #[test]

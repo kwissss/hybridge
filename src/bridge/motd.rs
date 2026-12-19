@@ -24,6 +24,8 @@ pub(super) struct Motd {
     pub(super) notes: HashMap<NonZeroU64, String>,
     save: Option<Save>,
     pub(super) schedule: Option<MotdSchedule>,
+    // Officers heard that the schedule's start waits for the permission.
+    pub(super) told_waiting: bool,
     // The schedule that each panel shows for the officer to confirm.
     pub(super) drafts: HashMap<NonZeroU64, MotdSchedule>,
 }

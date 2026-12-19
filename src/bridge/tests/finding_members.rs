@@ -119,6 +119,16 @@ fn a_name_that_several_members_have_shows_a_menu_of_them() {
     assert_eq!(results(panel_of(&back)).0, "2 members match \"a\".");
 }
 
+// The results follow the member list, so a member who leaves drops out of them.
+#[test]
+fn one_match_left_reads_in_the_singular() {
+    let (mut core, later) = page_open();
+    finds(&mut core, "a", later);
+    core.handle(line("[MVP+] Alex left the guild!"), later);
+    let page = officer_clicks(&mut core, "members:page:0", later);
+    assert_eq!(results(panel_of(&page)).0, "1 member matches \"a\".");
+}
+
 #[test]
 fn a_name_that_no_member_has_says_so() {
     let (mut core, later) = page_open();

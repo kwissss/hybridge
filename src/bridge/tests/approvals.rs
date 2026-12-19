@@ -191,6 +191,7 @@ pub(super) fn told(text: &str) -> Action {
             spaced: false,
             color: Some(RED),
             head: None,
+            waits: None,
             sections: vec![text.into()],
             buttons: Vec::new(),
         },

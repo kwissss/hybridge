@@ -194,7 +194,8 @@ fn the_checklist_names_the_guild_and_the_rank_of_the_bridge_account() {
     let (mut core, now) = ranked_core_with((settings().with_guild_channel(None), ranked_kept()));
     assert_eq!(
         top(&open(&mut core, now)),
-        "## Hybridge settings\n\
+        "## TEST Guild Pls Ignore\n\
+        -# Hybridge settings · 4/125 members · 2 online\n\
         ---\n\
         **Setup**\n\
         ✅ Logged in as **KRISTIAAAAAAAAAN**\n\
@@ -214,7 +215,8 @@ fn once_the_required_steps_are_done_the_checklist_gives_way_to_the_status() {
     let (mut core, now) = ranked_core_with((settings().with_log_channel(None), ranked_kept()));
     assert_eq!(
         top(&open(&mut core, now)),
-        "## Hybridge settings\n\
+        "## TEST Guild Pls Ignore\n\
+        -# Hybridge settings · 4/125 members · 2 online\n\
         ---\n\
         Connected to Hypixel as KRISTIAAAAAAAAAN\n\
         Guild chat goes to <#42>\n\
@@ -235,7 +237,8 @@ fn the_overview_turns_yellow_while_it_does_not_relay() {
     let shown = open(&mut core, now);
     assert_eq!(
         top(&shown),
-        "## Hybridge settings\n\
+        "## TEST Guild Pls Ignore\n\
+        -# Hybridge settings · 4/125 members · 2 online\n\
         ---\n\
         🔴 Not connected to Hypixel\n\
         🔴 Guild chat is off: not connected to Hypixel\n\
@@ -258,7 +261,8 @@ fn the_overview_names_why_it_does_not_relay() {
     );
     assert_eq!(
         top(&open(&mut core, now)),
-        "## Hybridge settings\n\
+        "## TEST Guild Pls Ignore\n\
+        -# Hybridge settings · 4/125 members · 2 online\n\
         ---\n\
         Connected to Hypixel as KRISTIAAAAAAAAAN\n\
         🔴 Guild chat is off\n\
@@ -288,7 +292,8 @@ fn the_overview_lists_what_needs_attention_in_yellow() {
     let shown = open(&mut core, now);
     assert_eq!(
         top(&shown),
-        "## Hybridge settings\n\
+        "## TEST Guild Pls Ignore\n\
+        -# Hybridge settings · 4/125 members · 2 online\n\
         ---\n\
         Connected to Hypixel as KRISTIAAAAAAAAAN\n\
         Guild chat goes to <#42>\n\
@@ -338,6 +343,7 @@ fn setting_the_log_channel_posts_one_status_card_there() {
                 spaced: false,
                 color: Some(GREEN),
                 head: None,
+                waits: None,
                 sections: vec![
                     "**Bridge status**\n\
                     Connected to Hypixel as KRISTIAAAAAAAAAN\n\
@@ -393,6 +399,7 @@ fn the_status_card_names_the_current_problems() {
                 spaced: false,
                 color: Some(YELLOW),
                 head: None,
+                waits: None,
                 sections: vec![
                     "**Bridge status**\n\
                     🔴 Not connected to Hypixel\n\
