@@ -158,7 +158,7 @@ impl Core {
             self.not_relaying().is_some() || !self.problems().is_empty()
         } else {
             let attention = self.disabled().iter().any(|disabled| disabled.area == area);
-            blocks.extend(self.disabled_blocks(panel, area));
+            self.disabled_on_top(panel, area, &mut blocks);
             blocks.push(Block::Divider { big: true });
             blocks.extend(self.bottom_row(panel, area));
             attention

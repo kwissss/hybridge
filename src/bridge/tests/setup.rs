@@ -294,7 +294,7 @@ fn the_overview_lists_what_needs_attention_in_yellow() {
         ---\n\
         **⚠️ NEEDS ATTENTION**\n\
         The officer channel is off until the bot can view and post in <#43>.\n\
-        Give the bot Manage Roles to turn on role sync.\n\
+        Role sync is off until the bot has Manage Roles.\n\
         ---"
     );
     assert_eq!(shown.color, YELLOW);

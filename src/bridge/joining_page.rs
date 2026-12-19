@@ -4,7 +4,6 @@ use std::time::Instant;
 use super::cards::escaped;
 use super::commands::Level;
 use super::components::{SECTIONS, sections};
-use super::disabled::Feature;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
@@ -35,37 +34,13 @@ impl Core {
         // Officers see the queue, and only admins see the settings, which take the room of 5
         // sections in Discord's 40 components.
         let mut shown = SECTIONS;
-        let off = self
-            .disabled()
-            .into_iter()
-            .find(|disabled| disabled.feature == Feature::Waitlist)
-            .map(|disabled| disabled.line);
         if level == Level::Admin {
             blocks.push(Block::Divider { big: false });
-            for key in Area::Joining.keys() {
-                match key {
-                    Key::WaitlistChannel => blocks.extend(self.waitlist_field(panel, off.clone())),
-                    _ => blocks.extend(self.setting_field(panel, key)),
-                }
-            }
+            blocks.extend(self.setting_fields(panel, Area::Joining));
             shown -= 5;
-        } else if let Some(line) = off {
-            blocks.extend([Block::Divider { big: false }, Block::Text(line)]);
         }
         if self.waitlist_open() {
             blocks.extend(self.queue_blocks(panel, shown));
-        }
-        blocks
-    }
-
-    // The waitlist's channel menu, with a warning under it while the bot can't post there.
-    fn waitlist_field(&self, panel: NonZeroU64, off: Option<String>) -> Vec<Block> {
-        let mut blocks = self.setting_field(panel, Key::WaitlistChannel);
-        if let Some(line) = off {
-            if let Some(Block::Text(title)) = blocks.first_mut() {
-                *title = title.replacen("**", "**⚠️ ", 1);
-            }
-            blocks.push(Block::Text(line));
         }
         blocks
     }

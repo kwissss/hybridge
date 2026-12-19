@@ -68,9 +68,9 @@ fn the_overview_names_the_features_that_lack_a_bot_permission() {
     let shown = text(&open(&mut core, now));
     for problem in [
         "The officer channel is off until the bot can view and post in <#43>.",
-        "Give the bot Manage Roles to turn on role sync.",
+        "Role sync is off until the bot has Manage Roles.",
         "Move the bot's role above <@&31>.",
-        "Give the bot Manage Nicknames to turn on nickname sync.",
+        "Nickname sync is off until the bot has Manage Nicknames.",
     ] {
         assert!(shown.contains(problem), "{problem}\n{shown}");
     }

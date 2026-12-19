@@ -294,3 +294,54 @@ fn a_control_that_does_not_fit_its_setting_says_to_open_the_panel_again() {
 fn every_page_fits_in_the_area_choices_of_config() {
     assert!(AREAS.len() - 1 <= 25, "{} pages", AREAS.len());
 }
+
+// Each Discord feature lacks its permission, and Hypixel refused the bridge account Invite
+// members, while the waitlist works and has a queue longer than the page.
+#[test]
+fn a_bridge_with_disabled_features_draws_every_page_within_discords_component_limit() {
+    let (settings, mut kept) = configured();
+    let settings = settings
+        .with_chat_style(ChatStyle::Player)
+        .with_notification_channel(Some(OTHER_CHANNEL))
+        .with_waitlist_channel(None);
+    kept.links = vec![super::auto_links::link(8, "Steve")];
+    let (mut core, now) = ready_core_with((settings, kept));
+    read_many_ranks(&mut core, now);
+    // A closed waitlist lets auto-accept take the request.
+    let asked = super::auto_accept::steve_requests(&mut core, now);
+    sends_over_time(&mut core, asked, now);
+    let now = now + Duration::from_secs(5);
+    core.handle(line(super::auto_accept::NO_INVITES), now);
+    let closed = [GUILD_CHANNEL, OFFICER_CHANNEL, OTHER_CHANNEL, LOG_CHANNEL];
+    core.handle(
+        bot_access(BotAccess {
+            avatar: Some("https://cdn.discordapp.com/avatars/1/a.png".into()),
+            channels: closed.iter().map(|&channel| (channel, false)).collect(),
+            webhooks: closed.iter().map(|&channel| (channel, false)).collect(),
+            ..BotAccess::default()
+        }),
+        now,
+    );
+    core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
+    core.handle(
+        super::panel::click("set:joining.waitlist_channel", &["46"], "b1"),
+        now,
+    );
+    let joining = super::feature_permissions::page(&mut core, "joining", now);
+    assert!(
+        joining.contains("Auto-accept is off until")
+            && joining.contains("Waitlist is off until")
+            && joining.contains("### Waitlist"),
+        "{joining}"
+    );
+    assert_eq!(
+        over_the_limit(&mut core, now, &[ADMIN_ROLE], false),
+        Vec::<String>::new(),
+        "admin"
+    );
+    assert_eq!(
+        over_the_limit(&mut core, now, &[OFFICER_ROLE], false),
+        Vec::<String>::new(),
+        "officer"
+    );
+}
