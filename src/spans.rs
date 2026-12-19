@@ -1,5 +1,7 @@
+use opentelemetry::trace::{TraceContextExt, TraceId};
 use tracing::field::Empty;
 use tracing::{Span, info_span};
+use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use crate::bridge::{Action, Event, Fetch, Post};
 use crate::instruments::{action_name, side_name};
@@ -37,6 +39,7 @@ pub fn event(name: &'static str, fields: &Fields, actions: usize) -> Span {
     let span = info_span!(
         "event",
         otel.name = name,
+        trace_id = Empty,
         hybridge.actions = actions,
         hybridge.side = Empty,
         hybridge.discord.channel.id = Empty,
@@ -47,6 +50,12 @@ pub fn event(name: &'static str, fields: &Fields, actions: usize) -> Span {
         hybridge.player.uuid = Empty,
     );
     record(&span, fields);
+    // The JSON logs on stdout show the fields of the spans around a line, so a line leads to its
+    // trace.
+    let trace = span.context().span().span_context().trace_id();
+    if trace != TraceId::INVALID {
+        span.record("trace_id", trace.to_string());
+    }
     span
 }
 
