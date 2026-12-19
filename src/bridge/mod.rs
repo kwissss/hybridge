@@ -55,6 +55,7 @@ mod member_list;
 mod members_page;
 mod message_ref;
 mod motd;
+mod motd_page;
 mod motd_schedule;
 mod mute_sync;
 mod name_changes;
