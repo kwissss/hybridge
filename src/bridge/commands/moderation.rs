@@ -4,24 +4,41 @@ use std::time::Instant;
 
 use super::approvals::PendingApproval;
 use super::guild::{self, GuildInput, LEAVE, RankChange};
-use crate::bridge::cards::alert;
+use crate::bridge::bridge_account::{Accept, Probe};
 use crate::bridge::cards::{RED, YELLOW, escaped};
 use crate::bridge::commands::{self, Definition, Level, ModerationCommand, audit_entry};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::officer_actions::{Asker, Lookup, OfficerAction, Reply, Via, Work};
 use crate::bridge::rank_limits::RankAsked;
 use crate::bridge::{
-    Action, Button, ButtonPress, Card, Core, Interaction, Kick, MessageRef, ONLINE_LINE, Response,
-    durations, in_game,
+    Action, Button, ButtonPress, Card, Core, Interaction, Kick, MessageRef, Response, durations,
+    in_game,
 };
 
 const INVITATION_ACCEPT: &str = "invitation-accept:";
-const NO_JOIN_REQUESTS: &str =
-    "The bridge account isn't in a guild, so there's no join request to accept.";
 
 // The inviter of the invitation that the Accept button accepts.
 pub(in crate::bridge) fn invitation_button(id: &str) -> Option<&str> {
     id.strip_prefix(INVITATION_ACCEPT)
+}
+
+// Asks the admins, because only they know whether the guild is theirs.
+pub(in crate::bridge) fn invitation_alert(inviter: &str, guild: &str) -> Action {
+    let text = format!(
+        "**{}** invited the bridge account to join **{}**. Accept only if it's your guild.",
+        escaped(inviter),
+        escaped(guild)
+    );
+    let button = Button {
+        id: format!("{INVITATION_ACCEPT}{inviter}"),
+        label: "Accept",
+        danger: false,
+    };
+    let card = Card {
+        buttons: vec![button],
+        ..Card::titled("Invitation", &text, YELLOW)
+    };
+    Action::alert(card)
 }
 
 // The officer that the guild notification of a guild command names instead of the bridge
@@ -82,8 +99,10 @@ impl Core {
         if !self.connections.minecraft() && !guild.offline {
             return refuse(reply, NOT_CONNECTED);
         }
-        if definition.name == guild::ACCEPT.name && self.bridge_account.outside_guild() {
-            return refuse(reply, NO_JOIN_REQUESTS);
+        if definition.name == guild::ACCEPT.name
+            && let Err(text) = self.bridge_account.may_accept(Accept::JoinRequest)
+        {
+            return refuse(reply, text);
         }
         let mut input = GuildInput {
             player: arguments.first().cloned().unwrap_or_default(),
@@ -153,47 +172,6 @@ impl Core {
         self.pass_gates(action, reply, now)
     }
 
-    // Any player can invite the bridge account, so only an account that was never in a guild
-    // takes the first invitation at once, for the setup. /leave undoes a wrong one. During that
-    // join, Hypixel could read another accept as accepting a join request.
-    pub(in crate::bridge) fn invited(&mut self, inviter: &str, guild: &str) -> Vec<Action> {
-        let in_guild = self.bridge_account.in_guild();
-        if in_guild || !commands::valid_player_name(inviter) {
-            return vec![];
-        }
-        let account = &self.bridge_account;
-        if account.been_in_guild() || account.join_in_progress() {
-            let text = format!(
-                "**{}** invited the bridge account to join **{}**. Accept only if it's your guild.",
-                escaped(inviter),
-                escaped(guild)
-            );
-            let button = Button {
-                id: format!("{INVITATION_ACCEPT}{inviter}"),
-                label: "Accept",
-                danger: false,
-            };
-            let card = Card {
-                buttons: vec![button],
-                ..Card::titled("Invitation", &text, YELLOW)
-            };
-            return vec![Action::alert(card)];
-        }
-        self.bridge_account.invitation_accepted();
-        // The online line right after shows at once whether the account joined.
-        for text in [format!("g accept {inviter}"), ONLINE_LINE.into()] {
-            self.send_queue.push(text);
-        }
-        vec![Action::alert(alert(
-            format!(
-                "The bridge account accepts {}'s invitation to join {}.",
-                escaped(inviter),
-                escaped(guild)
-            ),
-            YELLOW,
-        ))]
-    }
-
     // The button is on a message that the officers share, so anyone there can press it.
     pub(in crate::bridge) fn accept_pressed(
         &mut self,
@@ -210,10 +188,7 @@ impl Core {
         } = press;
         let asker = Asker::command(user, author.display_name, roles);
         let refusal = "Only officers can accept join requests.";
-        let misplaced = self
-            .bridge_account
-            .outside_guild()
-            .then_some(NO_JOIN_REQUESTS);
+        let misplaced = self.bridge_account.may_accept(Accept::JoinRequest).err();
         let refusals = (refusal, misplaced);
         self.accept(&guild::ACCEPT, asker, interaction, player, refusals, now)
     }
@@ -241,29 +216,18 @@ impl Core {
         };
         let refusal = "Only admins can accept an invitation.";
         // An Accept from before a join or a restart must not take a join request instead.
-        let account = &self.bridge_account;
-        let misplaced = if account.outside_guild() {
-            None
-        } else if account.in_guild() {
-            Some("The bridge account is already in a guild. Run /leave first.")
-        } else {
-            Some(
-                "Hybridge doesn't know yet if the bridge account is in a guild. Try again in a minute.",
-            )
-        };
+        let misplaced = self.bridge_account.may_accept(Accept::Invitation).err();
         let line = format!("g accept {inviter}");
         let definition = &guild::ACCEPT_INVITATION;
         let refusals = (refusal, misplaced);
         let actions = self.accept(definition, asker, interaction, inviter, refusals, now);
         // The online line right after shows at once whether the account joined.
         if self.send_queue.contains(&line) {
-            self.send_queue.push(ONLINE_LINE);
+            self.probe(Probe::Last);
         }
         actions
     }
 
-    // Hypixel reads /guild accept as a join request inside a guild and as an invitation outside
-    // one, so each accept runs only where the game reads it as meant.
     fn accept(
         &mut self,
         definition: &'static Definition,

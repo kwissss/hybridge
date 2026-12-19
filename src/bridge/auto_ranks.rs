@@ -255,10 +255,7 @@ impl Core {
             let due = rules.len() > 1
                 && self.can_run(Feature::AutoRanks)
                 && self.connections.ready()
-                && self.bridge_account.name().is_some()
-                // Outside a guild the run would fail and use up the day, so it waits until
-                // Hypixel shows that the account is in one.
-                && self.bridge_account.in_guild()
+                && self.bridge_account.may_run_ranks()
                 && self
                     .auto_ranks
                     .last_run
