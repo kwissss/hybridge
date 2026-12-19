@@ -11,7 +11,7 @@ Hybridge is in early development. The [spec](https://github.com/kwissss/hybridge
 ## Features
 
 - Guild chat and officer chat go both ways, each with its own bridge channel on Discord.
-- Lines from the game show on Discord in one of four chat styles, some of which post as the player.
+- Lines from the game show on Discord in one of five chat styles, some of which post as the player.
 - Long Discord messages split into parts that the [Pridge](https://modrinth.com/mod/pridge) mod joins again.
 - Guild notifications, such as joins, promotions, and level-ups, show on Discord.
 - Members link their Discord and Minecraft accounts, and with the Hypixel API key, Hybridge links them from their Hypixel profile.
@@ -152,7 +152,7 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `discord.sync_nicknames` | `HYBRIDGE__DISCORD__SYNC_NICKNAMES` | `false` |
 | `discord.nickname_exempt_roles` | `HYBRIDGE__DISCORD__NICKNAME_EXEMPT_ROLES` | none, as `123,456` |
 | `discord.auto_link` | `HYBRIDGE__DISCORD__AUTO_LINK` | `true` |
-| `relay.chat_style` | `HYBRIDGE__RELAY__CHAT_STYLE` | `embed`, `card`, `player_card`, or `player` |
+| `relay.chat_style` | `HYBRIDGE__RELAY__CHAT_STYLE` | `embed`, `card`, `head_card`, `player_card`, or `player` |
 | `relay.link_encoder` | `HYBRIDGE__RELAY__LINK_ENCODER` | `pridge` or `none` |
 | `relay.filtered_words` | `HYBRIDGE__RELAY__FILTERED_WORDS` | none, as `word,two words` |
 | `guild_notifications.logins` | `HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS` | `latest`, `on`, or `off` |
