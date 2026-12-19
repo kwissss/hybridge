@@ -1,9 +1,5 @@
-use super::auto_links::{MOJANG_STEVE, steve_stored};
-use super::daily_limits::counted;
 use super::head_emojis::{head, listed};
-use super::moderation::{
-    KICKED, OFFICER, deferred_privately, officer_slash, press, refused, result,
-};
+use super::moderation::{OFFICER, officer_slash, press};
 use super::panel::{click, input, panel_of, text};
 use super::*;
 
@@ -31,7 +27,7 @@ pub(super) fn press_by(button: &str, user: u64, role: u64, token: &str) -> Event
     })
 }
 
-fn pressed(token: &str, response: Response) -> Action {
+pub(super) fn pressed(token: &str, response: Response) -> Action {
     Action::Respond {
         interaction: Interaction {
             id: NonZeroU64::new(700).unwrap(),
@@ -83,7 +79,7 @@ fn told_to_wait(title: &str) -> Action {
 }
 
 // The audit entry of an action on Steve that a second officer approved.
-fn approved_entry(
+pub(super) fn approved_entry(
     title: &str,
     reply: &str,
     player: Option<PlayerUuid>,
@@ -303,7 +299,7 @@ fn admins_skip_the_approval() {
     );
 }
 
-fn name_check(check: u64, id: u64, token: &str, value: &str) -> Event {
+pub(super) fn name_check(check: u64, id: u64, token: &str, value: &str) -> Event {
     Event::ModalSubmit(ModalSubmit {
         interaction: Interaction {
             id: NonZeroU64::new(id).unwrap(),
@@ -330,243 +326,6 @@ pub(super) fn kick_with_name_check(
     core.handle(command, now);
     core.handle(press(&format!("confirm:{id}"), "b1"), now);
     core.handle(name_check(id, id + 200, "m1", player), now)
-}
-
-#[test]
-fn an_approved_kick_counts_against_the_officer_who_asked() {
-    let (mut core, now) = ready_core_with(with_approval().with_kick_limit(Some(1)));
-    // The officer confirms the kick first, as without approval.
-    assert_eq!(
-        untagged(kick_with_name_check(&mut core, "Steve", 600, now)),
-        [
-            Action::Respond {
-                interaction: Interaction {
-                    id: NonZeroU64::new(800).unwrap(),
-                    token: "m1".into(),
-                },
-                response: Response::UpdateCard(answer(
-                    "Kick",
-                    "Another officer must approve this. The request is in <#43>.",
-                    YELLOW
-                )),
-            },
-            waits(800, "Kick", "/kick Steve spam"),
-        ]
-    );
-    kick_with_name_check(&mut core, "Alex", 601, now);
-    assert_eq!(
-        core.handle(
-            press_by("approve:800", SECOND_OFFICER, OFFICER_ROLE, "b9"),
-            now
-        ),
-        [
-            pressed(
-                "b9",
-                Response::UpdateCard(answer(
-                    "Kick",
-                    "<@9> approved it. Running /kick Steve spam…",
-                    YELLOW
-                ))
-            ),
-            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Kick, 2)])),
-            Action::SendInGame("g kick Steve spam".into()),
-        ]
-    );
-    assert_eq!(
-        without_last_seen(core.handle(line(KICKED), now))[..2],
-        [
-            Action::EditResponse {
-                token: "b9".into(),
-                card: answer("Kick", KICKED, GREEN)
-            },
-            approved_entry("Member kicked", KICKED, None, "spam", 2),
-        ]
-    );
-    // The second request waited while the first used up the limit.
-    let text = "You reached your daily limit of 1 kick. You can kick again <t:1700086402:R>.";
-    assert_eq!(
-        core.handle(
-            press_by("approve:801", SECOND_OFFICER, OFFICER_ROLE, "b8"),
-            now
-        ),
-        [
-            pressed(
-                "b8",
-                Response::UpdateCard(answer("Kick", "<@7> reached their daily limit.", RED))
-            ),
-            audit_of("Kick", "/kick Alex spam", text, RED),
-            alert(
-                "<@7> reached the daily limit of 1 kick, so /kick Alex spam did not run.",
-                RED
-            ),
-        ]
-    );
-}
-
-#[test]
-fn a_request_over_the_limit_is_refused_before_it_posts() {
-    let (mut core, now) = ready_core_with(with_approval().with_ban_limit(Some(0)));
-    let text = "You reached your daily limit of 0 bans. Ask an admin to raise it.";
-    assert_eq!(
-        core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now),
-        [
-            refused("Ban", text),
-            audit_of("Ban", "/ban steve griefing", text, RED),
-            alert(
-                "<@7> reached the daily limit of 0 bans, so /ban steve griefing did not run.",
-                RED
-            ),
-        ]
-    );
-}
-
-#[test]
-fn a_ban_of_an_unknown_player_is_refused_before_the_approval_request() {
-    let (mut core, now) = ready_core_with(with_approval());
-    core.handle(
-        officer_slash("ban", &["NoSuchPlayer123", "spam"], "t1"),
-        now,
-    );
-    let unknown = include_str!("fixtures/mojang_unknown.json");
-    let fetch = Fetch::UuidOfName("nosuchplayer123".into());
-    let reply = "No player is named NoSuchPlayer123.";
-    assert_eq!(
-        core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
-        [
-            result("t1", "Ban", reply, RED),
-            entry(
-                "Ban",
-                reply,
-                RED,
-                None,
-                &[
-                    ("Player", "NoSuchPlayer123"),
-                    ("By", "<@7>"),
-                    ("Reason", "spam")
-                ]
-            ),
-        ]
-    );
-}
-
-fn kick_buttons(id: u64) -> Vec<Button> {
-    vec![
-        Button {
-            id: format!("confirm:{id}"),
-            label: "Confirm",
-            danger: true,
-        },
-        Button {
-            id: format!("cancel:{id}"),
-            label: "Cancel",
-            danger: false,
-        },
-    ]
-}
-
-#[test]
-fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
-    let (mut core, now) = ready_core_with(with_approval());
-    assert_eq!(
-        core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now),
-        [
-            deferred_privately("t1"),
-            Action::Fetch(Fetch::UuidOfName("steve".into())),
-        ]
-    );
-    let found = fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE);
-    assert_eq!(
-        untagged(core.handle(found, now)),
-        [
-            steve_stored(),
-            result(
-                "t1",
-                "Ban",
-                "Another officer must approve this. The request is in <#43>.",
-                YELLOW
-            ),
-            waits(600, "Ban", "/ban Steve griefing")
-        ]
-    );
-    let ban = Ban {
-        uuid: STEVE,
-        reason: "griefing".into(),
-        officer: OFFICER,
-        at: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_002),
-        until: None,
-    };
-    assert_eq!(
-        core.handle(
-            press_by("approve:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
-            now
-        ),
-        [
-            pressed(
-                "b9",
-                Response::UpdateCard(answer(
-                    "Ban",
-                    "<@9> approved it. Running /ban Steve griefing…",
-                    YELLOW
-                ))
-            ),
-            Action::EditResponse {
-                token: "b9".into(),
-                card: Card {
-                    buttons: kick_buttons(700),
-                    ..answer(
-                        "Kick",
-                        "Banned **Steve**. Reason: griefing\nKick Steve now?",
-                        YELLOW
-                    )
-                }
-            },
-            Action::Save(Part::Bans(vec![ban])),
-            entry(
-                "Player banned",
-                "",
-                GREEN,
-                Some(STEVE),
-                &[
-                    ("Player", "Steve"),
-                    ("By", "<@7>"),
-                    ("Reason", "griefing"),
-                    ("Until", "No end"),
-                    ("Approved by", "<@9>")
-                ]
-            ),
-            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Ban, 2)])),
-        ]
-    );
-    // The approved ban brings its kick along, which needs no second request.
-    core.handle(
-        press_by("confirm:700", SECOND_OFFICER, OFFICER_ROLE, "b8"),
-        now,
-    );
-    let submitted = core.handle(name_check(700, 900, "m9", "Steve"), now);
-    assert_eq!(
-        sends(submitted),
-        [Action::SendInGame("g kick Steve griefing".into())]
-    );
-    assert_eq!(
-        core.handle(line(KICKED), now)[1],
-        approved_entry("Member kicked", KICKED, Some(STEVE), "griefing", 2)
-    );
-}
-
-#[test]
-fn the_kick_after_a_ban_without_approval_needs_its_own() {
-    let (mut core, now) = ready_core_with(with_approval().with_ban_approval(false));
-    core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now);
-    core.handle(
-        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
-        now,
-    );
-    core.handle(press("confirm:600", "b1"), now);
-    let submitted = core.handle(name_check(600, 800, "m1", "Steve"), now);
-    assert_eq!(
-        untagged(submitted)[1],
-        waits(800, "Kick", "/kick Steve griefing")
-    );
 }
 
 #[test]
