@@ -242,3 +242,29 @@ fn requests_while_a_read_is_on_its_way_join_it() {
         [Action::SendInGame("g members".into())]
     );
 }
+
+const OUTSIDE_GUILD: &str = "You must be in a guild to use this command!";
+
+// Hypixel refuses the member list while the account is in no guild, so the bridge asks only
+// once the account speaks in a guild.
+#[test]
+fn the_member_list_waits_while_the_account_is_outside_a_guild() {
+    let (mut core, now) = steve_known();
+    core.handle(line(OUTSIDE_GUILD), now);
+    let asked = core.handle(slash("list", 9, "t0"), now);
+    let mut sent = sends_over_time(&mut core, asked, now);
+    for minute in 1..=3 {
+        let later = now + Duration::from_secs(60 * minute);
+        sent.extend(sends_over_time(&mut core, Vec::new(), later));
+    }
+    assert_eq!(sent, []);
+    let later = now + Duration::from_secs(200);
+    let spoke = core.handle(
+        line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online."),
+        later,
+    );
+    assert_eq!(
+        sends_over_time(&mut core, spoke, later),
+        [Action::SendInGame("g members".into())]
+    );
+}
