@@ -379,14 +379,14 @@ fn a_button_that_needs_a_guild_permission_of_the_bridge_account_is_grey_without_
             &["Change ranks", "Invite members", "Kick Members"],
             vec!["Mute", "Unmute"],
             Some(
-                "-# Mute and Unmute are off until the bridge account's rank has the Mute Members permission.",
+                "-# Mute and Unmute are off until the bridge account's rank has Mute Members. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.",
             ),
         ),
         (
             &["Modify Guild MOTD"],
             GAME_BUTTONS.to_vec(),
             Some(
-                "-# Promote, Demote, Set rank, Mute, Unmute, and Kick are off until the bridge account's rank has the Change ranks, Mute Members, and Kick Members permissions.",
+                "-# Promote, Demote, Set rank, Mute, Unmute, and Kick are off until the bridge account's rank has Change ranks, Mute Members, and Kick Members. The Guild Master can add them to that rank, or a member with Change ranks can move the bridge account to a rank that has them.",
             ),
         ),
     ];
@@ -405,11 +405,11 @@ fn check_again_under_the_buttons_turns_them_back_on_and_reads_the_permissions() 
     let rows: [(&[&str], &str); 2] = [
         (
             &["Change ranks", "Invite members", "Kick Members"],
-            "-# Mute and Unmute are off until the bridge account's rank has the Mute Members permission.",
+            "-# Mute and Unmute are off until the bridge account's rank has Mute Members. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.",
         ),
         (
             &["Invite members"],
-            "-# Promote, Demote, Set rank, Mute, Unmute, and Kick are off until the bridge account's rank has the Change ranks, Mute Members, and Kick Members permissions.",
+            "-# Promote, Demote, Set rank, Mute, Unmute, and Kick are off until the bridge account's rank has Change ranks, Mute Members, and Kick Members. The Guild Master can add them to that rank, or a member with Change ranks can move the bridge account to a rank that has them.",
         ),
     ];
     for (permissions, footnote) in rows {
