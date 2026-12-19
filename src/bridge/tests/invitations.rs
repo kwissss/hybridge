@@ -4,7 +4,7 @@ use super::moderation::{
 use super::*;
 
 // From research of Hypixel's guild invitation, not captured.
-const INVITATION: &str = "-----------------------------------------------------\n[MVP++] Steve has invited you to join their guild, MyGuild!\nClick here to accept or type /guild accept Steve!\n-----------------------------------------------------";
+pub(super) const INVITATION: &str = "-----------------------------------------------------\n[MVP++] Steve has invited you to join their guild, MyGuild!\nClick here to accept or type /guild accept Steve!\n-----------------------------------------------------";
 
 #[test]
 fn an_account_never_in_a_guild_accepts_an_invitation_at_once() {
@@ -325,7 +325,7 @@ fn an_invitation_during_a_query_is_still_an_invitation() {
 
 // Reported, not captured: what Hypixel shows at login for invitations that came while the
 // account was offline.
-const OFFLINE_INVITATIONS: &str = "You have been invited to these guilds while offline: MyGuild (/guild accept Steve), Other Guild (/guild accept Alex_2)";
+pub(super) const OFFLINE_INVITATIONS: &str = "You have been invited to these guilds while offline: MyGuild (/guild accept Steve), Other Guild (/guild accept Alex_2)";
 
 #[test]
 fn invitations_from_while_offline_ask_admins_one_by_one() {

@@ -3,10 +3,10 @@ use super::*;
 const ONLINE_LINE_BACK: &str = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
 
 // Reported, not captured: what Hypixel shows the bridge account after /g leave.
-const LEFT: &str = "You left the guild!";
+pub(super) const LEFT: &str = "You left the guild!";
 
 // Reported, not captured: what Hypixel shows a kicked player, here with the kicker's rank.
-const KICKED: &str = "You were kicked from the guild by [MVP+] Steve_K!";
+pub(super) const KICKED: &str = "You were kicked from the guild by [MVP+] Steve_K!";
 
 // The online line came back, so the bridge knows that the account is in a guild.
 fn in_guild_core() -> (Core, Instant) {

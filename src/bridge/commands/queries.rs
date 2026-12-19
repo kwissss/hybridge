@@ -158,6 +158,7 @@ impl Output {
                     | ChatLine::JoinRequest { .. }
                     | ChatLine::AccountJoined { .. }
                     | ChatLine::AccountLeft { .. }
+                    | ChatLine::GuildNotification { .. }
             )
         ) {
             return None;

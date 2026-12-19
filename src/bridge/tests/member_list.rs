@@ -1,4 +1,5 @@
 use super::auto_links::directory_knows;
+use super::guild_notifications::{LEVEL_UP, guild_news};
 use super::members_page::{feed, four_members, list_of, listed};
 use super::*;
 
@@ -266,5 +267,27 @@ fn the_member_list_waits_while_the_account_is_outside_a_guild() {
     assert_eq!(
         sends_over_time(&mut core, spoke, later),
         [Action::SendInGame("g members".into())]
+    );
+}
+
+// Hypixel frames a guild level-up with dashed lines, as it frames the member list.
+#[test]
+fn a_guild_level_up_while_the_member_list_is_read_is_posted_and_the_list_still_reads() {
+    let (mut core, now) = steve_known();
+    core.handle(slash("list", 9, "t0"), now);
+    sends_over_time(&mut core, Vec::new(), now);
+    let level_up = after_the_wait(&mut core, line(LEVEL_UP), now + Duration::from_secs(1));
+    assert_eq!(
+        without_saves(level_up),
+        [card_to(
+            GUILD_CHANNEL,
+            guild_news("The Guild has reached Level 12!")
+        )]
+    );
+    feed(&mut core, four_members(), now + Duration::from_secs(6));
+    let actions = core.handle(slash("list", 9, "t1"), now + Duration::from_secs(11));
+    assert_eq!(
+        card_of(&actions).sections[0],
+        "## Guild Members\n4 members, 2 online."
     );
 }
