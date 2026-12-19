@@ -433,10 +433,10 @@ pub(super) fn notice(bold: &str, rest: &str) -> String {
     format!("⚠️ **{bold}** {rest}")
 }
 
-// The page and the member card say who can grant a permission in the game. The overview leaves it
-// out to stay short.
-pub(super) const RANK_HINT: &str = "The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.";
-pub(super) const RANK_HINT_SEVERAL: &str = "The Guild Master can add them to that rank, or a member with Change ranks can move the bridge account to a rank that has them.";
+// The page, the member card, and the alert about a banned player's join say who can grant a
+// permission in the game. The overview leaves it out to stay short.
+pub(super) const WHO_GRANTS_IT: &str = "The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.";
+pub(super) const WHO_GRANTS_THEM: &str = "The Guild Master can add them to that rank, or a member with Change ranks can move the bridge account to a rank that has them.";
 
 // The lines on the page, each a quote with what is off in bold, beside a "Check again" button
 // while one of them needs a permission in the game.
@@ -446,7 +446,7 @@ fn disabled_block(panel: NonZeroU64, area: Area, disabled: &[Disabled]) -> Block
         .map(|disabled| {
             let line = notice(&format!("{} off", disabled.what), &disabled.until);
             match disabled.permission {
-                Some(_) => format!("> {line} {RANK_HINT}"),
+                Some(_) => format!("> {line} {WHO_GRANTS_IT}"),
                 None => format!("> {line}"),
             }
         })

@@ -4,7 +4,7 @@ use std::time::{Instant, SystemTime};
 use super::cards::{RED, YELLOW, alert, escaped};
 use super::commands::guild::{ACCEPT, INVITE, KICK};
 use super::directory::{Player, Unknown, Waiting};
-use super::disabled::Feature;
+use super::disabled::{Feature, WHO_GRANTS_IT};
 use super::join_cards::JoinCheck;
 use super::lookups::{Asking, Question};
 use super::runner::Owner;
@@ -165,7 +165,7 @@ impl Core {
         };
         if !self.can_run(Feature::BanKicks) {
             let text = format!(
-                "{} joined the guild but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.",
+                "{} joined the guild but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. {WHO_GRANTS_IT}",
                 escaped(player)
             );
             actions.push(Action::alert(alert(text, RED)));
