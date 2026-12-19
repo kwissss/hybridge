@@ -468,7 +468,7 @@ fn a_refusal_for_a_permission_greys_the_buttons_and_features_that_need_it() {
         (
             vec!["Promote", "Demote", "Set rank"],
             Some(
-                "-# Promote, Demote, and Set rank are off until the bridge account's rank has the Change ranks permission."
+                "-# Promote, Demote, and Set rank are off until the bridge account's rank has Change ranks. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it."
             )
         )
     );
