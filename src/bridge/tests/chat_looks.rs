@@ -67,6 +67,7 @@ fn card(sections: &[&str], head: Option<CardHead>, color: Option<u32>) -> Relaye
     RelayedLines::Card(Card {
         color,
         head,
+        waits: None,
         sections: sections.iter().map(|section| section.to_string()).collect(),
         buttons: Vec::new(),
         footnote: None,

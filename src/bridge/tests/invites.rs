@@ -232,6 +232,7 @@ fn a_join_after_an_invite_from_the_bridge_names_the_officer() {
             spaced: false,
             color: Some(GREEN),
             head: None,
+            waits: None,
             sections: vec![
                 "### 👋 [VIP] Steve joined the guild!".into(),
                 "Invited by <@7>".into(),

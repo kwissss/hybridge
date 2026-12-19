@@ -5,8 +5,9 @@ use super::cards::escaped;
 use super::chat_line::{Notification, Tone};
 use super::commands::moderation::{self, Credit};
 use super::directory::{Player, Unknown, Waiting};
+use super::head_emojis::HeadWait;
 use super::invites::SentInvite;
-use super::{Action, Card, CardHead, Core, GREEN, LoginNotices, PostTag, RED, notification};
+use super::{Action, Card, Core, GREEN, LoginNotices, PostTag, RED, notification};
 
 // The guild notifications that wait for the UUID of their player, one lookup for each line.
 #[derive(Default)]
@@ -72,7 +73,7 @@ impl Core {
         line.welcomed = kind == Notification::JoinedGuild && self.guild_joined(&player);
         self.slot_freed(kind, now);
         // Made before the lookup, and posted only while it waits.
-        let held = self.notification_card(&line, Some(CardHead::Notification(number)), None);
+        let held = self.notification_card(&line, Some(HeadWait::Notification(number)), None);
         self.notifications.finding.push(&player, line);
         let mut actions = self.find_uuid(&player, now);
         let waiting = |line: &Line| line.number == number;
@@ -127,15 +128,16 @@ impl Core {
         // The notice names the officer, so the bridge account's head would mislead.
         let head = player
             .filter(|player| line.officer.is_none() || !self.bridge_account.is(player.uuid))
-            .map(|player| CardHead::Emoji(player.uuid));
+            .map(|player| player.uuid);
         let notice = match line.held {
             true => {
                 let invited = invite.as_ref().map(invited_by).into_iter().collect();
-                self.held_card_found(CardHead::Notification(line.number), head, invited);
+                self.held_card_found(HeadWait::Notification(line.number), head, invited);
                 line.notice
             }
             false => {
-                let card = self.notification_card(&line, head, invite.as_ref());
+                let card =
+                    self.notification_card(&line, head.map(HeadWait::Emoji), invite.as_ref());
                 let (notice, posted) = self.post_notification(kind, card, now);
                 actions.extend(posted);
                 notice
@@ -180,7 +182,7 @@ impl Core {
     fn notification_card(
         &self,
         line: &Line,
-        head: Option<CardHead>,
+        waits: Option<HeadWait>,
         invite: Option<&SentInvite>,
     ) -> Card {
         let text = match &line.officer {
@@ -200,7 +202,7 @@ impl Core {
                 Tone::Bad => notification(&text, None, RED),
             },
         };
-        Card { head, ..card }
+        Card { waits, ..card }
     }
 }
 

@@ -343,6 +343,7 @@ fn setting_the_log_channel_posts_one_status_card_there() {
                 spaced: false,
                 color: Some(GREEN),
                 head: None,
+                waits: None,
                 sections: vec![
                     "**Bridge status**\n\
                     Connected to Hypixel as KRISTIAAAAAAAAAN\n\
@@ -398,6 +399,7 @@ fn the_status_card_names_the_current_problems() {
                 spaced: false,
                 color: Some(YELLOW),
                 head: None,
+                waits: None,
                 sections: vec![
                     "**Bridge status**\n\
                     🔴 Not connected to Hypixel\n\

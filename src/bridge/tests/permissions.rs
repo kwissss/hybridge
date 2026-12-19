@@ -131,6 +131,7 @@ fn each_change_on_the_page_is_saved_and_audited() {
         spaced: false,
         color: Some(YELLOW),
         head: Some(CardHead::Picture(AVATAR.into())),
+        waits: None,
         sections: vec![
             "**Setting changed**\n\
             Commands for <@&30> · Members › Staff › Permissions\n\
