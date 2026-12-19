@@ -36,7 +36,12 @@ impl Core {
         let mut shown = SECTIONS;
         if level == Level::Admin {
             blocks.push(Block::Divider { big: false });
-            blocks.extend(self.setting_fields(panel, Area::Joining));
+            let keys: Vec<Key> = Area::Joining
+                .keys()
+                .into_iter()
+                .filter(|&key| key != Key::WelcomeTemplate || self.settings.welcome())
+                .collect();
+            blocks.extend(self.some_setting_fields(panel, &keys));
             shown -= 5;
         }
         blocks.extend(self.queue_blocks(panel, shown));

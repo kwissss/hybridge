@@ -93,3 +93,16 @@ fn officers_open_the_joining_page_but_cannot_change_its_settings() {
     let refused = core.handle(input(&control, &[], &[OFFICER_ROLE], false, "b1"), now);
     assert_eq!(private_text(&refused), "Only admins can change settings.");
 }
+
+#[test]
+fn the_welcome_message_shows_only_while_welcome_is_on() {
+    let (mut core, now) = ready_core();
+    let opened = core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
+    let shown = text(panel_of(&opened));
+    assert!(!shown.contains("Welcome message"), "{shown}");
+    let on = core.handle(click("toggle:joining.welcome", &[], "b1"), now);
+    assert!(
+        values(panel_of(&on)).contains(&("Welcome message", "Change message")),
+        "{on:?}"
+    );
+}
