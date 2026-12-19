@@ -248,15 +248,7 @@ fn a_renamed_players_ban_shows_the_new_name() {
         ),
         now,
     );
-    let [
-        Action::Respond {
-            response: Response::PrivateCard(card),
-            ..
-        },
-    ] = picked.as_slice()
-    else {
-        panic!("{picked:?}");
-    };
-    assert!(card.sections[0].starts_with("## Steve\n"), "{card:?}");
-    assert!(card.sections[1].starts_with("🚫 **Banned**"), "{card:?}");
+    let shown = text(panel_of(&picked));
+    assert!(shown.starts_with("## Steve\n"), "{shown}");
+    assert!(shown.contains("\n🚫 **Banned**"), "{shown}");
 }

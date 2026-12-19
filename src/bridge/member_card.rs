@@ -2,24 +2,32 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::bans::Ban;
-use super::cards::{RED, escaped, unix};
+use super::cards::{YELLOW, escaped, head, unix};
+use super::commands::confirmations::{CANCELLED, EXPIRED, check_modal};
 use super::commands::{Definition, ModerationCommand, bans, guild};
+use super::components::BUTTONS_IN_A_ROW;
 use super::game_permissions::GamePermission;
 use super::guild_ranks::GUILD_MASTER;
 use super::last_seen::Presence;
 use super::officer_actions::{Asker, Reply};
-use super::panel_view::BLURPLE;
-use super::{
-    Action, Button, ButtonPress, Card, Core, FormField, Interaction, ModalSubmit, PanelResponse,
-    PlayerUuid, Rank, Response,
-};
+use super::panel::PanelInput;
+use super::panel_pages::{Answer, Area, Control};
+use super::panel_view::{Block, PanelButton, Style, button};
+use super::{Action, Core, FormField, PanelResponse, PlayerUuid, Rank};
 
-// The buttons of the member card and their forms, such as member:kick:Steve.
-const CARD: &str = "member:";
-
-// The command and the player of a button or a form of the member card.
-pub(super) fn card_button(id: &str) -> Option<&str> {
-    id.strip_prefix(CARD)
+// A member card that a panel shows in place of the member list.
+pub(super) struct ShownCard {
+    // The pick that opened the card, which its controls and the answers to its actions name.
+    id: NonZeroU64,
+    // None for a pending member, whom the directory could not name yet.
+    uuid: Option<PlayerUuid>,
+    player: String,
+    // The roles of the member who last used the card, which grey its buttons.
+    roles: Vec<NonZeroU64>,
+    // The answer to the last action from the card.
+    line: Option<String>,
+    // The confirmation that the card asks for, and the title of its action.
+    asks: Option<(NonZeroU64, &'static str)>,
 }
 
 // A button of the member card, which runs the command of the same name.
@@ -155,73 +163,339 @@ fn ban_text(ban: &Ban) -> String {
 }
 
 impl Core {
-    // The card is private, so an action never changes the shared panel for others.
-    // A pending member, whom the directory could not name yet, has no UUID.
     pub(super) fn member_picked(
-        &self,
+        &mut self,
+        panel: NonZeroU64,
         uuid: Option<PlayerUuid>,
         player: &str,
-        roles: &[NonZeroU64],
-        interaction: Interaction,
-    ) -> Vec<Action> {
+        input: &PanelInput,
+    ) {
+        let card = ShownCard {
+            id: input.interaction.id,
+            uuid,
+            player: player.into(),
+            roles: input.roles.clone(),
+            line: None,
+            asks: None,
+        };
+        self.members.cards.insert(panel, card);
+    }
+
+    // The card follows the member's UUID, so a new name shows on it.
+    fn card_player(&self, shown: &ShownCard) -> String {
+        match &shown.uuid {
+            Some(uuid) => self.shown_name(uuid).to_string(),
+            None => shown.player.clone(),
+        }
+    }
+
+    pub(super) fn card_blocks(&self, panel: NonZeroU64) -> Option<Vec<Block>> {
+        let shown = self.members.cards.get(&panel)?;
+        let uuid = shown.uuid;
+        let player = self.card_player(shown);
         let facts = uuid.map(|uuid| self.member_facts(uuid));
         let rank = facts.as_ref().and_then(|facts| facts.rank);
-        let rank = rank.map_or("not known yet", Rank::as_str);
-        let seen = match facts.as_ref().map(|facts| &facts.presence) {
-            Some(Presence::Online) => "🟢 Online now".to_string(),
-            Some(Presence::Seen(at)) => format!("⚫ Seen <t:{}:R>", unix(*at)),
-            Some(Presence::NotSeen) | None => "⚫ Not seen yet".into(),
-        };
-        let mut link = match facts.as_ref().and_then(|facts| facts.link) {
+        let mut lines = vec![
+            format!("## {}", escaped(&player)),
+            format!("Rank **{}**", rank.map_or("not known yet", Rank::as_str)),
+        ];
+        match facts.as_ref().map(|facts| &facts.presence) {
+            Some(Presence::Online) => lines.push("🟢 Online now".into()),
+            Some(Presence::Seen(at)) => lines.push(format!("⚫ Seen <t:{}:R>", unix(*at))),
+            Some(Presence::NotSeen) | None => {}
+        }
+        lines.push(match facts.as_ref().and_then(|facts| facts.link) {
             Some(link) => format!("Linked to <@{}>", link.discord),
             None => "Not linked".into(),
-        };
+        });
         if let Some(notice) = facts.as_ref().and_then(|facts| facts.away) {
-            link.push_str(&format!("\nAway until <t:{}:f>", unix(notice.until)));
+            lines.push(format!("Away until <t:{}:f>", unix(notice.until)));
             if !notice.reason.is_empty() {
-                link.push_str(&format!("\n-# {}", notice.reason));
+                lines.push(format!("-# {}", notice.reason));
             }
         }
-        let ban = uuid.and_then(|uuid| self.bans.of(uuid));
-        let ban_line = match (uuid, ban) {
-            (None, _) => "Can't show bans yet, because Hybridge is still looking up this player. \
-                          Pick them again in a minute."
+        let ban_line = match uuid {
+            None => "Can't show bans yet, because Hybridge is still looking up this player. \
+                     Pick them again in a minute."
                 .into(),
-            (Some(_), Some(ban)) => ban_text(ban),
-            (Some(_), None) => "Not banned".into(),
+            Some(uuid) => self.bans.of(uuid).map_or("Not banned".into(), ban_text),
         };
         let beyond_reach = self.beyond_reach(uuid);
         let mut greys = Vec::new();
-        let buttons = ACTIONS
+        let buttons: Vec<PanelButton> = ACTIONS
             .iter()
             .map(|action| {
-                let grey = self.grey(action, roles, beyond_reach);
+                let grey = self.grey(action, &shown.roles, beyond_reach);
                 greys.extend(grey.map(|grey| (action, grey)));
-                Button {
-                    id: format!("{CARD}{}:{player}", action.definition.name),
-                    label: action.label,
-                    danger: action.danger,
-                    emoji: Some(action.emoji),
+                PanelButton {
                     disabled: grey.is_some(),
+                    ..button(
+                        panel,
+                        Control::Page(
+                            Area::Members,
+                            format!("act:{}:{}", action.definition.name, shown.id),
+                        ),
+                        &format!("{} {}", action.emoji, action.label),
+                        if action.danger {
+                            Style::Danger
+                        } else {
+                            Style::Secondary
+                        },
+                    )
                 }
             })
             .collect();
-        let card = Card {
-            footnote: footnote(&greys),
-            ..Card::in_depth(
-                if ban.is_some() { RED } else { BLURPLE },
-                uuid,
-                vec![
-                    format!("## {}\nRank **{rank}**\n{seen}\n{link}", escaped(player)),
-                    ban_line,
-                ],
-                buttons,
-            )
+        let mut blocks = vec![
+            Block::Header {
+                text: lines.join("\n"),
+                avatar: uuid.map(head),
+            },
+            Block::Divider { big: false },
+            Block::Text(ban_line),
+            Block::Divider { big: false },
+        ];
+        blocks.extend(
+            buttons
+                .chunks(BUTTONS_IN_A_ROW)
+                .map(|row| Block::Buttons(row.to_vec())),
+        );
+        blocks.extend(footnote(&greys).map(Block::Text));
+        let asking = shown
+            .asks
+            .filter(|(id, _)| self.moderation.confirmations.contains_key(id));
+        match (shown.asks, asking) {
+            (Some((_, title)), None) => {
+                blocks.push(Block::Text(format!("**{title}** · {EXPIRED}")))
+            }
+            _ => blocks.extend(shown.line.clone().map(Block::Text)),
+        }
+        if let Some((id, _)) = asking {
+            let control = |verb: &str| Control::Page(Area::Members, format!("{verb}:{id}"));
+            blocks.push(Block::Buttons(vec![
+                button(panel, control("confirm"), "Confirm", Style::Danger),
+                button(panel, control("cancel"), "Cancel", Style::Secondary),
+            ]));
+        }
+        Some(blocks)
+    }
+
+    // The card's Back button leads to the member list.
+    pub(super) fn card_back(&self, panel: NonZeroU64) -> Option<Control> {
+        self.members
+            .cards
+            .contains_key(&panel)
+            .then(|| Control::Page(Area::Members, "back".into()))
+    }
+
+    // The card's own controls, or None for a control of the member list.
+    pub(super) fn card_control(
+        &mut self,
+        panel: NonZeroU64,
+        action: &str,
+        input: &PanelInput,
+        now: Instant,
+    ) -> Option<Answer> {
+        if action == "back" {
+            self.members.cards.remove(&panel);
+            return Some(Answer::Redraw(vec![]));
+        }
+        let (verb, argument) = action.split_once(':')?;
+        if !matches!(verb, "act" | "run" | "confirm" | "cancel" | "check") {
+            return None;
+        }
+        // A card that another pick replaced takes no more controls.
+        let (name, number) = argument.rsplit_once(':').unwrap_or(("", argument));
+        let number = number.parse().ok();
+        let shown = self
+            .members
+            .cards
+            .get_mut(&panel)
+            .filter(|shown| match verb {
+                "act" | "run" => Some(shown.id) == number,
+                _ => shown.asks.map(|(id, _)| id) == number,
+            });
+        let Some(shown) = shown else {
+            return Some(Answer::Redraw(vec![]));
         };
-        vec![Action::Respond {
-            interaction,
-            response: Response::PrivateCard(card),
-        }]
+        shown.roles = input.roles.clone();
+        let card = shown.id;
+        let reply = Reply::Card {
+            interaction: input.interaction.clone(),
+            panel,
+            card,
+        };
+        let asker = Asker::command(input.user, input.name.clone(), input.roles.clone());
+        let id = number.expect("the card matched the number");
+        Some(match verb {
+            "act" => self.card_button_pressed(panel, name, asker, reply, now),
+            "run" => match ACTIONS.iter().find(|action| action.definition.name == name) {
+                Some(action) => {
+                    let player = self.card_player(&self.members.cards[&panel]);
+                    let mut arguments = vec![player];
+                    arguments.extend(input.values.iter().cloned());
+                    self.run_from_card(panel, action.definition, arguments, asker, reply, now)
+                }
+                None => Answer::Redraw(vec![]),
+            },
+            "confirm" => match self.moderation.confirmations.get(&id) {
+                Some((request, _)) => {
+                    let form = Control::Page(Area::Members, format!("check:{id}")).id(panel);
+                    Answer::Reply(vec![Action::Respond {
+                        interaction: input.interaction.clone(),
+                        response: check_modal(form, request),
+                    }])
+                }
+                None => Answer::Redraw(vec![]),
+            },
+            "cancel" => self.cancel_on_card(panel, id),
+            _ => {
+                let value = input.values.first().map_or("", String::as_str);
+                self.check_on_card(panel, id, value, reply, now)
+            }
+        })
+    }
+
+    fn card_button_pressed(
+        &mut self,
+        panel: NonZeroU64,
+        name: &str,
+        asker: Asker,
+        reply: Reply,
+        now: Instant,
+    ) -> Answer {
+        let Some(action) = ACTIONS.iter().find(|action| action.definition.name == name) else {
+            return Answer::Redraw(vec![]);
+        };
+        let shown = &self.members.cards[&panel];
+        let player = self.card_player(shown);
+        let card = shown.id;
+        let arguments = vec![player.clone()];
+        if action.fields.is_empty() {
+            return self.run_from_card(panel, action.definition, arguments, asker, reply, now);
+        }
+        // A form that the first gate would refuse wastes the member's time.
+        if let Err(mut refused) = self.pass_level(action.definition, asker, &arguments, reply, None)
+        {
+            self.show_on_cards(&mut refused);
+            return Answer::Redraw(refused);
+        }
+        let fields = action
+            .fields
+            .iter()
+            .zip(&action.definition.arguments[1..])
+            .map(|(label, argument)| FormField {
+                label: (*label).into(),
+                value: String::new(),
+                long: false,
+                max_length: argument.max_length,
+                required: argument.required,
+            })
+            .collect();
+        let form = format!("run:{name}:{card}");
+        Answer::Form(PanelResponse::Form {
+            id: Control::Page(Area::Members, form).id(panel),
+            title: format!("{}: {player}", action.label),
+            fields,
+        })
+    }
+
+    fn run_from_card(
+        &mut self,
+        panel: NonZeroU64,
+        definition: &'static Definition,
+        arguments: Vec<String>,
+        asker: Asker,
+        reply: Reply,
+        now: Instant,
+    ) -> Answer {
+        if let Some(shown) = self.members.cards.get_mut(&panel) {
+            shown.line = None;
+            shown.asks = None;
+        }
+        let command = ModerationCommand {
+            definition,
+            arguments,
+            asker,
+            reply,
+        };
+        let mut actions = self.start_officer_action(command, now);
+        self.show_on_cards(&mut actions);
+        Answer::Redraw(actions)
+    }
+
+    // The question of an action from the card, such as a kick's, with Confirm and Cancel.
+    pub(super) fn card_asks(
+        &mut self,
+        panel: NonZeroU64,
+        card: NonZeroU64,
+        id: NonZeroU64,
+        title: &'static str,
+        question: &str,
+    ) {
+        if let Some(shown) = self.members.cards.get_mut(&panel)
+            && shown.id == card
+        {
+            shown.line = Some(format!("**{title}** · {question}"));
+            shown.asks = Some((id, title));
+        }
+    }
+
+    fn cancel_on_card(&mut self, panel: NonZeroU64, id: NonZeroU64) -> Answer {
+        let shown = self.members.cards.get_mut(&panel);
+        let (shown, Some((request, _))) = (shown, self.moderation.confirmations.remove(&id)) else {
+            return Answer::Redraw(vec![]);
+        };
+        if let Some(shown) = shown {
+            shown.line = Some(format!("**{}** · Cancelled.", request.definition.title));
+            shown.asks = None;
+        }
+        Answer::Redraw(vec![request.audit(CANCELLED, YELLOW)])
+    }
+
+    fn check_on_card(
+        &mut self,
+        panel: NonZeroU64,
+        id: NonZeroU64,
+        value: &str,
+        reply: Reply,
+        now: Instant,
+    ) -> Answer {
+        if !self.moderation.confirmations.contains_key(&id) {
+            return Answer::Redraw(vec![]);
+        }
+        let asks = self.members.cards.get_mut(&panel).and_then(|shown| {
+            shown.line = None;
+            shown.asks.take()
+        });
+        let mut actions = self.check_name(id, value, reply, now);
+        // A wrong name keeps the question.
+        if self.moderation.confirmations.contains_key(&id)
+            && let Some(shown) = self.members.cards.get_mut(&panel)
+        {
+            shown.asks = asks;
+        }
+        self.show_on_cards(&mut actions);
+        Answer::Redraw(actions)
+    }
+
+    // Each answer to an action from a card becomes the card's line.
+    pub(super) fn show_on_cards(&mut self, actions: &mut Vec<Action>) {
+        actions.retain(|action| {
+            let Action::ShowOnCard {
+                panel,
+                card,
+                answer,
+            } = action
+            else {
+                return true;
+            };
+            if let Some(shown) = self.members.cards.get_mut(panel)
+                && shown.id == *card
+            {
+                shown.line = Some(answer.sections.join("\n").replacen('\n', " · ", 1));
+            }
+            false
+        });
     }
 
     // The card keeps to the roles, so Manage Server, which opens the panel, counts for nothing.
@@ -249,81 +523,4 @@ impl Core {
         reach.account().is_some() && !reach.reaches(place)
             || self.listed_rank(uuid) == Some(&GUILD_MASTER.into())
     }
-
-    // The button's ID names the command and the player, such as member:kick:Steve.
-    pub(super) fn member_button_pressed(
-        &mut self,
-        press: ButtonPress,
-        id: &str,
-        now: Instant,
-    ) -> Vec<Action> {
-        let Some((action, player)) = card_action(id) else {
-            return vec![];
-        };
-        let arguments = vec![player.to_string()];
-        if action.fields.is_empty() {
-            let command = ModerationCommand {
-                definition: action.definition,
-                arguments,
-                asker: Asker::command(press.user, press.author.display_name, press.roles),
-                reply: Reply::New(press.interaction),
-            };
-            return self.start_officer_action(command, now);
-        }
-        // A form that the first gate would refuse wastes the member's time.
-        let name = press.author.display_name.clone();
-        let asker = Asker::command(press.user, name, press.roles);
-        let reply = Reply::New(press.interaction.clone());
-        if let Err(refused) = self.pass_level(action.definition, asker, &arguments, reply, None) {
-            return refused;
-        }
-        let fields = action
-            .fields
-            .iter()
-            .zip(&action.definition.arguments[1..])
-            .map(|(label, argument)| FormField {
-                label: (*label).into(),
-                value: String::new(),
-                long: false,
-                max_length: argument.max_length,
-                required: argument.required,
-            })
-            .collect();
-        vec![Action::PanelRespond {
-            interaction: press.interaction,
-            response: PanelResponse::Form {
-                id: format!("{CARD}{id}"),
-                title: format!("{}: {player}", action.label),
-                fields,
-            },
-        }]
-    }
-
-    pub(super) fn member_form_submitted(
-        &mut self,
-        submit: ModalSubmit,
-        id: &str,
-        now: Instant,
-    ) -> Vec<Action> {
-        let Some((action, player)) = card_action(id) else {
-            return vec![];
-        };
-        let mut arguments = vec![player.to_string()];
-        arguments.extend(submit.values);
-        let command = ModerationCommand {
-            definition: action.definition,
-            arguments,
-            asker: Asker::command(submit.user, submit.author.display_name, submit.roles),
-            reply: Reply::New(submit.interaction),
-        };
-        self.start_officer_action(command, now)
-    }
-}
-
-fn card_action(id: &str) -> Option<(&'static CardAction, &str)> {
-    let (name, player) = id.split_once(':')?;
-    let action = ACTIONS
-        .iter()
-        .find(|action| action.definition.name == name)?;
-    Some((action, player))
 }

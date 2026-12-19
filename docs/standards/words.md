@@ -86,11 +86,25 @@ Steve joined the guild but is banned. Hybridge can't kick them until the bridge 
 
 ## Grey buttons on the member card
 
-The member card shows each of its buttons. A button that can't work for this officer and this member is grey, and one small line under the buttons says why. The line gives each reason once, in this order: the officer's roles, the member's rank, and the bridge account's guild permissions. A button gives only its first reason. These are the texts:
+The member card shows each of its buttons, with its emoji at the start of its label. A button that can't work for this officer and this member is grey, and one small line under the buttons says why. The line gives each reason once, in this order: the officer's roles, the member's rank, and the bridge account's guild permissions. A button gives only its first reason. These are the texts:
 
 ```text
 You need an officer role for the grey buttons.
 Their rank is too high for the bridge account.
 Mute and Unmute are off until the bridge account's rank has the Mute Members permission.
 Promote, Demote, Set rank, Mute, Unmute, and Kick are off until the bridge account's rank has the Change ranks, Mute Members, and Kick Members permissions.
+```
+
+## Answers on the member card
+
+The member card is a page of the panel, so the answer to its action is one line at the bottom of the card, not a private message. The line is the action's title in bold, a "·", and the answer, as the answer card shows them. A kick's question shows the same way, with a "Confirm" and a "Cancel" button under it. A new action, another member, or Back takes the line away. These are the texts:
+
+```text
+**Promote** · [VIP] Steve was promoted from Member to Officer
+**Demote** · Another officer must approve this. The request is in #officers.
+**Not allowed** · Only officers can use /kick.
+**Kick** · Kick Steve? Reason: spam
+**Kick** · That is not the player's name. Type **Steve** to kick them.
+**Kick** · Cancelled.
+**Kick** · Nobody confirmed it within a minute.
 ```

@@ -111,7 +111,8 @@ async fn main() -> ExitCode {
     // One client holds one rate limiter, so calls to the same route wait for each other.
     let discord = Arc::new(twilight_http::Client::new(token.clone()));
     let poster = Arc::new(Poster::new(discord.clone(), Heads::new()));
-    let (posts, mut post_worker) = effects::spawn_posts();
+    let (posts, mut post_worker) = effects::spawn_queue();
+    let (edits, mut edit_worker) = effects::spawn_queue();
     let (role_jobs, mut role_worker) = discord::role_sync::spawn(discord.clone(), priority.clone());
     let panel_poster = Arc::new(PanelPoster::new(discord.clone()));
     let member_finder = Arc::new(MemberFinder::new(discord.clone()));
@@ -150,6 +151,7 @@ async fn main() -> ExitCode {
         to_minecraft,
         poster,
         posts,
+        edits,
         api,
         priority,
         readiness: readiness.clone(),
@@ -206,6 +208,7 @@ async fn main() -> ExitCode {
                 _ = minecraft_stopped => "the Minecraft thread",
                 _ = token_refresh => "the token refresh",
                 _ = &mut post_worker => "the Discord posts",
+                _ = &mut edit_worker => "the Discord edits",
                 _ = &mut role_worker => "the role sync",
                 _ = &mut store_worker => "the database writer",
             }
@@ -221,7 +224,14 @@ async fn main() -> ExitCode {
     let code = match stopping {
         Some(code) => {
             readiness.store(false, Ordering::Relaxed);
-            stop(&shutdown, core_task, post_worker, role_worker, store_worker).await;
+            stop(
+                &shutdown,
+                core_task,
+                [post_worker, edit_worker],
+                role_worker,
+                store_worker,
+            )
+            .await;
             let _ = stop_serving.send(());
             // A client that keeps its connection open must not hold up the exit.
             let _ = tokio::time::timeout(Duration::from_secs(1), servers).await;
@@ -237,19 +247,21 @@ async fn main() -> ExitCode {
 async fn stop(
     shutdown: &mpsc::Sender<Event>,
     core_task: JoinHandle<()>,
-    post_worker: JoinHandle<()>,
+    queues: [JoinHandle<()>; 2],
     role_worker: JoinHandle<()>,
     store_worker: JoinHandle<()>,
 ) {
     // The offline notice must not hold up the stop for long. The core posts it and the
-    // stopping alert itself, and the queued posts get what is left of the time.
+    // stopping alert itself, and the queued posts and edits get what is left of the time.
     let _ = tokio::time::timeout(Duration::from_secs(5), async {
         if !core_task.is_finished() {
             let _ = shutdown.send(Event::ShuttingDown).await;
             let _ = core_task.await;
         }
-        if !post_worker.is_finished() {
-            let _ = post_worker.await;
+        for queue in queues {
+            if !queue.is_finished() {
+                let _ = queue.await;
+            }
         }
     })
     .await;

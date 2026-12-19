@@ -3,23 +3,9 @@ use super::auto_links::uuid_for;
 use super::bans::ban;
 use super::daily_limits::counted;
 use super::invite_ranks::{linked_officer, listed_core};
-use super::moderation::{OFFICER, audit, officer_slash, press, refused, result, submit};
+use super::moderation::{audit, officer_slash, press, refused, result, submit};
 use super::panel::{PANEL, input};
 use super::*;
-
-fn card_form(action: &str, values: &[&str]) -> Event {
-    Event::ModalSubmit(ModalSubmit {
-        interaction: Interaction {
-            id: NonZeroU64::new(800).unwrap(),
-            token: "m1".into(),
-        },
-        modal: format!("member:{action}:Steve"),
-        values: values.iter().map(|&value| value.into()).collect(),
-        user: OFFICER,
-        author: user("Alice"),
-        roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
-    })
-}
 
 fn bans_page_form(values: &[&str]) -> Event {
     let control = format!("cfg:{PANEL}:bans:save");
@@ -37,20 +23,14 @@ fn interaction(id: u64, token: &str) -> Interaction {
     }
 }
 
-// Each row is an entry point, the interaction that it answers, and the action as written.
+// Each row is an entry point, the interaction that it answers, and the action as written. The
+// member card answers on the panel, which its own tests check.
 fn entries() -> Vec<(&'static str, Event, Interaction, &'static str, &'static str)> {
     vec![
         (
             "slash kick",
             officer_slash("kick", &["Steve", "spam"], "t1"),
             interaction(600, "t1"),
-            "Kick",
-            "/kick Steve spam",
-        ),
-        (
-            "member card kick",
-            card_form("kick", &["spam"]),
-            interaction(800, "m1"),
             "Kick",
             "/kick Steve spam",
         ),
@@ -62,23 +42,9 @@ fn entries() -> Vec<(&'static str, Event, Interaction, &'static str, &'static st
             "/mute Steve 1h",
         ),
         (
-            "member card mute",
-            card_form("mute", &["1h"]),
-            interaction(800, "m1"),
-            "Mute",
-            "/mute Steve 1h",
-        ),
-        (
             "slash ban",
             officer_slash("ban", &["Steve", "spam"], "t1"),
             interaction(600, "t1"),
-            "Ban",
-            "/ban Steve spam",
-        ),
-        (
-            "member card ban",
-            card_form("ban", &["spam"]),
-            interaction(800, "m1"),
             "Ban",
             "/ban Steve spam",
         ),
@@ -137,23 +103,9 @@ fn each_entry_point_posts_the_same_approval_request() {
             "/demote Steve",
         ),
         (
-            "member card demote",
-            press("member:demote:Steve", "b1"),
-            700,
-            "Demote",
-            "/demote Steve",
-        ),
-        (
             "slash ban",
             officer_slash("ban", &["Steve", "spam"], "t1"),
             600,
-            "Ban",
-            "/ban Steve spam",
-        ),
-        (
-            "member card ban",
-            card_form("ban", &["spam"]),
-            800,
             "Ban",
             "/ban Steve spam",
         ),

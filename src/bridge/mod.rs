@@ -408,6 +408,7 @@ impl Core {
         self.speak_check_tick(now);
         actions.extend(self.send_next(now));
         actions.extend(self.send_queue.waiting());
+        self.show_on_cards(&mut actions);
         actions.extend(self.redraw_changed_panels(now));
         self.address(&mut actions, now);
         self.place_head_emojis(actions, stopping, now)

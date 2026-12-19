@@ -242,7 +242,8 @@ impl HttpRequest {
         self.span.clone()
     }
 
-    pub fn finish(mut self, outcome: Outcome) {
+    // The request's duration, which the metric records.
+    pub fn finish(mut self, outcome: Outcome) -> Duration {
         let failure = match outcome {
             Outcome::Status(status) => {
                 self.span.record("http.response.status_code", status);
@@ -264,7 +265,9 @@ impl HttpRequest {
             self.span.record("otel.status_code", "error");
             self.attributes.push(KeyValue::new("error.type", kind));
         }
-        HTTP_DURATION.record(self.started.elapsed().as_secs_f64(), &self.attributes);
+        let duration = self.started.elapsed();
+        HTTP_DURATION.record(duration.as_secs_f64(), &self.attributes);
+        duration
     }
 }
 

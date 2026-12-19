@@ -8,7 +8,9 @@ use tokio::task::JoinHandle;
 use tracing::{Instrument, info, warn};
 
 use crate::api::Api;
-use crate::bridge::{Action, ChatPost, Event, MessageRef, Post, Relayed, Side};
+use crate::bridge::{
+    Action, ChatPost, Event, MessageRef, PanelResponse, Post, Relayed, Response, Side,
+};
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
 use crate::discord::post::{Poster, Sent};
@@ -19,8 +21,9 @@ use crate::store::StoreJob;
 
 pub type PostJob = Pin<Box<dyn Future<Output = ()> + Send>>;
 
-// The task ends once the sender is gone and the queue is empty, so a stop can wait for it.
-pub fn spawn_posts() -> (mpsc::Sender<PostJob>, JoinHandle<()>) {
+// The task runs its jobs in order. It ends once the sender is gone and the queue is empty, so
+// a stop can wait for it.
+pub fn spawn_queue() -> (mpsc::Sender<PostJob>, JoinHandle<()>) {
     let (jobs, mut queue) = mpsc::channel::<PostJob>(256);
     let worker = tokio::spawn(async move {
         while let Some(job) = queue.recv().await {
@@ -34,6 +37,8 @@ pub struct Effects {
     pub to_minecraft: mpsc::Sender<ToMinecraft>,
     pub poster: Arc<Poster>,
     pub posts: mpsc::Sender<PostJob>,
+    // The edits of interaction messages, such as a panel or a deferred answer, in order.
+    pub edits: mpsc::Sender<PostJob>,
     pub api: Api,
     pub priority: mpsc::UnboundedSender<Event>,
     pub readiness: Arc<AtomicBool>,
@@ -70,13 +75,57 @@ impl Effects {
         self.queue(job(self.poster.clone())).await
     }
 
+    // An interaction's first answer goes out at once on its own task, because Discord drops it
+    // after 3 seconds, and a slow one must not hold up the core loop. An answer that replaces a
+    // message is a deferred update, and its new content waits in the queue of edits, so the
+    // edits of one message keep their order. Each later edit with the interaction's token
+    // waits there behind the first answer.
+    fn answer(&self, first: impl Future<Output = ()> + Send + 'static) -> JoinHandle<()> {
+        tokio::spawn(first.in_current_span())
+    }
+
+    fn edit(&self, job: impl Future<Output = ()> + Send + 'static) {
+        if let Err(TrySendError::Full(_)) = self.edits.try_send(Box::pin(job.in_current_span())) {
+            warn!("the queue of interaction edits is full, so an edit is lost");
+        }
+    }
+
+    fn after(&self, answered: JoinHandle<()>, job: impl Future<Output = ()> + Send + 'static) {
+        self.edit(async move {
+            let _ = answered.await;
+            job.await;
+        });
+    }
+
     pub async fn apply(&self, action: Action) {
         match action {
             Action::PanelRespond {
                 interaction,
+                response: PanelResponse::Update(panel),
+            } => {
+                let (poster, panel_poster) = (self.poster.clone(), self.panel_poster.clone());
+                let token = interaction.token.clone();
+                let answered = self.answer(async move { poster.defer_update(interaction).await });
+                self.after(
+                    answered,
+                    async move { panel_poster.edit(&token, &panel).await },
+                );
+            }
+            Action::PanelRespond {
+                interaction,
                 response,
-            } => self.panel_poster.respond(interaction, response).await,
-            Action::EditPanel { token, panel } => self.panel_poster.edit(&token, &panel).await,
+            } => {
+                let panel_poster = self.panel_poster.clone();
+                let answered =
+                    self.answer(async move { panel_poster.respond(interaction, response).await });
+                self.after(answered, async {});
+            }
+            Action::EditPanel { token, panel } => {
+                let panel_poster = self.panel_poster.clone();
+                self.edit(async move { panel_poster.edit(&token, &panel).await });
+            }
+            // Core::handle keeps it.
+            Action::ShowOnCard { .. } => {}
             Action::SaveSetting(change) => {
                 let _ = self.store_jobs.send(StoreJob::Setting(change)).await;
             }
@@ -294,9 +343,28 @@ impl Effects {
             }
             Action::Respond {
                 interaction,
+                response: Response::UpdateCard(card),
+            } => {
+                let (poster, editor) = (self.poster.clone(), self.poster.clone());
+                let token = interaction.token.clone();
+                let answered = self.answer(async move { poster.defer_update(interaction).await });
+                self.after(answered, async move {
+                    editor.edit_response(&token, &card).await
+                });
+            }
+            Action::Respond {
+                interaction,
                 response,
-            } => self.poster.respond(interaction, response).await,
-            Action::EditResponse { token, card } => self.poster.edit_response(&token, &card).await,
+            } => {
+                let poster = self.poster.clone();
+                let answered =
+                    self.answer(async move { poster.respond(interaction, response).await });
+                self.after(answered, async {});
+            }
+            Action::EditResponse { token, card } => {
+                let poster = self.poster.clone();
+                self.edit(async move { poster.edit_response(&token, &card).await });
+            }
             Action::SetReadiness(ready) => {
                 self.readiness.store(ready, Ordering::Relaxed);
                 info!(ready, "readiness changed");

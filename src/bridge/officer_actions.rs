@@ -131,6 +131,13 @@ pub(super) enum Reply {
     Message(MessageRef),
     // The purge, which hears the outcome of each kick itself.
     Purge,
+    // A button or form of the member card on a panel, whose answer shows on the card.
+    Card {
+        interaction: Interaction,
+        panel: NonZeroU64,
+        // The pick that opened the card.
+        card: NonZeroU64,
+    },
 }
 
 impl Reply {
@@ -139,7 +146,8 @@ impl Reply {
             Reply::New(interaction)
             | Reply::NameCheck(interaction)
             | Reply::Approved(interaction)
-            | Reply::Deferred(interaction) => Some(interaction),
+            | Reply::Deferred(interaction)
+            | Reply::Card { interaction, .. } => Some(interaction),
             Reply::Message(_) | Reply::Purge => None,
         }
     }
@@ -174,6 +182,15 @@ impl Reply {
             }),
             Reply::Message(origin) => Some(origin.reply(card)),
             Reply::Purge => None,
+            Reply::Card {
+                panel,
+                card: opened,
+                ..
+            } => Some(Action::ShowOnCard {
+                panel,
+                card: opened,
+                answer: card,
+            }),
         }
     }
 }

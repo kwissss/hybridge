@@ -1,6 +1,6 @@
 use std::future::IntoFuture;
 
-use tracing::Instrument;
+use tracing::{Instrument, debug};
 use twilight_http::error::{Error, ErrorType};
 use twilight_http::request::TryIntoRequest;
 use twilight_http::{Client, Response};
@@ -21,16 +21,31 @@ where
             return Err(err);
         }
     };
-    let http = HttpRequest::start(HOST, request.method().name(), template(request.path()));
+    let method = request.method().name();
+    let route = template(request.path());
+    let http = HttpRequest::start(HOST, method, route.clone());
     let result = client.request::<T>(request).instrument(http.span()).await;
-    http.finish(match &result {
-        Ok(response) => Outcome::Status(response.status().get()),
+    let (outcome, status) = match &result {
+        Ok(response) => {
+            let status = response.status().get();
+            (Outcome::Status(status), status.to_string())
+        }
         Err(err) => match err.kind() {
-            ErrorType::Response { status, .. } => Outcome::Status(status.get()),
-            ErrorType::RequestTimedOut => Outcome::Timeout,
-            _ => Outcome::Failed,
+            ErrorType::Response { status, .. } => {
+                (Outcome::Status(status.get()), status.get().to_string())
+            }
+            ErrorType::RequestTimedOut => (Outcome::Timeout, "timeout".into()),
+            _ => (Outcome::Failed, "failed".into()),
         },
-    });
+    };
+    let duration = http.finish(outcome);
+    debug!(
+        method,
+        route,
+        status,
+        duration_ms = duration.as_millis() as u64,
+        "Discord request"
+    );
     result
 }
 

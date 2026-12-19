@@ -10,7 +10,8 @@ use crate::bridge::{Action, Button, ButtonPress, Card, Core, Interaction, ModalS
 
 // An officer who does not confirm a kick in this time runs /kick again.
 const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
-const EXPIRED: &str = "Nobody confirmed it within a minute.";
+pub(in crate::bridge) const EXPIRED: &str = "Nobody confirmed it within a minute.";
+pub(in crate::bridge) const CANCELLED: &str = "Cancelled before it ran.";
 const CONFIRM: &str = "confirm:";
 const CANCEL: &str = "cancel:";
 // The form that asks for the player's name before a kick, a leave, or a logout.
@@ -40,7 +41,15 @@ impl Core {
             return vec![];
         };
         let id = interaction.id;
-        let card = Card::titled(action.definition.title, question, YELLOW);
+        let title = action.definition.title;
+        if let Reply::Card { panel, card, .. } = reply {
+            self.moderation
+                .confirmations
+                .insert(id, (action, now + CONFIRM_TIMEOUT));
+            self.card_asks(panel, card, id, title, question);
+            return vec![];
+        }
+        let card = Card::titled(title, question, YELLOW);
         let buttons = vec![
             Button {
                 id: format!("{CONFIRM}{id}"),
@@ -108,20 +117,11 @@ impl Core {
         }
         if !confirmed {
             let mut actions = update(Card::titled(title, "Cancelled.", YELLOW));
-            actions.push(request.audit("Cancelled before it ran.", YELLOW));
+            actions.push(request.audit(CANCELLED, YELLOW));
             return actions;
         }
         // A kick, a leave, or a logout cannot be undone from Discord, so the member types the name.
-        let check = guild::of(request.definition)
-            .name_check
-            .as_ref()
-            .expect("only commands with a name check ask first");
-        let response = Response::Modal {
-            id: format!("{CHECK}{id}"),
-            title: check.title.into(),
-            label: check.label.into(),
-            description: format!("Type {} to {}.", request.player, check.action),
-        };
+        let response = check_modal(format!("{CHECK}{id}"), &request);
         self.moderation
             .confirmations
             .insert(id.parse().expect("the ID parsed above"), (request, expires));
@@ -143,7 +143,7 @@ impl Core {
             ..
         } = submit;
         let value = values.first().map_or("", String::as_str);
-        let Some((request, expires)) = self.moderation.confirmations.remove(&id) else {
+        if !self.moderation.confirmations.contains_key(&id) {
             return vec![Action::Respond {
                 interaction,
                 response: Response::UpdateCard(commands::failure_card(
@@ -151,18 +151,33 @@ impl Core {
                     "This confirmation expired. Run the command again.",
                 )),
             }];
+        }
+        self.check_name(id, value, Reply::NameCheck(interaction), now)
+    }
+
+    // A refusal answers the reply, and a confirmation whose name was right runs with it.
+    pub(in crate::bridge) fn check_name(
+        &mut self,
+        id: NonZeroU64,
+        value: &str,
+        reply: Reply,
+        now: Instant,
+    ) -> Vec<Action> {
+        let Some((request, expires)) = self.moderation.confirmations.remove(&id) else {
+            return vec![];
         };
         let title = request.definition.title;
-        let refuse = |text: &str, interaction: Interaction| Action::Respond {
-            interaction,
-            response: Response::PrivateCard(commands::failure_card(title, text)),
-        };
+        let refuse = |text: &str| reply.clone().answer(commands::failure_card(title, text));
         if now >= expires {
             let text = format!(
                 "This confirmation expired. Run /{} again.",
                 request.definition.name
             );
-            return vec![refuse(&text, interaction), request.audit(EXPIRED, YELLOW)];
+            let refused = refuse(&text);
+            return refused
+                .into_iter()
+                .chain([request.audit(EXPIRED, YELLOW)])
+                .collect();
         }
         let check = guild::of(request.definition)
             .name_check
@@ -173,19 +188,23 @@ impl Core {
                 "That is not the {}. Type **{}** to {}.",
                 check.wrong, request.player, check.action
             );
+            let refused = refuse(&text);
             self.moderation.confirmations.insert(id, (request, expires));
-            return vec![refuse(&text, interaction)];
+            return refused.into_iter().collect();
         }
-        if request.definition.name == LOGOUT.name {
+        if request.definition.name == LOGOUT.name
+            && let Reply::NameCheck(interaction) = reply
+        {
             return self.log_out(request, interaction);
         }
         if !self.connections.minecraft() {
-            return vec![
-                refuse(NOT_CONNECTED, interaction),
-                request.audit(NOT_CONNECTED, RED),
-            ];
+            let refused = refuse(NOT_CONNECTED);
+            return refused
+                .into_iter()
+                .chain([request.audit(NOT_CONNECTED, RED)])
+                .collect();
         }
-        self.pass_gates(request, Reply::NameCheck(interaction), now)
+        self.pass_gates(request, reply, now)
     }
 
     // The login link goes to this reply too, so the admin can stay in their channel.
@@ -221,5 +240,19 @@ impl Core {
             .filter_map(|id| self.moderation.confirmations.remove(&id))
             .map(|(request, _)| request.audit(EXPIRED, YELLOW))
             .collect()
+    }
+}
+
+// The form that asks for the player's name before the action runs.
+pub(in crate::bridge) fn check_modal(id: String, request: &OfficerAction) -> Response {
+    let check = guild::of(request.definition)
+        .name_check
+        .as_ref()
+        .expect("only commands with a name check ask first");
+    Response::Modal {
+        id,
+        title: check.title.into(),
+        label: check.label.into(),
+        description: format!("Type {} to {}.", request.player, check.action),
     }
 }
