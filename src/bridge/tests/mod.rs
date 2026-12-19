@@ -31,6 +31,7 @@ mod discord_inputs;
 mod discord_servers;
 mod durations;
 mod escaped_names;
+mod escaped_officer_names;
 mod expected_cards;
 mod feature_permissions;
 mod finding_members;
