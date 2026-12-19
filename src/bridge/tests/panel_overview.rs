@@ -67,10 +67,10 @@ fn the_overview_names_the_features_that_lack_a_bot_permission() {
     );
     let shown = text(&open(&mut core, now));
     for problem in [
-        "> ⚠️ **The officer channel is off** until the bot can view and post in <#43>.",
-        "> ⚠️ **Role sync is off** until the bot has Manage Roles.",
-        "> ⚠️ **Move the bot's role** above <@&31>.",
-        "> ⚠️ **Nickname sync is off** until the bot has Manage Nicknames.",
+        "↳ ⚠️ **The officer channel is off** until the bot can view and post in <#43>.",
+        "↳ ⚠️ **Role sync is off** until the bot has Manage Roles.",
+        "↳ ⚠️ **Move the bot's role** above <@&31>.",
+        "↳ ⚠️ **Nickname sync is off** until the bot has Manage Nicknames.",
     ] {
         assert!(shown.contains(problem), "{problem}\n{shown}");
     }
@@ -94,7 +94,7 @@ fn the_overview_warns_about_a_join_role_above_the_bot_and_the_members_topic_show
     );
     let shown = text(&open(&mut core, now));
     assert!(
-        shown.contains("> ⚠️ **Move the bot's role** above <@&36>."),
+        shown.contains("↳ ⚠️ **Move the bot's role** above <@&36>."),
         "{shown}"
     );
     let topic = text(panel_of(

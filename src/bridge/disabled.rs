@@ -408,9 +408,10 @@ pub(super) fn disabled_under(panel: NonZeroU64, key: Key, disabled: &[Disabled])
     disabled_block(panel, key.page(), disabled)
 }
 
-// A problem as a quote that starts with ⚠️ and puts its first words in bold.
+// A problem that starts with ⚠️ and puts its first words in bold. A page shows it as a quote,
+// and the overview with ↳ under its heading.
 pub(super) fn notice(bold: &str, rest: &str) -> String {
-    format!("> ⚠️ **{bold}** {rest}")
+    format!("⚠️ **{bold}** {rest}")
 }
 
 // The lines on the page, each a quote with what is off in bold, beside a "Check again" button
@@ -418,7 +419,12 @@ pub(super) fn notice(bold: &str, rest: &str) -> String {
 fn disabled_block(panel: NonZeroU64, area: Area, disabled: &[Disabled]) -> Block {
     let text = disabled
         .iter()
-        .map(|disabled| notice(&format!("{} off", disabled.what), &disabled.until))
+        .map(|disabled| {
+            format!(
+                "> {}",
+                notice(&format!("{} off", disabled.what), &disabled.until)
+            )
+        })
         .collect::<Vec<_>>()
         .join("\n");
     if disabled

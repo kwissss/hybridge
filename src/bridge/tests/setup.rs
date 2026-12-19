@@ -263,7 +263,7 @@ fn the_overview_names_why_it_does_not_relay() {
         🔴 Guild chat is off\n\
         ---\n\
         **⚠️ NEEDS ATTENTION**\n\
-        > ⚠️ **The guild channel is off** until the bot can view and post in <#42>.\n\
+        ↳ ⚠️ **The guild channel is off** until the bot can view and post in <#42>.\n\
         ---"
     );
 }
@@ -293,8 +293,8 @@ fn the_overview_lists_what_needs_attention_in_yellow() {
         🟢 Guild chat: <#42>\n\
         ---\n\
         **⚠️ NEEDS ATTENTION**\n\
-        > ⚠️ **The officer channel is off** until the bot can view and post in <#43>.\n\
-        > ⚠️ **Role sync is off** until the bot has Manage Roles.\n\
+        ↳ ⚠️ **The officer channel is off** until the bot can view and post in <#43>.\n\
+        ↳ ⚠️ **Role sync is off** until the bot has Manage Roles.\n\
         ---"
     );
     assert_eq!(shown.color, YELLOW);
@@ -391,7 +391,7 @@ fn the_status_card_names_the_current_problems() {
                     🔴 Guild chat is off: not connected to Hypixel"
                         .into(),
                     "**⚠️ NEEDS ATTENTION**\n\
-                    > ⚠️ **The officer channel is off** until the bot can view and post in <#43>."
+                    ↳ ⚠️ **The officer channel is off** until the bot can view and post in <#43>."
                         .into(),
                 ],
                 buttons: Vec::new(),

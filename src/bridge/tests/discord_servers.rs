@@ -29,7 +29,7 @@ fn before_a_guild_channel_is_set_another_server_changes_nothing() {
     let shown = text(panel_of(&overview));
     assert!(
         shown.contains(
-            "> ⚠️ **The officer channel is off** until the bot can view and post in <#43>."
+            "↳ ⚠️ **The officer channel is off** until the bot can view and post in <#43>."
         ),
         "{shown}"
     );

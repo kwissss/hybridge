@@ -138,7 +138,11 @@ impl Core {
                 .iter()
                 .map(|rule| rule_line(rule, start.as_ref() == Some(&rule.rank))),
         );
-        lines.extend(self.out_of_reach(draft));
+        lines.extend(
+            self.out_of_reach(draft)
+                .into_iter()
+                .map(|line| format!("> {line}")),
+        );
         if closed.is_some() {
             return vec![Block::Text(lines.join("\n"))];
         }

@@ -235,7 +235,8 @@ impl Core {
     // The problems under their heading, or nothing without a problem.
     pub(super) fn needs_attention(&self) -> Option<String> {
         let problems = self.problems();
-        (!problems.is_empty()).then(|| format!("**⚠️ NEEDS ATTENTION**\n{}", problems.join("\n")))
+        let lines: Vec<String> = problems.iter().map(|line| format!("↳ {line}")).collect();
+        (!problems.is_empty()).then(|| format!("**⚠️ NEEDS ATTENTION**\n{}", lines.join("\n")))
     }
 
     pub(super) fn not_relaying(&self) -> Option<&'static str> {

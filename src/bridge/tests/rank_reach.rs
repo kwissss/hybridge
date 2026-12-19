@@ -168,7 +168,7 @@ fn a_ladder_rank_not_below_the_bridge_account_gets_no_promotion_and_shows_a_prob
         rule("Staff", Some(80_000), None, None),
     ];
     let problem =
-        "> ⚠️ **Nobody can move up to Staff** because it is not below the bridge account's rank.";
+        "⚠️ **Nobody can move up to Staff** because it is not below the bridge account's rank.";
     let (mut core, now, started) = logged_in(on(rules.clone()));
     let (later, listed) = read_list(&mut core, started, now, guild_list(true));
     assert_eq!(
@@ -176,10 +176,10 @@ fn a_ladder_rank_not_below_the_bridge_account_gets_no_promotion_and_shows_a_prob
         ["g setrank Alex Elite"]
     );
     let overview = text(&open(&mut core, later));
-    assert!(overview.contains(problem), "{overview}");
+    assert!(overview.contains(&format!("↳ {problem}")), "{overview}");
     let (mut core, now, _) = opened_with((settings(), members(rules)), guild_list(true));
     let page = text(panel_of(
         &core.handle(click("area:auto_ranks", &[], "b1"), now),
     ));
-    assert!(page.contains(problem), "{page}");
+    assert!(page.contains(&format!("> {problem}")), "{page}");
 }

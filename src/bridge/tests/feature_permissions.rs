@@ -93,7 +93,7 @@ fn a_guild_channel_without_access_relays_nothing_until_the_bot_can_post() {
     assert!(overview.contains("🔴 Guild chat is off\n"), "{overview}");
     assert!(
         overview.contains(
-            "> ⚠️ **The guild channel is off** until the bot can view and post in <#42>."
+            "↳ ⚠️ **The guild channel is off** until the bot can view and post in <#42>."
         ),
         "{overview}"
     );
