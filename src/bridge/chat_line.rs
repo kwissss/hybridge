@@ -17,7 +17,7 @@ impl Chat {
 }
 
 // The lines of Hypixel's reply to /g online.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ListLine {
     Name(String),
     Rank(Rank),
@@ -60,7 +60,7 @@ const REJECTIONS: [(&str, Rejection); 9] = [
     ),
 ];
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ChatLine {
     JoinRequest {
         player: String,
@@ -97,6 +97,71 @@ pub enum ChatLine {
     AccountLeft {
         text: String,
     },
+}
+
+impl ChatLine {
+    // Whether the line may be the answer to a guild command. Any other line takes its usual way,
+    // so no guild command in flight swallows it, even when Hypixel frames it.
+    fn may_answer(&self) -> bool {
+        match self {
+            ChatLine::Rejected(_) | ChatLine::List(_) => true,
+            ChatLine::JoinRequest { .. }
+            | ChatLine::Invitation { .. }
+            | ChatLine::Message { .. }
+            | ChatLine::GuildNotification { .. }
+            | ChatLine::OfflineInvitations(_)
+            | ChatLine::AccountJoined { .. }
+            | ChatLine::AccountLeft { .. } => false,
+        }
+    }
+}
+
+// A chat line from the game, classified once where it comes in.
+#[derive(Clone)]
+pub struct ClassifiedLine {
+    pub text: String,
+    // The colors that start at byte offsets of the text.
+    pub colors: Vec<(usize, u32)>,
+    pub chat: Option<ChatLine>,
+    // A dashed frame line, or a packet that starts with one.
+    pub framed: bool,
+}
+
+impl ClassifiedLine {
+    pub fn new(text: String, colors: Vec<(usize, u32)>) -> Self {
+        let chat = account_joined(&text, &colors).or_else(|| parse(&text));
+        let framed = frame(&text).is_some();
+        Self {
+            text,
+            colors,
+            chat,
+            framed,
+        }
+    }
+
+    // A private message or party chat is no answer either, as a player chooses its text.
+    pub fn may_answer(&self) -> bool {
+        match &self.chat {
+            Some(chat) => chat.may_answer(),
+            None => !other_chat(&self.text),
+        }
+    }
+
+    // The parts of the packet without Hypixel's dashed frame, which it sometimes glues to a
+    // reply.
+    pub fn parts(&self) -> impl Iterator<Item = &str> {
+        self.text
+            .lines()
+            .map(|part| part.trim().trim_end_matches('-'))
+            .filter(|part| !part.is_empty())
+    }
+}
+
+// A frame line is dashes, or dashes around a title, as in "-----  Guild: MOTD  -----".
+pub fn frame(line: &str) -> Option<&str> {
+    let line = line.trim();
+    line.starts_with("----------")
+        .then(|| line.trim_matches(|c| c == '-' || c == ' '))
 }
 
 // Whether a guild notification is good or bad news for the guild.
@@ -174,11 +239,6 @@ fn account_joined(line: &str, colors: &[(usize, u32)]) -> Option<ChatLine> {
     })
 }
 
-// A line with the colors that it came in, which some lines need.
-pub fn parse_colored(line: &str, colors: &[(usize, u32)]) -> Option<ChatLine> {
-    account_joined(line, colors).or_else(|| parse(line))
-}
-
 // The members with a green dot in lines of the member list. The colors start at byte offsets
 // of the text, which can hold more than one line.
 pub fn online_members(text: &str, colors: &[(usize, u32)]) -> Vec<String> {
@@ -229,22 +289,18 @@ pub enum MotdReply {
     LineSet,
 }
 
-// The parts of a reply to a MOTD change, without Hypixel's dashed frame, each with the change
-// that it confirms.
-pub fn motd_replies(line: &str) -> impl Iterator<Item = (&str, Option<MotdReply>)> {
-    line.lines()
-        .map(|part| part.trim().trim_end_matches('-'))
-        .filter(|part| !part.is_empty())
-        .map(|part| {
-            let reply = if part == "Cleared Guild MOTD" {
-                Some(MotdReply::Cleared)
-            } else if part.starts_with("Set line #") {
-                Some(MotdReply::LineSet)
-            } else {
-                None
-            };
-            (part, reply)
-        })
+// The parts of a reply to a MOTD change, each with the change that it confirms.
+pub fn motd_replies(line: &ClassifiedLine) -> impl Iterator<Item = (&str, Option<MotdReply>)> {
+    line.parts().map(|part| {
+        let reply = if part == "Cleared Guild MOTD" {
+            Some(MotdReply::Cleared)
+        } else if part.starts_with("Set line #") {
+            Some(MotdReply::LineSet)
+        } else {
+            None
+        };
+        (part, reply)
+    })
 }
 
 // Hypixel's guild info has a line such as "Members: 124/125".
@@ -390,7 +446,7 @@ fn guild_news(line: &str) -> Option<ChatLine> {
 }
 
 // A private message or party chat, whose text a player chooses.
-pub fn other_chat(line: &str) -> bool {
+fn other_chat(line: &str) -> bool {
     ["From ", "To ", "Party > ", "Co-op > "]
         .iter()
         .any(|prefix| {
@@ -399,17 +455,21 @@ pub fn other_chat(line: &str) -> bool {
         })
 }
 
+// Hypixel frames some replies with dashed lines in the same chat packet.
+pub fn rejection(line: &str) -> Option<Rejection> {
+    line.lines().find_map(|part| {
+        REJECTIONS
+            .iter()
+            .find(|(start, _)| part.trim().starts_with(start))
+            .map(|&(_, rejection)| rejection)
+    })
+}
+
 pub fn parse(line: &str) -> Option<ChatLine> {
     if other_chat(line) {
         return None;
     }
-    // Hypixel frames some replies with dashed lines in the same chat packet.
-    let rejection = line.lines().find_map(|part| {
-        REJECTIONS
-            .iter()
-            .find(|(start, _)| part.trim().starts_with(start))
-    });
-    if let Some(&(_, rejection)) = rejection {
+    if let Some(rejection) = rejection(line) {
         return Some(ChatLine::Rejected(rejection));
     }
     if let Some(left) = account_left(line) {

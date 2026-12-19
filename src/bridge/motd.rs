@@ -2,7 +2,7 @@ use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
 
 use super::cards::{GREEN, RED, YELLOW};
-use super::chat_line::{self, MotdReply};
+use super::chat_line::{self, ClassifiedLine, MotdReply};
 use super::commands::replies;
 use super::runner::{NO_ANSWER, Outcome, Owner, Reader};
 use super::{Action, Card, Core, MotdSchedule, in_game};
@@ -90,7 +90,7 @@ impl Step {
     }
 }
 
-pub(super) fn read_reply(wanted: MotdReply, line: &str) -> Option<Outcome> {
+pub(super) fn read_reply(wanted: MotdReply, line: &ClassifiedLine) -> Option<Outcome> {
     chat_line::motd_replies(line).find_map(|(part, reply)| {
         if reply == Some(wanted) {
             return Some(Outcome::Answered(part.into()));

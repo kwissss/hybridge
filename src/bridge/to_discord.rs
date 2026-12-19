@@ -2,21 +2,27 @@ use std::time::Instant;
 
 use super::cards::escaped;
 use super::chat_authors::Author;
+use super::chat_line::ClassifiedLine;
 use super::commands::{officer_prefix, works_in_game};
 use super::{
     Action, Chat, ChatLine, Core, NO_RANK_COLOR, ONLINE_LINE, Rejection, RelayLine, YELLOW, alert,
-    chat_line, commands::moderation::Credit,
+    commands::moderation::Credit,
 };
 
 impl Core {
     pub(super) fn chat_line(
         &mut self,
-        line: String,
-        colors: &[(usize, u32)],
+        line: ClassifiedLine,
         officer: Option<Credit>,
         now: Instant,
     ) -> Vec<Action> {
-        match chat_line::parse_colored(&line, colors) {
+        let ClassifiedLine {
+            text: line,
+            colors,
+            chat,
+            ..
+        } = line;
+        match chat {
             Some(ChatLine::Message { name, .. }) if self.bridge_account_named(&name) => {
                 let relayed = self.send_queue.delivered().map(Action::RelayedToGame);
                 let mut actions: Vec<Action> = relayed.into_iter().collect();
@@ -78,7 +84,7 @@ impl Core {
                 let number = self.next_chat_line();
                 let line = RelayLine {
                     name: name.clone(),
-                    color: rank_color(rank, colors),
+                    color: rank_color(rank, &colors),
                     text: message,
                     author: Author::Finding(number),
                 };

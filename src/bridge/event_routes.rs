@@ -1,19 +1,21 @@
 use std::time::Instant;
 
 use super::cards::{RED, YELLOW, alert, login_prompt};
-use super::{Action, Card, ChatText, Core, Event, OFFLINE, chat_line, commands};
+use super::chat_line::ClassifiedLine;
+use super::{Action, Card, ChatText, Core, Event, OFFLINE, commands};
 
 impl Core {
     pub(super) fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
         match event {
-            Event::ChatLine(ChatText { text: line, colors }) => {
-                if let Some(actions) = self.in_flight_line(&line, &colors, now) {
+            Event::ChatLine(ChatText { text, colors }) => {
+                let line = ClassifiedLine::new(text, colors);
+                if let Some(actions) = self.in_flight_line(&line, now) {
                     return actions;
                 }
-                if chat_line::parse_colored(&line, &colors).is_none() {
+                if line.chat.is_none() {
                     return self.unhandled.came(line, now).into_iter().collect();
                 }
-                self.chat_line(line, &colors, None, now)
+                self.chat_line(line, None, now)
             }
             Event::SlashCommand(command) => self
                 .refuse_other_server(command.server, &command.interaction)
