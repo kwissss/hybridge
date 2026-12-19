@@ -71,13 +71,17 @@ fn cancel_returns_the_reset_row_and_changes_nothing() {
 #[test]
 fn each_page_shows_each_of_its_settings() {
     let var = |key: Key| format!("HYBRIDGE__{}", key.name().to_uppercase());
-    // The welcome message shows only while Welcome is on.
+    // A setting that needs a switch shows only while the switch is on.
     let (mut core, now) = ready_core_with(
-        settings().with_welcome(true).with_sources(
-            KEYS.into_iter()
-                .map(|key| (key, Source::Env { var: var(key) }))
-                .collect(),
-        ),
+        settings()
+            .with_auto_accept(true)
+            .with_welcome(true)
+            .with_sync_nicknames(true)
+            .with_sources(
+                KEYS.into_iter()
+                    .map(|key| (key, Source::Env { var: var(key) }))
+                    .collect(),
+            ),
     );
     let pages = [
         (Key::GuildChannel, "channels"),
@@ -133,6 +137,51 @@ fn each_page_shows_each_of_its_settings() {
             shown.contains(&format!("Set by `{}`", var(key))),
             "{key:?} on {page}: {shown}"
         );
+    }
+}
+
+// A setting that only matters while a switch is on hides while the switch is off, whether the
+// panel or a variable sets either one, and shows again on the redraw that turns the switch on.
+#[test]
+fn a_setting_hides_while_the_switch_that_it_needs_is_off() {
+    let pairs = [
+        ("joining", Key::AutoAccept, Key::MinLevel, "**Minimum level"),
+        (
+            "joining",
+            Key::Welcome,
+            Key::WelcomeTemplate,
+            "**Welcome message",
+        ),
+        (
+            "nicknames",
+            Key::SyncNicknames,
+            Key::NicknameExemptRoles,
+            "**Exceptions",
+        ),
+    ];
+    let from_variable = |key: Key| {
+        let var = format!("HYBRIDGE__{}", key.name().to_uppercase());
+        (key, Source::Env { var })
+    };
+    for (page, switch, setting, title) in pairs {
+        let opened = |core: &mut Core, now: Instant| {
+            let actions = core.handle(
+                input(&format!("open:{page}"), &[], &[ADMIN_ROLE], false, "t1"),
+                now,
+            );
+            text(panel_of(&actions))
+        };
+        for sources in [vec![], vec![from_variable(setting)]] {
+            let (mut core, now) = ready_core_with(settings().with_sources(sources));
+            let shown = opened(&mut core, now);
+            assert!(!shown.contains(title), "{setting:?} on {page}: {shown}");
+            let on = core.handle(click(&format!("toggle:{}", switch.name()), &[], "b1"), now);
+            let shown = text(panel_of(&on));
+            assert!(shown.contains(title), "{setting:?} on {page}: {shown}");
+        }
+        let (mut core, now) = ready_core_with(settings().with_sources(vec![from_variable(switch)]));
+        let shown = opened(&mut core, now);
+        assert!(!shown.contains(title), "{setting:?} on {page}: {shown}");
     }
 }
 

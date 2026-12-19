@@ -44,7 +44,6 @@ impl Core {
             blocks.push(Block::Divider { big: false });
             for key in Area::Joining.keys() {
                 match key {
-                    Key::WelcomeTemplate if !self.settings.welcome() => {}
                     Key::WaitlistChannel => blocks.extend(self.waitlist_field(panel, off.clone())),
                     _ => blocks.extend(self.setting_field(panel, key)),
                 }
