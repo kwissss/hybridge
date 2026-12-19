@@ -106,7 +106,7 @@ fn an_officer_sees_only_the_topics_and_pages_they_may_use() {
     assert_eq!(
         sections(&overview),
         [
-            "### 👥\u{2002}Members\nThe member list, joining, and bans",
+            "### 👥\u{2002}Members\nMember list, joining, bans",
             "### 🗨️\u{2002}Chat\nThe guild's MOTD",
         ]
     );
@@ -150,7 +150,7 @@ fn an_officer_cannot_open_or_use_an_admin_page() {
         "area:channels",
         "set:discord.officer_channel",
         "toggle:discord.sync_nicknames",
-        "reset:relay",
+        "reset:messages",
     ] {
         let actions = core.handle(officer(&format!("cfg:{PANEL}:{control}"), "b1"), now);
         assert_eq!(

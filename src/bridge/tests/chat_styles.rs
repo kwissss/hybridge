@@ -221,7 +221,7 @@ fn a_reply_to_a_card_from_before_a_restart_names_the_player() {
     );
 }
 
-const NO_WEBHOOK: &str = "Hybridge needs the Manage Webhooks permission in <#42> to post chat lines as the player, so it posts them as embeds for now. Give the bot Manage Webhooks in that channel, or pick another chat style on the Relay page of /config.";
+const NO_WEBHOOK: &str = "Hybridge needs the Manage Webhooks permission in <#42> to post chat lines as the player, so it posts them as embeds for now. Give the bot Manage Webhooks in that channel, or pick another chat style on the Messages page of /config.";
 
 #[test]
 fn without_manage_webhooks_the_player_styles_post_embeds_and_alert_once() {

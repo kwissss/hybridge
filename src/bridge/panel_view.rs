@@ -219,12 +219,12 @@ impl Core {
     // The Hypixel connection and the relay, one line each.
     pub(super) fn status_lines(&self) -> String {
         let hypixel = match (self.connections.minecraft(), self.bridge_account.name()) {
-            (true, Some(name)) => format!("🟢 Connected to Hypixel as {}", escaped(name)),
+            (true, Some(name)) => format!("🟢 Hypixel: {}", escaped(name)),
             (true, None) => "🟢 Connected to Hypixel".into(),
             (false, _) => "🔴 Not connected to Hypixel".into(),
         };
         let relay = match (self.not_relaying(), self.settings.guild_channel()) {
-            (None, Some(channel)) => format!("🟢 Relaying guild chat in <#{channel}>"),
+            (None, Some(channel)) => format!("🟢 Guild chat ↔ <#{channel}>"),
             (reason, _) => format!("🔴 {}", reason.unwrap_or_default()),
         };
         format!("{hypixel}\n{relay}")
@@ -238,11 +238,11 @@ impl Core {
 
     pub(super) fn not_relaying(&self) -> Option<&'static str> {
         match self.settings.guild_channel() {
-            None => Some("Not relaying: no guild channel is set"),
+            None => Some("Guild chat is off: no guild channel is set"),
             Some(_) if !self.connections.minecraft() => {
-                Some("Not relaying: not connected to Hypixel")
+                Some("Guild chat is off: not connected to Hypixel")
             }
-            Some(_) if self.bridge_channel(Chat::Guild).is_none() => Some("Not relaying"),
+            Some(_) if self.bridge_channel(Chat::Guild).is_none() => Some("Guild chat is off"),
             Some(_) => None,
         }
     }
@@ -296,13 +296,19 @@ impl Core {
         }
         blocks.extend(self.sub_page_sections(panel, Area::Overview, level));
         blocks.push(Block::Divider { big: true });
-        if level == Level::Admin {
-            blocks.push(Block::Text(self.history_text()));
+        if level == Level::Admin
+            && let Some(change) = self.panels.history.first()
+        {
+            blocks.push(Block::Text(format!(
+                "-# Last change by <@{}> · <t:{}:R>",
+                change.member,
+                unix(change.at)
+            )));
         }
         blocks
     }
 
-    fn history_text(&self) -> String {
+    pub(super) fn history_text(&self) -> String {
         if self.panels.history.is_empty() {
             return "-# **Recent changes**\n-# None yet.".into();
         }

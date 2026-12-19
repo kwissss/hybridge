@@ -448,10 +448,10 @@ fn each_page_shows_each_of_its_settings() {
         (Key::SyncNicknames, "nicknames"),
         (Key::NicknameExemptRoles, "nicknames"),
         (Key::AutoLink, "roles"),
-        (Key::Prefix, "relay"),
-        (Key::ChatStyle, "relay"),
-        (Key::LinkEncoder, "relay"),
-        (Key::FilteredWords, "relay"),
+        (Key::Prefix, "messages"),
+        (Key::ChatStyle, "messages"),
+        (Key::LinkEncoder, "messages"),
+        (Key::FilteredWords, "messages"),
         (Key::LoginNotices, "notifications"),
         (Key::HypixelStatus, "news"),
         (Key::SkyBlockUpdates, "news"),
@@ -491,7 +491,7 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
     type Pairs = &'static [(&'static str, &'static str)];
     let cases: [(&str, &str, &str, Pairs, Pairs); 3] = [
         (
-            "relay",
+            "messages",
             "relay.chat_style",
             "embed",
             &[
@@ -517,7 +517,7 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
             ],
         ),
         (
-            "relay",
+            "messages",
             "relay.link_encoder",
             "pridge",
             &[("Pridge links", "pridge"), ("[link] and [image]", "none")],

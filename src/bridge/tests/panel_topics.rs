@@ -77,6 +77,7 @@ fn every_page_is_reached_through_a_topic_and_back_leads_to_the_page_above() {
             "limits",
             "members",
             "members_topic",
+            "messages",
             "motd",
             "news",
             "nicknames",
@@ -85,7 +86,6 @@ fn every_page_is_reached_through_a_topic_and_back_leads_to_the_page_above() {
             "permissions",
             "purge",
             "rank_roles",
-            "relay",
             "roles",
             "staff",
         ]
@@ -238,6 +238,41 @@ fn an_en_space_parts_each_topic_emoji_from_its_name() {
         let text = super::panel::text(panel_of(&page));
         assert!(text.starts_with(title), "{text}");
     }
+}
+
+#[test]
+fn the_topic_sections_name_their_pages_in_a_few_words() {
+    let (mut core, now) = ranked_core_with(settings());
+    let overview = super::panel::text(&open(&mut core, now));
+    for section in [
+        "### 👥\u{2002}Members\nJoining, bans, purge, ranks, roles, staff\n",
+        "### 🗨️\u{2002}Chat\nChannels, messages, MOTD, news\n",
+    ] {
+        assert!(overview.contains(section), "{section}\n{overview}");
+    }
+}
+
+#[test]
+fn the_messages_page_has_its_section_under_chat_and_its_own_title() {
+    let (mut core, now) = ranked_core_with(settings());
+    open(&mut core, now);
+    let chat = core.handle(click("area:chat_topic", &[], "b1"), now);
+    let chat = super::panel::text(panel_of(&chat));
+    assert!(
+        chat.contains(
+            "\n### 📨 Messages\nChat style embed · Prefix `!` · Links Pridge · Filtered 0 words\n"
+        ),
+        "{chat}"
+    );
+    let page = core.handle(
+        super::panel::input("open:messages", &[], &[ADMIN_ROLE], false, "t2"),
+        now,
+    );
+    let text = super::panel::text(panel_of(&page));
+    assert!(
+        text.starts_with("## Messages\nHow chat goes between the game and Discord.\n"),
+        "{text}"
+    );
 }
 
 #[test]
