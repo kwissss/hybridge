@@ -447,6 +447,27 @@ fn an_invite_from_before_a_restart_gives_its_rank_and_names_the_officer() {
     );
 }
 
+#[test]
+fn an_expired_invite_gives_no_rank_and_leaves_the_store() {
+    let kept = Kept {
+        invites: vec![Invite {
+            uuid: STEVE,
+            officer: OFFICER,
+            rank: Some("Veteran".into()),
+            left: Duration::from_secs(120),
+        }],
+        ..linked_officer()
+    };
+    let (mut core, now) = listed_core(kept);
+    let joined = now + Duration::from_secs(300);
+    let actions = core.handle(line(JOINED), joined);
+    assert!(
+        actions.contains(&Action::Save(Part::Invites(Vec::new()))),
+        "{actions:?}"
+    );
+    assert_eq!(sends_over_time(&mut core, actions, joined), []);
+}
+
 const STEVIE_JOINED: &str = "[VIP] Stevie joined the guild!";
 
 // Steve took the invite under a new name, which only Mojang can turn into his UUID.
