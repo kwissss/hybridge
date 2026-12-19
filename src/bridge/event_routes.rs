@@ -11,6 +11,9 @@ impl Core {
                 let Some(line) = ClassifiedLine::new(&text, &colors) else {
                     return vec![];
                 };
+                if self.motd.login_line(&line) {
+                    return vec![];
+                }
                 if let Some(actions) = self.in_flight_line(&line, now) {
                     return actions;
                 }
