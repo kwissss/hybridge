@@ -211,7 +211,7 @@ impl Core {
             }
         };
         let uuid = &self.bans.list[index].uuid;
-        let text = format!("Lifted the ban of **{}**.", escaped(self.shown_name(uuid)));
+        let text = format!("Lifted the ban of **{}**.", self.shown_name(uuid));
         let mut actions = vec![Action::EditResponse {
             interaction,
             card: Card::titled("Unban", &text, GREEN),
@@ -222,9 +222,8 @@ impl Core {
 
     pub(super) fn lift_ban(&mut self, index: usize, officer: NonZeroU64) -> Vec<Action> {
         let ban = self.bans.list.remove(index);
-        let player = self.shown_name(&ban.uuid).to_string();
         let facts = [
-            ("Player", escaped(&player)),
+            ("Player", self.shown_name(&ban.uuid).to_string()),
             ("By", format!("<@{officer}>")),
         ];
         vec![
@@ -246,7 +245,7 @@ impl Core {
         let mut actions = vec![Action::Save(Part::Bans(self.bans.list.clone()))];
         actions.extend(ended.iter().map(|ban| {
             let facts = [
-                ("Player", escaped(self.shown_name(&ban.uuid))),
+                ("Player", self.shown_name(&ban.uuid).to_string()),
                 ("Reason", ban.reason.clone()),
             ];
             moderation_entry("Ban ended", "", YELLOW, Some(ban.uuid), &facts)

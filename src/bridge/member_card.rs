@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::bans::Ban;
-use super::cards::{YELLOW, escaped, head, unix};
+use super::cards::{YELLOW, head, unix};
 use super::commands::confirmations::{CANCELLED, EXPIRED, check_modal};
 use super::commands::{Definition, ModerationCommand, Run, bans, guild};
 use super::components::BUTTONS_IN_A_ROW;
@@ -16,6 +16,7 @@ use super::officer_replies::Reply;
 use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, PanelButton, Style, button};
+use super::shown_name::ShownName;
 use super::{Action, Card, Core, FormField, PanelResponse, PlayerUuid, Rank};
 
 // A member card that a panel shows in place of the member list.
@@ -186,8 +187,8 @@ impl Core {
     }
 
     // The card follows the member's UUID, so a new name shows on it.
-    fn card_player(&self, shown: &ShownCard) -> String {
-        self.shown_name(&shown.uuid).to_string()
+    fn card_player(&self, shown: &ShownCard) -> ShownName {
+        self.shown_name(&shown.uuid)
     }
 
     pub(super) fn card_blocks(&self, panel: NonZeroU64) -> Option<Vec<Block>> {
@@ -196,7 +197,7 @@ impl Core {
         let player = self.card_player(shown);
         let facts = self.member_facts(uuid);
         let mut lines = vec![
-            format!("## {}", escaped(&player)),
+            format!("## {player}"),
             format!(
                 "Rank **{}**",
                 facts.rank.map_or("not known yet", Rank::as_str)
@@ -344,7 +345,7 @@ impl Core {
                 match ACTIONS.iter().find(|action| action.definition.name == name) {
                     Some(action) => {
                         let player = self.card_player(&self.members.cards[&panel]);
-                        let mut arguments = vec![player];
+                        let mut arguments = vec![player.plain().to_string()];
                         arguments.extend(input.values.iter().cloned());
                         self.run_from_card(panel, action.definition, arguments, asker, reply, now)
                     }
@@ -383,7 +384,7 @@ impl Core {
         let shown = &self.members.cards[&panel];
         let player = self.card_player(shown);
         let card = shown.id;
-        let arguments = vec![player.clone()];
+        let arguments = vec![player.plain().to_string()];
         if action.fields().is_empty() {
             return self.run_from_card(panel, action.definition, arguments, asker, reply, now);
         }
@@ -405,7 +406,7 @@ impl Core {
             .collect();
         Answer::Form(PanelResponse::Form {
             id: CardControl::Run(name, card).control().id(panel),
-            title: format!("{}: {player}", action.label),
+            title: format!("{}: {}", action.label, player.plain()),
             fields,
         })
     }

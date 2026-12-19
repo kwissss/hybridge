@@ -98,6 +98,7 @@ mod setting_spec;
 mod setting_value;
 mod settings_pages;
 mod setup;
+mod shown_name;
 mod suggestions;
 mod to_discord;
 mod to_game;

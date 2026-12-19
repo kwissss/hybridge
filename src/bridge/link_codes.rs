@@ -64,7 +64,7 @@ impl Core {
         let text = match self.links.of_discord(member) {
             Some(link) => format!(
                 "You're linked to {}. To link another account instead, type `{prefix}link {code}` in guild chat within 10 minutes.",
-                escaped(self.link_name(link))
+                self.link_name(link)
             ),
             None => format!(
                 "Type `{prefix}link {code}` in guild chat within 10 minutes to link your Minecraft account.{}",

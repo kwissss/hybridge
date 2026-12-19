@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use super::chat_line::{self, ChatLine, ListLine, Notification, Rejection};
 use super::directory::{Announcement, Player, Waiting};
 use super::guild_ranks::{GuildRanks, Place, Rank};
+use super::shown_name::ShownName;
 use super::{Action, Core, PlayerUuid};
 
 // A full look at the member list catches changes that guild notifications missed.
@@ -51,7 +52,7 @@ pub(super) struct Member<'a> {
     // None while the listed name is pending.
     pub uuid: Option<PlayerUuid>,
     // The player directory's name for the UUID, or the listed name while pending.
-    pub name: &'a str,
+    pub name: ShownName,
     pub rank: Option<&'a Rank>,
 }
 
@@ -339,7 +340,7 @@ impl Core {
         });
         let pending = list.pending.values().map(|(name, rank)| Member {
             uuid: None,
-            name,
+            name: ShownName::new(name),
             rank: rank.as_ref(),
         });
         members.chain(pending).collect()
@@ -352,7 +353,7 @@ impl Core {
         let mut members = self.listed_members();
         members.sort_by_key(|member| {
             let place = member.rank.and_then(|rank| ranks.place(rank));
-            (Reverse(place), member.name.to_ascii_lowercase())
+            (Reverse(place), member.name.plain().to_ascii_lowercase())
         });
         members
     }

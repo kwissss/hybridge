@@ -132,7 +132,7 @@ impl Core {
             if !gone && !idle {
                 continue;
             }
-            let mut row = format!("{} · {rank}", escaped(member.name));
+            let mut row = format!("{} · {rank}", member.name);
             if let Some(at) = seen {
                 row.push_str(&format!(" · seen <t:{}:R>", unix(at)));
             }
@@ -144,7 +144,7 @@ impl Core {
             }
             members.push((uuid, row));
         }
-        members.sort_by_key(|(uuid, _)| self.shown_name(uuid).to_ascii_lowercase());
+        members.sort_by_key(|(uuid, _)| self.shown_name(uuid).plain().to_ascii_lowercase());
         Ok(Review {
             members,
             unseen,
@@ -194,9 +194,9 @@ impl Core {
         };
         run.current = Some(uuid);
         let admin = run.admin.clone();
-        let player = self.shown_name(&uuid).to_string();
-        let line = self.kick_line(&player, REASON);
-        let kick = OfficerAction::kick(&player, uuid, REASON, line, admin);
+        let player = self.shown_name(&uuid);
+        let line = self.kick_line(player.plain(), REASON);
+        let kick = OfficerAction::kick(player.plain(), uuid, REASON, line, admin);
         self.pass_gates(kick, Reply::Purge, now)
     }
 

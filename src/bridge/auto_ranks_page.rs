@@ -353,14 +353,12 @@ fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, preview: &Preview) -
         _ => format!("**{count} members would move up now.** Check the list, then confirm."),
     });
     let paging = Paging::new(count, preview.page);
-    lines.extend(paging.shown(promotions).iter().map(|promotion| {
-        format!(
-            "{} · {} → {}",
-            escaped(&promotion.name),
-            promotion.from,
-            promotion.to
-        )
-    }));
+    lines.extend(
+        paging
+            .shown(promotions)
+            .iter()
+            .map(|promotion| format!("{} · {} → {}", promotion.name, promotion.from, promotion.to)),
+    );
     lines.extend(paging.line());
     if let Some(waiting) = judgement.waiting {
         lines.push(format!("-# {waiting}"));

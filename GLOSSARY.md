@@ -144,6 +144,10 @@ _Avoid_: Last online, last active, activity
 The one place in the bridge that turns a player's name into a UUID, and a UUID into a name. Everything else in the bridge keeps, matches, and stores a player by UUID only: a name from a chat line, the member list, or a command goes through the player directory first, and the bridge shows the name that the directory gives. A command for a player whom the directory does not know waits for its answer. The directory keeps the latest name that Mojang gave for each UUID, also across a restart, so a page or card shows a stored player at once with the newest known name. For a name to UUID, it trusts a Mojang answer for 14 days, and a guild member's name for as long as the member has a last seen time. A UUID without a known name shows as the UUID until Mojang names it. It sends Mojang no more than 5 requests in 5 seconds.
 _Avoid_: Name cache, UUID cache, resolver
 
+**Shown name**:
+The name that the player directory gives for a player's UUID, or the UUID itself until Mojang names it, as the bridge shows it. A member list name that waits for the directory shows as listed. It is for display only and never keys or matches a player. Discord text, such as a card, a page, or an audit entry, shows it with its Markdown escaped, so an underscore in a name does not start italics. Plain text shows it as it is: a webhook's username, a menu option, a form's title, a nickname, a line in the game, and a command to Hypixel. In the code, a shown name is a `ShownName`, which `shown_name` and `link_name` give, as does each member of the member list.
+_Avoid_: Player label, name text
+
 **Guild experience**:
 The experience that a guild member earns for the guild by playing on Hypixel. The Hypixel API keeps each member's guild experience for the last 7 days, and officers see it on the Members page.
 _Avoid_: GEXP, GXP

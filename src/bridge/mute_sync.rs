@@ -2,9 +2,10 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::cards::{RED, escaped};
+use super::cards::RED;
 use super::chat_line::Notification;
 use super::directory::Player;
+use super::shown_name::ShownName;
 use super::{Action, Card, Core, Part, PlayerUuid};
 
 #[derive(Default)]
@@ -93,16 +94,19 @@ impl Core {
     }
 
     // The time left on the mute of a Discord member's linked account.
-    pub(super) fn muted_for(&self, member: NonZeroU64, now: Instant) -> Option<(String, Duration)> {
+    pub(super) fn muted_for(
+        &self,
+        member: NonZeroU64,
+        now: Instant,
+    ) -> Option<(ShownName, Duration)> {
         let link = self.links.of_discord(member)?;
         let until = self.mutes.until.get(&link.uuid)?;
-        (now < *until).then(|| (self.link_name(link).to_string(), *until - now))
+        (now < *until).then(|| (self.link_name(link), *until - now))
     }
 
-    pub(super) fn muted_notice(name: &str, display: &str, left_for: Duration) -> Card {
+    pub(super) fn muted_notice(name: &ShownName, display: &str, left_for: Duration) -> Card {
         let text = format!(
-            "{display}, {} is muted in guild chat for {} more, so this message didn't reach the game.",
-            escaped(name),
+            "{display}, {name} is muted in guild chat for {} more, so this message didn't reach the game.",
             left(left_for)
         );
         Card::new(RED, None, vec![text], Vec::new())

@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::{Definition, Invocation, Level, Run, failure_card};
-use crate::bridge::cards::{GREEN, escaped};
+use crate::bridge::cards::GREEN;
 use crate::bridge::components::grouped;
 use crate::bridge::last_seen::Presence;
 use crate::bridge::{Action, Card, Core, Rank, Requester, Response};
@@ -49,9 +49,9 @@ fn list(core: &mut Core, invocation: Invocation, _now: Instant) -> Vec<Action> {
         let shown = match presence {
             Some(Presence::Online) => {
                 online += 1;
-                format!("🟢 {}", escaped(member.name))
+                format!("🟢 {}", member.name)
             }
-            _ => escaped(member.name),
+            _ => member.name.to_string(),
         };
         groups.last_mut().expect("pushed above").1.push(shown);
     }
