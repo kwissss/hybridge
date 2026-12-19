@@ -59,6 +59,7 @@ mod motd_schedule;
 mod mute_sync;
 mod name_changes;
 mod offers;
+mod officer_action_gates;
 mod officer_actions;
 mod panel;
 mod panel_pages;
