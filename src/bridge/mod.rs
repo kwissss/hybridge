@@ -420,8 +420,11 @@ impl Core {
                 Action::Alert { channel, .. } => {
                     *channel = self.access().log_channel();
                 }
+                // The entry of a move already names the old server's log channel.
                 Action::Audit { channel, card } => {
-                    *channel = self.access().log_channel();
+                    if channel.is_none() {
+                        *channel = self.access().log_channel();
+                    }
                     card.stamp(self.wall_time(now));
                 }
                 Action::SyncRoles { channel, .. }

@@ -1,4 +1,5 @@
-use super::panel::{input, panel_of, text};
+use super::panel::{click, input, labels, panel_of, rows, text};
+use super::setting_entries::audits;
 use super::*;
 
 #[test]
@@ -183,7 +184,7 @@ const SERVER_SETTINGS: [&str; 12] = [
 
 // A bridge pinned to SERVER, with the officer channel from a variable, a sign-up message, role
 // permissions, and a given join role.
-fn pinned_core() -> Core {
+fn pinned() -> (Settings, Kept) {
     let role = |id| NonZeroU64::new(id).unwrap();
     let settings = settings()
         .with_waitlist_channel(Some(SIGN_UP_CHANNEL))
@@ -212,7 +213,11 @@ fn pinned_core() -> Core {
         },
         ..Kept::default()
     };
-    core_from((settings, kept))
+    (settings, kept)
+}
+
+fn pinned_core() -> Core {
+    core_from(pinned())
 }
 
 #[test]
@@ -260,5 +265,79 @@ fn removal_from_another_server_keeps_the_pin() {
     assert_eq!(
         core.handle(manager_on(OTHER_SERVER, "t1"), now),
         panel_refusal("t1", OTHER_SERVER_TEXT)
+    );
+}
+
+const MOVE_QUESTION: &str = "Move the bridge to another server?\n\
+    This clears its channels, roles, and role permissions. Then use /config in the other server.";
+
+#[test]
+fn moving_to_another_server_asks_first_and_forgets_the_server() {
+    let (mut core, now) = ready_core_with(pinned());
+    core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t1"), now);
+    let page = core.handle(click("area:bridge_topic", &[], "b1"), now);
+    assert!(
+        labels(panel_of(&page)).contains(&"Move to another server"),
+        "{page:?}"
+    );
+    let by_officer = input("cfg:900:move:server", &[], &[OFFICER_ROLE], false, "b2");
+    assert_eq!(
+        core.handle(by_officer, now),
+        panel_refusal("b2", "Only admins can change settings.")
+    );
+    let asked = core.handle(click("move:server", &[], "b3"), now);
+    assert!(text(panel_of(&asked)).contains(MOVE_QUESTION), "{asked:?}");
+    assert!(rows(panel_of(&asked)).contains(&vec!["Move", "Cancel"]));
+    let cancelled = core.handle(click("cancel_move:server", &[], "b4"), now);
+    assert!(!text(panel_of(&cancelled)).contains(MOVE_QUESTION));
+    assert!(labels(panel_of(&cancelled)).contains(&"Move to another server"));
+    core.handle(click("move:server", &[], "b5"), now);
+    let moved = core.handle(click("confirm_move:server", &[], "b6"), now);
+    assert_eq!(
+        moved[0],
+        Action::PanelRespond {
+            interaction: Interaction {
+                id: NonZeroU64::new(901).unwrap(),
+                token: "b6".into(),
+            },
+            response: PanelResponse::Update(panel_view::closed(&[
+                "<@7> changed the Discord server: 800 → none".into()
+            ])),
+        }
+    );
+    // The entry goes to the log channel of the server that the bridge leaves.
+    let entries: Vec<_> = moved
+        .iter()
+        .filter_map(|action| match action {
+            Action::Audit { channel, .. } => Some(*channel),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(entries, [Some(LOG_CHANNEL)]);
+    assert_eq!(
+        audits(&moved),
+        ["Discord server · Bridge\n**Before:** 800\n**After:** none"]
+    );
+    for action in [
+        Action::Save(Part::BridgeServer(None)),
+        Action::ForgetSettings(SERVER_SETTINGS.to_vec()),
+        Action::Save(Part::RolePermissions(Vec::new())),
+        Action::Save(Part::GivenJoinRoles(Vec::new())),
+        Action::Save(Part::Waitlist(WaitlistState::default())),
+    ] {
+        assert!(moved.contains(&action), "{action:?} in {moved:?}");
+    }
+    // The bot is still on the old server, so the sign-up message there closes.
+    assert!(
+        moved.iter().any(|action| matches!(
+            action,
+            Action::EditMessage { message, enabled: false, .. } if message.message == MESSAGE_ID
+        )),
+        "{moved:?}"
+    );
+    let next = core.handle(manager_on(OTHER_SERVER, "t2"), now);
+    assert_eq!(
+        pins(&next),
+        [&Action::Save(Part::BridgeServer(Some(OTHER_SERVER)))]
     );
 }

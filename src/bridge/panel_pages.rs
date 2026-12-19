@@ -173,6 +173,10 @@ pub(super) enum Control {
     Page(Area, String),
     // Log in on the setup checklist, which answers with the login link.
     Login,
+    // Move to another server asks first, and only ConfirmMove forgets the bridge's server.
+    Move,
+    ConfirmMove,
+    CancelMove,
 }
 
 impl Control {
@@ -190,6 +194,9 @@ impl Control {
             Control::CheckAgain(area) => ("check_again", area.page().name),
             Control::Page(area, argument) => (area.page().name, argument.as_str()),
             Control::Login => ("login", "account"),
+            Control::Move => ("move", "server"),
+            Control::ConfirmMove => ("confirm_move", "server"),
+            Control::CancelMove => ("cancel_move", "server"),
         };
         format!("cfg:{panel}:{verb}:{argument}")
     }
@@ -210,6 +217,9 @@ impl Control {
             "rank" => Control::Rank(argument.into()),
             "check_again" => Control::CheckAgain(Area::find(argument)?),
             "login" => Control::Login,
+            "move" => Control::Move,
+            "confirm_move" => Control::ConfirmMove,
+            "cancel_move" => Control::CancelMove,
             page => Control::Page(Area::find(page)?, argument.into()),
         };
         Some((panel.parse().ok()?, control))
