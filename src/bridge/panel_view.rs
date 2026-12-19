@@ -247,9 +247,13 @@ impl Core {
         }
     }
 
-    // The disabled features, and the roles above the bot's.
+    // The disabled features, the ladder ranks out of the rank reach, and the roles above the
+    // bot's.
     pub(super) fn problems(&self) -> Vec<String> {
         let mut lines = self.disabled_lines();
+        if self.settings.auto_ranks() {
+            lines.extend(self.out_of_reach(&self.auto_ranks.rules));
+        }
         let Some(access) = &self.panels.access else {
             return lines;
         };

@@ -3,7 +3,7 @@ use super::auto_ranks::{members, opened_with, preview, rule};
 use super::joining_page::private_text;
 use super::member_list::read_list as read_member_list;
 use super::members_page::{list_of, listed};
-use super::panel::{click, panel_of};
+use super::panel::{click, open, panel_of, text};
 use super::purge::{admin_opens, review, stay};
 use super::rank_limits::slash_as;
 use super::rank_picker::{rank_buttons, ranks_read_from};
@@ -88,9 +88,6 @@ fn run(list: Vec<Event>) -> Vec<String> {
     let (mut core, now, started) = logged_in(on(guild_members().rank_rules));
     let (later, listed) = read_list(&mut core, started, now, list);
     in_game(sends_over_time(&mut core, listed, later))
-        .into_iter()
-        .filter(|line| line != "g members")
-        .collect()
 }
 
 // The preview's count and its promotions.
@@ -159,4 +156,28 @@ fn every_reader_keeps_to_the_bridge_accounts_reach_and_reaches_nobody_while_its_
             "{reader} with the rank unknown"
         );
     }
+}
+
+// The bridge account is Staff, so Carl, who has the guild experience for Staff, stays Elite.
+#[test]
+fn a_ladder_rank_not_below_the_bridge_account_gets_no_promotion_and_shows_a_problem() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", Some(50_000), None, None),
+        rule("Staff", Some(80_000), None, None),
+    ];
+    let problem = "Nobody can move up to Staff, because it is not below the bridge account's rank.";
+    let (mut core, now, started) = logged_in(on(rules.clone()));
+    let (later, listed) = read_list(&mut core, started, now, guild_list(true));
+    assert_eq!(
+        in_game(sends_over_time(&mut core, listed, later)),
+        ["g setrank Alex Elite"]
+    );
+    let overview = text(&open(&mut core, later));
+    assert!(overview.contains(problem), "{overview}");
+    let (mut core, now, _) = opened_with((settings(), members(rules)), guild_list(true));
+    let page = text(panel_of(
+        &core.handle(click("area:auto_ranks", &[], "b1"), now),
+    ));
+    assert!(page.contains(problem), "{page}");
 }

@@ -130,6 +130,7 @@ impl Core {
                 .iter()
                 .map(|rule| rule_line(rule, start.as_ref() == Some(&rule.rank))),
         );
+        lines.extend(self.out_of_reach(draft));
         lines.extend(picker.note.map(String::from));
         if *draft != self.auto_ranks.rules {
             lines.push("-# Save and confirm to apply the changes.".into());
