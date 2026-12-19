@@ -6,6 +6,7 @@ use super::answer_style::thousands;
 use super::cards::{escaped, unix};
 use super::commands::{Level, valid_player_name};
 use super::components::{Paging, turned};
+use super::guild_data::GuildDataState;
 use super::last_seen::Presence;
 use super::member_list::Member;
 use super::panel::PanelInput;
@@ -114,16 +115,11 @@ impl Core {
             }
             lines.push(self.member_row(member));
         }
-        match self.guild_data.guild() {
-            Some(Ok(_)) => {}
-            _ if self.guild_data.asking() => {
-                lines.push("-# Reading guild experience from the Hypixel API…".into())
-            }
-            Some(Err(_)) => lines.push(
-                "-# The Hypixel API didn't answer, so guild experience and join dates are missing."
-                    .into(),
-            ),
-            None => {}
+        let state = self.guild_data.state();
+        if state != GuildDataState::Unread
+            && let Some(why) = state.waiting()
+        {
+            lines.push(format!("-# {why}"));
         }
         lines.extend(paging.line());
         let mut blocks = vec![Block::Text(lines.join("\n"))];

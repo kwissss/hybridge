@@ -18,8 +18,6 @@ const GUILD_FRESH: Duration = Duration::from_secs(3600);
 
 const NO_KEY: &str = "Guild experience and SkyBlock levels need a Hypixel API key.";
 const READING_LIST: &str = "Still reading the member list.";
-const READING_GUILD: &str = "Still reading guild experience from the Hypixel API.";
-const NO_GUILD: &str = "The Hypixel API didn't answer, so guild experience is missing.";
 
 // A guild rank on the ladder of automatic ranks, with the conditions to reach it.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -183,11 +181,8 @@ impl Core {
             judgement.waiting = Some(READING_LIST);
             return judgement;
         }
-        match self.guild_data.guild() {
-            Some(Ok(_)) => {}
-            _ if !experience_rule => {}
-            Some(Err(_)) => judgement.waiting = Some(NO_GUILD),
-            None => judgement.waiting = Some(READING_GUILD),
+        if experience_rule {
+            judgement.waiting = self.guild_data.state().waiting();
         }
         let wall = self.wall_time(now);
         let ranks = self.guild_ranks();

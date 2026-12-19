@@ -141,7 +141,7 @@ The guild's data from the Hypixel API: its members by UUID, with each member's j
 _Avoid_: Guild API data, guild info
 
 **Member facts**:
-What the bridge knows about one guild member, gathered in one place: the rank from the member list, the last seen time, the link, the inactivity notice, the guild experience from the guild data, and the join date. The Members page, the member card, Purge, and automatic ranks all read them, so a fact means the same on each. Days in the guild count from the join date that the bridge keeps, for the new member protection of Purge as for a days rule of automatic ranks.
+What the bridge knows about one guild member, gathered in one place: the rank from the member list, the last seen time, the link, the inactivity notice, the guild experience from the guild data, and the join date. The Members page, the member card, Purge, and automatic ranks all read them, so a fact means the same on each. Days in the guild count from the join date that the bridge keeps, for the new member protection of Purge as for a days rule of automatic ranks. While the guild data is not ready, each of them says so in the same words.
 _Avoid_: Member info, member data, member profile
 
 **Member card**:

@@ -12,6 +12,30 @@ pub(super) struct GuildRead {
     pub at: Instant,
 }
 
+const READING: &str = "Still reading the guild data from the Hypixel API.";
+const FAILED: &str = "The Hypixel API didn't answer, so the guild data is missing.";
+
+// How far the guild data is, for a page or a run that reads it.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum GuildDataState {
+    Ready,
+    Reading,
+    Failed,
+    // No read asked, such as without a key.
+    Unread,
+}
+
+impl GuildDataState {
+    // Why the guild data is not ready. A reader that needs it waits also when it was never read.
+    pub(super) fn waiting(self) -> Option<&'static str> {
+        match self {
+            Self::Ready => None,
+            Self::Reading | Self::Unread => Some(READING),
+            Self::Failed => Some(FAILED),
+        }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct GuildData {
     // None before the first read, and without a key.
@@ -27,17 +51,18 @@ impl GuildData {
         self.last.as_ref()
     }
 
-    pub(super) fn guild(&self) -> Option<Result<&ApiGuild, &str>> {
-        let last = self.last.as_ref()?;
-        Some(last.guild.as_ref().map_err(String::as_str))
+    // A last answer counts while a new read is on its way, and a failed one does not.
+    pub(super) fn state(&self) -> GuildDataState {
+        match self.last.as_ref().map(|last| &last.guild) {
+            Some(Ok(_)) => GuildDataState::Ready,
+            _ if self.asking => GuildDataState::Reading,
+            Some(Err(_)) => GuildDataState::Failed,
+            None => GuildDataState::Unread,
+        }
     }
 
     pub(super) fn member(&self, uuid: PlayerUuid) -> Option<&ApiMember> {
-        self.guild()?.ok()?.members.get(&uuid)
-    }
-
-    pub(super) fn asking(&self) -> bool {
-        self.asking
+        self.last.as_ref()?.guild.as_ref().ok()?.members.get(&uuid)
     }
 
     pub(super) fn listing(&self) -> bool {

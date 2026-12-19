@@ -106,7 +106,7 @@ impl Core {
                     self.purge.review = Some(review);
                     Answer::Redraw(vec![])
                 }
-                Err(problem) => Answer::Refusal(problem.into()),
+                Err(problem) => Answer::Refusal(problem),
             },
             "cancel" => {
                 self.purge.review = None;
