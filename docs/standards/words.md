@@ -16,6 +16,7 @@ These rules cover every text that someone reads on Discord or in the game: panel
 6. An error says what went wrong and what to do next, in one or two short sentences.
 7. The same thing has the same name everywhere, and the name comes from `GLOSSARY.md`.
 8. Each setting and each action of a page is a section: its name, one line that says what it does, and its value or action on the button at the right. A click on the button changes the setting or runs the action. A page with many settings of one kind, such as the daily limits, can keep one shared row of buttons such as "Kicks: 10 a day", with one line above the row that explains the group. A menu cannot sit in a section, so a setting with a menu shows its name and line above the menu.
+9. A setting that belongs to a switch shows right under the switch's row. Discord cannot indent a row, so its title starts with "↳ ", and its line starts with "For" and the switch's name, also when a variable sets it.
 
 ## Examples
 
@@ -27,6 +28,7 @@ These rules cover every text that someone reads on Discord or in the game: panel
 | Kicks · 10 a day · with /kick, then a "Change kicks" button | A "Kicks: 10 a day" button |
 | A "Hypixel status: on" button | **Hypixel status** · Posts Hypixel outages and fixes. · with an "On" button at the right |
 | A "Schedule MOTD" button | **Schedule MOTD** · Shows a MOTD for a set time, then puts the old one back. · with a "Schedule" button at the right |
+| **Minimum level** · Auto-accept takes only players at this SkyBlock level or higher. | **↳ Minimum level** · For auto-accept: only players at this SkyBlock level or higher. |
 | **Guild channel**, then its menu | **Guild channel** · Guild chat shows here, and messages here go to the game. · then its menu |
 | An officer's action waits in the officer channel until another officer or an admin approves it. Admins need no approval. | Needs a second officer's OK |
 | Member · no conditions, so its members only move up | Member · Start, with "needs a condition" on each rank above it that has none |

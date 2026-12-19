@@ -29,7 +29,7 @@ fn an_admin_turns_auto_accept_on_from_the_joining_page() {
         values(panel_of(&opened))[..3],
         [
             ("Auto-accept", "Off"),
-            ("Minimum level", "None"),
+            ("↳ Minimum level", "None"),
             ("Welcome", "Off")
         ]
     );

@@ -102,10 +102,11 @@ impl Core {
         }
         let disabled = self.disabled_of(key);
         let field = key.field();
+        let arrow = if key.belongs().is_some() { "↳ " } else { "" };
         let title = if disabled.is_empty() {
-            field.title.to_string()
+            format!("{arrow}{}", field.title)
         } else {
-            format!("⚠️ {}", field.title)
+            format!("{arrow}⚠️ {}", field.title)
         };
         let joined = match self.value_button(panel, key, &title) {
             Some(button) if field.group.is_some() => {
@@ -168,7 +169,8 @@ impl Core {
         let field = key.field();
         let value = self.settings.get(key);
         let described = value.describe();
-        let note = field.note.replace("{value}", &described);
+        let plain = field.note.replace("{value}", &described);
+        let note = for_switch(key, plain.clone());
         let line = if note.is_empty() {
             format!("**{title}**")
         } else {
@@ -179,7 +181,15 @@ impl Core {
         }
         if let Some(variable) = self.settings.locked(key) {
             // A note that shows the value itself would show it twice.
-            let note = if note.is_empty() || note == described {
+            let note = for_switch(
+                key,
+                if plain == described {
+                    String::new()
+                } else {
+                    plain
+                },
+            );
+            let note = if note.is_empty() {
                 String::new()
             } else {
                 format!("\n{note}")
@@ -257,6 +267,24 @@ impl Core {
             }));
         }
         blocks
+    }
+}
+
+// The note of a setting that belongs to a switch starts with the switch's name.
+fn for_switch(key: Key, note: String) -> String {
+    let Some(belongs) = key.belongs() else {
+        return note;
+    };
+    let title = belongs.switch.field().title;
+    let mut chars = title.chars();
+    let switch: String = chars
+        .next()
+        .map(|first| first.to_lowercase().chain(chars).collect())
+        .unwrap_or_default();
+    if note.is_empty() {
+        format!("For {switch}.")
+    } else {
+        format!("For {switch}: {note}")
     }
 }
 

@@ -104,7 +104,7 @@ fn an_admin_turns_the_welcome_message_on_and_writes_it_in_config() {
         ["Welcome message · Members › Joining\n**Before:** off\n**After:** on"]
     );
     let shown = text(panel_of(&actions));
-    assert!(shown.contains("**Welcome message**"), "{shown}");
+    assert!(shown.contains("**↳ Welcome message**"), "{shown}");
     assert!(
         shown.contains("`Welcome to the guild, {player}!`"),
         "{shown}"
