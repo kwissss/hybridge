@@ -228,3 +228,35 @@ fn an_officers_refusal_escapes_the_name() {
         "{actions:?}"
     );
 }
+
+#[test]
+fn a_ban_and_its_lift_escape_the_name() {
+    let (mut core, now) = ready_core_with(steve_named("_Steve_K_"));
+    // Admins have no rank limit, so the ban does not wait for the member list.
+    let mut ban = officer_slash("ban", &["_Steve_K_", "spam"], "t1");
+    if let Event::SlashCommand(slash) = &mut ban {
+        slash.roles = vec![NonZeroU64::new(ADMIN_ROLE).unwrap()];
+    }
+    let actions = core.handle(ban, now);
+    let Action::Respond {
+        response: Response::PrivateCard(question),
+        ..
+    } = &actions[0]
+    else {
+        panic!("no question: {actions:?}");
+    };
+    assert_eq!(
+        question.sections,
+        ["**Kick**\nBanned **\\_Steve\\_K\\_**. Reason: spam\nKick \\_Steve\\_K\\_ now?"]
+    );
+    let actions = core.handle(officer_slash("unban", &["_steve_k_"], "t2"), now);
+    let text = "Lifted the ban of **\\_Steve\\_K\\_**.";
+    assert_eq!(actions[1], result("t2", "Unban", text, GREEN));
+    let actions = core.handle(officer_slash("unban", &["_steve_k_"], "t3"), now);
+    let text = "\\_Steve\\_K\\_ is not banned.";
+    assert_eq!(actions[1], result("t3", "Unban", text, RED));
+    core.handle(officer_slash("unban", &["_Nobody_"], "t4"), now);
+    let actions = core.handle(no_player("_nobody_"), now);
+    let text = "No player is named \\_Nobody\\_.";
+    assert_eq!(actions, [result("t4", "Unban", text, RED)]);
+}

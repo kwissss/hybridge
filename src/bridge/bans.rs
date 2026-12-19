@@ -160,7 +160,8 @@ impl Core {
             .until
             .map(|until| format!(" until <t:{}:f>", unix(until)))
             .unwrap_or_default();
-        let text = format!("Banned **{player}**{until}. Reason: {}", ban.reason);
+        let shown = escaped(&player);
+        let text = format!("Banned **{shown}**{until}. Reason: {}", ban.reason);
         let mut actions: Vec<Action> = running.into_iter().collect();
         // Without a member list, the player may still be in the guild.
         if self.listed(ban.uuid) == Some(false) {
@@ -175,7 +176,7 @@ impl Core {
                 Approval::By(approver) => Approval::By(approver),
                 _ => self.approval(&guild::KICK, level),
             };
-            kick.question = Some(format!("{text}\nKick {player} now?"));
+            kick.question = Some(format!("{text}\nKick {shown} now?"));
             actions.extend(self.pass_gates(kick, reply, now));
         }
         let audit = ban_audit(&ban, &player, action.approval);
@@ -205,12 +206,12 @@ impl Core {
             Err(text) => {
                 return vec![Action::EditResponse {
                     token,
-                    card: failure_card("Unban", &text),
+                    card: failure_card("Unban", &escaped(&text)),
                 }];
             }
         };
         let uuid = &self.bans.list[index].uuid;
-        let text = format!("Lifted the ban of **{}**.", self.shown_name(uuid));
+        let text = format!("Lifted the ban of **{}**.", escaped(self.shown_name(uuid)));
         let mut actions = vec![Action::EditResponse {
             token,
             card: Card::titled("Unban", &text, GREEN),
