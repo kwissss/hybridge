@@ -4,6 +4,7 @@ mod config;
 mod discord;
 mod effects;
 mod heads;
+mod instruments;
 mod minecraft;
 mod store;
 mod telemetry;
@@ -32,8 +33,9 @@ use crate::discord::panel::PanelPoster;
 use crate::discord::post::Poster;
 use crate::effects::Effects;
 use crate::heads::Heads;
+use crate::instruments::Instruments;
 use crate::store::Store;
-use crate::telemetry::{Instruments, Telemetry};
+use crate::telemetry::Telemetry;
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -288,7 +290,7 @@ async fn run_core(
             Event::Disconnected(side) => effects.instruments.connection(side, false),
             _ => {}
         }
-        let name = telemetry::event_name(&event);
+        let name = instruments::event_name(&event);
         let now = Instant::now();
         let event_span = || info_span!("event", otel.name = name);
         // Ticks come ten times a second, so only a tick with actions gets a span.
@@ -304,7 +306,7 @@ async fn run_core(
         };
         async {
             for action in actions {
-                let span = info_span!("action", otel.name = telemetry::action_name(&action));
+                let span = info_span!("action", otel.name = instruments::action_name(&action));
                 effects.apply(action).instrument(span).await;
             }
         }
