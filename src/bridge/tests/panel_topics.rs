@@ -301,3 +301,13 @@ fn without_a_notification_channel_the_chat_topic_names_the_guild_channel() {
     ));
     assert!(chat.contains(" · Notifications <#42>"), "{chat}");
 }
+
+#[test]
+fn one_filtered_word_shows_as_one_word_under_chat() {
+    let (mut core, now) = ranked_core_with(settings().with_filtered_words(vec!["secret".into()]));
+    open(&mut core, now);
+    let chat = super::panel::text(panel_of(
+        &core.handle(click("area:chat_topic", &[], "b1"), now),
+    ));
+    assert!(chat.contains(" · Filtered 1 word\n"), "{chat}");
+}

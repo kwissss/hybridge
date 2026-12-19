@@ -106,16 +106,16 @@ impl Core {
     }
 
     // The invite that the player took, once, whose rank goes out at once, and the save of the
-    // invites left.
+    // invites left. An expired invite goes too, with no rank.
     pub(super) fn take_invite_and_give_rank(
         &mut self,
         player: &Player,
         now: Instant,
-    ) -> Option<(SentInvite, Action)> {
+    ) -> Option<(Option<SentInvite>, Action)> {
         let invite = self.invites.sent.remove(&player.uuid)?;
         let (uuid, player) = (player.uuid, player.name.as_str());
         if now >= invite.until {
-            return None;
+            return Some((None, self.save_invites(now)));
         }
         if let Some(rank) = &invite.rank {
             let owner = Owner::InviteRank {
@@ -126,7 +126,7 @@ impl Core {
             };
             self.run_on_own(&guild::SETRANK, player, rank, owner, None);
         }
-        Some((invite, self.save_invites(now)))
+        Some((Some(invite), self.save_invites(now)))
     }
 }
 

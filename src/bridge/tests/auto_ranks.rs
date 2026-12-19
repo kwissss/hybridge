@@ -409,7 +409,7 @@ fn a_member_whom_the_directory_does_not_know_keeps_the_preview_from_complete() {
         text(panel).ends_with(
             "**Alex** · Member → Elite\n\
              **Bob** · Member → Elite\n\
-             -# Mojang has not given the UUID of 1 member yet."
+             -# Still looking up 1 member, so they're not on the list yet."
         ),
         "{}",
         text(panel)

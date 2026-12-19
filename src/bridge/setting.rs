@@ -185,7 +185,6 @@ settings! {
             "Nickname sync",
             "Sets each linked member's nickname to their Minecraft name.",
         );
-    // Nickname sync leaves the nickname of a member with one of these roles alone.
     NicknameExemptRoles nickname_exempt_roles with_nickname_exempt_roles: Roles(Vec<NonZeroU64>) -> &[NonZeroU64] = Vec::new(),
         "discord.nickname_exempt_roles", "nickname exempt roles", Nicknames, None,
         field(
@@ -193,7 +192,6 @@ settings! {
             "Members with these roles keep their own nickname.",
             "Roles that keep their nickname",
         );
-    // Links guild members whose Hypixel profile names their Discord account.
     AutoLink auto_link with_auto_link: Flag(bool) = true,
         "discord.auto_link", "auto-link", Roles, None,
         on_button(
@@ -201,11 +199,11 @@ settings! {
             "Links members whose Hypixel profile names their Discord account.",
         );
     Prefix command_prefix with_command_prefix: Prefix(String) -> &str = DEFAULT_PREFIX.into(),
-        "commands.prefix", "command prefix", Relay,
+        "commands.prefix", "command prefix", Messages,
         short_form("Command prefix", "1 to 5 characters, no spaces", 5),
         on_button("Command prefix", "Goes before a command in chat.");
     FilteredWords filtered_words with_filtered_words: Words(Vec<String>) -> &[String] = Vec::new(),
-        "relay.filtered_words", "filtered words", Relay,
+        "relay.filtered_words", "filtered words", Messages,
         Some(Form {
             title: "Filtered words",
             label: "One word or phrase per line",
@@ -214,10 +212,10 @@ settings! {
         }),
         on_button("Filtered words", "The game never sees these words.");
     ChatStyle chat_style with_chat_style: Style(ChatStyle) = ChatStyle::Embed,
-        "relay.chat_style", "chat style", Relay, None,
+        "relay.chat_style", "chat style", Messages, None,
         field("Chat style", "How game chat looks on Discord.", "Pick one");
     LinkEncoder link_encoder with_link_encoder: Links(LinkEncoder) = LinkEncoder::Pridge,
-        "relay.link_encoder", "link format", Relay, None,
+        "relay.link_encoder", "link format", Messages, None,
         field("Links", "How Discord links look in the game.", "Pick one");
     LoginNotices login_notices with_login_notices: Logins(LoginNotices) = LoginNotices::Latest,
         "guild_notifications.logins", "login notices", Notifications, None,
@@ -226,7 +224,6 @@ settings! {
             "Latest only replaces a player's notice from the last hour.",
             "Pick one",
         );
-    // Accepts join requests from linked players who are not banned.
     AutoAccept auto_accept with_auto_accept: Flag(bool) = false,
         "joining.auto_accept", "auto-accept", Joining, None,
         on_button(
@@ -241,7 +238,6 @@ settings! {
             "Minimum level",
             "Auto-accept takes only players at this SkyBlock level or higher.",
         );
-    // Sends the welcome message in guild chat when a player joins the guild.
     Welcome welcome with_welcome: Flag(bool) = false,
         "joining.welcome", "welcome message", Joining, None,
         on_button("Welcome", "Greets each new member in guild chat.");
@@ -316,7 +312,6 @@ settings! {
     ProtectedRanks protected_ranks with_protected_ranks: RankList(Vec<String>) -> &[String] = Vec::new(),
         "purge.protected_ranks", "protected ranks", Purge, None,
         field("Protected ranks", "Green ones are never on the list.", "");
-    // Promotes members once a day by the confirmed rank rules.
     AutoRanks auto_ranks with_auto_ranks: Flag(bool) = false,
         "auto_ranks.enabled", "automatic ranks", AutoRanks, None,
         on_button(

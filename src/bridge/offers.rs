@@ -208,7 +208,7 @@ impl Core {
         };
         let offer = &self.waitlist.offers[index];
         let text = format!(
-            "Hybridge couldn't invite {player} for their waitlist offer. {why} The slot stays theirs until {}.",
+            "Hybridge couldn't invite {player}, who keeps their waitlist slot until {}. {why}",
             self.offer_end(offer)
         );
         vec![Action::alert(alert(text, color))]

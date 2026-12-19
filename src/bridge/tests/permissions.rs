@@ -222,3 +222,16 @@ fn the_access_page_leads_to_the_permissions_page() {
         "{buttons:?}"
     );
 }
+
+#[test]
+fn the_command_toggles_of_a_role_have_a_line_that_explains_them() {
+    let (mut core, now) = ready_core();
+    open(&mut core, now);
+    core.handle(click("area:permissions", &[], "t2"), now);
+    let picked = core.handle(click("permissions:role", &["30"], "t3"), now);
+    let shown = text(panel_of(&picked));
+    assert!(
+        shown.contains("**Commands for <@&30>**\nMembers with this role can use the green ones.\n"),
+        "{shown}"
+    );
+}

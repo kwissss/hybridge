@@ -99,7 +99,7 @@ impl Core {
             }
             _ => None,
         };
-        let invite = invite.map(|(invite, saved)| {
+        let invite = invite.and_then(|(invite, saved)| {
             actions.push(saved);
             invite
         });

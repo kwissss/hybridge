@@ -99,7 +99,7 @@ pub(super) static LIMITS: Page = Page {
     ..Page::new("limits", Level::Admin, Blocks::Settings("## Limits"))
 };
 
-pub(super) static RELAY: Page = Page {
+pub(super) static MESSAGES: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(

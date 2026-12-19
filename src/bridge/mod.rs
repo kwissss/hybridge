@@ -157,6 +157,7 @@ use mute_sync::Mutes;
 pub use offers::Offer;
 use panel::Panels;
 pub use panel::{Change, PanelInput};
+pub use panel_pages::config_areas;
 pub use panel_view::{Block, Panel, PanelButton, Select, Style};
 use permissions::Permissions;
 pub use permissions::RolePermissions;

@@ -54,6 +54,7 @@ impl RankRule {
 }
 
 pub(super) struct Promotion {
+    pub(super) uuid: PlayerUuid,
     pub(super) name: String,
     pub(super) from: String,
     pub(super) to: String,
@@ -244,6 +245,7 @@ impl Core {
                 .min_by_key(|&(to, _)| to);
             if let Some((to, rule)) = best {
                 judgement.promotions.push(Promotion {
+                    uuid,
                     name,
                     from: ranks.name(from).into(),
                     to: ranks.name(to).into(),
@@ -333,7 +335,7 @@ impl Core {
             let owner = Owner::Audit {
                 titles: ("Automatic rank", "Member promoted"),
                 player: promotion.name.clone(),
-                uuid: self.uuid_of(&promotion.name),
+                uuid: Some(promotion.uuid),
                 reason,
             };
             let feature = Some(Feature::AutoRanks);
