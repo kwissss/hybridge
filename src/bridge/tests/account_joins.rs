@@ -66,3 +66,15 @@ fn an_accepted_invitation_reads_the_member_list_before_the_online_line() {
         [Action::SendInGame("g members".into()), online_line()]
     );
 }
+
+// Discord messages wait while the account cannot speak, so the online line goes at once
+// instead of after the 5 minutes between speak checks.
+#[test]
+fn the_accounts_own_join_checks_at_once_that_it_can_speak() {
+    let (mut core, now) = outside_core();
+    let joined = core.handle(line(JOINED), now);
+    assert_eq!(
+        sends_over_time(&mut core, joined, now),
+        [Action::SendInGame("g members".into()), online_line()]
+    );
+}

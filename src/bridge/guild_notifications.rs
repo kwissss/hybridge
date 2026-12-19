@@ -66,7 +66,7 @@ impl Core {
         };
         // The bridge account is no member to welcome, to date, or to rank.
         if kind == Notification::JoinedGuild && self.bridge_account_named(&player) {
-            self.member_list_joined();
+            self.account_joined();
             return vec![];
         }
         line.welcomed = kind == Notification::JoinedGuild && self.guild_joined(&player);

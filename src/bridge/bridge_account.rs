@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::chat_line::Rejection;
-use super::{AccountState, Action, Core, GREEN, Part, PlayerUuid, RED, alert};
+use super::{AccountState, Action, Core, GREEN, ONLINE_LINE, Part, PlayerUuid, RED, alert};
 
 // A mute can end without a line in chat, so a bridge account that cannot speak
 // writes the online line again after this long.
@@ -169,6 +169,15 @@ impl BridgeAccount {
 }
 
 impl Core {
+    // The member list and the online line show the new guild at once, ahead of the next
+    // retry and speak check.
+    pub(super) fn account_joined(&mut self) {
+        self.member_list_joined();
+        if !self.send_queue.contains(ONLINE_LINE) {
+            self.send_queue.push(ONLINE_LINE);
+        }
+    }
+
     // A name from a chat line is the bridge account's when the player directory gives it the
     // account's UUID.
     pub(super) fn bridge_account_named(&self, player: &str) -> bool {
