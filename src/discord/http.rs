@@ -24,6 +24,9 @@ where
     let method = request.method().name();
     let route = template(request.path());
     let http = HttpRequest::start(HOST, method, route.clone());
+    if let Some(body) = request.body() {
+        http.body_size(body.len());
+    }
     let result = client.request::<T>(request).instrument(http.span()).await;
     let (outcome, status) = match &result {
         Ok(response) => {

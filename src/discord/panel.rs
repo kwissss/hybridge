@@ -18,7 +18,7 @@ use twilight_model::id::marker::{ApplicationMarker, GuildMarker, UserMarker};
 use twilight_model::user::User;
 
 use super::http::send;
-use super::panel_components::{components, form_data, panel_data, text};
+use super::panel_components::{components, count, form_data, panel_data, text};
 use crate::bridge::{BotAccess, Event, Interaction, Panel, PanelInput, PanelResponse};
 
 // The bot's access needs its own member and roles, and the panel needs the server's icon.
@@ -339,11 +339,12 @@ impl PanelPoster {
         let Some(application_id) = self.application_id().await else {
             return;
         };
+        let components = components(panel);
         debug!(
             interaction = interaction.id.get(),
+            components = count(&components),
             "editing a settings panel"
         );
-        let components = components(panel);
         let result = send(
             &self.client,
             self.client
