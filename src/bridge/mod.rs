@@ -81,6 +81,7 @@ mod routes;
 mod runner;
 mod send_queue;
 mod setting;
+mod setting_choices;
 mod setting_controls;
 mod setting_fields;
 mod setting_macros;
