@@ -303,10 +303,11 @@ fn without_manage_webhooks_the_player_styles_post_embeds_until_the_bot_gets_it()
     core.handle(Event::WebhookRefused(tag_of(&first)), now);
     core.handle(manage_webhooks(false), now);
     let opened = core.handle(
-        super::panel::input("open:relay", &[], &[ADMIN_ROLE], false, "t1"),
+        super::panel::input("open:messages", &[], &[ADMIN_ROLE], false, "t1"),
         now,
     );
     let page = super::panel::text(super::panel::panel_of(&opened));
+    assert!(page.starts_with("## Messages\n"), "{page}");
     assert!(
         page.contains("Give the bot Manage Webhooks in <#42> to use the chat style."),
         "{page}"
