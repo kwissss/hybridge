@@ -51,6 +51,19 @@ fn list_shows_every_member_by_rank_with_the_online_members_in_bold() {
 }
 
 #[test]
+fn a_private_message_with_dots_adds_nobody_to_the_member_list() {
+    let (mut core, now) = steve_known();
+    let mut list = four_members();
+    list.insert(5, listed("From [VIP] Mallory: [MVP] Mallory ●  ", &[true]));
+    let later = read_list(&mut core, list, now);
+    let actions = core.handle(slash("list", 9, "t1"), later);
+    assert_eq!(
+        card_of(&actions).sections[0],
+        "## Guild Members\n4 members, 2 online."
+    );
+}
+
+#[test]
 fn list_before_the_first_member_list_asks_the_game_for_it() {
     let (mut core, now) = steve_known();
     let actions = core.handle(slash("list", 9, "t0"), now);
