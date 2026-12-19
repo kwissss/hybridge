@@ -109,3 +109,29 @@ fn an_officers_answer_and_audit_entry_escape_the_reply() {
         ]
     );
 }
+
+#[test]
+fn the_audit_entry_of_a_purge_kick_escapes_the_reply() {
+    let list = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        line("                             -- Member --"),
+        listed("[MVP+] _Alex_1_ ●  ", &[false]),
+    ]);
+    let seen = seen_members(&[(ALEX, "_Alex_1_", LONG_AGO)]);
+    let (mut core, now) = listed_without_key((stay(Some(30), None), seen), list);
+    core.handle(click("purge:review", &[], "b1"), now);
+    let actions = core.handle(click("purge:kick", &[], "b2"), now);
+    sends_over_time(&mut core, actions, now);
+    let kicked = "[MVP+] _Alex_1_ was kicked from the guild by [VIP+] KRISTIAAAAAAAAAN!";
+    let facts = [
+        ("Player", "\\_Alex\\_1\\_"),
+        ("By", "<@7>"),
+        ("Reason", "Did not meet the stay conditions"),
+    ];
+    let reply = "[MVP+] \\_Alex\\_1\\_ was kicked from the guild by [VIP+] KRISTIAAAAAAAAAN!";
+    let audit = entry_at("Member kicked", reply, GREEN, Some(ALEX), &facts, 14);
+    let later = now + Duration::from_secs(6);
+    let actions = core.handle(line(kicked), later);
+    assert!(actions.contains(&audit), "{actions:?}");
+}
