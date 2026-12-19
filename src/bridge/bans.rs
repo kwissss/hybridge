@@ -143,7 +143,7 @@ impl Core {
     ) -> Vec<Action> {
         // The kick's question edits the second officer's request, so the request says first
         // that the ban runs.
-        let (running, reply) = reply.runs(&action, false);
+        let (running, reply) = reply.runs_now(&action);
         let (Work::Ban { length }, Lookup::Found(uuid)) = (action.work, action.lookup) else {
             unreachable!("a ban runs once the player directory gave the UUID")
         };
