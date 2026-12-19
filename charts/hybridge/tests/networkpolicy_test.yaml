@@ -1,0 +1,55 @@
+suite: network policy
+templates:
+  - templates/networkpolicy.yaml
+set:
+  discord.existingSecret: hybridge-discord
+tests:
+  - it: restricts no traffic by default
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: admits the listed sources to the health and metrics ports only
+    set:
+      networkPolicy.enabled: true
+      networkPolicy.from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+    asserts:
+      - isKind:
+          of: NetworkPolicy
+      - equal:
+          path: spec.policyTypes
+          value:
+            - Ingress
+      - equal:
+          path: spec.ingress
+          value:
+            - from:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: monitoring
+              ports:
+                - port: 8080
+                  protocol: TCP
+                - port: 9090
+                  protocol: TCP
+  - it: admits no source when none is listed
+    set:
+      networkPolicy.enabled: true
+    asserts:
+      - equal:
+          path: spec.ingress
+          value: []
+  - it: leaves out the metrics port when metrics are off
+    set:
+      networkPolicy.enabled: true
+      metrics.enabled: false
+      networkPolicy.from:
+        - podSelector: {}
+    asserts:
+      - equal:
+          path: spec.ingress[0].ports
+          value:
+            - port: 8080
+              protocol: TCP

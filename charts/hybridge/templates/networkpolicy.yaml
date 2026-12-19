@@ -1,0 +1,29 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "hybridge.fullname" . }}
+  labels:
+    {{- include "hybridge.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "hybridge.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  {{- /* A rule without `from` admits every source, so an empty list must render no rule. */}}
+  {{- with .Values.networkPolicy.from }}
+  ingress:
+    - from:
+        {{- toYaml . | nindent 8 }}
+      ports:
+        - port: 8080
+          protocol: TCP
+        {{- if $.Values.metrics.enabled }}
+        - port: {{ $.Values.metrics.port }}
+          protocol: TCP
+        {{- end }}
+  {{- else }}
+  ingress: []
+  {{- end }}
+{{- end }}
