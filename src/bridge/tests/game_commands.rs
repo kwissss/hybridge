@@ -37,16 +37,14 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
 }
 
 #[test]
-fn game_online_lists_names_in_one_line() {
+fn game_online_answers_with_the_count() {
     let (mut core, now) = ready_core_with(knows_steve());
     let sent = sends(core.handle(line("Guild > [VIP] Steve [Member]: !online"), now));
     assert_eq!(sent, [Action::SendInGame("g online".into())]);
     feed_online_list(&mut core, now);
     assert_eq!(
         sends(core.handle(Event::Tick, now + Duration::from_secs(1))),
-        [Action::SendInGame(
-            "gc 1 of 1 online, KRISTIAAAAAAAAAN.".into()
-        )]
+        [Action::SendInGame("gc 1 of 1 online.".into())]
     );
 }
 
@@ -93,7 +91,7 @@ fn a_reply_that_hypixel_calls_a_repeat_goes_again_once_with_a_mark() {
     let repeat = "You cannot say the same message twice!";
     core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);
     feed_online_list(&mut core, now);
-    let reply = "gc 1 of 1 online, KRISTIAAAAAAAAAN.";
+    let reply = "gc 1 of 1 online.";
     assert_eq!(
         sends(core.handle(Event::Tick, at(1))),
         [Action::SendInGame(reply.into())]
