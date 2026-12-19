@@ -336,7 +336,8 @@ impl PanelPoster {
             self.client
                 .interaction(application_id)
                 .update_response(token)
-                .components(Some(&components)),
+                .components(Some(&components))
+                .allowed_mentions(Some(&AllowedMentions::default())),
         )
         .await;
         if let Err(err) = result {
