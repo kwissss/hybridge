@@ -1,7 +1,7 @@
 use super::auto_links::{link, mojang};
 use super::*;
 
-fn link_slash(user: u64, token: &str, arguments: &[&str]) -> Event {
+pub(super) fn link_slash(user: u64, token: &str, arguments: &[&str]) -> Event {
     let mut event = slash("link", user, token);
     if let Event::SlashCommand(slash) = &mut event {
         slash.arguments = arguments.iter().map(|&argument| argument.into()).collect();
@@ -139,68 +139,6 @@ fn one_minecraft_account_has_one_discord_member() {
 }
 
 #[test]
-fn members_unlink_themselves_and_admins_anyone() {
-    let settings = || Kept {
-        links: vec![link(7, "Steve"), link(8, "Alex")],
-        player_names: super::auto_links::directory_knows(&["Steve", "Alex"]),
-        ..Kept::default()
-    };
-    let removed = |player: &str| Action::Respond {
-        interaction: interaction("t9"),
-        response: Response::PrivateCard(answer(
-            "Unlink",
-            &format!("The link to {player} is removed."),
-            GREEN,
-        )),
-    };
-    // Auto-link does not make a removed link again.
-    let refused = |player: &str, member: u64| {
-        Action::Save(Part::LinkRefusals(vec![Refusal {
-            uuid: super::auto_links::uuid_for(player),
-            member: NonZeroU64::new(member).unwrap(),
-            named: None,
-        }]))
-    };
-    let (mut core, now) = connected_core_with(settings());
-    assert_eq!(
-        core.handle(unlink_slash(7, "", &[]), now),
-        [
-            removed("Steve"),
-            Action::Save(Part::Links(vec![link(8, "Alex")])),
-            refused("Steve", 7),
-        ]
-    );
-    let (mut core, now) = connected_core_with(settings());
-    assert_eq!(
-        core.handle(unlink_slash(7, "Alex", &[]), now),
-        [Action::Respond {
-            interaction: interaction("t9"),
-            response: Response::PrivateCard(answer(
-                "Unlink",
-                "Only admins can unlink another member.",
-                RED
-            )),
-        }]
-    );
-    // A player name goes through the player directory, so the reply is deferred.
-    assert_eq!(
-        core.handle(unlink_slash(9, "alex", &[ADMIN_ROLE]), now),
-        [
-            Action::Respond {
-                interaction: interaction("t9"),
-                response: Response::Deferred { ephemeral: true },
-            },
-            Action::EditResponse {
-                token: "t9".into(),
-                card: answer("Unlink", "The link to Alex is removed.", GREEN)
-            },
-            Action::Save(Part::Links(vec![link(7, "Steve")])),
-            refused("Alex", 8),
-        ]
-    );
-}
-
-#[test]
 fn linking_never_shows_in_the_game() {
     let (mut core, now) = ready_core();
     let mut event = link_slash(7, "t1", &[""]);
@@ -209,87 +147,6 @@ fn linking_never_shows_in_the_game() {
     }
     let actions = core.handle(event, now);
     assert_eq!(sends_over_time(&mut core, actions, now), []);
-}
-
-// Recorded from Hypixel's player endpoint on 2026-11-29, trimmed to the social media links.
-const HYPIXEL_PLAYER: &str = include_str!("fixtures/hypixel_player_polarblunk.json");
-const MOJANG_POLARBLUNK: &str = include_str!("fixtures/mojang_polarblunk.json");
-
-fn profile_link(username: &str) -> Event {
-    let mut event = link_slash(7, "t1", &["PolarBlunk"]);
-    if let Event::SlashCommand(slash) = &mut event {
-        slash.author.username = username.into();
-    }
-    event
-}
-
-#[test]
-fn the_hypixel_profile_links_when_it_names_the_member() {
-    let (mut core, now) = ready_core();
-    assert_eq!(
-        core.handle(profile_link("Kwis."), now),
-        [
-            Action::Respond {
-                interaction: interaction("t1"),
-                response: Response::Deferred { ephemeral: true },
-            },
-            Action::Fetch(Fetch::UuidOfName("polarblunk".into())),
-        ]
-    );
-    assert_eq!(
-        without_saves(core.handle(
-            fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
-            now
-        )),
-        [Action::Fetch(Fetch::Player(POLARBLUNK))]
-    );
-    assert_eq!(
-        core.handle(fetched(Fetch::Player(POLARBLUNK), HYPIXEL_PLAYER), now),
-        [
-            Action::EditResponse {
-                token: "t1".into(),
-                card: answer("Link", "You are linked to PolarBlunk.", GREEN)
-            },
-            Action::Save(Part::Links(vec![link(7, "PolarBlunk")])),
-        ]
-    );
-}
-
-#[test]
-fn the_hypixel_profile_refuses_another_or_no_discord_account() {
-    let none = r#"{"success":true,"player":{"socialMedia":{"links":{}}}}"#;
-    let cases = [
-        (
-            HYPIXEL_PLAYER,
-            "PolarBlunk's Hypixel profile names another Discord account.",
-        ),
-        (
-            none,
-            "PolarBlunk's Hypixel profile names no Discord account. Set it in the game in the profile menu under Social Media, then try again.",
-        ),
-    ];
-    for (body, text) in cases {
-        let (mut core, now) = ready_core();
-        core.handle(profile_link("alice"), now);
-        core.handle(
-            fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
-            now,
-        );
-        assert_eq!(
-            core.handle(fetched(Fetch::Player(POLARBLUNK), body), now),
-            [Action::EditResponse {
-                token: "t1".into(),
-                card: answer("Link", text, RED)
-            }],
-            "{text}"
-        );
-    }
-    let (mut core, now) = connected_core_with(settings().with_lookups(false));
-    let actions = core.handle(profile_link("kwis."), now);
-    assert!(
-        matches!(actions.as_slice(), [Action::Respond { response: Response::Card(card) | Response::PrivateCard(card), .. }] if card_text(card).starts_with("Linking by Hypixel profile needs a Hypixel API key.")),
-        "{actions:?}"
-    );
 }
 
 #[test]
@@ -382,27 +239,6 @@ fn a_linked_member_hears_about_their_link() {
         )
     );
     assert!(card_text(card).ends_with("in guild chat within 10 minutes."));
-}
-
-#[test]
-fn the_unlink_button_removes_only_the_pressers_link() {
-    let settings = Kept {
-        links: vec![link(9, "PolarBlunk"), link(8, "Alex")],
-        ..Kept::default()
-    };
-    let (mut core, now) = connected_core_with(settings);
-    let press = Event::ButtonPress(ButtonPress {
-        interaction: Interaction {
-            id: NonZeroU64::new(700).unwrap(),
-            token: "b1".into(),
-        },
-        button: "unlink".into(),
-        user: NonZeroU64::new(8).unwrap(),
-        author: user("Bob"),
-        roles: Vec::new(),
-    });
-    let actions = core.handle(press, now);
-    assert!(actions.contains(&Action::Save(Part::Links(vec![link(9, "PolarBlunk")]))));
 }
 
 #[test]
@@ -506,46 +342,5 @@ fn force_linking_the_same_player_in_other_case_replaces_nothing() {
             card: answer("Force link", "<@7> is linked to Steve.", GREEN)
         },
         "{actions:?}"
-    );
-}
-
-#[test]
-fn unlink_in_the_game_removes_the_senders_link() {
-    let (mut core, now) = connected_core_with(Kept {
-        links: vec![link(7, "Steve"), link(8, "Alex")],
-        player_names: super::auto_links::directory_knows(&["Steve", "Alex"]),
-        ..Kept::default()
-    });
-    let actions = core.handle(line("Guild > [VIP] Steve [Member]: !unlink"), now);
-    assert!(
-        actions.contains(&Action::Save(Part::Links(vec![link(8, "Alex")]))),
-        "{actions:?}"
-    );
-    assert_eq!(
-        sends_over_time(&mut core, actions, now),
-        [gc("Steve is no longer linked to Discord.")]
-    );
-}
-
-// The link goes by UUID, so a sender whom the directory does not know waits for Mojang.
-#[test]
-fn unlink_in_the_game_waits_for_the_senders_uuid() {
-    let (mut core, now) = connected_core_with(Kept {
-        links: vec![link(7, "Steve")],
-        ..Kept::default()
-    });
-    let actions = core.handle(line("Guild > [VIP] Steve [Member]: !unlink"), now);
-    assert!(
-        actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
-        "{actions:?}"
-    );
-    let actions = core.handle(super::auto_links::mojang("Steve"), now);
-    assert!(
-        actions.contains(&Action::Save(Part::Links(Vec::new()))),
-        "{actions:?}"
-    );
-    assert_eq!(
-        sends_over_time(&mut core, actions, now),
-        [gc("Steve is no longer linked to Discord.")]
     );
 }
