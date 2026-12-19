@@ -235,7 +235,7 @@ A message in the log channel that tells staff about the state of the bridge, suc
 _Avoid_: Log message, guild notification
 
 **Unhandled line**:
-A chat line from the game that the bridge does not understand and that no waiting guild command takes, such as a lobby line or a message that Hypixel changed. Blank lines and dashed frame lines do not count. The bridge logs each one once a day with the number of times it came, so operators can send them in as feedback. It keeps at most 1,000 lines, and forgets the oldest first.
+A chat line from the game that the bridge does not understand and that no waiting guild command takes, such as a lobby line or a message that Hypixel changed. Blank lines and dashed frame lines do not count, and a logged line leaves them out. The bridge logs each one once a day with the number of times it came, so operators can send them in as feedback. It keeps at most 1,000 lines, and forgets the oldest first.
 _Avoid_: Unknown message, unparsed line
 
 ## Commands

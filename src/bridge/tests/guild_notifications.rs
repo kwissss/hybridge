@@ -27,6 +27,10 @@ fn guild_notifications_become_compact_cards() {
             notification("[VIP] Steve was promoted from Member to Officer", GREEN),
         ),
         (
+            "-----------------------------------------------------\n[VIP] Steve was promoted from Member to Officer\n\n-----------------------------------------------------",
+            notification("[VIP] Steve was promoted from Member to Officer", GREEN),
+        ),
+        (
             "[VIP] Steve was demoted from Officer to Member",
             notification("[VIP] Steve was demoted from Officer to Member", RED),
         ),
