@@ -19,4 +19,4 @@ Pridge reformats only the lines of the bridge account. It tests each line agains
 5. A duration uses short units: `3d 4h`, `5m`, `12s`. It shows at most two parts, the largest part that is not zero and the part after it, and it leaves out a part that is zero. So 1 hour and 7 seconds is `1h`.
 6. A count of a total is `12 of 40`, never `12/40`.
 7. Apart from the Pridge shapes of rule 1, the parts of an answer are joined with commas or a new sentence. An answer has no `|`, no `·`, and no emojis. The only marker symbol is `➩`, which Pridge needs for split messages.
-8. The same kind of answer uses the same wording. For example, the game's answer to /online with a rank is `2 with the rank Officer online.`, as the count on Discord is. When a slash command sent the list to Discord, `List sent to Discord.` follows. An error says what to do next.
+8. The same kind of answer uses the same wording. For example, the game's answer to /online with a rank is `2 with the rank Officer online.`, as the count on Discord is. When the list went to Discord, after a slash command or the prefix in a bridge channel, `List sent to Discord.` follows. An error says what to do next.

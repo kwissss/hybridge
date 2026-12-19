@@ -240,19 +240,52 @@ fn the_game_gets_the_online_count_and_where_the_list_went() {
     }
 }
 
-// Only the game line reaches the bridge channel, so it does not claim that Discord has the list.
+// A prefix command from a bridge channel gets the card that the slash command gets, as a reply.
 #[test]
-fn the_prefix_from_a_bridge_channel_gets_only_the_count() {
-    let (mut core, now) = ready_core();
-    let mut actions = core.handle(discord("Alice", "!online"), now);
-    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
-    actions.extend(feed(&mut core, now + Duration::from_secs(1)));
-    assert_eq!(
-        sends_over_time(&mut core, actions, now + Duration::from_secs(1)),
-        [
-            gc("Alice: !online"),
-            Action::SendInGame(ONLINE_QUERY.into()),
-            gc("2 of 2 online."),
-        ]
-    );
+fn the_prefix_from_a_bridge_channel_gets_the_list_card_as_a_reply() {
+    let cases = [
+        (
+            "!online",
+            "2 of 2 online. List sent to Discord.",
+            Some("**Guild Master**\n`[VIP+] KRISTIAAAAAAAAAN`\n**Officer**\n`[MVP] Steve`"),
+        ),
+        (
+            "!online Officer",
+            "1 with the rank Officer online. List sent to Discord.",
+            Some("**Officer**\n`[MVP] Steve`"),
+        ),
+        (
+            "!online Member",
+            "Nobody with the rank Member is online.",
+            None,
+        ),
+    ];
+    for (content, expected, card) in cases {
+        let (mut core, now) = ready_core();
+        let mut actions = core.handle(discord("Alice", content), now);
+        actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+        actions.extend(feed(&mut core, now + Duration::from_secs(1)));
+        let replies: Vec<&Action> = actions
+            .iter()
+            .filter(|action| matches!(action, Action::Reply { .. }))
+            .collect();
+        let expected_replies: Vec<Action> = card
+            .map(|text| super::invites::in_channel(answer("Online Members: 2 of 2", text, GREEN)))
+            .into_iter()
+            .collect();
+        assert_eq!(
+            replies,
+            expected_replies.iter().collect::<Vec<_>>(),
+            "{content}"
+        );
+        assert_eq!(
+            sends_over_time(&mut core, actions, now + Duration::from_secs(1)),
+            [
+                gc(&format!("Alice: {content}")),
+                Action::SendInGame(ONLINE_QUERY.into()),
+                gc(expected),
+            ],
+            "{content}"
+        );
+    }
 }
