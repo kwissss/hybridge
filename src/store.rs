@@ -109,7 +109,7 @@ const MIGRATIONS: &[&str] = &["
         role INTEGER NOT NULL,
         PRIMARY KEY (uuid, role)
     );
-    CREATE TABLE rank_rules (rank TEXT PRIMARY KEY, experience INTEGER, days INTEGER, level INTEGER);
+    CREATE TABLE rank_rules (rank TEXT PRIMARY KEY COLLATE NOCASE, experience INTEGER, days INTEGER, level INTEGER);
     CREATE TABLE rank_run (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL);
     CREATE TABLE invites (
         uuid TEXT PRIMARY KEY,
