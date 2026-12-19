@@ -29,6 +29,7 @@ pub(super) fn input(
             .map(|&role| NonZeroU64::new(role).unwrap())
             .collect(),
         manager,
+        server: SERVER,
     })
 }
 
@@ -424,14 +425,13 @@ fn the_overview_names_the_features_that_lack_a_bot_permission() {
             .with_sync_nicknames(true),
     );
     core.handle(
-        Event::BotAccess(BotAccess {
+        bot_access(BotAccess {
             manage_roles: false,
             manage_nicknames: false,
             top_role: 5,
             role_positions: [(NonZeroU64::new(31).unwrap(), 9)].into(),
             channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, false)].into(),
             avatar: None,
-            elsewhere: Default::default(),
             webhooks: HashMap::new(),
         }),
         now,
@@ -452,14 +452,13 @@ fn the_overview_warns_about_a_join_role_above_the_bot_and_the_members_topic_show
     let join = NonZeroU64::new(36).unwrap();
     let (mut core, now) = connected_core_with(settings().with_join_roles(vec![join]));
     core.handle(
-        Event::BotAccess(BotAccess {
+        bot_access(BotAccess {
             manage_roles: true,
             manage_nicknames: true,
             top_role: 5,
             role_positions: [(join, 9)].into(),
             channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, true)].into(),
             avatar: None,
-            elsewhere: Default::default(),
             webhooks: HashMap::new(),
         }),
         now,

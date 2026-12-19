@@ -277,7 +277,7 @@ impl Core {
     fn schedule_over(&mut self, text: &str) -> Vec<Action> {
         self.motd.schedule = None;
         let mut actions = vec![Action::Save(Part::MotdSchedule(None))];
-        let channel = self.officer_or_log_channel();
+        let channel = self.access().officer_or_log_channel();
         if let Some(channel) = channel {
             actions.extend(self.post_now(channel, Card::titled("MOTD", text, YELLOW)));
         }

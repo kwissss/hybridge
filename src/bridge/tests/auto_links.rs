@@ -429,6 +429,7 @@ fn turning_auto_link_off_stops_the_checks_in_the_queue() {
             name: "Alice".into(),
             roles: vec![id(ADMIN_ROLE)],
             manager: false,
+            server: SERVER,
         }),
         now,
     );
@@ -444,6 +445,7 @@ fn turning_auto_link_off_stops_the_checks_in_the_queue() {
             name: "Alice".into(),
             roles: vec![id(ADMIN_ROLE)],
             manager: false,
+            server: SERVER,
         }),
         now,
     );

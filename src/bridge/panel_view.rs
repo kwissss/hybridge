@@ -254,22 +254,8 @@ impl Core {
         if self.settings.auto_ranks() {
             lines.extend(self.out_of_reach(&self.auto_ranks.rules));
         }
-        let Some(access) = &self.panels.access else {
-            return lines;
-        };
-        let synced: Vec<NonZeroU64> = self
-            .settings
-            .managed_roles()
-            .chain(self.settings.join_roles().iter().copied())
-            .collect();
-        for role in synced {
-            if access
-                .role_positions
-                .get(&role)
-                .is_some_and(|&position| position >= access.top_role)
-            {
-                lines.push(format!("Move the bot's role above <@&{role}>."));
-            }
+        for role in self.access().roles_above_bot() {
+            lines.push(format!("Move the bot's role above <@&{role}>."));
         }
         lines
     }
@@ -285,11 +271,7 @@ impl Core {
         let mut blocks = vec![
             Block::Header {
                 text: "## Hybridge settings".into(),
-                avatar: self
-                    .panels
-                    .access
-                    .as_ref()
-                    .and_then(|access| access.avatar.clone()),
+                avatar: self.access().avatar(),
             },
             Block::Divider { big: false },
             Block::Text(status),

@@ -62,7 +62,8 @@ pub fn events(
     cache: &DefaultInMemoryCache,
     own_id: Option<Id<UserMarker>>,
 ) -> Vec<Event> {
-    let Some(user) = interaction.author() else {
+    // A panel belongs to a Discord server.
+    let (Some(user), Some(server)) = (interaction.author(), interaction.guild_id) else {
         return Vec::new();
     };
     let (control, values) = match &interaction.data {
@@ -107,22 +108,27 @@ pub fn events(
             })
             .unwrap_or_default(),
         manager,
+        server: server.into_nonzero(),
     };
     vec![
-        Event::BotAccess(bot_access(interaction, cache, own_id)),
+        Event::BotAccess {
+            server: server.into_nonzero(),
+            access: bot_access(server, interaction, cache, own_id),
+        },
         Event::PanelInput(input),
     ]
 }
 
 fn bot_access(
+    server: Id<GuildMarker>,
     interaction: &DiscordInteraction,
     cache: &DefaultInMemoryCache,
     own_id: Option<Id<UserMarker>>,
 ) -> BotAccess {
     let permissions = interaction.app_permissions.unwrap_or(Permissions::empty());
-    match (interaction.guild_id, own_id) {
-        (Some(guild), Some(bot)) => access(guild, permissions, cache, bot),
-        _ => BotAccess {
+    match own_id {
+        Some(bot) => access(server, permissions, cache, bot),
+        None => BotAccess {
             manage_roles: granted(permissions, Permissions::MANAGE_ROLES),
             manage_nicknames: granted(permissions, Permissions::MANAGE_NICKNAMES),
             ..BotAccess::default()
@@ -193,12 +199,6 @@ fn access(
             access.webhooks.insert(channel.into_nonzero(), webhooks);
         }
     }
-    access.elsewhere = cache
-        .iter()
-        .channels()
-        .filter(|channel| channel.guild_id.is_some_and(|other| other != guild))
-        .map(|channel| channel.id.into_nonzero())
-        .collect();
     access
 }
 

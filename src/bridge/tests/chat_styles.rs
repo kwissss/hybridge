@@ -287,7 +287,7 @@ fn the_relay_page_picks_the_chat_style() {
 }
 
 fn manage_webhooks(granted: bool) -> Event {
-    Event::BotAccess(BotAccess {
+    bot_access(BotAccess {
         manage_roles: true,
         manage_nicknames: true,
         webhooks: [(GUILD_CHANNEL, granted)].into(),

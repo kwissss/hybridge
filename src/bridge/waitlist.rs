@@ -139,7 +139,7 @@ impl Core {
         if !actions.is_empty() {
             actions.push(self.save_waitlist(now));
         }
-        if let Some(channel) = self.postable(self.settings.waitlist_channel()) {
+        if let Some(channel) = self.access().waitlist_channel() {
             let card = sign_up_card(self.waitlist.queue.len());
             let (_, post) = self
                 .posts

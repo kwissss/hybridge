@@ -10,7 +10,7 @@ use super::panel_pages::{AREAS, Answer, Area, Click, Control};
 use super::panel_view::REOPEN;
 use super::rank_picker::same_rank;
 use super::setting::{Key, SettingValue};
-use super::{Action, BotAccess, Card, Core, Interaction, PanelResponse, Response};
+use super::{Action, Card, Core, Interaction, PanelResponse, Response};
 use crate::config::Source;
 
 // A panel without use for this long closes, before Discord's 15-minute interaction token
@@ -35,6 +35,8 @@ pub struct PanelInput {
     pub roles: Vec<NonZeroU64>,
     // Discord's Manage Server permission, which opens /config before any role is set.
     pub manager: bool,
+    // The Discord server where the member used the panel.
+    pub server: NonZeroU64,
 }
 
 // A setting changed on Discord. None is the default.
@@ -62,9 +64,6 @@ struct OpenPanel {
 #[derive(Default)]
 pub struct Panels {
     open: HashMap<NonZeroU64, OpenPanel>,
-    pub(super) access: Option<BotAccess>,
-    // The latest access came from another server, as a panel input there sends it.
-    pub(super) from_other_server: bool,
     // Newest first.
     pub(super) history: Vec<Change>,
 }
@@ -100,7 +99,7 @@ fn private(interaction: Interaction, text: &str) -> Vec<Action> {
 
 impl Core {
     pub(super) fn panel_input(&mut self, input: PanelInput, now: Instant) -> Vec<Action> {
-        if self.other_server() {
+        if self.is_other_server(input.server) {
             return private(input.interaction, OTHER_SERVER);
         }
         let level = if input.manager {
@@ -356,13 +355,6 @@ impl Core {
                 panel: self.panel_view(id, open.area, open.level),
             })
             .collect()
-    }
-
-    // The bot can be in more servers than the bridge's, and Manage Server in any of them would
-    // open the panel. A deleted guild channel is in no server, so the bridge's own server can
-    // still pick a new one. Before the setup, any server can.
-    fn other_server(&self) -> bool {
-        self.panels.from_other_server
     }
 }
 

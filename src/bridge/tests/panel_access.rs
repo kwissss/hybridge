@@ -4,22 +4,16 @@ use super::*;
 #[test]
 fn a_manager_of_another_server_cannot_open_the_panel() {
     let (mut core, now) = ready_core();
-    // The click comes from a server with only OTHER_CHANNEL, or the bridge's own server.
-    let access = |here: NonZeroU64, elsewhere: &[NonZeroU64]| {
-        Event::BotAccess(BotAccess {
-            manage_roles: true,
-            manage_nicknames: true,
-            top_role: 5,
-            role_positions: HashMap::new(),
-            channels: [(here, true)].into(),
-            avatar: None,
-            elsewhere: elsewhere.iter().copied().collect(),
-            webhooks: HashMap::new(),
-        })
+    core.handle(bot_access(BotAccess::default()), now);
+    let on_other = match input("open:overview", &[], &[], true, "t1") {
+        Event::PanelInput(input) => Event::PanelInput(PanelInput {
+            server: OTHER_SERVER,
+            ..input
+        }),
+        event => event,
     };
-    core.handle(access(OTHER_CHANNEL, &[GUILD_CHANNEL]), now);
     assert_eq!(
-        core.handle(input("open:overview", &[], &[], true, "t1"), now),
+        core.handle(on_other, now),
         [Action::Respond {
             interaction: Interaction {
                 id: NonZeroU64::new(PANEL).unwrap(),
@@ -32,7 +26,6 @@ fn a_manager_of_another_server_cannot_open_the_panel() {
             )),
         }]
     );
-    core.handle(access(GUILD_CHANNEL, &[OTHER_CHANNEL]), now);
     open(&mut core, now);
 }
 
@@ -40,11 +33,13 @@ fn a_manager_of_another_server_cannot_open_the_panel() {
 fn a_deleted_guild_channel_keeps_the_panel_open_to_its_server() {
     let (mut core, now) = ready_core();
     core.handle(
-        Event::BotAccess(BotAccess {
-            channels: [(OFFICER_CHANNEL, true)].into(),
-            elsewhere: [OTHER_CHANNEL].into(),
-            ..BotAccess::default()
-        }),
+        access_on(
+            OTHER_SERVER,
+            BotAccess {
+                channels: [(OFFICER_CHANNEL, true)].into(),
+                ..BotAccess::default()
+            },
+        ),
         now,
     );
     open(&mut core, now);
