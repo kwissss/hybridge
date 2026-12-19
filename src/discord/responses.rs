@@ -1,4 +1,4 @@
-use tracing::{debug, warn};
+use tracing::debug;
 use twilight_model::application::command::{CommandOptionChoice, CommandOptionChoiceValue};
 use twilight_model::channel::message::component::{Component, Label, TextInput, TextInputStyle};
 use twilight_model::channel::message::{AllowedMentions, MessageFlags};
@@ -114,8 +114,7 @@ impl Poster {
         )
         .await;
         if let Err(err) = result {
-            warn!(error = %err, "cannot answer a slash command");
-            telemetry::failed(&err);
+            telemetry::warn_failed!(err, "cannot answer a slash command");
         }
     }
 
@@ -137,8 +136,7 @@ impl Poster {
         )
         .await;
         if let Err(err) = result {
-            warn!(error = %err, "cannot answer a slash command");
-            telemetry::failed(&err);
+            telemetry::warn_failed!(err, "cannot answer a slash command");
         }
     }
 }

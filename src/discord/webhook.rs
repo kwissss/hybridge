@@ -5,7 +5,6 @@ use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering::Relaxed;
 
 use tokio::sync::Mutex;
-use tracing::warn;
 use twilight_http::Client;
 use twilight_http::error::{Error, ErrorType};
 use twilight_model::channel::message::component::Component;
@@ -100,15 +99,13 @@ impl Webhooks {
             Ok(Ok(posted)) => match posted.model().await {
                 Ok(message) => Sent::Posted(message.id.into_nonzero()),
                 Err(err) => {
-                    warn!(error = %err, "cannot read a post");
-                    telemetry::failed(&err);
+                    telemetry::warn_failed!(err, "cannot read a post");
                     Sent::Failed
                 }
             },
             Ok(Err(sent)) => sent,
             Err(err) => {
-                warn!(error = %err, "cannot post to Discord as the player");
-                telemetry::failed(&err);
+                telemetry::warn_failed!(err, "cannot post to Discord as the player");
                 Sent::Failed
             }
         }
@@ -135,8 +132,7 @@ impl Webhooks {
                 if err.downcast_ref::<Error>().and_then(status) == Some(403) {
                     Sent::Refused
                 } else {
-                    warn!(error = %err, "cannot find the webhook of a channel");
-                    telemetry::failed(&err);
+                    telemetry::warn_failed!(err, "cannot find the webhook of a channel");
                     Sent::Failed
                 }
             })?;

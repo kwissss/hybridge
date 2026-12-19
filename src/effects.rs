@@ -64,8 +64,7 @@ impl Effects {
         }
         match self.posts.try_send(Box::pin(job.in_current_span())) {
             Err(TrySendError::Full(_)) => {
-                warn!("the queue of Discord posts is full, so a post is lost");
-                telemetry::failed("the queue of Discord posts is full");
+                telemetry::warn_failed!("the queue of Discord posts is full", "a post is lost");
                 false
             }
             _ => true,
@@ -108,8 +107,7 @@ impl Effects {
 
     fn edit(&self, job: impl Future<Output = ()> + Send + 'static) {
         if let Err(TrySendError::Full(_)) = self.edits.try_send(Box::pin(job.in_current_span())) {
-            warn!("the queue of interaction edits is full, so an edit is lost");
-            telemetry::failed("the queue of interaction edits is full");
+            telemetry::warn_failed!("the queue of interaction edits is full", "an edit is lost");
         }
     }
 
@@ -409,8 +407,7 @@ impl Effects {
     // A full queue means a long disconnect, and a line that waited that long is stale.
     fn to_game(&self, message: ToMinecraft) {
         if let Err(TrySendError::Full(_)) = self.to_minecraft.try_send(message) {
-            warn!("the queue to Minecraft is full, so a line is lost");
-            telemetry::failed("the queue to Minecraft is full");
+            telemetry::warn_failed!("the queue to Minecraft is full", "a line is lost");
         }
     }
 }

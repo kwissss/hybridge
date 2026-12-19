@@ -3,7 +3,6 @@ use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use tracing::warn;
 use twilight_http::request::channel::reaction::RequestReactionType;
 use twilight_http::{Client, Response as Posted};
 use twilight_model::channel::message::component::{
@@ -64,8 +63,7 @@ pub async fn create_message(
     .await;
     posted
         .inspect_err(|err| {
-            warn!(error = %err, "cannot post to Discord");
-            telemetry::failed(err);
+            telemetry::warn_failed!(err, "cannot post to Discord");
         })
         .ok()
 }
@@ -73,8 +71,7 @@ pub async fn create_message(
 async fn message_id(posted: Posted<Message>) -> Option<NonZeroU64> {
     let message = posted.model().await;
     let message = message.inspect_err(|err| {
-        warn!(error = %err, "cannot read a post");
-        telemetry::failed(err);
+        telemetry::warn_failed!(err, "cannot read a post");
     });
     Some(message.ok()?.id.into_nonzero())
 }
@@ -186,8 +183,7 @@ impl Poster {
         let request =
             (self.client).delete_message(Id::from(message.channel), Id::from(message.message));
         if let Err(err) = send(&self.client, request).await {
-            warn!(error = %err, "cannot delete a message");
-            telemetry::failed(&err);
+            telemetry::warn_failed!(err, "cannot delete a message");
         }
     }
 
@@ -232,8 +228,7 @@ impl Poster {
         let channel = channel
             .await
             .inspect_err(|err| {
-                warn!(error = %err, "cannot open a DM");
-                telemetry::failed(err);
+                telemetry::warn_failed!(err, "cannot open a DM");
             })
             .ok()?
             .into_nonzero();
@@ -256,8 +251,7 @@ impl Poster {
         }
         let result = send(&self.client, request).await;
         if let Err(err) = result {
-            warn!(error = %err, "cannot edit a message");
-            telemetry::failed(&err);
+            telemetry::warn_failed!(err, "cannot edit a message");
         }
     }
     // None when Discord did not answer, so the bridge cannot tell which heads exist.
@@ -269,8 +263,7 @@ impl Poster {
         };
         let listed = listed.await;
         let listed = listed.inspect_err(|err| {
-            warn!(error = %err, "cannot list the app's emojis");
-            telemetry::failed(err);
+            telemetry::warn_failed!(err, "cannot list the app's emojis");
         });
         let emojis = listed.ok()?.items.into_iter();
         let emojis = emojis.map(|emoji| HeadEmoji {
@@ -293,8 +286,7 @@ impl Poster {
                 .client
                 .delete_application_emoji(application, Id::from(old));
             if let Err(err) = send(&self.client, request).await {
-                warn!(error = %err, "cannot delete a head emoji");
-                telemetry::failed(&err);
+                telemetry::warn_failed!(err, "cannot delete a head emoji");
             }
         }
         let image = self.heads.emoji_image(uuid).await?;
@@ -305,8 +297,7 @@ impl Poster {
         };
         let uploaded = uploaded.await;
         let uploaded = uploaded.inspect_err(|err| {
-            warn!(error = %err, "cannot upload a head emoji");
-            telemetry::failed(err);
+            telemetry::warn_failed!(err, "cannot upload a head emoji");
         });
         Some(uploaded.ok()?.id.into_nonzero())
     }
@@ -320,8 +311,7 @@ impl Poster {
         )
         .await;
         if let Err(err) = result {
-            warn!(error = %err, "cannot add a reaction");
-            telemetry::failed(&err);
+            telemetry::warn_failed!(err, "cannot add a reaction");
         }
     }
 
@@ -334,8 +324,7 @@ impl Poster {
         )
         .await;
         if let Err(err) = result {
-            warn!(error = %err, "cannot remove a reaction");
-            telemetry::failed(&err);
+            telemetry::warn_failed!(err, "cannot remove a reaction");
         }
     }
 }

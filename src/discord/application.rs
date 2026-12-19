@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use tokio::sync::OnceCell;
-use tracing::warn;
 use twilight_http::Client;
 use twilight_model::id::Id;
 use twilight_model::id::marker::ApplicationMarker;
@@ -34,8 +33,7 @@ impl Application {
             .await;
         fetched
             .inspect_err(|err| {
-                warn!(error = %err, "cannot read the Discord application");
-                telemetry::failed(err);
+                telemetry::warn_failed!(err, "cannot read the Discord application");
             })
             .ok()
             .copied()

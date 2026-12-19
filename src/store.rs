@@ -259,7 +259,7 @@ impl Store {
                 .collect::<rusqlite::Result<Vec<T>>>()
         });
         read.unwrap_or_else(|err| {
-            warn!(error = %err, what, "cannot read from the database");
+            telemetry::warn_failed!(err, what, "cannot read from the database");
             Vec::new()
         })
     }
@@ -279,7 +279,6 @@ impl Store {
             })
             .inspect_err(|err| {
                 warn!(error = %err, what, "cannot write to the database");
-                telemetry::failed(err);
                 telemetry::failed_write(what);
             })
     }

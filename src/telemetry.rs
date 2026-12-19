@@ -309,6 +309,17 @@ pub fn failed(err: impl std::fmt::Display) {
     Span::current().set_status(Status::error(err.to_string()));
 }
 
+// A final failure: a warning, and the error status on the current span. A macro, so the warning
+// keeps the caller's module as its target.
+macro_rules! warn_failed {
+    ($err:expr, $($rest:tt)+) => {{
+        let err = &$err;
+        ::tracing::warn!(error = %err, $($rest)+);
+        $crate::telemetry::failed(err);
+    }};
+}
+pub(crate) use warn_failed;
+
 // A job on a work queue with the span of the action that queued it, so the work shows under
 // that action.
 pub struct Traced<T> {

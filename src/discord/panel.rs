@@ -278,8 +278,7 @@ impl PanelPoster {
         )
         .await;
         if let Err(err) = result {
-            warn!(error = %err, "cannot answer in a settings panel");
-            telemetry::failed(&err);
+            telemetry::warn_failed!(err, "cannot answer in a settings panel");
         }
     }
 
@@ -314,7 +313,7 @@ impl PanelPoster {
             Ok::<_, Box<dyn std::error::Error + Send + Sync>>(())
         }
         .await;
-        sent.inspect_err(|err| warn!(error = %err, "cannot send a DM"))
+        sent.inspect_err(|err| telemetry::warn_failed!(err, "cannot send a DM"))
             .is_ok()
     }
 
@@ -335,7 +334,6 @@ impl PanelPoster {
         result
             .inspect_err(|err| {
                 warn!(error = %err, "cannot reply with a panel");
-                telemetry::failed(err);
             })
             .is_ok()
     }
@@ -362,8 +360,7 @@ impl PanelPoster {
         )
         .await;
         if let Err(err) = result {
-            warn!(error = %err, "cannot edit a settings panel");
-            telemetry::failed(&err);
+            telemetry::warn_failed!(err, "cannot edit a settings panel");
         }
     }
 }
