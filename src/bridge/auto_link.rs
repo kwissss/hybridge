@@ -4,8 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::cards::{GREEN, escaped};
 use super::commands::{self, Level};
-use super::directory::Player;
-use super::lookups::{Ask, KeyState, LinkCheck, Purpose};
+use super::lookups::{KeyState, Question};
 use super::{
     Action, Block, ButtonPress, Card, Core, Link, MemberSearch, MessageRef, Panel, PanelButton,
     Part, PlayerUuid, Response, Style,
@@ -132,26 +131,35 @@ impl Core {
             return vec![];
         };
         self.auto_links.current = Some((uuid, None));
-        let name = self.shown_name(&uuid).to_string();
-        let ask = Ask {
-            requester: None,
-            player: name.clone(),
-            purpose: Purpose::Link(LinkCheck::Auto),
-        };
-        let outcomes = self.lookups.uuid_found(ask, Ok(Player { uuid, name }), now);
-        self.lookup_outcomes(outcomes, now)
+        self.ask_hypixel(Question::DiscordName(uuid), now)
+    }
+
+    // Only the player under check waits for the Discord name on the profile.
+    pub(super) fn auto_link_answered(
+        &mut self,
+        uuid: PlayerUuid,
+        named: Result<Option<String>, String>,
+        now: Instant,
+    ) -> Vec<Action> {
+        if self.auto_links.current != Some((uuid, None)) {
+            return vec![];
+        }
+        match named {
+            Ok(named) => self.auto_link_named(uuid, named, now),
+            Err(_) => self.auto_link_failed(now),
+        }
     }
 
     // With a refused key, each check would fail at Hypixel, so the rest waits for the next
     // member list, whose first check tries the key again.
-    pub(super) fn auto_link_failed(&mut self, now: Instant) -> Vec<Action> {
+    fn auto_link_failed(&mut self, now: Instant) -> Vec<Action> {
         if self.lookups.key == KeyState::Rejected {
             self.auto_links.queue.clear();
         }
         self.auto_link_next(now)
     }
 
-    pub(super) fn auto_link_named(
+    fn auto_link_named(
         &mut self,
         uuid: PlayerUuid,
         named: Option<String>,

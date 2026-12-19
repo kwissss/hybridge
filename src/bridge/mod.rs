@@ -33,6 +33,7 @@ mod guild_data;
 mod guild_notifications;
 mod guild_ranks;
 mod head_emojis;
+mod hypixel_answers;
 mod hypixel_news;
 mod in_game;
 mod inactivity;
@@ -64,6 +65,7 @@ mod permissions;
 mod permissions_page;
 mod player_uuid;
 mod posts;
+mod profile_links;
 mod purge;
 mod purge_page;
 mod rank_limits;
@@ -152,6 +154,7 @@ use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
 use login_notices::LoginNoticeState;
 pub use login_notices::LoginNotices;
+use lookup_answers::LookupCommands;
 use lookups::Lookups;
 use member_list::MemberList;
 use members_page::Members;
@@ -261,6 +264,7 @@ pub struct Core {
     logout_reply: Option<String>,
     fetches: FetchQueue,
     lookups: Lookups,
+    lookup_commands: LookupCommands,
     links: Links,
     auto_links: AutoLinks,
     member_list: MemberList,
@@ -357,6 +361,7 @@ impl Core {
             logout_reply: None,
             fetches: FetchQueue::default(),
             lookups: Lookups::default(),
+            lookup_commands: LookupCommands::default(),
             members: Members::default(),
             guild_data: GuildData::default(),
             purge: purge::Purge::default(),
@@ -479,7 +484,7 @@ impl Core {
             Event::Fetched(fetched) => self.fetched(fetched, now),
             Event::CheckKey if self.settings.lookups() => {
                 let outcomes = self.lookups.check_key();
-                self.lookup_outcomes(outcomes, now)
+                self.hypixel_outcomes(outcomes, now)
             }
             Event::CheckKey => vec![],
             Event::Closed(reason) => self.closed(&reason),

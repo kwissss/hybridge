@@ -1,8 +1,7 @@
 use std::time::Instant;
 
-use super::directory::Player;
 use super::guild_api::{ApiGuild, ApiMember};
-use super::lookups::{Ask, Purpose};
+use super::lookups::Question;
 use super::member_list::ListWanted;
 use super::{Action, Core, PlayerUuid};
 
@@ -74,14 +73,7 @@ impl Core {
             return vec![];
         };
         self.guild_data.asking = true;
-        let name = self.shown_name(&uuid).to_string();
-        let ask = Ask {
-            requester: None,
-            player: name.clone(),
-            purpose: Purpose::Guild,
-        };
-        let outcomes = self.lookups.uuid_found(ask, Ok(Player { uuid, name }), now);
-        self.lookup_outcomes(outcomes, now)
+        self.ask_hypixel(Question::Guild(uuid), now)
     }
 
     // The guild data names no member, so the player directory names the members whom the

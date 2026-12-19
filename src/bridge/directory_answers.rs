@@ -49,11 +49,11 @@ impl Core {
                     token,
                 } => self.force_link_found(admin, member, token, found),
                 LinkFinding::Unlink(requester) => self.unlink_found(requester, found, now),
+                LinkFinding::Profile(link) => self.profile_link_found(link, found, now),
             });
         }
-        for (ask, found) in self.lookups.finding.collect(announcement) {
-            let outcomes = self.lookups.uuid_found(ask, found, now);
-            actions.extend(self.lookup_outcomes(outcomes, now));
+        for (entry, found) in self.lookup_commands.finding.collect(announcement) {
+            actions.extend(self.lookup_found(entry, found, now));
         }
         actions
     }

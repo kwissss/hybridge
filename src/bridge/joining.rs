@@ -3,11 +3,10 @@ use std::time::{Instant, SystemTime};
 
 use super::cards::{RED, YELLOW, alert};
 use super::commands::guild::{ACCEPT, INVITE, KICK};
-use super::commands::level::skyblock_level;
 use super::directory::{Player, Unknown, Waiting};
 use super::disabled::Feature;
 use super::join_cards::JoinCheck;
-use super::lookups::{MemberProfile, Purpose};
+use super::lookups::{Asking, Question};
 use super::runner::Owner;
 use super::{Action, Chat, Core, PlayerUuid, in_game};
 
@@ -39,6 +38,8 @@ pub(super) fn welcome_template(text: &str, filtered_words: &[String]) -> Result<
 #[derive(Default)]
 pub struct Joining {
     pub(super) finding: Waiting<JoinFinding>,
+    // The SkyBlock level that auto-accept checks, with the player's name.
+    pub(super) asking: Asking<String>,
 }
 
 pub(super) enum JoinFinding {
@@ -213,18 +214,19 @@ impl Core {
                 now,
             );
         }
-        self.look_up_uuid(player, uuid, Purpose::AutoAccept(uuid), now)
+        self.joining.asking.push(uuid, player.into());
+        self.ask_hypixel(Question::Profile(uuid), now)
     }
 
     pub(super) fn join_level_found(
         &mut self,
         player: &str,
         uuid: PlayerUuid,
-        profile: Result<MemberProfile, String>,
+        level: Result<u64, String>,
         now: Instant,
     ) -> Vec<Action> {
-        match profile {
-            Ok(profile) => self.auto_accept(player, uuid, Some(skyblock_level(&profile)), now),
+        match level {
+            Ok(level) => self.auto_accept(player, uuid, Some(level), now),
             Err(text) => {
                 let why = "Hybridge couldn't check the SkyBlock level";
                 self.not_taken(player, uuid, why, Some(Err(text)), now)

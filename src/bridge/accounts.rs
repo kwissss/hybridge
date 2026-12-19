@@ -7,7 +7,8 @@ use super::cards::{GREEN, YELLOW};
 use super::chat_line::Chat;
 use super::commands::{self, Level};
 use super::directory::{Player, Unknown, Waiting};
-use super::lookups::{Ask, LinkCheck, Purpose};
+use super::lookups::Asking;
+use super::profile_links::ProfileLink;
 use super::{Action, Button, Card, Core, Interaction, Part, PlayerUuid, Requester, Response};
 
 // A link code works once, and only for this long.
@@ -28,6 +29,8 @@ pub struct Links {
     // A code waits for !link in guild chat.
     codes: HashMap<String, LinkCode>,
     pub(super) finding: Waiting<LinkFinding>,
+    // With the name as Mojang writes it.
+    pub(super) asking: Asking<(ProfileLink, String)>,
 }
 
 struct LinkCode {
@@ -46,6 +49,7 @@ pub(super) enum LinkFinding {
     },
     // An unlink by player name.
     Unlink(Requester),
+    Profile(ProfileLink),
 }
 
 // The buttons under the link hint, which anyone in the channel can press.
@@ -58,6 +62,7 @@ impl Links {
             links,
             codes: HashMap::new(),
             finding: Waiting::default(),
+            asking: Asking::default(),
         }
     }
 
@@ -394,72 +399,7 @@ impl Core {
         actions
     }
 
-    // Linking through the Hypixel profile reads the Discord name that the player set there.
-    pub(super) fn start_profile_link(
-        &mut self,
-        member: NonZeroU64,
-        username: &str,
-        player: String,
-        interaction: Interaction,
-        now: Instant,
-    ) -> Vec<Action> {
-        if !self.settings.lookups() {
-            let text = "Linking by Hypixel profile needs a Hypixel API key. Run /link without a name to get a code instead.";
-            return vec![Action::Respond {
-                interaction,
-                response: Response::PrivateCard(commands::failure_card(
-                    commands::link::LINK.title,
-                    text,
-                )),
-            }];
-        }
-        let mut actions = vec![Action::Respond {
-            interaction: interaction.clone(),
-            response: Response::Deferred { ephemeral: true },
-        }];
-        let check = LinkCheck::Member {
-            member,
-            username: username.to_string(),
-        };
-        actions.extend(self.look_up(
-            player,
-            Some(Requester::Slash(interaction, None)),
-            Purpose::Link(check),
-            now,
-        ));
-        actions
-    }
-
-    // The UUID is the one that the Hypixel profile was fetched by.
-    pub(super) fn linked_by_profile(&mut self, ask: Ask, uuid: PlayerUuid) -> Vec<Action> {
-        let (
-            Purpose::Link(LinkCheck::Member { member, .. }),
-            Some(Requester::Slash(interaction, _)),
-        ) = (ask.purpose, ask.requester)
-        else {
-            return vec![];
-        };
-        let link = Link {
-            discord: member,
-            uuid,
-        };
-        let replaced = self.links.set(link.clone());
-        let mut actions = vec![
-            Action::EditResponse {
-                token: interaction.token,
-                card: Card::titled(
-                    commands::link::LINK.title,
-                    &format!("You are linked to {}.", ask.player),
-                    GREEN,
-                ),
-            },
-            self.save_links(),
-        ];
-        actions.extend(self.relinked(&replaced, &link));
-        actions
-    }
-
-    fn relinked(&mut self, replaced: &[Link], link: &Link) -> Vec<Action> {
+    pub(super) fn relinked(&mut self, replaced: &[Link], link: &Link) -> Vec<Action> {
         let mut actions: Vec<Action> = replaced.iter().flat_map(|old| self.unsync(old)).collect();
         actions.extend(self.sync_link(link));
         actions

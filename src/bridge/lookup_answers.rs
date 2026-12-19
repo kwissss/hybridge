@@ -1,15 +1,46 @@
 use std::time::Instant;
 
-use super::cards::{RED, alert};
-use super::commands::level::{LEVEL, level_answer, skyblock_level};
+use serde_json::Value;
+
+use super::commands::level::{LEVEL, level_answer};
 use super::commands::skyblock::{
     Answer, CATACOMBS, SKILLS, SLAYER, Skill, Slayer, catacombs_answer, skills_answer,
     slayer_answer,
 };
 use super::commands::{self, Definition, Invocation};
-use super::directory::Player;
-use super::lookups::{Ask, MemberProfile, Outcome, Purpose};
+use super::directory::{Player, Unknown, Waiting};
+use super::lookups::{Asking, Profile, Question};
 use super::{Action, Caller, Core, PlayerUuid, Requester, Response};
+
+// A player's data on their selected profile, for a lookup.
+pub struct MemberProfile {
+    // As Mojang writes the name.
+    pub player: String,
+    pub uuid: PlayerUuid,
+    pub profile: String,
+    // The member's object in Hypixel's profile, which each lookup reads its fields from.
+    pub member: Value,
+}
+
+#[derive(Default)]
+pub(super) struct LookupCommands {
+    // A typed name goes through the player directory first.
+    pub finding: Waiting<(Requester, Lookup)>,
+    // With the name as Mojang writes it.
+    asking: Asking<(Requester, Lookup, String)>,
+}
+
+// Only automatic ranks count a player without a profile, as SkyBlock level 0.
+pub(super) fn needed<'a>(
+    profile: &'a Result<Option<Profile>, String>,
+    player: &str,
+) -> Result<&'a Profile, String> {
+    match profile {
+        Ok(Some(profile)) => Ok(profile),
+        Ok(None) => Err(format!("{player} has no SkyBlock profile.")),
+        Err(text) => Err(text.clone()),
+    }
+}
 
 // What a lookup answers from the selected profile.
 pub enum Lookup {
@@ -76,55 +107,40 @@ impl Core {
                 response: Response::Deferred { ephemeral: false },
             });
         }
-        let purpose = Purpose::Lookup(lookup);
         actions.extend(match player {
-            Ok(author) => {
-                let ask = Ask {
-                    requester: Some(requester),
-                    player: author.name.clone(),
-                    purpose,
-                };
-                let outcomes = self.lookups.uuid_found(ask, Ok(author), now);
-                self.lookup_outcomes(outcomes, now)
+            Ok(author) => self.look_up(requester, lookup, author, now),
+            Err(player) => {
+                self.lookup_commands
+                    .finding
+                    .push(&player, (requester, lookup));
+                self.find_uuid(&player, now)
             }
-            Err(player) => self.look_up(player, Some(requester), purpose, now),
         });
         actions
     }
 
-    // A Hypixel fetch goes by UUID, which the player directory finds first.
-    pub(super) fn look_up(
+    pub(super) fn lookup_found(
         &mut self,
-        player: String,
-        requester: Option<Requester>,
-        purpose: Purpose,
+        (requester, lookup): (Requester, Lookup),
+        found: Result<Player, Unknown>,
         now: Instant,
     ) -> Vec<Action> {
-        let ask = Ask {
-            requester,
-            player: player.clone(),
-            purpose,
-        };
-        self.lookups.finding.push(&player, ask);
-        self.find_uuid(&player, now)
+        match found {
+            Ok(player) => self.look_up(requester, lookup, player, now),
+            Err(unknown) => self.lookup_answer(requester, lookup, Err(unknown.text()), now),
+        }
     }
 
-    // The caller found the UUID already, so the lookup asks Hypixel at once.
-    pub(super) fn look_up_uuid(
+    fn look_up(
         &mut self,
-        player: &str,
-        uuid: PlayerUuid,
-        purpose: Purpose,
+        requester: Requester,
+        lookup: Lookup,
+        Player { uuid, name }: Player,
         now: Instant,
     ) -> Vec<Action> {
-        let ask = Ask {
-            requester: None,
-            player: player.into(),
-            purpose,
-        };
-        let name = player.into();
-        let outcomes = self.lookups.uuid_found(ask, Ok(Player { uuid, name }), now);
-        self.lookup_outcomes(outcomes, now)
+        let entry = (requester, lookup, name);
+        self.lookup_commands.asking.push(uuid, entry);
+        self.ask_hypixel(Question::Profile(uuid), now)
     }
 
     pub(super) fn lookup_failure(
@@ -147,90 +163,49 @@ impl Core {
         }
     }
 
-    // A slash lookup is always deferred, so its answer edits the first response.
-    pub(super) fn lookup_outcomes(&mut self, outcomes: Vec<Outcome>, now: Instant) -> Vec<Action> {
+    pub(super) fn lookup_answered(
+        &mut self,
+        uuid: PlayerUuid,
+        profile: &Result<Option<Profile>, String>,
+        now: Instant,
+    ) -> Vec<Action> {
         let mut actions = Vec::new();
-        for outcome in outcomes {
-            match outcome {
-                Outcome::Fetch(fetch) => actions.extend(self.fetch(fetch, now)),
-                Outcome::Alert(text) => actions.push(Action::alert(alert(text, RED))),
-                Outcome::Guild(members) => {
-                    actions.extend(self.guild_data_read(members, now));
-                }
-                Outcome::Linked(ask, uuid) => {
-                    actions.extend(self.linked_by_profile(ask, uuid));
-                }
-                Outcome::Named(uuid, named) => {
-                    actions.extend(self.auto_link_named(uuid, named, now));
-                }
-                Outcome::Answer(ask, Err(text)) if matches!(ask.purpose, Purpose::Link(_)) => {
-                    match ask.requester {
-                        Some(Requester::Slash(interaction, _)) => {
-                            actions.push(Action::EditResponse {
-                                token: interaction.token,
-                                card: commands::failure_card(commands::link::LINK.title, &text),
-                            });
-                        }
-                        Some(Requester::Game(_)) => {}
-                        None => actions.extend(self.auto_link_failed(now)),
-                    }
-                }
-                Outcome::Answer(
-                    Ask {
-                        player,
-                        purpose: Purpose::JoinCard(check),
-                        ..
-                    },
-                    answer,
-                ) => {
-                    let level = answer.map(|profile| skyblock_level(&profile));
-                    actions.extend(self.join_request(&player, check, Some(level), now));
-                }
-                Outcome::Answer(
-                    Ask {
-                        purpose: Purpose::AutoRank(uuid),
-                        ..
-                    },
-                    answer,
-                ) => {
-                    let level = answer.ok().map(|profile| skyblock_level(&profile));
-                    self.rank_level_found(uuid, level, now);
-                }
-                Outcome::Answer(
-                    Ask {
-                        player,
-                        purpose: Purpose::AutoAccept(uuid),
-                        ..
-                    },
-                    answer,
-                ) => {
-                    actions.extend(self.join_level_found(&player, uuid, answer, now));
-                }
-                Outcome::Answer(ask, profile) => {
-                    let (Some(requester), Purpose::Lookup(lookup)) = (ask.requester, ask.purpose)
-                    else {
-                        continue;
-                    };
-                    let (text, card) = match profile.and_then(|profile| lookup.answer(&profile)) {
-                        Ok(answer) => answer,
-                        Err(text) => {
-                            let card = commands::failure_card(lookup.definition().title, &text);
-                            (text, card)
-                        }
-                    };
-                    actions.extend(match requester {
-                        Requester::Game(chat) => self.reply_in_game(chat, text, now),
-                        Requester::Slash(interaction, chat) => {
-                            self.answer_in_game(chat, text);
-                            vec![Action::EditResponse {
-                                token: interaction.token,
-                                card,
-                            }]
-                        }
-                    })
-                }
-            }
+        for (requester, lookup, player) in self.lookup_commands.asking.collect(uuid) {
+            let profile = needed(profile, &player).map(|found| MemberProfile {
+                player,
+                uuid,
+                profile: found.name.clone(),
+                member: found.member.clone(),
+            });
+            actions.extend(self.lookup_answer(requester, lookup, profile, now));
         }
         actions
+    }
+
+    // A slash lookup is always deferred, so its answer edits the first response.
+    fn lookup_answer(
+        &mut self,
+        requester: Requester,
+        lookup: Lookup,
+        profile: Result<MemberProfile, String>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let (text, card) = match profile.and_then(|profile| lookup.answer(&profile)) {
+            Ok(answer) => answer,
+            Err(text) => {
+                let card = commands::failure_card(lookup.definition().title, &text);
+                (text, card)
+            }
+        };
+        match requester {
+            Requester::Game(chat) => self.reply_in_game(chat, text, now),
+            Requester::Slash(interaction, chat) => {
+                self.answer_in_game(chat, text);
+                vec![Action::EditResponse {
+                    token: interaction.token,
+                    card,
+                }]
+            }
+        }
     }
 }
