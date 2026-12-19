@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
 use tokio::task::JoinHandle;
-use tracing::{Instrument, Span, info, warn};
+use tracing::{Instrument, info, warn};
 
 use crate::api::Api;
 use crate::bridge::{
@@ -19,7 +19,7 @@ use crate::instruments::Instruments;
 use crate::minecraft::ToMinecraft;
 use crate::spans::EventSpans;
 use crate::store::StoreJob;
-use crate::telemetry::{self, Linked};
+use crate::telemetry::{self, Linked, Traced};
 
 pub type PostJob = Pin<Box<dyn Future<Output = ()> + Send>>;
 
@@ -46,8 +46,8 @@ pub struct Effects {
     pub readiness: Arc<AtomicBool>,
     pub panel_poster: Arc<PanelPoster>,
     pub member_finder: Arc<MemberFinder>,
-    pub role_jobs: mpsc::Sender<(RoleJob, Span)>,
-    pub store_jobs: mpsc::Sender<(StoreJob, Span)>,
+    pub role_jobs: mpsc::Sender<Traced<RoleJob>>,
+    pub store_jobs: mpsc::Sender<Traced<StoreJob>>,
     pub logout: mpsc::Sender<()>,
     pub instruments: Instruments,
     pub event_spans: EventSpans,
@@ -142,19 +142,19 @@ impl Effects {
             Action::SaveSetting(change) => {
                 let _ = self
                     .store_jobs
-                    .send((StoreJob::Setting(change), Span::current()))
+                    .send(Traced::current(StoreJob::Setting(change)))
                     .await;
             }
             Action::ForgetSettings(keys) => {
                 let _ = self
                     .store_jobs
-                    .send((StoreJob::Forget(keys), Span::current()))
+                    .send(Traced::current(StoreJob::Forget(keys)))
                     .await;
             }
             Action::RecordChange(change) => {
                 let _ = self
                     .store_jobs
-                    .send((StoreJob::History(change), Span::current()))
+                    .send(Traced::current(StoreJob::History(change)))
                     .await;
             }
             Action::PostChat(ChatPost {
@@ -184,7 +184,7 @@ impl Effects {
                 self.post(|poster| async move { poster.reply(channel, message, &card).await })
                     .await;
             }
-            Action::SendInGame(text) => self.to_game(ToMinecraft::Send(text, Span::current())),
+            Action::SendInGame(text) => self.to_game(ToMinecraft::Send(Traced::current(text))),
             // The posts must not wait for the lookup. The lock of the webhooks keeps a post to the
             // same channel from making a second webhook meanwhile.
             Action::PrepareWebhook(channel) => {
@@ -304,7 +304,7 @@ impl Effects {
             Action::Save(part) => {
                 let _ = self
                     .store_jobs
-                    .send((StoreJob::Save(part), Span::current()))
+                    .send(Traced::current(StoreJob::Save(part)))
                     .await;
             }
             Action::LinkNotice {
@@ -354,11 +354,11 @@ impl Effects {
                     remove,
                     nickname,
                 };
-                let _ = self.role_jobs.send((job, Span::current())).await;
+                let _ = self.role_jobs.send(Traced::current(job)).await;
             }
             Action::ReadMemberRoles { channel, member } => {
                 let job = RoleJob::ReadRoles { channel, member };
-                let _ = self.role_jobs.send((job, Span::current())).await;
+                let _ = self.role_jobs.send(Traced::current(job)).await;
             }
             Action::Audit { channel, card } => {
                 info!(text = card.sections.join("\n"), "audit entry");

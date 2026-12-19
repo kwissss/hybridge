@@ -309,6 +309,22 @@ pub fn failed(err: impl std::fmt::Display) {
     Span::current().set_status(Status::error(err.to_string()));
 }
 
+// A job on a work queue with the span of the action that queued it, so the work shows under
+// that action.
+pub struct Traced<T> {
+    pub job: T,
+    pub span: Span,
+}
+
+impl<T> Traced<T> {
+    pub fn current(job: T) -> Self {
+        Self {
+            job,
+            span: Span::current(),
+        }
+    }
+}
+
 // The priority queue carries the span context of each event's sender, such as the post whose
 // message ID comes back, so the event's span links to its cause while the core stays pure.
 pub struct Linked<T>(mpsc::UnboundedSender<(T, SpanContext)>);

@@ -5,12 +5,13 @@ use azalea::auto_reconnect::AutoReconnectDelay;
 use azalea::prelude::*;
 use azalea::{ClientBuilder, Event as GameEvent, FormattedText};
 use tokio::sync::mpsc;
-use tracing::{Span, debug, error, info, warn};
+use tracing::{debug, error, info, warn};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use crate::bridge::{ChatText, Event, PlayerUuid, SEND_INTERVAL, Side, stop_reason};
 use crate::microsoft_login::{blocking, login, login_client};
 use crate::store::Store;
+use crate::telemetry::Traced;
 
 const SERVER: &str = "mc.hypixel.net";
 const WHITE: u32 = 0xFFFFFF;
@@ -28,8 +29,8 @@ const PLAYER_SUBCOMMANDS: [&str; 9] = [
 ];
 
 pub enum ToMinecraft {
-    // With the span of the action, which stays open until the line goes out.
-    Send(String, Span),
+    // The span of the action stays open until the line goes out.
+    Send(Traced<String>),
     Reconnect,
 }
 
@@ -41,7 +42,7 @@ struct Session {
     // The core spaces its sends, but a slow Discord request can delay one send
     // until the next is due, so the gap is kept here too.
     last_command: Option<Instant>,
-    held: Option<(String, Span)>,
+    held: Option<Traced<String>>,
     // A handle for /logout, which stops the client from outside its handler.
     client: Option<Client>,
     // Hypixel could not verify the username, so the client stopped for a new login.
@@ -188,26 +189,26 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                     .expect("no handler panics while it holds the lock");
                 loop {
                     let (message, was_held) = match session.held.take() {
-                        Some((command, span)) => (ToMinecraft::Send(command, span), true),
+                        Some(held) => (ToMinecraft::Send(held), true),
                         None => match to_minecraft.try_recv() {
                             Ok(message) => (message, false),
                             Err(_) => break,
                         },
                     };
                     match message {
-                        ToMinecraft::Send(command, span)
+                        ToMinecraft::Send(sent)
                             if session
                                 .last_command
                                 .is_some_and(|last| last.elapsed() < SEND_INTERVAL) =>
                         {
                             if !was_held {
-                                span.add_event("held", Vec::new());
+                                sent.span.add_event("held", Vec::new());
                             }
-                            session.held = Some((command, span));
+                            session.held = Some(sent);
                             break;
                         }
                         // A command packet carries no signature, so the bridge sends unsigned chat.
-                        ToMinecraft::Send(command, span) => span.in_scope(|| {
+                        ToMinecraft::Send(Traced { job: command, span }) => span.in_scope(|| {
                             let (kind, player) = kind_and_player(&command);
                             info!(kind, player, "sending a command");
                             debug!(command, "sending a command");

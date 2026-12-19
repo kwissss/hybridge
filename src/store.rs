@@ -8,10 +8,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use rusqlite::{Connection, ToSql, params};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
-use tracing::{Span, warn};
+use tracing::warn;
 
 use crate::bridge::{self, Change, Event, Kept, Part, PlayerUuid, Seen, SeenChanges};
-use crate::telemetry::{self, Linked};
+use crate::telemetry::{self, Linked, Traced};
 
 mod approvals;
 mod bans;
@@ -328,11 +328,11 @@ pub enum StoreJob {
 pub fn spawn(
     store: Store,
     priority: Linked<Event>,
-) -> (mpsc::Sender<(StoreJob, Span)>, JoinHandle<()>) {
-    let (jobs, mut queue) = mpsc::channel::<(StoreJob, Span)>(64);
+) -> (mpsc::Sender<Traced<StoreJob>>, JoinHandle<()>) {
+    let (jobs, mut queue) = mpsc::channel::<Traced<StoreJob>>(64);
     let worker = tokio::spawn(async move {
         let mut failing = false;
-        while let Some((job, span)) = queue.recv().await {
+        while let Some(Traced { job, span }) = queue.recv().await {
             let (store, job_span) = (store.clone(), span.clone());
             let Ok(written) = tokio::task::spawn_blocking(move || {
                 job_span.in_scope(|| match job {

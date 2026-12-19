@@ -3,10 +3,10 @@ use std::sync::Arc;
 
 use super::http::send;
 use crate::bridge::{Event, MemberRoles};
-use crate::telemetry::{self, Linked};
+use crate::telemetry::{self, Linked, Traced};
 use tokio::sync::{Mutex, mpsc};
 use tokio::task::JoinHandle;
-use tracing::{Instrument, Span, info, warn};
+use tracing::{Instrument, info, warn};
 use twilight_http::Client;
 use twilight_http::error::{Error, ErrorType};
 use twilight_model::id::Id;
@@ -175,11 +175,11 @@ pub enum RoleJob {
 pub fn spawn(
     client: Arc<Client>,
     priority: Linked<Event>,
-) -> (mpsc::Sender<(RoleJob, Span)>, JoinHandle<()>) {
-    let (jobs, mut queue) = mpsc::channel::<(RoleJob, Span)>(256);
+) -> (mpsc::Sender<Traced<RoleJob>>, JoinHandle<()>) {
+    let (jobs, mut queue) = mpsc::channel::<Traced<RoleJob>>(256);
     let syncer = RoleSyncer::new(client);
     let worker = tokio::spawn(async move {
-        while let Some((job, span)) = queue.recv().await {
+        while let Some(Traced { job, span }) = queue.recv().await {
             async {
                 let event = match job {
                     RoleJob::Sync {
