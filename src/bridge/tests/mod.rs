@@ -73,6 +73,7 @@ mod restarts;
 mod returning_players;
 mod roles;
 mod setting_entries;
+mod setting_forms;
 mod settings;
 mod setup;
 mod skyblock_lookups;
