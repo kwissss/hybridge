@@ -38,6 +38,7 @@ use crate::discord::post::Poster;
 use crate::effects::Effects;
 use crate::heads::Heads;
 use crate::instruments::Instruments;
+use crate::spans::EventSpans;
 use crate::store::Store;
 use crate::telemetry::Telemetry;
 
@@ -169,6 +170,7 @@ async fn main() -> ExitCode {
         store_jobs,
         logout,
         instruments: Instruments::new(),
+        event_spans: EventSpans::default(),
         stopping: false,
     };
     let _ = shutdown.send(Event::CheckKey).await;
@@ -323,6 +325,7 @@ async fn run_core(
         // The core does not log, so an event without actions would be an empty span.
         if !actions.is_empty() {
             let span = spans::event(name, &fields, actions.len(), cause);
+            effects.event_spans.record(now, &span);
             async {
                 for action in actions {
                     match spans::action(&action) {

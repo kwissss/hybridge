@@ -281,6 +281,7 @@ fn heard(core: &mut Core, event: Event, now: Instant) -> (Vec<Action>, Vec<Actio
     }
     actions
         .into_iter()
+        .filter(|action| !matches!(action, Action::SentFromQueue { .. }))
         .partition(|action| !matches!(action, Action::SendInGame(_)))
 }
 

@@ -132,7 +132,11 @@ fn bridge_account_goes_to_limbo_on_connect() {
     let at = |ms| start + Duration::from_millis(ms);
     let steps = [
         (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
-        (Event::Connected(Side::Minecraft), 2000, vec![online_line()]),
+        (
+            Event::Connected(Side::Minecraft),
+            2000,
+            vec![online_line(), from_queue(at(0))],
+        ),
         (Event::Disconnected(Side::Minecraft), 3000, vec![]),
         (Event::Connected(Side::Minecraft), 4000, vec![limbo()]),
     ];

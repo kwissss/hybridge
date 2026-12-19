@@ -18,6 +18,8 @@ struct Line {
     reply: bool,
     // The chat of a relayed message, on its last part only, so the message counts once.
     relayed: Option<Chat>,
+    // The time of the event that queued the line.
+    queued: Option<Instant>,
 }
 
 // The last send. Hypixel answers a send at once, so a rejection belongs to it.
@@ -29,6 +31,8 @@ struct InFlight {
 
 pub(super) struct Sent {
     pub(super) line: String,
+    // Only when an earlier event queued the line.
+    pub(super) queued: Option<Instant>,
     // The ⏳ goes away with the last part of a message.
     pub(super) reactions: Vec<Action>,
 }
@@ -47,9 +51,15 @@ pub(super) struct SendQueue {
     just_queued: Option<MessageRef>,
     // Each repeated reply gets a new mark, so the next one is no repeat either.
     repeat_marks: u32,
+    // The time of the event that the core handles, which names that event.
+    event: Option<Instant>,
 }
 
 impl SendQueue {
+    pub(super) fn event(&mut self, now: Instant) {
+        self.event = Some(now);
+    }
+
     fn push_line(
         &mut self,
         text: String,
@@ -63,6 +73,7 @@ impl SendQueue {
             last_part,
             reply,
             relayed: None,
+            queued: self.event,
         });
     }
 
@@ -84,6 +95,7 @@ impl SendQueue {
                 last_part,
                 reply: false,
                 relayed: last_part.then_some(chat),
+                queued: self.event,
             });
         }
         self.just_queued = Some(origin);
@@ -98,6 +110,7 @@ impl SendQueue {
                 last_part: true,
                 reply: false,
                 relayed: None,
+                queued: self.event,
             });
         }
     }
@@ -141,6 +154,7 @@ impl SendQueue {
         }
         Some(Sent {
             line: line.text,
+            queued: line.queued.filter(|&queued| queued != now),
             reactions,
         })
     }
@@ -261,6 +275,7 @@ impl Core {
         };
         self.runner.sent(&sent.line, now);
         let mut actions = vec![Action::SendInGame(in_game::game_safe(&sent.line))];
+        actions.extend(sent.queued.map(|queued| Action::SentFromQueue { queued }));
         actions.extend(sent.reactions);
         actions
     }

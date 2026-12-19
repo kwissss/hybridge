@@ -177,6 +177,12 @@ impl Poster {
             .await
     }
 
+    pub async fn prepare_webhook(&self, channel: NonZeroU64) {
+        if let Some(application) = self.application_id().await {
+            self.webhooks.prepare(application, channel).await;
+        }
+    }
+
     pub async fn delete_message(&self, message: MessageRef) {
         let request =
             (self.client).delete_message(Id::from(message.channel), Id::from(message.message));

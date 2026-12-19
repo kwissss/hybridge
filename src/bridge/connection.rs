@@ -181,6 +181,8 @@ impl Core {
     pub(super) fn set_connection(&mut self, side: Side, up: bool, now: Instant) -> Vec<Action> {
         let logout = self.logout_reply.is_some();
         let account = self.bridge_account.name();
+        let first_discord =
+            side == Side::Discord && up && !self.connections.came_up.contains(&side);
         let Some(transition) = self.connections.set(side, up, logout, account, now) else {
             return vec![];
         };
@@ -199,6 +201,9 @@ impl Core {
         actions.extend(transition.readiness.map(Action::SetReadiness));
         if let Some((text, color)) = transition.notice {
             actions.extend(self.notice(text, color));
+        }
+        if first_discord {
+            actions.extend(self.prepare_webhooks());
         }
         actions
     }

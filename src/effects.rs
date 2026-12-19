@@ -17,6 +17,7 @@ use crate::discord::post::{Poster, Sent};
 use crate::discord::role_sync::RoleJob;
 use crate::instruments::Instruments;
 use crate::minecraft::ToMinecraft;
+use crate::spans::EventSpans;
 use crate::store::StoreJob;
 use crate::telemetry::{self, Linked};
 
@@ -49,6 +50,7 @@ pub struct Effects {
     pub store_jobs: mpsc::Sender<(StoreJob, Span)>,
     pub logout: mpsc::Sender<()>,
     pub instruments: Instruments,
+    pub event_spans: EventSpans,
     pub stopping: bool,
 }
 
@@ -183,6 +185,14 @@ impl Effects {
                     .await;
             }
             Action::SendInGame(text) => self.to_game(ToMinecraft::Send(text, Span::current())),
+            // The posts must not wait for the lookup. The lock of the webhooks keeps a post to the
+            // same channel from making a second webhook meanwhile.
+            Action::PrepareWebhook(channel) => {
+                let poster = self.poster.clone();
+                tokio::spawn(
+                    async move { poster.prepare_webhook(channel).await }.in_current_span(),
+                );
+            }
             // A full queue holds a /logout already, so a second adds nothing.
             Action::Logout => {
                 let _ = self.logout.try_send(());
@@ -361,6 +371,7 @@ impl Effects {
             }
             Action::SetAccountState(state) => self.instruments.account_state(state),
             Action::RelayedToGame(chat) => self.instruments.relayed(Side::Minecraft, chat, 1),
+            Action::SentFromQueue { queued } => self.event_spans.link(queued),
             Action::LogUnhandled { line, count } => {
                 info!(target: "hybridge::unhandled", line, count, "unhandled line");
             }

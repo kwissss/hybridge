@@ -1,3 +1,6 @@
+use std::collections::VecDeque;
+use std::time::Instant;
+
 use opentelemetry::trace::{SpanContext, TraceContextExt, TraceId};
 use tracing::field::Empty;
 use tracing::{Span, info_span};
@@ -62,6 +65,33 @@ pub fn event(name: &'static str, fields: &Fields, actions: usize, cause: SpanCon
     span
 }
 
+// A line can wait in the send queue through a disconnect, but the record stays small. A line
+// that waited longer than this many events with a span goes without a link.
+const KEPT_EVENT_SPANS: usize = 1024;
+
+// The spans of recent events by the time that the core handled each, so a line that the core
+// sends from its send queue links to the event that queued it. Each event takes a new time, so
+// the time names one event, and the times come in order.
+#[derive(Default)]
+pub struct EventSpans(VecDeque<(Instant, SpanContext)>);
+
+impl EventSpans {
+    pub fn record(&mut self, at: Instant, span: &Span) {
+        if self.0.len() == KEPT_EVENT_SPANS {
+            self.0.pop_front();
+        }
+        let context = span.context().span().span_context().clone();
+        self.0.push_back((at, context));
+    }
+
+    // The link goes on the current span, which is the span of the event that sends the line.
+    pub fn link(&self, queued: Instant) {
+        if let Ok(index) = self.0.binary_search_by_key(&queued, |(at, _)| *at) {
+            Span::current().add_link(self.0[index].1.clone());
+        }
+    }
+}
+
 // An action that only records a metric or writes a log line gets no span, and its line goes
 // under the event's span.
 pub fn action(action: &Action) -> Option<Span> {
@@ -69,6 +99,7 @@ pub fn action(action: &Action) -> Option<Span> {
         action,
         Action::SetAccountState(_)
             | Action::RelayedToGame(_)
+            | Action::SentFromQueue { .. }
             | Action::LogUnhandled { .. }
             | Action::SetReadiness(_)
     ) {
@@ -94,6 +125,7 @@ pub fn action(action: &Action) -> Option<Span> {
             span.record("hybridge.messages", i64::from(messages));
         }
         Action::PostCard { channel, .. }
+        | Action::PrepareWebhook(channel)
         | Action::Reply { channel, .. }
         | Action::Post {
             post: Post::Card { channel, .. },

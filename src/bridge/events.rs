@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::num::NonZeroU64;
+use std::time::Instant;
 
 use super::{
     BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, Link, MessageRef, Panel,
@@ -287,6 +288,13 @@ pub enum Action {
     },
     SetReadiness(bool),
     SendInGame(String),
+    // Finds or makes the webhook of a bridge channel ahead of its first post as the player.
+    PrepareWebhook(NonZeroU64),
+    // The line sent in this event waited in the send queue since the event at this time, which
+    // the adapter links to.
+    SentFromQueue {
+        queued: Instant,
+    },
     // A card that answers one Discord message, as a Discord reply to it.
     Reply {
         channel: NonZeroU64,

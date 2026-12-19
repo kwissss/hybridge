@@ -6,9 +6,10 @@ use super::cards::{RED, alert, chat_line_head, escaped, unix};
 use super::chat_authors::Author;
 use super::chat_look::{LineAuthor, Look, Shape};
 use super::directory::valid_player_name;
+use super::disabled::Feature;
 use super::head_emojis::HEAD_GAP;
 use super::posts::Owner;
-use super::{Action, Card, Chat, Core, MessageRef, PlayerUuid, Post, Relayed};
+use super::{Action, Card, Chat, ChatLook, Core, MessageRef, PlayerUuid, Post, Relayed};
 
 // Hypixel shows players without a rank in gray.
 pub const NO_RANK_COLOR: u32 = 0xAAAAAA;
@@ -295,6 +296,18 @@ impl Core {
                 *waiting = author;
             }
         }
+    }
+
+    // A change of the look or a channel later leaves the lookup to the first post.
+    pub(super) fn prepare_webhooks(&self) -> Vec<Action> {
+        if self.settings.chat_look() != ChatLook::AsPlayer || !self.can_run(Feature::ChatLook) {
+            return vec![];
+        }
+        [Chat::Guild, Chat::Officer]
+            .into_iter()
+            .filter_map(|chat| self.bridge_channel(chat))
+            .map(Action::PrepareWebhook)
+            .collect()
     }
 
     pub(super) fn forget_webhook_refusal(&mut self, channel: NonZeroU64) {
