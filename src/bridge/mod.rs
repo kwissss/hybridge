@@ -25,6 +25,7 @@ mod directory_answers;
 mod disabled;
 mod discord_access;
 mod durations;
+mod event_routes;
 mod events;
 mod fetch_queue;
 mod game_permissions;
@@ -52,6 +53,7 @@ mod lookups;
 mod member_card;
 mod member_list;
 mod members_page;
+mod message_ref;
 mod motd;
 mod motd_schedule;
 mod mute_sync;
@@ -106,7 +108,7 @@ pub use bans::Ban;
 use bans::Bans;
 use bridge_account::BridgeAccount;
 pub use cards::{Card, CardHead};
-use cards::{GREEN, RED, YELLOW, alert, login_prompt, notice, notification};
+use cards::{GREEN, RED, YELLOW, alert, notice, notification};
 pub use cards::{head, unix};
 use chat_authors::ChatAuthors;
 pub use chat_line::Chat;
@@ -159,6 +161,7 @@ use lookup_answers::LookupCommands;
 use lookups::Lookups;
 use member_list::MemberList;
 use members_page::Members;
+pub use message_ref::MessageRef;
 use motd::Motd;
 pub use motd_schedule::MotdSchedule;
 use mute_sync::Mutes;
@@ -207,38 +210,6 @@ const ONLINE_LINE: &str = "gc The bridge is online.";
 struct OnlineRequest {
     requesters: Vec<(Requester, commands::online::OnlineOptions)>,
     list: OnlineList,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct MessageRef {
-    pub channel: NonZeroU64,
-    pub message: NonZeroU64,
-}
-
-impl MessageRef {
-    fn reply(self, card: Card) -> Action {
-        Action::Reply {
-            channel: self.channel,
-            message: self.message,
-            card,
-        }
-    }
-
-    fn react(self, emoji: &'static str) -> Action {
-        Action::AddReaction {
-            channel: self.channel,
-            message: self.message,
-            emoji,
-        }
-    }
-
-    fn unreact(self, emoji: &'static str) -> Action {
-        Action::RemoveReaction {
-            channel: self.channel,
-            message: self.message,
-            emoji,
-        }
-    }
 }
 
 const ONLINE: &str = "The bridge is online.";
@@ -449,88 +420,6 @@ impl Core {
                     *channel = self.settings.guild_channel();
                 }
                 _ => {}
-            }
-        }
-    }
-
-    fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
-        match event {
-            Event::ChatLine(ChatText { text: line, colors }) => {
-                if let Some(actions) = self.in_flight_line(&line, &colors, now) {
-                    return actions;
-                }
-                if chat_line::parse(&line).is_none() {
-                    return self.unhandled.came(line, now).into_iter().collect();
-                }
-                self.chat_line(line, &colors, None, now)
-            }
-            Event::SlashCommand(command) => self.slash_command(command, now),
-            Event::Autocomplete(request) => self.suggest(request),
-            Event::Connected(side) => self.set_connection(side, true, now),
-            Event::Disconnected(side) => self.set_connection(side, false, now),
-            Event::BridgeAccount { name, uuid } => {
-                self.bridge_account.logged_in(name, uuid);
-                vec![]
-            }
-            Event::Tick => vec![],
-            Event::ButtonPress(press) => self.button_pressed(press, now),
-            Event::ModalSubmit(submit) => self.modal_submitted(submit, now),
-            Event::PanelInput(input) => {
-                let started = self.config_used(input.server, now);
-                let mut actions = self.panel_input(input, now);
-                actions.extend(started);
-                actions
-            }
-            Event::BotAccess { server, access } => self.bot_access(server, access, now),
-            Event::Fetched(fetched) => self.fetched(fetched, now),
-            Event::CheckKey if self.settings.lookups() => {
-                let outcomes = self.lookups.check_key();
-                self.hypixel_outcomes(outcomes, now)
-            }
-            Event::CheckKey => vec![],
-            Event::Closed(reason) => self.closed(&reason),
-            Event::Problem(problem) => vec![Action::alert(alert(problem, RED))],
-            Event::LoginPrompt(link) => {
-                let mut actions = vec![Action::alert(login_prompt(&link))];
-                self.bridge_account.prompted(link.clone());
-                if let Some(token) = self.logout_reply.take() {
-                    let text = format!("Open {link} and log in with the bridge account.");
-                    actions.push(Action::EditResponse {
-                        token,
-                        card: Card::titled(commands::guild::LOGOUT.title, &text, YELLOW),
-                    });
-                }
-                actions
-            }
-            Event::ShuttingDown => {
-                let mut actions =
-                    vec![Action::alert(alert("Hybridge is stopping.".into(), YELLOW))];
-                actions.extend(self.close_all_panels());
-                actions.extend(self.post_all_batches());
-                actions.extend(self.send_queue.drop_all());
-                if self.connections.ready() {
-                    actions.extend(self.notice(OFFLINE, RED));
-                }
-                actions
-            }
-            Event::DiscordMessage(message) => self.discord_message(*message, now),
-            Event::MemberFound { username, search } => self.member_found(&username, search, now),
-            Event::DirectMessageFailed(link) => self.link_notice_failed(link),
-            Event::MemberRoles { member, roles } => self.member_roles_read(member, roles),
-            Event::NicknameRefused(member) => {
-                self.nickname_refused(member);
-                vec![]
-            }
-            Event::Posted { tag, message } => self.posted(tag, message, now),
-            Event::WebhookRefused(tag) => self.post_refused(tag, now),
-            Event::Written(result) => self.written(result),
-            Event::HeadEmojis(emojis) => {
-                self.head_emojis_listed(emojis);
-                vec![]
-            }
-            Event::HeadEmojiUploaded { uuid, emoji } => {
-                self.head_emoji_uploaded(uuid, emoji);
-                vec![]
             }
         }
     }
