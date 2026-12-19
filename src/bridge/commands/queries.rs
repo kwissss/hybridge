@@ -150,19 +150,21 @@ impl Output {
     pub(in crate::bridge) fn read(&mut self, line: &ClassifiedLine) -> Option<Read> {
         // Only the dot's color shows whether a member is online.
         let online = chat_line::online_members(&line.text, &line.colors);
-        let lines = line.text.lines().map(|text| text.trim_end().to_string());
+        let mut lines: Vec<String> = (line.text.lines())
+            .map(|text| text.trim_end().to_string())
+            .collect();
         if let Some(start) = line
             .boundaries
             .first()
             .filter(|_| line.starts_at_boundary())
         {
             // A packet that opens the output with lines in it holds the whole output.
-            if !line.text.is_empty() {
+            if !lines.is_empty() {
                 self.online.extend(online);
                 let end = line.boundaries.get(1);
                 self.whole = end.is_some();
-                let end = end.map_or(usize::MAX, |end| end.after);
-                self.lines = start.title.iter().cloned().chain(lines.take(end)).collect();
+                lines.truncate(end.map_or(usize::MAX, |end| end.after));
+                self.lines = start.title.iter().cloned().chain(lines).collect();
                 return Some(self.done());
             }
             if !self.open {
