@@ -31,6 +31,7 @@ mod event_routes;
 mod events;
 mod fetch_queue;
 mod game_permissions;
+mod game_text;
 mod guild_api;
 mod guild_data;
 mod guild_notifications;

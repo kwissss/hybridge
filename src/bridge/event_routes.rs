@@ -8,7 +8,9 @@ impl Core {
     pub(super) fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
         match event {
             Event::ChatLine(ChatText { text, colors }) => {
-                let line = ClassifiedLine::new(text, colors);
+                let Some(line) = ClassifiedLine::new(&text, &colors) else {
+                    return vec![];
+                };
                 if let Some(actions) = self.in_flight_line(&line, now) {
                     return actions;
                 }

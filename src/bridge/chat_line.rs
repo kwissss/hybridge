@@ -1,3 +1,4 @@
+use super::game_text::{self, Boundary, GameText};
 use super::guild_ranks::Rank;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -131,20 +132,32 @@ pub struct ClassifiedLine {
     // The colors that start at byte offsets of the text.
     pub colors: Vec<(usize, u32)>,
     pub chat: Option<ChatLine>,
-    // A dashed frame line, or a packet that starts with one.
-    pub framed: bool,
+    // Where an answer starts or ends in the packet.
+    pub boundaries: Vec<Boundary>,
 }
 
 impl ClassifiedLine {
-    pub fn new(text: String, colors: Vec<(usize, u32)>) -> Self {
+    // None for a packet that holds neither text nor a boundary.
+    pub fn new(text: &str, colors: &[(usize, u32)]) -> Option<Self> {
+        let GameText {
+            text,
+            colors,
+            boundaries,
+        } = game_text::read(text, colors)?;
         let chat = account_joined(&text, &colors).or_else(|| parse(&text));
-        let framed = frame(&text).is_some();
-        Self {
+        Some(Self {
             text,
             colors,
             chat,
-            framed,
-        }
+            boundaries,
+        })
+    }
+
+    // The packet starts with a boundary, so it opens an answer or closes one.
+    pub fn framed(&self) -> bool {
+        self.boundaries
+            .first()
+            .is_some_and(|start| start.after == 0)
     }
 
     // A private message or party chat is no answer either, as a player chooses its text.
@@ -155,21 +168,9 @@ impl ClassifiedLine {
         }
     }
 
-    // The parts of the packet without Hypixel's dashed frame, which it sometimes glues to a
-    // reply.
     pub fn parts(&self) -> impl Iterator<Item = &str> {
-        self.text
-            .lines()
-            .map(|part| part.trim().trim_end_matches('-'))
-            .filter(|part| !part.is_empty())
+        self.text.lines().map(str::trim)
     }
-}
-
-// A frame line is dashes, or dashes around a title, as in "-----  Guild: MOTD  -----".
-pub fn frame(line: &str) -> Option<&str> {
-    let line = line.trim();
-    line.starts_with("----------")
-        .then(|| line.trim_matches(|c| c == '-' || c == ' '))
 }
 
 // Whether a guild notification is good or bad news for the guild.
@@ -428,7 +429,7 @@ fn parse_notification(line: &str) -> Option<ChatLine> {
     event(*kind, line, player, *tone)
 }
 
-// Hypixel frames guild news with dashed lines, sometimes in the same chat packet.
+// Hypixel frames guild news, sometimes in the same chat packet.
 fn guild_news(line: &str) -> Option<ChatLine> {
     let news = |text: &str, player: Option<&str>| {
         Some(ChatLine::GuildNotification {
@@ -463,7 +464,7 @@ fn other_chat(line: &str) -> bool {
         })
 }
 
-// Hypixel frames some replies with dashed lines in the same chat packet.
+// Hypixel frames some replies in the same chat packet.
 pub fn rejection(line: &str) -> Option<Rejection> {
     line.lines().find_map(|part| {
         REJECTIONS
@@ -483,7 +484,7 @@ pub fn parse(line: &str) -> Option<ChatLine> {
     if let Some(left) = account_left(line) {
         return Some(left);
     }
-    // Hypixel frames a join request with dashed lines and a hint to accept it.
+    // Hypixel frames a join request with a hint to accept it.
     let request = line
         .lines()
         .map(str::trim)
