@@ -247,6 +247,7 @@ impl Batch {
         Card {
             color: self.look.color(self.speaker.colors),
             head: None,
+            waits: None,
             sections,
             buttons: Vec::new(),
             footnote: None,
@@ -281,16 +282,12 @@ impl Batch {
             Shape::Card { head, .. } => {
                 let mut sections = vec![self.title(), text];
                 sections.extend(self.footer(&format!("<t:{}:t>", unix(at))));
-                let head = match head {
-                    HeadSize::Off => None,
-                    HeadSize::Small => self.author.head(),
-                    HeadSize::Large => self.author.thumbnail(),
-                };
-                RelayedLines::Card(Card {
-                    head,
+                let mut card = Card {
                     spaced: true,
                     ..self.card(sections)
-                })
+                };
+                self.author.show_head(head, &mut card);
+                RelayedLines::Card(card)
             }
             Shape::AsPlayer { card: true } => RelayedLines::PlayerCard {
                 player: self.as_player(avatar),

@@ -3,7 +3,8 @@ use std::time::{Instant, SystemTime};
 use super::commands::link::LINK;
 use super::commands::{Definition, Invocation};
 use super::directory::{Player, Unknown, Waiting};
-use super::{Action, Caller, CardHead, Chat, Core, PlayerUuid};
+use super::head_emojis::HeadWait;
+use super::{Action, Caller, Card, CardHead, Chat, Core, HeadSize, PlayerUuid};
 
 // The chat lines from the game that wait for the UUID of their author, one lookup for each line.
 #[derive(Default)]
@@ -31,19 +32,17 @@ pub(super) enum Author {
 }
 
 impl Author {
-    pub fn head(self) -> Option<CardHead> {
-        match self {
-            Author::Finding(number) => Some(CardHead::ChatLine(number)),
-            Author::Found(uuid) => Some(CardHead::Emoji(uuid)),
-            Author::Unknown => None,
-        }
-    }
-
-    pub fn thumbnail(self) -> Option<CardHead> {
-        match self {
-            Author::Finding(number) => Some(CardHead::ChatLineThumbnail(number)),
-            Author::Found(uuid) => Some(CardHead::Thumbnail(uuid)),
-            Author::Unknown => None,
+    pub fn show_head(self, size: HeadSize, card: &mut Card) {
+        match (self, size) {
+            (_, HeadSize::Off) | (Author::Unknown, _) => {}
+            (Author::Finding(number), HeadSize::Small) => {
+                card.waits = Some(HeadWait::ChatLine(number));
+            }
+            (Author::Found(uuid), HeadSize::Small) => card.waits = Some(HeadWait::Emoji(uuid)),
+            (Author::Finding(number), HeadSize::Large) => {
+                card.waits = Some(HeadWait::ChatLineThumbnail(number));
+            }
+            (Author::Found(uuid), HeadSize::Large) => card.head = Some(CardHead::Thumbnail(uuid)),
         }
     }
 }
@@ -86,9 +85,10 @@ impl Core {
             Err(_) => Author::Unknown,
         };
         self.chat_post_author_found(line.number, author);
-        self.held_card_found(CardHead::ChatLine(line.number), author.head(), Vec::new());
-        let waits = CardHead::ChatLineThumbnail(line.number);
-        self.held_card_found(waits, author.thumbnail(), Vec::new());
+        let uuid = found.as_ref().ok().map(|player| player.uuid);
+        self.held_card_found(HeadWait::ChatLine(line.number), uuid, Vec::new());
+        let waits = HeadWait::ChatLineThumbnail(line.number);
+        self.held_card_found(waits, uuid, Vec::new());
         let mut actions = Vec::new();
         if let Ok(player) = &found {
             actions.extend(self.seen_found(player.uuid, line.at, true));
