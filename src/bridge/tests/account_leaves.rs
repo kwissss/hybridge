@@ -99,3 +99,17 @@ fn a_join_after_a_kick_reads_the_member_list_again() {
         [Action::SendInGame("g members".into()), online_line()]
     );
 }
+
+#[test]
+fn the_accounts_own_kick_during_a_query_still_puts_it_outside_a_guild() {
+    let (mut core, now) = in_guild_core();
+    let asked = core.handle(slash("list", 9, "t0"), now);
+    assert!(asked.contains(&Action::SendInGame("g members".into())));
+    let framed = format!(
+        "-----------------------------------------------------\n{KICKED}\n-----------------------------------------------------"
+    );
+    assert!(
+        core.handle(line(&framed), now)
+            .contains(&Action::SetAccountState(AccountState::OutsideGuild))
+    );
+}

@@ -149,8 +149,17 @@ impl Output {
     // Chat and guild notifications between the frames are no output: they take their usual
     // way, so officer chat never shows in a public answer.
     pub(in crate::bridge) fn read(&mut self, line: &str, colors: &[(usize, u32)]) -> Option<Read> {
-        // An invitation comes framed like output.
-        if matches!(chat_line::parse(line), Some(ChatLine::Invitation { .. })) {
+        // These come framed like output, or between its frames.
+        if matches!(
+            chat_line::parse_colored(line, colors),
+            Some(
+                ChatLine::Invitation { .. }
+                    | ChatLine::OfflineInvitations(_)
+                    | ChatLine::JoinRequest { .. }
+                    | ChatLine::AccountJoined { .. }
+                    | ChatLine::AccountLeft { .. }
+            )
+        ) {
             return None;
         }
         // Only the dot's color shows whether a member is online.
