@@ -1,5 +1,5 @@
 use super::joining_page::private_text;
-use super::members_page::{edited, feed, four_members};
+use super::members_page::{edited, feed, four_members, list_of, listed};
 use super::panel::{click, input, linked_pages, panel_of, text, values};
 use super::setting_entries::audits;
 use super::*;
@@ -153,14 +153,71 @@ fn admins_protect_a_rank_with_its_button() {
     assert_eq!(
         ranks,
         [
+            (
+                "Guild Master",
+                "cfg:900:purge:protect:Guild Master",
+                Style::Secondary
+            ),
             ("Officer", "cfg:900:purge:protect:Officer", Style::Success),
             ("Member", "cfg:900:purge:protect:Member", Style::Secondary),
         ]
+    );
+    assert!(
+        !text(panel).contains("can't kick anyone yet"),
+        "{}",
+        text(panel)
     );
     let actions = core.handle(click("purge:protect:Officer", &[], "b2"), later);
     assert_eq!(
         audits(&actions),
         ["Protected ranks · Members › Purge\n**Before:** Officer\n**After:** none"]
+    );
+}
+
+// The bridge account holds the guild's lowest rank, so it can kick nobody yet.
+#[test]
+fn protection_is_set_for_every_rank_before_the_bridge_account_can_kick() {
+    let (mut core, now) = ready_core();
+    let opened = admin_opens(&mut core, now);
+    sends_over_time(&mut core, opened, now);
+    let later = now + Duration::from_secs(6);
+    let list = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[MVP++] Notch ●  ", &[false]),
+        line(""),
+        line("                             -- Warden --"),
+        listed("Alex ●  ", &[true]),
+        line(""),
+        line("                             -- New_Sprout --"),
+        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+    ]);
+    feed(&mut core, list, later);
+    let page = core.handle(click("area:purge", &[], "b1"), later);
+    let panel = panel_of(&page);
+    let ranks: Vec<_> = buttons(panel)
+        .into_iter()
+        .filter(|(_, id, _)| id.contains(":protect:"))
+        .map(|(label, _, style)| (label, style))
+        .collect();
+    assert_eq!(
+        ranks,
+        [
+            ("Guild Master", Style::Secondary),
+            ("Warden", Style::Secondary),
+            ("New_Sprout", Style::Secondary),
+        ]
+    );
+    let shown = text(panel);
+    assert!(
+        shown.contains(
+            "-# The bridge account's rank, New\\_Sprout, can't kick anyone yet. Protected ranks take effect once it has a higher rank."
+        ),
+        "{shown}"
+    );
+    let actions = core.handle(click("purge:protect:Warden", &[], "b2"), later);
+    assert_eq!(
+        audits(&actions),
+        ["Protected ranks · Members › Purge\n**Before:** none\n**After:** Warden"]
     );
 }
 

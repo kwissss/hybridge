@@ -74,9 +74,18 @@ impl Core {
         if self.settings.locked(key).is_some() {
             return rows;
         }
-        let picker = self.rank_picker(self.settings.protected_ranks());
+        let picker = self.every_rank_picker(self.settings.protected_ranks());
         rows.blocks
             .extend(picker.note.map(|note| Block::Text(note.into())));
+        let reach = self.rank_reach();
+        if let Some(own) = reach.account()
+            && reach.ranks().is_empty()
+        {
+            rows.blocks.push(Block::Text(format!(
+                "-# The bridge account's rank, {}, can't kick anyone yet. Protected ranks take effect once it has a higher rank.",
+                escaped(self.guild_ranks().rank(own).as_str())
+            )));
+        }
         rows.blocks
             .extend(picker.buttons(panel, Area::Purge, "protect"));
         rows

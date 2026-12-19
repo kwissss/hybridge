@@ -117,7 +117,7 @@ A feature that the bridge does not run because it lacks a permission: on Discord
 _Avoid_: Warning, broken feature, missing permission alert
 
 **Rank picker**:
-The guild's ranks on a page, for an admin to choose from: the protected ranks, the rank roles, a rank ceiling, or the ranks of the rank rules. It lists the guild's ranks in their order, highest first, then each chosen rank that the guild does not have. It matches a rank in any case, as Hypixel does, and shows the guild's spelling. The pickers of the protected ranks, a rank ceiling, and the rank rules offer only the ranks in the rank reach. Until the bridge reads the member list, a note says that the ranks are on their way, or, while the bridge is not connected to Hypixel, that they show once it is.
+The guild's ranks on a page, for an admin to choose from: the protected ranks, the rank roles, a rank ceiling, or the ranks of the rank rules. It lists the guild's ranks in their order, highest first, then each chosen rank that the guild does not have. It matches a rank in any case, as Hypixel does, and shows the guild's spelling. The pickers of a rank ceiling and the rank rules offer only the ranks in the rank reach. The pickers of the protected ranks and the rank roles offer every rank, so admins can protect a rank before the bridge account can kick anyone. Until the bridge reads the member list, a note says that the ranks are on their way, or, while the bridge is not connected to Hypixel, that they show once it is.
 _Avoid_: Rank selector, rank menu
 
 **MOTD**:
@@ -301,7 +301,7 @@ The highest guild rank that an officer may give with /invite, /setrank, /promote
 _Avoid_: Rank cap, max rank
 
 **Rank reach**:
-The ranks that the bridge account can give, and the members that it can kick or move: those below its own rank, because Hypixel holds it to them. Until the member list names the bridge account's rank, the rank reach holds nobody, so the rank pickers and the rank suggestions offer no rank, and the purge and a rank change answer "The bridge account's guild rank is not known yet."
+The ranks that the bridge account can give, and the members that it can kick or move: those below its own rank, because Hypixel holds it to them. Until the member list names the bridge account's rank, the rank reach holds nobody, so the pickers of a rank ceiling and the rank rules and the rank suggestions offer no rank, and the purge and a rank change answer "The bridge account's guild rank is not known yet."
 _Avoid_: Account rank, kickable ranks
 
 **Rank ceiling**:
@@ -329,7 +329,7 @@ A rule that a guild member must meet to stay off the purge list: at most a numbe
 _Avoid_: Requirement, activity check
 
 **Protected rank**:
-A guild rank whose members are never on the purge list. Admins pick the protected ranks on the Purge page.
+A guild rank whose members are never on the purge list. Admins pick the protected ranks on the Purge page from every guild rank. While the bridge account's rank reaches no rank, a note under the picker says that its rank can't kick anyone yet and that the protected ranks take effect once it has a higher rank.
 _Avoid_: Exempt rank, immune rank
 
 **Automatic ranks**:
