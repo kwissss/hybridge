@@ -171,7 +171,8 @@ pub(super) const MC_GREEN: u32 = 0x55FF55;
 
 const MC_GOLD: u32 = 0xFFAA00;
 
-// Reported, not captured: what Hypixel shows the joiner, raw `§aYou joined §6MyGuild§a!`.
+// Captured on 2026-12-19, with a made-up guild name: what Hypixel shows the joiner, raw
+// `§aYou joined §6MyGuild§a!`.
 pub(super) fn you_joined() -> Event {
     Event::ChatLine(ChatText {
         text: "You joined MyGuild!".into(),
