@@ -44,13 +44,15 @@ macro_rules! settings {
 
             pub fn get(&self, key: Key) -> SettingValue {
                 match key {
-                    $(Key::$key => SettingValue::$kind(self.$member.clone()),)*
+                    $(Key::$key => setting_value!($kind($type), self.$member.clone()),)*
                 }
             }
 
             pub fn set(&mut self, key: Key, value: SettingValue) {
                 match (key, value) {
-                    $((Key::$key, SettingValue::$kind(value)) => self.$member = value,)*
+                    $((Key::$key, SettingValue::$kind(value, ..)) => {
+                        self.$member = member_value!($kind, value)
+                    })*
                     (key, value) => unreachable!("{value:?} is not a value of {key:?}"),
                 }
             }
@@ -59,13 +61,13 @@ macro_rules! settings {
         impl Key {
             pub fn default_value(self) -> SettingValue {
                 match self {
-                    $(Key::$key => SettingValue::$kind($default),)*
+                    $(Key::$key => setting_value!($kind($type), $default),)*
                 }
             }
 
             pub fn kind(self) -> SettingKind {
                 match self {
-                    $(Key::$key => SettingKind::$kind,)*
+                    $(Key::$key => setting_kind!($kind($type)),)*
                 }
             }
 
@@ -84,6 +86,34 @@ macro_rules! settings {
 
         #[cfg(test)]
         builders!($($member $builder: $type),*);
+    };
+}
+
+// A pick-one setting's member holds its own type, and its value holds the choice.
+macro_rules! setting_value {
+    (Pick($type:ty), $value:expr) => {
+        SettingValue::Pick(PickOne::choice($value), <$type as PickOne>::CHOICES)
+    };
+    ($kind:ident($type:ty), $value:expr) => {
+        SettingValue::$kind($value)
+    };
+}
+
+macro_rules! member_value {
+    (Pick, $value:ident) => {
+        picked($value)
+    };
+    ($kind:ident, $value:ident) => {
+        $value
+    };
+}
+
+macro_rules! setting_kind {
+    (Pick($type:ty)) => {
+        SettingKind::Pick(<$type as PickOne>::CHOICES)
+    };
+    ($kind:ident($type:ty)) => {
+        SettingKind::$kind
     };
 }
 
@@ -117,4 +147,4 @@ macro_rules! builders {
 
 #[cfg(test)]
 pub(super) use builders;
-pub(super) use {getter, settings};
+pub(super) use {getter, member_value, setting_kind, setting_value, settings};

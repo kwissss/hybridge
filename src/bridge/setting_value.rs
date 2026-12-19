@@ -2,10 +2,8 @@ use std::num::NonZeroU64;
 use std::time::Duration;
 
 use super::answer_style::{duration, plural, thousands};
-use super::setting_choices::{pick_one_kind, pick_one_value};
-use super::{
-    ChatColor, ChatLook, HeadSize, LinkEncoder, LoginNotices, PlayerPost, Rank, durations, joining,
-};
+use super::setting_choices::{Choice, Choices};
+use super::{Rank, durations, joining};
 
 // A setting's value by its kind. Each kind reads and writes its text in one way, for the
 // variables, the store, and the forms alike.
@@ -19,12 +17,8 @@ pub enum SettingValue {
     Ranks(Vec<(Rank, NonZeroU64)>),
     Flag(bool),
     Prefix(String),
-    Links(LinkEncoder),
-    Logins(LoginNotices),
-    Look(ChatLook),
-    Head(HeadSize),
-    Post(PlayerPost),
-    Color(ChatColor),
+    // A choice, with its setting's choices for the menu.
+    Pick(Choice, &'static Choices),
     // Shown only as a count.
     Words(Vec<String>),
     RankList(Vec<Rank>),
@@ -50,12 +44,7 @@ pub enum SettingKind {
     Ranks,
     Flag,
     Prefix,
-    Links,
-    Logins,
-    Look,
-    Head,
-    Post,
-    Color,
+    Pick(&'static Choices),
     Words,
     RankList,
     Level,
@@ -136,11 +125,9 @@ impl SettingKind {
                 }
                 Some(SettingValue::Prefix(text.into()))
             }
-            pick_one_kind!() => self
-                .choices()
-                .iter()
-                .find(|choice| choice.word == text)
-                .map(|choice| choice.value.clone()),
+            SettingKind::Pick(choices) => choices
+                .find(text)
+                .map(|choice| SettingValue::Pick(choice, choices)),
             SettingKind::Words => Some(SettingValue::Words(list(text))),
             SettingKind::RankList => Some(SettingValue::RankList(
                 list(text).into_iter().map(Rank::from).collect(),
@@ -189,7 +176,7 @@ impl SettingKind {
             SettingKind::Prefix => {
                 "1 to 5 characters without spaces that don't end in a dot after a letter or digit, such as !"
             }
-            pick_one_kind!() => self.choice_words(),
+            SettingKind::Pick(choices) => choices.words,
             SettingKind::Words | SettingKind::RankList => "a list of words",
             SettingKind::Level => "a SkyBlock level, such as 100, or 0 for none",
             SettingKind::Template => "a welcome message that fits one line of guild chat",
@@ -219,7 +206,7 @@ impl SettingValue {
             ),
             SettingValue::Flag(on) => on.to_string(),
             SettingValue::Prefix(text) | SettingValue::Template(text) => text.clone(),
-            pick_one_value!() => self.choice().word.into(),
+            SettingValue::Pick(choice, _) => choice.word.into(),
             SettingValue::Words(words) => words.join(","),
             SettingValue::RankList(ranks) => joined(ranks, ","),
             SettingValue::Level(level) => level.to_string(),
@@ -299,7 +286,7 @@ impl SettingValue {
             ),
             SettingValue::Flag(on) => if *on { "on" } else { "off" }.into(),
             SettingValue::Prefix(text) | SettingValue::Template(text) => format!("`{text}`"),
-            pick_one_value!() => self.choice().name.into(),
+            SettingValue::Pick(choice, _) => choice.name.into(),
             SettingValue::Words(words) => plural(words.len() as u64, "word"),
             SettingValue::RankList(ranks) => list(ranks.iter().map(ToString::to_string).collect()),
             SettingValue::Level(0) => "none".into(),
