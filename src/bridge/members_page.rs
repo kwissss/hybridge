@@ -65,15 +65,11 @@ impl Core {
         }
         if action == "card" || action == "match" {
             let value = input.values.first().map(String::as_str).unwrap_or_default();
-            match PlayerUuid::parse(value) {
-                Some(uuid) => {
-                    let player = self.shown_name(&uuid).to_string();
-                    self.member_picked(panel, Some(uuid), &player, input);
-                }
-                None if valid_player_name(value) => self.member_picked(panel, None, value, input),
-                None => {}
-            }
-            return Answer::Redraw(vec![]);
+            return match PlayerUuid::parse(value) {
+                Some(uuid) => self.pick_member(panel, Some(uuid), value, input),
+                None if valid_player_name(value) => self.pick_member(panel, None, value, input),
+                None => Answer::Redraw(vec![]),
+            };
         }
         if action == "find" {
             return Answer::Form(PanelResponse::Form {
@@ -93,8 +89,7 @@ impl Core {
             if let [member] = self.matching(part).as_slice() {
                 let (uuid, player) = (member.uuid, member.name.to_string());
                 self.members.found.remove(&panel);
-                self.member_picked(panel, uuid, &player, input);
-                return Answer::Redraw(vec![]);
+                return self.pick_member(panel, uuid, &player, input);
             }
             self.members.found.insert(panel, part.into());
         }
@@ -102,6 +97,26 @@ impl Core {
             self.members.pages.insert(panel, page);
         }
         Answer::Redraw(vec![])
+    }
+
+    // A pending member has no UUID yet, and the card follows the UUID.
+    fn pick_member(
+        &mut self,
+        panel: NonZeroU64,
+        uuid: Option<PlayerUuid>,
+        name: &str,
+        input: &PanelInput,
+    ) -> Answer {
+        match uuid {
+            Some(uuid) => {
+                self.member_picked(panel, uuid, input);
+                Answer::Redraw(vec![])
+            }
+            None => Answer::Refusal(format!(
+                "Hybridge is still looking up {}. Pick them again in a minute.",
+                escaped(name)
+            )),
+        }
     }
 
     fn members_page(&self, panel: NonZeroU64, level: Level) -> Parts<'_> {

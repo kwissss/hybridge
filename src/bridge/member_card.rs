@@ -19,9 +19,7 @@ use super::{Action, Core, FormField, PanelResponse, PlayerUuid, Rank};
 pub(super) struct ShownCard {
     // The pick that opened the card, which its controls and the answers to its actions name.
     id: NonZeroU64,
-    // None for a pending member, whom the directory could not name yet.
-    uuid: Option<PlayerUuid>,
-    player: String,
+    uuid: PlayerUuid,
     // The roles of the member who last used the card, which grey its buttons.
     roles: Vec<NonZeroU64>,
     // The answer to the last action from the card.
@@ -166,14 +164,12 @@ impl Core {
     pub(super) fn member_picked(
         &mut self,
         panel: NonZeroU64,
-        uuid: Option<PlayerUuid>,
-        player: &str,
+        uuid: PlayerUuid,
         input: &PanelInput,
     ) {
         let card = ShownCard {
             id: input.interaction.id,
             uuid,
-            player: player.into(),
             roles: input.roles.clone(),
             line: None,
             asks: None,
@@ -183,43 +179,37 @@ impl Core {
 
     // The card follows the member's UUID, so a new name shows on it.
     fn card_player(&self, shown: &ShownCard) -> String {
-        match &shown.uuid {
-            Some(uuid) => self.shown_name(uuid).to_string(),
-            None => shown.player.clone(),
-        }
+        self.shown_name(&shown.uuid).to_string()
     }
 
     pub(super) fn card_blocks(&self, panel: NonZeroU64) -> Option<Vec<Block>> {
         let shown = self.members.cards.get(&panel)?;
         let uuid = shown.uuid;
         let player = self.card_player(shown);
-        let facts = uuid.map(|uuid| self.member_facts(uuid));
-        let rank = facts.as_ref().and_then(|facts| facts.rank);
+        let facts = self.member_facts(uuid);
         let mut lines = vec![
             format!("## {}", escaped(&player)),
-            format!("Rank **{}**", rank.map_or("not known yet", Rank::as_str)),
+            format!(
+                "Rank **{}**",
+                facts.rank.map_or("not known yet", Rank::as_str)
+            ),
         ];
-        match facts.as_ref().map(|facts| &facts.presence) {
-            Some(Presence::Online) => lines.push("🟢 Online now".into()),
-            Some(Presence::Seen(at)) => lines.push(format!("⚫ Seen <t:{}:R>", unix(*at))),
-            Some(Presence::NotSeen) | None => {}
+        match facts.presence {
+            Presence::Online => lines.push("🟢 Online now".into()),
+            Presence::Seen(at) => lines.push(format!("⚫ Seen <t:{}:R>", unix(at))),
+            Presence::NotSeen => {}
         }
-        lines.push(match facts.as_ref().and_then(|facts| facts.link) {
+        lines.push(match facts.link {
             Some(link) => format!("Linked to <@{}>", link.discord),
             None => "Not linked".into(),
         });
-        if let Some(notice) = facts.as_ref().and_then(|facts| facts.away) {
+        if let Some(notice) = facts.away {
             lines.push(format!("Away until <t:{}:f>", unix(notice.until)));
             if !notice.reason.is_empty() {
                 lines.push(format!("-# {}", notice.reason));
             }
         }
-        let ban_line = match uuid {
-            None => "Can't show bans yet, because Hybridge is still looking up this player. \
-                     Pick them again in a minute."
-                .into(),
-            Some(uuid) => self.bans.of(uuid).map_or("Not banned".into(), ban_text),
-        };
+        let ban_line = self.bans.of(uuid).map_or("Not banned".into(), ban_text);
         let beyond_reach = self.beyond_reach(uuid);
         let mut greys = Vec::new();
         let buttons: Vec<PanelButton> = ACTIONS
@@ -248,7 +238,7 @@ impl Core {
         let mut blocks = vec![
             Block::Header {
                 text: lines.join("\n"),
-                avatar: uuid.map(head),
+                avatar: Some(head(uuid)),
             },
             Block::Divider { big: false },
             Block::Text(ban_line),
@@ -512,10 +502,7 @@ impl Core {
 
     // Hypixel acts on no member at or above the bridge account's rank, and on no Guild Master.
     // A member or a bridge account of an unknown rank is in reach until the gates find out.
-    fn beyond_reach(&self, uuid: Option<PlayerUuid>) -> bool {
-        let Some(uuid) = uuid else {
-            return false;
-        };
+    fn beyond_reach(&self, uuid: PlayerUuid) -> bool {
         let Some(place) = self.member_place(uuid) else {
             return false;
         };

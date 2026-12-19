@@ -224,29 +224,6 @@ fn back_returns_to_the_member_list() {
     assert_eq!(selects(panel_of(&list)).len(), 1);
 }
 
-// A pick names the member, and the rank is found only by UUID, so the card of a member whose
-// UUID the directory does not know yet shows no rank.
-#[test]
-fn the_card_of_a_member_whom_the_directory_does_not_know_yet_shows_no_rank() {
-    let (mut core, now) = ready_core();
-    let opened = officer_opens(&mut core, now);
-    sends_over_time(&mut core, opened, now);
-    let later = now + Duration::from_secs(6);
-    let list = vec![
-        line("                             -- Member --"),
-        listed("[VIP] Alex ●  ", &[false]),
-    ];
-    feed(&mut core, list_of(list), later);
-    let picked = picks(&mut core, "Alex", later);
-    assert_eq!(
-        panel_of(&picked).blocks[0],
-        Block::Header {
-            text: "## Alex\nRank **not known yet**\nNot linked".into(),
-            avatar: None,
-        }
-    );
-}
-
 #[test]
 fn the_card_of_a_member_who_is_away_shows_the_inactivity_notice() {
     let (mut core, later) = page_open_with(
@@ -280,18 +257,20 @@ fn the_card_of_a_banned_member_shows_the_ban() {
     );
 }
 
-// A ban follows the UUID, so a name alone cannot show whether the player is banned. The login
-// names the bridge account, so the pick is a name that the directory never heard.
+// The card follows the UUID, so a member whom the directory has not named yet gets no card. The
+// pick is a name that the directory never heard.
 #[test]
-fn the_card_of_a_member_whom_the_directory_does_not_know_says_so() {
+fn picking_a_member_whom_the_directory_does_not_know_opens_no_card() {
     let (mut core, later) = page_open();
     let picked = picks(&mut core, "Notch", later);
     assert_eq!(
-        panel_of(&picked).blocks[2],
-        Block::Text(
-            "Can't show bans yet, because Hybridge is still looking up this player. Pick them again in a minute."
-                .into()
-        )
+        super::joining_page::private_text(&picked),
+        "Hybridge is still looking up Notch. Pick them again in a minute."
+    );
+    let page = officer_clicks(&mut core, "members:page:0", later);
+    assert!(
+        !matches!(panel_of(&page).blocks.first(), Some(Block::Header { .. })),
+        "{page:?}"
     );
 }
 
