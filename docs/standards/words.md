@@ -39,6 +39,7 @@ These rules cover every text that someone reads on Discord or in the game: panel
 | Hypixel did not list the MOTD: You do not have a MOTD! Use /guild motd add to add one! | The guild has no MOTD yet. Under it, a "Set MOTD" section with a "Set" button, which become "Edit MOTD" and "Edit" once the MOTD has lines |
 | ⚫ **Bob** · not seen yet | ⚫ Bob, with no last seen text until the bridge sees Bob online |
 | 🟢 **Steve** · online now | 🟢 Steve, with only the rank headings of the member list in bold |
+| **Alex** · Member · seen 2 months ago, in the purge list | Alex · Member · seen 2 months ago, with plain names as in the member list |
 | A "Pick a member" menu, and only a "Next" button on the first page | A "Pick a member on this page" menu, and "Previous" and "Next" on one row on every page, with "Previous" disabled on the first page and "Next" disabled on the last |
 
 ## Chat look
