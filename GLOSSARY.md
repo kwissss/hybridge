@@ -133,7 +133,7 @@ The guild's members and their ranks, which the bridge reads in the game with `/g
 _Avoid_: Roster
 
 **Guild info**:
-Hypixel's answer to `/g info`: the guild's name, when it was created, its members out of the limit, its guild experience and level, and its experience of the last 7 days. The bridge reads it once after each login and after the bridge account's own join, as soon as the member list shows the account in a guild, because Hypixel refuses it outside one. Each read of it, also a member's /guildinfo and the waitlist's read of the free slots, gives the overview the guild's level and the date when the guild was created.
+Hypixel's answer to `/g info`: the guild's name, when it was created, its members out of the limit, its guild experience and level, and its experience of the last 7 days. The bridge reads it once after each login and after the bridge account's own join, as soon as the member list shows the account in a guild, because Hypixel refuses it outside one. Each read of it, also a member's /guildinfo and the waitlist's read of the free slots, gives the overview the guild's level and the date when the guild was created. In the code, `GuildInfo` keeps them.
 _Avoid_: Guild data (that is the Hypixel API's), guild stats
 
 **Last seen**:

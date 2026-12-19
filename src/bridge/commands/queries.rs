@@ -93,7 +93,7 @@ const NOTHING_TO_SHOW: [&str; 3] = [
 ];
 
 // A guild command or a page that waits for a query's output.
-enum Then {
+pub(in crate::bridge) enum Then {
     // The MOTD page shows the lines.
     ShowMotd,
     // The waitlist reads the free slots.
@@ -262,35 +262,14 @@ impl Core {
         }
     }
 
-    // Hypixel's guild info starts with the guild's name, which the /leave confirmation shows.
-    pub(in crate::bridge) fn look_up_guild_then_leave(
-        &mut self,
-        leave: OfficerAction,
-        reply: Reply,
-    ) {
-        let line = "g info".to_string();
-        let then = Some(Then::Leave(Box::new(leave), reply));
-        self.push_query(QueryRequest::new(Some(&GUILD_INFO), line, then));
-    }
-
     pub(in crate::bridge) fn read_permissions(&mut self) {
         let line = "g mypermissions".to_string();
         self.push_query(QueryRequest::new(None, line, Some(Then::Permissions)));
     }
 
-    pub(in crate::bridge) fn query_guild_info(&mut self) {
+    pub(in crate::bridge) fn query_guild_info(&mut self, then: Then) {
         let line = "g info".to_string();
-        let then = Some(Then::Overview);
-        self.push_query(QueryRequest::new(Some(&GUILD_INFO), line, then));
-    }
-
-    pub(in crate::bridge) fn query_slots(&mut self) {
-        let line = "g info".to_string();
-        self.push_query(QueryRequest::new(
-            Some(&GUILD_INFO),
-            line,
-            Some(Then::FreeSlots),
-        ));
+        self.push_query(QueryRequest::new(Some(&GUILD_INFO), line, Some(then)));
     }
 
     fn push_query(&mut self, request: QueryRequest) {
