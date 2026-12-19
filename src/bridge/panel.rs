@@ -25,6 +25,7 @@ const OTHER_SERVER: &str =
 #[derive(Debug, PartialEq)]
 pub struct PanelInput {
     pub interaction: Interaction,
+    pub kind: InputKind,
     pub control: String,
     // The picked channels, roles, or option, or the text of a form.
     pub values: Vec<String>,
@@ -38,6 +39,16 @@ pub struct PanelInput {
     pub manager: bool,
     // The Discord server where the member used the panel.
     pub server: NonZeroU64,
+}
+
+// The kind of Discord interaction that brought a panel input, which its trace shows.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum InputKind {
+    // /config.
+    Command,
+    // A button or a menu.
+    Control,
+    Form,
 }
 
 // A setting changed on Discord. None is the default.

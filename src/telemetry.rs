@@ -232,6 +232,7 @@ impl HttpRequest {
             server.address = host,
             url.template = %template,
             http.request.body.size = Empty,
+            hybridge.discord.components = Empty,
             http.response.status_code = Empty,
             error.type = Empty,
         );
@@ -254,6 +255,11 @@ impl HttpRequest {
     // On the span only, because a size would give the metric a series for each request.
     pub fn body_size(&self, bytes: usize) {
         self.span.record("http.request.body.size", bytes);
+    }
+
+    // The components of a panel, which Discord limits to 40.
+    pub fn components(&self, count: usize) {
+        self.span.record("hybridge.discord.components", count);
     }
 
     // The request's duration, which the metric records.

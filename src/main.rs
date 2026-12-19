@@ -321,13 +321,14 @@ async fn run_core(
         let actions = core.handle(event, now);
         // The core does not log, so an event without actions would be an empty span.
         if !actions.is_empty() {
+            let span = spans::event(name, &fields, actions.len());
             async {
                 for action in actions {
                     let span = spans::action(&action);
                     effects.apply(action).instrument(span).await;
                 }
             }
-            .instrument(spans::event(name, &fields))
+            .instrument(span)
             .await;
         }
         effects.instruments.event(name, now.elapsed());

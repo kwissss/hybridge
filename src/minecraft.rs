@@ -319,7 +319,7 @@ fn flatten_chat(component: &FormattedText, parent_color: Option<u32>, line: &mut
 }
 
 // Info logs keep members' words out: chat, officer chat, a kick reason, or an MOTD line.
-fn kind_and_player(line: &str) -> (String, Option<&str>) {
+pub fn kind_and_player(line: &str) -> (String, Option<&str>) {
     let mut words = line.split(' ');
     let first = words.next().unwrap_or_default();
     let Some(subcommand) = words.next().filter(|_| first == "g") else {

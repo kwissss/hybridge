@@ -22,6 +22,11 @@ pub(super) fn input(
             .unwrap(),
             token: token.into(),
         },
+        kind: if control.starts_with("open:") {
+            InputKind::Command
+        } else {
+            InputKind::Control
+        },
         control: control.into(),
         values: values.iter().map(|&value| value.into()).collect(),
         user: NonZeroU64::new(MEMBER).unwrap(),

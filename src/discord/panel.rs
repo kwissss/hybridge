@@ -17,9 +17,9 @@ use twilight_model::id::marker::{ApplicationMarker, GuildMarker, UserMarker};
 use twilight_model::user::User;
 
 use super::application::Application;
-use super::http::send;
+use super::http::{send, send_counted};
 use super::panel_components::{components, count, form_data, panel_data, text};
-use crate::bridge::{BotAccess, Event, Interaction, Panel, PanelInput, PanelResponse};
+use crate::bridge::{BotAccess, Event, InputKind, Interaction, Panel, PanelInput, PanelResponse};
 use crate::telemetry;
 
 // The bot's access needs its own member and roles, and the panel needs the server's icon.
@@ -66,18 +66,22 @@ pub fn events(
     let (Some(user), Some(server)) = (interaction.author(), interaction.guild_id) else {
         return Vec::new();
     };
-    let (control, values) = match &interaction.data {
+    let (kind, control, values) = match &interaction.data {
         Some(InteractionData::ApplicationCommand(data)) => {
             let area = data.options.iter().find_map(|option| match &option.value {
                 CommandOptionValue::String(area) => Some(area.as_str()),
                 _ => None,
             });
-            (format!("open:{}", area.unwrap_or("overview")), Vec::new())
+            let control = format!("open:{}", area.unwrap_or("overview"));
+            (InputKind::Command, control, Vec::new())
         }
-        Some(InteractionData::MessageComponent(data)) => {
-            (data.custom_id.clone(), data.values.clone())
-        }
+        Some(InteractionData::MessageComponent(data)) => (
+            InputKind::Control,
+            data.custom_id.clone(),
+            data.values.clone(),
+        ),
         Some(InteractionData::ModalSubmit(modal)) => (
+            InputKind::Form,
             modal.custom_id.clone(),
             modal.components.iter().filter_map(typed).collect(),
         ),
@@ -90,6 +94,7 @@ pub fn events(
             id: interaction.id.into_nonzero(),
             token: interaction.token.clone(),
         },
+        kind,
         control,
         values,
         user: user.id.into_nonzero(),
@@ -255,17 +260,19 @@ impl PanelPoster {
             callback = ?kind,
             "answering in a settings panel"
         );
+        let counted = data.components.as_deref().map(count);
         let response = InteractionResponse {
             kind,
             data: Some(data),
         };
-        let result = send(
+        let result = send_counted(
             &self.client,
             self.client.interaction(application_id).create_response(
                 Id::from(interaction.id),
                 &interaction.token,
                 &response,
             ),
+            counted,
         )
         .await;
         if let Err(err) = result {
@@ -291,13 +298,14 @@ impl PanelPoster {
             .await?
             .model()
             .await?;
-            send(
+            send_counted(
                 &self.client,
                 self.client
                     .create_message(channel.id)
                     .flags(MessageFlags::IS_COMPONENTS_V2 | MessageFlags::SUPPRESS_NOTIFICATIONS)
                     .components(&components)
                     .allowed_mentions(Some(&AllowedMentions::default())),
+                Some(count(&components)),
             )
             .await?;
             Ok::<_, Box<dyn std::error::Error + Send + Sync>>(())
@@ -308,15 +316,17 @@ impl PanelPoster {
     }
 
     pub async fn reply(&self, channel: NonZeroU64, message: NonZeroU64, panel: &Panel) -> bool {
-        let result = send(
+        let components = components(panel);
+        let result = send_counted(
             &self.client,
             self.client
                 .create_message(Id::from(channel))
                 // twilight checks the components against the flags set before them.
                 .flags(MessageFlags::IS_COMPONENTS_V2)
-                .components(&components(panel))
+                .components(&components)
                 .allowed_mentions(Some(&AllowedMentions::default()))
                 .reply(Id::from(message)),
+            Some(count(&components)),
         )
         .await;
         result
@@ -332,18 +342,20 @@ impl PanelPoster {
             return;
         };
         let components = components(panel);
+        let counted = count(&components);
         debug!(
             interaction = interaction.id.get(),
-            components = count(&components),
+            components = counted,
             "editing a settings panel"
         );
-        let result = send(
+        let result = send_counted(
             &self.client,
             self.client
                 .interaction(application_id)
                 .update_response(&interaction.token)
                 .components(Some(&components))
                 .allowed_mentions(Some(&AllowedMentions::default())),
+            Some(counted),
         )
         .await;
         if let Err(err) = result {
