@@ -201,11 +201,11 @@ settings! {
             "Links members whose Hypixel profile names their Discord account.",
         );
     Prefix command_prefix with_command_prefix: Prefix(String) -> &str = DEFAULT_PREFIX.into(),
-        "commands.prefix", "command prefix", Relay,
+        "commands.prefix", "command prefix", Messages,
         short_form("Command prefix", "1 to 5 characters, no spaces", 5),
         on_button("Command prefix", "Goes before a command in chat.");
     FilteredWords filtered_words with_filtered_words: Words(Vec<String>) -> &[String] = Vec::new(),
-        "relay.filtered_words", "filtered words", Relay,
+        "relay.filtered_words", "filtered words", Messages,
         Some(Form {
             title: "Filtered words",
             label: "One word or phrase per line",
@@ -214,10 +214,10 @@ settings! {
         }),
         on_button("Filtered words", "The game never sees these words.");
     ChatStyle chat_style with_chat_style: Style(ChatStyle) = ChatStyle::Embed,
-        "relay.chat_style", "chat style", Relay, None,
+        "relay.chat_style", "chat style", Messages, None,
         field("Chat style", "How game chat looks on Discord.", "Pick one");
     LinkEncoder link_encoder with_link_encoder: Links(LinkEncoder) = LinkEncoder::Pridge,
-        "relay.link_encoder", "link format", Relay, None,
+        "relay.link_encoder", "link format", Messages, None,
         field("Links", "How Discord links look in the game.", "Pick one");
     LoginNotices login_notices with_login_notices: Logins(LoginNotices) = LoginNotices::Latest,
         "guild_notifications.logins", "login notices", Notifications, None,

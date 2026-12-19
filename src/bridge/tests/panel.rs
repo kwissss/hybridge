@@ -263,9 +263,9 @@ fn filtered_words_stay_out_of_the_panel_and_the_audit_entry() {
         audits(&actions),
         ["Filtered words · Chat › Messages\n**Added:** 1\n**Removed:** 1"]
     );
-    let relay = core.handle(click("area:messages", &[], "b4"), now);
-    let shown = text(panel_of(&relay));
-    assert!(labels(panel_of(&relay)).contains(&"2 words"), "{shown}");
+    let messages = core.handle(click("area:messages", &[], "b4"), now);
+    let shown = text(panel_of(&messages));
+    assert!(labels(panel_of(&messages)).contains(&"2 words"), "{shown}");
     let overview = text(panel_of(
         &core.handle(click("area:overview", &[], "b5"), now),
     ));

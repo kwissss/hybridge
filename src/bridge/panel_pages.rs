@@ -113,7 +113,7 @@ pages! {
     Permissions in Staff, "Permissions" => permissions_page::PAGE,
     Limits in Staff, "Limits" => settings_pages::LIMITS,
     Channels in ChatTopic, "Channels" => settings_pages::CHANNELS,
-    Relay in ChatTopic, "Messages" => settings_pages::RELAY,
+    Messages in ChatTopic, "Messages" => settings_pages::MESSAGES,
     Notifications in ChatTopic, "Guild notifications" => settings_pages::NOTIFICATIONS,
     Motd in ChatTopic, "MOTD" => motd::PAGE,
     News in ChatTopic, "Hypixel news" => settings_pages::NEWS,
