@@ -1,5 +1,5 @@
 use super::guild::Reply;
-use crate::bridge::chat_line::{self, ChatLine};
+use crate::bridge::chat_line::{self, ClassifiedLine};
 
 // Hypixel's rejections of a guild command. A line that holds a colon is chat.
 const COMMAND_REJECTIONS: [&str; 33] = [
@@ -57,33 +57,23 @@ pub(in crate::bridge) fn rejects(line: &str) -> bool {
     COMMAND_REJECTIONS
         .iter()
         .any(|rejection| line.contains(rejection))
-        || matches!(chat_line::parse(line), Some(ChatLine::Rejected(_)))
+        || chat_line::rejection(line).is_some()
 }
 
 // The reply among the parts of a chat line, and whether the command succeeded.
 pub(in crate::bridge) fn answer(
     succeeded: fn(&Reply) -> bool,
     player: &str,
-    line: &str,
-    colors: &[(usize, u32)],
+    line: &ClassifiedLine,
     bridge_account: Option<&str>,
 ) -> Option<(String, bool)> {
-    let account_joined = matches!(
-        chat_line::parse_colored(line, colors),
-        Some(ChatLine::AccountJoined { .. })
-    );
-    // Hypixel sometimes glues the closing dashed line to the reply.
-    let parts = line
-        .lines()
-        .map(|part| part.trim().trim_end_matches('-'))
-        .filter(|part| !part.is_empty() && !part.contains(':'));
-    for part in parts {
+    for part in line.parts().filter(|part| !part.contains(':')) {
         let by_bridge = bridge_account.is_some_and(|account| mentions_player(part, account));
         let reply = Reply {
             line: part,
             player,
             by_bridge,
-            account_joined,
+            chat: line.chat.as_ref(),
         };
         if succeeded(&reply) {
             // A reply in guild chat, such as slow chat's, keeps only its text.

@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use super::Action;
+use super::chat_line::ClassifiedLine;
 
 // Lobby lines repeat all day, so each distinct line gets at most one entry a day.
 const PERIOD: Duration = Duration::from_secs(24 * 60 * 60);
@@ -21,12 +22,12 @@ pub(super) struct Unhandled {
 }
 
 impl Unhandled {
-    pub(super) fn came(&mut self, line: String, now: Instant) -> Option<Action> {
+    pub(super) fn came(&mut self, line: ClassifiedLine, now: Instant) -> Option<Action> {
         // Hypixel spaces and frames its output with blank and dashed lines, which say nothing.
-        let trimmed = line.trim();
-        if trimmed.is_empty() || trimmed.starts_with("----------") {
+        if line.text.trim().is_empty() || line.framed {
             return None;
         }
+        let line = line.text;
         if let Some(entry) = self.lines.get_mut(&line) {
             entry.count += 1;
             return None;

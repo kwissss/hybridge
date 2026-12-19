@@ -8,6 +8,7 @@ use super::{
     Argument, Definition, GUILD_MEMBER, Kind, Level, PLAYER, PLAYER_OR_EVERYONE, valid_player_name,
 };
 use crate::bridge::cards::unix;
+use crate::bridge::chat_line::ChatLine;
 use crate::bridge::directory::{Missing, Player};
 use crate::bridge::{Core, answer_style, durations, in_game};
 
@@ -434,7 +435,8 @@ fn accepted(reply: &Reply) -> bool {
 
 // The guild announces the bridge account's own join, and Hypixel shows it to the account.
 fn joined(reply: &Reply) -> bool {
-    reply.account_joined || reply.by_bridge && reply.line.contains(" joined the guild!")
+    matches!(reply.chat, Some(ChatLine::AccountJoined { .. }))
+        || reply.by_bridge && reply.line.contains(" joined the guild!")
 }
 
 fn left(reply: &Reply) -> bool {

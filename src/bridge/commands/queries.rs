@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use super::online::ONLINE;
 use super::{Definition, GUILD_MEMBER, Level, Run, guild};
 use crate::bridge::cards::{GREEN, RED, YELLOW};
-use crate::bridge::chat_line::{self, ChatLine};
+use crate::bridge::chat_line::{self, ClassifiedLine};
 use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::officer_actions::{OfficerAction, Reply};
@@ -146,27 +146,14 @@ impl Output {
         !self.lines.is_empty()
     }
 
-    // Chat and guild notifications between the frames are no output: they take their usual
-    // way, so officer chat never shows in a public answer.
-    pub(in crate::bridge) fn read(&mut self, line: &str, colors: &[(usize, u32)]) -> Option<Read> {
-        // These come framed like output, or between its frames.
-        if matches!(
-            chat_line::parse_colored(line, colors),
-            Some(
-                ChatLine::Invitation { .. }
-                    | ChatLine::OfflineInvitations(_)
-                    | ChatLine::JoinRequest { .. }
-                    | ChatLine::AccountJoined { .. }
-                    | ChatLine::AccountLeft { .. }
-            )
-        ) {
-            return None;
-        }
+    // The runner offers only a line that may answer, so officer chat never shows in a public
+    // answer.
+    pub(in crate::bridge) fn read(&mut self, line: &ClassifiedLine) -> Option<Read> {
         // Only the dot's color shows whether a member is online.
-        let online = chat_line::online_members(line, colors);
-        let parts: Vec<&str> = line.lines().map(str::trim_end).collect();
+        let online = chat_line::online_members(&line.text, &line.colors);
+        let parts: Vec<&str> = line.text.lines().map(str::trim_end).collect();
         if parts.len() > 1
-            && let Some(title) = frame(parts[0])
+            && let Some(title) = chat_line::frame(parts[0])
         {
             self.online.extend(online);
             self.lines = std::iter::once(title)
@@ -174,14 +161,14 @@ impl Output {
                     parts[1..]
                         .iter()
                         .copied()
-                        .take_while(|part| frame(part).is_none()),
+                        .take_while(|part| chat_line::frame(part).is_none()),
                 )
                 .map(String::from)
                 .collect();
             return Some(self.done());
         }
-        let trimmed = line.trim();
-        if let Some(title) = frame(trimmed) {
+        let trimmed = line.text.trim();
+        if let Some(title) = chat_line::frame(trimmed) {
             if !self.open {
                 self.open = true;
                 self.lines.push(title.to_string());
@@ -189,18 +176,10 @@ impl Output {
             }
             return Some(self.done());
         }
-        let chat = chat_line::other_chat(line)
-            || matches!(
-                chat_line::parse(line),
-                Some(ChatLine::Message { .. } | ChatLine::GuildNotification { .. })
-            );
-        if self.open && !chat {
+        if self.open {
             self.online.extend(online);
-            self.lines.push(line.trim_end().to_string());
+            self.lines.push(line.text.trim_end().to_string());
             return Some(Read::More);
-        }
-        if chat {
-            return None;
         }
         let single = NOTHING_TO_SHOW
             .iter()
@@ -215,13 +194,6 @@ impl Output {
     fn done(&mut self) -> Read {
         Read::Done(Outcome::Output(std::mem::take(self)))
     }
-}
-
-// A frame line is dashes, or dashes around a title, as in "-----  Guild: MOTD  -----".
-fn frame(line: &str) -> Option<&str> {
-    let line = line.trim();
-    line.starts_with("----------")
-        .then(|| line.trim_matches(|c| c == '-' || c == ' '))
 }
 
 impl Core {

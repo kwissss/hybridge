@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::audit_entries::own_entry;
 use super::cards::{GREEN, RED, YELLOW};
-use super::chat_line::{self, ChatLine, ListLine, MotdReply};
+use super::chat_line::{ChatLine, ClassifiedLine, ListLine, MotdReply};
 use super::commands::moderation::Credit;
 use super::commands::online::is_output;
 use super::commands::queries::{Output, QueryRequest};
@@ -42,12 +42,11 @@ impl Reader {
         }
     }
 
-    fn read(&mut self, line: &str, colors: &[(usize, u32)], account: Option<&str>) -> Option<Read> {
+    fn read(&mut self, line: &ClassifiedLine, account: Option<&str>) -> Option<Read> {
         match self {
             Reader::Reply { definition, player } => {
                 let guild = guild::of(definition);
-                let (reply, success) =
-                    replies::answer(guild.succeeded, player, line, colors, account)?;
+                let (reply, success) = replies::answer(guild.succeeded, player, line, account)?;
                 let forbidden = !success && replies::lacks_permission(&reply);
                 let reply = (guild.explain)(player, reply);
                 Some(Read::Done(match (success, forbidden) {
@@ -57,14 +56,21 @@ impl Reader {
                 }))
             }
             Reader::Motd(wanted) => motd::read_reply(*wanted, line).map(Read::Done),
-            Reader::Output(output) => output.read(line, colors),
+            Reader::Output(output) => output.read(line),
             Reader::Online if !is_output(line) => None,
-            Reader::Online => Some(match chat_line::parse(line) {
-                Some(ChatLine::List(ListLine::End)) => Read::Done(Outcome::Answered(line.into())),
+            Reader::Online => Some(match line.chat {
+                Some(ChatLine::List(ListLine::End)) => {
+                    Read::Done(Outcome::Answered(line.text.clone()))
+                }
                 _ => Read::More,
             }),
-            Reader::Boop(player) => boop::read(player, line).map(Read::Done),
+            Reader::Boop(player) => boop::read(player, &line.text).map(Read::Done),
         }
+    }
+
+    // Query output goes nowhere else, and other lines also take their usual way.
+    fn swallows(&self) -> bool {
+        matches!(self, Reader::Output(_))
     }
 
     // Output that came keeps its place.
@@ -171,7 +177,6 @@ pub(super) struct Runner {
 
 struct Taken {
     settled: Option<(Owner, Option<Feature>, Outcome)>,
-    // Query output goes nowhere else, and other lines also take their usual way.
     used_up: bool,
 }
 
@@ -186,19 +191,15 @@ impl Runner {
         }
     }
 
-    fn read(
-        &mut self,
-        line: &str,
-        colors: &[(usize, u32)],
-        account: Option<&str>,
-    ) -> Option<Taken> {
+    fn read(&mut self, line: &ClassifiedLine, account: Option<&str>) -> Option<Taken> {
         let (index, read) = self
             .entries
             .iter_mut()
             .enumerate()
             .filter(|(_, entry)| entry.deadline.is_some())
-            .find_map(|(index, entry)| Some((index, entry.reader.read(line, colors, account)?)))?;
-        let used_up = matches!(self.entries[index].reader, Reader::Output(_));
+            .filter(|(_, entry)| line.may_answer() || !entry.reader.swallows())
+            .find_map(|(index, entry)| Some((index, entry.reader.read(line, account)?)))?;
+        let used_up = self.entries[index].reader.swallows();
         let settled = match read {
             Read::More => None,
             Read::Done(outcome) => {
@@ -271,11 +272,10 @@ impl Core {
     // None when no guild command in flight takes the line.
     pub(super) fn in_flight_line(
         &mut self,
-        line: &str,
-        colors: &[(usize, u32)],
+        line: &ClassifiedLine,
         now: Instant,
     ) -> Option<Vec<Action>> {
-        let taken = self.runner.read(line, colors, self.bridge_account.name())?;
+        let taken = self.runner.read(line, self.bridge_account.name())?;
         let (mut actions, credit) = match taken.settled {
             Some((owner, feature, outcome)) => {
                 let credit = owner.credit(&outcome);
@@ -284,7 +284,7 @@ impl Core {
             None => (vec![], None),
         };
         if !taken.used_up {
-            actions.extend(self.chat_line(line.into(), colors, credit, now));
+            actions.extend(self.chat_line(line.clone(), credit, now));
         }
         Some(actions)
     }

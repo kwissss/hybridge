@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use super::{Argument, Definition, Level, Run};
 use crate::bridge::Core;
+use crate::bridge::chat_line::ChatLine;
 use crate::bridge::directory::Player;
 
 // What a guild command reads to build its game line.
@@ -21,9 +22,8 @@ pub struct Reply<'a> {
     pub(in crate::bridge) player: &'a str,
     // A mute, unmute, or kick names who did it, so one by an officer in the game does not count.
     pub(in crate::bridge) by_bridge: bool,
-    // The line that Hypixel shows only the bridge account when it joins a guild, which only its
-    // colors tell apart from chat.
-    pub(in crate::bridge) account_joined: bool,
+    // The whole chat line as the bridge classified it, which can hold more than the part.
+    pub(in crate::bridge) chat: Option<&'a ChatLine>,
 }
 
 // A command that cannot be undone from Discord, so the member types the name first.

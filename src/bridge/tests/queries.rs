@@ -1,3 +1,8 @@
+use super::account_joins::{JOINED, you_joined};
+use super::account_leaves::{KICKED, LEFT};
+use super::guild_notifications::LEVEL_UP;
+use super::invitations::{INVITATION, OFFLINE_INVITATIONS};
+use super::join_requests::REQUEST;
 use super::moderation::officer_slash;
 use super::*;
 
@@ -37,6 +42,13 @@ fn shown(title: &str, text: &str) -> Action {
     }
 }
 
+fn info_shown() -> Action {
+    shown(
+        "Guild Info",
+        "```\nTEST Guild Pls Ignore\nCreated: 2026-11-28 20:37 GMT\nMembers: 1/125\nDescription: not set\nMOTD last edited: unknown\nGuild Exp: 0\nGuild Level: 0 (0% to Level 1)\nToday:           0 Guild Experience\nNov 28 2026:   0 Guild Experience\nNov 27 2026:   0 Guild Experience\nNov 26 2026:   0 Guild Experience\nNov 25 2026:   0 Guild Experience\nNov 24 2026:   0 Guild Experience\n```",
+    )
+}
+
 #[test]
 fn guild_info_shows_hypixels_output_and_learns_the_guild_name() {
     let (mut core, now) = ready_core();
@@ -50,10 +62,7 @@ fn guild_info_shows_hypixels_output_and_learns_the_guild_name() {
     }
     assert_eq!(
         actions,
-        [shown(
-            "Guild Info",
-            "```\nTEST Guild Pls Ignore\nCreated: 2026-11-28 20:37 GMT\nMembers: 1/125\nDescription: not set\nMOTD last edited: unknown\nGuild Exp: 0\nGuild Level: 0 (0% to Level 1)\nToday:           0 Guild Experience\nNov 28 2026:   0 Guild Experience\nNov 27 2026:   0 Guild Experience\nNov 26 2026:   0 Guild Experience\nNov 25 2026:   0 Guild Experience\nNov 24 2026:   0 Guild Experience\n```"
-        )],
+        [info_shown()],
         "the lines of the output reach nothing else"
     );
     let mut leave = officer_slash("leave", &[], "t2");
@@ -236,4 +245,65 @@ fn private_messages_and_party_chat_never_count_as_query_output() {
         .expect("the query answers");
     assert!(answer.contains("TEST Guild Pls Ignore"), "{answer}");
     assert!(!answer.contains("Mallory"), "{answer}");
+}
+
+// Hypixel frames some of its news with dashed lines, as it frames a query's output.
+fn framed(text: &str) -> Event {
+    let frame = "-----------------------------------------------------";
+    line(&format!("{frame}\n{text}\n{frame}"))
+}
+
+// The non-send actions and the sends of a line over the 5 seconds after it, which the sends
+// of a guild command in flight can delay.
+fn heard(core: &mut Core, event: Event, now: Instant) -> (Vec<Action>, Vec<Action>) {
+    let mut actions = core.handle(event, now);
+    for second in 1..=5 {
+        actions.extend(core.handle(Event::Tick, now + Duration::from_secs(second)));
+    }
+    actions
+        .into_iter()
+        .partition(|action| !matches!(action, Action::SendInGame(_)))
+}
+
+// Each case makes its line anew, because an event is used up.
+type News = fn() -> Event;
+
+#[test]
+fn news_during_a_query_takes_its_usual_way_and_the_query_still_answers() {
+    let cases: [(&str, News); 9] = [
+        ("invitation", || line(INVITATION)),
+        ("offline invitations", || framed(OFFLINE_INVITATIONS)),
+        ("join request", || line(REQUEST)),
+        ("the account's join", you_joined),
+        ("the guild's line of the join", || line(JOINED)),
+        ("the account's leave", || framed(LEFT)),
+        ("the account's kick", || framed(KICKED)),
+        ("guild level-up", || line(LEVEL_UP)),
+        ("quest tier", || framed("GUILD QUEST TIER 2 COMPLETED!")),
+    ];
+    for (label, news) in cases {
+        let (mut alone, now) = ready_core();
+        let expected = heard(&mut alone, news(), now);
+        assert_ne!(expected, (vec![], vec![]), "{label}");
+        // The news comes before the output, or between its frames.
+        for opened in [false, true] {
+            let (mut core, now) = ready_core();
+            core.handle(slash("guildinfo", 7, "t1"), now);
+            let output = if opened { &INFO[1..] } else { &INFO[..] };
+            if opened {
+                core.handle(line(INFO[0]), now);
+            }
+            assert_eq!(
+                heard(&mut core, news(), now),
+                expected,
+                "{label}, opened: {opened}"
+            );
+            let later = now + Duration::from_secs(5);
+            let answered: Vec<Action> = output
+                .iter()
+                .flat_map(|text| core.handle(line(text), later))
+                .collect();
+            assert_eq!(answered, [info_shown()], "{label}, opened: {opened}");
+        }
+    }
 }

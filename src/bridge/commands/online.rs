@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use super::{Argument, Definition, Invocation, Kind, Level, Run};
 use crate::bridge::cards::GREEN;
-use crate::bridge::chat_line::{self, ChatLine, ListLine};
+use crate::bridge::chat_line::{ChatLine, ClassifiedLine, ListLine};
 use crate::bridge::components::grouped;
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::runner::{NO_ANSWER, Outcome, Owner, Reader};
@@ -185,9 +185,8 @@ pub fn online_card(
 }
 
 // The lines of Hypixel's /g online output, frames included.
-pub(in crate::bridge) fn is_output(line: &str) -> bool {
-    line.trim().starts_with("----------")
-        || matches!(chat_line::parse(line), Some(ChatLine::List(_)))
+pub(in crate::bridge) fn is_output(line: &ClassifiedLine) -> bool {
+    line.framed || matches!(line.chat, Some(ChatLine::List(_)))
 }
 
 impl Core {

@@ -1,5 +1,8 @@
 use super::*;
 
+// From research of Hypixel's guild news lines, not captured.
+pub(super) const LEVEL_UP: &str = "-----------------------------------------------------\n                  The Guild has reached Level 12!\n-----------------------------------------------------";
+
 #[test]
 fn guild_notifications_become_compact_cards() {
     let cases = [
@@ -43,11 +46,7 @@ fn guild_notifications_become_compact_cards() {
             "[MVP++] Boss has unmuted the guild chat!",
             notification("[MVP++] Boss has unmuted the guild chat!", GREEN),
         ),
-        // From research of Hypixel's guild news lines, not captured.
-        (
-            "-----------------------------------------------------\n                  The Guild has reached Level 12!\n-----------------------------------------------------",
-            guild_news("The Guild has reached Level 12!"),
-        ),
+        (LEVEL_UP, guild_news("The Guild has reached Level 12!")),
         (
             "GUILD QUEST TIER 2 COMPLETED!",
             guild_news("GUILD QUEST TIER 2 COMPLETED!"),
@@ -102,7 +101,7 @@ fn guild_notifications_comes_after_waiting_lines() {
     );
 }
 
-fn guild_news(text: &str) -> Card {
+pub(super) fn guild_news(text: &str) -> Card {
     notification(text, GREEN)
 }
 

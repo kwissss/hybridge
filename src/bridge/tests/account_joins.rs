@@ -6,7 +6,7 @@ const OUTSIDE_GUILD: &str = "You must be in a guild to use this command!";
 
 // From research of Hypixel's join notification, not captured, with the bridge account as the
 // player.
-const JOINED: &str = "[VIP+] KRISTIAAAAAAAAAN joined the guild!";
+pub(super) const JOINED: &str = "[VIP+] KRISTIAAAAAAAAAN joined the guild!";
 
 // The bridge account's online line was refused, so the bridge knows it is in no guild. A rule
 // asks for a SkyBlock level, which a new member's join would fetch.
