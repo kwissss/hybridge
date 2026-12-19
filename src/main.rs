@@ -5,6 +5,7 @@ mod discord;
 mod effects;
 mod heads;
 mod instruments;
+mod microsoft_login;
 mod minecraft;
 mod store;
 mod telemetry;
@@ -125,7 +126,7 @@ async fn main() -> ExitCode {
         events.clone(),
         priority.clone(),
     ));
-    let token_refresh = tokio::spawn(minecraft::refresh_token_cache(
+    let token_refresh = tokio::spawn(microsoft_login::refresh_token_cache(
         events.clone(),
         store.clone(),
     ));
