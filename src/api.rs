@@ -108,8 +108,10 @@ impl Api {
         {
             telemetry::hypixel_rate_limit(limit.remaining);
         }
+        // The warning goes on the request's span, and the error status on the fetch's own.
         let result = result.map_err(|err| {
             span.in_scope(|| warn!(error = %err, ?fetch, "a lookup fetch failed"));
+            telemetry::failed(&err);
             err.to_string()
         });
         Fetched { fetch, result }
