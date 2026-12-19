@@ -15,7 +15,7 @@ pub(super) const COMPONENTS: usize = 40;
 // never below the character count.
 const TEXT: usize = 4000;
 
-// The components that the adapter in src/discord/panel.rs draws for the panel. Discord counts
+// The components that the adapter in src/discord/panel_components.rs draws for the panel. Discord counts
 // each one toward COMPONENTS, also those inside a container or a section, so this count must
 // change with the adapter's mapping.
 #[cfg(test)]

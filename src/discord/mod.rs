@@ -2,6 +2,7 @@ mod card;
 mod http;
 pub mod members;
 pub mod panel;
+mod panel_components;
 pub mod post;
 pub mod role_sync;
 mod slash_commands;
