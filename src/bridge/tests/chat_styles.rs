@@ -28,7 +28,7 @@ fn lines_card(text: &str) -> Card {
     Card {
         footnote: None,
         spaced: false,
-        color: VIP_GREEN,
+        color: Some(VIP_GREEN),
         head: None,
         sections: vec![text.into()],
         buttons: Vec::new(),

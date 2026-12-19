@@ -145,7 +145,7 @@ fn a_card_post_of_an_unknown_author_waits_for_the_head_from_the_lines_lookup() {
         "{held:?}"
     );
     let expected = Card {
-        color: GRAY,
+        color: Some(GRAY),
         spaced: true,
         sections: vec![
             format!("<:{STEVE}:77>\u{2002}**Steve**"),
@@ -169,7 +169,7 @@ fn a_card_post_of_an_unknown_author_waits_for_the_head_from_the_lines_lookup() {
 
 fn head_card_post(head: Option<CardHead>) -> Action {
     let card = Card {
-        color: GRAY,
+        color: Some(GRAY),
         head,
         spaced: true,
         sections: vec![

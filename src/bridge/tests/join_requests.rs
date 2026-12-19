@@ -54,7 +54,7 @@ pub(super) fn request_card(player: &str, facts: &[&str], note: &str, accept: boo
     Card {
         footnote: None,
         spaced: false,
-        color: YELLOW,
+        color: Some(YELLOW),
         head: None,
         sections,
         buttons: if accept {
@@ -275,7 +275,7 @@ fn ended_at(message: MessageRef, header: &str, color: u32) -> Action {
         card: Card {
             footnote: None,
             spaced: false,
-            color,
+            color: Some(color),
             head: Some(CardHead::Thumbnail(STEVE)),
             sections: vec![header.into(), format!("{NOT_LINKED}\n{NOT_BANNED}")],
             buttons: vec![],

@@ -139,7 +139,7 @@ pub(super) fn audit_fields(actions: &[Action]) -> (u32, Vec<(String, String)>) {
         panic!("not one audit entry: {actions:?}");
     };
     assert!(card.sections[0].starts_with("**MOTD**"), "{card:?}");
-    (card.color, facts_of(card))
+    (card.color.unwrap(), facts_of(card))
 }
 
 #[test]

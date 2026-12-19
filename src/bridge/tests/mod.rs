@@ -283,7 +283,7 @@ fn join_card(section: &str) -> Action {
         card: Card {
             footnote: None,
             spaced: false,
-            color: GREEN,
+            color: Some(GREEN),
             head: None,
             sections: vec![section.into()],
             buttons: Vec::new(),

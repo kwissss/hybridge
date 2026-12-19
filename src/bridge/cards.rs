@@ -31,7 +31,8 @@ pub fn chat_line_head(name: &str) -> String {
 // in the color, the player's head, a divider between sections, and the buttons at the bottom.
 #[derive(Debug, PartialEq)]
 pub struct Card {
-    pub color: u32,
+    // None leaves the box without a side color.
+    pub color: Option<u32>,
     pub head: Option<CardHead>,
     pub sections: Vec<String>,
     pub buttons: Vec<Button>,
@@ -68,7 +69,7 @@ impl Card {
         buttons: Vec<Button>,
     ) -> Self {
         Self {
-            color,
+            color: Some(color),
             head: player.map(CardHead::Emoji),
             sections,
             buttons,

@@ -22,7 +22,7 @@ pub(super) const TWO: &str = "🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜";
 pub(super) fn sign_up(bar: &str, waiting: &str) -> Card {
     Card { footnote: None,
 spaced: false,
-        color: GREEN,
+        color: Some(GREEN),
         head: None,
         sections: vec![
             "## ⏳ Waitlist\nThe guild is full. Press **Join** to wait for a free slot. You get a DM when it's yours.".into(),
@@ -126,7 +126,7 @@ fn an_admin_opens_the_waitlist_with_a_sign_up_channel() {
             card: Card {
                 footnote: None,
                 spaced: false,
-                color: RED,
+                color: Some(RED),
                 head: None,
                 sections: vec!["## ⏳ Waitlist\nThe waitlist is closed.".into()],
                 buttons: sign_up_buttons(),
