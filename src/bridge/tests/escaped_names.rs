@@ -358,3 +358,16 @@ fn a_logout_escapes_the_bridge_accounts_name() {
         }
     );
 }
+
+#[test]
+fn the_alert_of_a_reconnect_escapes_the_bridge_accounts_name() {
+    let mut core = core_from(settings());
+    let now = Instant::now();
+    core.handle(account_login("_Bridgy_"), now);
+    core.handle(Event::Connected(Side::Discord), now);
+    core.handle(Event::Connected(Side::Minecraft), now);
+    core.handle(Event::Disconnected(Side::Minecraft), now);
+    let actions = core.handle(Event::Connected(Side::Minecraft), now);
+    let text = "Connected to Hypixel as \\_Bridgy\\_.";
+    assert!(actions.contains(&alert(text, GREEN)), "{actions:?}");
+}

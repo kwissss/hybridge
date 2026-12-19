@@ -108,7 +108,7 @@ impl Connections {
             transition.alert = Some(if up {
                 let text = match (side, account) {
                     (Side::Minecraft, Some(account)) => {
-                        format!("Connected to {name} as {account}.")
+                        format!("Connected to {name} as {}.", escaped(account))
                     }
                     _ => format!("Connected to {name}."),
                 };
