@@ -30,6 +30,7 @@ mod inactivity;
 mod invite_ranks;
 mod invites;
 mod join_requests;
+mod join_roles;
 mod joining_page;
 mod kicks;
 mod last_seen;
