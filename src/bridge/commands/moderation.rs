@@ -36,7 +36,7 @@ const INVITATION: Definition = Definition {
     )
 };
 
-// The player whose invitation the Accept button accepts.
+// The invitation that the Accept button accepts, as `invitation_alert` writes it.
 pub(in crate::bridge) fn invitation_button(id: &str) -> Option<&str> {
     id.strip_prefix(INVITATION_ACCEPT)
 }
@@ -49,7 +49,12 @@ pub(in crate::bridge) fn invitation_alert(invitation: &Invitation) -> Action {
         escaped(&invitation.guild)
     );
     let button = Button {
-        id: format!("{INVITATION_ACCEPT}{}", invitation.accept_as),
+        // Player names hold no colons, and the guild's name goes last. The button carries the
+        // invitation, so its audit entry names it after a restart too.
+        id: format!(
+            "{INVITATION_ACCEPT}{}:{}:{}",
+            invitation.accept_as, invitation.inviter, invitation.guild
+        ),
         label: "Accept",
         danger: false,
         emoji: None,
@@ -211,6 +216,7 @@ impl Core {
         let refusal = "Only officers can accept join requests.";
         let misplaced = self.bridge_account.may_accept(Accept::JoinRequest).err();
         let refusals = (refusal, misplaced);
+        let player = (player, None);
         self.accept(&guild::ACCEPT, asker, interaction, player, refusals, now)
     }
 
@@ -218,9 +224,15 @@ impl Core {
     pub(in crate::bridge) fn invitation_pressed(
         &mut self,
         press: ButtonPress,
-        inviter: String,
+        button: String,
         now: Instant,
     ) -> Vec<Action> {
+        let mut parts = button.splitn(3, ':');
+        let invitation = Invitation {
+            accept_as: parts.next().unwrap_or_default().into(),
+            inviter: parts.next().unwrap_or_default().into(),
+            guild: parts.next().unwrap_or_default().into(),
+        };
         let ButtonPress {
             interaction,
             user,
@@ -238,10 +250,11 @@ impl Core {
         let refusal = "Only admins can accept an invitation.";
         // An Accept from before a join or a restart must not take a join request instead.
         let misplaced = self.bridge_account.may_accept(Accept::Invitation).err();
-        let line = self.guild_line(&INVITATION, &inviter, "");
+        let line = self.guild_line(&INVITATION, &invitation.accept_as, "");
         let definition = &INVITATION;
         let refusals = (refusal, misplaced);
-        let actions = self.accept(definition, asker, interaction, inviter, refusals, now);
+        let player = (invitation.accept_as.clone(), Some(invitation));
+        let actions = self.accept(definition, asker, interaction, player, refusals, now);
         // The online line right after shows at once whether the account joined.
         if self.send_queue.contains(&line) {
             self.probe(Probe::Last);
@@ -254,7 +267,7 @@ impl Core {
         definition: &'static Definition,
         asker: Asker,
         interaction: Interaction,
-        player: String,
+        (player, invitation): (String, Option<Invitation>),
         (refusal, misplaced): (&str, Option<&str>),
         now: Instant,
     ) -> Vec<Action> {
@@ -285,7 +298,10 @@ impl Core {
             return refuse(text);
         }
         let work = Work::InGame(self.guild_line(definition, &player, ""));
-        let action = self.asked(definition, &arguments, officer, work);
+        let action = OfficerAction {
+            invitation,
+            ..self.asked(definition, &arguments, officer, work)
+        };
         // The card is in Discord's layout components, which take no embed, so the officer
         // gets the reply on their own.
         self.pass_gates(action, Reply::New(interaction), now)

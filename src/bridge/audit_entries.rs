@@ -61,10 +61,14 @@ impl OfficerAction {
         } else {
             self.definition.title
         };
-        let mut facts = vec![
-            ("Player", escaped(&self.player)),
-            ("By", format!("<@{}>", self.officer.asker.id)),
-        ];
+        let mut facts = match &self.invitation {
+            Some(invitation) => vec![
+                ("Inviter", escaped(&invitation.inviter)),
+                ("Guild", escaped(&invitation.guild)),
+            ],
+            None => vec![("Player", escaped(&self.player))],
+        };
+        facts.push(("By", format!("<@{}>", self.officer.asker.id)));
         if !self.reason.is_empty() {
             facts.push(("Reason", self.reason.clone()));
         }
@@ -80,6 +84,10 @@ impl OfficerAction {
         if let Approval::By(approver) = self.approval {
             facts.push(("Approved by", format!("<@{approver}>")));
         }
-        moderation_entry(title, reply, color, self.player_uuid(), &facts)
+        let player = match self.invitation {
+            Some(_) => None,
+            None => self.player_uuid(),
+        };
+        moderation_entry(title, reply, color, player, &facts)
     }
 }
