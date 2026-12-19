@@ -4,7 +4,7 @@ use super::*;
 
 const OUTSIDE_GUILD: &str = "You must be in a guild to use this command!";
 
-// From research of Hypixel's join notification, not captured, with the bridge account as the
+// Shaped like a join notification captured on 2026-12-19, with the bridge account as the
 // player.
 pub(super) const JOINED: &str = "[VIP+] KRISTIAAAAAAAAAN joined the guild!";
 
