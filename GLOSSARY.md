@@ -329,7 +329,7 @@ The line in guild chat that greets a player who joined the guild. Admins turn it
 _Avoid_: Greeting, join message
 
 **Waitlist**:
-The queue of linked players who wait for a free slot in a full guild. Players join and leave it with the buttons of the sign-up message, which an admin posts on the Joining page.
+The queue of linked players who wait for a free slot in a full guild. Players join and leave it with the buttons of the sign-up message, which an admin posts on the Joining page. A banned player cannot join it, and a ban takes a waiting player off it.
 _Avoid_: Queue list, application list
 
 **Sign-up message**:

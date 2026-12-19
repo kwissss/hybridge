@@ -404,3 +404,39 @@ fn the_sign_up_message_shows_the_queue_as_a_bar() {
         assert!(actions.contains(&edited(bar, waiting)), "{actions:?}");
     }
 }
+
+// Steve (8) is banned, so a slot would only go to waste.
+#[test]
+fn a_banned_player_cannot_join_the_queue() {
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = open_waitlist();
+        let bans = vec![super::bans::ban("griefing", None)];
+        (settings, Kept { bans, ..kept })
+    });
+    assert_eq!(
+        core.handle(press("waitlist:join", 8), now),
+        [refused(
+            "You are banned from the guild, so you can't join the waitlist."
+        )]
+    );
+}
+
+#[test]
+fn a_ban_takes_the_player_off_the_queue() {
+    let (mut core, now) = ready_core_with({
+        let (settings, kept) = open_waitlist();
+        let waitlist = state(&[8, 9], Some(sign_up_ref()));
+        (settings, Kept { waitlist, ..kept })
+    });
+    let admin = &[ADMIN_ROLE];
+    let banned = core.handle(
+        super::rank_limits::slash_as("ban", &["Steve", "griefing"], admin),
+        now,
+    );
+    for expected in [
+        saved(&[9], Some(sign_up_ref())),
+        edited(ONE, "1 player is waiting."),
+    ] {
+        assert!(banned.contains(&expected), "{banned:?}");
+    }
+}

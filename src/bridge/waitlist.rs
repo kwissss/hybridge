@@ -208,6 +208,10 @@ impl Core {
                 if self.listed(link.uuid) == Some(true) {
                     return vec![reply("You are already in the guild.", RED)];
                 }
+                if self.bans.of(link.uuid).is_some() {
+                    let text = "You are banned from the guild, so you can't join the waitlist.";
+                    return vec![reply(text, RED)];
+                }
                 self.waitlist.queue.push(member);
                 let text = format!(
                     "You're number {} on the waitlist. You get a DM when a slot is yours.",
@@ -244,6 +248,21 @@ impl Core {
         let text = format!("<@{officer}> removed <@{member}> from the waitlist.");
         actions.push(Action::audit(Card::titled("Waitlist", &text, YELLOW)));
         actions
+    }
+
+    // A banned player would only waste a slot.
+    pub(super) fn ban_left_queue(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
+        let before = self.waitlist.queue.len();
+        let links = &self.links;
+        self.waitlist.queue.retain(|member| {
+            links
+                .of_discord(*member)
+                .is_none_or(|link| link.uuid != uuid)
+        });
+        if self.waitlist.queue.len() == before {
+            return vec![];
+        }
+        self.queue_changed(now)
     }
 
     pub(super) fn queue_changed(&mut self, now: Instant) -> Vec<Action> {

@@ -188,8 +188,10 @@ impl Core {
             actions.extend(self.pass_gates(kick, reply, now));
         }
         let audit = ban_audit(&ban, &player, action.approval);
+        let uuid = ban.uuid;
         self.bans.list.push(ban);
         actions.extend([Action::Save(Part::Bans(self.bans.list.clone())), audit]);
+        actions.extend(self.ban_left_queue(uuid, now));
         actions
     }
 
