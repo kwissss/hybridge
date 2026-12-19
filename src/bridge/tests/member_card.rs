@@ -437,10 +437,11 @@ fn check_again_under_the_buttons_turns_them_back_on_and_reads_the_permissions() 
     }
 }
 
-// Hypixel lists every permission of the bridge account's rank, and the page opens again and
-// reads this member list.
+// Hypixel lists every permission of the bridge account's rank, and the page opens again a
+// minute later and reads this member list.
 fn relisted(core: &mut Core, rows: Vec<Event>, now: Instant) -> Instant {
     all_permissions(core, now);
+    let now = now + Duration::from_secs(60);
     let opened = officer_opens(core, now);
     sends_over_time(core, opened, now);
     let later = now + Duration::from_secs(6);

@@ -1,7 +1,5 @@
 use super::member_card::{facts, page_open, selects};
-use super::members_page::{
-    BRIDGE_ACCOUNT, edited, feed, four_members, list_of, listed, officer_clicks, officer_opens,
-};
+use super::members_page::{BRIDGE_ACCOUNT, feed, list_of, listed, officer_clicks, officer_opens};
 use super::panel::{PANEL, input, labels, panel_of, text};
 use super::*;
 use crate::bridge::components::{COMPONENTS, component_count};
@@ -184,12 +182,6 @@ fn opening_the_page_again_drops_the_results() {
     let (mut core, later) = page_open();
     all_permissions(&mut core, later);
     finds(&mut core, "a", later);
-    let opened = officer_opens(&mut core, later);
-    sends_over_time(&mut core, opened, later);
-    let shown = edited(&feed(
-        &mut core,
-        four_members(),
-        later + Duration::from_secs(6),
-    ));
+    let shown = text(panel_of(&officer_opens(&mut core, later)));
     assert!(shown.ends_with("⚫ Bob"), "{shown}");
 }

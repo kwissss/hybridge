@@ -301,7 +301,7 @@ impl Core {
         match rejection {
             Rejection::Muted => self.bridge_account.spoke(Some(reply.into()), now),
             Rejection::OutsideGuild => {
-                self.want_member_list(ListWanted::Fresh);
+                self.want_member_list(ListWanted::Fresh, now);
                 vec![]
             }
             // The bridge reads and writes guild chat, so it turns guild chat on again, and the
@@ -381,7 +381,7 @@ impl Core {
     pub(super) fn speak_check_tick(&mut self, now: Instant) {
         if self.connections.minecraft() && self.bridge_account.speak_check_due(now) {
             if self.bridge_account.outside_guild() {
-                self.want_member_list(ListWanted::Fresh);
+                self.want_member_list(ListWanted::Fresh, now);
             } else {
                 self.probe(Probe::Last);
             }

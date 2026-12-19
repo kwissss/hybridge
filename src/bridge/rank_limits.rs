@@ -4,7 +4,6 @@ use super::cards::{RED, escaped};
 use super::commands::guild::{DEMOTE, RankChange};
 use super::commands::{Level, failure_card};
 use super::guild_ranks::{Place, Rank};
-use super::member_list::ListWanted;
 use super::officer_actions::{Lookup, Officer, OfficerAction, Work};
 use super::officer_replies::Reply;
 use super::rank_reach::RANK_UNKNOWN;
@@ -76,7 +75,6 @@ impl Core {
         }
         action.rank = Some(asked);
         let (deferred, reply) = reply.waits();
-        self.want_member_list(ListWanted::Any);
         self.rank_waits.listing.push((action, reply));
         Err(deferred.into_iter().collect())
     }
