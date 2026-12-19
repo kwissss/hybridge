@@ -60,6 +60,16 @@ fn only_lines_that_the_bridge_does_not_handle_are_logged() {
             "-----------------------------------------------------",
             vec![],
         ),
+        (
+            "captured: dashes glued on",
+            "You can only demote up to your own rank!----------------------------------------------------",
+            vec![unhandled("You can only demote up to your own rank!", 1)],
+        ),
+        (
+            "an empty line and a closing frame line in the packet",
+            "[MVP+] KnightBoxer joined the lobby!\n\n-----------------------------------------------------",
+            vec![unhandled("[MVP+] KnightBoxer joined the lobby!", 1)],
+        ),
     ];
     for (label, text, expected) in cases {
         let (mut core, now) = ready_core();
