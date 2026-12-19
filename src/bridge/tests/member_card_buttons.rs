@@ -171,12 +171,12 @@ fn a_submitted_form_runs_the_command_with_its_answers() {
             Action::SendInGame("g setrank Steve Officer".into())
         ]
     );
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ranked_core_with(ranked_kept());
     assert_eq!(
         core.handle(card_submit("member:mute:Steve", &["1h"], &officer), now),
         [
             deferred(submit_interaction()),
-            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Mute, 2)])),
+            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Mute, 3)])),
             Action::SendInGame("g mute Steve 1h".into())
         ]
     );
@@ -195,7 +195,7 @@ fn a_submitted_form_runs_the_command_with_its_answers() {
 
 #[test]
 fn a_kick_from_the_card_asks_for_the_confirmation_and_the_name() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ranked_core_with(ranked_kept());
     let asked = core.handle(
         card_submit("member:kick:Steve", &["spam"], &[OFFICER_ROLE]),
         now,
@@ -235,12 +235,13 @@ fn a_kick_from_the_card_asks_for_the_confirmation_and_the_name() {
         core.handle(line(KICKED), now)[..2],
         [
             result("m1", "Kick", KICKED, GREEN),
-            entry(
+            entry_at(
                 "Member kicked",
                 KICKED,
                 GREEN,
-                None,
-                &[("Player", "Steve"), ("By", "<@7>"), ("Reason", "spam")]
+                Some(STEVE),
+                &[("Player", "Steve"), ("By", "<@7>"), ("Reason", "spam")],
+                3
             )
         ]
     );

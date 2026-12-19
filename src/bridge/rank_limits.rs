@@ -10,12 +10,15 @@ use super::rank_reach::RANK_UNKNOWN;
 use super::{Action, Core};
 
 const NO_RANK: &str = "You can't give ranks without a guild rank or a role with a rank ceiling.";
+const NO_RANK_TO_ACT: &str =
+    "You can't kick, mute, or ban members without a guild rank or a role with a rank ceiling.";
 const LIST_FAILED: &str = "The bridge couldn't read the member list. Try again in a minute.";
 
 // The rank change that an officer asked for, until it passes the rank limit.
 pub(super) struct RankAsked {
     pub(super) change: &'static RankChange,
-    // The rank as the officer wrote it, empty for a promotion or a demotion.
+    // The second argument as the officer wrote it, which names the rank of a setrank or an
+    // invite. Empty for a promotion or a demotion.
     pub(super) named: String,
 }
 
@@ -40,8 +43,8 @@ pub(super) fn refused(action: &OfficerAction, reply: Reply, text: &str) -> Vec<A
 }
 
 impl Core {
-    // The gate of the rank limit, which every command that gives a rank passes. An invite
-    // takes the guild's spelling of its rank.
+    // The gate of the rank limit, which every command that gives a rank, and an officer's
+    // kick, mute, or ban, passes. An invite takes the guild's spelling of its rank.
     pub(super) fn pass_rank_limit(
         &mut self,
         mut action: OfficerAction,
@@ -77,6 +80,13 @@ impl Core {
         if *asked.change == RankChange::OnJoining && asked.named.is_empty() {
             return Ok(None);
         }
+        let kept = *asked.change == RankChange::Kept;
+        // A ban of a player outside the guild acts on no member.
+        let outside =
+            matches!(action.lookup, Lookup::Found(uuid) if self.listed(uuid) == Some(false));
+        if kept && outside {
+            return Ok(None);
+        }
         if !self.member_list_known() {
             return Err(Blocked::List);
         }
@@ -91,9 +101,10 @@ impl Core {
             ))
         };
         let below_account = ranks.below(account).ok_or_else(beyond_reach)?;
+        let no_rank = if kept { NO_RANK_TO_ACT } else { NO_RANK };
         let limit = self
             .rank_limit(&action.officer, below_account)
-            .ok_or_else(|| refuse(NO_RANK.into()))?;
+            .ok_or_else(|| refuse(no_rank.into()))?;
         let player = &action.player;
         let current = match asked.change {
             RankChange::OnJoining => None,
@@ -116,6 +127,9 @@ impl Core {
                 Some(place)
             }
         };
+        if kept {
+            return Ok(None);
+        }
         let given = match (asked.change, current) {
             (RankChange::Up, Some(place)) => ranks.above(place),
             (RankChange::Down, Some(place)) => ranks.below(place),

@@ -1,6 +1,6 @@
 use super::approvals::{SECOND_OFFICER, press_by, waits, with_approval};
 use super::auto_links::uuid_for;
-use super::bans::{ban, steve};
+use super::bans::ban;
 use super::daily_limits::counted;
 use super::invite_ranks::{linked_officer, listed_core};
 use super::moderation::{OFFICER, audit, officer_slash, press, refused, result, submit};
@@ -190,9 +190,9 @@ fn each_entry_point_posts_the_same_approval_request() {
 // again.
 #[test]
 fn a_ban_over_the_limit_is_refused_when_a_second_officer_approves_it() {
-    let (mut core, now) = ready_core_with(with_approval().with_ban_limit(Some(1)));
+    let (mut core, now) = ready_core_with((with_approval().with_ban_limit(Some(1)), ranked_kept()));
+    read_ranks(&mut core, now);
     core.handle(officer_slash("ban", &["Steve", "spam"], "t1"), now);
-    core.handle(steve(), now);
     let mut second = officer_slash("ban", &["Alex", "spam"], "t2");
     if let Event::SlashCommand(slash) = &mut second {
         slash.interaction.id = NonZeroU64::new(601).unwrap();
@@ -233,14 +233,14 @@ fn a_ban_over_the_limit_is_refused_when_a_second_officer_approves_it() {
 // and is the first to count against the kick limit.
 #[test]
 fn the_kick_after_a_ban_leaves_the_kick_limit_to_the_next_kick() {
-    let (mut core, now) = ready_core_with(settings().with_kick_limit(Some(1)));
+    let (mut core, now) = ready_core_with((settings().with_kick_limit(Some(1)), ranked_kept()));
+    read_ranks(&mut core, now);
     core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now);
-    core.handle(steve(), now);
     core.handle(press("confirm:600", "b1"), now);
     core.handle(submit("Steve"), now);
-    core.handle(officer_slash("kick", &["Alex", "spam"], "t2"), now);
+    core.handle(officer_slash("kick", &["Steve", "spam"], "t2"), now);
     core.handle(press("confirm:600", "b2"), now);
-    let actions = core.handle(submit("Alex"), now);
+    let actions = core.handle(submit("Steve"), now);
     assert_eq!(
         actions[1],
         Action::Save(Part::LimitUses(vec![

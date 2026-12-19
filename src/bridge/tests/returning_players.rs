@@ -136,18 +136,17 @@ fn a_kicker_whom_mojang_does_not_know_leaves_a_kick_without_a_kicker() {
 
 #[test]
 fn a_kick_from_discord_writes_the_officer_and_the_reason() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ranked_core_with(ranked_kept());
     core.handle(officer_slash("kick", &["Steve", "spam"], "t1"), now);
     core.handle(press("confirm:600", "b1"), now);
     core.handle(submit("Steve"), now);
-    core.handle(line(KICKED), now);
     let kick = Kick::Discord {
         officer: OFFICER,
         reason: "spam".into(),
     };
     assert_eq!(
-        departures(core.handle(mojang_steve(), now)),
-        [steve_left(1_700_000_002, Some(kick))]
+        departures(core.handle(line(KICKED), now)),
+        [steve_left(1_700_000_003, Some(kick))]
     );
 }
 

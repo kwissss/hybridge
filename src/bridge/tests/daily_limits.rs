@@ -1,6 +1,6 @@
-use super::auto_links::MOJANG_STEVE;
 use super::moderation::{
-    OFFICER, audit, deferred_privately, modal_interaction, officer_slash, press, refused, submit,
+    OFFICER, audit, audit_at, deferred_privately, modal_interaction, officer_slash, press, refused,
+    submit,
 };
 use super::panel::{PANEL, click, input, labels, panel_of, rows};
 use super::*;
@@ -15,22 +15,22 @@ pub(super) fn counted(limit: DailyLimit, seconds: u64) -> LimitUse {
 
 #[test]
 fn a_mute_over_the_limit_is_refused_with_an_alert() {
-    let (mut core, now) = ready_core_with(settings().with_mute_limit(Some(2)));
+    let (mut core, now) = ranked_core_with((settings().with_mute_limit(Some(2)), ranked_kept()));
     assert_eq!(
         core.handle(officer_slash("mute", &["Steve", "1h"], "t1"), now),
         [
             deferred_privately("t1"),
-            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Mute, 2)])),
+            Action::Save(Part::LimitUses(vec![counted(DailyLimit::Mute, 3)])),
             Action::SendInGame("g mute Steve 1h".into()),
         ]
     );
-    core.handle(officer_slash("mute", &["Alex", "1h"], "t1"), now);
-    let text = "You reached your daily limit of 2 mutes. You can mute again <t:1700086402:R>.";
+    core.handle(officer_slash("mute", &["Steve", "2h"], "t1"), now);
+    let text = "You reached your daily limit of 2 mutes. You can mute again <t:1700086403:R>.";
     assert_eq!(
         core.handle(officer_slash("mute", &["Bob", "1h"], "t1"), now),
         [
             refused("Mute", text),
-            audit("Mute", "/mute Bob 1h", text, RED),
+            audit_at("Mute", "/mute Bob 1h", text, RED, 3),
             alert(
                 "<@7> reached the daily limit of 2 mutes, so /mute Bob 1h did not run.",
                 RED
@@ -75,58 +75,54 @@ fn submit_for(id: u64, value: &str) -> Event {
 
 #[test]
 fn a_kick_over_the_limit_is_refused_before_the_question_and_at_the_name_check() {
-    let (mut core, now) = ready_core_with(settings().with_kick_limit(Some(1)));
+    let (mut core, now) = ranked_core_with((settings().with_kick_limit(Some(1)), ranked_kept()));
     core.handle(officer_slash("kick", &["Steve", "spam"], "t1"), now);
     core.handle(
-        with_id(officer_slash("kick", &["Alex", "spam"], "t2"), 601),
+        with_id(officer_slash("kick", &["Steve", "griefing"], "t2"), 601),
         now,
     );
     core.handle(press("confirm:600", "b1"), now);
     core.handle(submit("Steve"), now);
-    let text = "You reached your daily limit of 1 kick. You can kick again <t:1700086402:R>.";
-    let reached = || {
+    let text = "You reached your daily limit of 1 kick. You can kick again <t:1700086403:R>.";
+    let reached = |command: &str| {
         alert(
-            "<@7> reached the daily limit of 1 kick, so /kick Alex spam did not run.",
+            &format!("<@7> reached the daily limit of 1 kick, so {command} did not run."),
             RED,
         )
     };
     // The question came before the first kick ran.
     core.handle(press("confirm:601", "b2"), now);
     assert_eq!(
-        core.handle(submit_for(601, "Alex"), now),
+        core.handle(submit_for(601, "Steve"), now),
         [
             Action::Respond {
                 interaction: modal_interaction(),
                 response: Response::PrivateCard(answer("Kick", text, RED)),
             },
-            audit("Kick", "/kick Alex spam", text, RED),
-            reached(),
+            audit_at("Kick", "/kick Steve griefing", text, RED, 3),
+            reached("/kick Steve griefing"),
         ]
     );
     assert_eq!(
         core.handle(officer_slash("kick", &["Alex", "spam"], "t1"), now),
         [
             refused("Kick", text),
-            audit("Kick", "/kick Alex spam", text, RED),
-            reached(),
+            audit_at("Kick", "/kick Alex spam", text, RED, 3),
+            reached("/kick Alex spam"),
         ]
     );
 }
 
 #[test]
 fn a_ban_over_the_limit_is_refused_before_the_lookup() {
-    let (mut core, now) = ready_core_with(settings().with_ban_limit(Some(1)));
+    let (mut core, now) = ranked_core_with((settings().with_ban_limit(Some(1)), ranked_kept()));
     core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now);
-    core.handle(
-        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
-        now,
-    );
-    let text = "You reached your daily limit of 1 ban. You can ban again <t:1700086402:R>.";
+    let text = "You reached your daily limit of 1 ban. You can ban again <t:1700086403:R>.";
     assert_eq!(
         core.handle(officer_slash("ban", &["alex", "griefing"], "t1"), now),
         [
             refused("Ban", text),
-            audit("Ban", "/ban alex griefing", text, RED),
+            audit_at("Ban", "/ban alex griefing", text, RED, 3),
             alert(
                 "<@7> reached the daily limit of 1 ban, so /ban alex griefing did not run.",
                 RED
@@ -139,12 +135,8 @@ fn a_ban_over_the_limit_is_refused_before_the_lookup() {
 // counts it.
 #[test]
 fn the_kick_after_a_ban_is_outside_the_kick_limit() {
-    let (mut core, now) = ready_core_with(settings().with_kick_limit(Some(0)));
+    let (mut core, now) = ranked_core_with((settings().with_kick_limit(Some(0)), ranked_kept()));
     core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now);
-    core.handle(
-        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
-        now,
-    );
     core.handle(press("confirm:600", "b1"), now);
     let actions = core.handle(submit("Steve"), now);
     assert_eq!(
@@ -156,11 +148,11 @@ fn the_kick_after_a_ban_is_outside_the_kick_limit() {
 #[test]
 fn an_action_counts_for_24_hours_also_after_a_restart() {
     // The store kept two mutes from before the start.
-    let (mut core, now) = ready_core_with((
+    let (mut core, now) = ranked_core_with((
         settings().with_mute_limit(Some(2)),
         Kept {
             limit_uses: vec![counted(DailyLimit::Mute, 0), counted(DailyLimit::Mute, 1)],
-            ..Kept::default()
+            ..ranked_kept()
         },
     ));
     let text = "You reached your daily limit of 2 mutes. You can mute again <t:1700086400:R>.";
@@ -168,13 +160,13 @@ fn an_action_counts_for_24_hours_also_after_a_restart() {
         core.handle(officer_slash("mute", &["Steve", "1h"], "t1"), now)[0],
         refused("Mute", text)
     );
-    let before = now + Duration::from_secs(86_397);
+    let before = now + Duration::from_secs(86_396);
     assert_eq!(
         core.handle(officer_slash("mute", &["Steve", "1h"], "t1"), before)[0],
         refused("Mute", text)
     );
     // The oldest mute is 24 hours old now.
-    let after = now + Duration::from_secs(86_398);
+    let after = now + Duration::from_secs(86_397);
     assert_eq!(
         core.handle(officer_slash("mute", &["Steve", "1h"], "t1"), after)[..2],
         [

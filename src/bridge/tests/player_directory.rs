@@ -1,6 +1,7 @@
 use super::auto_links::MOJANG_STEVE;
 use super::members_page::{BRIDGE_ACCOUNT, edited, fetches, opened_with_key};
 use super::moderation::officer_slash;
+use super::rank_limits::slash_as;
 use super::*;
 
 pub(super) const MOJANG_BOB: &str = r#"{"id":"b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0","name":"Bob"}"#;
@@ -14,8 +15,10 @@ fn steve_named(at: SystemTime) -> PlayerName {
     }
 }
 
+// An admin's ban, which waits for no member list.
 fn ban_steve(core: &mut Core, now: Instant) -> Vec<Action> {
-    core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now)
+    let admin = &[ADMIN_ROLE];
+    core.handle(slash_as("ban", &["steve", "griefing"], admin), now)
 }
 
 // The guild endpoint's shape: each member joined at 1680000000 with the experience on one day.

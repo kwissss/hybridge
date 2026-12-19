@@ -64,7 +64,7 @@ pub(super) fn waits(id: u64, title: &str, command: &str) -> Action {
     })
 }
 
-fn told_to_wait(title: &str) -> Action {
+pub(super) fn told_to_wait(title: &str) -> Action {
     Action::Respond {
         interaction: Interaction {
             id: NonZeroU64::new(600).unwrap(),
@@ -330,7 +330,8 @@ pub(super) fn kick_with_name_check(
 
 #[test]
 fn admins_turn_approval_on_for_each_action_on_the_limits_page() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(ranked_kept());
+    read_ranks(&mut core, now);
     let opened = core.handle(input("open:limits", &[], &[ADMIN_ROLE], false, "t1"), now);
     let shown = text(panel_of(&opened));
     assert!(shown.contains("### Approval requests"), "{shown}");

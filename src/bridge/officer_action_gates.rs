@@ -142,8 +142,8 @@ impl Core {
         }
     }
 
-    // A ban and a rank change need the UUID, while an invite goes on without it when Mojang
-    // cannot answer.
+    // A ban, a rank change, and an officer's kick or mute need the UUID, while an invite goes
+    // on without it when Mojang cannot answer.
     pub(super) fn officer_player_found(
         &mut self,
         mut action: OfficerAction,

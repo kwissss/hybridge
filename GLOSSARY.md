@@ -281,7 +281,7 @@ A rank in the guild, such as Member or Officer. Hypixel takes a rank's name in a
 _Avoid_: Guild role
 
 **Rank limit**:
-The highest guild rank that an officer may give with /invite, /setrank, /promote, or /demote. For /setrank, /promote, and /demote, the member's current rank must be within it too. An officer's rank limit is the rank below their own guild rank, which the bridge reads through their link and the member list, or the highest rank ceiling of their roles, whichever is higher. Admins have no rank limit, and every rank that the bridge gives is in the rank reach. A command that gives a rank before the bridge has the member list waits for it. Automatic ranks keep to the rank rules instead.
+The highest guild rank that an officer may give with /invite, /setrank, /promote, or /demote. For /setrank, /promote, and /demote, the member's current rank must be within it too, and so must the rank of a member whom an officer kicks, mutes, or bans. An officer without a rank limit kicks, mutes, and bans no member, but bans a player outside the guild. An officer's rank limit is the rank below their own guild rank, which the bridge reads through their link and the member list, or the highest rank ceiling of their roles, whichever is higher. Admins have no rank limit, and every rank that the bridge gives is in the rank reach. A command that gives a rank, or a kick, a mute, or a ban by an officer, waits for the member list before the bridge has it. Automatic ranks keep to the rank rules instead.
 _Avoid_: Rank cap, max rank
 
 **Rank reach**:
@@ -293,7 +293,7 @@ The highest guild rank that the members of a Discord role may give, which admins
 _Avoid_: Max rank, rank cap
 
 **Officer action**:
-One run of a moderation command or a ban, from a slash command, a command with the prefix in a bridge channel, the member card, the Bans page, or the purge. It passes its gates in a fixed order: the officer's level, the daily limit, the player's UUID for an invite, a ban, or a rank change, the rank limit, the name check, the approval request, the count against the daily limit, and the run. An entry that shows a form first, such as a button of the member card, checks the level with the same rule before the form. The first gate then works out the action's level once, and the action keeps it across every wait. After each wait, the action goes on at the next gate, and it checks the daily limit again. In the code, it is an `OfficerAction`.
+One run of a moderation command or a ban, from a slash command, a command with the prefix in a bridge channel, the member card, the Bans page, or the purge. It passes its gates in a fixed order: the officer's level, the daily limit, the player's UUID for an invite, a ban, a rank change, or an officer's kick or mute, the rank limit, the name check, the approval request, the count against the daily limit, and the run. An entry that shows a form first, such as a button of the member card, checks the level with the same rule before the form. The first gate then works out the action's level once, and the action keeps it across every wait. After each wait, the action goes on at the next gate, and it checks the daily limit again. In the code, it is an `OfficerAction`.
 _Avoid_: Moderation request, ban request
 
 **Invite**:
