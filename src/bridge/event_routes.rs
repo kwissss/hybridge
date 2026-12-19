@@ -10,7 +10,7 @@ impl Core {
                 if let Some(actions) = self.in_flight_line(&line, &colors, now) {
                     return actions;
                 }
-                if chat_line::parse(&line).is_none() {
+                if chat_line::parse_colored(&line, &colors).is_none() {
                     return self.unhandled.came(line, now).into_iter().collect();
                 }
                 self.chat_line(line, &colors, None, now)

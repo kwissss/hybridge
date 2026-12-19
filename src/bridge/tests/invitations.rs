@@ -302,3 +302,52 @@ fn an_invitation_during_a_query_is_still_an_invitation() {
         )]
     );
 }
+
+// Reported, not captured: what Hypixel shows at login for invitations that came while the
+// account was offline.
+const OFFLINE_INVITATIONS: &str = "You have been invited to these guilds while offline: MyGuild (/guild accept Steve), Other Guild (/guild accept Alex_2)";
+
+#[test]
+fn invitations_from_while_offline_ask_admins_one_by_one() {
+    let (mut core, now) = ready_core_with(was_in_a_guild());
+    let actions = core.handle(line(OFFLINE_INVITATIONS), now);
+    let other = Action::Alert {
+        channel: Some(LOG_CHANNEL),
+        card: Card {
+            buttons: vec![Button {
+                id: "invitation-accept:Alex_2".into(),
+                label: "Accept",
+                danger: false,
+            }],
+            ..answer(
+                "Invitation",
+                "**Alex\\_2** invited the bridge account to join **Other Guild**. Accept only if it's your guild.",
+                YELLOW,
+            )
+        },
+    };
+    assert_eq!(actions, [invitation_alert(), other]);
+}
+
+#[test]
+fn an_account_never_in_a_guild_accepts_an_invitation_from_while_offline() {
+    let (mut core, now) = ready_core();
+    let (sent, rest): (Vec<Action>, Vec<Action>) = core
+        .handle(
+            line("You have been invited to these guilds while offline: MyGuild (/guild accept Steve)"),
+            now,
+        )
+        .into_iter()
+        .partition(|action| matches!(action, Action::SendInGame(_)));
+    assert_eq!(
+        rest,
+        [alert(
+            "The bridge account accepts Steve's invitation to join MyGuild.",
+            YELLOW
+        )]
+    );
+    assert_eq!(
+        sends_over_time(&mut core, sent, now),
+        [Action::SendInGame("g accept Steve".into()), online_line()]
+    );
+}

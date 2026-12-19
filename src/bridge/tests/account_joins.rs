@@ -148,3 +148,86 @@ fn an_account_already_in_a_guild_at_the_start_gets_no_join_alert() {
         [Action::SetAccountState(AccountState::Speaking)]
     );
 }
+
+const MC_GREEN: u32 = 0x55FF55;
+
+const MC_GOLD: u32 = 0xFFAA00;
+
+// Reported, not captured: what Hypixel shows the joiner, raw `§aYou joined §6MyGuild§a!`.
+fn you_joined() -> Event {
+    Event::ChatLine(ChatText {
+        text: "You joined MyGuild!".into(),
+        colors: vec![(0, MC_GREEN), (11, MC_GOLD), (18, MC_GREEN)],
+    })
+}
+
+#[test]
+fn the_joiners_own_line_is_the_accounts_own_join() {
+    let (mut core, now) = outside_core();
+    let joined = core.handle(you_joined(), now);
+    assert_eq!(
+        sends_over_time(&mut core, joined, now),
+        [Action::SendInGame("g members".into()), online_line()]
+    );
+}
+
+// Hypixel shows the join to the guild too, in either order.
+#[test]
+fn both_join_lines_read_the_member_list_and_write_the_online_line_once() {
+    for second_line_first in [false, true] {
+        let (mut core, now) = outside_core();
+        let mut sent = Vec::new();
+        let mut lines = [you_joined(), line(JOINED)];
+        if second_line_first {
+            lines.reverse();
+        }
+        for (second, event) in (0..).zip(lines) {
+            let at = now + Duration::from_secs(10 * second);
+            let actions = core.handle(event, at);
+            sent.extend(sends_over_time(&mut core, actions, at));
+        }
+        assert_eq!(
+            sent,
+            [Action::SendInGame("g members".into()), online_line()],
+            "second line first: {second_line_first}"
+        );
+    }
+}
+
+#[test]
+fn the_join_alert_names_the_guild_from_the_joiners_line() {
+    for guild_line_first in [true, false] {
+        let (mut core, now) = outside_core();
+        let mut lines = [you_joined(), line(JOINED)];
+        if !guild_line_first {
+            lines.reverse();
+        }
+        for event in lines {
+            core.handle(event, now);
+        }
+        let spoke = core.handle(line(ONLINE_LINE_BACK), now);
+        assert!(
+            spoke.contains(&joined_alert(
+                "The bridge account joined MyGuild. Discord messages reach the game now."
+            )),
+            "{spoke:?}"
+        );
+    }
+}
+
+#[test]
+fn the_joiners_words_without_hypixels_colors_join_nothing() {
+    let (mut core, now) = outside_core();
+    for text in [
+        "You joined MyGuild!",
+        "Guild > [VIP] Steve: You joined MyGuild!",
+    ] {
+        let actions = core.handle(line(text), now);
+        assert_eq!(sends_over_time(&mut core, actions, now), [], "{text}");
+    }
+    let joined = core.handle(you_joined(), now);
+    assert_eq!(
+        sends_over_time(&mut core, joined, now),
+        [Action::SendInGame("g members".into()), online_line()]
+    );
+}
