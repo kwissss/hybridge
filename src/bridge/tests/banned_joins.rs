@@ -104,7 +104,7 @@ fn after_a_kick_refused_for_its_permission_a_banned_player_who_joins_only_alerts
     let page = super::panel::text(super::panel::panel_of(&opened));
     assert!(
         page.contains(
-            "> ⚠️ **Kicking banned players is off** until the bridge account's rank has the Kick Members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it."
+            "> ⚠️ **Kicking banned players is off** until the bridge account's rank has Kick Members. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it."
         ),
         "{page}"
     );

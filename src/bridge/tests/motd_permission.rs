@@ -5,7 +5,9 @@ use super::own_permissions::{GUILD_MASTER, NO_PERMISSIONS, ONLINE_LINE_BACK, rea
 use super::panel::{PANEL, panel_of, text};
 use super::*;
 
-const OFF: &str = "⚠️ **MOTD changes are off** until the bridge account's rank has the Modify Guild MOTD permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.";
+const OFF: &str =
+    "⚠️ **MOTD changes are off** until the bridge account's rank has Modify Guild MOTD.";
+const HINT: &str = "The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.";
 const REFUSAL: &str = "Your guild rank does not have permission to use this!";
 
 fn answer(core: &mut Core, lines: &[&str], now: Instant) -> Vec<Action> {
@@ -62,7 +64,7 @@ fn without_modify_guild_motd_the_page_greys_its_buttons_and_says_why_at_the_top(
     assert_eq!(
         panel.blocks[1],
         Block::Section {
-            text: format!("> {OFF}"),
+            text: format!("> {OFF} {HINT}"),
             button: PanelButton {
                 id: format!("cfg:{PANEL}:check_again:motd"),
                 label: "Check again".into(),
@@ -105,7 +107,7 @@ fn a_refused_motd_change_turns_motd_changes_off() {
     assert_eq!(sent, ["g motd add Be nice"]);
     let panel = edited(&actions);
     let shown = text(panel);
-    assert!(shown.contains(&format!("> {OFF}")), "{shown}");
+    assert!(shown.contains(&format!("> {OFF} {HINT}")), "{shown}");
     assert!(
         shown.contains(&format!(
             "⚠️ These lines didn't save. Hypixel said: {REFUSAL}\n- Line 2: Be nice"

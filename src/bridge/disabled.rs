@@ -286,7 +286,7 @@ impl Core {
                 .find(|&&channel| !self.access().manage_webhooks(channel))
                 .map(|channel| format!("until the bot has Manage Webhooks in <#{channel}>.")),
             Need::Game(permission) => Some(format!(
-                "until the bridge account's rank has the {} permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.",
+                "until the bridge account's rank has {}.",
                 permission.name()
             )),
         }
@@ -426,16 +426,20 @@ pub(super) fn notice(bold: &str, rest: &str) -> String {
     format!("⚠️ **{bold}** {rest}")
 }
 
+// The page says who can grant a permission in the game. The overview leaves it out to stay short.
+const RANK_HINT: &str = "The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.";
+
 // The lines on the page, each a quote with what is off in bold, beside a "Check again" button
 // while one of them needs a permission in the game.
 fn disabled_block(panel: NonZeroU64, area: Area, disabled: &[Disabled]) -> Block {
     let text = disabled
         .iter()
         .map(|disabled| {
-            format!(
-                "> {}",
-                notice(&format!("{} off", disabled.what), &disabled.until)
-            )
+            let line = notice(&format!("{} off", disabled.what), &disabled.until);
+            match disabled.permission {
+                Some(_) => format!("> {line} {RANK_HINT}"),
+                None => format!("> {line}"),
+            }
         })
         .collect::<Vec<_>>()
         .join("\n");

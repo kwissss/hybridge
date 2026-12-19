@@ -276,7 +276,7 @@ fn a_run_refused_for_change_ranks_stops_until_checked_again() {
     let page = super::panel::text(super::panel::panel_of(&opened));
     assert!(
         page.contains(
-            "> ⚠️ **Automatic ranks are off** until the bridge account's rank has the Change ranks permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it."
+            "> ⚠️ **Automatic ranks are off** until the bridge account's rank has Change ranks. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it."
         ),
         "{page}"
     );
