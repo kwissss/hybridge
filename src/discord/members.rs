@@ -7,6 +7,7 @@ use twilight_http::Client;
 use super::http::send;
 use super::role_sync::{CallError, ServerCache};
 use crate::bridge::MemberSearch;
+use crate::telemetry;
 
 // Discord's search matches the start of usernames and nicknames, so a short name can match
 // many members before the exact one.
@@ -45,6 +46,7 @@ impl MemberFinder {
             Ok(members) => members,
             Err(err) => {
                 warn!(error = %err, "cannot search the Discord members");
+                telemetry::failed(&err);
                 return MemberSearch::Failed;
             }
         };

@@ -11,6 +11,7 @@ use super::card;
 use super::http::send;
 use super::post::Poster;
 use crate::bridge::{Card, Interaction, Response};
+use crate::telemetry;
 
 #[expect(
     deprecated,
@@ -114,6 +115,7 @@ impl Poster {
         .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot answer a slash command");
+            telemetry::failed(&err);
         }
     }
 
@@ -136,6 +138,7 @@ impl Poster {
         .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot answer a slash command");
+            telemetry::failed(&err);
         }
     }
 }

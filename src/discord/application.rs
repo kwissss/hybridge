@@ -7,6 +7,7 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::ApplicationMarker;
 
 use super::http::send;
+use crate::telemetry;
 
 // The posters share one, so Discord is asked for the ID once after a start.
 pub struct Application {
@@ -32,7 +33,10 @@ impl Application {
             })
             .await;
         fetched
-            .inspect_err(|err| warn!(error = %err, "cannot read the Discord application"))
+            .inspect_err(|err| {
+                warn!(error = %err, "cannot read the Discord application");
+                telemetry::failed(err);
+            })
             .ok()
             .copied()
     }

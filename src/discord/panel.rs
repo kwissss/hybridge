@@ -20,6 +20,7 @@ use super::application::Application;
 use super::http::send;
 use super::panel_components::{components, count, form_data, panel_data, text};
 use crate::bridge::{BotAccess, Event, Interaction, Panel, PanelInput, PanelResponse};
+use crate::telemetry;
 
 // The bot's access needs its own member and roles, and the panel needs the server's icon.
 pub const CACHED: ResourceType = ResourceType::CHANNEL
@@ -269,6 +270,7 @@ impl PanelPoster {
         .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot answer in a settings panel");
+            telemetry::failed(&err);
         }
     }
 
@@ -318,7 +320,10 @@ impl PanelPoster {
         )
         .await;
         result
-            .inspect_err(|err| warn!(error = %err, "cannot reply with a panel"))
+            .inspect_err(|err| {
+                warn!(error = %err, "cannot reply with a panel");
+                telemetry::failed(err);
+            })
             .is_ok()
     }
 
@@ -343,6 +348,7 @@ impl PanelPoster {
         .await;
         if let Err(err) = result {
             warn!(error = %err, "cannot edit a settings panel");
+            telemetry::failed(&err);
         }
     }
 }

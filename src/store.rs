@@ -274,6 +274,7 @@ impl Store {
             })
             .inspect_err(|err| {
                 warn!(error = %err, what, "cannot write to the database");
+                telemetry::failed(err);
                 telemetry::failed_write(what);
             })
     }

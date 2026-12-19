@@ -5,7 +5,7 @@ use axum::Router;
 use axum::http::header;
 use axum::routing::get;
 use opentelemetry::metrics::{Counter, Gauge, Histogram, Meter};
-use opentelemetry::trace::TracerProvider;
+use opentelemetry::trace::{Status, TracerProvider};
 use opentelemetry::{KeyValue, global};
 use opentelemetry_appender_tracing::layer::OpenTelemetryTracingBridge;
 use opentelemetry_otlp::{LogExporter, MetricExporter, SpanExporter};
@@ -17,6 +17,7 @@ use opentelemetry_sdk::trace::SdkTracerProvider;
 use prometheus::{Registry, TextEncoder};
 use tracing::field::Empty;
 use tracing::{Metadata, Span, Subscriber, info_span};
+use tracing_opentelemetry::OpenTelemetrySpanExt;
 use tracing_subscriber::filter::filter_fn;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::registry::LookupSpan;
@@ -290,6 +291,12 @@ pub enum Outcome {
     Invalid,
     // No response came, for example after a network error.
     Failed,
+}
+
+// tracing-opentelemetry sets a span's error status only for an ERROR event, and a final failure
+// logs at warn. A retried or expected failure, such as a refused nickname, leaves the status.
+pub fn failed(err: impl std::fmt::Display) {
+    Span::current().set_status(Status::error(err.to_string()));
 }
 
 pub fn hypixel_rate_limit(remaining: u32) {

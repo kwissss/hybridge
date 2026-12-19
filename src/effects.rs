@@ -18,6 +18,7 @@ use crate::discord::role_sync::RoleJob;
 use crate::instruments::Instruments;
 use crate::minecraft::ToMinecraft;
 use crate::store::StoreJob;
+use crate::telemetry;
 
 pub type PostJob = Pin<Box<dyn Future<Output = ()> + Send>>;
 
@@ -62,6 +63,7 @@ impl Effects {
         match self.posts.try_send(Box::pin(job.in_current_span())) {
             Err(TrySendError::Full(_)) => {
                 warn!("the queue of Discord posts is full, so a post is lost");
+                telemetry::failed("the queue of Discord posts is full");
                 false
             }
             _ => true,
@@ -105,6 +107,7 @@ impl Effects {
     fn edit(&self, job: impl Future<Output = ()> + Send + 'static) {
         if let Err(TrySendError::Full(_)) = self.edits.try_send(Box::pin(job.in_current_span())) {
             warn!("the queue of interaction edits is full, so an edit is lost");
+            telemetry::failed("the queue of interaction edits is full");
         }
     }
 
@@ -396,6 +399,7 @@ impl Effects {
     fn to_game(&self, message: ToMinecraft) {
         if let Err(TrySendError::Full(_)) = self.to_minecraft.try_send(message) {
             warn!("the queue to Minecraft is full, so a line is lost");
+            telemetry::failed("the queue to Minecraft is full");
         }
     }
 }

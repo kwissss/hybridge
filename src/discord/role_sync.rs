@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use super::http::send;
 use crate::bridge::{Event, MemberRoles};
+use crate::telemetry;
 use tokio::sync::{Mutex, mpsc};
 use tokio::task::JoinHandle;
 use tracing::{Instrument, Span, info, warn};
@@ -39,6 +40,7 @@ impl RoleSyncer {
             Ok(server) => server,
             Err(err) => {
                 warn!(error = %err, "cannot find the Discord server for the role sync");
+                telemetry::failed(&err);
                 return false;
             }
         };
@@ -52,6 +54,7 @@ impl RoleSyncer {
             .await;
             if let Err(err) = result {
                 warn!(error = %err, %role, "cannot give a synced role");
+                telemetry::failed(&err);
             }
         }
         for &role in remove {
@@ -63,6 +66,7 @@ impl RoleSyncer {
             .await;
             if let Err(err) = result {
                 warn!(error = %err, %role, "cannot take a synced role");
+                telemetry::failed(&err);
             }
         }
         if let Some(nickname) = nickname {
@@ -78,7 +82,10 @@ impl RoleSyncer {
                     info!(error = %err, "Discord refuses to rename a member, so nickname sync skips them");
                     return true;
                 }
-                Err(err) => warn!(error = %err, "cannot set a synced nickname"),
+                Err(err) => {
+                    warn!(error = %err, "cannot set a synced nickname");
+                    telemetry::failed(&err);
+                }
                 Ok(_) => {}
             }
         }
@@ -104,6 +111,7 @@ impl RoleSyncer {
             }
             Err(err) => {
                 warn!(error = %err, "cannot read the roles of a linked member");
+                telemetry::failed(&err);
                 MemberRoles::Failed
             }
         }
