@@ -72,7 +72,7 @@ impl LinkMembersView {
 
 pub(super) const TITLE: &str = "## Link members";
 
-fn button(panel: NonZeroU64, action: &str, label: &str, style: Style) -> PanelButton {
+pub(super) fn button(panel: NonZeroU64, action: &str, label: &str, style: Style) -> PanelButton {
     page_button(panel, Area::LinkMembers, action, label, style)
 }
 
@@ -117,10 +117,7 @@ impl Core {
                     TITLE.into(),
                     format!(
                         "**{} linked.** Their Hypixel profiles name these Discord accounts.",
-                        match links.len() {
-                            1 => "1 member gets".into(),
-                            count => format!("{count} members get"),
-                        }
+                        members(links.len(), "gets", "get")
                     ),
                 ];
                 lines.extend(paging.shown(&rows).iter().cloned());
@@ -137,7 +134,7 @@ impl Core {
                     0 => "\n-# Every guild member is linked now.".into(),
                     left => format!(
                         "\n-# {} still not linked. Review again to pick their Discord accounts.",
-                        are(left)
+                        members(left, "is", "are")
                     ),
                 });
                 vec![Block::Text(text)]
@@ -184,10 +181,10 @@ impl Core {
             .filter(|suggestion| !suggestion.candidates.is_empty())
             .count();
         let rows = self.suggestion_rows(&suggestions);
-        let paging = Paging::new(rows.iter().map(|row| row.len() + 1), view.page);
+        let paging = paging(&rows, view.page);
         let mut lines = vec![format!(
             "**{}** · {}",
-            not_linked(suggestions.len()),
+            members(suggestions.len(), "isn't linked", "aren't linked"),
             plural(suggested as u64, "suggestion")
         )];
         lines.extend(paging.shown(&rows).iter().cloned());
@@ -257,18 +254,16 @@ impl Core {
             .collect()
     }
 
+    fn list_rows(&self, view: &LinkMembersView) -> Vec<String> {
+        self.suggestion_rows(&self.link_suggestions(view.server()))
+    }
+
     fn link_members_buttons(&self, panel: NonZeroU64) -> Vec<PanelButton> {
         let Some(view) = self.link_view(panel) else {
             return Vec::new();
         };
         match &view.shows {
-            Shows::List => {
-                let rows = self.suggestion_rows(&self.link_suggestions(view.server()));
-                paging_buttons(
-                    &Paging::new(rows.iter().map(|row| row.len() + 1), view.page),
-                    panel,
-                )
-            }
+            Shows::List => paging_buttons(&paging(&self.list_rows(view), view.page), panel),
             Shows::Preview(links) => {
                 let mut buttons = paging_buttons(&preview_rows(self, links, view.page).1, panel);
                 let label = format!("Link {}", plural(links.len() as u64, "member"));
@@ -330,10 +325,7 @@ impl Core {
         };
         let paging = match &view.shows {
             Shows::Preview(links) => preview_rows(self, links, view.page).1,
-            _ => {
-                let rows = self.suggestion_rows(&self.link_suggestions(view.server()));
-                Paging::new(rows.iter().map(|row| row.len() + 1), view.page)
-            }
+            _ => paging(&self.list_rows(view), view.page),
         };
         if let (Some(page), Some(view)) = (paging.turned(action), self.link_view_mut(panel)) {
             view.page = page;
@@ -371,20 +363,16 @@ fn preview_rows(core: &Core, links: &[Link], page: usize) -> (Vec<String>, Pagin
         .iter()
         .map(|link| format!("{} → <@{}>", core.link_name(link), link.discord))
         .collect();
-    let paging = Paging::new(rows.iter().map(|row| row.len() + 1), page);
+    let paging = paging(&rows, page);
     (rows, paging)
 }
 
-fn not_linked(count: usize) -> String {
-    match count {
-        1 => "1 member isn't linked".into(),
-        count => format!("{count} members aren't linked"),
-    }
+fn paging(rows: &[String], page: usize) -> Paging {
+    Paging::new(rows.iter().map(|row| row.len() + 1), page)
 }
 
-fn are(count: usize) -> String {
-    match count {
-        1 => "1 member is".into(),
-        count => format!("{count} members are"),
-    }
+// "1 member is", "2 members are".
+fn members(count: usize, one: &str, more: &str) -> String {
+    let verb = if count == 1 { one } else { more };
+    format!("{} {verb}", plural(count as u64, "member"))
 }

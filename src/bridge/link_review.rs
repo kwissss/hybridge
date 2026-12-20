@@ -4,10 +4,10 @@ use super::cards::{GREEN, unix};
 use super::components::MENU_OPTIONS;
 use super::discord_text::OutsideText;
 use super::last_seen::Presence;
-use super::link_members_page::{LinkMembersView, Shows, TITLE};
+use super::link_members_page::{LinkMembersView, Shows, TITLE, button};
 use super::link_suggestions::{Candidate, ServerMember, Source};
 use super::panel_pages::{Area, Control};
-use super::panel_view::{Block, PanelButton, Select, Style, page_button};
+use super::panel_view::{Block, PanelButton, Select, Style};
 use super::{Action, Card, CardHead, Core, Link, PlayerUuid, head};
 
 // One card for each unlinked guild member, in the order of the list when the review started.
@@ -177,14 +177,11 @@ impl Core {
         view: &LinkMembersView,
         review: &LinkReview,
     ) -> Vec<PanelButton> {
-        let button = |action: &str, label: &str, style| {
-            page_button(panel, Area::LinkMembers, action, label, style)
-        };
         vec![
-            button("skip", "Skip", Style::Secondary),
+            button(panel, "skip", "Skip", Style::Secondary),
             PanelButton {
                 disabled: self.review_target(view, review).is_none(),
-                ..button("link", "Link", Style::Success)
+                ..button(panel, "link", "Link", Style::Success)
             },
         ]
     }
