@@ -51,7 +51,7 @@ expression: components
         "components": [
           {
             "type": 10,
-            "content": "### 👥 Members\nJoining, bans, purge, ranks, roles, staff"
+            "content": "### 👥 Members\n-# Joining, bans, purge, ranks, roles, staff"
           }
         ],
         "accessory": {
@@ -66,7 +66,7 @@ expression: components
         "components": [
           {
             "type": 10,
-            "content": "### 🗨️ Chat\nChannels, messages, chat look, MOTD, news"
+            "content": "### 🗨️ Chat\n-# Channels, messages, chat look, MOTD, news"
           }
         ],
         "accessory": {
@@ -81,7 +81,7 @@ expression: components
         "components": [
           {
             "type": 10,
-            "content": "### 🌉 Bridge\nAPI key set, checking it with Hypixel · Log <#45>"
+            "content": "### 🌉 Bridge\n-# API key set, checking it with Hypixel · Log <#45>"
           }
         ],
         "accessory": {

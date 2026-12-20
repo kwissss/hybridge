@@ -93,7 +93,7 @@ impl Core {
             .filter(|&sub| sub != area && sub.parent() == area && level >= sub.page().level)
             .filter_map(|sub| Some((sub, sub.page().summary.as_ref()?)))
             .map(|(sub, summary)| Block::Section {
-                text: (summary.text)(self, level),
+                text: subtext_under_heading(&(summary.text)(self, level)),
                 button: button(panel, Control::Area(sub), summary.button, Style::Secondary),
             })
             .collect()
@@ -136,4 +136,12 @@ impl Core {
         ]);
         parts
     }
+}
+
+fn subtext_under_heading(summary: &str) -> String {
+    let mut lines = summary.lines();
+    let heading = lines.next().unwrap_or_default();
+    lines.fold(heading.to_string(), |text, line| {
+        format!("{text}\n-# {line}")
+    })
 }
