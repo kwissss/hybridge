@@ -33,6 +33,37 @@ use crate::heads::{Head, Heads};
 include!(concat!(env!("OUT_DIR"), "/emojis.rs"));
 use crate::telemetry;
 
+// A setup mark without an SVG in assets/emojis fails the build, not its upload at the start.
+const _: () = {
+    let mut mark = 0;
+    while mark < SetupMark::ALL.len() {
+        assert!(
+            has_image(SetupMark::ALL[mark].name()),
+            "a setup mark has no SVG in assets/emojis"
+        );
+        mark += 1;
+    }
+};
+
+const fn has_image(name: &str) -> bool {
+    let mut image = 0;
+    while image < EMOJI_IMAGES.len() {
+        if same(EMOJI_IMAGES[image].0.as_bytes(), name.as_bytes()) {
+            return true;
+        }
+        image += 1;
+    }
+    false
+}
+
+const fn same(one: &[u8], other: &[u8]) -> bool {
+    match (one, other) {
+        ([], []) => true,
+        ([first, one @ ..], [second, other @ ..]) => *first == *second && same(one, other),
+        _ => false,
+    }
+}
+
 type Failure = Box<dyn std::error::Error + Send + Sync>;
 
 // None when Discord refused the post. A card has no embeds, and its head can come as a file.

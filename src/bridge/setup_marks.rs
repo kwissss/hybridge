@@ -12,11 +12,11 @@ pub enum SetupMark {
     Next,
 }
 
-const MARKS: [SetupMark; 3] = [SetupMark::Done, SetupMark::ToDo, SetupMark::Next];
-
 impl SetupMark {
+    pub const ALL: [SetupMark; 3] = [SetupMark::Done, SetupMark::ToDo, SetupMark::Next];
+
     // A head emoji's name is a UUID, so these names never take a head's place.
-    pub fn name(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             SetupMark::Done => "setup_done",
             SetupMark::ToDo => "setup_todo",
@@ -43,7 +43,7 @@ impl Core {
             return Vec::new();
         };
         let mut actions = Vec::new();
-        for mark in MARKS {
+        for mark in SetupMark::ALL {
             match emojis.iter().find(|emoji| emoji.name == mark.name()) {
                 Some(emoji) => {
                     self.setup_marks.0.insert(mark, emoji.id);
