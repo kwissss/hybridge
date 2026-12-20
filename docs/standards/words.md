@@ -34,7 +34,7 @@ These rules cover every text that someone reads on Discord or in the game: panel
 | **Guild channel**, then its menu | **Guild channel** · Guild chat shows here, and messages here go to the game. · then its menu |
 | An officer's action waits in the officer channel until another officer or an admin approves it. Admins need no approval. | Needs a second officer's OK |
 | Member · no conditions, so its members only move up | Member · Start, with "needs a condition" on each rank above it that has none |
-| 🟢 Hypixel: Steve | Connected to Hypixel as Steve |
+| 🟢 Hypixel: Steve, as a status line of the panel | Connected to Hypixel as Steve. The "Back online" alert in the log channel is the exception: it shows one 🟢 line for each side, such as "🟢 Discord" and "🟢 Hypixel: Steve" |
 | 🔴 Not relaying: no guild channel is set | 🔴 Guild chat is off: no guild channel is set |
 | Hypixel did not list the MOTD: You do not have a MOTD! Use /guild motd add to add one! | The guild has no MOTD yet. Under it, a "Set MOTD" section with a "Set" button, which become "Edit MOTD" and "Edit" once the MOTD has lines |
 | ⚫ **Bob** · not seen yet | ⚫ Bob, with no last seen text until the bridge sees Bob online |
