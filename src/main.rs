@@ -26,7 +26,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 use tokio::time::MissedTickBehavior;
-use tracing::{Instrument, error, info, warn};
+use tracing::{Instrument, error, info, info_span, warn};
 
 use crate::api::Api;
 use crate::bridge::{Action, Core, Event, Key, SettingValue, Settings};
@@ -178,9 +178,14 @@ async fn main() -> ExitCode {
     let _ = shutdown.send(Event::CheckKey).await;
     // The core learns which heads exist, so it uploads only new ones.
     let (head_poster, heads_listed) = (effects.poster.clone(), effects.priority.clone());
-    tokio::spawn(async move {
-        let _ = heads_listed.send(Event::HeadEmojis(head_poster.head_emojis().await));
-    });
+    // The span is the parent of the first request for the application ID too.
+    let listing = info_span!("list_head_emojis");
+    tokio::spawn(
+        async move {
+            let _ = heads_listed.send(Event::HeadEmojis(head_poster.head_emojis().await));
+        }
+        .instrument(listing),
+    );
     let mut core_task = tokio::spawn(run_core(core, events_rx, priority_rx, effects));
 
     let (stop_serving, serving) = watch::channel(());
@@ -321,9 +326,12 @@ async fn run_core(
             _ => {}
         }
         let name = instruments::event_name(&event);
-        let fields = spans::event_fields(&event);
+        let mut fields = spans::event_fields(&event);
         let now = Instant::now();
         let actions = core.handle(event, now);
+        if let Some(kind) = core.line_kind() {
+            fields.push(("hybridge.minecraft.line.kind", kind.into()));
+        }
         // The core does not log, so an event without actions would be an empty span.
         if !actions.is_empty() {
             let span = spans::event(name, &fields, actions.len(), cause);

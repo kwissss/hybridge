@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
-use tracing::{debug, error, info, warn};
+use tracing::{Instrument, debug, error, info, info_span, warn};
 use twilight_cache_inmemory::DefaultInMemoryCache;
 use twilight_gateway::{
     Event as GatewayEvent, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _,
@@ -98,9 +98,13 @@ pub async fn run_gateway(
             Ok(GatewayEvent::GuildCreate(server)) => {
                 if let Some(application_id) = application_id {
                     let (client, server) = (client.clone(), server.id());
-                    tokio::spawn(async move {
-                        register_commands(&client, application_id, server).await;
-                    });
+                    let registering = info_span!("register_commands");
+                    tokio::spawn(
+                        async move {
+                            register_commands(&client, application_id, server).await;
+                        }
+                        .instrument(registering),
+                    );
                 }
                 continue;
             }

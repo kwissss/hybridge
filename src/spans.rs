@@ -6,7 +6,7 @@ use tracing::field::Empty;
 use tracing::{Span, info_span};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
-use crate::bridge::{Action, Event, Fetch, Post, line_kind};
+use crate::bridge::{Action, Event, Fetch, Post};
 use crate::instruments::{action_name, side_name};
 use crate::minecraft::kind_and_player;
 
@@ -33,9 +33,6 @@ pub fn event_fields(event: &Event) -> Fields {
             fields.push(("hybridge.discord.channel.id", message.channel.to_string()));
         }
         Event::Fetched(fetched) => fields.extend(fetch_fields(&fetched.fetch)),
-        Event::ChatLine(line) => {
-            fields.push(("hybridge.minecraft.line.kind", line_kind(line).into()))
-        }
         _ => {}
     }
     fields

@@ -1,13 +1,9 @@
-use super::ChatText;
 use super::chat_line::{Chat, ChatLine, ClassifiedLine, Notification};
 
 // A fixed name for what a line from the game is, for the span of its event. It never holds the
-// line's text or a name. A line without a kind of its own that Hypixel frames, such as a line of
-// a guild read's answer, is `framed`.
-pub fn line_kind(line: &ChatText) -> &'static str {
-    let Some(line) = ClassifiedLine::new(&line.text, &line.colors) else {
-        return "empty";
-    };
+// line's text or a name. A packet without a kind of its own that holds a boundary, such as a line
+// of a guild read's answer, is `boundary`.
+pub(super) fn line_kind(line: &ClassifiedLine) -> &'static str {
     match line.chat {
         Some(ChatLine::Message {
             chat: Chat::Guild, ..
@@ -24,7 +20,7 @@ pub fn line_kind(line: &ChatText) -> &'static str {
         Some(ChatLine::List(_)) => "list",
         Some(ChatLine::AccountJoined { .. }) => "account_joined",
         Some(ChatLine::AccountLeft { .. }) => "account_left",
-        None if !line.boundaries.is_empty() => "framed",
+        None if !line.boundaries.is_empty() => "boundary",
         None => "other",
     }
 }
