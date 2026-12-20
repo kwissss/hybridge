@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 
 use super::{
     BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, Link, MessageRef, Panel,
-    Part, PlayerUuid, Post, PostTag,
+    Part, PlayerUuid, Post, PostTag, SetupMark,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -76,6 +76,11 @@ pub enum Event {
     // The new emoji of a player's head, or None when the upload failed.
     HeadEmojiUploaded {
         uuid: PlayerUuid,
+        emoji: Option<NonZeroU64>,
+    },
+    // The new emoji of a setup mark, or None when the upload failed.
+    SetupMarkUploaded {
+        mark: SetupMark,
         emoji: Option<NonZeroU64>,
     },
 }
@@ -368,6 +373,8 @@ pub enum Action {
         uuid: PlayerUuid,
         replaces: Option<NonZeroU64>,
     },
+    // Uploads the image of a setup mark as an application emoji. Event::SetupMarkUploaded answers.
+    UploadSetupMark(SetupMark),
     // A DM with a card, whose message ID nobody needs.
     DirectMessage {
         member: NonZeroU64,

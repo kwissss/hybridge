@@ -295,6 +295,16 @@ impl Effects {
                     .in_current_span(),
                 );
             }
+            Action::UploadSetupMark(mark) => {
+                let (poster, priority) = (self.poster.clone(), self.priority.clone());
+                tokio::spawn(
+                    async move {
+                        let emoji = poster.upload_setup_mark(mark).await;
+                        let _ = priority.send(Event::SetupMarkUploaded { mark, emoji });
+                    }
+                    .in_current_span(),
+                );
+            }
             Action::DeleteMessage { message } => {
                 self.post(|poster| async move { poster.delete_message(message).await })
                     .await;

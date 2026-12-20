@@ -14,6 +14,7 @@ use twilight_model::channel::message::{
 };
 use twilight_model::http::attachment::Attachment;
 use twilight_model::id::Id;
+use twilight_model::id::marker::ApplicationMarker;
 use twilight_model::util::Timestamp;
 
 use super::application::Application;
@@ -24,6 +25,7 @@ pub use super::webhook::Sent;
 use super::webhook::{Body, Webhooks};
 use crate::bridge::{
     AsPlayer, Button, Card, CardHead, ChatEmbed, HeadEmoji, MessageRef, PlayerUuid, RelayedLines,
+    SetupMark,
 };
 use crate::heads::{Head, Heads};
 use crate::telemetry;
@@ -290,14 +292,33 @@ impl Poster {
             }
         }
         let image = self.heads.emoji_image(uuid).await?;
-        let image = format!("data:image/png;base64,{}", STANDARD.encode(image));
+        self.upload_emoji(application, uuid.as_str(), &image).await
+    }
+
+    pub async fn upload_setup_mark(&self, mark: SetupMark) -> Option<NonZeroU64> {
+        let application = self.application.id().await?;
+        let image: &[u8] = match mark {
+            SetupMark::Done => include_bytes!("setup_done.png"),
+            SetupMark::ToDo => include_bytes!("setup_todo.png"),
+            SetupMark::Next => include_bytes!("setup_next.png"),
+        };
+        self.upload_emoji(application, mark.name(), image).await
+    }
+
+    async fn upload_emoji(
+        &self,
+        application: Id<ApplicationMarker>,
+        name: &str,
+        png: &[u8],
+    ) -> Option<NonZeroU64> {
+        let image = format!("data:image/png;base64,{}", STANDARD.encode(png));
         let uploaded = async {
-            let request = (self.client).add_application_emoji(application, uuid.as_str(), &image);
+            let request = (self.client).add_application_emoji(application, name, &image);
             Ok::<_, Failure>(send(&self.client, request).await?.model().await?)
         };
         let uploaded = uploaded.await;
         let uploaded = uploaded.inspect_err(|err| {
-            telemetry::warn_failed!(err, "cannot upload a head emoji");
+            telemetry::warn_failed!(err, "cannot upload an emoji");
         });
         Some(uploaded.ok()?.id.into_nonzero())
     }

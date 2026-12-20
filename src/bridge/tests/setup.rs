@@ -4,7 +4,7 @@ use super::*;
 const LINK: &str = "https://www.microsoft.com/link?otc=ABCD1234";
 
 // The blocks above the first topic section, a small divider as `---` and a button as `[label]`.
-fn top(panel: &Panel) -> String {
+pub(super) fn top(panel: &Panel) -> String {
     let lines: Vec<String> = panel
         .blocks
         .iter()
