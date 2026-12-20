@@ -3,7 +3,8 @@ use std::time::{Duration, Instant};
 
 use super::commands::{Level, failure_card};
 use super::panel_pages::Control;
-use super::panel_view::{Block, Style, button};
+use super::panel_view::{Block, Select, Style, button};
+use super::setting::Key;
 use super::{Action, Card, CommandAnswer, Core, GREEN, SetupMark, YELLOW};
 
 const LOGIN: &str = "Microsoft login";
@@ -48,6 +49,9 @@ impl Core {
                 }
             ),
         });
+        if let (None, Some(name), true) = (guild, account, admin) {
+            steps.push(format!("-# Run `/g invite {}` in game", name.plain()));
+        }
         steps.push(match channel {
             Some(channel) => format!("{} Guild channel <#{channel}>", mark(2)),
             None => format!("{} Set the guild channel under 🗨️ Chat", mark(2)),
@@ -65,6 +69,14 @@ impl Core {
                 "Log in",
                 Style::Secondary,
             )]));
+        }
+        // The Chat page's menu, so the pick changes the setting as it does there.
+        if channel.is_none() && admin {
+            blocks.push(Block::Select(Select::Channel {
+                id: Control::Set(Key::GuildChannel).id(panel),
+                placeholder: "Guild channel".into(),
+                selected: None,
+            }));
         }
         let mut optional = vec!["-# Optional".to_string()];
         for (done, label) in [

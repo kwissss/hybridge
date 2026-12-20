@@ -1,5 +1,5 @@
 use super::head_emojis::listed;
-use super::panel::{input, open, panel_of};
+use super::panel::{PANEL, click, input, open, panel_of};
 use super::setup::top;
 use super::*;
 
@@ -76,6 +76,7 @@ fn without_the_list_the_checklist_shows_plain_marks() {
         ⬜ Log in the bridge account\n\
         ⬜ Invite the bridge account to your guild\n\
         ⬜ Set the guild channel under 🗨️ Chat\n\
+        <Guild channel>\n\
         -# Optional\n\
         ⬜ Log channel\n\
         ⬜ Officer roles\n\
@@ -179,6 +180,101 @@ fn a_failed_upload_leaves_the_plain_mark() {
         )),
         "{shown}"
     );
+}
+
+#[test]
+fn an_admin_sees_how_to_invite_the_logged_in_account() {
+    let (mut core, now) = ready_core_with((settings(), ranked_kept()));
+    let shown = top(&open(&mut core, now));
+    assert!(
+        shown.contains(
+            "\n⬜ Invite **KRISTIAAAAAAAAAN** to your guild\n\
+            -# Run `/g invite KRISTIAAAAAAAAAN` in game\n"
+        ),
+        "{shown}"
+    );
+    let by_officer = panel_of(&core.handle(
+        input("open:overview", &[], &[OFFICER_ROLE], false, "t2"),
+        now,
+    ))
+    .clone();
+    assert!(!top(&by_officer).contains("/g invite"), "{by_officer:?}");
+}
+
+#[test]
+fn the_invite_line_keeps_the_hint_about_the_invitation_in_the_log_channel() {
+    let kept = Kept {
+        been_in_guild: true,
+        ..ranked_kept()
+    };
+    let (mut core, now) = ready_core_with((settings(), kept));
+    let shown = top(&open(&mut core, now));
+    assert!(
+        shown.contains(
+            "⬜ Invite **KRISTIAAAAAAAAAN** to your guild, then press Accept on the invitation in the log channel\n\
+            -# Run `/g invite KRISTIAAAAAAAAAN` in game\n"
+        ),
+        "{shown}"
+    );
+}
+
+#[test]
+fn the_invite_line_goes_once_the_account_is_in_a_guild() {
+    let (mut core, now) = ranked_core_with((settings().with_guild_channel(None), ranked_kept()));
+    let shown = top(&open(&mut core, now));
+    assert!(!shown.contains("/g invite"), "{shown}");
+}
+
+#[test]
+fn only_an_admin_gets_the_guild_channel_menu_while_none_is_set() {
+    let mut core = core_from(settings().with_guild_channel(None));
+    let now = Instant::now();
+    let by_admin = open(&mut core, now);
+    assert!(
+        by_admin.blocks.contains(&Block::Select(Select::Channel {
+            id: format!("cfg:{PANEL}:set:discord.guild_channel"),
+            placeholder: "Guild channel".into(),
+            selected: None,
+        })),
+        "{by_admin:?}"
+    );
+    let by_officer = panel_of(&core.handle(
+        input("open:overview", &[], &[OFFICER_ROLE], false, "t2"),
+        now,
+    ))
+    .clone();
+    assert!(
+        !top(&by_officer).contains("<Guild channel>"),
+        "{by_officer:?}"
+    );
+    let mut set = core_from(settings());
+    assert!(!top(&open(&mut set, now)).contains("<Guild channel>"));
+}
+
+// The pick on the overview changes the setting as the pick on the Channels page does.
+#[test]
+fn a_pick_in_the_checklist_sets_the_guild_channel_as_the_channels_page_does() {
+    let now = Instant::now();
+    let pick = |area: &str| {
+        let mut core = core_from(settings().with_guild_channel(None));
+        core.handle(
+            input(&format!("open:{area}"), &[], &[ADMIN_ROLE], false, "t1"),
+            now,
+        );
+        core.handle(click("set:discord.guild_channel", &["777"], "b1"), now)
+    };
+    let from_overview = pick("overview");
+    let from_page = pick("channels");
+    assert_eq!(from_overview[1..], from_page[1..]);
+    assert!(
+        from_overview
+            .iter()
+            .any(|action| matches!(action, Action::SaveSetting(_))),
+        "{from_overview:?}"
+    );
+    let shown = top(panel_of(&from_overview));
+    assert!(shown.contains("\n✅ Guild channel <#777>\n"), "{shown}");
+    assert!(!shown.contains("<Guild channel>"), "{shown}");
 }
 
 // Discord's limit counts every emoji of the app, and only a head makes room for a head.
