@@ -74,6 +74,18 @@ impl Core {
             .collect()
     }
 
+    // The members whom a list did not show lose their roles once no listed name is pending.
+    pub(super) fn sync_unlisted_links(&mut self) -> Vec<Action> {
+        if self.member_list.has_pending() {
+            return Vec::new();
+        }
+        let links: Vec<Link> = (self.links.all().iter())
+            .filter(|link| !self.member_list.has(link.uuid))
+            .cloned()
+            .collect();
+        self.sync_links(&links, &[])
+    }
+
     pub(super) fn sync_link_of(&mut self, uuid: PlayerUuid) -> Vec<Action> {
         let link = self.link_of_uuid(uuid).cloned();
         link.map(|link| self.sync_link(&link)).unwrap_or_default()
@@ -116,13 +128,14 @@ impl Core {
                 .collect();
         }
         let listed = self.listed(link.uuid) == Some(true);
+        let known = listed || self.member_list.outside(link.uuid);
         let rank = self.listed_rank(link.uuid).cloned();
         let sync = &self.settings;
         let mut add: Vec<NonZeroU64> = sync.verified_role().into_iter().collect();
         let mut remove = Vec::new();
         if !roles {
             add.clear();
-        } else if self.member_list_known() {
+        } else if known {
             if listed {
                 add.extend(sync.guild_member_roles());
             }

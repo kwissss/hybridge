@@ -66,6 +66,8 @@ pub(super) struct MemberList {
     pending: HashMap<String, (String, Option<Rank>)>,
     // The pending names whose lookup has not answered yet.
     finding: Waiting<()>,
+    // The members whom a guild notification showed leaving since the last full list.
+    left: Vec<PlayerUuid>,
     // Until the first full list, member and rank roles stay as they are.
     known: bool,
     ranks: GuildRanks,
@@ -83,6 +85,12 @@ impl MemberList {
     // Names whose UUID the player directory did not give, or has not given yet.
     pub(super) fn has_pending(&self) -> bool {
         !self.pending.is_empty()
+    }
+
+    // A pending name can be the member's, such as after a rename, so only a list without
+    // pending names or a guild notification shows that a member is outside the guild.
+    pub(super) fn outside(&self, uuid: PlayerUuid) -> bool {
+        self.known && !self.has(uuid) && (self.pending.is_empty() || self.left.contains(&uuid))
     }
 }
 
@@ -200,7 +208,13 @@ impl Core {
         let account_rank_changed =
             self.member_list.known && rank_of(&self.member_list.members) != rank_of(&members);
         let list = &mut self.member_list;
+        // The bridge did not see these members join. After a start, every listed member.
+        let unseen: Vec<PlayerUuid> = (members.keys())
+            .filter(|uuid| !list.members.contains_key(uuid))
+            .copied()
+            .collect();
         list.members = members;
+        list.left.clear();
         list.ranks.listed(ranks);
         list.known = true;
         list.reading = false;
@@ -220,6 +234,8 @@ impl Core {
         actions.extend(self.list_announced(listed, now));
         // After the list's guild name, which the join alert shows.
         actions.extend(self.account_listed(true, &OutsideText::default(), now));
+        // After the reads that the account's standing sends, which a kick would delay.
+        actions.extend(self.banned_listed(&unseen));
         actions
     }
 
@@ -264,6 +280,7 @@ impl Core {
             return vec![];
         };
         self.member_list.members.remove(&player.uuid);
+        self.member_list.left.push(player.uuid);
         self.list_announced(ListAnnouncement::Changed(player.uuid), now)
     }
 

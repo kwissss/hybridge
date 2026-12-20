@@ -176,7 +176,7 @@ use join_cards::JoinCards;
 use joining::Joining;
 pub use kept::{Kept, Part};
 use last_seen::LastSeen;
-pub use last_seen::{Seen, SeenChanges};
+pub use last_seen::{Downtime, Seen, SeenChanges};
 use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
 use login_notices::LoginNoticeState;
@@ -306,6 +306,7 @@ impl Core {
             link_refusals,
             mutes,
             last_seen,
+            downtimes,
             bans,
             waitlist,
             motd_schedule,
@@ -338,7 +339,7 @@ impl Core {
             discord_access: DiscordAccess::new(
                 bridge_server.filter(|_| settings.server().is_none()),
             ),
-            last_seen: LastSeen::new(last_seen),
+            last_seen: LastSeen::new(last_seen, downtimes),
             directory: Directory::new(player_names),
             bans: Bans::new(bans),
             waitlist: Waitlist::new(waitlist),
@@ -405,10 +406,12 @@ impl Core {
         self.started.get_or_insert(now);
         // Old answers of the player directory go before the event can read them.
         self.directory_tick(now);
+        let mut actions = Vec::new();
         if first {
             self.forget_unused_names();
+            actions.extend(self.start_downtime(now));
         }
-        let mut actions = self.fetch_tick(now);
+        actions.extend(self.fetch_tick(now));
         // A refusal from a day ago goes before the event, such as a panel, can show it.
         actions.extend(self.game_refusals_tick(now));
         actions.extend(self.apply(event, now));

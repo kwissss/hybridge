@@ -7,12 +7,13 @@ use crate::bridge::{
 // The schema of a fresh database. A database keeps the schema that it was made with, so after a
 // release a changed entry of MIGRATIONS would leave the older databases on another schema at the
 // same version. A change then comes as a new entry, and this snapshot changes with it.
-const SCHEMA: [&str; 29] = [
+const SCHEMA: [&str; 30] = [
     "CREATE TABLE approvals ( channel INTEGER NOT NULL, message INTEGER NOT NULL, officer INTEGER NOT NULL, command TEXT NOT NULL, player_uuid TEXT, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE bans ( uuid TEXT NOT NULL PRIMARY KEY, reason TEXT NOT NULL, officer INTEGER NOT NULL, at INTEGER NOT NULL, until INTEGER, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE been_in_guild (id INTEGER PRIMARY KEY CHECK (id = 1)) STRICT",
     "CREATE TABLE bridge_server (id INTEGER PRIMARY KEY CHECK (id = 1), server INTEGER NOT NULL) STRICT",
     "CREATE TABLE departures ( uuid TEXT NOT NULL, at INTEGER NOT NULL, kicked INTEGER NOT NULL, officer INTEGER, kicker TEXT, reason TEXT, place INTEGER NOT NULL ) STRICT",
+    "CREATE TABLE downtimes (since INTEGER NOT NULL PRIMARY KEY, until INTEGER) STRICT",
     "CREATE TABLE given_join_roles ( uuid TEXT NOT NULL, role INTEGER NOT NULL, place INTEGER NOT NULL, PRIMARY KEY (uuid, role) ) STRICT",
     "CREATE TABLE history ( id INTEGER PRIMARY KEY, at INTEGER NOT NULL, member INTEGER NOT NULL, setting TEXT NOT NULL, old TEXT, new TEXT ) STRICT",
     "CREATE TABLE inactivity ( member INTEGER PRIMARY KEY, reason TEXT NOT NULL, until INTEGER NOT NULL ) STRICT",

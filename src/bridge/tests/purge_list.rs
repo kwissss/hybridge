@@ -301,3 +301,36 @@ fn members_at_or_above_the_bridge_accounts_rank_are_never_on_the_list() {
         "{shown}"
     );
 }
+
+// The bridge stopped 14 days before this start. Alex was last seen a day before the stop, and
+// Bob 16 days before it.
+#[test]
+fn the_time_that_the_bridge_was_offline_does_not_count_as_away() {
+    const DAY: u64 = 86_400;
+    let start = 1_700_000_000;
+    let (mut core, later) = listed_without_key(
+        (
+            stay(Some(10), None),
+            Kept {
+                downtimes: vec![Downtime {
+                    since: unix_time(start - 14 * DAY),
+                    until: None,
+                }],
+                ..seen_members(&[
+                    (ALEX, "Alex", start - 15 * DAY),
+                    (BOB, "Bob", start - 30 * DAY),
+                    (STEVE, "Steve", start - 15 * DAY),
+                ])
+            },
+        ),
+        four_members(),
+    );
+    assert_eq!(
+        review(&mut core, later),
+        "## Purge\nKicks members who fail a stay condition, once you check the list. \
+         Protected ranks and members with an inactivity notice are never on it.\n\
+         **1 member fails the stay conditions.** Check the list first.\n\
+         Bob · Member · seen <t:1697408000:R>\n\
+         -# 1 member is not on the list yet, because Hybridge was offline for part of the time since it last saw them."
+    );
+}

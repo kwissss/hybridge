@@ -212,3 +212,83 @@ fn a_member_who_unlinks_without_manage_roles_loses_the_roles_once_the_bot_gets_i
     );
     assert!(actions.contains(&given(&[])), "{actions:?}");
 }
+
+// After a long stop, the player directory no longer trusts its answer for a member whom the
+// bridge never saw online, so the first member list holds the name as pending until Mojang
+// answers. Until then the member may be in the guild, and keeps their roles.
+#[test]
+fn a_linked_member_whose_name_waits_for_mojang_keeps_their_roles() {
+    let (settings, kept) = join_role_settings(vec![(STEVE, role(EVENTS)), (STEVE, role(JOIN))]);
+    let kept = Kept {
+        player_names: vec![PlayerName {
+            uuid: STEVE,
+            name: "Steve".into(),
+            at: unix_time(1_700_000_000 - 15 * 86_400),
+        }],
+        ..kept
+    };
+    let (mut core, now) = connected_core_with((settings, kept));
+    let actions = read_members(&mut core, now);
+    assert!(
+        actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into())))
+            && actions.contains(&sync(&[VERIFIED], &[])),
+        "{actions:?}"
+    );
+    let saved_join_roles = |actions: &[Action]| {
+        actions
+            .iter()
+            .any(|action| matches!(action, Action::Save(Part::GivenJoinRoles(_))))
+    };
+    assert!(!saved_join_roles(&actions), "{actions:?}");
+    let mojang = fetched(
+        Fetch::UuidOfName("steve".into()),
+        super::auto_links::MOJANG_STEVE,
+    );
+    let actions = core.handle(mojang, now);
+    assert!(
+        actions.contains(&sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN])),
+        "{actions:?}"
+    );
+    assert!(!saved_join_roles(&actions), "{actions:?}");
+}
+
+// Steve left while the bridge was offline, and the list shows Bob, whose name waits for Mojang.
+#[test]
+fn a_linked_member_outside_the_list_loses_their_roles_once_no_name_is_pending() {
+    let (mut core, now) = ready_core_with(join_role_settings(vec![
+        (STEVE, role(EVENTS)),
+        (STEVE, role(JOIN)),
+    ]));
+    core.handle(Event::Tick, now);
+    let list = [
+        "-----------------------------------------------------",
+        "Guild Name: Quiet Harbor Lanterns",
+        "",
+        "                             -- Guild Master --",
+        "[VIP+] TIDEWATERRRRRRRR ●  ",
+        "",
+        "                             -- Member --",
+        "Bob ●  ",
+        "Total Members: 2",
+        "Online Members: 1",
+        "-----------------------------------------------------",
+    ];
+    let actions: Vec<Action> = (list.iter())
+        .flat_map(|text| core.handle(line(text), now))
+        .collect();
+    assert!(
+        actions.contains(&Action::Fetch(Fetch::UuidOfName("bob".into())))
+            && actions.contains(&sync(&[VERIFIED], &[])),
+        "{actions:?}"
+    );
+    let mojang = fetched(
+        Fetch::UuidOfName("bob".into()),
+        r#"{"id":"b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0","name":"Bob"}"#,
+    );
+    let actions = core.handle(mojang, now);
+    assert!(
+        actions.contains(&sync(&[VERIFIED], &[MEMBER, OFFICER, PLAIN, EVENTS, JOIN]))
+            && actions.contains(&given(&[])),
+        "{actions:?}"
+    );
+}

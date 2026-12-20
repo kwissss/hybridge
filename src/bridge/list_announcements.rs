@@ -33,6 +33,7 @@ impl Core {
                 let players = players.into_iter().map(|(_, uuid)| uuid).collect();
                 actions.extend(self.auto_link_queue(players, now));
                 actions.extend(self.ranks_listed(now));
+                self.slots_after_list(now);
                 actions
             }
             ListAnnouncement::Failed => {
@@ -41,12 +42,18 @@ impl Core {
             }
             ListAnnouncement::Joined(uuid) => self.auto_link_queue(vec![uuid], now),
             ListAnnouncement::Named(uuid) => {
-                let mut actions = self.sync_link_of(uuid);
+                let mut actions = self.banned_listed(&[uuid]);
+                actions.extend(self.sync_link_of(uuid));
                 actions.extend(self.auto_link_queue(vec![uuid], now));
                 actions
             }
             ListAnnouncement::Changed(uuid) => self.sync_link_of(uuid),
-            ListAnnouncement::Settled => self.settle_last_seen(),
+            ListAnnouncement::Settled => {
+                self.slots_after_list(now);
+                let mut actions = self.sync_unlisted_links();
+                actions.extend(self.settle_last_seen());
+                actions
+            }
         }
     }
 }

@@ -1,5 +1,5 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::time::{Instant, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use super::chat_line::Notification;
 use super::directory::{Announcement, Player, Waiting};
@@ -10,6 +10,14 @@ use super::{Action, Core, Part, PlayerUuid};
 pub struct Seen {
     pub uuid: PlayerUuid,
     pub at: SystemTime,
+}
+
+// A time when the bridge was not running, so it saw nobody. The open one began with a stop and
+// ends at the next start.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Downtime {
+    pub since: SystemTime,
+    pub until: Option<SystemTime>,
 }
 
 // The rows of last seen times that changed since the last save.
@@ -40,12 +48,14 @@ pub(super) struct LastSeen {
     check: bool,
     // The online members of the member list, with the time of the list.
     finding: Waiting<SystemTime>,
+    downtimes: Vec<Downtime>,
 }
 
 impl LastSeen {
-    pub fn new(rows: Vec<Seen>) -> Self {
+    pub fn new(rows: Vec<Seen>, downtimes: Vec<Downtime>) -> Self {
         Self {
             rows: rows.into_iter().map(|row| (row.uuid, row)).collect(),
+            downtimes,
             ..Self::default()
         }
     }
@@ -157,6 +167,49 @@ impl Core {
             .collect();
         actions.extend(self.settle_last_seen());
         actions
+    }
+
+    // The open downtime ends at the start. A downtime that ended before every last seen time
+    // can change no member's time away.
+    pub(super) fn start_downtime(&mut self, now: Instant) -> Vec<Action> {
+        let wall = self.wall_time(now);
+        let seen = &mut self.last_seen;
+        let before = seen.downtimes.clone();
+        if let Some(open) = seen
+            .downtimes
+            .iter_mut()
+            .find(|downtime| downtime.until.is_none())
+        {
+            open.until = Some(wall);
+        }
+        let oldest = seen.rows.values().map(|row| row.at).min();
+        (seen.downtimes)
+            .retain(|downtime| oldest.is_some_and(|oldest| downtime.until >= Some(oldest)));
+        if seen.downtimes == before {
+            return vec![];
+        }
+        vec![Action::Save(Part::Downtimes(seen.downtimes.clone()))]
+    }
+
+    // A stop that the bridge did not see, such as a crash, leaves no downtime.
+    pub(super) fn stop_downtime(&mut self, now: Instant) -> Action {
+        let since = self.wall_time(now);
+        let downtimes = &mut self.last_seen.downtimes;
+        downtimes.push(Downtime { since, until: None });
+        Action::Save(Part::Downtimes(downtimes.clone()))
+    }
+
+    // The time since `at` while the bridge ran, which is how long the bridge knows a member was
+    // away.
+    pub(super) fn away_since(&self, at: SystemTime, now: Instant) -> Duration {
+        let wall = self.wall_time(now);
+        let mut away = wall.duration_since(at).unwrap_or_default();
+        for downtime in &self.last_seen.downtimes {
+            let until = downtime.until.unwrap_or(wall).min(wall);
+            let offline = until.duration_since(downtime.since.max(at));
+            away = away.saturating_sub(offline.unwrap_or_default());
+        }
+        away
     }
 
     // Mojang cannot always name a player, and last seen times do without them.

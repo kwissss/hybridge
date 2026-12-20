@@ -158,9 +158,7 @@ fn review_blocks(panel: NonZeroU64, review: &Review) -> Vec<Block> {
     let count = review.members.len();
     if count == 0 {
         let mut text = "No member fails the stay conditions.".to_string();
-        if review.unseen > 0 {
-            text.push_str(&unseen_note(review.unseen));
-        }
+        text.push_str(&notes(review));
         return vec![Block::Text(text)];
     }
     let paging = review_paging(review);
@@ -177,9 +175,7 @@ fn review_blocks(panel: NonZeroU64, review: &Review) -> Vec<Block> {
     );
     lines.extend(paging.line());
     let mut text = lines.join("\n");
-    if review.unseen > 0 {
-        text.push_str(&unseen_note(review.unseen));
-    }
+    text.push_str(&notes(review));
     let mut blocks = vec![Block::Text(text)];
     blocks.extend(paging.buttons(panel, Area::Purge));
     blocks.push(Block::Buttons(vec![page_button(
@@ -197,12 +193,24 @@ fn review_paging(review: &Review) -> Paging {
     Paging::new(lengths, review.page)
 }
 
-fn unseen_note(unseen: usize) -> String {
-    let verb = if unseen == 1 { "is" } else { "are" };
-    format!(
-        "\n-# {} {verb} not on the list yet, because the stay conditions have no data on them.",
-        plural(unseen as u64, "member")
-    )
+// The members whom the list leaves out for now, and why.
+fn notes(review: &Review) -> String {
+    let reasons = [
+        (review.unseen, "the stay conditions have no data on them"),
+        (
+            review.offline,
+            "Hybridge was offline for part of the time since it last saw them",
+        ),
+    ];
+    let mut text = String::new();
+    for (count, why) in reasons.into_iter().filter(|(count, _)| *count > 0) {
+        let verb = if count == 1 { "is" } else { "are" };
+        text.push_str(&format!(
+            "\n-# {} {verb} not on the list yet, because {why}.",
+            plural(count as u64, "member")
+        ));
+    }
+    text
 }
 
 impl Core {
