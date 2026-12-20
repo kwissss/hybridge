@@ -121,12 +121,20 @@ fn own_span_or_event(metadata: &Metadata) -> bool {
     !metadata.is_span() || metadata.target().starts_with("hybridge")
 }
 
+// azalea's login crate logs the raw answers of Microsoft, Xbox Live, and Minecraft at trace,
+// with the access and refresh tokens. Its events attach to the microsoft_login span, so the trace
+// export drops them whatever RUST_LOG says.
+fn not_the_login_tokens(metadata: &Metadata) -> bool {
+    !metadata.target().starts_with("azalea_auth")
+}
+
 fn traces<S: Subscriber + for<'a> LookupSpan<'a>>(tracer: SdkTracer) -> impl Layer<S> {
     tracing_opentelemetry::layer()
         .with_tracer(tracer)
         .with_filter(filter_fn(|metadata| {
             not_the_exporter(metadata)
                 && own_span_or_event(metadata)
+                && not_the_login_tokens(metadata)
                 && metadata.target() != LOGIN_CODE
         }))
 }
@@ -383,13 +391,13 @@ pub fn failed_write(what: &'static str) {
 mod tests {
     use opentelemetry::trace::TracerProvider;
     use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider};
-    use tracing::{info, info_span};
+    use tracing::{info, info_span, trace};
     use tracing_subscriber::layer::SubscriberExt;
 
     use super::{LOGIN_CODE, traces};
 
     #[test]
-    fn the_login_code_stays_out_of_the_exported_traces() {
+    fn the_login_code_and_the_tokens_stay_out_of_the_exported_traces() {
         let exporter = InMemorySpanExporter::default();
         let provider = SdkTracerProvider::builder()
             .with_simple_exporter(exporter.clone())
@@ -402,6 +410,10 @@ mod tests {
                     link = "https://www.microsoft.com/link?otc=ABCD1234",
                     "open the link"
                 );
+                trace!(
+                    target: "azalea_auth::auth",
+                    "access token response: {{\"access_token\":\"EwB4SECRET\"}}"
+                );
                 info!("waiting for the login");
             });
         });
@@ -413,6 +425,8 @@ mod tests {
             .flat_map(|span| span.events.iter().map(|event| event.name.as_ref()))
             .collect();
         assert_eq!(events, ["waiting for the login"]);
-        assert!(!format!("{spans:?}").contains("ABCD1234"), "{spans:?}");
+        let exported = format!("{spans:?}");
+        assert!(!exported.contains("ABCD1234"), "{exported}");
+        assert!(!exported.contains("EwB4SECRET"), "{exported}");
     }
 }
