@@ -206,35 +206,23 @@ async fn main() -> ExitCode {
     ));
 
     let (stop_serving, serving) = watch::channel(());
-    let health = serve(
+    // The servers run on their own tasks, so the probes keep their answers during the stop.
+    let mut health = tokio::spawn(serve(
         "health",
         HEALTH_PORT,
         health_router(readiness.clone(), heartbeat),
         serving.clone(),
-    );
-    let metrics = config.metrics.enabled.value.then(|| {
-        serve(
+    ));
+    let mut metrics = config.metrics.enabled.value.then(|| {
+        tokio::spawn(serve(
             "metrics",
             config.metrics.port.value,
             telemetry.metrics_router(),
             serving,
-        )
-    });
-    // The servers run on their own task, so the probes keep their answers during the stop.
-    let mut servers = tokio::spawn(async move {
-        match metrics {
-            Some(metrics) => tokio::try_join!(health, metrics).map(|_| ()),
-            None => health.await,
-        }
+        ))
     });
     // The health checks cannot see a lost part, so the process exits and the container restarts.
-    let stopping = tokio::select! {
-        result = &mut servers => {
-            if let Err(err) = result.map_err(std::io::Error::from).flatten() {
-                error!(error = %err, "server failed");
-            }
-            None
-        }
+    let (reason, code) = tokio::select! {
         part = async {
             tokio::select! {
                 _ = &mut core_task => "core",
@@ -245,33 +233,48 @@ async fn main() -> ExitCode {
                 _ = &mut edit_worker => "discord_edits",
                 _ = &mut role_worker => "role_sync",
                 _ = &mut store_worker => "database_writer",
+                _ = &mut health => "health_server",
+                _ = async {
+                    match &mut metrics {
+                        Some(metrics) => metrics.await,
+                        None => std::future::pending().await,
+                    }
+                } => "metrics_server",
             }
         } => {
             error!(part, "a part of the bridge stopped, so the process exits");
-            Some((part, ExitCode::FAILURE))
+            (part, ExitCode::FAILURE)
         }
-        signal = shutdown_signal() => Some((signal, ExitCode::SUCCESS)),
+        signal = shutdown_signal() => (signal, ExitCode::SUCCESS),
     };
-    let code = match stopping {
-        Some((reason, code)) => {
-            info!(reason, "shutting down");
-            readiness.store(false, Ordering::Relaxed);
-            stop(
-                &shutdown,
-                reason,
-                core_task,
-                [post_worker, edit_worker],
-                role_worker,
-                store_worker,
-            )
-            .await;
-            let _ = stop_serving.send(());
-            // A client that keeps its connection open must not hold up the exit.
-            let _ = tokio::time::timeout(Duration::from_secs(1), servers).await;
-            code
+    // The span records the stop also when the core is gone and cannot record it.
+    let stopping = info_span!("stop", hybridge.shutdown.reason = reason);
+    async {
+        info!(reason, "shutting down");
+        readiness.store(false, Ordering::Relaxed);
+        stop(
+            &shutdown,
+            reason,
+            core_task,
+            [post_worker, edit_worker],
+            role_worker,
+            store_worker,
+        )
+        .await;
+    }
+    .instrument(stopping)
+    .await;
+    let _ = stop_serving.send(());
+    // A client that keeps its connection open must not hold up the exit. A finished server is
+    // skipped, because a JoinHandle panics when it is awaited a second time.
+    let _ = tokio::time::timeout(Duration::from_secs(1), async {
+        for server in std::iter::once(health).chain(metrics) {
+            if !server.is_finished() {
+                let _ = server.await;
+            }
         }
-        None => ExitCode::FAILURE,
-    };
+    })
+    .await;
     telemetry.shutdown();
     code
 }
@@ -377,19 +380,19 @@ async fn shutdown_signal() -> &'static str {
     }
 }
 
-async fn serve(
-    name: &'static str,
-    port: u16,
-    router: Router,
-    mut stopping: watch::Receiver<()>,
-) -> std::io::Result<()> {
-    let listener = TcpListener::bind(("0.0.0.0", port)).await?;
-    info!(server = name, port, "listening");
-    axum::serve(listener, router)
-        .with_graceful_shutdown(async move {
-            let _ = stopping.changed().await;
-        })
-        .await
+async fn serve(name: &'static str, port: u16, router: Router, mut stopping: watch::Receiver<()>) {
+    let served = async {
+        let listener = TcpListener::bind(("0.0.0.0", port)).await?;
+        info!(server = name, port, "listening");
+        axum::serve(listener, router)
+            .with_graceful_shutdown(async move {
+                let _ = stopping.changed().await;
+            })
+            .await
+    };
+    if let Err(err) = served.await {
+        error!(server = name, error = %err, "server failed");
+    }
 }
 
 fn health_router(readiness: Arc<AtomicBool>, heartbeat: Arc<Heartbeat>) -> Router {
