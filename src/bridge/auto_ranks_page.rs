@@ -96,17 +96,60 @@ fn rules_text(rules: &[RankRule]) -> String {
     rules.join("; ")
 }
 
+// The page's rules, which take effect only after the preview and an admin's Confirm.
+struct Draft {
+    rules: Vec<RankRule>,
+    // The rules in use when the draft started, so a Confirm after another panel's Confirm can't
+    // undo it.
+    from: Vec<RankRule>,
+}
+
 #[derive(Default)]
 pub(super) struct AutoRanksView {
     preview: Option<Preview>,
+    // Starts with the panel's first change. Until then, the page shows the rules in use.
+    draft: Option<Draft>,
 }
 
 impl Core {
     fn auto_ranks_opened(&mut self, now: Instant) -> Vec<Action> {
-        let ranks = &mut self.auto_ranks;
-        ranks.draft = ranks.rules.clone();
-        ranks.retry_levels();
+        self.auto_ranks.retry_levels();
         self.read_guild_data(now)
+    }
+
+    fn draft(&self, panel: NonZeroU64) -> &[RankRule] {
+        let view = self.panels.view::<AutoRanksView>(panel);
+        match view.and_then(|view| view.draft.as_ref()) {
+            Some(draft) => &draft.rules,
+            None => &self.auto_ranks.rules,
+        }
+    }
+
+    fn draft_mut(&mut self, panel: NonZeroU64) -> Option<&mut Vec<RankRule>> {
+        let rules = &self.auto_ranks.rules;
+        let view = self.panels.view_mut::<AutoRanksView>(panel)?;
+        let draft = view.draft.get_or_insert_with(|| Draft {
+            rules: rules.clone(),
+            from: rules.clone(),
+        });
+        Some(&mut draft.rules)
+    }
+
+    // The rules of each panel that shows the page.
+    pub(super) fn drafts(&self) -> Vec<Vec<RankRule>> {
+        self.panels
+            .views::<AutoRanksView>()
+            .map(|view| match &view.draft {
+                Some(draft) => draft.rules.clone(),
+                None => self.auto_ranks.rules.clone(),
+            })
+            .collect()
+    }
+
+    fn rules_moved(&self, panel: NonZeroU64) -> bool {
+        let view = self.panels.view::<AutoRanksView>(panel);
+        view.and_then(|view| view.draft.as_ref())
+            .is_some_and(|draft| draft.from != self.auto_ranks.rules)
     }
 
     fn auto_ranks_page(&self, panel: NonZeroU64) -> Parts<'_> {
@@ -118,7 +161,7 @@ impl Core {
         parts.push(Block::Divider { big: false });
         match self.rank_preview(panel) {
             Some(preview) => {
-                let judgement = self.judge(&self.auto_ranks.draft, preview.at);
+                let judgement = self.judge(self.draft(panel), preview.at);
                 parts.extend(preview_blocks(panel, &judgement, preview));
             }
             None => parts.extend(self.draft_blocks(panel)),
@@ -127,7 +170,7 @@ impl Core {
     }
 
     fn draft_blocks(&self, panel: NonZeroU64) -> Vec<Block> {
-        let draft = &self.auto_ranks.draft;
+        let draft = self.draft(panel);
         let picker = self.rank_picker(draft.iter().map(|rule| &rule.rank));
         let mut shown = self.ladder(draft);
         let start = shown.first().map(|rule| rule.rank.clone());
@@ -155,7 +198,7 @@ impl Core {
         if closed.is_some() {
             return vec![Block::Text(lines.join("\n"))];
         }
-        if *draft != self.auto_ranks.rules {
+        if draft != self.auto_ranks.rules {
             lines.push("-# Save and confirm to apply the changes.".into());
         }
         let mut blocks = vec![Block::Text(lines.join("\n"))];
@@ -219,7 +262,7 @@ impl Core {
         now: Instant,
     ) -> Answer {
         let turned = self.rank_preview(panel).and_then(|preview| {
-            let judgement = self.judge(&self.auto_ranks.draft, preview.at);
+            let judgement = self.judge(self.draft(panel), preview.at);
             promotion_paging(&promotion_rows(&judgement.promotions), preview.page).turned(action)
         });
         if let (Some(page), Some(preview)) = (turned, self.rank_preview_mut(panel)) {
@@ -227,7 +270,7 @@ impl Core {
             return Answer::Redraw(vec![]);
         }
         if let Some(rank) = action.strip_prefix("choose:") {
-            let mut draft = std::mem::take(&mut self.auto_ranks.draft);
+            let mut draft = self.draft(panel).to_vec();
             self.toggle_rank(
                 &mut draft,
                 &rank.into(),
@@ -237,17 +280,18 @@ impl Core {
                     ..RankRule::default()
                 },
             );
-            self.auto_ranks.draft = draft;
+            if let Some(rules) = self.draft_mut(panel) {
+                *rules = draft;
+            }
             return Answer::Redraw(vec![]);
         }
         if let Some(rank) = action.strip_prefix("conditions:") {
-            return self.set_conditions(&rank.into(), &press.values);
+            return self.set_conditions(panel, &rank.into(), &press.values);
         }
         match action {
             "edit" => {
                 let rule = press.values.first().and_then(|rank| {
-                    let draft = &self.auto_ranks.draft;
-                    draft
+                    self.draft(panel)
                         .iter()
                         .find(|rule| rule.rank == Rank::from(rank.as_str()))
                 });
@@ -272,18 +316,18 @@ impl Core {
                 })
             }
             "save" => {
-                if let Some(refusal) = self.ladder_refusal() {
+                if let Some(refusal) = self.ladder_refusal(panel) {
                     return refusal;
                 }
                 let start = self
-                    .ladder(&self.auto_ranks.draft)
+                    .ladder(self.draft(panel))
                     .first()
                     .map(|rule| rule.rank.clone());
                 let mut new_start = None;
                 if let Some(rule) = self
-                    .auto_ranks
-                    .draft
-                    .iter_mut()
+                    .draft_mut(panel)
+                    .into_iter()
+                    .flatten()
                     .find(|rule| Some(&rule.rank) == start.as_ref())
                 {
                     if has_conditions(rule) {
@@ -307,17 +351,21 @@ impl Core {
             }
             "confirm" if self.rank_preview(panel).is_none() => Answer::Redraw(vec![]),
             // Before the member list, Save could not place the ranks on the ladder.
-            "confirm" if let Some(refusal) = self.ladder_refusal() => refusal,
-            "confirm" if !self.judge(&self.auto_ranks.draft, now).complete() => Answer::Refusal(
+            "confirm" if self.rules_moved(panel) => Answer::Refusal(
+                "The rules changed since you opened this page. Open it again.".into(),
+            ),
+            "confirm" if let Some(refusal) = self.ladder_refusal(panel) => refusal,
+            "confirm" if !self.judge(self.draft(panel), now).complete() => Answer::Refusal(
                 "The preview isn't done yet. Confirm once it shows every member.".into(),
             ),
             "confirm" => {
+                let draft = self.draft(panel).to_vec();
                 self.drop_rank_preview(panel);
                 let what = "rank rules".into();
                 Answer::Redraw(
                     self.change_kept(panel, press, now, what, Area::AutoRanks, |core| {
                         let before = rules_text(&core.auto_ranks.rules);
-                        let part = core.confirm_rules()?;
+                        let part = core.confirm_rules(draft)?;
                         Some((before, rules_text(&core.auto_ranks.rules), part))
                     }),
                 )
@@ -343,23 +391,23 @@ impl Core {
         }
     }
 
-    fn ladder_refusal(&self) -> Option<Answer> {
-        let rank = self.needs_condition(&self.auto_ranks.draft)?;
+    fn ladder_refusal(&self, panel: NonZeroU64) -> Option<Answer> {
+        let rank = self.needs_condition(self.draft(panel))?;
         Some(Answer::Refusal(format!(
             "{rank} needs a condition. Pick {rank} in the menu to set one."
         )))
     }
 
-    fn set_conditions(&mut self, rank: &Rank, values: &[String]) -> Answer {
+    fn set_conditions(&mut self, panel: NonZeroU64, rank: &Rank, values: &[String]) -> Answer {
         let conditions: Vec<Option<u32>> =
             match values.iter().map(|value| condition(value)).collect() {
                 Ok(conditions) => conditions,
                 Err(text) => return Answer::Refusal(text),
             };
         let rule = self
-            .auto_ranks
-            .draft
-            .iter_mut()
+            .draft_mut(panel)
+            .into_iter()
+            .flatten()
             .find(|rule| rule.rank == *rank);
         if let (&[experience, days, level], Some(rule)) = (conditions.as_slice(), rule) {
             rule.experience = experience;

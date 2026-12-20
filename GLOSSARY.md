@@ -105,7 +105,7 @@ One screen of the `/config` panel, such as Channels or MOTD. The first page, the
 _Avoid_: Tab, screen
 
 **View state**:
-What one open panel keeps about the page that it shows: the page of a long list, a search, the member card, a preview, the purge list, the role picked on the Permissions page, or a MOTD form or schedule that waits for its Save or Confirm. Opening a page starts its view state fresh, and closing the panel forgets it, so a second panel on the same page neither sees nor changes the first panel's. The rules that the Automatic ranks page edits are the exception: they are one draft for every panel. In the code, it is a `PageView`.
+What one open panel keeps about the page that it shows: the page of a long list, a search, the member card, a preview, the purge list, the role picked on the Permissions page, the rules that the Automatic ranks page edits, or a MOTD form or schedule that waits for its Save or Confirm. Opening a page starts its view state fresh, and closing the panel forgets it, so a second panel on the same page neither sees nor changes the first panel's. In the code, it is a `PageView`.
 _Avoid_: Page state, session
 
 **Overview**:
@@ -396,7 +396,7 @@ The bridge's own promotions of guild members by the rank rules, once a day while
 _Avoid_: Auto-promote, rank sync
 
 **Rank rule**:
-A guild rank on the ladder of automatic ranks, with the conditions to reach it: at least an amount of guild experience in 7 days, a number of days in the guild, or a SkyBlock level. The starting rank, the lowest on the ladder, has no conditions, and every rank above it needs at least one, so Save and Confirm are refused until it has one. When Save makes a rank with conditions the start, it removes them, and the preview says so. A change to the rules counts only after the preview, which lists every member that the rules would promote with the current and new rank, and an admin's Confirm. Confirm works only once the preview knows the UUID of every member of a chosen rank and every level it needs. The preview also counts the members without a join date, whom a days rule cannot move. Each panel keeps its own preview and page, but the rules on the page are one draft that every panel shares, and each opening of the page starts the draft over from the rules in use.
+A guild rank on the ladder of automatic ranks, with the conditions to reach it: at least an amount of guild experience in 7 days, a number of days in the guild, or a SkyBlock level. The starting rank, the lowest on the ladder, has no conditions, and every rank above it needs at least one, so Save and Confirm are refused until it has one. When Save makes a rank with conditions the start, it removes them, and the preview says so. A change to the rules counts only after the preview, which lists every member that the rules would promote with the current and new rank, and an admin's Confirm. Confirm works only once the preview knows the UUID of every member of a chosen rank and every level it needs. The preview also counts the members without a join date, whom a days rule cannot move. Each panel keeps its own preview, page, and draft of the rules, which starts from the rules in use at the panel's first change. When another panel confirms other rules after that, Confirm is refused, and the admin opens the page again.
 _Avoid_: Rank requirement, promotion condition
 
 **Auto-accept**:

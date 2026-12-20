@@ -7,7 +7,6 @@ use super::cards::{YELLOW, alert};
 use super::commands::guild::SETRANK;
 use super::disabled::{Feature, notice};
 use super::guild_ranks::{Place, Rank};
-use super::panel_pages::Area;
 use super::shown_name::ShownName;
 use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid};
 
@@ -92,8 +91,6 @@ pub(super) struct Preview {
 pub(super) struct AutoRanks {
     pub(super) rules: Vec<RankRule>,
     last_run: Option<SystemTime>,
-    // The page's rules, which take effect only after the preview and an admin's Confirm.
-    pub(super) draft: Vec<RankRule>,
     // Each member's SkyBlock level by UUID, with the time of Hypixel's answer.
     pub(super) levels: HashMap<PlayerUuid, (u64, SystemTime)>,
     pub(super) fetching: HashSet<PlayerUuid>,
@@ -243,8 +240,7 @@ impl Core {
     // a day, and levels refresh only while a rule asks for them.
     pub(super) fn auto_ranks_tick(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
-        if self.panel_shows(Area::AutoRanks) {
-            let draft = self.auto_ranks.draft.clone();
+        for draft in self.drafts() {
             actions.extend(self.fetch_levels(&draft, now));
         }
         if !self.settings.auto_ranks() {
@@ -337,11 +333,11 @@ impl Core {
     }
 
     // The confirmed rules take effect. None when they are the rules already.
-    pub(super) fn confirm_rules(&mut self) -> Option<Part> {
-        if self.auto_ranks.draft == self.auto_ranks.rules {
+    pub(super) fn confirm_rules(&mut self, draft: Vec<RankRule>) -> Option<Part> {
+        if draft == self.auto_ranks.rules {
             return None;
         }
-        self.auto_ranks.rules = self.auto_ranks.draft.clone();
+        self.auto_ranks.rules = draft;
         Some(Part::RankRules(self.auto_ranks.rules.clone()))
     }
 }
