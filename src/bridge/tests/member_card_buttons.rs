@@ -1,9 +1,9 @@
 use super::daily_limits::counted;
-use super::feature_permissions::page;
 use super::member_card::grey;
 use super::members_page::{feed, list_of, listed, officer_opens};
 use super::moderation::{KICKED, audit_at};
 use super::panel::{PANEL, member_press, panel_of, text};
+use super::panel_redraws::other;
 use super::*;
 
 // The officer opens the Members page and picks Steve, a Member, so the pick with ID 901 opens
@@ -473,7 +473,8 @@ fn a_refusal_for_a_permission_greys_the_buttons_and_features_that_need_it() {
             )
         )
     );
-    assert!(page(&mut core, "auto_ranks", later).contains(
+    let auto_ranks = core.handle(other("open:auto_ranks", "t9"), later);
+    assert!(text(panel_of(&auto_ranks)).contains(
         "⚠️ **Automatic ranks are off** until the bridge account's rank has Change ranks."
     ));
     let again = later + Duration::from_secs(4);

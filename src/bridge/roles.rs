@@ -1,9 +1,7 @@
-use std::collections::HashMap;
 use std::num::NonZeroU64;
 
 use super::disabled::Feature;
 use super::member_list::Membership;
-use super::nicknames_page::NicknamePreview;
 use super::setting::{KEYS, Key};
 use super::sync_runs::{RunKind, SyncRun};
 use super::{Action, Core, Link, MemberRoles, Part, PlayerUuid, Settings};
@@ -38,8 +36,6 @@ pub struct RoleSync {
     pub(super) waiting_removals: Vec<(NonZeroU64, Vec<NonZeroU64>)>,
     dropped: Vec<NonZeroU64>,
     pub(super) run: Option<SyncRun>,
-    // By panel.
-    pub(super) previews: HashMap<NonZeroU64, NicknamePreview>,
 }
 
 impl RoleSync {

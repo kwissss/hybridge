@@ -4,6 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::commands::{Level, failure_card};
 use super::lookups::KeyState;
+use super::page_view::{PageView, View};
 use super::panel_pages::{AREAS, Answer, Area, Control, PagePress};
 use super::panel_view::{Panel, REOPEN};
 use super::setting::{Key, SettingValue};
@@ -49,10 +50,19 @@ struct OpenPanel {
     asks_reset: bool,
     // Move to another server was pressed, and the page asks before it moves.
     asks_move: bool,
+    // The view state of the page that the panel shows.
+    view: PageView,
     // The view that the member sees, from the last answer or edit.
     shown: Panel,
     // The last edit, which an answer to a press does not count as.
     edited: Option<Instant>,
+}
+
+impl OpenPanel {
+    fn show(&mut self, area: Area) {
+        self.area = area;
+        self.view = PageView::fresh(area);
+    }
 }
 
 #[derive(Default)]
@@ -77,6 +87,22 @@ impl Panels {
 
     pub(super) fn asks_move(&self, panel: NonZeroU64) -> bool {
         self.open.get(&panel).is_some_and(|open| open.asks_move)
+    }
+
+    // The view state of the page, while the panel shows it.
+    pub(super) fn view<V: View>(&self, panel: NonZeroU64) -> Option<&V> {
+        V::of(&self.open.get(&panel)?.view)
+    }
+
+    pub(super) fn view_mut<V: View>(&mut self, panel: NonZeroU64) -> Option<&mut V> {
+        V::of_mut(&mut self.open.get_mut(&panel)?.view)
+    }
+
+    // The view state of the page in each panel that shows it.
+    pub(super) fn views_mut<V: View>(&mut self) -> impl Iterator<Item = &mut V> {
+        self.open
+            .values_mut()
+            .filter_map(|open| V::of_mut(&mut open.view))
     }
 
     // A change made on the panel, with its line for the closed panel's summary.
@@ -151,6 +177,8 @@ impl Core {
             return private(interaction, &format!("{why}."));
         }
         let id = interaction.id;
+        // The first draw reads the view state by the panel's ID, which an older panel can share.
+        self.panels.open.remove(&id);
         let pinned = self.pin_server(server, now);
         let opened = self.area_opened(id, area, now);
         // A key that failed to answer before gets another check when someone looks.
@@ -170,6 +198,7 @@ impl Core {
                 changes: Vec::new(),
                 asks_reset: false,
                 asks_move: false,
+                view: PageView::fresh(area),
                 shown: panel.clone(),
                 edited: None,
             },
@@ -228,11 +257,11 @@ impl Core {
         let mut actions = Vec::new();
         match &control {
             Control::Area(area) => {
-                open.area = *area;
+                open.show(*area);
                 actions.extend(self.area_opened(id, *area, now));
             }
             Control::Recommended(item) => {
-                open.area = item.area();
+                open.show(item.area());
                 actions.extend(self.recommended_pressed(*item));
                 actions.extend(self.area_opened(id, item.area(), now));
             }

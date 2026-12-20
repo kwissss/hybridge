@@ -1,6 +1,7 @@
 use super::joining_page::private_text;
 use super::members_page::{four_members, list_of, listed};
 use super::panel::{panel_of, panel_press, text};
+use super::panel_redraws::other;
 use super::purge::{LONG_AGO, admin_opens, buttons, listed_without_key, stay};
 use super::*;
 
@@ -256,5 +257,58 @@ fn a_kick_names_a_member_who_renamed_after_the_review_by_the_new_name() {
         [Action::SendInGame(
             "g kick Alexander Did not meet the stay conditions".into()
         )]
+    );
+}
+
+// Each panel keeps its own list, so a second admin neither sees nor clears the first admin's.
+#[test]
+fn a_second_panel_on_the_purge_leaves_the_first_panels_list_alone() {
+    let (mut core, now) = reviewed();
+    let opened = core.handle(other("open:purge", "c1"), now);
+    assert!(
+        text(panel_of(&opened)).contains("**Find members to purge**"),
+        "{}",
+        text(panel_of(&opened))
+    );
+    core.handle(other("purge:cancel", "c2"), now);
+    let actions = core.handle(panel_press("purge:kick", &[], "b2"), now);
+    assert!(
+        text(panel_of(&actions)).ends_with("Kicking **Alex**… 0 of 2 done."),
+        "{}",
+        text(panel_of(&actions))
+    );
+}
+
+// A closed panel's list is gone, so a later panel's Kick kicks nobody from it.
+#[test]
+fn a_closed_panels_list_does_not_come_back() {
+    let (mut core, now) = reviewed();
+    let later = now + Duration::from_secs(600);
+    core.handle(Event::Tick, later);
+    let opened = admin_opens(&mut core, later);
+    assert!(
+        text(panel_of(&opened)).contains("**Find members to purge**"),
+        "{}",
+        text(panel_of(&opened))
+    );
+    let actions = core.handle(panel_press("purge:kick", &[], "b2"), later);
+    assert!(
+        !sends_over_time(&mut core, actions, later)
+            .iter()
+            .any(|action| matches!(action, Action::SendInGame(text) if text.starts_with("g kick"))),
+    );
+}
+
+// Two panels can each hold a list, and one purge runs at a time.
+#[test]
+fn a_second_panels_kick_waits_for_the_running_purge() {
+    let (mut core, now) = reviewed();
+    core.handle(other("open:purge", "c1"), now);
+    core.handle(other("purge:review", "c2"), now);
+    core.handle(panel_press("purge:kick", &[], "b2"), now);
+    let refused = core.handle(other("purge:kick", "c3"), now);
+    assert_eq!(
+        private_text(&refused),
+        "A purge is running. Stop it or wait for it to end."
     );
 }

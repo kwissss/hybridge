@@ -13,6 +13,7 @@ use super::game_permissions::GamePermission;
 use super::guild_ranks::GUILD_MASTER;
 use super::last_seen::Presence;
 use super::member_card_control::CardControl;
+use super::members_page::MembersView;
 use super::officer_actions::Asker;
 use super::officer_replies::Reply;
 use super::panel_pages::{Answer, Area, Control};
@@ -184,7 +185,17 @@ impl Core {
             line: None,
             asks: None,
         };
-        self.members.cards.insert(panel, card);
+        if let Some(view) = self.panels.view_mut::<MembersView>(panel) {
+            view.card = Some(card);
+        }
+    }
+
+    fn shown_card(&self, panel: NonZeroU64) -> Option<&ShownCard> {
+        self.panels.view::<MembersView>(panel)?.card.as_ref()
+    }
+
+    fn shown_card_mut(&mut self, panel: NonZeroU64) -> Option<&mut ShownCard> {
+        self.panels.view_mut::<MembersView>(panel)?.card.as_mut()
     }
 
     // The card follows the member's UUID, so a new name shows on it.
@@ -193,7 +204,7 @@ impl Core {
     }
 
     pub(super) fn card_blocks(&self, panel: NonZeroU64) -> Option<Vec<Block>> {
-        let shown = self.members.cards.get(&panel)?;
+        let shown = self.shown_card(panel)?;
         let uuid = shown.uuid;
         let player = self.card_player(shown);
         let facts = self.member_facts(uuid);
@@ -305,10 +316,8 @@ impl Core {
 
     // The card's Back button leads to the member list.
     pub(super) fn card_back(&self, panel: NonZeroU64) -> Option<Control> {
-        self.members
-            .cards
-            .contains_key(&panel)
-            .then(|| Control::Page(Area::Members, "back".into()))
+        self.shown_card(panel)
+            .map(|_| Control::Page(Area::Members, "back".into()))
     }
 
     // The card's own controls, or None for a control of the member list.
@@ -320,25 +329,23 @@ impl Core {
         now: Instant,
     ) -> Option<Answer> {
         if action == "back" {
-            self.members.cards.remove(&panel);
+            if let Some(view) = self.panels.view_mut::<MembersView>(panel) {
+                view.card = None;
+            }
             return Some(Answer::Redraw(vec![]));
         }
         let control = CardControl::parse(action)?;
-        let shown = self
-            .members
-            .cards
-            .get_mut(&panel)
-            .filter(|shown| match control {
-                CardControl::Act(_, id) | CardControl::Run(_, id) => shown.id == id,
-                CardControl::Confirm(id) | CardControl::Cancel(id) | CardControl::Check(id) => {
-                    shown.asks.map(|(asked, _)| asked) == Some(id)
-                }
-            });
+        let shown = self.shown_card_mut(panel).filter(|shown| match control {
+            CardControl::Act(_, id) | CardControl::Run(_, id) => shown.id == id,
+            CardControl::Confirm(id) | CardControl::Cancel(id) | CardControl::Check(id) => {
+                shown.asks.map(|(asked, _)| asked) == Some(id)
+            }
+        });
         let Some(shown) = shown else {
             return Some(Answer::Redraw(vec![]));
         };
         shown.roles = press.roles.clone();
-        let card = shown.id;
+        let (card, uuid) = (shown.id, shown.uuid);
         let reply = Reply::Card {
             interaction: press.interaction.clone(),
             panel,
@@ -350,7 +357,7 @@ impl Core {
             CardControl::Run(name, _) => {
                 match ACTIONS.iter().find(|action| action.definition.name == name) {
                     Some(action) => {
-                        let player = self.card_player(&self.members.cards[&panel]);
+                        let player = self.shown_name(&uuid);
                         let mut arguments = vec![player.plain().to_string()];
                         arguments.extend(press.values.iter().cloned());
                         self.run_from_card(panel, action.definition, arguments, asker, reply, now)
@@ -387,7 +394,9 @@ impl Core {
         let Some(action) = ACTIONS.iter().find(|action| action.definition.name == name) else {
             return Answer::Redraw(vec![]);
         };
-        let shown = &self.members.cards[&panel];
+        let Some(shown) = self.shown_card(panel) else {
+            return Answer::Redraw(vec![]);
+        };
         let player = self.card_player(shown);
         let card = shown.id;
         let arguments = vec![player.plain().to_string()];
@@ -426,7 +435,7 @@ impl Core {
         reply: Reply,
         now: Instant,
     ) -> Answer {
-        if let Some(shown) = self.members.cards.get_mut(&panel) {
+        if let Some(shown) = self.shown_card_mut(panel) {
             shown.line = None;
             shown.asks = None;
         }
@@ -449,7 +458,7 @@ impl Core {
         question: &Card,
     ) {
         self.card_answered(panel, card, question);
-        if let Some(shown) = self.members.cards.get_mut(&panel)
+        if let Some(shown) = self.shown_card_mut(panel)
             && shown.id == card
         {
             shown.asks = Some((id, title));
@@ -458,7 +467,7 @@ impl Core {
 
     // Each answer to an action from the card becomes the card's line.
     pub(super) fn card_answered(&mut self, panel: NonZeroU64, card: NonZeroU64, answer: &Card) {
-        if let Some(shown) = self.members.cards.get_mut(&panel)
+        if let Some(shown) = self.shown_card_mut(panel)
             && shown.id == card
         {
             shown.line = Some(answer.sections.join("\n").replacen('\n', " · ", 1));
@@ -466,11 +475,10 @@ impl Core {
     }
 
     fn cancel_on_card(&mut self, panel: NonZeroU64, id: NonZeroU64) -> Answer {
-        let shown = self.members.cards.get_mut(&panel);
-        let (shown, Some((request, _))) = (shown, self.moderation.confirmations.remove(&id)) else {
+        let Some((request, _)) = self.moderation.confirmations.remove(&id) else {
             return Answer::Redraw(vec![]);
         };
-        if let Some(shown) = shown {
+        if let Some(shown) = self.shown_card_mut(panel) {
             shown.line = Some(format!("**{}** · Cancelled.", request.definition.title));
             shown.asks = None;
         }
@@ -488,14 +496,14 @@ impl Core {
         if !self.moderation.confirmations.contains_key(&id) {
             return Answer::Redraw(vec![]);
         }
-        let asks = self.members.cards.get_mut(&panel).and_then(|shown| {
+        let asks = self.shown_card_mut(panel).and_then(|shown| {
             shown.line = None;
             shown.asks.take()
         });
         let actions = self.check_name(id, value, reply, now);
         // A wrong name keeps the question.
         if self.moderation.confirmations.contains_key(&id)
-            && let Some(shown) = self.members.cards.get_mut(&panel)
+            && let Some(shown) = self.shown_card_mut(panel)
         {
             shown.asks = asks;
         }
@@ -504,7 +512,7 @@ impl Core {
 
     // The permissions that the card's grey buttons need, which its Check again tries again.
     pub(super) fn card_lacks(&self, panel: NonZeroU64) -> Vec<GamePermission> {
-        let Some(shown) = self.members.cards.get(&panel) else {
+        let Some(shown) = self.shown_card(panel) else {
             return vec![];
         };
         let beyond_reach = self.beyond_reach(shown.uuid);

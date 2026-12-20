@@ -9,7 +9,7 @@ use super::discord_text::OutsideText;
 use super::motd::{MAX_LINES, Purpose, numbered};
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
-use super::{Core, FormField, Mark, PanelButton, PanelResponse};
+use super::{Core, FormField, Mark, MotdSchedule, PanelButton, PanelResponse};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
@@ -21,14 +21,13 @@ pub(super) static PAGE: Page = Page {
         },
         button: "Edit",
     }),
-    opened: |core, panel, _| {
-        core.motd_opened(panel);
+    opened: |core, _, _| {
+        core.motd_opened();
         Vec::new()
     },
     control: |core, pressed| {
         core.motd_control(pressed.panel, pressed.action, pressed.press, pressed.now)
     },
-    closed: |core, panel| core.motd_closed(panel),
     ..Page::new(
         "motd",
         Level::Officer,
@@ -36,17 +35,26 @@ pub(super) static PAGE: Page = Page {
     )
 };
 
+#[derive(Default)]
+pub(super) struct MotdView {
+    // The lines that the open form started from.
+    form: Option<Vec<String>>,
+    // The state of the latest save, under the page.
+    note: Option<String>,
+    // The schedule that the page shows for the officer to confirm.
+    pub(super) draft: Option<MotdSchedule>,
+}
+
 impl Core {
-    pub(super) fn motd_opened(&mut self, panel: NonZeroU64) {
+    pub(super) fn motd_opened(&mut self) {
         self.motd.lines = None;
-        self.motd.notes.remove(&panel);
         self.read_motd();
     }
 
-    pub(super) fn motd_closed(&mut self, panel: NonZeroU64) {
-        self.motd.forms.remove(&panel);
-        self.motd.notes.remove(&panel);
-        self.motd.drafts.remove(&panel);
+    pub(super) fn motd_note(&mut self, panel: NonZeroU64, note: Option<String>) {
+        if let Some(view) = self.panels.view_mut::<MotdView>(panel) {
+            view.note = note;
+        }
     }
 
     pub(super) fn motd_page(&self, panel: NonZeroU64) -> Vec<Block> {
@@ -89,7 +97,11 @@ impl Core {
             }
         }
         blocks.extend(self.schedule_blocks(panel));
-        if let Some(note) = self.motd.notes.get(&panel) {
+        let note = self
+            .panels
+            .view::<MotdView>(panel)
+            .and_then(|view| view.note.as_ref());
+        if let Some(note) = note {
             blocks.push(Block::Text(note.clone()));
         }
         blocks
@@ -108,13 +120,17 @@ impl Core {
                 let Some(Ok(lines)) = &self.motd.lines else {
                     return refuse("Wait until the page shows the MOTD.");
                 };
-                self.motd.forms.insert(panel, lines.clone());
+                let value = lines.join("\n");
+                let Some(view) = self.panels.view_mut::<MotdView>(panel) else {
+                    return Answer::Redraw(vec![]);
+                };
+                view.form = Some(lines.clone());
                 Answer::Form(PanelResponse::Form {
                     id: Control::Page(Area::Motd, "save".into()).id(panel),
                     title: "MOTD".into(),
                     fields: vec![FormField {
                         label: format!("One line each, at most {MAX_LINES} lines"),
-                        value: lines.join("\n"),
+                        value,
                         long: true,
                         max_length: 4000,
                         required: false,
@@ -128,7 +144,8 @@ impl Core {
                 if self.motd_saving() {
                     return refuse("Another MOTD change is saving. Try again in a moment.");
                 }
-                let Some(before) = self.motd.forms.remove(&panel) else {
+                let form = self.panels.view_mut::<MotdView>(panel);
+                let Some(before) = form.and_then(|view| view.form.take()) else {
                     return refuse("This form is out of date. Open it again.");
                 };
                 let text = press.values.first().map(String::as_str).unwrap_or_default();
@@ -137,15 +154,11 @@ impl Core {
                     Err(text) => return Answer::Refusal(text),
                 };
                 if wanted == before {
-                    self.motd
-                        .notes
-                        .insert(panel, "-# The MOTD didn't change.".into());
+                    self.motd_note(panel, Some("-# The MOTD didn't change.".into()));
                     return Answer::Redraw(vec![]);
                 }
-                self.motd.notes.insert(
-                    panel,
-                    "-# Checking the MOTD in the game before the save…".into(),
-                );
+                let note = "-# Checking the MOTD in the game before the save…";
+                self.motd_note(panel, Some(note.into()));
                 self.write_motd(Purpose::Form(panel), press.user, Some(before), wanted);
                 Answer::Redraw(vec![])
             }

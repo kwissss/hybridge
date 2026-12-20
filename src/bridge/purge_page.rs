@@ -32,7 +32,7 @@ pub(super) static PAGE: Page = Page {
     closed: |core, panel| core.purge_closed(panel),
     needs_member_list: true,
     // A running purge goes on after the panel leaves the page, so its Back leads above the page.
-    back: |core, _| match (&core.purge.run, &core.purge.review) {
+    back: |core, panel| match (&core.purge.run, core.purge_review(panel)) {
         (Some(run), _) if run.current.is_some() => Some(Control::Area(Area::Purge.parent())),
         (Some(_), _) => Some(Control::Page(Area::Purge, "done".into())),
         (None, Some(_)) => Some(Control::Page(Area::Purge, "cancel".into())),
@@ -45,7 +45,16 @@ pub(super) static PAGE: Page = Page {
     )
 };
 
+#[derive(Default)]
+pub(super) struct PurgeView {
+    pub(super) review: Option<Review>,
+}
+
 impl Core {
+    fn purge_review(&self, panel: NonZeroU64) -> Option<&Review> {
+        self.panels.view::<PurgeView>(panel)?.review.as_ref()
+    }
+
     fn purge_page(&self, panel: NonZeroU64) -> Parts<'_> {
         let mut parts = Parts::from(vec![Block::Text(
             "## Purge\nKicks members who fail a stay condition, once you check the list. Protected ranks and members with an inactivity notice are never on it.".into(),
@@ -54,7 +63,7 @@ impl Core {
             parts.extend(self.run_blocks(panel, run));
             return parts;
         }
-        if let Some(review) = &self.purge.review {
+        if let Some(review) = self.purge_review(panel) {
             parts.extend(review_blocks(panel, review));
             return parts;
         }
@@ -118,25 +127,30 @@ impl Core {
             let new = SettingValue::RankList(ranks);
             return Answer::Redraw(self.change(panel, Key::ProtectedRanks, new, press, now));
         }
-        if let Some(review) = self.purge.review.as_mut()
+        let view = self.panels.view_mut::<PurgeView>(panel);
+        if let Some(review) = view.and_then(|view| view.review.as_mut())
             && let Some(page) = review_paging(review).turned(action)
         {
             review.page = page;
             return Answer::Redraw(vec![]);
         }
         match action {
-            "review" if self.purge.run.is_some() => {
+            "review" | "kick" if self.purge.run.is_some() => {
                 Answer::Refusal("A purge is running. Stop it or wait for it to end.".into())
             }
             "review" => match self.purge_list(now) {
                 Ok(review) => {
-                    self.purge.review = Some(review);
+                    if let Some(view) = self.panels.view_mut::<PurgeView>(panel) {
+                        view.review = Some(review);
+                    }
                     Answer::Redraw(vec![])
                 }
                 Err(problem) => Answer::Refusal(problem),
             },
             "cancel" => {
-                self.purge.review = None;
+                if let Some(view) = self.panels.view_mut::<PurgeView>(panel) {
+                    view.review = None;
+                }
                 Answer::Redraw(vec![])
             }
             "kick" if !self.connections.minecraft() => Answer::Refusal(NOT_CONNECTED.into()),

@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::num::NonZeroU64;
 use std::time::Instant;
 
@@ -23,16 +23,10 @@ pub(super) struct Motd {
     // As Hypixel listed it last, or Hypixel's reply that listed no MOTD. None while it is read.
     pub(super) lines: Option<Result<Vec<String>, String>>,
     reading: bool,
-    // The lines that each panel's open form started from.
-    pub(super) forms: HashMap<NonZeroU64, Vec<String>>,
-    // The state of each panel's latest save, under its page.
-    pub(super) notes: HashMap<NonZeroU64, String>,
     save: Option<Save>,
     pub(super) schedule: Option<MotdSchedule>,
     // Officers heard that the schedule's start waits for the permission.
     pub(super) told_waiting: bool,
-    // The schedule that each panel shows for the officer to confirm.
-    pub(super) drafts: HashMap<NonZeroU64, MotdSchedule>,
     // The number of lines of the MOTD that Hypixel shows at login, while more can come.
     at_login: Option<usize>,
 }
@@ -325,7 +319,7 @@ impl Core {
                         ),
                         Ok(()) => "Someone changed the MOTD in the game meanwhile, so nothing was saved. The page shows the new MOTD.".into(),
                     };
-                    self.motd.notes.insert(panel, note);
+                    self.motd_note(panel, Some(note));
                 }
                 (Some(stopped), _) => {
                     self.motd.save = None;
@@ -334,7 +328,7 @@ impl Core {
                 // The schedule can ask for the MOTD that the game already shows.
                 (None, _) if nothing_to_do => return self.motd_saved(None),
                 (None, Purpose::Form(panel)) => {
-                    self.motd.notes.insert(panel, "-# Saving the MOTD…".into());
+                    self.motd_note(panel, Some("-# Saving the MOTD…".into()));
                     self.next_motd_step();
                 }
                 (None, _) => self.next_motd_step(),
@@ -411,7 +405,7 @@ impl Core {
         let mut text = String::new();
         let mut actions = match save.purpose {
             Purpose::Form(panel) => {
-                self.motd.notes.insert(panel, note);
+                self.motd_note(panel, Some(note));
                 vec![]
             }
             purpose => {
