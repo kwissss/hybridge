@@ -9,7 +9,7 @@ use tracing::{debug, error, info, warn};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use crate::bridge::{ChatText, Event, PlayerUuid, SEND_INTERVAL, Side, stop_reason};
-use crate::microsoft_login::{blocking, login, login_client};
+use crate::microsoft_login::{LoginError, blocking, login, login_client};
 use crate::store::Store;
 use crate::telemetry::Traced;
 
@@ -73,7 +73,12 @@ pub async fn run(
         let account = loop {
             match login(&http, &events, &store).await {
                 Ok(account) => break account,
-                Err(problem) => {
+                // Nobody logged in in time, which is no failure, so a new code comes at once.
+                Err(LoginError::Expired) => {
+                    info!("the Microsoft login code expired, asking for a new one");
+                    let _ = events.send(Event::LoginExpired).await;
+                }
+                Err(LoginError::Failed { problem, .. }) => {
                     error!(error = problem, "the login failed");
                     let _ = events.send(Event::LoginFailed(problem)).await;
                     tokio::time::sleep(backoff(failures)).await;

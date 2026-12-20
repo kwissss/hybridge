@@ -13,7 +13,7 @@ use opentelemetry_sdk::Resource;
 use opentelemetry_sdk::logs::SdkLoggerProvider;
 use opentelemetry_sdk::metrics::{PeriodicReader, SdkMeterProvider};
 use opentelemetry_sdk::resource::{EnvResourceDetector, TelemetryResourceDetector};
-use opentelemetry_sdk::trace::SdkTracerProvider;
+use opentelemetry_sdk::trace::{SdkTracer, SdkTracerProvider};
 use prometheus::{Registry, TextEncoder};
 use tokio::sync::mpsc;
 use tracing::field::Empty;
@@ -31,6 +31,11 @@ use crate::config::Otlp;
 pub(crate) const SECONDS: [f64; 14] = [
     0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0,
 ];
+
+// The target of a log line that holds the Microsoft login code, which logs in any account that
+// uses it as the bridge account until it expires. The logs keep the line for the admin, and the
+// trace export drops it.
+pub const LOGIN_CODE: &str = "hybridge::login_code";
 
 // The flush at shutdown must fit in the time that Docker and Kubernetes give after SIGTERM.
 const FLUSH: Duration = Duration::from_secs(3);
@@ -116,6 +121,16 @@ fn own_span_or_event(metadata: &Metadata) -> bool {
     !metadata.is_span() || metadata.target().starts_with("hybridge")
 }
 
+fn traces<S: Subscriber + for<'a> LookupSpan<'a>>(tracer: SdkTracer) -> impl Layer<S> {
+    tracing_opentelemetry::layer()
+        .with_tracer(tracer)
+        .with_filter(filter_fn(|metadata| {
+            not_the_exporter(metadata)
+                && own_span_or_event(metadata)
+                && metadata.target() != LOGIN_CODE
+        }))
+}
+
 impl Telemetry {
     // Installs the global subscriber, so it runs once.
     pub fn init(otlp: &Otlp) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
@@ -160,13 +175,9 @@ impl Telemetry {
             let exporter = MetricExporter::builder().with_http().build()?;
             meter = meter.with_reader(PeriodicReader::builder(exporter).build());
         }
-        let traces = tracer.as_ref().map(|provider| {
-            tracing_opentelemetry::layer()
-                .with_tracer(provider.tracer("hybridge"))
-                .with_filter(filter_fn(|metadata| {
-                    not_the_exporter(metadata) && own_span_or_event(metadata)
-                }))
-        });
+        let traces = tracer
+            .as_ref()
+            .map(|provider| traces(provider.tracer("hybridge")));
         let logs = logger.as_ref().map(|provider| {
             OpenTelemetryTracingBridge::new(provider).with_filter(filter_fn(not_the_exporter))
         });
@@ -366,4 +377,42 @@ pub fn hypixel_rate_limit(remaining: u32) {
 // The data that each write names is one of a few fixed phrases, so the metric has few series.
 pub fn failed_write(what: &'static str) {
     FAILED_WRITES.add(1, &[KeyValue::new("what", what)]);
+}
+
+#[cfg(test)]
+mod tests {
+    use opentelemetry::trace::TracerProvider;
+    use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider};
+    use tracing::{info, info_span};
+    use tracing_subscriber::layer::SubscriberExt;
+
+    use super::{LOGIN_CODE, traces};
+
+    #[test]
+    fn the_login_code_stays_out_of_the_exported_traces() {
+        let exporter = InMemorySpanExporter::default();
+        let provider = SdkTracerProvider::builder()
+            .with_simple_exporter(exporter.clone())
+            .build();
+        let subscriber = tracing_subscriber::registry().with(traces(provider.tracer("test")));
+        tracing::subscriber::with_default(subscriber, || {
+            info_span!("microsoft_login").in_scope(|| {
+                info!(
+                    target: LOGIN_CODE,
+                    link = "https://www.microsoft.com/link?otc=ABCD1234",
+                    "open the link"
+                );
+                info!("waiting for the login");
+            });
+        });
+        let spans = exporter
+            .get_finished_spans()
+            .expect("the exporter keeps the spans");
+        let events: Vec<&str> = spans
+            .iter()
+            .flat_map(|span| span.events.iter().map(|event| event.name.as_ref()))
+            .collect();
+        assert_eq!(events, ["waiting for the login"]);
+        assert!(!format!("{spans:?}").contains("ABCD1234"), "{spans:?}");
+    }
 }
