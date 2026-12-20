@@ -48,7 +48,7 @@ impl Core {
             Event::Disconnected(side) => self.set_connection(side, false, now),
             Event::BridgeAccount { name, uuid } => {
                 self.bridge_account.logged_in(name, uuid);
-                vec![]
+                self.logged_in_replies(now)
             }
             Event::Tick => vec![],
             Event::Press(press) => self.pressed(press, now),
@@ -62,6 +62,11 @@ impl Core {
             Event::CheckKey => vec![],
             Event::Closed(reason) => self.closed(&reason),
             Event::Problem(problem) => vec![Action::alert(AlertKind::Problem, alert(problem, RED))],
+            Event::LoginFailed(problem) => {
+                let mut actions = vec![Action::alert(AlertKind::Problem, alert(problem, RED))];
+                actions.extend(self.login_failed(now));
+                actions
+            }
             Event::LoginPrompt(link) => {
                 let mut actions = vec![Action::alert(AlertKind::LoginPrompt, login_prompt(&link))];
                 self.bridge_account.prompted(link.clone());

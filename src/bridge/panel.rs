@@ -7,7 +7,10 @@ use super::lookups::KeyState;
 use super::panel_pages::{AREAS, Answer, Area, Click, Control};
 use super::panel_view::{Panel, REOPEN};
 use super::setting::{Key, SettingValue};
-use super::{Action, Core, Interaction, PanelResponse, Press, Response, SlashCommand};
+use super::{
+    Action, CommandAnswer, Core, Interaction, PanelResponse, Press, Requester, Response,
+    SlashCommand,
+};
 
 // A panel without use for this long closes, before Discord's 15-minute interaction token
 // expires.
@@ -262,10 +265,11 @@ impl Core {
             }
             Control::Login => {
                 if let Some(card) = self.login_reply() {
-                    return vec![Action::Respond {
-                        interaction: input.interaction,
-                        response: Response::PrivateCard(card),
-                    }];
+                    let requester = Requester::press(input.interaction);
+                    let answer = CommandAnswer::on_discord(card).private();
+                    let (actions, requester) = self.answer_kept(requester, answer, now);
+                    self.login_replies.push((requester, now));
+                    return actions;
                 }
             }
             Control::ConfirmReset(area) => {

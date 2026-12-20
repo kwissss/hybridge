@@ -1,9 +1,14 @@
 use std::num::NonZeroU64;
+use std::time::{Duration, Instant};
 
-use super::commands::Level;
+use super::commands::{Level, failure_card};
 use super::panel_pages::Control;
 use super::panel_view::{Block, Style, button};
-use super::{Card, Core, GREEN, YELLOW};
+use super::{Action, Card, CommandAnswer, Core, GREEN, YELLOW};
+
+const LOGIN: &str = "Microsoft login";
+// Discord refuses an edit with an older interaction token.
+const REPLY_EDITABLE: Duration = Duration::from_secs(15 * 60);
 
 impl Core {
     // The setup checklist for the overview, or nothing once the required steps are done.
@@ -72,7 +77,34 @@ impl Core {
         if let Some((_, code)) = link.split_once("otc=") {
             text.push_str(&format!("\nCode: **{code}**"));
         }
-        Some(Card::titled("Microsoft login", &text, YELLOW))
+        Some(Card::titled(LOGIN, &text, YELLOW))
+    }
+
+    // Each admin who pressed Log in sees the login in their private reply.
+    pub(super) fn logged_in_replies(&mut self, now: Instant) -> Vec<Action> {
+        let Some(name) = self.bridge_account.name() else {
+            return Vec::new();
+        };
+        let text = format!("✅ Logged in as **{name}**");
+        self.edit_login_replies(|| Card::titled(LOGIN, &text, GREEN), now)
+    }
+
+    // The code is no use now, so Log in shows again with the next one.
+    pub(super) fn login_failed(&mut self, now: Instant) -> Vec<Action> {
+        self.bridge_account.login_failed();
+        let text = "The code expired or the login failed. Press Log in again for a new code.";
+        self.edit_login_replies(|| failure_card(LOGIN, text), now)
+    }
+
+    fn edit_login_replies(&mut self, card: impl Fn() -> Card, now: Instant) -> Vec<Action> {
+        let mut actions = Vec::new();
+        for (requester, pressed) in std::mem::take(&mut self.login_replies) {
+            if now.duration_since(pressed) < REPLY_EDITABLE {
+                let answer = CommandAnswer::on_discord(card()).private();
+                actions.extend(self.answer(requester, answer, now));
+            }
+        }
+        actions
     }
 
     // The card in a new log channel, so admins see the bridge's state without the container log.

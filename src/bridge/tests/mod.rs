@@ -64,6 +64,7 @@ mod last_seen;
 mod line_kinds;
 mod links;
 mod login_notices;
+mod login_replies;
 mod logout;
 mod lookup_fetches;
 mod lookups;

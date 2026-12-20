@@ -75,7 +75,7 @@ pub async fn run(
                 Ok(account) => break account,
                 Err(problem) => {
                     error!(error = problem, "the login failed");
-                    let _ = events.send(Event::Problem(problem)).await;
+                    let _ = events.send(Event::LoginFailed(problem)).await;
                     tokio::time::sleep(backoff(failures)).await;
                     failures += 1;
                 }

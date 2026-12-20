@@ -29,6 +29,9 @@ pub enum Event {
     // Something an admin needs to know, such as a kick reason or a login error.
     Problem(String),
     LoginPrompt(String),
+    // The login of the bridge account failed or its Microsoft code expired, with the problem.
+    // The next try brings a new code.
+    LoginFailed(String),
     DiscordMessage(Box<DiscordMessage>),
     SlashCommand(SlashCommand),
     Autocomplete(Autocomplete),

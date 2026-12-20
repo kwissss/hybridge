@@ -91,6 +91,10 @@ impl BridgeAccount {
         self.login_link = None;
     }
 
+    pub(super) fn login_failed(&mut self) {
+        self.login_link = None;
+    }
+
     pub(super) fn logged_out(&mut self) {
         self.name = None;
         self.uuid = None;
