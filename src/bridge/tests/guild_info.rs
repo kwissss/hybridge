@@ -1,4 +1,7 @@
 use super::account_leaves::LEFT;
+use super::expected_cards::card_text;
+use super::feature_permissions::page;
+use super::moderation::officer_slash;
 use super::panel::open;
 use super::panel_overview::{FOXES_LIST, header};
 use super::*;
@@ -109,4 +112,33 @@ fn the_bridge_reads_the_guild_info_again_after_its_own_join() {
     let later = now + Duration::from_secs(6);
     let listed = answer(&mut core, FOXES_LIST.map(line).into(), later);
     assert!(reads(&sends_over_time(&mut core, listed, later)));
+}
+
+// The guild that the account left is not the one it joined, so none of its facts show after the
+// join, and the overview, the Bridge page, and /leave all name the new guild.
+#[test]
+fn after_a_join_the_overview_the_bridge_page_and_leave_name_only_the_new_guild() {
+    let (mut core, now) = listed();
+    answer(&mut core, INFO.map(line).into(), now);
+    core.handle(line(LEFT), now);
+    let joined = core.handle(you_joined(), now);
+    sends_over_time(&mut core, joined, now);
+    let later = now + Duration::from_secs(6);
+    let list = FOXES_LIST.map(|text| line(&text.replace("Lunar Foxes", "MyGuild")));
+    answer(&mut core, list.into(), later);
+    assert_eq!(
+        header(&open(&mut core, later)).0,
+        "## MyGuild\n-# Hybridge settings · 75/125 members · 16 online"
+    );
+    let bridge = page(&mut core, "bridge_topic", later);
+    assert!(bridge.contains("\nGuild **MyGuild**"), "{bridge}");
+    let mut leave = officer_slash("leave", &[], "t2");
+    if let Event::SlashCommand(slash) = &mut leave {
+        slash.roles = vec![NonZeroU64::new(ADMIN_ROLE).unwrap()];
+    }
+    let asked = core.handle(leave, later);
+    assert!(
+        matches!(asked.as_slice(), [Action::Respond { response: Response::PrivateCard(card), .. }] if card_text(card).contains("MyGuild")),
+        "{asked:?}"
+    );
 }

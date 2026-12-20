@@ -180,7 +180,7 @@ impl Core {
             dm: None,
         };
         let ends = self.offer_end(&held);
-        let guild = self.bridge_account.guild().unwrap_or("the guild");
+        let guild = self.shown_guild.name().unwrap_or("the guild");
         let sections = vec![
             format!("## 🎟️ A slot is yours\nA slot in **{guild}** is free for you until {ends}."),
             format!(

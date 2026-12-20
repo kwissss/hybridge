@@ -116,7 +116,6 @@ impl Core {
                     "Not connected to Hypixel"
                 };
                 let guild = self
-                    .bridge_account
                     .current_guild()
                     .map(|guild| format!("\nGuild **{}**", escaped(guild)))
                     .unwrap_or_default();

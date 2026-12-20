@@ -17,10 +17,7 @@ impl Core {
 
     fn announced(&mut self, announcement: ListAnnouncement, now: Instant) -> Vec<Action> {
         match announcement {
-            ListAnnouncement::Listed { online, guild, .. } => {
-                if let Some(guild) = guild {
-                    self.bridge_account.found_guild(guild);
-                }
+            ListAnnouncement::Listed { online, .. } => {
                 let mut actions = self.sync_all_links();
                 actions.extend(self.seen_in_list(online, now));
                 self.guild_data_listed();
