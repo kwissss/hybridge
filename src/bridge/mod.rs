@@ -37,6 +37,7 @@ mod guild_data;
 mod guild_info;
 mod guild_notifications;
 mod guild_ranks;
+mod guild_reads;
 mod head_emojis;
 mod hypixel_answers;
 mod hypixel_news;
@@ -135,7 +136,6 @@ pub use closed::stop_reason;
 use commands::Level;
 pub use commands::approvals::PendingApproval;
 use commands::moderation::Moderation;
-use commands::online::OnlineList;
 pub use commands::{Argument, Definition, Kind, all as all_commands};
 pub use components::{BUTTONS_IN_A_ROW, component_count};
 use connection::Connections;
@@ -221,18 +221,8 @@ enum Requester {
     Slash(Interaction, Option<Chat>),
 }
 
-const ONLINE_QUERY: &str = "g online";
 // Hypixel's answer to this line shows at once whether the bridge account can speak.
 const ONLINE_LINE: &str = "gc The bridge is online.";
-
-struct OnlineRequest {
-    requesters: Vec<(
-        Requester,
-        commands::online::OnlineOptions,
-        Option<MessageRef>,
-    )>,
-    list: OnlineList,
-}
 
 const ONLINE: &str = "The bridge is online.";
 const OFFLINE: &str = "The bridge is offline.";
@@ -251,7 +241,6 @@ pub struct Core {
     chat_authors: ChatAuthors,
     // By the command's name.
     cooldowns: HashMap<(CooldownOwner, &'static str), Instant>,
-    online_request: Option<OnlineRequest>,
     runner: Runner,
     started: Option<Instant>,
     // The reply to a confirmed /logout, which gets the login link too.
@@ -360,7 +349,6 @@ impl Core {
             chat_posts: ChatPosts::default(),
             chat_authors: ChatAuthors::default(),
             cooldowns: HashMap::new(),
-            online_request: None,
             runner: Runner::default(),
             started: None,
             logout_reply: None,

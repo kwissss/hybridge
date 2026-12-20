@@ -50,10 +50,8 @@ impl Core {
                 vec![]
             }
             Some(ChatLine::AccountLeft { text }) => self.account_left(&unformatted(&text), now),
-            Some(ChatLine::List(list_line)) => {
-                self.collect_online(list_line);
-                vec![]
-            }
+            // A list line that no read took, such as one after its wait ran out.
+            Some(ChatLine::List(_)) => vec![],
             Some(ChatLine::Message {
                 chat,
                 rank,

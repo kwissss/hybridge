@@ -2,9 +2,10 @@ use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use super::chat_line::{self, ChatLine, ListLine, Notification, Rejection};
+use super::chat_line::{self, Notification, Rejection};
 use super::directory::{Announcement, Player, Waiting};
 use super::guild_ranks::{GuildRanks, Place, Rank};
+use super::guild_reads::{Answer, GuildRead};
 use super::shown_name::ShownName;
 use super::{Action, Core, PlayerUuid};
 
@@ -85,6 +86,27 @@ impl MemberList {
     }
 }
 
+// The read of the member list, which comes as Hypixel's online list format, rank by rank.
+struct MemberListRead;
+
+impl GuildRead for MemberListRead {
+    fn line(&self) -> String {
+        "g members".into()
+    }
+
+    fn answered(
+        self: Box<Self>,
+        core: &mut Core,
+        answer: Option<Answer>,
+        now: Instant,
+    ) -> Vec<Action> {
+        match answer {
+            Some(answer) => core.member_list_read(&answer, now),
+            None => core.member_list_failed(now),
+        }
+    }
+}
+
 impl Core {
     // Only the member list shows whether the bridge account is in a guild, so a login reads it
     // ahead of the lines that wait.
@@ -123,14 +145,14 @@ impl Core {
 
     fn read_member_list(&mut self) {
         self.member_list.reading = true;
-        self.query_member_list(false);
+        self.read_in_game(MemberListRead);
     }
 
     // After a login or the bridge account's join, the list goes ahead of the lines that wait.
     // A read that went out before shows the account as it stood then, so this one goes too.
     pub(super) fn member_list_joined(&mut self) {
         self.member_list.reading = true;
-        self.query_member_list(true);
+        self.read_first(MemberListRead);
     }
 
     // A refusal or a cut list would look like a guild without members, so the old list stays.
@@ -140,22 +162,12 @@ impl Core {
         self.list_announced(ListAnnouncement::Failed, now)
     }
 
-    // The member list comes as Hypixel's online list format, rank by rank.
-    pub(super) fn member_list_read(
-        &mut self,
-        lines: &[&str],
-        online: Vec<String>,
-        now: Instant,
-    ) -> Vec<Action> {
-        let complete = lines.iter().any(|line| {
-            matches!(
-                chat_line::parse(line),
-                Some(ChatLine::List(ListLine::Total(_)))
-            )
-        });
-        if !complete {
+    fn member_list_read(&mut self, answer: &Answer, now: Instant) -> Vec<Action> {
+        let shown = answer.list();
+        self.guild_listed(&shown);
+        if shown.total.is_none() {
             let mut actions = Vec::new();
-            if let [reply] = lines
+            if let [reply] = answer.lines().as_slice()
                 && chat_line::rejection(reply) == Some(Rejection::OutsideGuild)
             {
                 actions = self.account_listed(false, reply, now);
@@ -165,32 +177,22 @@ impl Core {
         }
         let mut members = HashMap::new();
         let mut pending = HashMap::new();
-        let mut ranks = Vec::new();
-        let mut rank = None;
-        let mut guild = None;
-        for line in lines {
-            match chat_line::parse(line) {
-                Some(ChatLine::List(ListLine::Rank(name))) => {
-                    ranks.push(name.clone());
-                    rank = Some(name);
-                }
-                Some(ChatLine::List(ListLine::Members(names))) => {
-                    for named in names {
-                        let name = named.rsplit(' ').next().unwrap_or(&named).to_string();
-                        match self.uuid_of(&name) {
-                            Some(uuid) => {
-                                members.insert(uuid, rank.clone());
-                            }
-                            None => {
-                                pending.insert(name.to_ascii_lowercase(), (name, rank.clone()));
-                            }
-                        }
+        let unranked = (None, &shown.unranked);
+        let ranked = (shown.groups.iter()).map(|(rank, names)| (Some(rank), names));
+        for (rank, names) in [unranked].into_iter().chain(ranked) {
+            for named in names {
+                let name = named.rsplit(' ').next().unwrap_or(named).to_string();
+                match self.uuid_of(&name) {
+                    Some(uuid) => {
+                        members.insert(uuid, rank.cloned());
+                    }
+                    None => {
+                        pending.insert(name.to_ascii_lowercase(), (name, rank.cloned()));
                     }
                 }
-                Some(ChatLine::List(ListLine::Name(name))) => guild = Some(name),
-                _ => {}
             }
         }
+        let ranks = shown.groups.iter().map(|(rank, _)| rank.clone()).collect();
         let account = self.bridge_account.uuid();
         let rank_of = |members: &HashMap<PlayerUuid, Option<Rank>>| {
             account.and_then(|uuid| members.get(&uuid).cloned().flatten())
@@ -212,8 +214,8 @@ impl Core {
             actions.extend(self.find_uuid(&name, now));
         }
         let listed = ListAnnouncement::Listed {
-            online,
-            guild,
+            online: answer.online().to_vec(),
+            guild: shown.name,
             account_rank_changed,
         };
         actions.extend(self.list_announced(listed, now));

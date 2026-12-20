@@ -203,8 +203,11 @@ The place where an answer of Hypixel starts or ends, which Hypixel shows with a 
 _Avoid_: Frame line, separator
 
 **Guild command in flight**:
-A guild command that the bridge account sent, such as a kick or `/g online`, while the bridge waits for Hypixel's answer. Hypixel answers in order, so a line goes to the first command in flight that takes it. Each one has an owner, such as an officer's reply, an audit entry, the purge, an offer, a query, or a boop, which gets one outcome: answered, failed, or no answer after 10 seconds. In the code, the `Runner` keeps them.
+A guild command that the bridge account sent, such as a kick or `/g online`, while the bridge waits for Hypixel's answer. Hypixel answers in order, so a line goes to the first command in flight that takes it. Each one has an owner, such as an officer's reply, an audit entry, the purge, an offer, or a boop, which gets one outcome: answered, failed, or no answer after 10 seconds. A guild read has no owner, and its kind takes the answer. In the code, the `Runner` keeps them.
 _Avoid_: Waiter, pending command
+
+**Guild read**:
+A guild command in flight that only reads what Hypixel shows: `/g members`, `/g online`, `/g info`, `/g motd list`, `/g mypermissions`, or a member's query, such as /top. Each kind of read knows its game line, how Hypixel's answer to it ends, and what the answer feeds, such as the member list, the online list, or the overview. Hypixel frames the answer with boundaries, and its lines go nowhere else. A refusal outside a frame is the whole answer, except for `/g online`, whose refusal takes its usual way. The member list and the online list read Hypixel's list of members by rank in the same way. In the code, a guild read is a `GuildRead`.
 
 **Filter**:
 The list of filtered words that the game never sees.
