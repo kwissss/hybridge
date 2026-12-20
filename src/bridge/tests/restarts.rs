@@ -162,14 +162,28 @@ fn role_removals_that_wait_for_manage_roles_go_after_a_restart_once_the_bot_gets
     assert_eq!(role_syncs(core.handle(manage_roles(false), now)), []);
     let granted = core.handle(manage_roles(true), now);
     assert!(
-        granted.contains(&Action::Save(Part::WaitingRoleRemovals(
-            WaitingRemovals::default()
-        ))),
+        granted.contains(&Action::Save(Part::WaitingRoleRemovals(WaitingRemovals {
+            dropped: vec![role(VERIFIED)],
+            members: Vec::new(),
+        }))),
         "{granted:?}"
     );
     assert_eq!(
         role_syncs(granted),
         [alex_unsynced(), steve_without_verified()]
+    );
+    let synced = core.handle(
+        Event::MemberSynced {
+            member: NonZeroU64::new(7).unwrap(),
+            outcome: SyncOutcome::Done,
+        },
+        now,
+    );
+    assert!(
+        synced.contains(&Action::Save(Part::WaitingRoleRemovals(
+            WaitingRemovals::default()
+        ))),
+        "{synced:?}"
     );
 }
 
@@ -181,6 +195,28 @@ fn role_removals_from_before_a_restart_go_with_the_first_access_that_has_manage_
     assert_eq!(
         role_syncs(core.handle(manage_roles(true), now)),
         [alex_unsynced(), steve_without_verified()]
+    );
+}
+
+// The role that the bridge no longer manages waits until the sync run that removes it ends, so
+// a restart before Steve's answer removes it again.
+#[test]
+fn a_waiting_role_removal_survives_a_restart_during_its_sync_run() {
+    let folder = Folder::new("run");
+    let (settings, kept) = removals_before_a_restart(&folder);
+    let (mut core, now) = connected_core_with((settings.clone(), kept));
+    let granted = core.handle(manage_roles(true), now);
+    assert!(granted.contains(&steve_without_verified()), "{granted:?}");
+    let store = Store::open(&folder.0.join("hybridge.db")).unwrap();
+    for action in granted {
+        if let Action::Save(part) = action {
+            store.save(&part, wall(4)).unwrap();
+        }
+    }
+    let (mut core, now) = connected_core_with((settings, store.kept(wall(5)).unwrap()));
+    assert_eq!(
+        role_syncs(core.handle(manage_roles(true), now)),
+        [steve_without_verified()]
     );
 }
 
