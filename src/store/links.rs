@@ -3,11 +3,11 @@ use std::time::{Duration, SystemTime};
 
 use rusqlite::params;
 
-use super::{Store, discord_id, player_uuid, sql_id, unix};
+use super::{ReadError, Store, discord_id, player_uuid, sql_id, unix};
 use crate::bridge::{Invite, Link, PlayerUuid, Rank, Refusal};
 
 impl Store {
-    pub(super) fn links(&self) -> Vec<Link> {
+    pub(super) fn links(&self) -> Result<Vec<Link>, ReadError> {
         self.rows(
             "links",
             "SELECT discord, uuid FROM links ORDER BY rowid",
@@ -33,7 +33,7 @@ impl Store {
         })
     }
 
-    pub(super) fn link_notices(&self) -> Vec<Link> {
+    pub(super) fn link_notices(&self) -> Result<Vec<Link>, ReadError> {
         self.rows(
             "link notices",
             "SELECT discord, uuid FROM link_notices ORDER BY rowid",
@@ -59,7 +59,7 @@ impl Store {
         })
     }
 
-    pub(super) fn link_refusals(&self) -> Vec<Refusal> {
+    pub(super) fn link_refusals(&self) -> Result<Vec<Refusal>, ReadError> {
         self.rows(
             "link refusals",
             "SELECT uuid, discord, named FROM link_refusals ORDER BY rowid",
@@ -93,7 +93,7 @@ impl Store {
 
     // The core has no clock of its own, so the store keeps each mute's end as Unix time and
     // the core gets the time left.
-    pub(super) fn mutes(&self, now: SystemTime) -> Vec<(PlayerUuid, Duration)> {
+    pub(super) fn mutes(&self, now: SystemTime) -> Result<Vec<(PlayerUuid, Duration)>, ReadError> {
         let now = unix(now);
         self.rows(
             "mutes",
@@ -125,7 +125,7 @@ impl Store {
         })
     }
 
-    pub(super) fn given_join_roles(&self) -> Vec<(PlayerUuid, NonZeroU64)> {
+    pub(super) fn given_join_roles(&self) -> Result<Vec<(PlayerUuid, NonZeroU64)>, ReadError> {
         self.rows(
             "the given join roles",
             "SELECT uuid, role FROM given_join_roles ORDER BY rowid",
@@ -155,7 +155,7 @@ impl Store {
 
 impl Store {
     // An invite that ended while the bridge was off is gone at start.
-    pub(super) fn invites(&self, now: SystemTime) -> Vec<Invite> {
+    pub(super) fn invites(&self, now: SystemTime) -> Result<Vec<Invite>, ReadError> {
         let now = unix(now);
         self.rows(
             "invites",

@@ -53,7 +53,7 @@ fn a_ban_a_link_and_a_pending_approval_survive_a_restart() {
     drop(store);
 
     let store = Store::open(&database).unwrap();
-    let mut core = Core::new(demote_approval(), store.kept(wall(3)));
+    let mut core = Core::new(demote_approval(), store.kept(wall(3)).unwrap());
     let started = core.handle(Event::Tick, now);
     let ended = Action::EditMessage {
         message: post,

@@ -36,7 +36,7 @@ pub(super) fn member(id: u64) -> NonZeroU64 {
 
 // Only mutes and offers count their time from the clock, and their tests pass it.
 pub(super) fn kept(store: &Store) -> Kept {
-    store.kept(UNIX_EPOCH)
+    store.kept(UNIX_EPOCH).unwrap()
 }
 
 pub(super) fn save(store: &Store, part: Part) {
@@ -184,7 +184,7 @@ fn the_waitlist_survives_a_restart() {
     let folder = Folder::new("waitlist");
     let store = Store::open(&folder.database()).unwrap();
     let now = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
-    assert_eq!(store.kept(now).waitlist, WaitlistState::default());
+    assert_eq!(store.kept(now).unwrap().waitlist, WaitlistState::default());
     let sign_up = MessageRef {
         channel: member(50),
         message: member(1_234_567_890_123_456_789),
@@ -206,21 +206,25 @@ fn the_waitlist_survives_a_restart() {
     // A restart 10 minutes later leaves 50 minutes of the offer.
     let later = now + Duration::from_secs(600);
     assert_eq!(
-        store.kept(later).waitlist,
+        store.kept(later).unwrap().waitlist,
         WaitlistState {
             offers: vec![offer(3000, Some(sign_up))],
             ..waitlist.clone()
         }
     );
     assert_eq!(
-        store.kept(now + Duration::from_secs(7200)).waitlist.offers,
+        store
+            .kept(now + Duration::from_secs(7200))
+            .unwrap()
+            .waitlist
+            .offers,
         [offer(0, Some(sign_up))],
         "an offer that ended while the bridge was off"
     );
     store
         .save(&Part::Waitlist(WaitlistState::default()), now)
         .unwrap();
-    assert_eq!(store.kept(now).waitlist, WaitlistState::default());
+    assert_eq!(store.kept(now).unwrap().waitlist, WaitlistState::default());
 }
 
 #[test]

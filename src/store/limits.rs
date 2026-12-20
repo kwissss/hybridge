@@ -1,10 +1,10 @@
 use rusqlite::params;
 
-use super::{Store, discord_id, sql_id, time, unix};
+use super::{ReadError, Store, discord_id, sql_id, time, unix};
 use crate::bridge::{DailyLimit, LimitUse};
 
 impl Store {
-    pub(super) fn limit_uses(&self) -> Vec<LimitUse> {
+    pub(super) fn limit_uses(&self) -> Result<Vec<LimitUse>, ReadError> {
         self.rows(
             "limit uses",
             "SELECT officer, action, at FROM limit_uses ORDER BY rowid",

@@ -1,13 +1,12 @@
 use std::time::SystemTime;
 
-use rusqlite::{OptionalExtension, params};
-use tracing::warn;
+use rusqlite::params;
 
-use super::{Store, time, unix};
+use super::{ReadError, Store, time, unix};
 use crate::bridge::{Rank, RankRule};
 
 impl Store {
-    pub(super) fn rank_rules(&self) -> Vec<RankRule> {
+    pub(super) fn rank_rules(&self) -> Result<Vec<RankRule>, ReadError> {
         self.rows(
             "the rank rules",
             "SELECT rank, experience, days, level FROM rank_rules ORDER BY rowid",
@@ -42,14 +41,11 @@ impl Store {
         })
     }
 
-    pub(super) fn last_rank_run(&self) -> Option<SystemTime> {
-        self.connection()
-            .query_row("SELECT at FROM rank_run", [], |row| row.get(0))
-            .optional()
-            .inspect_err(|err| warn!(error = %err, "cannot read the last rank run"))
-            .ok()
-            .flatten()
-            .map(time)
+    pub(super) fn last_rank_run(&self) -> Result<Option<SystemTime>, ReadError> {
+        let at = self.single("the last rank run", "SELECT at FROM rank_run", |row| {
+            row.get(0)
+        })?;
+        Ok(at.map(time))
     }
 
     pub(super) fn save_last_rank_run(&self, at: Option<SystemTime>) -> rusqlite::Result<()> {

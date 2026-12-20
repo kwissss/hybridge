@@ -1,10 +1,10 @@
 use rusqlite::params;
 
-use super::{Store, discord_id, player_uuid, sql_id, time, unix};
+use super::{ReadError, Store, discord_id, player_uuid, sql_id, time, unix};
 use crate::bridge::{Departure, Kick};
 
 impl Store {
-    pub(super) fn departures(&self) -> Vec<Departure> {
+    pub(super) fn departures(&self) -> Result<Vec<Departure>, ReadError> {
         self.rows(
             "the departures",
             "SELECT uuid, at, kicked, officer, kicker, reason FROM departures ORDER BY rowid",

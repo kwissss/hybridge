@@ -43,7 +43,7 @@ fn a_setting_change_keeps_the_value_and_a_history_row() {
     store.change_setting(&set).unwrap();
     store.change_setting(&prefix).unwrap();
     assert_eq!(
-        store.settings(),
+        store.settings().unwrap(),
         [
             ("commands.prefix".to_string(), "?".to_string()),
             ("discord.officer_channel".to_string(), "55".to_string()),
@@ -61,7 +61,7 @@ fn a_setting_change_keeps_the_value_and_a_history_row() {
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(
-        store.settings(),
+        store.settings().unwrap(),
         [("commands.prefix".to_string(), "?".to_string())]
     );
     assert_eq!(kept(&store).history, [reset, rules, prefix, set]);
@@ -88,7 +88,7 @@ fn forgotten_settings_leave_without_a_history_row() {
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(
-        store.settings(),
+        store.settings().unwrap(),
         [("commands.prefix".to_string(), "?".to_string())]
     );
     assert_eq!(kept(&store).history, [prefix, channel]);
@@ -177,4 +177,62 @@ fn a_failed_write_reports_its_error_and_keeps_nothing() {
     assert_eq!(kept(&store).bans, []);
     save(&store, Part::Bans(vec![ban.clone()]));
     assert_eq!(kept(&store).bans, [ban]);
+}
+
+// A save deletes the whole table and writes the core's state, so a start without the rows that
+// it could not read would delete them.
+#[test]
+fn a_failed_read_stops_the_start() {
+    let tables = [
+        "links",
+        "link_notices",
+        "link_refusals",
+        "mutes",
+        "last_seen",
+        "bans",
+        "waitlist",
+        "sign_up",
+        "offers",
+        "motd_schedule",
+        "inactivity",
+        "limit_uses",
+        "join_dates",
+        "departures",
+        "approvals",
+        "player_names",
+        "role_permissions",
+        "role_commands",
+        "given_join_roles",
+        "rank_rules",
+        "rank_run",
+        "invites",
+        "skyblock_version",
+        "been_in_guild",
+        "bridge_server",
+        "history",
+    ];
+    for table in tables {
+        let folder = Folder::new(&format!("unreadable-{table}"));
+        drop(Store::open(&folder.database()).unwrap());
+        let connection = Connection::open(folder.database()).unwrap();
+        connection
+            .execute_batch(&format!("DROP TABLE {table}"))
+            .unwrap();
+        drop(connection);
+        let store = Store::open(&folder.database()).unwrap();
+        assert!(store.kept(UNIX_EPOCH).is_err(), "{table} read as empty");
+    }
+    let folder = Folder::new("unreadable-settings");
+    drop(Store::open(&folder.database()).unwrap());
+    let connection = Connection::open(folder.database()).unwrap();
+    connection.execute_batch("DROP TABLE settings").unwrap();
+    drop(connection);
+    let Err(err) = Store::open(&folder.database()).unwrap().settings() else {
+        panic!("the settings read as empty");
+    };
+    assert_eq!(
+        err.to_string(),
+        "cannot read the settings from /config/hybridge.db: no such table: settings. Start \
+         again, or restore the file from a backup if the error stays"
+    );
 }

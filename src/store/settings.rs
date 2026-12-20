@@ -1,12 +1,12 @@
 use rusqlite::params;
 
-use super::{Store, discord_id, sql_id, time, unix};
+use super::{ReadError, Store, discord_id, sql_id, time, unix};
 use crate::bridge::Change;
 
 impl Store {
-    pub fn settings(&self) -> Vec<(String, String)> {
+    pub fn settings(&self) -> Result<Vec<(String, String)>, ReadError> {
         self.rows(
-            "settings",
+            "the settings",
             "SELECT key, value FROM settings ORDER BY key",
             [],
             |row| Ok(Some((row.get(0)?, row.get(1)?))),
@@ -45,7 +45,7 @@ impl Store {
         })
     }
 
-    pub(super) fn history(&self, limit: usize) -> Vec<Change> {
+    pub(super) fn history(&self, limit: usize) -> Result<Vec<Change>, ReadError> {
         self.rows(
             "the change history",
             "SELECT at, member, setting, old, new FROM history ORDER BY id DESC LIMIT ?1",

@@ -1,10 +1,10 @@
 use rusqlite::params;
 
-use super::{Store, discord_id, player_uuid, sql_id};
+use super::{ReadError, Store, discord_id, player_uuid, sql_id};
 use crate::bridge::{MessageRef, PendingApproval};
 
 impl Store {
-    pub(super) fn pending_approvals(&self) -> Vec<PendingApproval> {
+    pub(super) fn pending_approvals(&self) -> Result<Vec<PendingApproval>, ReadError> {
         self.rows(
             "the approval requests",
             "SELECT channel, message, officer, command, player_uuid FROM approvals ORDER BY rowid",

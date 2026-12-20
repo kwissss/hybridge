@@ -1,16 +1,16 @@
 use rusqlite::params;
 
-use super::{Store, discord_id, sql_id};
+use super::{ReadError, Store, discord_id, sql_id};
 use crate::bridge::{Rank, RolePermissions};
 
 impl Store {
-    pub(super) fn role_permissions(&self) -> Vec<RolePermissions> {
+    pub(super) fn role_permissions(&self) -> Result<Vec<RolePermissions>, ReadError> {
         let commands: Vec<(i64, String)> = self.rows(
             "role commands",
             "SELECT role, command FROM role_commands ORDER BY rowid",
             [],
             |row| Ok(Some((row.get(0)?, row.get(1)?))),
-        );
+        )?;
         self.rows(
             "role permissions",
             "SELECT role, rank_ceiling FROM role_permissions ORDER BY rowid",

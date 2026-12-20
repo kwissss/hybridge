@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use rusqlite::{Connection, ToSql, params};
+use rusqlite::{Connection, OptionalExtension, ToSql, params};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::warn;
@@ -158,7 +158,7 @@ impl Store {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    fn last_seen(&self) -> Vec<Seen> {
+    fn last_seen(&self) -> Result<Vec<Seen>, ReadError> {
         self.rows(
             "the last seen times",
             "SELECT uuid, at FROM last_seen ORDER BY rowid",
@@ -188,32 +188,32 @@ impl Store {
     }
 
     // Mutes, waitlist offers, and invites count their time left from now.
-    pub fn kept(&self, now: SystemTime) -> Kept {
-        Kept {
-            links: self.links(),
-            link_notices: self.link_notices(),
-            link_refusals: self.link_refusals(),
-            mutes: self.mutes(now),
-            last_seen: self.last_seen(),
-            bans: self.bans(),
-            waitlist: self.waitlist(now),
-            motd_schedule: self.motd_schedule(),
-            inactivity_notices: self.inactivity_notices(),
-            limit_uses: self.limit_uses(),
-            join_dates: self.join_dates(),
-            departures: self.departures(),
-            pending_approvals: self.pending_approvals(),
-            player_names: self.player_names(),
-            role_permissions: self.role_permissions(),
-            given_join_roles: self.given_join_roles(),
-            rank_rules: self.rank_rules(),
-            last_rank_run: self.last_rank_run(),
-            invites: self.invites(now),
-            skyblock_version: self.skyblock_version(),
-            been_in_guild: self.been_in_guild(),
-            bridge_server: self.bridge_server(),
-            history: self.history(5),
-        }
+    pub fn kept(&self, now: SystemTime) -> Result<Kept, ReadError> {
+        Ok(Kept {
+            links: self.links()?,
+            link_notices: self.link_notices()?,
+            link_refusals: self.link_refusals()?,
+            mutes: self.mutes(now)?,
+            last_seen: self.last_seen()?,
+            bans: self.bans()?,
+            waitlist: self.waitlist(now)?,
+            motd_schedule: self.motd_schedule()?,
+            inactivity_notices: self.inactivity_notices()?,
+            limit_uses: self.limit_uses()?,
+            join_dates: self.join_dates()?,
+            departures: self.departures()?,
+            pending_approvals: self.pending_approvals()?,
+            player_names: self.player_names()?,
+            role_permissions: self.role_permissions()?,
+            given_join_roles: self.given_join_roles()?,
+            rank_rules: self.rank_rules()?,
+            last_rank_run: self.last_rank_run()?,
+            invites: self.invites(now)?,
+            skyblock_version: self.skyblock_version()?,
+            been_in_guild: self.been_in_guild()?,
+            bridge_server: self.bridge_server()?,
+            history: self.history(5)?,
+        })
     }
 
     pub fn save(&self, part: &Part, now: SystemTime) -> rusqlite::Result<()> {
@@ -243,25 +243,36 @@ impl Store {
         }
     }
 
-    // A failed read starts the bridge without that state instead of stopping it.
     fn rows<T>(
         &self,
-        what: &str,
+        what: &'static str,
         sql: &str,
         params: impl rusqlite::Params,
         mut row: impl FnMut(&rusqlite::Row<'_>) -> rusqlite::Result<Option<T>>,
-    ) -> Vec<T> {
+    ) -> Result<Vec<T>, ReadError> {
         let connection = self.connection();
-        let read = connection.prepare(sql).and_then(|mut statement| {
-            statement
-                .query_map(params, |found| row(found))?
-                .filter_map(Result::transpose)
-                .collect::<rusqlite::Result<Vec<T>>>()
-        });
-        read.unwrap_or_else(|err| {
-            telemetry::warn_failed!(err, what, "cannot read from the database");
-            Vec::new()
-        })
+        connection
+            .prepare(sql)
+            .and_then(|mut statement| {
+                statement
+                    .query_map(params, |found| row(found))?
+                    .filter_map(Result::transpose)
+                    .collect()
+            })
+            .map_err(|err| ReadError { what, err })
+    }
+
+    // The row of a table that holds one row at most.
+    fn single<T>(
+        &self,
+        what: &'static str,
+        sql: &str,
+        row: impl FnOnce(&rusqlite::Row<'_>) -> rusqlite::Result<T>,
+    ) -> Result<Option<T>, ReadError> {
+        self.connection()
+            .query_row(sql, [], row)
+            .optional()
+            .map_err(|err| ReadError { what, err })
     }
 
     // A failed write keeps the old state whole, because each write is one transaction.
@@ -283,6 +294,27 @@ impl Store {
             })
     }
 }
+
+// A save deletes the whole table and writes the core's state, so the start stops on a failed
+// read instead of starting without the rows.
+#[derive(Debug)]
+pub struct ReadError {
+    what: &'static str,
+    err: rusqlite::Error,
+}
+
+impl std::fmt::Display for ReadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "cannot read {} from {DATABASE}: {}. Start again, or restore the file from a backup \
+             if the error stays",
+            self.what, self.err
+        )
+    }
+}
+
+impl std::error::Error for ReadError {}
 
 // Discord IDs stay below 2^63, so they fit SQLite's signed integers.
 fn sql_id(id: NonZeroU64) -> i64 {
