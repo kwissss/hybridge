@@ -124,14 +124,6 @@ impl Requester {
             origin => Self(origin),
         }
     }
-
-    // Discord's interaction token is a secret, which only a slash command or a press has.
-    pub(super) fn token(&self) -> Option<&str> {
-        match &self.0 {
-            Origin::Slash { interaction, .. } => Some(&interaction.token),
-            Origin::Game(_) | Origin::Prefix(..) => None,
-        }
-    }
 }
 
 impl Core {
@@ -204,6 +196,27 @@ impl Core {
     ) -> (Vec<Action>, Requester) {
         let later = requester.clone().responded();
         (self.answer(requester, answer, now), later)
+    }
+
+    // Discord's interaction token is a secret that only the member who asked sees, from which
+    // an answer such as a link code comes. A requester without one, such as a player in the game,
+    // gets the line instead.
+    pub(super) fn answer_secret(
+        &mut self,
+        requester: Requester,
+        line: String,
+        now: Instant,
+        with_secret: impl FnOnce(&mut Core, &str, Requester) -> Vec<Action>,
+    ) -> Vec<Action> {
+        match &requester.0 {
+            Origin::Slash { interaction, .. } => {
+                let token = interaction.token.clone();
+                with_secret(self, &token, requester)
+            }
+            Origin::Game(_) | Origin::Prefix(..) => {
+                self.answer(requester, CommandAnswer::in_game(line), now)
+            }
+        }
     }
 
     fn answer_line(&mut self, chat: Chat, line: Option<String>, now: Instant) -> Vec<Action> {
