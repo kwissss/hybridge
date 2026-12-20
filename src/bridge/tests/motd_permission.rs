@@ -11,10 +11,11 @@ const HINT: &str = "The Guild Master can add it to that rank, or a member with C
 const REFUSAL: &str = "Your guild rank does not have permission to use this!";
 
 fn answer(core: &mut Core, lines: &[&str], now: Instant) -> Vec<Action> {
-    lines
+    let answered = lines
         .iter()
         .flat_map(|text| core.handle(line(text), now))
-        .collect()
+        .collect();
+    without_ends(answered)
 }
 
 // The bridge account is in a guild, the read of its permissions lists none, and the guild info

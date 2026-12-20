@@ -154,7 +154,7 @@ fn an_account_already_in_a_guild_at_the_start_gets_no_join_alert() {
     let (mut core, now) = ready_core();
     let listed = feed_online_list(&mut core, now);
     assert_eq!(
-        without_sends(without_saves(listed)),
+        without_ends(without_sends(without_saves(listed))),
         [Action::SetAccountState(AccountState::Speaking)]
     );
 }

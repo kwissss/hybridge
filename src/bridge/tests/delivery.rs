@@ -231,7 +231,7 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
     ];
     for (step, (event, s, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
-            without_saves(without_alerts(core.handle(event, at(s)))),
+            without_ends(without_saves(without_alerts(core.handle(event, at(s))))),
             expected,
             "step {step}"
         );
@@ -390,7 +390,7 @@ fn a_muted_bridge_account_raises_one_alert() {
     ];
     for (step, (event, s, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
-            without_last_seen(core.handle(event, at(s))),
+            without_ends(without_last_seen(core.handle(event, at(s)))),
             expected,
             "step {step}"
         );
@@ -472,7 +472,7 @@ fn a_bridge_account_outside_the_guild_raises_an_alert() {
     let later = now + Duration::from_secs(1);
     assert_eq!(sends_over_time(&mut core, sent, later), [members()]);
     assert_eq!(
-        core.handle(line(reply), later),
+        without_ends(core.handle(line(reply), later)),
         [
             alert(
                 &format!(

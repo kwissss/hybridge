@@ -118,10 +118,11 @@ pub(super) fn info(members: &str) -> Vec<Event> {
 }
 
 pub(super) fn feed(core: &mut Core, events: Vec<Event>, now: Instant) -> Vec<Action> {
-    events
+    let answered = events
         .into_iter()
         .flat_map(|event| core.handle(event, now))
-        .collect()
+        .collect();
+    without_ends(answered)
 }
 
 pub(super) fn queued(queue: &[u64]) -> (Settings, Kept) {
@@ -170,7 +171,7 @@ fn a_free_slot_gives_the_first_player_an_offer() {
     let dm = feed(&mut core, info("Members: 124/125"), now);
     let sent = posted(&dm, Some(dm_ref()));
     assert_eq!(
-        untagged(dm),
+        without_ends(untagged(dm)),
         [
             offer_dm(),
             audit(
@@ -213,7 +214,7 @@ fn a_free_slot_gives_the_first_player_an_offer() {
 fn an_invite_without_an_answer_alerts_the_officers() {
     let (mut core, now) = core_with_offer();
     assert_eq!(
-        core.handle(Event::Tick, now + Duration::from_secs(13)),
+        without_ends(core.handle(Event::Tick, now + Duration::from_secs(13))),
         [alert(
             &format!(
                 "Hybridge couldn't invite Steve, who keeps their waitlist slot until {OFFER_END}. Hypixel did not answer."
@@ -258,7 +259,7 @@ fn a_refused_invite_and_a_failed_dm_alert_the_officers() {
     let (mut core, now, dm) = core_with_offer_dm();
     let later = now + Duration::from_secs(1);
     assert_eq!(
-        core.handle(line("Your guild is full!"), later),
+        without_ends(core.handle(line("Your guild is full!"), later)),
         [alert(
             &format!(
                 "Hybridge couldn't invite Steve, who keeps their waitlist slot until {OFFER_END}. The guild is full. Make room before the next invite."

@@ -242,7 +242,7 @@ fn a_waitlist_offers_alerts_escape_the_name() {
         "Hybridge couldn't invite \\_Steve\\_K\\_, who keeps their waitlist slot until {OFFER_END}. \\_Steve\\_K\\_ is in another guild. They must leave it first."
     );
     assert_eq!(
-        core.handle(line("[VIP] _Steve_K_ is already in another guild!"), later),
+        without_ends(core.handle(line("[VIP] _Steve_K_ is already in another guild!"), later)),
         [alert(&text, RED)]
     );
     let text = format!(
@@ -307,7 +307,7 @@ fn a_boops_answer_escapes_the_name_on_discord_only() {
     let (mut core, now) = ready_core();
     core.handle(slash_boop("_alex_"), now);
     assert_eq!(
-        core.handle(line(booped), now + Duration::from_secs(1)),
+        without_ends(core.handle(line(booped), now + Duration::from_secs(1))),
         [Action::EditResponse {
             interaction: interaction("t1"),
             card: answer("Boop", "Booped \\_Alex\\_.", GREEN),

@@ -87,7 +87,7 @@ fn after_a_kick_refused_for_its_permission_a_banned_player_who_joins_only_alerts
     // From Hypixel's rejections of a guild command, not captured.
     let refusal = "You do not have permission to kick people from the guild!";
     assert_eq!(
-        core.handle(line(refusal), kicked),
+        without_ends(core.handle(line(refusal), kicked)),
         [banned_kick_audit(refusal, RED, 4)]
     );
     let later = now + Duration::from_secs(60);

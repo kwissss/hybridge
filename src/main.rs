@@ -29,7 +29,7 @@ use tokio::time::MissedTickBehavior;
 use tracing::{Instrument, error, info, warn};
 
 use crate::api::Api;
-use crate::bridge::{Core, Event, Key, SettingValue, Settings};
+use crate::bridge::{Action, Core, Event, Key, SettingValue, Settings};
 use crate::config::{Config, HEALTH_PORT};
 use crate::discord::application::Application;
 use crate::discord::members::MemberFinder;
@@ -171,6 +171,7 @@ async fn main() -> ExitCode {
         logout,
         instruments: Instruments::new(),
         event_spans: EventSpans::default(),
+        send_spans: EventSpans::default(),
         stopping: false,
     };
     let _ = shutdown.send(Event::CheckKey).await;
@@ -329,7 +330,12 @@ async fn run_core(
             async {
                 for action in actions {
                     match spans::action(&action) {
-                        Some(span) => effects.apply(action).instrument(span).await,
+                        Some(span) => {
+                            if matches!(action, Action::SendInGame(_)) {
+                                effects.send_spans.record(now, &span);
+                            }
+                            effects.apply(action).instrument(span).await
+                        }
                         None => effects.apply(action).await,
                     }
                 }

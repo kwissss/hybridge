@@ -359,7 +359,7 @@ fn an_officer_accepts_a_join_request_with_the_button() {
         ]
     );
     assert_eq!(
-        after_the_wait(&mut core, line(JOINED), now),
+        without_ends(after_the_wait(&mut core, line(JOINED), now)),
         [
             result(button_interaction("b1"), "Accept", JOINED, GREEN),
             entry_at(
@@ -421,7 +421,7 @@ fn accepting_without_a_request_says_who_has_none() {
     // Captured from Hypixel, which reads the command as accepting an invitation.
     let reply = "KRISTIAAAAAAAAAN has no request to join the guild.";
     assert_eq!(
-        core.handle(line("Already in a guild!"), now),
+        without_ends(core.handle(line("Already in a guild!"), now)),
         [
             result(slash_interaction("t1"), "Accept", reply, RED),
             entry_at(

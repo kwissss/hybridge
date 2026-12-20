@@ -302,6 +302,11 @@ pub enum Action {
     SentFromQueue {
         queued: Instant,
     },
+    // A guild command in flight got its answer, failed, or ran out of time in this event. Its
+    // line went out in the event at this time, whose send the adapter links to.
+    InFlightEnded {
+        sent: Instant,
+    },
     // A card that answers one Discord message, as a Discord reply to it.
     Reply {
         channel: NonZeroU64,

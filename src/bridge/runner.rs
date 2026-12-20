@@ -142,7 +142,7 @@ struct Entry {
     line: String,
     work: Work,
     // Set once the line goes out, so time in the send queue does not count.
-    deadline: Option<Instant>,
+    sent: Option<Instant>,
 }
 
 // What a guild command in flight waits for.
@@ -218,7 +218,8 @@ pub(super) struct Runner {
 }
 
 struct Taken {
-    settled: Option<Settled>,
+    // With the time that the line went out.
+    settled: Option<(Instant, Settled)>,
     used_up: bool,
 }
 
@@ -227,9 +228,9 @@ impl Runner {
         if let Some(entry) = self
             .entries
             .iter_mut()
-            .find(|entry| entry.deadline.is_none() && entry.line == line)
+            .find(|entry| entry.sent.is_none() && entry.line == line)
         {
-            entry.deadline = Some(now + REPLY_TIMEOUT);
+            entry.sent = Some(now);
         }
     }
 
@@ -239,28 +240,31 @@ impl Runner {
         account: Option<&str>,
         own_join: bool,
     ) -> Option<Taken> {
-        let (index, done) = self
+        let (index, sent, done) = self
             .entries
             .iter_mut()
             .enumerate()
-            .filter(|(_, entry)| entry.deadline.is_some())
             .filter(|(_, entry)| line.may_answer() || !entry.work.swallows())
-            .find_map(|(index, entry)| Some((index, entry.work.read(line, account, own_join)?)))?;
+            .find_map(|(index, entry)| {
+                let sent = entry.sent?;
+                Some((index, sent, entry.work.read(line, account, own_join)?))
+            })?;
         let used_up = self.entries[index].work.swallows();
         let settled = done.then(|| {
             let entry = self.entries.remove(index).expect("the entry read the line");
-            entry.work.settled()
+            (sent, entry.work.settled())
         });
         Some(Taken { settled, used_up })
     }
 
-    fn expired(&mut self, now: Instant) -> Vec<Settled> {
-        let (late, waiting) = std::mem::take(&mut self.entries)
+    // With the time that each line went out.
+    fn expired(&mut self, now: Instant) -> Vec<(Instant, Settled)> {
+        let (late, waiting): (VecDeque<Entry>, _) = std::mem::take(&mut self.entries)
             .into_iter()
-            .partition(|entry| entry.deadline.is_some_and(|deadline| now >= deadline));
+            .partition(|entry| entry.sent.is_some_and(|sent| now >= sent + REPLY_TIMEOUT));
         self.entries = waiting;
         late.into_iter()
-            .map(|entry: Entry| entry.work.settled())
+            .filter_map(|entry| Some((entry.sent?, entry.work.settled())))
             .collect()
     }
 
@@ -268,19 +272,19 @@ impl Runner {
         self.entries.push_back(Entry {
             line,
             work,
-            deadline: None,
+            sent: None,
         });
     }
 
     // Ahead of the lines that wait, so its reply comes before theirs.
     fn push_first(&mut self, line: String, work: Work) {
         let unsent = (self.entries.iter())
-            .position(|entry| entry.deadline.is_none())
+            .position(|entry| entry.sent.is_none())
             .unwrap_or(self.entries.len());
         let entry = Entry {
             line,
             work,
-            deadline: None,
+            sent: None,
         };
         self.entries.insert(unsent, entry);
     }
@@ -360,7 +364,8 @@ impl Core {
             self.bridge_account.name().map(OutsideText::plain),
             own_join,
         )?;
-        let (mut actions, credit) = match taken.settled {
+        let (sent, settled) = taken.settled.unzip();
+        let (mut actions, credit) = match settled {
             Some(Settled::Command {
                 owner,
                 permission,
@@ -375,6 +380,7 @@ impl Core {
             Some(settled) => (self.settle(settled, now), None),
             None => (vec![], None),
         };
+        actions.extend(sent.map(|sent| Action::InFlightEnded { sent }));
         if !taken.used_up {
             actions.extend(self.chat_line(line.clone(), credit, now));
         }
@@ -383,8 +389,9 @@ impl Core {
 
     pub(super) fn in_flight_expired(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
-        for settled in self.runner.expired(now) {
+        for (sent, settled) in self.runner.expired(now) {
             actions.extend(self.settle(settled, now));
+            actions.push(Action::InFlightEnded { sent });
         }
         actions
     }

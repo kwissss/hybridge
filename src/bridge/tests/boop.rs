@@ -1,7 +1,7 @@
 use super::*;
 
 // From research of Hypixel's answer to /boop, not captured.
-const BOOPED: &str = "To [MVP+] Alex: Boop!";
+pub(super) const BOOPED: &str = "To [MVP+] Alex: Boop!";
 
 #[test]
 fn a_boop_from_guild_chat_goes_out_once_and_answers_there() {
@@ -58,7 +58,7 @@ fn each_refusal_of_a_boop_answers_in_plain_words() {
     }
 }
 
-fn slash_boop(player: &str) -> Event {
+pub(super) fn slash_boop(player: &str) -> Event {
     let mut event = slash("boop", 7, "t1");
     if let Event::SlashCommand(slash) = &mut event {
         slash.arguments = vec![player.into()];
@@ -84,12 +84,12 @@ fn a_boop_from_discord_goes_out_once_and_edits_the_answer() {
         card: answer("Boop", description, color),
     };
     assert_eq!(
-        core.handle(line(BOOPED), now + Duration::from_secs(1)),
+        without_ends(core.handle(line(BOOPED), now + Duration::from_secs(1))),
         [edited("Booped Alex.", GREEN)]
     );
     core.handle(slash_boop("alex"), now + Duration::from_secs(20));
     assert_eq!(
-        core.handle(Event::Tick, now + Duration::from_secs(30)),
+        without_ends(core.handle(Event::Tick, now + Duration::from_secs(30))),
         [edited("Hypixel did not answer.", YELLOW)]
     );
 }

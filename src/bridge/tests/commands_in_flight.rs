@@ -1,6 +1,7 @@
 use super::auto_accept::accept_audit;
 use super::auto_links::{MOJANG_POLARBLUNK, link};
 use super::bans::{ban, banned_kick_audit, steve};
+use super::boop::{BOOPED, slash_boop};
 use super::join_requests::{JOINED, polarblunk_request};
 use super::members_page::four_members;
 use super::moderation::KICKED;
@@ -90,4 +91,48 @@ fn each_command_without_an_answer_hears_so_once_its_ten_seconds_end() {
     ] {
         assert!(actions.contains(&audit), "{audit:?}: {actions:?}");
     }
+}
+
+// The adapter links the end to the send.
+fn ended(sent: Instant) -> Action {
+    Action::InFlightEnded { sent }
+}
+
+#[test]
+fn the_end_of_a_guild_read_names_the_event_that_sent_its_line() {
+    let (mut core, now) = ready_core();
+    // The member list went out a second before the core was ready.
+    let sent = now - Duration::from_secs(1);
+    let answered = feed_online_list(&mut core, now);
+    assert_eq!(
+        answered
+            .iter()
+            .filter(|action| **action == ended(sent))
+            .count(),
+        1,
+        "{answered:?}"
+    );
+    let (mut core, now) = ready_core();
+    let late = core.handle(Event::Tick, now + Duration::from_secs(9));
+    assert!(
+        late.contains(&ended(now - Duration::from_secs(1))),
+        "{late:?}"
+    );
+}
+
+#[test]
+fn the_end_of_a_member_command_names_the_event_that_sent_its_line() {
+    for (label, answer) in [
+        ("answered", BOOPED),
+        ("failed", "That player is not online!"),
+    ] {
+        let (mut core, now) = settled_core();
+        core.handle(slash_boop("alex"), now);
+        let actions = core.handle(line(answer), now + Duration::from_secs(1));
+        assert!(actions.contains(&ended(now)), "{label}: {actions:?}");
+    }
+    let (mut core, now) = settled_core();
+    core.handle(slash_boop("alex"), now);
+    let actions = core.handle(Event::Tick, now + Duration::from_secs(10));
+    assert!(actions.contains(&ended(now)), "no answer: {actions:?}");
 }

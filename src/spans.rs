@@ -69,9 +69,10 @@ pub fn event(name: &'static str, fields: &Fields, actions: usize, cause: SpanCon
 // that waited longer than this many events with a span goes without a link.
 const KEPT_EVENT_SPANS: usize = 1024;
 
-// The spans of recent events by the time that the core handled each, so a line that the core
-// sends from its send queue links to the event that queued it. Each event takes a new time, so
-// the time names one event, and the times come in order.
+// The spans of recent events, or of the lines that they sent, by the time that the core handled
+// each event. A line that the core sends from its send queue links to the event that queued it,
+// and the end of a guild command in flight links to the send of its line. Each event takes a new
+// time and sends at most one line, so the time names one span, and the times come in order.
 #[derive(Default)]
 pub struct EventSpans(VecDeque<(Instant, SpanContext)>);
 
@@ -84,7 +85,8 @@ impl EventSpans {
         self.0.push_back((at, context));
     }
 
-    // The link goes on the current span, which is the span of the event that sends the line.
+    // The link goes on the current span, which is the span of the event that sends the line or
+    // ends the guild command.
     pub fn link(&self, queued: Instant) {
         if let Ok(index) = self.0.binary_search_by_key(&queued, |(at, _)| *at) {
             Span::current().add_link(self.0[index].1.clone());
@@ -100,6 +102,7 @@ pub fn action(action: &Action) -> Option<Span> {
         Action::SetAccountState(_)
             | Action::RelayedToGame(_)
             | Action::SentFromQueue { .. }
+            | Action::InFlightEnded { .. }
             | Action::LogUnhandled { .. }
             | Action::SetReadiness(_)
     ) {
