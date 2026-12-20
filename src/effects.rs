@@ -247,10 +247,11 @@ impl Effects {
                 kind,
             } => {
                 let alert = card.sections.join("\n");
-                if kind == AlertKind::LoginPrompt {
-                    warn!(target: LOGIN_CODE, alert, "alert");
-                } else {
-                    warn!(alert, "alert");
+                // An expired login code is no problem, so it logs at INFO.
+                match kind {
+                    AlertKind::LoginPrompt => warn!(target: LOGIN_CODE, alert, "alert"),
+                    AlertKind::LoginExpired => info!(alert, "alert"),
+                    _ => warn!(alert, "alert"),
                 }
                 if let Some(channel) = channel {
                     self.post(|poster| async move {
