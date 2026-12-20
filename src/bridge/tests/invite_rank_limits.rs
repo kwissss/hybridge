@@ -17,6 +17,7 @@ fn ceilings() -> Vec<RolePermissions> {
     .map(|(role, rank)| RolePermissions {
         role: NonZeroU64::new(role).unwrap(),
         commands: Vec::new(),
+        turned_off: Vec::new(),
         rank_ceiling: Some(rank.into()),
     })
     .collect()

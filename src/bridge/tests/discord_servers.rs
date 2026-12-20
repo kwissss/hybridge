@@ -215,6 +215,7 @@ fn pinned() -> (Settings, Kept) {
         role_permissions: vec![RolePermissions {
             role: role(OFFICER_ROLE),
             commands: vec!["kick".into()],
+            turned_off: Vec::new(),
             rank_ceiling: None,
         }],
         given_join_roles: vec![(STEVE, role(32))],

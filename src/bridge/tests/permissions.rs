@@ -1,3 +1,4 @@
+use super::accounts::forcelink;
 use super::invites::{INVITED, in_channel, named, prefix_invite};
 use super::moderation::{OFFICER, audit, deferred_privately, result, slash_interaction};
 use super::panel::{AVATAR, open, panel_of, panel_press, text};
@@ -77,6 +78,7 @@ fn a_role_without_the_command_gets_the_same_refusal_as_before() {
         role_permissions: vec![RolePermissions {
             role: NonZeroU64::new(HELPER_ROLE).unwrap(),
             commands: vec!["kick".into()],
+            turned_off: Vec::new(),
             rank_ceiling: None,
         }],
         ..named()
@@ -107,6 +109,7 @@ fn helper(commands: &[&str], rank_ceiling: Option<&str>) -> RolePermissions {
     RolePermissions {
         role: NonZeroU64::new(HELPER_ROLE).unwrap(),
         commands: commands.iter().map(|&name| name.into()).collect(),
+        turned_off: Vec::new(),
         rank_ceiling: rank_ceiling.map(Rank::from),
     }
 }
@@ -244,7 +247,7 @@ fn the_access_page_leads_to_the_permissions_page() {
         .collect();
     assert!(
         buttons.contains(&(
-            "🎚️ **Command permissions**\nGives a role single moderation commands.".into(),
+            "🎚️ **Command permissions**\nTurns single commands on or off for a role.".into(),
             "cfg:900:area:permissions".into()
         )),
         "{buttons:?}"
@@ -261,5 +264,150 @@ fn the_command_toggles_of_a_role_have_a_line_that_explains_them() {
     assert!(
         shown.contains("**Commands for <@&30>**\nMembers with this role can use the green ones.\n"),
         "{shown}"
+    );
+}
+
+fn role_row(role: u64, commands: &[&str], turned_off: &[&str]) -> RolePermissions {
+    RolePermissions {
+        role: NonZeroU64::new(role).unwrap(),
+        commands: commands.iter().map(|&name| name.into()).collect(),
+        turned_off: turned_off.iter().map(|&name| name.into()).collect(),
+        rank_ceiling: None,
+    }
+}
+
+#[test]
+fn an_officer_role_loses_a_command_that_an_admin_turns_off_and_gets_it_back() {
+    let (mut core, now) = ready_core_with(named());
+    pick_role(&mut core, OFFICER_ROLE, now);
+    let off = core.handle(panel_press("permissions:command:invite", &[], "t4"), now);
+    assert_eq!(
+        saved(&off),
+        [&Part::RolePermissions(vec![role_row(
+            OFFICER_ROLE,
+            &[],
+            &["invite"]
+        )])]
+    );
+    assert_eq!(
+        audits(&off),
+        [
+            "Commands for <@&21> · Staff › Permissions\n**Before:** every moderation command\n**After:** every moderation command but /invite"
+        ]
+    );
+    let text = "Your roles can't use /invite.";
+    assert_eq!(
+        core.handle(slash_invite(&[OFFICER_ROLE]), now),
+        [
+            Action::Respond {
+                interaction: slash_interaction("t1"),
+                response: Response::PrivateCard(answer("Not allowed", text, RED)),
+            },
+            audit("Invite", "/invite Steve", text, RED),
+        ]
+    );
+    let on = core.handle(panel_press("permissions:command:invite", &[], "t5"), now);
+    assert_eq!(saved(&on), [&Part::RolePermissions(vec![])]);
+    let later = now + Duration::from_secs(10);
+    let actions = core.handle(slash_invite(&[OFFICER_ROLE]), later);
+    assert_eq!(actions[..1], [deferred_privately("t1")]);
+}
+
+// A member gets each command that any of their roles allows, and an admin gets every command.
+#[test]
+fn any_role_that_allows_a_command_gives_it() {
+    let kept = || Kept {
+        role_permissions: vec![
+            role_row(OFFICER_ROLE, &[], &["invite"]),
+            role_row(HELPER_ROLE, &["invite"], &[]),
+        ],
+        ..named()
+    };
+    for roles in [[OFFICER_ROLE, HELPER_ROLE], [OFFICER_ROLE, ADMIN_ROLE]] {
+        let (mut core, now) = ready_core_with(kept());
+        let actions = core.handle(slash_invite(&roles), now);
+        assert_eq!(actions[..1], [deferred_privately("t1")], "{roles:?}");
+    }
+}
+
+fn buttons(panel: &Panel) -> Vec<(String, Style)> {
+    panel
+        .blocks
+        .iter()
+        .flat_map(|block| match block {
+            Block::Buttons(buttons) => buttons.clone(),
+            Block::Section { button, .. } => vec![button.clone()],
+            _ => Vec::new(),
+        })
+        .map(|button| (button.label, button.style))
+        .collect()
+}
+
+#[test]
+fn an_officer_role_shows_every_moderation_command_on_and_forcelink_off() {
+    let (mut core, now) = ready_core();
+    open(&mut core, now);
+    core.handle(panel_press("area:permissions", &[], "t2"), now);
+    let picked = core.handle(panel_press("permissions:role", &["21"], "t3"), now);
+    let shown = text(panel_of(&picked));
+    assert!(
+        shown.contains(
+            "**Commands for <@&21>**\nOfficer roles start with every moderation command. \
+             Turn off the ones this role shouldn't use.\n"
+        ),
+        "{shown}"
+    );
+    assert!(
+        shown.contains(
+            "**Admin command**\n/forcelink links a member to a Minecraft account without proof."
+        ),
+        "{shown}"
+    );
+    let buttons = buttons(panel_of(&picked));
+    let toggles: Vec<&(String, Style)> = buttons
+        .iter()
+        .filter(|(label, _)| label.starts_with('/'))
+        .collect();
+    assert_eq!(toggles.len(), 13, "{buttons:?}");
+    assert!(
+        toggles.iter().all(|(_, style)| *style == Style::Success),
+        "{buttons:?}"
+    );
+    assert!(
+        buttons.contains(&("Off".into(), Style::Secondary)),
+        "{buttons:?}"
+    );
+}
+
+#[test]
+fn a_role_given_forcelink_on_the_page_force_links() {
+    let (mut core, now) = ready_core();
+    assert_eq!(
+        core.handle(forcelink(3, &[HELPER_ROLE], "7", "Steve"), now),
+        [reply(
+            "t9",
+            answer("Not allowed", "Only admins can use /forcelink.", RED),
+            true
+        )]
+    );
+    pick_role(&mut core, HELPER_ROLE, now);
+    let given = core.handle(panel_press("permissions:command:forcelink", &[], "t4"), now);
+    assert_eq!(
+        saved(&given),
+        [&Part::RolePermissions(vec![helper(&["forcelink"], None)])]
+    );
+    assert!(
+        buttons(panel_of(&given)).contains(&("On".into(), Style::Success)),
+        "{given:?}"
+    );
+    assert_eq!(
+        core.handle(forcelink(3, &[HELPER_ROLE], "7", "Steve"), now),
+        [
+            Action::Respond {
+                interaction: interaction("t9"),
+                response: Response::Deferred { ephemeral: true },
+            },
+            Action::Fetch(Fetch::UuidOfName("steve".into())),
+        ]
     );
 }

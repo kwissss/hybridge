@@ -103,6 +103,7 @@ fn rows_load_in_their_saved_order_whatever_their_rowids() {
     let roles = vec![RolePermissions {
         role: member(1),
         commands: vec!["mute".into(), "kick".into()],
+        turned_off: Vec::new(),
         rank_ceiling: None,
     }];
     let given = vec![(uuid(2), member(1)), (uuid(1), member(1))];
