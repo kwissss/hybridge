@@ -56,6 +56,21 @@ fn list_shows_every_member_by_rank_with_a_dot_on_the_online_members() {
 }
 
 #[test]
+fn list_counts_a_guild_of_one_member_in_the_singular() {
+    let (mut core, now) = steve_known();
+    let alone = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
+    ]);
+    let later = read_list(&mut core, alone, now);
+    let actions = core.handle(slash("list", 9, "t1"), later);
+    assert_eq!(
+        card_of(&actions).sections[0],
+        "## Guild Members\n1 member, 1 online."
+    );
+}
+
+#[test]
 fn a_private_message_with_dots_adds_nobody_to_the_member_list() {
     let (mut core, now) = steve_known();
     let mut list = four_members();

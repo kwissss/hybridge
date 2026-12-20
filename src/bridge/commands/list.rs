@@ -1,6 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::{Definition, Invocation, Level, Run, failure_card};
+use crate::bridge::answer_style::plural;
 use crate::bridge::cards::GREEN;
 use crate::bridge::components::grouped;
 use crate::bridge::last_seen::Presence;
@@ -60,7 +61,8 @@ fn list(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
         };
         groups.last_mut().expect("pushed above").1.push(shown);
     }
-    let summary = format!("## {}\n{total} members, {online} online.", LIST.title);
+    let counted = plural(total as u64, "member");
+    let summary = format!("## {}\n{counted}, {online} online.", LIST.title);
     let names = grouped(&groups, summary.len());
     let card = Card::new(GREEN, None, vec![summary, names], Vec::new());
     core.answer(invocation.requester, CommandAnswer::on_discord(card), now)
