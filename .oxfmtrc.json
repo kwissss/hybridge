@@ -2,6 +2,8 @@
   "printWidth": 100,
   "ignorePatterns": [
     ".claude/**",
+    ".release-please-manifest.json",
+    "CHANGELOG.md",
     ".private/**",
     "charts/hybridge/templates/**",
     "charts/hybridge/README.md",
