@@ -118,32 +118,13 @@ pub async fn run_gateway(
             Ok(GatewayEvent::InteractionCreate(interaction))
                 if interaction.kind == InteractionType::ApplicationCommand =>
             {
-                let interaction = interaction.0;
-                let (Some(InteractionData::ApplicationCommand(data)), Some(user), Some(channel)) = (
-                    &interaction.data,
-                    interaction.author(),
-                    interaction.channel.as_ref(),
-                ) else {
+                let Some(command) = slash_command(&interaction) else {
                     continue;
                 };
-                let arguments = arguments(&data.name, &data.options);
                 if let Some(access) = panel::access_event(&interaction, &cache, own_id) {
                     forward(&events, access);
                 }
-                Event::SlashCommand(SlashCommand {
-                    interaction: Interaction {
-                        id: interaction.id.into_nonzero(),
-                        token: interaction.token.clone(),
-                    },
-                    name: data.name.clone(),
-                    arguments,
-                    channel: channel.id.into_nonzero(),
-                    user: user.id.into_nonzero(),
-                    author: discord_user(user, interaction.member.as_ref(), false),
-                    roles: guild_member_roles(interaction.member.as_ref()),
-                    manager: panel::manages_server(interaction.member.as_ref()),
-                    server: interaction.guild_id.map(Id::into_nonzero),
-                })
+                Event::SlashCommand(command)
             }
             Ok(GatewayEvent::InteractionCreate(interaction))
                 if interaction.kind == InteractionType::ApplicationCommandAutocomplete =>
@@ -354,7 +335,31 @@ fn typed_text(component: &ModalInteractionComponent) -> Option<String> {
     }
 }
 
-fn press(interaction: &DiscordInteraction) -> Option<Press> {
+pub(crate) fn slash_command(interaction: &DiscordInteraction) -> Option<SlashCommand> {
+    let (Some(InteractionData::ApplicationCommand(data)), Some(user), Some(channel)) = (
+        &interaction.data,
+        interaction.author(),
+        interaction.channel.as_ref(),
+    ) else {
+        return None;
+    };
+    Some(SlashCommand {
+        interaction: Interaction {
+            id: interaction.id.into_nonzero(),
+            token: interaction.token.clone(),
+        },
+        name: data.name.clone(),
+        arguments: arguments(&data.name, &data.options),
+        channel: channel.id.into_nonzero(),
+        user: user.id.into_nonzero(),
+        author: discord_user(user, interaction.member.as_ref(), false),
+        roles: guild_member_roles(interaction.member.as_ref()),
+        manager: panel::manages_server(interaction.member.as_ref()),
+        server: interaction.guild_id.map(Id::into_nonzero),
+    })
+}
+
+pub(crate) fn press(interaction: &DiscordInteraction) -> Option<Press> {
     let user = interaction.author()?;
     let (kind, control, values) = match &interaction.data {
         Some(InteractionData::MessageComponent(data)) => (
@@ -428,5 +433,7 @@ fn discord_user(user: &User, member: Option<&PartialMember>, webhook: bool) -> D
     }
 }
 
+#[cfg(test)]
+mod interaction_tests;
 #[cfg(test)]
 mod render_tests;
