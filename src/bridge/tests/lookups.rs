@@ -19,6 +19,7 @@ pub(super) fn level_slash(player: &str, token: &str) -> Event {
         user: NonZeroU64::new(user).unwrap(),
         author: super::user("Alice"),
         roles: Vec::new(),
+        manager: false,
         server: Some(SERVER),
     })
 }

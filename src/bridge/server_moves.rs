@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::panel::PanelInput;
+use super::Press;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Style, button};
 use super::setting::{KEYS, Key};
@@ -54,7 +54,7 @@ impl Core {
     pub(super) fn move_server(
         &mut self,
         panel: NonZeroU64,
-        by: &PanelInput,
+        by: &Press,
         now: Instant,
     ) -> Option<Vec<Action>> {
         if !self.can_move() {

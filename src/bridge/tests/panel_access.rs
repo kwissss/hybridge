@@ -6,9 +6,9 @@ fn a_manager_of_another_server_cannot_open_the_panel() {
     let (mut core, now) = ready_core();
     core.handle(bot_access(BotAccess::default()), now);
     let on_other = match input("open:overview", &[], &[], true, "t1") {
-        Event::PanelInput(input) => Event::PanelInput(PanelInput {
-            server: OTHER_SERVER,
-            ..input
+        Event::SlashCommand(command) => Event::SlashCommand(SlashCommand {
+            server: Some(OTHER_SERVER),
+            ..command
         }),
         event => event,
     };
@@ -231,5 +231,25 @@ fn a_stop_closes_every_open_panel() {
             "### Settings panel closed\n1 setting changed:\n- <@7> changed the nickname sync: off → on"
                 .to_string()
         )]
+    );
+}
+
+// Discord sends /config without its area option when the member picks none.
+#[test]
+fn config_without_an_area_opens_the_overview() {
+    let (mut core, now) = ready_core();
+    let Event::SlashCommand(command) =
+        input("open:members_topic", &[], &[OFFICER_ROLE], false, "t1")
+    else {
+        unreachable!()
+    };
+    let without_area = Event::SlashCommand(SlashCommand {
+        arguments: Vec::new(),
+        ..command
+    });
+    let overview = core.handle(without_area, now);
+    assert_eq!(
+        linked_pages(panel_of(&overview)),
+        ["members_topic", "chat_topic"]
     );
 }

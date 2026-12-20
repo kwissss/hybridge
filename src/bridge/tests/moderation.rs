@@ -19,6 +19,7 @@ pub(super) fn officer_slash(name: &str, arguments: &[&str], token: &str) -> Even
         user: OFFICER,
         author: user("Alice"),
         roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
+        manager: false,
         server: Some(SERVER),
     })
 }
@@ -38,11 +39,14 @@ pub(super) fn button_interaction(token: &str) -> Interaction {
 }
 
 pub(super) fn press(button: &str, token: &str) -> Event {
-    Event::ButtonPress(ButtonPress {
+    Event::Press(Press {
         interaction: button_interaction(token),
-        button: button.into(),
+        kind: PressKind::Control,
+        control: button.into(),
+        values: Vec::new(),
         user: OFFICER,
-        author: user("Alice"),
+        name: "Alice".into(),
+        avatar: String::new(),
         roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
         manager: false,
         server: Some(SERVER),
@@ -50,16 +54,20 @@ pub(super) fn press(button: &str, token: &str) -> Event {
 }
 
 pub(super) fn submit(value: &str) -> Event {
-    Event::ModalSubmit(ModalSubmit {
+    Event::Press(Press {
         interaction: Interaction {
             id: NonZeroU64::new(800).unwrap(),
             token: "m1".into(),
         },
-        modal: "check:600".into(),
+        kind: PressKind::Form,
+        control: "check:600".into(),
         values: vec![value.into()],
         user: OFFICER,
-        author: user("Alice"),
+        name: "Alice".into(),
+        avatar: String::new(),
         roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
+        manager: false,
+        server: Some(SERVER),
     })
 }
 

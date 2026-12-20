@@ -7,7 +7,7 @@ use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::officer_actions::OfficerAction;
 use crate::bridge::officer_replies::Reply;
-use crate::bridge::{Action, Button, ButtonPress, Card, Core, ModalSubmit, Response};
+use crate::bridge::{Action, Button, Card, Core, Press, Response};
 
 // An officer who does not confirm a kick in this time runs /kick again.
 const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
@@ -72,7 +72,7 @@ impl Core {
 
     pub(in crate::bridge) fn confirmation_pressed(
         &mut self,
-        press: ButtonPress,
+        press: Press,
         confirmed: bool,
         id: &str,
         now: Instant,
@@ -122,11 +122,11 @@ impl Core {
 
     pub(in crate::bridge) fn name_check_submitted(
         &mut self,
-        submit: ModalSubmit,
+        submit: Press,
         id: NonZeroU64,
         now: Instant,
     ) -> Vec<Action> {
-        let ModalSubmit {
+        let Press {
             interaction,
             values,
             ..

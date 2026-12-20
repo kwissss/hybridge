@@ -6,8 +6,8 @@ use super::cards::GREEN;
 use super::commands::{self, Level};
 use super::lookups::{KeyState, Question};
 use super::{
-    Action, Block, ButtonPress, Card, Core, Link, MemberSearch, MessageRef, Panel, PanelButton,
-    Part, PlayerUuid, Response, Style,
+    Action, Block, Card, Core, Link, MemberSearch, MessageRef, Panel, PanelButton, Part,
+    PlayerUuid, Press, Response, Style,
 };
 
 // Members set their Discord name on the profile at any time, so a profile without a match
@@ -337,7 +337,7 @@ impl Core {
     // The auto-link notice is public, so only its member may use its button.
     pub(super) fn notice_unlink_pressed(
         &mut self,
-        press: ButtonPress,
+        press: Press,
         member: &str,
         now: Instant,
     ) -> Vec<Action> {

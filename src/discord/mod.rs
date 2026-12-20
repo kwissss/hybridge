@@ -35,8 +35,8 @@ use twilight_model::id::marker::{GuildMarker, UserMarker};
 use twilight_model::user::User;
 
 use crate::bridge::{
-    Attachment, Autocomplete, BridgePost, ButtonPress, DiscordMessage, DiscordUser, Event,
-    InputKind, Interaction, MentionNames, ModalSubmit, PostedEmbed, Reply, Side, SlashCommand,
+    Attachment, Autocomplete, BridgePost, DiscordMessage, DiscordUser, Event, Interaction,
+    MentionNames, PostedEmbed, Press, PressKind, Reply, Side, SlashCommand,
 };
 use crate::spans::Fields;
 use crate::telemetry::Linked;
@@ -112,12 +112,6 @@ pub async fn run_gateway(
                 }
                 continue;
             }
-            Ok(GatewayEvent::InteractionCreate(interaction)) if panel::is_panel(&interaction) => {
-                for event in panel::events(&interaction, &cache, own_id) {
-                    forward(&events, event);
-                }
-                continue;
-            }
             Ok(GatewayEvent::InteractionCreate(interaction))
                 if interaction.kind == InteractionType::ApplicationCommand =>
             {
@@ -130,6 +124,9 @@ pub async fn run_gateway(
                     continue;
                 };
                 let arguments = arguments(&data.name, &data.options);
+                if let Some(access) = panel::access_event(&interaction, &cache, own_id) {
+                    forward(&events, access);
+                }
                 Event::SlashCommand(SlashCommand {
                     interaction: Interaction {
                         id: interaction.id.into_nonzero(),
@@ -141,6 +138,7 @@ pub async fn run_gateway(
                     user: user.id.into_nonzero(),
                     author: discord_user(user, interaction.member.as_ref(), false),
                     roles: guild_member_roles(interaction.member.as_ref()),
+                    manager: panel::manages_server(interaction.member.as_ref()),
                     server: interaction.guild_id.map(Id::into_nonzero),
                 })
             }
@@ -165,48 +163,14 @@ pub async fn run_gateway(
                     server: interaction.guild_id.map(Id::into_nonzero),
                 })
             }
-            Ok(GatewayEvent::InteractionCreate(interaction))
-                if interaction.kind == InteractionType::MessageComponent =>
-            {
-                let interaction = interaction.0;
-                let (Some(InteractionData::MessageComponent(data)), Some(user)) =
-                    (&interaction.data, interaction.author())
-                else {
+            Ok(GatewayEvent::InteractionCreate(interaction)) => {
+                let Some(press) = press(&interaction) else {
                     continue;
                 };
-                Event::ButtonPress(ButtonPress {
-                    interaction: Interaction {
-                        id: interaction.id.into_nonzero(),
-                        token: interaction.token.clone(),
-                    },
-                    button: data.custom_id.clone(),
-                    user: user.id.into_nonzero(),
-                    author: discord_user(user, interaction.member.as_ref(), false),
-                    roles: guild_member_roles(interaction.member.as_ref()),
-                    manager: panel::manages_server(interaction.member.as_ref()),
-                    server: interaction.guild_id.map(Id::into_nonzero),
-                })
-            }
-            Ok(GatewayEvent::InteractionCreate(interaction))
-                if interaction.kind == InteractionType::ModalSubmit =>
-            {
-                let interaction = interaction.0;
-                let (Some(InteractionData::ModalSubmit(data)), Some(user)) =
-                    (&interaction.data, interaction.author())
-                else {
-                    continue;
-                };
-                Event::ModalSubmit(ModalSubmit {
-                    interaction: Interaction {
-                        id: interaction.id.into_nonzero(),
-                        token: interaction.token.clone(),
-                    },
-                    modal: data.custom_id.clone(),
-                    values: data.components.iter().filter_map(typed_text).collect(),
-                    user: user.id.into_nonzero(),
-                    author: discord_user(user, interaction.member.as_ref(), false),
-                    roles: guild_member_roles(interaction.member.as_ref()),
-                })
+                if let Some(access) = panel::access_event(&interaction, &cache, own_id) {
+                    forward(&events, access);
+                }
+                Event::Press(press)
             }
             Ok(GatewayEvent::Resumed) => {
                 let _ = priority.send(Event::Connected(Side::Discord));
@@ -268,24 +232,13 @@ pub fn interaction_fields(event: &Event, fields: &mut Fields) {
             InteractionType::ApplicationCommandAutocomplete,
             autocomplete.command.as_str(),
         ),
-        Event::ButtonPress(press) => (
+        Event::Press(press) => (
             &press.interaction,
-            InteractionType::MessageComponent,
-            press.button.as_str(),
-        ),
-        Event::ModalSubmit(submit) => (
-            &submit.interaction,
-            InteractionType::ModalSubmit,
-            submit.modal.as_str(),
-        ),
-        Event::PanelInput(input) => (
-            &input.interaction,
-            match input.kind {
-                InputKind::Command => InteractionType::ApplicationCommand,
-                InputKind::Control => InteractionType::MessageComponent,
-                InputKind::Form => InteractionType::ModalSubmit,
+            match press.kind {
+                PressKind::Control => InteractionType::MessageComponent,
+                PressKind::Form => InteractionType::ModalSubmit,
             },
-            input.control.as_str(),
+            press.control.as_str(),
         ),
         _ => return,
     };
@@ -426,6 +379,56 @@ fn typed_text(component: &ModalInteractionComponent) -> Option<String> {
         ModalInteractionComponent::Label(label) => typed_text(&label.component),
         ModalInteractionComponent::ActionRow(row) => row.components.iter().find_map(typed_text),
         _ => None,
+    }
+}
+
+fn press(interaction: &DiscordInteraction) -> Option<Press> {
+    let user = interaction.author()?;
+    let (kind, control, values) = match &interaction.data {
+        Some(InteractionData::MessageComponent(data)) => (
+            PressKind::Control,
+            data.custom_id.clone(),
+            data.values.clone(),
+        ),
+        Some(InteractionData::ModalSubmit(data)) => (
+            PressKind::Form,
+            data.custom_id.clone(),
+            data.components.iter().filter_map(typed_text).collect(),
+        ),
+        _ => return None,
+    };
+    let member = interaction.member.as_ref();
+    Some(Press {
+        interaction: Interaction {
+            id: interaction.id.into_nonzero(),
+            token: interaction.token.clone(),
+        },
+        kind,
+        control,
+        values,
+        user: user.id.into_nonzero(),
+        name: discord_user(user, member, false).display_name,
+        avatar: avatar(user),
+        roles: guild_member_roles(member),
+        manager: panel::manages_server(member),
+        server: interaction.guild_id.map(Id::into_nonzero),
+    })
+}
+
+// Discord's own picture for a member without an avatar comes from the ID, or from the
+// discriminator of an account that still has one.
+fn avatar(user: &User) -> String {
+    let id = user.id;
+    match (user.avatar, user.discriminator) {
+        (Some(hash), _) => format!("https://cdn.discordapp.com/avatars/{id}/{hash}.png?size=128"),
+        (None, 0) => format!(
+            "https://cdn.discordapp.com/embed/avatars/{}.png",
+            (id.get() >> 22) % 6
+        ),
+        (None, discriminator) => format!(
+            "https://cdn.discordapp.com/embed/avatars/{}.png",
+            discriminator % 5
+        ),
     }
 }
 

@@ -16,14 +16,17 @@ pub(super) fn with_approval() -> Settings {
 }
 
 pub(super) fn press_by(button: &str, user: u64, role: u64, token: &str) -> Event {
-    Event::ButtonPress(ButtonPress {
+    Event::Press(Press {
         interaction: Interaction {
             id: NonZeroU64::new(700).unwrap(),
             token: token.into(),
         },
-        button: button.into(),
+        kind: PressKind::Control,
+        control: button.into(),
+        values: Vec::new(),
         user: NonZeroU64::new(user).unwrap(),
-        author: self::user("Bob"),
+        name: "Bob".into(),
+        avatar: String::new(),
         roles: vec![NonZeroU64::new(role).unwrap()],
         manager: false,
         server: Some(SERVER),
@@ -312,16 +315,20 @@ fn admins_skip_the_approval() {
 }
 
 pub(super) fn name_check(check: u64, id: u64, token: &str, value: &str) -> Event {
-    Event::ModalSubmit(ModalSubmit {
+    Event::Press(Press {
         interaction: Interaction {
             id: NonZeroU64::new(id).unwrap(),
             token: token.into(),
         },
-        modal: format!("check:{check}"),
+        kind: PressKind::Form,
+        control: format!("check:{check}"),
         values: vec![value.into()],
         user: OFFICER,
-        author: user("Alice"),
+        name: "Alice".into(),
+        avatar: String::new(),
         roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
+        manager: false,
+        server: Some(SERVER),
     })
 }
 

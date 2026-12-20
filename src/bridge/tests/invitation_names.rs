@@ -106,14 +106,17 @@ fn the_accepted_invitations_entry_names_the_inviter_and_the_guild() {
 }
 
 fn other_name_press() -> Event {
-    Event::ButtonPress(ButtonPress {
+    Event::Press(Press {
         interaction: Interaction {
             id: NonZeroU64::new(700).unwrap(),
             token: "b1".into(),
         },
-        button: "invitation-accept:Steve:Alex:MyGuild".into(),
+        kind: PressKind::Control,
+        control: "invitation-accept:Steve:Alex:MyGuild".into(),
+        values: Vec::new(),
         user: NonZeroU64::new(7).unwrap(),
-        author: user("Alice"),
+        name: "Alice".into(),
+        avatar: String::new(),
         roles: vec![NonZeroU64::new(ADMIN_ROLE).unwrap()],
         manager: false,
         server: Some(SERVER),

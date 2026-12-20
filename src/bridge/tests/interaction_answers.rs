@@ -31,22 +31,29 @@ fn a_press_or_form_that_nothing_answers_leaves_its_message_as_it_is() {
         id: NonZeroU64::new(700).unwrap(),
         token: "b1".into(),
     };
-    let press = Event::ButtonPress(ButtonPress {
+    let press = Event::Press(Press {
         interaction: interaction.clone(),
-        button: "gone:1".into(),
+        kind: PressKind::Control,
+        control: "gone:1".into(),
+        values: Vec::new(),
         user: NonZeroU64::new(8).unwrap(),
-        author: user("Bob"),
+        name: "Bob".into(),
+        avatar: String::new(),
         roles: Vec::new(),
         manager: false,
         server: Some(SERVER),
     });
-    let form = Event::ModalSubmit(ModalSubmit {
+    let form = Event::Press(Press {
         interaction: interaction.clone(),
-        modal: "gone:1".into(),
+        kind: PressKind::Form,
+        control: "gone:1".into(),
         values: vec!["x".into()],
         user: NonZeroU64::new(8).unwrap(),
-        author: user("Bob"),
+        name: "Bob".into(),
+        avatar: String::new(),
         roles: Vec::new(),
+        manager: false,
+        server: Some(SERVER),
     });
     for event in [press, form] {
         let (mut core, now) = ready_core();

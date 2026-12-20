@@ -262,6 +262,7 @@ fn slash_skills_answers_with_a_card() {
         user: NonZeroU64::new(7).unwrap(),
         author: user("Alice"),
         roles: Vec::new(),
+        manager: false,
         server: Some(SERVER),
     });
     core.handle(event, now);
@@ -308,6 +309,7 @@ fn slash_skills_in_the_guild_channel_shows_both_arguments_in_the_game() {
         user: NonZeroU64::new(7).unwrap(),
         author: user("Alice"),
         roles: Vec::new(),
+        manager: false,
         server: Some(SERVER),
     });
     let actions = core.handle(event, now);

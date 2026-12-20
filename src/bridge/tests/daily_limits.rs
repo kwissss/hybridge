@@ -63,13 +63,17 @@ fn as_admin(event: Event) -> Event {
 }
 
 fn submit_for(id: u64, value: &str) -> Event {
-    Event::ModalSubmit(ModalSubmit {
+    Event::Press(Press {
         interaction: modal_interaction(),
-        modal: format!("check:{id}"),
+        kind: PressKind::Form,
+        control: format!("check:{id}"),
         values: vec![value.into()],
         user: OFFICER,
-        author: user("Alice"),
+        name: "Alice".into(),
+        avatar: String::new(),
         roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
+        manager: false,
+        server: Some(SERVER),
     })
 }
 

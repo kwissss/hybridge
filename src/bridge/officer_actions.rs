@@ -1,13 +1,13 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, SystemTime};
 
+use super::Press;
 use super::chat_line::Invitation;
 use super::commands::approvals::Approval;
 use super::commands::moderation::Credit;
 use super::commands::{self, Definition, Level, guild};
 use super::limits::DailyLimit;
 use super::officer_replies::Reply;
-use super::panel::PanelInput;
 use super::rank_limits::RankAsked;
 use super::runner::{Outcome, Reader};
 use super::{Action, Card, Kick, PlayerUuid, Rank};
@@ -101,7 +101,7 @@ impl Asker {
         }
     }
 
-    pub(super) fn on_panel(input: &PanelInput) -> Self {
+    pub(super) fn on_panel(input: &Press) -> Self {
         Self {
             id: input.user,
             name: input.name.clone(),

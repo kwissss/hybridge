@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::Press;
 use super::bans::Ban;
 use super::cards::{YELLOW, head, unix};
 use super::commands::confirmations::{CANCELLED, EXPIRED, check_modal};
@@ -13,7 +14,6 @@ use super::last_seen::Presence;
 use super::member_card_control::CardControl;
 use super::officer_actions::Asker;
 use super::officer_replies::Reply;
-use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, PanelButton, Style, button};
 use super::shown_name::ShownName;
@@ -170,12 +170,7 @@ fn ban_text(ban: &Ban) -> String {
 }
 
 impl Core {
-    pub(super) fn member_picked(
-        &mut self,
-        panel: NonZeroU64,
-        uuid: PlayerUuid,
-        input: &PanelInput,
-    ) {
+    pub(super) fn member_picked(&mut self, panel: NonZeroU64, uuid: PlayerUuid, input: &Press) {
         let card = ShownCard {
             id: input.interaction.id,
             uuid,
@@ -310,7 +305,7 @@ impl Core {
         &mut self,
         panel: NonZeroU64,
         action: &str,
-        input: &PanelInput,
+        input: &Press,
         now: Instant,
     ) -> Option<Answer> {
         if action == "back" {
