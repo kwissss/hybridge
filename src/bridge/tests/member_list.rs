@@ -88,7 +88,7 @@ fn list_before_the_first_member_list_waits_for_it() {
 }
 
 // 125 members, Hypixel's largest guild, in rows of 5 as the member list writes them, all online.
-fn full_guild(name: impl Fn(usize) -> String) -> (Vec<String>, Vec<Event>) {
+pub(super) fn full_guild(name: impl Fn(usize) -> String) -> (Vec<String>, Vec<Event>) {
     let names: Vec<String> = (0..125).map(name).collect();
     let mut rows = vec![line("                             -- Guild Master --")];
     rows.extend(names.chunks(5).map(|row| {
@@ -98,7 +98,7 @@ fn full_guild(name: impl Fn(usize) -> String) -> (Vec<String>, Vec<Event>) {
     (names, list_of(rows))
 }
 
-fn full_guild_core(names: &[String], list: Vec<Event>) -> (Core, Instant) {
+pub(super) fn full_guild_core(names: &[String], list: Vec<Event>) -> (Core, Instant) {
     let known: Vec<&str> = names.iter().map(String::as_str).collect();
     let (mut core, now) = ready_core_with((
         settings().with_lookups(false),

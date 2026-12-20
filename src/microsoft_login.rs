@@ -186,13 +186,19 @@ async fn microsoft_token(
     );
     let _ = events.send(Event::LoginPrompt(link)).await;
     let step = "get_ms_auth_token";
-    let token = match azalea_call(step, auth::get_ms_auth_token(http, code, None)).await {
-        Ok(token) => token,
-        Err(GetMicrosoftAuthTokenError::Timeout) => return Err(LoginError::Expired),
-        Err(err) => return Err(microsoft_failed(step, err)),
-    };
+    let token = azalea_call(step, auth::get_ms_auth_token(http, code, None))
+        .await
+        .map_err(auth_token_failed)?;
     write_token_cache(store, &token).await;
     Ok(token)
+}
+
+// azalea gives up waiting for the login once the login code expires.
+pub(crate) fn auth_token_failed(err: GetMicrosoftAuthTokenError) -> LoginError {
+    match err {
+        GetMicrosoftAuthTokenError::Timeout => LoginError::Expired,
+        err => microsoft_failed("get_ms_auth_token", err),
+    }
 }
 
 fn microsoft_failed(step: &'static str, err: GetMicrosoftAuthTokenError) -> LoginError {
@@ -230,4 +236,34 @@ pub(crate) async fn blocking<T: Send + 'static>(
 
 fn token_json(token: &ExpiringValue<AccessTokenResponse>) -> String {
     serde_json::to_string(token).expect("the token serializes to JSON")
+}
+
+#[cfg(test)]
+mod tests {
+    use azalea::auth::GetMicrosoftAuthTokenError;
+
+    use super::{LoginError, auth_token_failed};
+
+    #[test]
+    fn a_timed_out_wait_for_the_login_means_the_code_expired() {
+        assert!(matches!(
+            auth_token_failed(GetMicrosoftAuthTokenError::Timeout),
+            LoginError::Expired
+        ));
+    }
+
+    #[test]
+    fn another_error_of_the_wait_fails_at_its_step() {
+        let unreadable = serde_json::from_str::<u8>("").unwrap_err();
+        let LoginError::Failed { step, problem } =
+            auth_token_failed(GetMicrosoftAuthTokenError::Json(unreadable))
+        else {
+            panic!("an unreadable answer is no expired code");
+        };
+        assert_eq!(step, "get_ms_auth_token");
+        assert_eq!(
+            problem,
+            "The Microsoft login failed: EOF while parsing a value at line 1 column 0"
+        );
+    }
 }

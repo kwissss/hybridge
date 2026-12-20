@@ -2,12 +2,15 @@
 
 ## Seams
 
-- Tests drive three seams only: `Core::handle` for the bridge core, or `Core::handle_traced` for a test of the trace note, `config::resolve` for configuration, and the public methods of `Store` for the database. A test checks the actions, the configuration, or the stored values that come back, and never a private function or internal state.
-- Two more seams are approved because no adapter test can reach them: the liveness heartbeat (`Heartbeat` in `src/liveness.rs`), and the trace export filter (`traces` in `src/telemetry.rs`), whose test checks that the login code and the tokens stay out of the exported spans.
+- The bridge core, the configuration, and the database have one seam each: `Core::handle` for the bridge core, or `Core::handle_traced` for a test of the trace note, `config::resolve` for configuration, and the public methods of `Store` for the database. A test checks the actions, the configuration, or the stored values that come back, and never a private function or internal state.
+- Three more seams are approved because no adapter test can reach them: the liveness heartbeat (`Heartbeat` in `src/liveness.rs`), the trace export filter (`traces` in `src/telemetry.rs`), whose test checks that the login code and the tokens stay out of the exported spans, and the escape of outside text (`OutsideText` in `src/bridge/discord_text.rs`), whose property test checks it for any text.
 - A database test uses SQL only for what no `Store` method shows or makes. The schema snapshot in `src/store/schema_tests.rs` reads the schema and the stored words with SQL, so that a change to the starting schema or to a stored word fails a test. Other database tests use SQL to read the marks of the file, such as its application ID, or to make a damaged, foreign, or reordered database for `Store::open`.
 - A save of kept state is an action like any other. A test of what members see drops the saves with the one helper `without_saves`, and a test of kept state checks the `Action::Save` that comes back. No test filters saves in another way.
 - Time is passed in. A test builds its times as an `Instant` plus a `Duration` and never sleeps.
-- The other adapters and the HTTP server have no test seam. A live run against real Hypixel and Discord checks them.
+- An adapter has a test seam where a public function (`pub`, `pub(crate)`, or `pub(super)`) turns plain data into plain data with no I/O: a card or a panel page into Discord's components, an incoming interaction into an `Event`, or azalea's login error into a `LoginError`. A test never calls a private function of an adapter, and never mocks Discord, Hypixel, Mojang, or Microsoft. A function that an adapter test needs can become public for it.
+- The network, the retries, the gateway, and the HTTP server have no test seam. A live run against real Hypixel and Discord checks them.
+- A snapshot test with `insta` checks a large output, such as the components of a card or a page. The test builds its input through `Core::handle` where it can, so the snapshot shows what members see. A reviewer reads each new or changed `.snap` file before it is committed.
+- A property test with `proptest` checks code that takes outside input, such as a game line or outside text, for any input. It keeps its case count low, so the tests stay fast.
 
 ## Expected values
 
@@ -21,4 +24,5 @@
 - The core tests live in `src/bridge/tests/`, one file for each topic, with the shared helpers in `src/bridge/tests/mod.rs`. A new test goes into the file of its topic.
 - The configuration tests live in `src/config/tests.rs`.
 - The database tests live in `src/store/tests.rs`, with one file for each topic beside it: the tests of the link tables in `src/store/link_tests.rs`, of the player tables in `src/store/player_tests.rs`, of the load order in `src/store/order_tests.rs`, of the database file in `src/store/database_tests.rs`, and the schema snapshot in `src/store/schema_tests.rs`. Each test opens its own database in a temporary folder.
-- The tests of the two other seams sit at the end of their own files, `src/liveness.rs` and `src/telemetry.rs`.
+- The tests of the three other seams sit at the end of their own files, `src/liveness.rs`, `src/telemetry.rs`, and `src/bridge/discord_text.rs`.
+- An adapter test sits beside its module, in a sibling `*_tests.rs` file, or at the end of a small file: the drawing of cards and pages in `src/discord/render_tests.rs`, the incoming interactions in `src/discord/interaction_tests.rs`, and the login errors at the end of `src/microsoft_login.rs`. The core tests make the cards and pages that the render tests draw in `src/bridge/tests/render_samples.rs`. The snapshots live in `snapshots/` at the root of the repository, outside `src/`.

@@ -1,6 +1,6 @@
 use super::*;
 
-fn admin_slash(name: &str, token: &str) -> Event {
+pub(super) fn admin_slash(name: &str, token: &str) -> Event {
     let Event::SlashCommand(slash) = super::moderation::officer_slash(name, &[], token) else {
         unreachable!("officer_slash builds a slash command");
     };
