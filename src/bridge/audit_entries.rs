@@ -27,7 +27,6 @@ pub(super) fn moderation_entry(
 // a valid player. Its entry names no officer.
 pub(super) struct OwnAudited {
     pub(super) definition: &'static Definition,
-    pub(super) line: String,
     // The titles of the entry, and of a success.
     pub(super) titles: (&'static str, &'static str),
     pub(super) player: String,
@@ -36,10 +35,6 @@ pub(super) struct OwnAudited {
 }
 
 impl GuildCommand for OwnAudited {
-    fn line(&self) -> String {
-        self.line.clone()
-    }
-
     fn kind(&self) -> &'static str {
         guild::of(self.definition).kind
     }

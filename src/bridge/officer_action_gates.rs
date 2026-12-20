@@ -94,8 +94,11 @@ impl Core {
             return self.ask_approval(action, reply, now);
         }
         let counted = self.count_use(action.officer.asker.id, action.limit, now);
-        let mut actions = match action.work {
-            Work::InGame(_) | Work::Invite { .. } => self.run_guild_command(action, reply),
+        let mut actions = match &action.work {
+            Work::InGame(line) | Work::Invite { line, .. } => {
+                let line = line.clone();
+                self.run_guild_command(line, action, reply)
+            }
             Work::Ban { .. } => self.run_ban(action, reply, now),
         };
         actions.extend(counted);
@@ -172,10 +175,15 @@ impl Core {
         self.pass_gates(action, reply, now)
     }
 
-    fn run_guild_command(&mut self, mut action: OfficerAction, reply: Reply) -> Vec<Action> {
+    fn run_guild_command(
+        &mut self,
+        line: String,
+        mut action: OfficerAction,
+        reply: Reply,
+    ) -> Vec<Action> {
         let (running, reply) = reply.runs_in_game(&action);
         action.reply = Some(reply);
-        self.run_in_game(action);
+        self.run_in_game(line, action);
         running.into_iter().collect()
     }
 

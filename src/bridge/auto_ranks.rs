@@ -316,14 +316,15 @@ impl Core {
                 promotion.rule.conditions().join(" and ")
             );
             let player = promotion.name.plain();
-            self.run_in_game(OwnAudited {
+            let line = self.guild_line(&SETRANK, player, promotion.to.as_str());
+            let promote = OwnAudited {
                 definition: &SETRANK,
-                line: self.guild_line(&SETRANK, player, promotion.to.as_str()),
                 titles: ("Automatic rank", "Member promoted"),
                 player: player.to_string(),
                 uuid: Some(promotion.uuid),
                 reason,
-            });
+            };
+            self.run_in_game(line, promote);
         }
         actions
     }

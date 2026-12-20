@@ -134,10 +134,7 @@ impl Step {
             Step::Clear => MotdReply::Cleared,
             Step::Set(..) | Step::Add(..) => MotdReply::LineSet,
         };
-        MotdStep {
-            line: self.line(),
-            reply,
-        }
+        MotdStep { reply }
     }
 
     fn apply(&self, lines: &mut Vec<String>) {
@@ -151,15 +148,10 @@ impl Step {
 
 // The oldest step of the MOTD save, whose outcome the save takes.
 struct MotdStep {
-    line: String,
     reply: MotdReply,
 }
 
 impl GuildCommand for MotdStep {
-    fn line(&self) -> String {
-        self.line.clone()
-    }
-
     fn kind(&self) -> &'static str {
         "g motd"
     }
@@ -353,7 +345,7 @@ impl Core {
 
     fn next_motd_step(&mut self) {
         if let Some(step) = self.motd.save.as_ref().and_then(|save| save.steps.front()) {
-            self.run_in_game(step.in_game());
+            self.run_in_game(step.line(), step.in_game());
         }
     }
 

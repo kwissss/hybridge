@@ -180,14 +180,15 @@ impl Core {
             ));
             return actions;
         }
-        self.run_in_game(OwnAudited {
+        let line = self.guild_line(&KICK, player, &ban.reason);
+        let kick = OwnAudited {
             definition: &KICK,
-            line: self.guild_line(&KICK, player, &ban.reason),
             titles: (KICK.title, "Member kicked"),
             player: player.into(),
             uuid: Some(ban.uuid),
             reason: format!("Banned: {}", OutsideText::from(&ban.reason)),
-        });
+        };
+        self.run_in_game(line, kick);
         let text = format!(
             "{} joined the guild but is banned, so Hybridge kicks them. Reason: {}",
             OutsideText::from(player),
@@ -274,14 +275,15 @@ impl Core {
     }
 
     fn accept_on_own(&mut self, player: &str, uuid: PlayerUuid, reason: String) {
-        self.run_in_game(OwnAudited {
+        let line = self.guild_line(&ACCEPT, player, "");
+        let accept = OwnAudited {
             definition: &ACCEPT,
-            line: self.guild_line(&ACCEPT, player, ""),
             titles: ("Auto-accept", "Join request accepted"),
             player: player.into(),
             uuid: Some(uuid),
             reason,
-        });
+        };
+        self.run_in_game(line, accept);
     }
 
     fn not_taken(

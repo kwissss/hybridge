@@ -14,13 +14,11 @@ use super::{Action, Core};
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 pub(super) const NO_ANSWER: &str = "Hypixel did not answer.";
 
-// A guild command in flight that waits for one reply, such as a kick, a boop, or a MOTD step.
-// It knows its game line, how it reads Hypixel's reply, the guild permission that a refusal
+// A guild command in flight that waits for one reply to its game line, such as a kick, a boop,
+// or a MOTD step. It knows how it reads Hypixel's reply, the guild permission that a refusal
 // shows is missing, and what its outcome feeds. Its reply and other lines also take their usual
 // way.
 pub(super) trait GuildCommand: Send + 'static {
-    fn line(&self) -> String;
-
     // What the game line is, for the trace of its send, such as `g kick`.
     fn kind(&self) -> &'static str;
 
@@ -230,8 +228,7 @@ fn guild_read(read: impl GuildRead) -> Work {
 
 impl Core {
     // The line goes out through the send queue, and the command's kind gets one outcome.
-    pub(super) fn run_in_game(&mut self, command: impl GuildCommand) {
-        let line = command.line();
+    pub(super) fn run_in_game(&mut self, line: String, command: impl GuildCommand) {
         self.send_queue.push(command.kind(), line.clone());
         let work = Work::Command {
             command: Box::new(command),

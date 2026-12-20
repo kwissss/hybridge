@@ -194,13 +194,6 @@ impl OfficerAction {
 
 // A guild command that the action runs, whose outcome answers the officer.
 impl GuildCommand for OfficerAction {
-    fn line(&self) -> String {
-        match &self.work {
-            Work::InGame(line) | Work::Invite { line, .. } => line.clone(),
-            Work::Ban { .. } => unreachable!("only a guild command runs in the game"),
-        }
-    }
-
     fn kind(&self) -> &'static str {
         guild::of(self.definition).kind
     }

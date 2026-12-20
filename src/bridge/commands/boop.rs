@@ -40,7 +40,7 @@ fn boop(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
         Err(text) => return core.boop_answered(requester, Outcome::Failed(text), now),
     };
     let (wait, requester) = requester.waits(false);
-    core.run_in_game(Boop { player, requester });
+    core.run_in_game(format!("boop {player}"), Boop { player, requester });
     wait.into_iter().collect()
 }
 
@@ -51,10 +51,6 @@ struct Boop {
 }
 
 impl GuildCommand for Boop {
-    fn line(&self) -> String {
-        format!("boop {}", self.player)
-    }
-
     fn kind(&self) -> &'static str {
         "boop"
     }

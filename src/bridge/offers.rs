@@ -204,11 +204,12 @@ impl Core {
     }
 
     pub(super) fn invite_on_own(&mut self, player: &str, member: NonZeroU64) {
-        self.run_in_game(OfferInvite {
-            line: self.guild_line(&INVITE, player, ""),
+        let line = self.guild_line(&INVITE, player, "");
+        let invite = OfferInvite {
             player: player.into(),
             member,
-        });
+        };
+        self.run_in_game(line, invite);
     }
 
     // The offer holds the slot either way, so the officers can reach the player another way.
@@ -382,16 +383,11 @@ impl Core {
 
 // The invite of a waitlist offer.
 struct OfferInvite {
-    line: String,
     player: String,
     member: NonZeroU64,
 }
 
 impl GuildCommand for OfferInvite {
-    fn line(&self) -> String {
-        self.line.clone()
-    }
-
     fn kind(&self) -> &'static str {
         guild::of(&INVITE).kind
     }

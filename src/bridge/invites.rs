@@ -121,13 +121,14 @@ impl Core {
             return Some((None, self.save_invites(now)));
         }
         if let Some(rank) = &invite.rank {
-            self.run_in_game(InviteRank {
-                line: self.guild_line(&guild::SETRANK, player, rank.as_str()),
+            let line = self.guild_line(&guild::SETRANK, player, rank.as_str());
+            let given = InviteRank {
                 player: player.into(),
                 uuid,
                 officer: invite.officer,
                 rank: rank.clone(),
-            });
+            };
+            self.run_in_game(line, given);
         }
         Some((Some(invite), self.save_invites(now)))
     }
@@ -135,7 +136,6 @@ impl Core {
 
 // The rank of an officer's invite, once the player joined.
 struct InviteRank {
-    line: String,
     player: String,
     uuid: PlayerUuid,
     officer: NonZeroU64,
@@ -143,10 +143,6 @@ struct InviteRank {
 }
 
 impl GuildCommand for InviteRank {
-    fn line(&self) -> String {
-        self.line.clone()
-    }
-
     fn kind(&self) -> &'static str {
         guild::of(&guild::SETRANK).kind
     }
