@@ -237,29 +237,28 @@ async fn main() -> ExitCode {
         }
         part = async {
             tokio::select! {
-                _ = &mut core_task => "the core",
-                _ = gateway => "the Discord gateway",
-                _ = minecraft_stopped => "the Minecraft thread",
-                _ = token_refresh => "the token refresh",
-                _ = &mut post_worker => "the Discord posts",
-                _ = &mut edit_worker => "the Discord edits",
-                _ = &mut role_worker => "the role sync",
-                _ = &mut store_worker => "the database writer",
+                _ = &mut core_task => "core",
+                _ = gateway => "discord_gateway",
+                _ = minecraft_stopped => "minecraft_thread",
+                _ = token_refresh => "token_refresh",
+                _ = &mut post_worker => "discord_posts",
+                _ = &mut edit_worker => "discord_edits",
+                _ = &mut role_worker => "role_sync",
+                _ = &mut store_worker => "database_writer",
             }
         } => {
             error!(part, "a part of the bridge stopped, so the process exits");
-            Some(ExitCode::FAILURE)
+            Some((part, ExitCode::FAILURE))
         }
-        () = shutdown_signal() => {
-            info!("shutting down");
-            Some(ExitCode::SUCCESS)
-        }
+        signal = shutdown_signal() => Some((signal, ExitCode::SUCCESS)),
     };
     let code = match stopping {
-        Some(code) => {
+        Some((reason, code)) => {
+            info!(reason, "shutting down");
             readiness.store(false, Ordering::Relaxed);
             stop(
                 &shutdown,
+                reason,
                 core_task,
                 [post_worker, edit_worker],
                 role_worker,
@@ -280,6 +279,7 @@ async fn main() -> ExitCode {
 // A finished task is skipped, because a JoinHandle panics when it is awaited a second time.
 async fn stop(
     shutdown: &mpsc::Sender<Event>,
+    reason: &'static str,
     core_task: JoinHandle<()>,
     queues: [JoinHandle<()>; 2],
     role_worker: JoinHandle<()>,
@@ -289,7 +289,7 @@ async fn stop(
     // stopping alert itself, and the queued posts and edits get what is left of the time.
     let _ = tokio::time::timeout(Duration::from_secs(5), async {
         if !core_task.is_finished() {
-            let _ = shutdown.send(Event::ShuttingDown).await;
+            let _ = shutdown.send(Event::ShuttingDown(reason)).await;
             let _ = core_task.await;
         }
         for queue in queues {
@@ -337,7 +337,7 @@ async fn run_core(
                 None => return,
             },
         };
-        let stop = event == Event::ShuttingDown;
+        let stop = matches!(event, Event::ShuttingDown(_));
         effects.stopping = stop;
         match event {
             Event::Connected(side) => effects.instruments.connection(side, true),
@@ -369,11 +369,11 @@ async fn run_core(
 }
 
 // As PID 1 in a container, the process gets no default handler for SIGTERM.
-async fn shutdown_signal() {
+async fn shutdown_signal() -> &'static str {
     let mut terminate = signal(SignalKind::terminate()).expect("installing a SIGTERM handler");
     tokio::select! {
-        _ = terminate.recv() => {}
-        _ = tokio::signal::ctrl_c() => {}
+        _ = terminate.recv() => "sigterm",
+        _ = tokio::signal::ctrl_c() => "sigint",
     }
 }
 

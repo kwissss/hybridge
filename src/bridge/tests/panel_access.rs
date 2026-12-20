@@ -213,7 +213,10 @@ fn a_stop_closes_every_open_panel() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
     core.handle(click("toggle:discord.sync_nicknames", &[], "b1"), now);
-    let stop = core.handle(Event::ShuttingDown, now + Duration::from_secs(60));
+    let stop = core.handle(
+        Event::ShuttingDown("sigterm"),
+        now + Duration::from_secs(60),
+    );
     let closed: Vec<(&str, String)> = stop
         .iter()
         .filter_map(|action| match action {
