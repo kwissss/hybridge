@@ -1,7 +1,10 @@
 use std::collections::HashMap;
 use std::num::NonZeroU64;
 
-use super::{Action, Core, HeadEmoji};
+use super::{Action, Core, HeadEmoji, Part};
+
+// The art of each image in assets/emojis, by its name, which build.rs makes.
+include!(concat!(env!("OUT_DIR"), "/emoji_art.rs"));
 
 // An emoji of the app that the bridge uploads at the start, with the Unicode emoji that shows
 // until the upload is done.
@@ -135,6 +138,12 @@ impl Mark {
         }
     }
 
+    // Each mark has an image, which the build checks.
+    pub fn art(self) -> &'static str {
+        let art = EMOJI_ART.iter().find(|(name, _)| *name == self.name());
+        art.map_or("", |(_, art)| art)
+    }
+
     fn fallback(self) -> &'static str {
         match self {
             Mark::SetupDone | Mark::Success | Mark::Joined => "✅",
@@ -179,8 +188,20 @@ pub enum ReactionEmoji {
     Mark(Mark, NonZeroU64),
 }
 
-#[derive(Default)]
-pub(super) struct Marks(HashMap<Mark, NonZeroU64>);
+pub(super) struct Marks {
+    ids: HashMap<Mark, NonZeroU64>,
+    // The kept art of the uploaded marks, by the emoji's ID.
+    art: HashMap<NonZeroU64, String>,
+}
+
+impl Marks {
+    pub(super) fn new(art: Vec<(NonZeroU64, String)>) -> Self {
+        Self {
+            ids: HashMap::new(),
+            art: art.into_iter().collect(),
+        }
+    }
+}
 
 impl Core {
     // Without the list, an upload could make a second emoji of a name, so the bridge keeps the
@@ -192,9 +213,20 @@ impl Core {
         };
         let mut actions = Vec::new();
         for mark in Mark::ALL {
-            match emojis.iter().find(|emoji| emoji.name == mark.name()) {
+            let found = emojis.iter().find(|emoji| emoji.name == mark.name());
+            let art = found.and_then(|emoji| self.marks.art.get(&emoji.id));
+            match found {
+                Some(emoji) if art.is_some_and(|art| art == mark.art()) => {
+                    self.marks.ids.insert(mark, emoji.id);
+                }
+                // Art from an older version, or art that the bridge does not know, goes, and the
+                // built art takes its name.
                 Some(emoji) => {
-                    self.marks.0.insert(mark, emoji.id);
+                    self.mark_replaced();
+                    actions.push(Action::UploadMark {
+                        mark,
+                        replaces: Some(emoji.id),
+                    });
                 }
                 None => actions.extend(
                     self.room_for_mark()
@@ -205,22 +237,28 @@ impl Core {
         actions
     }
 
-    pub(super) fn mark_uploaded(&mut self, mark: Mark, emoji: Option<NonZeroU64>) {
-        if let Some(id) = emoji {
-            self.marks.0.insert(mark, id);
-        }
+    pub(super) fn mark_uploaded(&mut self, mark: Mark, emoji: Option<NonZeroU64>) -> Vec<Action> {
         self.mark_upload_ended(emoji.is_some());
+        let Some(id) = emoji else {
+            return Vec::new();
+        };
+        self.marks.ids.insert(mark, id);
+        let mut art: Vec<(NonZeroU64, String)> = (self.marks.ids.iter())
+            .map(|(mark, id)| (*id, mark.art().into()))
+            .collect();
+        art.sort_unstable();
+        vec![Action::Save(Part::MarkArt(art))]
     }
 
     pub(super) fn mark(&self, mark: Mark) -> String {
-        match self.marks.0.get(&mark) {
+        match self.marks.ids.get(&mark) {
             Some(id) => format!("<:{}:{id}>", mark.name()),
             None => mark.fallback().into(),
         }
     }
 
     pub(super) fn mark_reaction(&self, mark: Mark) -> ReactionEmoji {
-        match self.marks.0.get(&mark) {
+        match self.marks.ids.get(&mark) {
             Some(&id) => ReactionEmoji::Mark(mark, id),
             None => ReactionEmoji::Unicode(mark.fallback()),
         }

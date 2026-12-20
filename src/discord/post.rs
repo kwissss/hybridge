@@ -24,10 +24,10 @@ use super::retries::retried;
 pub use super::webhook::Sent;
 use super::webhook::{Body, Webhooks};
 use crate::bridge::{
-    AsPlayer, Button, Card, CardHead, ChatEmbed, HeadEmoji, Mark, MessageRef, PlayerUuid,
-    ReactionEmoji, RelayedLines,
+    AsPlayer, Button, Card, CardHead, ChatEmbed, HeadEmoji, HeadUpload, Mark, MessageRef,
+    PlayerUuid, ReactionEmoji, RelayedLines,
 };
-use crate::heads::{Head, Heads};
+use crate::heads::{Head, Heads, art};
 
 // The PNG of each SVG in assets/emojis, by its name, which build.rs makes.
 include!(concat!(env!("OUT_DIR"), "/emojis.rs"));
@@ -309,17 +309,36 @@ impl Poster {
         Some(emojis.collect())
     }
 
-    // The emoji's name is the player's UUID, which the core checked. Discord takes a 128 by 128
-    // image of at most 256 KiB.
+    // The core names the emoji after the player's UUID. Discord takes a 128 by 128 image of at
+    // most 256 KiB.
     pub async fn upload_head_emoji(
         &self,
         uuid: PlayerUuid,
+        name: &str,
         replaces: Option<NonZeroU64>,
-    ) -> Option<NonZeroU64> {
-        let application = self.application.id().await?;
-        self.delete_head_emoji(application, replaces).await;
-        let image = self.heads.emoji_image(uuid).await?;
-        self.upload_emoji(application, uuid.as_str(), &image).await
+        unless: Option<&str>,
+    ) -> HeadUpload {
+        let Some(application) = self.application.id().await else {
+            return HeadUpload::Failed;
+        };
+        self.delete_emoji(application, replaces).await;
+        let Some(image) = self.heads.emoji_image(uuid).await else {
+            return HeadUpload::Failed;
+        };
+        let art = art(&image);
+        if unless == Some(art.as_str()) {
+            return HeadUpload::Same;
+        }
+        match self.upload_emoji(application, name, &image).await {
+            Some(emoji) => HeadUpload::Uploaded { emoji, art },
+            None => HeadUpload::Failed,
+        }
+    }
+
+    pub async fn delete_app_emoji(&self, emoji: NonZeroU64) {
+        if let Some(application) = self.application.id().await {
+            self.delete_emoji(application, Some(emoji)).await;
+        }
     }
 
     pub async fn upload_mark(
@@ -328,24 +347,20 @@ impl Poster {
         replaces: Option<NonZeroU64>,
     ) -> Option<NonZeroU64> {
         let application = self.application.id().await?;
-        self.delete_head_emoji(application, replaces).await;
+        self.delete_emoji(application, replaces).await;
         let (_, image) = EMOJI_IMAGES.iter().find(|(name, _)| *name == mark.name())?;
         self.upload_emoji(application, mark.name(), image).await
     }
 
-    async fn delete_head_emoji(
-        &self,
-        application: Id<ApplicationMarker>,
-        head: Option<NonZeroU64>,
-    ) {
-        let Some(head) = head else {
+    async fn delete_emoji(&self, application: Id<ApplicationMarker>, emoji: Option<NonZeroU64>) {
+        let Some(emoji) = emoji else {
             return;
         };
         let request = self
             .client
-            .delete_application_emoji(application, Id::from(head));
+            .delete_application_emoji(application, Id::from(emoji));
         if let Err(err) = send(&self.client, request).await {
-            telemetry::warn_failed!(err, "cannot delete a head emoji");
+            telemetry::warn_failed!(err, "cannot delete an emoji");
         }
     }
 

@@ -210,6 +210,8 @@ fn a_failed_read_stops_the_start() {
         "been_in_guild",
         "bridge_server",
         "recommended_pressed",
+        "mark_art",
+        "head_art",
         "history",
     ];
     for table in tables {

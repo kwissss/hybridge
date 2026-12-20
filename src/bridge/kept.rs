@@ -2,9 +2,9 @@ use std::num::NonZeroU64;
 use std::time::{Duration, SystemTime};
 
 use super::{
-    Ban, Change, Departure, InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule,
-    PendingApproval, PlayerName, PlayerUuid, RankRule, Recommended, Refusal, RolePermissions, Seen,
-    SeenChanges, WaitlistState,
+    Ban, Change, Departure, HeadArt, InactivityNotice, Invite, JoinDate, LimitUse, Link,
+    MotdSchedule, PendingApproval, PlayerName, PlayerUuid, RankRule, Recommended, Refusal,
+    RolePermissions, Seen, SeenChanges, WaitlistState,
 };
 
 // One line gives a table both its field and its part, so the store cannot load a table that
@@ -79,4 +79,7 @@ kept_state! {
     BridgeServer bridge_server: Option<NonZeroU64>,
     // The recommended items whose button an admin pressed.
     RecommendedPressed recommended_pressed: Vec<Recommended>,
+    // The art of each mark that the bridge uploaded, by the emoji's ID.
+    MarkArt mark_art: Vec<(NonZeroU64, String)>,
+    HeadArt head_art: Vec<HeadArt>,
 }

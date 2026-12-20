@@ -109,17 +109,14 @@ impl Core {
             Event::WebhookRefused(tag) => self.post_refused(tag, now),
             Event::Written(result) => self.written(result),
             Event::HeadEmojis(emojis) => {
-                self.head_emojis_listed(emojis.as_deref());
-                self.marks_listed(emojis.as_deref())
+                let mut actions = self.head_emojis_listed(emojis.as_deref());
+                actions.extend(self.marks_listed(emojis.as_deref()));
+                actions
             }
-            Event::HeadEmojiUploaded { uuid, emoji } => {
-                self.head_emoji_uploaded(uuid, emoji);
-                vec![]
+            Event::HeadEmojiUploaded { uuid, upload } => {
+                self.head_emoji_uploaded(uuid, upload, now)
             }
-            Event::MarkUploaded { mark, emoji } => {
-                self.mark_uploaded(mark, emoji);
-                vec![]
-            }
+            Event::MarkUploaded { mark, emoji } => self.mark_uploaded(mark, emoji),
         }
     }
 }

@@ -1,5 +1,4 @@
-use super::head_emojis::listed;
-use super::marks::{MARKS, marks_listed};
+use super::marks::{MARKS, list_known, list_marks};
 use super::panel::{open, panel_of, panel_press, text};
 use super::*;
 
@@ -38,7 +37,7 @@ fn page_text(core: &mut Core, page: &str, now: Instant) -> String {
 #[test]
 fn the_page_marks_that_the_app_lacks_are_uploaded_at_the_start() {
     let mut core = core_from(settings());
-    let actions = core.handle(listed(&MARKS), Instant::now());
+    let actions = list_known(&mut core, &MARKS, Instant::now());
     let uploads: Vec<&Action> = actions
         .iter()
         .filter(|action| matches!(action, Action::UploadMark { .. }))
@@ -77,7 +76,7 @@ fn the_page_marks_that_the_app_lacks_are_uploaded_at_the_start() {
 #[test]
 fn the_overview_and_the_topic_titles_show_the_page_marks() {
     let (mut core, now) = ranked_core_with(settings());
-    core.handle(marks_listed(), now);
+    list_marks(&mut core, now);
     let overview = text(&open(&mut core, now));
     for section in [
         "### <:page_members:7000017>\u{2002}Members\n",
@@ -104,7 +103,7 @@ fn the_overview_and_the_topic_titles_show_the_page_marks() {
 #[test]
 fn each_section_that_opens_a_page_shows_the_pages_mark() {
     let (mut core, now) = ranked_core_with(settings());
-    core.handle(marks_listed(), now);
+    list_marks(&mut core, now);
     open(&mut core, now);
     let sections = [
         (

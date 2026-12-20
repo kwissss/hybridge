@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use super::*;
 use crate::bridge::tests::{ALEX, STEVE, player_uuid};
 use crate::bridge::{
-    Ban, DailyLimit, InactivityNotice, LimitUse, MessageRef, MotdSchedule, Offer, PendingApproval,
-    RankRule, Recommended, RolePermissions, WaitlistState,
+    Ban, DailyLimit, HeadArt, InactivityNotice, LimitUse, MessageRef, MotdSchedule, Offer,
+    PendingApproval, RankRule, Recommended, RolePermissions, WaitlistState,
 };
 
 // Each test gets its own folder, so the tests can run at the same time.
@@ -351,4 +351,29 @@ fn the_bridge_server_survives_a_restart() {
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).bridge_server, Some(member(800)));
+}
+
+#[test]
+fn the_art_of_the_uploaded_emojis_survives_a_restart() {
+    let folder = Folder::new("emoji-art");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).mark_art, []);
+    assert_eq!(kept(&store).head_art, []);
+    let online = (
+        member(1_234_567_890_123_456_789),
+        "0f3a9c2e81b7d465".to_string(),
+    );
+    let offline = (member(8), "77aa00ff11ee22dd".to_string());
+    save(&store, Part::MarkArt(vec![offline.clone()]));
+    save(&store, Part::MarkArt(vec![online.clone(), offline.clone()]));
+    let head = HeadArt {
+        emoji: member(1_174_109_840_998_400_077),
+        art: "c0ffee00c0ffee00".into(),
+        checked: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+    };
+    save(&store, Part::HeadArt(vec![head.clone()]));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).mark_art, [offline, online]);
+    assert_eq!(kept(&store).head_art, [head]);
 }
