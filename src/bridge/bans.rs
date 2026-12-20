@@ -12,7 +12,7 @@ use super::discord_text::OutsideText;
 use super::officer_actions::{Asker, Lookup, OfficerAction, Work};
 use super::officer_replies::Reply;
 use super::rank_limits::RankAsked;
-use super::{Action, Card, Core, Interaction, Part, PlayerUuid, Response, durations, in_game};
+use super::{Action, Card, CommandAnswer, Core, Part, PlayerUuid, Requester, durations, in_game};
 
 // A player whom the guild keeps out. It follows the UUID, so a new name does not escape it.
 #[derive(Debug, Clone, PartialEq)]
@@ -28,8 +28,8 @@ pub struct Ban {
 #[derive(Default)]
 pub struct Bans {
     list: Vec<Ban>,
-    // Unbans, by the officer, and the interaction whose deferred response they edit.
-    pub(super) finding: Waiting<(NonZeroU64, Interaction)>,
+    // Unbans, by the officer, and who asked.
+    pub(super) finding: Waiting<(NonZeroU64, Requester)>,
 }
 
 impl Bans {
@@ -124,14 +124,12 @@ impl Core {
         &mut self,
         player: &str,
         officer: NonZeroU64,
-        interaction: Interaction,
+        requester: Requester,
         now: Instant,
     ) -> Vec<Action> {
-        let mut actions = vec![Action::Respond {
-            interaction: interaction.clone(),
-            response: Response::Deferred { ephemeral: true },
-        }];
-        self.bans.finding.push(player, (officer, interaction));
+        let (wait, requester) = requester.waits(true);
+        let mut actions: Vec<Action> = wait.into_iter().collect();
+        self.bans.finding.push(player, (officer, requester));
         actions.extend(self.find_uuid(player, now));
         actions
     }
@@ -194,8 +192,9 @@ impl Core {
     pub(super) fn unban_found(
         &mut self,
         officer: NonZeroU64,
-        interaction: Interaction,
+        requester: Requester,
         found: Result<Player, Unknown>,
+        now: Instant,
     ) -> Vec<Action> {
         let found = found
             .map_err(|unknown| unknown.text().to_string())
@@ -210,18 +209,14 @@ impl Core {
         let index = match found {
             Ok(index) => index,
             Err(text) => {
-                return vec![Action::EditResponse {
-                    interaction,
-                    card: failure_card("Unban", &text),
-                }];
+                let answer = CommandAnswer::on_discord(failure_card("Unban", &text)).private();
+                return self.answer(requester, answer, now);
             }
         };
         let uuid = &self.bans.list[index].uuid;
         let text = format!("Lifted the ban of **{}**.", self.shown_name(uuid));
-        let mut actions = vec![Action::EditResponse {
-            interaction,
-            card: Card::titled("Unban", &text, GREEN),
-        }];
+        let answer = CommandAnswer::on_discord(Card::titled("Unban", &text, GREEN)).private();
+        let mut actions = self.answer(requester, answer, now);
         actions.extend(self.lift_ban(index, officer));
         actions
     }

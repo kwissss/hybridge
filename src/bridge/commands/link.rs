@@ -58,12 +58,15 @@ fn link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
             invocation.requester,
             now,
         ),
-        Caller::Discord(member) => match (invocation.requester.into_interaction(), player) {
-            (Some(interaction), Some(player)) => {
-                core.start_profile_link(member, &invocation.username, player, interaction, now)
-            }
-            (Some(interaction), None) => core.start_link(member, interaction, now),
-            (None, _) => vec![],
+        Caller::Discord(member) => match player {
+            Some(player) => core.start_profile_link(
+                member,
+                &invocation.username,
+                player,
+                invocation.requester,
+                now,
+            ),
+            None => core.start_link(member, invocation.requester, now),
         },
     }
 }
@@ -73,17 +76,14 @@ fn unlink(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
     let player = invocation.argument();
     match invocation.caller {
         Caller::Game(author) => core.unlink_found(invocation.requester, Ok(author), now),
-        Caller::Discord(member) => match invocation.requester.into_interaction() {
-            Some(interaction) => core.unlink(member, invocation.level, player, interaction, now),
-            None => vec![],
-        },
+        Caller::Discord(member) => {
+            core.unlink(member, invocation.level, player, invocation.requester, now)
+        }
     }
 }
 
 fn force_link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let (Some(interaction), Caller::Discord(admin)) =
-        (invocation.requester.into_interaction(), invocation.caller)
-    else {
+    let Caller::Discord(admin) = invocation.caller else {
         return vec![];
     };
     let mut arguments = invocation.arguments.into_iter();
@@ -92,5 +92,5 @@ fn force_link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Acti
         return vec![];
     };
     let player = arguments.next().unwrap_or_default();
-    core.force_link(admin, member, player, interaction, now)
+    core.force_link(admin, member, player, invocation.requester, now)
 }
