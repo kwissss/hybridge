@@ -119,7 +119,7 @@ impl Core {
     // The code is no use now, so Log in shows again with the next one.
     pub(super) fn login_failed(&mut self, now: Instant) -> Vec<Action> {
         self.bridge_account.login_failed();
-        let text = "The login failed. Press Log in again for a new code.";
+        let text = "The login failed. Press Log in again to get a new code.";
         self.edit_login_replies(|| failure_card(LOGIN, text), now)
     }
 
@@ -128,18 +128,18 @@ impl Core {
         self.bridge_account.login_failed();
         let notice = Card::titled(
             LOGIN,
-            "The login code expired, so a new one follows.",
+            "The login code expired. A new code comes next.",
             YELLOW,
         );
         let mut actions = vec![Action::alert(AlertKind::LoginExpired, notice)];
-        let text = "The code expired. Press Log in again for a new code.";
+        let text = "The code expired. Press Log in again to get a new code.";
         actions.extend(self.edit_login_replies(|| failure_card(LOGIN, text), now));
         actions
     }
 
     // The core keeps the replies only in memory, so after a restart nothing could edit them.
     pub(super) fn stopping_login_replies(&mut self, now: Instant) -> Vec<Action> {
-        let text = "The bridge restarted, so this code no longer works. Press Log in again for a new code.";
+        let text = "The bridge restarted, so this code no longer works. Press Log in again to get a new code.";
         self.edit_login_replies(|| failure_card(LOGIN, text), now)
     }
 
