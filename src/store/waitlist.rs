@@ -32,7 +32,7 @@ impl Store {
             .flatten();
         let offers = self.rows(
             "the waitlist offers",
-            "SELECT member, uuid, until, dm_channel, dm_message FROM offers ORDER BY rowid",
+            "SELECT member, uuid, until, dm_channel, dm_message FROM offers ORDER BY member",
             [],
             |row| {
                 let until: i64 = row.get(2)?;

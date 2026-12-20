@@ -53,15 +53,21 @@ const MIGRATIONS: &[&str] = &["
     ) STRICT;
     CREATE TABLE links (discord INTEGER PRIMARY KEY, uuid TEXT NOT NULL) STRICT;
     CREATE TABLE link_notices (discord INTEGER PRIMARY KEY, uuid TEXT NOT NULL) STRICT;
-    CREATE TABLE link_refusals (uuid TEXT NOT NULL PRIMARY KEY, discord INTEGER NOT NULL, named TEXT) STRICT;
-    CREATE TABLE mutes (uuid TEXT NOT NULL PRIMARY KEY, until INTEGER NOT NULL) STRICT;
+    CREATE TABLE link_refusals (
+        uuid TEXT NOT NULL PRIMARY KEY,
+        discord INTEGER NOT NULL,
+        named TEXT,
+        place INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE mutes (uuid TEXT NOT NULL PRIMARY KEY, until INTEGER NOT NULL, place INTEGER NOT NULL) STRICT;
     CREATE TABLE last_seen (uuid TEXT NOT NULL PRIMARY KEY, at INTEGER NOT NULL) STRICT;
     CREATE TABLE bans (
         uuid TEXT NOT NULL PRIMARY KEY,
         reason TEXT NOT NULL,
         officer INTEGER NOT NULL,
         at INTEGER NOT NULL,
-        until INTEGER
+        until INTEGER,
+        place INTEGER NOT NULL
     ) STRICT;
     CREATE TABLE waitlist (place INTEGER PRIMARY KEY, member INTEGER NOT NULL) STRICT;
     CREATE TABLE sign_up (
@@ -89,7 +95,12 @@ const MIGRATIONS: &[&str] = &["
         reason TEXT NOT NULL,
         until INTEGER NOT NULL
     ) STRICT;
-    CREATE TABLE limit_uses (officer INTEGER NOT NULL, action TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
+    CREATE TABLE limit_uses (
+        officer INTEGER NOT NULL,
+        action TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        place INTEGER NOT NULL
+    ) STRICT;
     CREATE TABLE join_dates (uuid TEXT NOT NULL PRIMARY KEY, joined INTEGER NOT NULL, celebrated INTEGER) STRICT;
     CREATE TABLE departures (
         uuid TEXT NOT NULL,
@@ -97,34 +108,45 @@ const MIGRATIONS: &[&str] = &["
         kicked INTEGER NOT NULL,
         officer INTEGER,
         kicker TEXT,
-        reason TEXT
+        reason TEXT,
+        place INTEGER NOT NULL
     ) STRICT;
     CREATE TABLE approvals (
         channel INTEGER NOT NULL,
         message INTEGER NOT NULL,
         officer INTEGER NOT NULL,
         command TEXT NOT NULL,
-        player_uuid TEXT
+        player_uuid TEXT,
+        place INTEGER NOT NULL
     ) STRICT;
     CREATE TABLE player_names (uuid TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
     CREATE TABLE role_permissions (role INTEGER PRIMARY KEY, rank_ceiling TEXT, place INTEGER NOT NULL) STRICT;
     CREATE TABLE role_commands (
         role INTEGER NOT NULL,
         command TEXT NOT NULL,
+        place INTEGER NOT NULL,
         PRIMARY KEY (role, command)
     ) STRICT;
     CREATE TABLE given_join_roles (
         uuid TEXT NOT NULL,
         role INTEGER NOT NULL,
+        place INTEGER NOT NULL,
         PRIMARY KEY (uuid, role)
     ) STRICT;
-    CREATE TABLE rank_rules (rank TEXT NOT NULL PRIMARY KEY COLLATE NOCASE, experience INTEGER, days INTEGER, level INTEGER) STRICT;
+    CREATE TABLE rank_rules (
+        rank TEXT NOT NULL PRIMARY KEY COLLATE NOCASE,
+        experience INTEGER,
+        days INTEGER,
+        level INTEGER,
+        place INTEGER NOT NULL
+    ) STRICT;
     CREATE TABLE rank_run (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL) STRICT;
     CREATE TABLE invites (
         uuid TEXT NOT NULL PRIMARY KEY,
         officer INTEGER NOT NULL,
         rank TEXT,
-        until INTEGER NOT NULL
+        until INTEGER NOT NULL,
+        place INTEGER NOT NULL
     ) STRICT;
     CREATE TABLE skyblock_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT;
     CREATE TABLE been_in_guild (id INTEGER PRIMARY KEY CHECK (id = 1)) STRICT;
@@ -164,7 +186,7 @@ impl Store {
     fn last_seen(&self) -> Result<Vec<Seen>, ReadError> {
         self.rows(
             "the last seen times",
-            "SELECT uuid, at FROM last_seen ORDER BY rowid",
+            "SELECT uuid, at FROM last_seen ORDER BY uuid",
             [],
             |row| {
                 let at = time(row.get(1)?);
@@ -396,6 +418,8 @@ pub fn spawn(
 mod database_tests;
 #[cfg(test)]
 mod link_tests;
+#[cfg(test)]
+mod order_tests;
 #[cfg(test)]
 mod player_tests;
 #[cfg(test)]

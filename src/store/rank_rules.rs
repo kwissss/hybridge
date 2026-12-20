@@ -9,7 +9,7 @@ impl Store {
     pub(super) fn rank_rules(&self) -> Result<Vec<RankRule>, ReadError> {
         self.rows(
             "the rank rules",
-            "SELECT rank, experience, days, level FROM rank_rules ORDER BY rowid",
+            "SELECT rank, experience, days, level FROM rank_rules ORDER BY place",
             [],
             |row| {
                 Ok(Some(RankRule {
@@ -26,15 +26,16 @@ impl Store {
         self.write("the rank rules", |transaction| {
             transaction.execute("DELETE FROM rank_rules", [])?;
             let mut insert = transaction.prepare(
-                "INSERT OR REPLACE INTO rank_rules (rank, experience, days, level) \
-                 VALUES (?1, ?2, ?3, ?4)",
+                "INSERT OR REPLACE INTO rank_rules (rank, experience, days, level, place) \
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
             )?;
-            for rule in rules {
+            for (place, rule) in (0_i64..).zip(rules) {
                 insert.execute(params![
                     rule.rank.as_str(),
                     rule.experience,
                     rule.days,
-                    rule.level
+                    rule.level,
+                    place
                 ])?;
             }
             Ok(())

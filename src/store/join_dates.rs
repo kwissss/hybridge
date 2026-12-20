@@ -7,7 +7,7 @@ impl Store {
     pub(super) fn join_dates(&self) -> Result<Vec<JoinDate>, ReadError> {
         self.rows(
             "the join dates",
-            "SELECT uuid, joined, celebrated FROM join_dates ORDER BY rowid",
+            "SELECT uuid, joined, celebrated FROM join_dates ORDER BY uuid",
             [],
             |row| {
                 let joined = time(row.get(1)?);
