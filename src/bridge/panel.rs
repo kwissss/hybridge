@@ -7,7 +7,7 @@ use super::lookups::KeyState;
 use super::panel_pages::{AREAS, Answer, Area, Click, Control};
 use super::panel_view::{Panel, REOPEN};
 use super::setting::{Key, SettingValue};
-use super::{Action, Core, Interaction, PanelResponse, Response};
+use super::{Action, Core, Interaction, PanelResponse, Press, Response, SlashCommand};
 
 // A panel without use for this long closes, before Discord's 15-minute interaction token
 // expires.
@@ -21,35 +21,8 @@ const OFFICERS_ONLY: &str = "Only officers can use this page.";
 const OTHER_SERVER: &str =
     "This bridge belongs to another Discord server. Change its settings there.";
 
-// A /config command, or a click or form in a settings panel.
-#[derive(Debug, PartialEq)]
-pub struct PanelInput {
-    pub interaction: Interaction,
-    pub kind: InputKind,
-    pub control: String,
-    // The picked channels, roles, or option, or the text of a form.
-    pub values: Vec<String>,
-    pub user: NonZeroU64,
-    // The member's name as the server shows it, for a guild notification notice.
-    pub name: String,
-    // The URL of the member's avatar, for the picture of an audit entry.
-    pub avatar: String,
-    pub roles: Vec<NonZeroU64>,
-    // Discord's Manage Server permission, which opens /config before any role is set.
-    pub manager: bool,
-    // The Discord server where the member used the panel.
-    pub server: NonZeroU64,
-}
-
-// The kind of Discord interaction that brought a panel input, which its trace shows.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum InputKind {
-    // /config.
-    Command,
-    // A button or a menu.
-    Control,
-    Form,
-}
+// The slash command that opens a panel.
+pub const CONFIG: &str = "config";
 
 // A setting changed on Discord. None is the default.
 #[derive(Debug, Clone, PartialEq)]
@@ -128,63 +101,100 @@ fn private(interaction: Interaction, text: &str) -> Vec<Action> {
     }]
 }
 
+// Every control and form of a panel has an ID with this start.
+pub(super) fn is_panel_control(control: &str) -> bool {
+    control.starts_with("cfg:")
+}
+
 impl Core {
-    pub(super) fn panel_input(&mut self, input: PanelInput, now: Instant) -> Vec<Action> {
-        if self.is_other_server(input.server) {
-            return private(input.interaction, OTHER_SERVER);
+    pub(super) fn config_command(&mut self, command: SlashCommand, now: Instant) -> Vec<Action> {
+        // A panel belongs to a Discord server.
+        let Some(server) = command.server else {
+            return vec![];
+        };
+        if self.is_other_server(server) {
+            return private(command.interaction, OTHER_SERVER);
         }
-        let level = if input.manager {
+        let level = self.panel_level(command.manager, &command.roles);
+        let area = command
+            .arguments
+            .first()
+            .map_or(Area::Overview, |area| Area::from_name(area));
+        self.open_panel(command.interaction, server, level, area, true, now)
+    }
+
+    fn panel_level(&self, manager: bool, roles: &[NonZeroU64]) -> Level {
+        if manager {
             Level::Admin
         } else {
-            self.level_of(&input.roles)
+            self.level_of(roles)
+        }
+    }
+
+    // /config posts a new panel, and Open again turns the closed panel into one.
+    fn open_panel(
+        &mut self,
+        interaction: Interaction,
+        server: NonZeroU64,
+        level: Level,
+        area: Area,
+        new_message: bool,
+        now: Instant,
+    ) -> Vec<Action> {
+        if level < area.page().level {
+            return private(interaction, refusal(area.page().level));
+        }
+        let id = interaction.id;
+        let pinned = self.pin_server(server, now);
+        let opened = self.area_opened(id, area, now);
+        // A key that failed to answer before gets another check when someone looks.
+        let mut checks = Vec::new();
+        if self.settings.lookups() && self.lookups.key == KeyState::Unknown {
+            let outcomes = self.lookups.check_key();
+            checks = self.hypixel_outcomes(outcomes, now);
+        }
+        let panel = self.panel_view(id, area, level);
+        self.panels.open.insert(
+            id,
+            OpenPanel {
+                interaction: interaction.clone(),
+                used: now,
+                area,
+                level,
+                changes: Vec::new(),
+                asks_reset: false,
+                asks_move: false,
+                shown: panel.clone(),
+                edited: None,
+            },
+        );
+        let response = if new_message {
+            PanelResponse::Open(panel)
+        } else {
+            PanelResponse::Update(panel)
         };
-        let id = input.interaction.id;
-        // /config posts a new panel, and Open again turns the closed panel into one.
-        let opens = match input.control.strip_prefix("open:") {
-            Some(area) => Some((Area::from_name(area), true)),
-            None if input.control == REOPEN => Some((Area::Overview, false)),
-            None => None,
-        };
-        if let Some((area, new_message)) = opens {
-            if level < area.page().level {
-                return private(input.interaction, refusal(area.page().level));
-            }
-            let pinned = self.pin_server(input.server, now);
-            let opened = self.area_opened(id, area, now);
-            // A key that failed to answer before gets another check when someone looks.
-            let mut checks = Vec::new();
-            if self.settings.lookups() && self.lookups.key == KeyState::Unknown {
-                let outcomes = self.lookups.check_key();
-                checks = self.hypixel_outcomes(outcomes, now);
-            }
-            let panel = self.panel_view(id, area, level);
-            self.panels.open.insert(
-                id,
-                OpenPanel {
-                    interaction: input.interaction.clone(),
-                    used: now,
-                    area,
-                    level,
-                    changes: Vec::new(),
-                    asks_reset: false,
-                    asks_move: false,
-                    shown: panel.clone(),
-                    edited: None,
-                },
-            );
-            let response = if new_message {
-                PanelResponse::Open(panel)
-            } else {
-                PanelResponse::Update(panel)
-            };
-            let mut actions = vec![Action::PanelRespond {
-                interaction: input.interaction,
-                response,
-            }];
-            actions.extend(checks);
-            actions.extend(opened);
-            actions.extend(pinned);
-            return actions;
+        let mut actions = vec![Action::PanelRespond {
+            interaction,
+            response,
+        }];
+        actions.extend(checks);
+        actions.extend(opened);
+        actions.extend(pinned);
+        actions
+    }
+
+    pub(super) fn panel_input(
+        &mut self,
+        input: Press,
+        server: NonZeroU64,
+        now: Instant,
+    ) -> Vec<Action> {
+        if self.is_other_server(server) {
+            return private(input.interaction, OTHER_SERVER);
+        }
+        let level = self.panel_level(input.manager, &input.roles);
+        if input.control == REOPEN {
+            return self.open_panel(input.interaction, server, level, Area::Overview, false, now);
         }
         let lost = |interaction| {
             vec![Action::PanelRespond {

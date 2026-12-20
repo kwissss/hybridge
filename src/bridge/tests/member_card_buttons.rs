@@ -434,11 +434,11 @@ fn an_answer_shows_only_on_the_card_that_asked() {
         false,
         "b2",
     );
-    let Event::PanelInput(mut other) = other else {
+    let Event::Press(mut other) = other else {
         unreachable!()
     };
     other.interaction.id = NonZeroU64::new(902).unwrap();
-    core.handle(Event::PanelInput(other), later);
+    core.handle(Event::Press(other), later);
     let answered = core.handle(
         line("[VIP] Steve was promoted from Member to Officer"),
         later + Duration::from_secs(2),

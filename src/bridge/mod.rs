@@ -146,10 +146,10 @@ use directory::{Directory, Player};
 pub use discord_access::BotAccess;
 use discord_access::DiscordAccess;
 pub use events::{
-    AccountState, Action, Attachment, Autocomplete, BridgePost, Button, ButtonPress, ChatText,
-    DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberRoles,
-    MemberSearch, MentionNames, ModalSubmit, PanelResponse, PostedEmbed, Relayed, Reply, Response,
-    Side, SlashCommand,
+    AccountState, Action, Attachment, Autocomplete, BridgePost, Button, ChatText, DiscordMessage,
+    DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberRoles, MemberSearch,
+    MentionNames, PanelResponse, PostedEmbed, Press, PressKind, Relayed, Reply, Response, Side,
+    SlashCommand,
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
@@ -185,7 +185,7 @@ pub use motd_schedule::MotdSchedule;
 use mute_sync::Mutes;
 pub use offers::Offer;
 use panel::Panels;
-pub use panel::{Change, InputKind, PanelInput};
+pub use panel::{CONFIG, Change};
 pub use panel_pages::config_areas;
 pub use panel_view::{Block, Panel, PanelButton, Select, Style};
 use permissions::Permissions;

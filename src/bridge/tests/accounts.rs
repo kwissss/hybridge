@@ -177,14 +177,17 @@ fn a_link_attempt_without_a_code_or_from_discord_explains_the_way() {
 #[test]
 fn the_button_under_the_link_hint_gives_the_presser_a_code() {
     let (mut core, now) = ready_core();
-    let press = Event::ButtonPress(ButtonPress {
+    let press = Event::Press(Press {
         interaction: Interaction {
             id: NonZeroU64::new(700).unwrap(),
             token: "b1".into(),
         },
-        button: "link-code".into(),
+        kind: PressKind::Control,
+        control: "link-code".into(),
+        values: Vec::new(),
         user: NonZeroU64::new(8).unwrap(),
-        author: user("Bob"),
+        name: "Bob".into(),
+        avatar: String::new(),
         roles: Vec::new(),
         manager: false,
         server: Some(SERVER),

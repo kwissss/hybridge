@@ -1,9 +1,9 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::Press;
 use super::commands::Level;
 use super::components::Parts;
-use super::panel::PanelInput;
 use super::setting::{KEYS, Key};
 use super::{
     Action, Core, PanelResponse, Rank, access_page, auto_ranks_page, bans_page, joining_page,
@@ -60,7 +60,7 @@ pub(super) struct Summary {
 pub(super) struct Click<'a> {
     pub(super) panel: NonZeroU64,
     pub(super) action: &'a str,
-    pub(super) input: &'a PanelInput,
+    pub(super) input: &'a Press,
     pub(super) now: Instant,
 }
 

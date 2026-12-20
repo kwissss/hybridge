@@ -97,14 +97,17 @@ fn a_kicked_account_asks_admins_about_an_invitation() {
 // player.
 
 fn invitation_press(roles: Vec<NonZeroU64>, manager: bool) -> Event {
-    Event::ButtonPress(ButtonPress {
+    Event::Press(Press {
         interaction: Interaction {
             id: NonZeroU64::new(700).unwrap(),
             token: "b1".into(),
         },
-        button: "invitation-accept:Steve:Steve:MyGuild".into(),
+        kind: PressKind::Control,
+        control: "invitation-accept:Steve:Steve:MyGuild".into(),
+        values: Vec::new(),
         user: OFFICER,
-        author: user("Alice"),
+        name: "Alice".into(),
+        avatar: String::new(),
         roles,
         manager,
         server: Some(SERVER),

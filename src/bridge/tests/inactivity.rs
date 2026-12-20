@@ -21,6 +21,7 @@ fn member_slash(name: &str, arguments: &[&str]) -> Event {
         user: NonZeroU64::new(9).unwrap(),
         author: user("Alice"),
         roles: Vec::new(),
+        manager: false,
         server: Some(SERVER),
     })
 }
