@@ -115,6 +115,7 @@ mod setting_entries;
 mod setting_forms;
 mod settings;
 mod setup;
+mod setup_marks;
 mod skyblock_lookups;
 mod starting_cores;
 mod suggestions;

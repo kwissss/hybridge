@@ -3,8 +3,9 @@ use std::time::{Duration, Instant};
 
 use super::commands::{Level, failure_card};
 use super::panel_pages::Control;
-use super::panel_view::{Block, Style, button};
-use super::{Action, AlertKind, Card, CommandAnswer, Core, GREEN, YELLOW};
+use super::panel_view::{Block, Select, Style, button};
+use super::setting::Key;
+use super::{Action, AlertKind, Card, CommandAnswer, Core, GREEN, SetupMark, YELLOW};
 
 const LOGIN: &str = "Microsoft login";
 // Discord refuses an edit with an older interaction token.
@@ -21,14 +22,25 @@ impl Core {
         if account.is_some() && guild.is_some() && channel.is_some() {
             return Vec::new();
         }
+        let required = [account.is_some(), guild.is_some(), channel.is_some()];
+        let next = required.iter().position(|done| !done);
+        let mark = |step: usize| {
+            self.setup_mark(match (required[step], next == Some(step)) {
+                (true, _) => SetupMark::Done,
+                (false, true) => SetupMark::Next,
+                (false, false) => SetupMark::ToDo,
+            })
+        };
+        let admin = level == Level::Admin;
         let mut steps = vec![match account {
-            Some(name) => format!("✅ Logged in as **{name}**"),
-            None => "⬜ Log in the bridge account".into(),
+            Some(name) => format!("{} Logged in as **{name}**", mark(0)),
+            None => format!("{} Log in the bridge account", mark(0)),
         }];
         steps.push(match guild {
-            Some(guild) => format!("✅ In the guild **{guild}**{}", self.rank_note()),
+            Some(guild) => format!("{} In the guild **{guild}**{}", mark(1), self.rank_note()),
             None => format!(
-                "⬜ Invite {} to your guild{}",
+                "{} Invite {} to your guild{}",
+                mark(1),
                 account.map_or("the bridge account".into(), |name| format!("**{name}**")),
                 if self.bridge_account.been_in_guild() {
                     ", then press Accept on the invitation in the log channel"
@@ -37,24 +49,34 @@ impl Core {
                 }
             ),
         });
+        if let (None, Some(name), true) = (guild, account, admin) {
+            steps.push(format!("-# Run `/g invite {}` in game", name.plain()));
+        }
         steps.push(match channel {
-            Some(channel) => format!("✅ Guild channel <#{channel}>"),
-            None => "⬜ Set the guild channel under 🗨️ Chat".into(),
+            Some(channel) => format!("{} Guild channel <#{channel}>", mark(2)),
+            None => format!("{} Set the guild channel under 🗨️ Chat", mark(2)),
         });
-        let done = steps.iter().filter(|step| step.starts_with('✅')).count();
+        let done = required.iter().filter(|done| **done).count();
         let mut blocks = vec![Block::Text(format!(
             "### Setup · {done} of {} done\n{}",
-            steps.len(),
+            required.len(),
             steps.join("\n")
         ))];
-        if account.is_none() && level == Level::Admin && self.bridge_account.login_link().is_some()
-        {
+        if account.is_none() && admin && self.bridge_account.login_link().is_some() {
             blocks.push(Block::Buttons(vec![button(
                 panel,
                 Control::Login,
                 "Log in",
                 Style::Secondary,
             )]));
+        }
+        // The Chat page's menu, so the pick changes the setting as it does there.
+        if channel.is_none() && admin {
+            blocks.push(Block::Select(Select::Channel {
+                id: Control::Set(Key::GuildChannel).id(panel),
+                placeholder: "Guild channel".into(),
+                selected: None,
+            }));
         }
         let mut optional = vec!["-# Optional".to_string()];
         for (done, label) in [
@@ -63,7 +85,11 @@ impl Core {
             (!self.settings.admin_roles().is_empty(), "Admin roles"),
             (self.settings.lookups(), "Hypixel API key"),
         ] {
-            let mark = if done { "✅" } else { "⬜" };
+            let mark = self.setup_mark(if done {
+                SetupMark::Done
+            } else {
+                SetupMark::ToDo
+            });
             optional.push(format!("{mark} {label}"));
         }
         blocks.push(Block::Text(optional.join("\n")));

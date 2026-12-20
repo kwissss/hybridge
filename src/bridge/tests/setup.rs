@@ -3,8 +3,9 @@ use super::*;
 
 const LINK: &str = "https://www.microsoft.com/link?otc=ABCD1234";
 
-// The blocks above the first topic section, a small divider as `---` and a button as `[label]`.
-fn top(panel: &Panel) -> String {
+// The blocks above the first topic section, a small divider as `---`, a button as `[label]`, and
+// a channel menu as `<placeholder>`.
+pub(super) fn top(panel: &Panel) -> String {
     let lines: Vec<String> = panel
         .blocks
         .iter()
@@ -20,6 +21,7 @@ fn top(panel: &Panel) -> String {
                 .iter()
                 .map(|button| format!("[{}]", button.label))
                 .collect(),
+            Block::Select(Select::Channel { placeholder, .. }) => format!("<{placeholder}>"),
             other => panic!("not in the top: {other:?}"),
         })
         .collect();
@@ -200,6 +202,7 @@ fn a_fresh_install_shows_every_step_as_not_done() {
         ⬜ Log in the bridge account\n\
         ⬜ Invite the bridge account to your guild\n\
         ⬜ Set the guild channel under 🗨️ Chat\n\
+        <Guild channel>\n\
         -# Optional\n\
         ⬜ Log channel\n\
         ⬜ Officer roles\n\
@@ -221,6 +224,7 @@ fn the_checklist_names_the_guild_and_the_rank_of_the_bridge_account() {
         ✅ Logged in as **KRISTIAAAAAAAAAN**\n\
         ✅ In the guild **TEST Guild Pls Ignore** (Guild Master)\n\
         ⬜ Set the guild channel under 🗨️ Chat\n\
+        <Guild channel>\n\
         -# Optional\n\
         ✅ Log channel\n\
         ✅ Officer roles\n\

@@ -103,6 +103,13 @@ impl Core {
         self.head_emojis.listed = Some(listed);
     }
 
+    // An emoji that is no head, such as a setup mark, counts against the limit and stays.
+    pub(super) fn other_emoji_added(&mut self) {
+        if let Some(listed) = &mut self.head_emojis.listed {
+            listed.others += 1;
+        }
+    }
+
     pub(super) fn head_emoji_uploaded(&mut self, uuid: PlayerUuid, emoji: Option<NonZeroU64>) {
         let Some(listed) = &mut self.head_emojis.listed else {
             return;
@@ -364,6 +371,7 @@ fn card_of(action: &mut Action) -> Option<&mut Card> {
         | Action::SyncRoles { .. }
         | Action::ReadMemberRoles { .. }
         | Action::UploadHeadEmoji { .. }
+        | Action::UploadSetupMark(_)
         | Action::DeleteMessage { .. }
         | Action::SetAccountState(_)
         | Action::RelayedToGame(_)

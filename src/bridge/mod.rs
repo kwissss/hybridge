@@ -101,6 +101,7 @@ mod setting_spec;
 mod setting_value;
 mod settings_pages;
 mod setup;
+mod setup_marks;
 mod shown_guild;
 mod shown_name;
 mod suggestions;
@@ -202,6 +203,8 @@ use roles::RoleSync;
 use runner::Runner;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
+pub use setup_marks::SetupMark;
+use setup_marks::SetupMarks;
 use shown_guild::ShownGuild;
 pub use trace_note::{SentLine, TraceNote};
 use unhandled::Unhandled;
@@ -285,6 +288,7 @@ pub struct Core {
     unhandled: Unhandled,
     news: HypixelNews,
     head_emojis: HeadEmojis,
+    setup_marks: SetupMarks,
     // The last write to the database failed.
     writes_failing: bool,
     game_refusals: GameRefusals,
@@ -371,6 +375,7 @@ impl Core {
             unhandled: Unhandled::default(),
             news: HypixelNews::new(skyblock_version),
             head_emojis: HeadEmojis::default(),
+            setup_marks: SetupMarks::default(),
             writes_failing: false,
             game_refusals: GameRefusals::default(),
             trace: TraceNote::default(),
