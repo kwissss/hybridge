@@ -222,6 +222,15 @@ impl Core {
 
     // The answer comes as an announcement, at once when the directory knows the name.
     pub(super) fn find_uuid(&mut self, player: &str, now: Instant) -> Vec<Action> {
+        self.look_up_uuid(player, false, now)
+    }
+
+    // For a name that nobody waits for, so the lookups that somebody waits for go first.
+    pub(super) fn find_uuid_in_background(&mut self, player: &str, now: Instant) -> Vec<Action> {
+        self.look_up_uuid(player, true, now)
+    }
+
+    fn look_up_uuid(&mut self, player: &str, background: bool, now: Instant) -> Vec<Action> {
         let name = player.to_ascii_lowercase();
         let answer = match self.known_player(player) {
             Some((uuid, name)) => Ok(Player {
@@ -229,6 +238,7 @@ impl Core {
                 name: ShownName::new(name),
             }),
             None if !valid_player_name(player) => Err(Missing::Invalid),
+            None if background => return self.fetch_in_background(Fetch::UuidOfName(name), now),
             None => return self.fetch(Fetch::UuidOfName(name), now),
         };
         self.announce(&Announcement { name, answer }, now)
@@ -239,7 +249,7 @@ impl Core {
         if self.name_of(uuid).is_some() {
             return vec![];
         }
-        self.fetch(Fetch::NameOfUuid(uuid), now)
+        self.fetch_in_background(Fetch::NameOfUuid(uuid), now)
     }
 
     pub(super) fn directory_tick(&mut self, now: Instant) {

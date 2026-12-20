@@ -249,7 +249,7 @@ impl Core {
         let mut actions = Vec::new();
         for name in names {
             self.member_list.finding.push(&name, ());
-            actions.extend(self.find_uuid(&name, now));
+            actions.extend(self.find_uuid_in_background(&name, now));
         }
         let listed = ListAnnouncement::Listed {
             online: answer.online().to_vec(),

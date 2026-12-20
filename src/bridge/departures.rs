@@ -97,7 +97,7 @@ impl Core {
             let by = self.uuid_of(&kicker);
             if by.is_none() {
                 self.departures.finding.push(&kicker, (uuid, at));
-                actions = self.find_uuid(&kicker, now);
+                actions = self.find_uuid_in_background(&kicker, now);
             }
             kick = Some(Kick::Game { by });
         }

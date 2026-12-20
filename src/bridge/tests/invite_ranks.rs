@@ -50,6 +50,8 @@ pub(super) fn linked_officer() -> Kept {
 pub(super) fn listed_core(kept: Kept) -> (Core, Instant) {
     let (mut core, now) = ready_core_with(kept);
     let later = read_list(&mut core, ranked_guild(), now);
+    // The list's fifth unknown name goes to Mojang in the next window.
+    core.handle(Event::Tick, later);
     (core, later)
 }
 

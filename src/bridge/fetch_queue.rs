@@ -6,6 +6,9 @@ use super::{Action, Core, PlayerUuid};
 // Mojang publishes no rate limit, and its responses show none. Community documentation gives
 // 200 requests in 2 minutes, so the bridge sends at most 5 in 5 seconds: 120 in 2 minutes.
 const BURST: usize = 5;
+// Lookups in the background take at most 4 of the 5, so a lookup that somebody waits for goes
+// out at once.
+const BACKGROUND_BURST: usize = 4;
 const WINDOW: Duration = Duration::from_secs(5);
 // A throttle without a reset time pauses Hypixel fetches for this long.
 const THROTTLE_PAUSE: Duration = Duration::from_secs(60);
@@ -90,8 +93,11 @@ pub(super) struct FetchQueue {
 
 #[derive(Default)]
 struct Mojang {
-    // A member may wait for a UUID, so the UUIDs go before the names, which nobody waits for.
+    // The lookups that somebody waits for: a person, a chat line, a command, a notification, or
+    // a card. They go in the order of their asks, before every lookup in the background.
     held: VecDeque<Fetch>,
+    // The lookups that nobody waits for, such as the names of the member list.
+    background: VecDeque<Fetch>,
     sent: VecDeque<Instant>,
 }
 
@@ -107,23 +113,27 @@ struct Hypixel {
 impl FetchQueue {
     pub fn ask(&mut self, fetch: Fetch, now: Instant) -> Vec<Fetch> {
         if !self.asked.insert(fetch.clone()) {
-            return vec![];
+            // A lookup in the background goes up once somebody waits for it.
+            let background = &mut self.mojang.background;
+            let Some(at) = background.iter().position(|held| *held == fetch) else {
+                return vec![];
+            };
+            background.remove(at);
         }
         match fetch.source() {
             Source::News => return vec![fetch],
             Source::Hypixel => self.hypixel.held.push_back(fetch),
-            Source::Mojang => {
-                let held = &mut self.mojang.held;
-                let at = match fetch {
-                    Fetch::NameOfUuid(_) => held.len(),
-                    _ => held
-                        .iter()
-                        .position(|held| matches!(held, Fetch::NameOfUuid(_)))
-                        .unwrap_or(held.len()),
-                };
-                held.insert(at, fetch);
-            }
+            Source::Mojang => self.mojang.held.push_back(fetch),
         }
+        self.tick(now)
+    }
+
+    // Only for a Mojang lookup.
+    pub fn ask_in_background(&mut self, fetch: Fetch, now: Instant) -> Vec<Fetch> {
+        if !self.asked.insert(fetch.clone()) {
+            return vec![];
+        }
+        self.mojang.background.push_back(fetch);
         self.tick(now)
     }
 
@@ -166,7 +176,11 @@ impl FetchQueue {
         }
         let mut fetches = Vec::new();
         while mojang.sent.len() < BURST
-            && let Some(fetch) = mojang.held.pop_front()
+            && let Some(fetch) = mojang.held.pop_front().or_else(|| {
+                (mojang.sent.len() < BACKGROUND_BURST)
+                    .then(|| mojang.background.pop_front())
+                    .flatten()
+            })
         {
             mojang.sent.push_back(now);
             fetches.push(fetch);
@@ -197,6 +211,11 @@ impl FetchQueue {
 impl Core {
     pub(super) fn fetch(&mut self, fetch: Fetch, now: Instant) -> Vec<Action> {
         let fetches = self.fetches.ask(fetch, now);
+        fetches.into_iter().map(Action::Fetch).collect()
+    }
+
+    pub(super) fn fetch_in_background(&mut self, fetch: Fetch, now: Instant) -> Vec<Action> {
+        let fetches = self.fetches.ask_in_background(fetch, now);
         fetches.into_iter().map(Action::Fetch).collect()
     }
 
