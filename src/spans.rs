@@ -32,7 +32,9 @@ pub fn event_fields(event: &Event) -> Fields {
             fields.push(("hybridge.discord.channel.id", message.channel.to_string()));
         }
         Event::Fetched(fetched) => fields.extend(fetch_fields(&fetched.fetch)),
-        Event::ShuttingDown(reason) => fields.push(("hybridge.shutdown.reason", (*reason).into())),
+        Event::ShuttingDown(reason) => {
+            fields.push(("hybridge.shutdown.reason", reason.name().into()))
+        }
         _ => {}
     }
     fields

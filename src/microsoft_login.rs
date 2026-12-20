@@ -40,9 +40,9 @@ pub(crate) async fn login(
     async {
         let result = log_in(http, events, store).await;
         match &result {
-            Ok(_) => ended("logged_in"),
-            Err(LoginError::Expired) => ended("expired"),
-            Err(LoginError::Failed { step, .. }) => failed(step),
+            Ok(_) => ended(Ended::LoggedIn),
+            Err(LoginError::Expired) => ended(Ended::Expired),
+            Err(LoginError::Failed { step, .. }) => ended(Ended::Failed(step)),
         }
         result
     }
@@ -89,15 +89,28 @@ fn azalea_call<F: IntoFuture>(name: &'static str, call: F) -> Instrumented<F::In
         .instrument(info_span!("azalea_call", otel.name = name))
 }
 
-fn ended(outcome: &'static str) {
-    Span::current().record("hybridge.login.outcome", outcome);
+// How a login or a refresh ended, which its span records.
+enum Ended {
+    LoggedIn,
+    Expired,
+    Refreshed,
+    // The step that failed.
+    Failed(&'static str),
 }
 
-fn failed(step: &'static str) {
+fn ended(outcome: Ended) {
     let span = Span::current();
-    span.record("hybridge.login.outcome", "failed");
-    span.record("error.type", step);
-    span.record("otel.status_code", "error");
+    let outcome = match outcome {
+        Ended::LoggedIn => "logged_in",
+        Ended::Expired => "expired",
+        Ended::Refreshed => "refreshed",
+        Ended::Failed(step) => {
+            span.record("error.type", step);
+            span.record("otel.status_code", "error");
+            "failed"
+        }
+    };
+    span.record("hybridge.login.outcome", outcome);
 }
 
 pub async fn refresh_token_cache(events: mpsc::Sender<Event>, store: Store) {
@@ -120,11 +133,11 @@ pub async fn refresh_token_cache(events: mpsc::Sender<Event>, store: Store) {
                         store.replace_microsoft_token(&stored, &fresh);
                     })
                     .await;
-                    ended("refreshed");
+                    ended(Ended::Refreshed);
                 }
                 Err(err) => {
                     warn!(error = %err, "cannot refresh the cached Microsoft token");
-                    failed(step);
+                    ended(Ended::Failed(step));
                     let problem = format!(
                         "Cannot refresh the cached Microsoft token, so the next start may need a new login: {err}"
                     );

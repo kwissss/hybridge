@@ -42,9 +42,12 @@ impl EntryCommand for OwnAudited {
     }
 
     fn answered(self: Box<Self>, _: &mut Core, outcome: Outcome, _: Instant) -> Vec<Action> {
-        let (reply, color) = outcome.reply();
         let (failed, done) = self.titles;
-        let title = if color == GREEN { done } else { failed };
+        let title = match outcome {
+            Outcome::Answered(_) => done,
+            _ => failed,
+        };
+        let (reply, color) = outcome.reply();
         let facts = [
             ("Player", OutsideText::from(&self.player).to_string()),
             ("Reason", self.reason),

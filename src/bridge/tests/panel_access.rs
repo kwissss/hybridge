@@ -220,7 +220,7 @@ fn a_stop_closes_every_open_panel() {
     open(&mut core, now);
     core.handle(panel_press("toggle:discord.sync_nicknames", &[], "b1"), now);
     let stop = core.handle(
-        Event::ShuttingDown("sigterm"),
+        Event::ShuttingDown(StopReason::Sigterm),
         now + Duration::from_secs(60),
     );
     let closed: Vec<(&str, String)> = stop

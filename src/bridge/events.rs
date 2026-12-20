@@ -25,8 +25,8 @@ pub enum Event {
         uuid: PlayerUuid,
     },
     Tick,
-    // Why the bridge stops, for its trace: sigterm, sigint, or the part of the bridge that stopped.
-    ShuttingDown(&'static str),
+    // Why the bridge stops, for its trace.
+    ShuttingDown(StopReason),
     // Something an admin needs to know, such as a kick reason or a login error.
     Problem(String),
     LoginPrompt(String),
@@ -442,6 +442,42 @@ pub enum AccountState {
     Speaking,
     Muted,
     OutsideGuild,
+}
+
+// Why the bridge stops: a signal, or the part of the bridge that stopped.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum StopReason {
+    Sigterm,
+    Sigint,
+    Core,
+    DiscordGateway,
+    MinecraftThread,
+    TokenRefresh,
+    DiscordPosts,
+    DiscordEdits,
+    RoleSync,
+    DatabaseWriter,
+    HealthServer,
+    MetricsServer,
+}
+
+impl StopReason {
+    pub fn name(self) -> &'static str {
+        match self {
+            StopReason::Sigterm => "sigterm",
+            StopReason::Sigint => "sigint",
+            StopReason::Core => "core",
+            StopReason::DiscordGateway => "discord_gateway",
+            StopReason::MinecraftThread => "minecraft_thread",
+            StopReason::TokenRefresh => "token_refresh",
+            StopReason::DiscordPosts => "discord_posts",
+            StopReason::DiscordEdits => "discord_edits",
+            StopReason::RoleSync => "role_sync",
+            StopReason::DatabaseWriter => "database_writer",
+            StopReason::HealthServer => "health_server",
+            StopReason::MetricsServer => "metrics_server",
+        }
+    }
 }
 
 // What an alert is about, which names it on its span.
