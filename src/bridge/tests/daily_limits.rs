@@ -69,6 +69,7 @@ fn submit_for(id: u64, value: &str) -> Event {
         kind: PressKind::Form,
         control: format!("check:{id}"),
         values: vec![value.into()],
+        bots: Vec::new(),
         user: OFFICER,
         name: "Alice".into(),
         avatar: String::new(),

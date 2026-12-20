@@ -187,6 +187,10 @@ Suggested: **lantern.moth** · @lantern.moth
 No suggestion. Pick their Discord member, or skip.
 @fernglade is linked to OldFern already. Pick someone else.
 Mossy is linked to @harbor_light already.
+@helperbot is a bot. Pick their own account.
+Mossy isn't in the guild anymore, so they weren't linked.
+The bridge can't check right now that Mossy is still in the guild. Try again in a moment.
+The bridge can't check right now that these players are still in the guild. Try again in a moment.
 -# 1 linked · 1 skipped
 **Linked 21 members.** Skipped 4.
 -# 9 members are still not linked. Review again to pick their Discord accounts.

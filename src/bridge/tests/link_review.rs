@@ -1,8 +1,10 @@
 use super::auto_links::{id, link, uuid_for};
 use super::joining_page::private_text;
 use super::link_members::{
-    Guild, LINKER_ROLE, admin_opens, each_source, guild_core, page_core, press, server_member,
+    Guild, LINKER_ROLE, admin_opens, each_source, guild_core, guild_list, page_core, press,
+    server_member,
 };
+use super::members_page::feed;
 use super::panel::{PANEL, linked_pages, member_press, panel_of, rows, text};
 use super::*;
 
@@ -308,5 +310,118 @@ fn link_links_the_member_that_the_card_shows() {
             link(104, "Mossy")
         ]))),
         "{linked:?}"
+    );
+}
+
+// A new list a minute later, which a second panel's Members page asks for, with a name that the
+// player directory is still looking up. The time returned is after the list.
+fn list_again(core: &mut Core, players: &[&str], now: Instant) -> Instant {
+    let later = now + Duration::from_secs(61);
+    let mut open = super::panel::member_press("open:members", &[], &[ADMIN_ROLE], false, "t9");
+    if let Event::SlashCommand(command) = &mut open {
+        command.interaction.id = id(950);
+    }
+    let opened = core.handle(open, later);
+    sends_over_time(core, opened, later);
+    let listed = later + Duration::from_secs(6);
+    for text in super::queries::INFO {
+        core.handle(line(text), listed);
+    }
+    feed(core, guild_list(players), listed);
+    listed
+}
+
+#[test]
+fn link_skips_a_member_who_left_the_guild_since_the_card_showed() {
+    let (mut core, now) = page_core(&each_source());
+    let mossy = uuid_for("Mossy");
+    press(&mut core, "pick", &[mossy.as_str()], now);
+    core.handle(line("[VIP] Mossy left the guild!"), now);
+    let skipped = press(&mut core, "link", &[], now);
+    assert_eq!(links_made(&skipped), 0, "{skipped:?}");
+    let shown = card(&skipped);
+    assert!(shown.contains("· 4 of 5"), "{shown}");
+    assert!(
+        shown.ends_with(
+            "Mossy isn't in the guild anymore, so they weren't linked.\n\
+             -# 0 linked · 1 skipped"
+        ),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_pick_waits_while_the_member_list_cannot_tell_that_the_player_is_in_the_guild() {
+    let (mut core, now) = page_core(&each_source());
+    let mossy = uuid_for("Mossy");
+    press(&mut core, "pick", &[mossy.as_str()], now);
+    let players = [
+        "Fern_Glade",
+        "Lanternmoth",
+        "Pebble_Miner",
+        "Quill",
+        "Stranger",
+    ];
+    let later = list_again(&mut core, &players, now);
+    let refused = press(&mut core, "member", &["105"], later);
+    assert_eq!(links_made(&refused), 0, "{refused:?}");
+    let shown = card(&refused);
+    assert!(shown.contains("· 3 of 5"), "{shown}");
+    assert!(
+        shown.contains(
+            "The bridge can't check right now that Mossy is still in the guild. Try again in a \
+             moment."
+        ),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_bot_picked_in_the_member_menu_is_refused() {
+    let (mut core, now) = page_core(&each_source());
+    press(&mut core, "review", &[], now);
+    let mut pick = super::panel::panel_press("link_members:member", &["120"], "b1");
+    if let Event::Press(press) = &mut pick {
+        press.bots = vec![id(120)];
+    }
+    let refused = core.handle(pick, now);
+    assert_eq!(links_made(&refused), 0, "{refused:?}");
+    let shown = card(&refused);
+    assert!(shown.contains("· 1 of 5"), "{shown}");
+    assert!(
+        shown.contains("<@120> is a bot. Pick their own account."),
+        "{shown}"
+    );
+}
+
+#[test]
+fn link_suggested_leaves_out_a_player_who_left_and_waits_while_the_list_cannot_tell() {
+    let (mut core, now) = page_core(&each_source());
+    press(&mut core, "suggested", &[], now);
+    core.handle(line("[VIP] Lanternmoth left the guild!"), now);
+    let summary = press(&mut core, "confirm", &[], now);
+    assert_eq!(links_made(&summary), 0, "{summary:?}");
+    assert!(
+        card(&summary).starts_with("## Link members\n**Linked 0 members.**"),
+        "{}",
+        card(&summary)
+    );
+
+    let (mut core, now) = page_core(&Guild {
+        players: &["Lanternmoth", "Mossy"],
+        ..each_source()
+    });
+    press(&mut core, "suggested", &[], now);
+    let later = list_again(&mut core, &["Mossy", "Stranger"], now);
+    let refused = press(&mut core, "confirm", &[], later);
+    assert_eq!(links_made(&refused), 0, "{refused:?}");
+    assert!(
+        card(&refused).ends_with(
+            "Lanternmoth → <@101>\n\
+             The bridge can't check right now that these players are still in the guild. Try \
+             again in a moment."
+        ),
+        "{}",
+        card(&refused)
     );
 }

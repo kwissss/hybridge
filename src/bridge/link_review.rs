@@ -7,9 +7,10 @@ use super::discord_text::OutsideText;
 use super::last_seen::Presence;
 use super::link_members_page::{LinkMembersView, Shows, TITLE, button};
 use super::link_suggestions::{Candidate, ServerMember, Source};
+use super::member_list::Membership;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, PanelButton, Select, Style};
-use super::{Action, Card, CardHead, Core, Link, PlayerUuid, head};
+use super::{Action, Card, CardHead, Core, Link, PlayerUuid, Press, head};
 
 // One card for each unlinked guild member, in the order of the list when the review started.
 #[derive(Default)]
@@ -21,7 +22,7 @@ pub(super) struct LinkReview {
     shown: Cell<Option<NonZeroU64>>,
     linked: usize,
     skipped: usize,
-    // Why the last press of Link made no link.
+    // Why the last Link or pick made no link, such as a player who left the guild.
     refused: Option<String>,
 }
 
@@ -179,16 +180,17 @@ impl Core {
     }
 
     // A pick links at once, as Link does for the suggestion.
-    pub(super) fn review_pick(
-        &mut self,
-        panel: NonZeroU64,
-        pick: Option<NonZeroU64>,
-        pressed_by: NonZeroU64,
-    ) -> Vec<Action> {
-        match pick {
-            Some(discord) => self.review_link_to(panel, discord, pressed_by),
-            None => Vec::new(),
+    pub(super) fn review_pick(&mut self, panel: NonZeroU64, press: &Press) -> Vec<Action> {
+        let Some(discord) = press.values.first().and_then(|value| value.parse().ok()) else {
+            return Vec::new();
+        };
+        if press.bots.contains(&discord) {
+            if let Some(review) = self.review_mut(panel) {
+                review.refused = Some(format!("<@{discord}> is a bot. Pick their own account."));
+            }
+            return Vec::new();
         }
+        self.review_link_to(panel, discord, press.user)
     }
 
     pub(super) fn review_skip(&mut self, panel: NonZeroU64) {
@@ -217,6 +219,31 @@ impl Core {
         else {
             return Vec::new();
         };
+        let player = self.shown_name(&uuid);
+        match self.membership(uuid) {
+            Membership::In => {}
+            Membership::Outside => {
+                if let Some(review) = self.review_mut(panel) {
+                    review.skipped += 1;
+                }
+                self.review_next(panel);
+                if let Some(review) = self.review_mut(panel) {
+                    review.refused = Some(format!(
+                        "{player} isn't in the guild anymore, so they weren't linked."
+                    ));
+                }
+                return Vec::new();
+            }
+            Membership::Unknown => {
+                if let Some(review) = self.review_mut(panel) {
+                    review.refused = Some(format!(
+                        "The bridge can't check right now that {player} is still in the guild. \
+                         Try again in a moment."
+                    ));
+                }
+                return Vec::new();
+            }
+        }
         match self.link_from_page(Link { discord, uuid }, pressed_by) {
             Ok(made) => {
                 if let Some(review) = self.review_mut(panel) {

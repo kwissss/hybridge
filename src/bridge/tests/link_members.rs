@@ -35,7 +35,7 @@ pub(super) struct Guild<'a> {
     pub roles: Vec<RolePermissions>,
 }
 
-fn guild_list(players: &[&str]) -> Vec<Event> {
+pub(super) fn guild_list(players: &[&str]) -> Vec<Event> {
     let row: String = players
         .iter()
         .map(|player| format!("{player} ●  "))

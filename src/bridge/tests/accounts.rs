@@ -185,6 +185,7 @@ fn the_button_under_the_link_hint_gives_the_presser_a_code() {
         kind: PressKind::Control,
         control: "link-code".into(),
         values: Vec::new(),
+        bots: Vec::new(),
         user: NonZeroU64::new(8).unwrap(),
         name: "Bob".into(),
         avatar: String::new(),

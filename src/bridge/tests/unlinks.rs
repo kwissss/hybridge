@@ -79,6 +79,7 @@ fn the_unlink_button_removes_only_the_pressers_link() {
         kind: PressKind::Control,
         control: "unlink".into(),
         values: Vec::new(),
+        bots: Vec::new(),
         user: NonZeroU64::new(8).unwrap(),
         name: "Bob".into(),
         avatar: String::new(),

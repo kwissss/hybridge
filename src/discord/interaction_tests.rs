@@ -130,6 +130,7 @@ fn a_button_press_names_its_control_and_the_members_avatar() {
             kind: PressKind::Control,
             control: "confirm:600".into(),
             values: Vec::new(),
+            bots: Vec::new(),
             user: id(7),
             name: "Ali".into(),
             avatar: "https://cdn.discordapp.com/avatars/7/a_1269e74af4df7417b13759eae50c83dc.png?size=128".into(),
@@ -156,6 +157,20 @@ fn a_pick_in_a_dm_has_its_values_and_the_default_avatar() {
         "https://cdn.discordapp.com/embed/avatars/3.png"
     );
     assert_eq!((picked.server, picked.manager), (None, false));
+}
+
+#[test]
+fn a_member_menu_pick_says_which_picked_users_are_bots() {
+    let user = |id: &str, bot: bool| json!({ "id": id, "username": "someone", "discriminator": "0", "avatar": null, "bot": bot });
+    let data = json!({
+        "custom_id": "cfg:900:link_members:member",
+        "component_type": 5,
+        "values": ["120", "121"],
+        "resolved": { "users": { "120": user("120", true), "121": user("121", false) } },
+    });
+    let picked = press(&interaction(3, data, Some(("Ali", "0")))).expect("a press");
+    assert_eq!(picked.values, ["120", "121"]);
+    assert_eq!(picked.bots, [id(120)]);
 }
 
 #[test]

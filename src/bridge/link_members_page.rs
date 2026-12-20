@@ -7,7 +7,7 @@ use super::components::{Paging, Parts};
 use super::disabled::notice;
 use super::link_review::LinkReview;
 use super::link_suggestions::{ServerMember, ServerMemberRead, Source, Suggested, Suggestion};
-use super::member_list::ListWanted;
+use super::member_list::{ListWanted, Membership};
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, PagePress, Summary};
 use super::panel_view::{Block, PanelButton, Select, Style, page_button};
 use super::{Action, Core, Link, Mark, PlayerUuid};
@@ -52,8 +52,12 @@ pub(super) struct LinkMembersView {
 pub(super) enum Shows {
     #[default]
     List,
-    // The links that Link N suggested makes once confirmed.
-    Preview(Vec<Link>),
+    // The links that Link N suggested makes once confirmed, and whether a Confirm waited,
+    // because the member list could not tell that each player is still in the guild.
+    Preview {
+        links: Vec<Link>,
+        waited: bool,
+    },
     Review(LinkReview),
     // How many links the review or the preview made, and how many members the review skipped.
     Summary {
@@ -117,7 +121,7 @@ impl Core {
         };
         match &view.shows {
             Shows::List => self.link_list(panel, view),
-            Shows::Preview(links) => {
+            Shows::Preview { links, waited } => {
                 let (rows, paging) = preview_rows(self, links, view.page);
                 let mut lines = vec![
                     TITLE.into(),
@@ -128,6 +132,13 @@ impl Core {
                 ];
                 lines.extend(paging.shown(&rows).iter().cloned());
                 lines.extend(paging.line());
+                if *waited {
+                    lines.push(
+                        "The bridge can't check right now that these players are still in the \
+                         guild. Try again in a moment."
+                            .into(),
+                    );
+                }
                 vec![Block::Text(lines.join("\n"))]
             }
             Shows::Review(review) => self.review_card(panel, view, review),
@@ -283,7 +294,7 @@ impl Core {
         };
         match &view.shows {
             Shows::List => paging_buttons(&paging(&self.list_rows(view), view.page), panel),
-            Shows::Preview(links) => {
+            Shows::Preview { links, .. } => {
                 let mut buttons = paging_buttons(&preview_rows(self, links, view.page).1, panel);
                 let label = format!("Link {}", plural(links.len() as u64, "member"));
                 buttons.push(button(panel, "confirm", &label, Style::Success));
@@ -320,10 +331,11 @@ impl Core {
                     })
                 })
                 .collect();
-                self.link_show(panel, Shows::Preview(links));
+                let waited = false;
+                self.link_show(panel, Shows::Preview { links, waited });
             }
             "confirm" => actions = self.confirm_suggested(panel, pressed_by),
-            "member" => actions = self.review_pick(panel, value.parse().ok(), pressed_by),
+            "member" => actions = self.review_pick(panel, pressed.press),
             "link" => actions = self.review_link(panel, pressed_by),
             "skip" => self.review_skip(panel),
             _ => {}
@@ -343,7 +355,7 @@ impl Core {
             return;
         };
         let paging = match &view.shows {
-            Shows::Preview(links) => preview_rows(self, links, view.page).1,
+            Shows::Preview { links, .. } => preview_rows(self, links, view.page).1,
             _ => paging(&self.list_rows(view), view.page),
         };
         if let (Some(page), Some(view)) = (paging.turned(action), self.link_view_mut(panel)) {
@@ -351,15 +363,33 @@ impl Core {
         }
     }
 
-    // A pair that changed since the preview, such as a link made in the meantime, is left out.
+    // A pair that changed since the preview, such as a link made in the meantime or a player
+    // who left the guild, is left out.
     fn confirm_suggested(&mut self, panel: NonZeroU64, pressed_by: NonZeroU64) -> Vec<Action> {
-        let links = match self.link_view(panel).map(|view| &view.shows) {
-            Some(Shows::Preview(links)) => links.clone(),
+        let links = match self.link_view_mut(panel).map(|view| &mut view.shows) {
+            Some(Shows::Preview { links, waited }) => {
+                *waited = false;
+                links.clone()
+            }
             _ => return Vec::new(),
         };
+        if links
+            .iter()
+            .any(|link| self.membership(link.uuid) == Membership::Unknown)
+        {
+            if let Some(Shows::Preview { waited, .. }) =
+                self.link_view_mut(panel).map(|view| &mut view.shows)
+            {
+                *waited = true;
+            }
+            return Vec::new();
+        }
         let mut actions = Vec::new();
         let mut linked = 0;
         for link in links {
+            if self.membership(link.uuid) == Membership::Outside {
+                continue;
+            }
             if let Ok(made) = self.link_from_page(link, pressed_by) {
                 actions.extend(made);
                 linked += 1;

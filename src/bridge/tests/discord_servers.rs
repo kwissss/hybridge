@@ -158,6 +158,7 @@ fn slash_commands_and_buttons_from_another_server_are_refused() {
         kind: PressKind::Control,
         control: "link-code".into(),
         values: Vec::new(),
+        bots: Vec::new(),
         user: NonZeroU64::new(9).unwrap(),
         name: "Alice".into(),
         avatar: String::new(),
