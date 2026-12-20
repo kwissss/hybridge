@@ -75,7 +75,7 @@ fn without_the_list_the_checklist_shows_plain_marks() {
         ### Setup · 0 of 3 done\n\
         ⬜ Log in the bridge account\n\
         ⬜ Invite the bridge account to your guild\n\
-        ⬜ Set the guild channel under 🗨️ Chat\n\
+        ⬜ Pick the guild channel\n\
         <Guild channel>\n\
         -# Optional\n\
         ⬜ Log channel\n\
