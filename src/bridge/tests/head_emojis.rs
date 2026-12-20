@@ -54,17 +54,17 @@ fn upload(uuid: PlayerUuid, replaces: Option<u64>) -> Action {
         uuid,
         name: uuid.as_str().into(),
         replaces: replaces.map(emoji_id),
-        unless: None,
+        current_art: None,
     }
 }
 
 // The upload of a new face for a head emoji that the player has, under its other name.
-fn upload_again(name: &str, replaces: Option<u64>, unless: Option<&str>) -> Action {
+fn upload_again(name: &str, replaces: Option<u64>, current_art: Option<&str>) -> Action {
     Action::UploadHeadEmoji {
         uuid: STEVE,
         name: name.into(),
         replaces: replaces.map(emoji_id),
-        unless: unless.map(Into::into),
+        current_art: current_art.map(Into::into),
     }
 }
 
@@ -445,7 +445,7 @@ fn at_the_limit_a_head_that_is_checked_takes_the_place_of_another_head() {
             uuid: ALEX,
             name: alex_second.into(),
             replaces: Some(emoji_id(2)),
-            unless: None,
+            current_art: None,
         }]
     );
     let later = now + Duration::from_secs(1);
@@ -464,6 +464,19 @@ fn at_the_limit_a_head_that_is_checked_takes_the_place_of_another_head() {
             upload(STEVE, None),
             delete(DAY_OLD),
         ]
+    );
+}
+
+// Alex's face is the same, so Steve's head, which would have made room for a new one, stays.
+#[test]
+fn at_the_limit_a_check_that_finds_the_same_face_keeps_the_other_heads() {
+    let (mut core, now) = at_the_limit(&[(ALEX.as_str(), DAY_OLD), (STEVE.as_str(), 2)]);
+    handle(&mut core, joined("Alex"), now);
+    let later = now + Duration::from_secs(1);
+    handle(&mut core, checked(ALEX, HeadUpload::Same), later);
+    assert_eq!(
+        handle(&mut core, joined("Steve"), later),
+        [joined_card(&head(STEVE, 2), "Steve")]
     );
 }
 

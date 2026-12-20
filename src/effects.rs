@@ -300,13 +300,13 @@ impl Effects {
                 uuid,
                 name,
                 replaces,
-                unless,
+                current_art,
             } => {
                 let (poster, priority) = (self.poster.clone(), self.priority.clone());
                 tokio::spawn(
                     async move {
                         let upload = (poster)
-                            .upload_head_emoji(uuid, &name, replaces, unless.as_deref())
+                            .upload_head_emoji(uuid, &name, replaces, current_art.as_deref())
                             .await;
                         let _ = priority.send(Event::HeadEmojiUploaded { uuid, upload });
                     }

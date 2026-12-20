@@ -411,13 +411,13 @@ pub enum Action {
         post: Post,
     },
     // Uploads the face of the player with this UUID as an application emoji of this name, after
-    // it deletes the emoji that it replaces. It uploads nothing when the face has the art of
-    // `unless`. Event::HeadEmojiUploaded answers.
+    // it deletes the emoji that it replaces. A face with the art of the player's current emoji
+    // uploads and deletes nothing. Event::HeadEmojiUploaded answers.
     UploadHeadEmoji {
         uuid: PlayerUuid,
         name: String,
         replaces: Option<NonZeroU64>,
-        unless: Option<String>,
+        current_art: Option<String>,
     },
     DeleteEmoji {
         emoji: NonZeroU64,

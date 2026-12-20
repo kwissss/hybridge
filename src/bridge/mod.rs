@@ -28,6 +28,7 @@ mod disabled;
 mod discord_access;
 mod discord_text;
 mod durations;
+mod emoji_slots;
 mod event_routes;
 mod events;
 mod fetch_queue;
