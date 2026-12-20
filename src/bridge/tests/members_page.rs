@@ -236,7 +236,7 @@ fn a_logout_after_the_list_shows_the_time_in_place_of_online_now() {
     );
 }
 
-fn core_with_rows(rows: &[(PlayerUuid, &str, u64)]) -> (Core, Instant) {
+pub(super) fn core_with_rows(rows: &[(PlayerUuid, &str, u64)]) -> (Core, Instant) {
     let (mut core, now) = connected_core_with(seen_members(rows));
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(account_login("TIDEWATERRRRRRRR"), now);

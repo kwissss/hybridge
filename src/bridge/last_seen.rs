@@ -128,7 +128,7 @@ impl Core {
             self.last_seen.online.remove(&player.uuid);
         }
         self.last_seen.write(player.uuid, at);
-        self.last_seen.saved()
+        self.seen_saved()
     }
 
     // Chat comes often, so it sets no time and the logout or the next member list does.
@@ -171,7 +171,7 @@ impl Core {
                 self.last_seen.write(player.uuid, at);
             }
         }
-        self.list_seen_saved()
+        self.seen_saved()
     }
 
     // A pending name without a UUID may be any row's member, so every row stays.
@@ -191,11 +191,12 @@ impl Core {
                 self.last_seen.remove(uuid);
             }
         }
-        self.list_seen_saved()
+        self.seen_saved()
     }
 
-    // One save for each member list, once its online names are found and the list settled.
-    fn list_seen_saved(&mut self) -> Vec<Action> {
+    // One save for each member list read, once its online names are found and the list
+    // settled. A change while the list is read waits for the read's save.
+    fn seen_saved(&mut self) -> Vec<Action> {
         if self.last_seen.check || !self.last_seen.finding.is_empty() {
             return vec![];
         }
@@ -205,6 +206,6 @@ impl Core {
     pub(super) fn left_found(&mut self, uuid: PlayerUuid) -> Vec<Action> {
         self.last_seen.online.remove(&uuid);
         self.last_seen.remove(uuid);
-        self.last_seen.saved()
+        self.seen_saved()
     }
 }
