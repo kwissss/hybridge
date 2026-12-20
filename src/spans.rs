@@ -6,7 +6,7 @@ use tracing::field::Empty;
 use tracing::{Span, info_span};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
-use crate::bridge::{Action, Event, Fetch, Post};
+use crate::bridge::{Action, Event, Fetch, Post, line_kind};
 use crate::instruments::{action_name, side_name};
 use crate::minecraft::kind_and_player;
 
@@ -33,6 +33,9 @@ pub fn event_fields(event: &Event) -> Fields {
             fields.push(("hybridge.discord.channel.id", message.channel.to_string()));
         }
         Event::Fetched(fetched) => fields.extend(fetch_fields(&fetched.fetch)),
+        Event::ChatLine(line) => {
+            fields.push(("hybridge.minecraft.line.kind", line_kind(line).into()))
+        }
         _ => {}
     }
     fields
@@ -53,6 +56,7 @@ pub fn event(name: &'static str, fields: &Fields, actions: usize, cause: SpanCon
         hybridge.discord.interaction.control = Empty,
         hybridge.fetch = Empty,
         hybridge.player.uuid = Empty,
+        hybridge.minecraft.line.kind = Empty,
     );
     record(&span, fields);
     span.add_link(cause);
