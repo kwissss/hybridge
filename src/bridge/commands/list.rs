@@ -4,7 +4,7 @@ use super::{Definition, Invocation, Level, Run, failure_card};
 use crate::bridge::cards::GREEN;
 use crate::bridge::components::grouped;
 use crate::bridge::last_seen::Presence;
-use crate::bridge::{Action, Card, CommandAnswer, Core, Mark, Rank};
+use crate::bridge::{Action, Card, CommandAnswer, Core, Mark};
 
 pub const LIST: Definition = Definition {
     name: "list",
@@ -43,7 +43,9 @@ fn list(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     for member in members {
         let heading = format!(
             "### {}",
-            member.rank.map_or("Rank not known yet", Rank::as_str)
+            member
+                .rank
+                .map_or_else(|| "Rank not known yet".into(), ToString::to_string)
         );
         if groups.last().is_none_or(|(last, _)| *last != heading) {
             groups.push((heading, Vec::new()));

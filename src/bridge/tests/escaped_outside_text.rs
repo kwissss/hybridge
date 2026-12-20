@@ -189,3 +189,43 @@ fn the_member_list_escapes_the_rank_in_its_heading() {
     let shown = super::panel::text(super::panel::panel_of(&opened));
     assert!(shown.contains("**Top\\_Dog**\n"), "{shown}");
 }
+
+// Steve is an unlinked member of the rank Top_Dog, and the member list is read.
+fn top_dog_core() -> (Core, Instant) {
+    let (mut core, now) = ready_core_with((
+        settings().with_lookups(false),
+        Kept {
+            player_names: super::auto_links::directory_knows(&["Steve"]),
+            ..Kept::default()
+        },
+    ));
+    let later = super::member_list::read_list(
+        &mut core,
+        super::members_page::list_of(vec![
+            line("                             -- Top_Dog --"),
+            super::members_page::listed("[VIP] Steve ●  ", &[true]),
+        ]),
+        now,
+    );
+    (core, later)
+}
+
+#[test]
+fn the_list_card_the_member_card_and_the_link_review_escape_the_rank() {
+    let (mut core, now) = top_dog_core();
+    let listed = core.handle(slash("list", 9, "t1"), now);
+    assert!(shows(&listed, "### Top\\_Dog\n"), "{listed:?}");
+
+    let press = |control: &str, values: &[&str], token: &str| {
+        super::panel::member_press(control, values, &[ADMIN_ROLE], false, token)
+    };
+    core.handle(press("open:members", &[], "t2"), now);
+    let card = core.handle(press("cfg:900:members:card", &[STEVE.as_str()], "b1"), now);
+    let shown = super::panel::text(super::panel::panel_of(&card));
+    assert!(shown.contains("Rank **Top\\_Dog**"), "{shown}");
+
+    core.handle(press("open:link_members", &[], "t3"), now);
+    let review = core.handle(press("cfg:900:link_members:review", &[], "b2"), now);
+    let shown = super::panel::text(super::panel::panel_of(&review));
+    assert!(shown.contains("Rank **Top\\_Dog**"), "{shown}");
+}

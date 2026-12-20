@@ -8,7 +8,7 @@ use super::link_members_page::{LinkMembersView, Shows, TITLE};
 use super::link_suggestions::{Candidate, ServerMember, Source};
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, PanelButton, Select, Style, page_button};
-use super::{Action, Card, CardHead, Core, Link, PlayerUuid, Rank, head};
+use super::{Action, Card, CardHead, Core, Link, PlayerUuid, head};
 
 // One card for each unlinked guild member, in the order of the list when the review started.
 #[derive(Default)]
@@ -93,7 +93,9 @@ impl Core {
         let mut player = format!(
             "### {}\nRank **{}**",
             self.shown_name(&uuid),
-            facts.rank.map_or("not known yet", Rank::as_str)
+            facts
+                .rank
+                .map_or_else(|| "not known yet".into(), ToString::to_string)
         );
         match facts.presence {
             Presence::Online => player.push_str(" · online now"),

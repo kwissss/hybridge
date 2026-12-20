@@ -19,7 +19,7 @@ use super::officer_replies::Reply;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, PanelButton, Style, button};
 use super::shown_name::ShownName;
-use super::{Action, Card, Core, FormField, Mark, PanelResponse, PlayerUuid, Rank};
+use super::{Action, Card, Core, FormField, Mark, PanelResponse, PlayerUuid};
 
 // A member card that a panel shows in place of the member list.
 pub(super) struct ShownCard {
@@ -212,7 +212,9 @@ impl Core {
             format!("## {player}"),
             format!(
                 "Rank **{}**",
-                facts.rank.map_or("not known yet", Rank::as_str)
+                facts
+                    .rank
+                    .map_or_else(|| "not known yet".into(), ToString::to_string)
             ),
         ];
         match facts.presence {

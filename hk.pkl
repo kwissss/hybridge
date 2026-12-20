@@ -30,4 +30,7 @@ steps {
   ["docs-names"] = new Step {
     check = "mise run docs-names"
   }
+  ["rank-text"] = new Step {
+    check = "scripts/rank-text.py"
+  }
 }
