@@ -11,7 +11,7 @@ use super::commands::skyblock::{
 use super::commands::{self, Definition, Invocation};
 use super::directory::{Player, Unknown, Waiting};
 use super::lookups::{Asking, Profile, Question};
-use super::{Action, Caller, Core, PlayerUuid, Requester, Response};
+use super::{Action, Caller, CommandAnswer, Core, PlayerUuid, Requester};
 
 // A player's data on their selected profile, for a lookup.
 pub struct MemberProfile {
@@ -101,13 +101,8 @@ impl Core {
             let text = "Lookups need a Hypixel API key. Ask an admin to set one.";
             return self.lookup_failure(lookup.definition(), requester, text.into(), now);
         }
-        let mut actions = Vec::new();
-        if let Requester::Slash(interaction, _) = &requester {
-            actions.push(Action::Respond {
-                interaction: interaction.clone(),
-                response: Response::Deferred { ephemeral: false },
-            });
-        }
+        let (wait, requester) = requester.waits(false);
+        let mut actions: Vec<Action> = wait.into_iter().collect();
         actions.extend(match player {
             Ok(author) => self.look_up(requester, lookup, author, now),
             Err(player) => {
@@ -151,17 +146,8 @@ impl Core {
         text: String,
         now: Instant,
     ) -> Vec<Action> {
-        match requester {
-            Requester::Game(chat) => self.reply_in_game(chat, text, now),
-            Requester::Slash(interaction, chat) => {
-                let card = commands::failure_card(definition.title, &text);
-                self.answer_in_game(chat, text);
-                vec![Action::Respond {
-                    interaction,
-                    response: Response::Card(card),
-                }]
-            }
-        }
+        let card = commands::failure_card(definition.title, &text);
+        self.answer(requester, CommandAnswer::new(text, card), now)
     }
 
     pub(super) fn lookup_answered(
@@ -183,7 +169,6 @@ impl Core {
         actions
     }
 
-    // A slash lookup is always deferred, so its answer edits the first response.
     fn lookup_answer(
         &mut self,
         requester: Requester,
@@ -198,12 +183,6 @@ impl Core {
                 (text, card)
             }
         };
-        match requester {
-            Requester::Game(chat) => self.reply_in_game(chat, text, now),
-            Requester::Slash(interaction, chat) => {
-                self.answer_in_game(chat, text);
-                vec![Action::EditResponse { interaction, card }]
-            }
-        }
+        self.answer(requester, CommandAnswer::new(text, card), now)
     }
 }

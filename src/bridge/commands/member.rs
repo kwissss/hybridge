@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use super::{Definition, Invocation, Level, Run, all, officer_prefix, works_in_game};
 use crate::bridge::answer_style::{duration, plural};
 use crate::bridge::cards::{GREEN, RED};
-use crate::bridge::{Action, Card, Core, Requester, Response};
+use crate::bridge::{Action, Card, CommandAnswer, Core};
 
 pub const STATUS: Definition = Definition {
     name: "status",
@@ -45,41 +45,21 @@ fn status(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
     let uptime = now.duration_since(core.started.unwrap_or(now));
     let queued = core.send_queue.messages();
     let line = status_line(minecraft, discord, uptime, queued);
-    match invocation.requester {
-        Requester::Game(chat) => core.reply_in_game(chat, line, now),
-        Requester::Slash(interaction, chat) => {
-            core.answer_in_game(chat, line);
-            vec![Action::Respond {
-                interaction,
-                response: Response::Card(status_card(minecraft, discord, uptime, queued)),
-            }]
-        }
-    }
+    let card = status_card(minecraft, discord, uptime, queued);
+    core.answer(invocation.requester, CommandAnswer::new(line, card), now)
 }
 
 fn help(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    match invocation.requester {
-        Requester::Game(chat) => {
-            let line = help_line(core.settings.command_prefix());
-            core.reply_in_game(chat, line, now)
-        }
-        Requester::Slash(interaction, _) => vec![Action::Respond {
-            interaction,
-            response: Response::PrivateCard(help_card(core.settings.command_prefix())),
-        }],
-    }
+    let prefix = core.settings.command_prefix();
+    let answer = CommandAnswer::new(help_line(prefix), help_card(prefix));
+    core.answer(invocation.requester, answer.private(), now)
 }
 
-// Admin commands exist only on Discord, so the requester is a slash command.
-fn reconnect(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
-    let Requester::Slash(interaction, _) = invocation.requester else {
-        return vec![];
-    };
+// Admin commands exist only on Discord.
+fn reconnect(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     // A reconnect concerns everyone, so the answer is public.
-    let mut actions = vec![Action::Respond {
-        interaction,
-        response: Response::Card(reconnect_card(core.connections.minecraft())),
-    }];
+    let card = reconnect_card(core.connections.minecraft());
+    let mut actions = core.answer(invocation.requester, CommandAnswer::on_discord(card), now);
     if core.connections.plan_reconnect() {
         actions.push(Action::ReconnectMinecraft);
     }

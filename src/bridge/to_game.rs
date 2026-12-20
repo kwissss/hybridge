@@ -3,7 +3,7 @@ use std::time::Instant;
 use super::commands::link::{LINK, UNLINK};
 use super::commands::{Invocation, officer_prefix, works_in_game};
 use super::shown_name::ShownName;
-use super::{Action, Caller, Core, DiscordMessage, MessageRef, REJECTED, in_game};
+use super::{Action, Caller, Core, DiscordMessage, MessageRef, REJECTED, Requester, in_game};
 
 // The game got only the start of a long message.
 const CUT: &str = "✂️";
@@ -66,7 +66,7 @@ impl Core {
                 {
                     let caller = Caller::Discord(message.user);
                     let invocation = Invocation {
-                        origin: Some(origin),
+                        requester: Requester::prefix(chat, origin),
                         ..Invocation::in_game(definition, arguments, caller, chat)
                     };
                     actions.extend(self.run_command(invocation, now));

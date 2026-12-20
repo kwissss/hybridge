@@ -85,6 +85,7 @@ mod purge_page;
 mod rank_limits;
 mod rank_picker;
 mod rank_reach;
+mod requester;
 mod roles;
 mod routes;
 mod runner;
@@ -194,6 +195,7 @@ pub use player_uuid::PlayerUuid;
 use posts::Posts;
 pub use posts::{Post, PostTag};
 use rank_limits::RankWaits;
+use requester::{CommandAnswer, Requester};
 use roles::RoleSync;
 use runner::Runner;
 use send_queue::SendQueue;
@@ -213,12 +215,6 @@ enum Caller {
 enum CooldownOwner {
     Member(NonZeroU64),
     Player(PlayerUuid),
-}
-
-enum Requester {
-    Game(Chat),
-    // A member command from a bridge channel also answers in the paired chat.
-    Slash(Interaction, Option<Chat>),
 }
 
 // Hypixel's answer to this line shows at once whether the bridge account can speak.

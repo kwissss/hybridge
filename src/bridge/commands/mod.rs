@@ -23,7 +23,7 @@ use super::cards::{RED, escaped};
 pub use super::directory::valid_player_name;
 use super::officer_actions::Asker;
 use super::officer_replies::Reply;
-use super::{Action, Caller, Card, Chat, Core, DiscordUser, Interaction, MessageRef, Requester};
+use super::{Action, Caller, Card, Chat, Core, DiscordUser, Interaction, Requester};
 use guild::Guild;
 
 // How a command runs.
@@ -64,8 +64,6 @@ pub struct Invocation {
     pub(in crate::bridge) username: String,
     // On Discord, the member's name as the server shows it, for a guild notification notice.
     pub(in crate::bridge) display_name: String,
-    // A command with the prefix in a bridge channel: the member's message, which a card replies to.
-    pub(in crate::bridge) origin: Option<MessageRef>,
 }
 
 impl Invocation {
@@ -80,11 +78,10 @@ impl Invocation {
             definition,
             arguments,
             caller,
-            requester: Requester::Game(chat),
+            requester: Requester::game(chat),
             level: Level::Everyone,
             username: String::new(),
             display_name: String::new(),
-            origin: None,
         }
     }
 
@@ -101,11 +98,10 @@ impl Invocation {
             definition,
             arguments,
             caller: Caller::Discord(user),
-            requester: Requester::Slash(interaction, None),
+            requester: Requester::slash(interaction, None),
             level,
             username: author.username.clone(),
             display_name: author.display_name.clone(),
-            origin: None,
         }
     }
 

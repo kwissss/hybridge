@@ -4,7 +4,7 @@ use super::{
     Argument, Definition, GUILD_MEMBER, Invocation, Kind, Level, ModerationCommand, PLAYER, Run,
     failure_card,
 };
-use crate::bridge::{Action, Caller, Core, Requester};
+use crate::bridge::{Action, Caller, Core};
 
 pub const BAN: Definition = Definition {
     name: "ban",
@@ -62,8 +62,8 @@ fn ban(core: &mut Core, command: ModerationCommand, now: Instant) -> Vec<Action>
 }
 
 fn unban(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let (Caller::Discord(officer), Requester::Slash(interaction, _)) =
-        (invocation.caller, invocation.requester)
+    let (Caller::Discord(officer), Some(interaction)) =
+        (invocation.caller, invocation.requester.into_interaction())
     else {
         return vec![];
     };

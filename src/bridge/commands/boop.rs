@@ -4,7 +4,7 @@ use super::{Definition, Invocation, Level, PLAYER, Run, valid_player_name};
 use crate::bridge::cards::escaped;
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::runner::{Outcome, Owner, Reader};
-use crate::bridge::{Action, Card, Core, Requester, Response};
+use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
 
 pub const BOOP: Definition = Definition {
     name: "boop",
@@ -34,21 +34,15 @@ fn boop(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let requester = invocation.requester;
     let player = match player {
         Ok(player) => player,
-        Err(text) => return core.boop_reply(requester, Outcome::Failed(text), false, now),
+        Err(text) => return core.boop_answered(requester, Outcome::Failed(text), now),
     };
-    let mut actions = Vec::new();
-    if let Requester::Slash(interaction, _) = &requester {
-        actions.push(Action::Respond {
-            interaction: interaction.clone(),
-            response: Response::Deferred { ephemeral: false },
-        });
-    }
+    let (wait, requester) = requester.waits(false);
     core.run_in_game(
         format!("boop {player}"),
         Reader::Boop(player),
         Owner::Boop(requester),
     );
-    actions
+    wait.into_iter().collect()
 }
 
 // Hypixel's refusals of a boop, and the plain words for each.
@@ -96,32 +90,8 @@ impl Core {
         outcome: Outcome,
         now: Instant,
     ) -> Vec<Action> {
-        self.boop_reply(requester, outcome, true, now)
-    }
-
-    // A deferred slash command already has its first response, so the answer edits it.
-    fn boop_reply(
-        &mut self,
-        requester: Requester,
-        outcome: Outcome,
-        deferred: bool,
-        now: Instant,
-    ) -> Vec<Action> {
         let (text, color) = outcome.reply();
-        match requester {
-            Requester::Game(chat) => self.reply_in_game(chat, text, now),
-            Requester::Slash(interaction, chat) => {
-                let card = Card::titled(BOOP.title, &escaped(&text), color);
-                self.answer_in_game(chat, text);
-                vec![if deferred {
-                    Action::EditResponse { interaction, card }
-                } else {
-                    Action::Respond {
-                        interaction,
-                        response: Response::Card(card),
-                    }
-                }]
-            }
-        }
+        let card = Card::titled(BOOP.title, &escaped(&text), color);
+        self.answer(requester, CommandAnswer::new(text, card), now)
     }
 }

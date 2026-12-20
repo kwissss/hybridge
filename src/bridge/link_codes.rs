@@ -5,10 +5,9 @@ use std::time::{Duration, Instant};
 
 use super::accounts::{Link, Links};
 use super::cards::{GREEN, YELLOW, escaped};
-use super::chat_line::Chat;
 use super::commands;
 use super::directory::Player;
-use super::{Action, Card, Core, Interaction, Response};
+use super::{Action, Card, CommandAnswer, Core, Interaction, Requester, Response};
 
 // A link code works once, and only for this long.
 const CODE_LIFETIME: Duration = Duration::from_secs(600);
@@ -86,7 +85,7 @@ impl Core {
         &mut self,
         author: Player,
         code: &str,
-        chat: Chat,
+        requester: Requester,
         now: Instant,
     ) -> Vec<Action> {
         let Some(LinkCode {
@@ -103,7 +102,7 @@ impl Core {
             } else {
                 "That link code is wrong or expired.".into()
             };
-            return self.reply_in_game(chat, text, now);
+            return self.answer(requester, CommandAnswer::in_game(text), now);
         };
         // The player is the name as the player directory knows it.
         let Player { uuid, name: player } = author;
@@ -112,8 +111,8 @@ impl Core {
             uuid,
         };
         let replaced = self.links.set(link.clone());
-        let mut actions =
-            self.reply_in_game(chat, format!("{player} is now linked to Discord."), now);
+        let line = format!("{player} is now linked to Discord.");
+        let mut actions = self.answer(requester, CommandAnswer::in_game(line), now);
         actions.extend(self.relinked(&replaced, &link));
         actions.push(Action::EditResponse {
             interaction,

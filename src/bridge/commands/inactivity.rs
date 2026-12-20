@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use super::{Argument, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, Run, failure_card};
 use crate::bridge::cards::{GREEN, escaped};
 use crate::bridge::inactivity::{LONGEST_REASON, NoticeChange};
-use crate::bridge::{Action, Caller, Card, Core, Link, Requester, Response, durations};
+use crate::bridge::{Action, Caller, Card, CommandAnswer, Core, Link, Requester, durations};
 
 pub const INACTIVITY: Definition = Definition {
     name: "inactivity",
@@ -45,19 +45,14 @@ pub const BACK: Definition = Definition {
 pub(super) const COMMANDS: &[Definition] = &[INACTIVITY, BACK];
 
 fn inactivity(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let (length, reason) = match invocation.requester {
-        Requester::Game(_) => split(&invocation.argument().unwrap_or_default()),
-        Requester::Slash(..) => {
-            let argument = |index: usize| {
-                let text = invocation
-                    .arguments
-                    .get(index)
-                    .map_or("", |text| text.trim());
-                text.to_string()
-            };
-            (argument(0), argument(1))
-        }
+    let argument = |index: usize| {
+        let text = invocation
+            .arguments
+            .get(index)
+            .map_or("", |text| text.trim());
+        text.to_string()
     };
+    let (length, reason) = (argument(0), argument(1));
     let link = link_of(core, &invocation.caller);
     let changed = core.set_inactivity(link, &length, &reason, now);
     answer(core, invocation.requester, INACTIVITY.title, changed, now)
@@ -78,9 +73,9 @@ fn link_of(core: &Core, caller: &Caller) -> Option<Link> {
     .cloned()
 }
 
-// In the game, the longest start of the text that reads as a duration is the duration, and
+// With the prefix, the longest start of the text that reads as a duration is the duration, and
 // the rest is the reason.
-fn split(text: &str) -> (String, String) {
+pub(in crate::bridge) fn split(text: &str) -> (String, String) {
     let words: Vec<&str> = text.split_whitespace().collect();
     (1..=words.len())
         .rev()
@@ -97,24 +92,17 @@ fn answer(
     changed: Result<NoticeChange, String>,
     now: Instant,
 ) -> Vec<Action> {
-    match (requester, changed) {
-        (Requester::Game(chat), Ok(changed)) => {
-            let mut actions = core.reply_in_game(chat, changed.line, now);
-            actions.extend(changed.actions);
-            actions
+    let (answer, actions) = match changed {
+        Ok(changed) => (
+            CommandAnswer::new(changed.line, Card::titled(title, &changed.text, GREEN)),
+            changed.actions,
+        ),
+        Err(text) => {
+            let card = failure_card(title, &escaped(&text));
+            (CommandAnswer::new(text, card), Vec::new())
         }
-        (Requester::Game(chat), Err(text)) => core.reply_in_game(chat, text, now),
-        (Requester::Slash(interaction, _), changed) => {
-            let (card, actions) = match changed {
-                Ok(changed) => (Card::titled(title, &changed.text, GREEN), changed.actions),
-                Err(text) => (failure_card(title, &escaped(&text)), Vec::new()),
-            };
-            let mut all = vec![Action::Respond {
-                interaction,
-                response: Response::PrivateCard(card),
-            }];
-            all.extend(actions);
-            all
-        }
-    }
+    };
+    let mut all = core.answer(requester, answer.private(), now);
+    all.extend(actions);
+    all
 }
