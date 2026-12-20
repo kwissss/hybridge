@@ -166,7 +166,7 @@ fn the_page_suggests_a_member_from_each_source_and_never_a_linked_one() {
 }
 
 #[test]
-fn a_conflict_shows_how_many_candidates_and_a_shared_proof_is_not_linked_in_bulk() {
+fn a_conflict_shows_how_many_candidates_and_link_suggested_leaves_out_a_shared_proof() {
     let (mut core, now) = page_core(&Guild {
         players: &["Bramble", "Quill", "Wren"],
         profiles: &[("Wren", "wren.and.quill")],
