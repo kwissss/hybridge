@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::num::NonZeroU64;
 
 use super::disabled::Feature;
@@ -35,7 +36,8 @@ pub struct RoleSync {
     pub(super) unlinked: Vec<(NonZeroU64, Vec<NonZeroU64>)>,
     dropped: Vec<NonZeroU64>,
     pub(super) run: Option<SyncRun>,
-    pub(super) preview: Option<NicknamePreview>,
+    // By panel.
+    pub(super) previews: HashMap<NonZeroU64, NicknamePreview>,
 }
 
 impl RoleSync {

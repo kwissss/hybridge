@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use super::auto_links::{directory_knows, link};
 use super::panel::{open, panel_of, panel_press, rows, text};
+use super::panel_redraws::other;
 use super::*;
 
 const EXEMPT: u64 = 38;
@@ -259,4 +260,40 @@ fn a_failed_read_says_so_and_offers_no_rename() {
         text(shown)
     );
     assert_eq!(rows(shown), [vec!["Back"]]);
+}
+
+// Each panel keeps its own preview, so a second admin who opens the page leaves the first
+// admin's preview as it is.
+#[test]
+fn a_second_panel_on_the_page_keeps_the_first_panels_preview() {
+    let (mut core, now) = nickname_core();
+    turn_on(&mut core, now);
+    core.handle(read_answered(), now);
+    core.handle(other("open:overview", "c1"), now);
+    let opened = core.handle(other("area:nicknames", "c2"), now);
+    assert!(
+        !text(panel_of(&opened)).contains("would be renamed"),
+        "{}",
+        text(panel_of(&opened))
+    );
+    let actions = core.handle(panel_press("nicknames:rename", &[], "b2"), now);
+    assert!(saved(&actions), "{actions:?}");
+}
+
+// Two admins look at the preview, and the first one's Confirm starts the renames.
+#[test]
+fn a_rename_during_a_sync_run_is_refused_until_the_run_ends() {
+    let (mut core, now) = nickname_core();
+    turn_on(&mut core, now);
+    core.handle(other("open:overview", "c1"), now);
+    core.handle(other("area:nicknames", "c2"), now);
+    core.handle(other("toggle:discord.sync_nicknames", "c3"), now);
+    core.handle(read_answered(), now);
+    core.handle(panel_press("nicknames:rename", &[], "b2"), now);
+    let refused = core.handle(other("nicknames:rename", "c4"), now);
+    assert!(
+        format!("{refused:?}")
+            .contains("A sync run is going. Stop it or wait until it ends, then try again."),
+        "{refused:?}"
+    );
 }

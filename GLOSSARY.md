@@ -432,7 +432,7 @@ The role sync or nickname sync of many linked members at once, one member at a t
 _Avoid_: Bulk sync, batch
 
 **Nickname preview**:
-What the Nicknames page shows when an admin turns nickname sync on, before the setting changes: the bridge reads each linked member's name and roles on the Discord server, then lists each member that it would rename with the name today and the Minecraft name, 20 to a page, and counts those that it leaves out: already named right, with an exempt role, refused by Discord, or not on the server. Rename saves the setting and starts a sync run over the listed members. Back leaves nickname sync off. A variable that sets nickname sync skips the preview.
+What the Nicknames page shows when an admin turns nickname sync on, before the setting changes: the bridge reads each linked member's name and roles on the Discord server, then lists each member that it would rename with the name today and the Minecraft name, 20 to a page, and counts those that it leaves out: already named right, with an exempt role, refused by Discord, or not on the server. Rename saves the setting and starts a sync run over the listed members, and waits while another sync run is going. Back leaves nickname sync off. Each panel keeps its own preview and page. A variable that sets nickname sync skips the preview.
 _Avoid_: Rename preview
 
 **Join role**:
