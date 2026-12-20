@@ -6,7 +6,7 @@ use crate::bridge::officer_actions::Asker;
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::{
     Action, Caller, CommandAnswer, CooldownOwner, Core, DiscordMessage, Level, MentionNames,
-    MessageRef, Requester, Response, SlashCommand, commands, in_game,
+    MessageRef, Requester, Response, SlashCommand, commands, durations, in_game,
 };
 
 impl Core {
@@ -73,12 +73,6 @@ impl Core {
             .strip_prefix(self.settings.command_prefix())?
             .split(' ');
         let definition = commands::find(words.next()?).filter(|d| works(d))?;
-        // The reason of an inactivity notice has spaces, so it takes the rest of the line.
-        if definition.name == commands::inactivity::INACTIVITY.name {
-            let rest = words.collect::<Vec<_>>().join(" ").trim().to_string();
-            let (length, reason) = commands::inactivity::split(&rest);
-            return Some((definition, vec![length, reason]));
-        }
         // Only text arguments can be written in chat, and the first other kind ends them.
         let mut words = words.filter(|word| !word.is_empty());
         let mut arguments = Vec::new();
@@ -87,6 +81,12 @@ impl Core {
                 commands::Kind::Text => words.next().map(String::from),
                 commands::Kind::Rank => Some(words.by_ref().collect::<Vec<_>>().join(" "))
                     .filter(|rank| !rank.is_empty()),
+                commands::Kind::DurationAndRest => {
+                    let rest = words.by_ref().collect::<Vec<_>>().join(" ");
+                    let (length, rest) = durations::split(&rest);
+                    arguments.extend([length, rest]);
+                    break;
+                }
                 _ => None,
             };
             let Some(word) = word else { break };

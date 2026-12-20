@@ -4,7 +4,8 @@ use super::{
     Argument, Definition, GUILD_MEMBER, Invocation, Kind, Level, ModerationCommand, PLAYER, Run,
     failure_card,
 };
-use crate::bridge::{Action, Caller, Core};
+use crate::bridge::limits::DailyLimit;
+use crate::bridge::{Action, Caller, Core, Settings};
 
 pub const BAN: Definition = Definition {
     name: "ban",
@@ -31,6 +32,9 @@ pub const BAN: Definition = Definition {
         },
     ],
     run: Run::Officer(ban),
+    limit: Some(DailyLimit::Ban),
+    approval: Some(Settings::ban_approval),
+    link_hint: false,
 };
 
 pub const UNBAN: Definition = Definition {
@@ -42,6 +46,9 @@ pub const UNBAN: Definition = Definition {
     cooldown: Duration::ZERO,
     arguments: &[PLAYER],
     run: Run::Private(unban),
+    limit: None,
+    approval: None,
+    link_hint: false,
 };
 
 pub(super) const COMMANDS: &[Definition] = &[BAN, UNBAN];

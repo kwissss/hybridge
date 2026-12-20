@@ -35,6 +35,9 @@ pub const ONLINE: Definition = Definition {
         },
     ],
     run: Run::Answer(online),
+    limit: None,
+    approval: None,
+    link_hint: false,
 };
 
 pub(super) const COMMANDS: &[Definition] = &[ONLINE];

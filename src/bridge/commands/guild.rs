@@ -13,7 +13,8 @@ use crate::bridge::chat_line::{ChatLine, LEFT_GUILD};
 use crate::bridge::directory::{Missing, Player};
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::game_permissions::GamePermission;
-use crate::bridge::{Core, answer_style, durations, in_game};
+use crate::bridge::limits::DailyLimit;
+use crate::bridge::{Core, Settings, answer_style, durations, in_game};
 
 // Like a moderation command, a logout asks for a typed name first and leaves an audit entry.
 pub const LOGOUT: Definition = Definition {
@@ -39,30 +40,33 @@ pub const LOGOUT: Definition = Definition {
     )
 };
 
-pub const MUTE: Definition = officer(
-    "mute",
-    "Mute",
-    "Mute a guild member in guild chat",
-    &[
-        PLAYER_OR_EVERYONE,
-        Argument {
-            name: "duration",
-            description: "How long, for example 30m, 1h30m, or 2 weeks",
-            max_length: 32,
-            required: true,
-            kind: Kind::Text,
+pub const MUTE: Definition = Definition {
+    limit: Some(DailyLimit::Mute),
+    ..officer(
+        "mute",
+        "Mute",
+        "Mute a guild member in guild chat",
+        &[
+            PLAYER_OR_EVERYONE,
+            Argument {
+                name: "duration",
+                description: "How long, for example 30m, 1h30m, or 2 weeks",
+                max_length: 32,
+                required: true,
+                kind: Kind::Text,
+            },
+        ],
+        Guild {
+            rank: Some(RankChange::Kept),
+            player_check: Some(in_guild),
+            done: Some("Member muted"),
+            permission: Some(GamePermission::MuteMembers),
+            second: Second::Length,
+            everyone: true,
+            ..plain(mute_line, muted)
         },
-    ],
-    Guild {
-        rank: Some(RankChange::Kept),
-        player_check: Some(in_guild),
-        done: Some("Member muted"),
-        permission: Some(GamePermission::MuteMembers),
-        second: Second::Length,
-        everyone: true,
-        ..plain(mute_line, muted)
-    },
-);
+    )
+};
 
 pub const UNMUTE: Definition = officer(
     "unmute",
@@ -105,37 +109,41 @@ pub const INVITE: Definition = officer(
     },
 );
 
-pub const KICK: Definition = officer(
-    "kick",
-    "Kick",
-    "Kick a member from the guild",
-    &[
-        GUILD_MEMBER,
-        Argument {
-            name: "reason",
-            description: "The reason",
-            max_length: 100,
-            required: true,
-            kind: Kind::Text,
+pub const KICK: Definition = Definition {
+    limit: Some(DailyLimit::Kick),
+    approval: Some(Settings::kick_approval),
+    ..officer(
+        "kick",
+        "Kick",
+        "Kick a member from the guild",
+        &[
+            GUILD_MEMBER,
+            Argument {
+                name: "reason",
+                description: "The reason",
+                max_length: 100,
+                required: true,
+                kind: Kind::Text,
+            },
+        ],
+        Guild {
+            question: Some(kick_question),
+            name_check: Some(NameCheck {
+                title: "Kick the player",
+                label: "Player name",
+                action: "kick them",
+                wrong: "player's name",
+                doing: "Kicking",
+            }),
+            rank: Some(RankChange::Kept),
+            player_check: Some(in_guild),
+            done: Some("Member kicked"),
+            permission: Some(GamePermission::Kick),
+            second: Second::Reason,
+            ..plain(kick_line, kicked)
         },
-    ],
-    Guild {
-        question: Some(kick_question),
-        name_check: Some(NameCheck {
-            title: "Kick the player",
-            label: "Player name",
-            action: "kick them",
-            wrong: "player's name",
-            doing: "Kicking",
-        }),
-        rank: Some(RankChange::Kept),
-        player_check: Some(in_guild),
-        done: Some("Member kicked"),
-        permission: Some(GamePermission::Kick),
-        second: Second::Reason,
-        ..plain(kick_line, kicked)
-    },
-);
+    )
+};
 
 pub const PROMOTE: Definition = officer(
     "promote",
@@ -151,19 +159,22 @@ pub const PROMOTE: Definition = officer(
     },
 );
 
-pub const DEMOTE: Definition = officer(
-    "demote",
-    "Demote",
-    "Demote a guild member by one rank",
-    &[GUILD_MEMBER],
-    Guild {
-        rank: Some(RankChange::Down),
-        player_check: Some(in_guild),
-        done: Some("Member demoted"),
-        permission: Some(GamePermission::ChangeRanks),
-        ..plain(demote_line, demoted)
-    },
-);
+pub const DEMOTE: Definition = Definition {
+    approval: Some(Settings::demote_approval),
+    ..officer(
+        "demote",
+        "Demote",
+        "Demote a guild member by one rank",
+        &[GUILD_MEMBER],
+        Guild {
+            rank: Some(RankChange::Down),
+            player_check: Some(in_guild),
+            done: Some("Member demoted"),
+            permission: Some(GamePermission::ChangeRanks),
+            ..plain(demote_line, demoted)
+        },
+    )
+};
 
 pub const SETRANK: Definition = officer(
     "setrank",

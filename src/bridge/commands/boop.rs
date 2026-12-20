@@ -14,6 +14,9 @@ pub const BOOP: Definition = Definition {
     cooldown: Duration::from_secs(10),
     arguments: &[PLAYER],
     run: Run::Answer(boop),
+    limit: None,
+    approval: None,
+    link_hint: false,
 };
 
 pub(super) const COMMANDS: &[Definition] = &[BOOP];

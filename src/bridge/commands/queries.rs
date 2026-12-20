@@ -26,6 +26,9 @@ const fn query(
         cooldown: Duration::from_secs(10),
         arguments: &[],
         run: Run::Query(Query { line, learn: None }),
+        limit: None,
+        approval: None,
+        link_hint: false,
     }
 }
 

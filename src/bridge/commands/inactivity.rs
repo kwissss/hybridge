@@ -4,7 +4,7 @@ use super::{Argument, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, Run,
 use crate::bridge::cards::GREEN;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::inactivity::{LONGEST_REASON, NoticeChange};
-use crate::bridge::{Action, Caller, Card, CommandAnswer, Core, Link, Requester, durations};
+use crate::bridge::{Action, Caller, Card, CommandAnswer, Core, Link, Requester};
 
 pub const INACTIVITY: Definition = Definition {
     name: "inactivity",
@@ -19,7 +19,7 @@ pub const INACTIVITY: Definition = Definition {
             description: "How long, for example 3 days or 2 weeks",
             max_length: 32,
             required: true,
-            kind: Kind::Text,
+            kind: Kind::DurationAndRest,
         },
         Argument {
             name: "reason",
@@ -30,6 +30,9 @@ pub const INACTIVITY: Definition = Definition {
         },
     ],
     run: Run::Private(inactivity),
+    limit: None,
+    approval: None,
+    link_hint: false,
 };
 
 pub const BACK: Definition = Definition {
@@ -41,6 +44,9 @@ pub const BACK: Definition = Definition {
     cooldown: Duration::ZERO,
     arguments: &[OPTIONAL_PLAYER],
     run: Run::Private(back),
+    limit: None,
+    approval: None,
+    link_hint: false,
 };
 
 pub(super) const COMMANDS: &[Definition] = &[INACTIVITY, BACK];
@@ -72,18 +78,6 @@ fn link_of(core: &Core, caller: &Caller) -> Option<Link> {
         Caller::Game(author) => core.link_of_uuid(author.uuid),
     }
     .cloned()
-}
-
-// With the prefix, the longest start of the text that reads as a duration is the duration, and
-// the rest is the reason.
-pub(in crate::bridge) fn split(text: &str) -> (String, String) {
-    let words: Vec<&str> = text.split_whitespace().collect();
-    (1..=words.len())
-        .rev()
-        .find(|&count| durations::parse(&words[..count].join(" ")).is_some())
-        .map_or((text.into(), String::new()), |count| {
-            (words[..count].join(" "), words[count..].join(" "))
-        })
 }
 
 fn answer(
