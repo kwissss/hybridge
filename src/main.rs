@@ -321,9 +321,12 @@ async fn run_core(
             _ => {}
         }
         let name = instruments::event_name(&event);
-        let fields = spans::event_fields(&event);
+        let mut fields = spans::event_fields(&event);
         let now = Instant::now();
         let actions = core.handle(event, now);
+        if let Some(kind) = core.line_kind() {
+            fields.push(("hybridge.minecraft.line.kind", kind.into()));
+        }
         // The core does not log, so an event without actions would be an empty span.
         if !actions.is_empty() {
             let span = spans::event(name, &fields, actions.len(), cause);

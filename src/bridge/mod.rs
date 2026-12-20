@@ -174,7 +174,6 @@ use last_seen::LastSeen;
 pub use last_seen::{Seen, SeenChanges};
 use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
-pub use line_kinds::line_kind;
 use login_notices::LoginNoticeState;
 pub use login_notices::LoginNotices;
 use lookup_answers::LookupCommands;
@@ -282,6 +281,8 @@ pub struct Core {
     // The last write to the database failed.
     writes_failing: bool,
     game_refusals: GameRefusals,
+    // The kind of the chat line of the last event, for the span of that event.
+    line_kind: Option<&'static str>,
 }
 
 impl Core {
@@ -363,6 +364,7 @@ impl Core {
             head_emojis: HeadEmojis::default(),
             writes_failing: false,
             game_refusals: GameRefusals::default(),
+            line_kind: None,
         }
     }
 
@@ -370,6 +372,7 @@ impl Core {
         let stopping = event == Event::ShuttingDown;
         let pressed = routes::pressed(&event);
         let first = self.started.is_none();
+        self.line_kind = None;
         self.send_queue.event(now);
         if first {
             self.start_mutes(now);
@@ -413,6 +416,11 @@ impl Core {
         let mut actions = self.place_head_emojis(actions, stopping, now);
         routes::answer_unanswered(&mut actions, pressed);
         actions
+    }
+
+    // A fixed name, such as `guild_chat`, that holds no text or name of the line.
+    pub fn line_kind(&self) -> Option<&'static str> {
+        self.line_kind
     }
 
     // The core knows the channels, so it addresses what the adapter posts for it, and it

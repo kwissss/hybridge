@@ -2,6 +2,7 @@ use std::time::Instant;
 
 use super::cards::{RED, YELLOW, alert, login_prompt};
 use super::chat_line::ClassifiedLine;
+use super::line_kinds::line_kind;
 use super::panel::CONFIG;
 use super::{Action, Card, ChatText, Core, Event, OFFLINE, Response, commands};
 
@@ -10,8 +11,10 @@ impl Core {
         match event {
             Event::ChatLine(ChatText { text, colors }) => {
                 let Some(line) = ClassifiedLine::new(&text, &colors) else {
+                    self.line_kind = Some("empty");
                     return vec![];
                 };
+                self.line_kind = Some(line_kind(&line));
                 if self.motd.login_line(&line) {
                     return vec![];
                 }

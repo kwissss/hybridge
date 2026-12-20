@@ -61,6 +61,7 @@ mod joining_page;
 mod kick_and_ban_approvals;
 mod kicks;
 mod last_seen;
+mod line_kinds;
 mod links;
 mod login_notices;
 mod logout;
