@@ -21,8 +21,8 @@ fn the_recommended_list_stays_after_the_setup_with_a_button_for_each_open_item()
         "## Quiet Harbor Lanterns\n\
         -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
-        Connected to Hypixel as TIDEWATERRRRRRRR\n\
-        Guild chat goes to <#42>\n\
+        -# 🟢 Connected to Hypixel as TIDEWATERRRRRRRR\n\
+        -# 🟢 Guild chat goes to <#42>\n\
         ---\n\
         -# Recommended · 3 of 5 done\n\
         ⬜ Log channel\n\

@@ -254,8 +254,8 @@ fn once_the_required_steps_are_done_the_checklist_gives_way_to_the_status() {
         "## Quiet Harbor Lanterns\n\
         -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
-        Connected to Hypixel as TIDEWATERRRRRRRR\n\
-        Guild chat goes to <#42>\n\
+        -# 🟢 Connected to Hypixel as TIDEWATERRRRRRRR\n\
+        -# 🟢 Guild chat goes to <#42>\n\
         ---\n\
         -# Recommended · 4 of 5 done\n\
         ⬜ Log channel\n\
@@ -338,7 +338,7 @@ fn a_guild_channel_that_the_bot_cannot_use_keeps_its_setup_step_open() {
     core.handle(channels(&[(GUILD_CHANNEL.get(), true)]), now);
     let shown = top(&open(&mut core, now));
     assert!(
-        shown.contains("\nGuild chat goes to <#42>\n") && !shown.contains("### Setup"),
+        shown.contains("\n-# 🟢 Guild chat goes to <#42>\n") && !shown.contains("### Setup"),
         "{shown}"
     );
 }
@@ -365,8 +365,8 @@ fn the_overview_lists_what_needs_attention_in_yellow() {
         "## Quiet Harbor Lanterns\n\
         -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
-        Connected to Hypixel as TIDEWATERRRRRRRR\n\
-        Guild chat goes to <#42>\n\
+        -# 🟢 Connected to Hypixel as TIDEWATERRRRRRRR\n\
+        -# 🟢 Guild chat goes to <#42>\n\
         ---\n\
         -# Recommended · 4 of 5 done\n\
         ⬜ Log channel\n\
@@ -406,7 +406,7 @@ fn an_open_overview_shows_the_guild_once_the_member_list_names_it() {
         panic!("{listed:?}");
     };
     assert!(
-        top(panel).contains("\nGuild chat goes to <#42>\n"),
+        top(panel).contains("\n-# 🟢 Guild chat goes to <#42>\n"),
         "{panel:?}"
     );
 }
@@ -429,8 +429,8 @@ fn setting_the_log_channel_posts_one_status_card_there() {
                 waits: None,
                 sections: vec![
                     "**Bridge status**\n\
-                    Connected to Hypixel as TIDEWATERRRRRRRR\n\
-                    Guild chat goes to <#42>"
+                    -# 🟢 Connected to Hypixel as TIDEWATERRRRRRRR\n\
+                    -# 🟢 Guild chat goes to <#42>"
                         .into()
                 ],
                 buttons: Vec::new(),
@@ -455,7 +455,7 @@ fn the_status_card_says_guild_chat_is_off_without_a_guild_channel() {
     assert_eq!(
         card.sections[0],
         "**Bridge status**\n\
-        Connected to Hypixel as TIDEWATERRRRRRRR\n\
+        -# 🟢 Connected to Hypixel as TIDEWATERRRRRRRR\n\
         🔴 Guild chat is off: no guild channel is set"
     );
 }
