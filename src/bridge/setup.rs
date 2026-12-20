@@ -16,25 +16,14 @@ impl Core {
         if account.is_some() && guild.is_some() && channel.is_some() {
             return Vec::new();
         }
-        let mut blocks = Vec::new();
-        let mut lines = vec!["**Setup**".to_string()];
-        let log_in = "❌ Log in the bridge account";
-        match account {
-            Some(name) => lines.push(format!("✅ Logged in as **{name}**")),
-            None if level == Level::Admin && self.bridge_account.login_link().is_some() => {
-                blocks.push(Block::Text(lines.join("\n")));
-                lines.clear();
-                blocks.push(Block::Section {
-                    text: log_in.into(),
-                    button: button(panel, Control::Login, "Log in", Style::Secondary),
-                });
-            }
-            None => lines.push(log_in.into()),
-        }
-        lines.push(match guild {
+        let mut steps = vec![match account {
+            Some(name) => format!("✅ Logged in as **{name}**"),
+            None => "⬜ Log in the bridge account".into(),
+        }];
+        steps.push(match guild {
             Some(guild) => format!("✅ In the guild **{guild}**{}", self.rank_note()),
             None => format!(
-                "❌ Invite {} to your guild{}",
+                "⬜ Invite {} to your guild{}",
                 account.map_or("the bridge account".into(), |name| format!("**{name}**")),
                 if self.bridge_account.been_in_guild() {
                     ", then press Accept on the invitation in the log channel"
@@ -43,22 +32,36 @@ impl Core {
                 }
             ),
         });
-        lines.push(match channel {
+        steps.push(match channel {
             Some(channel) => format!("✅ Guild channel <#{channel}>"),
-            None => "❌ Set the guild channel under 🗨️ Chat".into(),
+            None => "⬜ Set the guild channel under 🗨️ Chat".into(),
         });
-        lines.push("**Optional**".into());
-        let optional = [
+        let done = steps.iter().filter(|step| step.starts_with('✅')).count();
+        let mut blocks = vec![Block::Text(format!(
+            "### Setup · {done} of {} done\n{}",
+            steps.len(),
+            steps.join("\n")
+        ))];
+        if account.is_none() && level == Level::Admin && self.bridge_account.login_link().is_some()
+        {
+            blocks.push(Block::Buttons(vec![button(
+                panel,
+                Control::Login,
+                "Log in",
+                Style::Secondary,
+            )]));
+        }
+        let mut optional = vec!["-# Optional".to_string()];
+        for (done, label) in [
             (self.settings.log_channel().is_some(), "Log channel"),
             (!self.settings.officer_roles().is_empty(), "Officer roles"),
             (!self.settings.admin_roles().is_empty(), "Admin roles"),
             (self.settings.lookups(), "Hypixel API key"),
-        ];
-        for (done, label) in optional {
-            let mark = if done { "✅" } else { "➖" };
-            lines.push(format!("{mark} {label}"));
+        ] {
+            let mark = if done { "✅" } else { "⬜" };
+            optional.push(format!("{mark} {label}"));
         }
-        blocks.push(Block::Text(lines.join("\n")));
+        blocks.push(Block::Text(optional.join("\n")));
         blocks
     }
 

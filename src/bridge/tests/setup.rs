@@ -3,9 +3,9 @@ use super::*;
 
 const LINK: &str = "https://www.microsoft.com/link?otc=ABCD1234";
 
-// The blocks above the first topic section, a small divider as `---`.
+// The blocks above the first topic section, a small divider as `---` and a button as `[label]`.
 fn top(panel: &Panel) -> String {
-    let lines: Vec<&str> = panel
+    let lines: Vec<String> = panel
         .blocks
         .iter()
         .take_while(
@@ -13,9 +13,13 @@ fn top(panel: &Panel) -> String {
         )
         .map(|block| match block {
             Block::Header { text, .. } | Block::Text(text) | Block::Section { text, .. } => {
-                text.as_str()
+                text.clone()
             }
-            Block::Divider { big: false } => "---",
+            Block::Divider { big: false } => "---".into(),
+            Block::Buttons(buttons) => buttons
+                .iter()
+                .map(|button| format!("[{}]", button.label))
+                .collect(),
             other => panic!("not in the top: {other:?}"),
         })
         .collect();
@@ -60,20 +64,33 @@ fn an_admin_sees_a_log_in_button_and_no_one_sees_the_link_on_the_panel() {
     core.handle(Event::LoginPrompt(LINK.into()), now);
     let by_admin = open(&mut core, now);
     assert!(
-        by_admin.blocks.contains(&Block::Section {
-            text: "❌ Log in the bridge account".into(),
-            button: PanelButton {
-                id: format!("cfg:{PANEL}:login:account"),
-                label: "Log in".into(),
-                style: Style::Secondary,
-                disabled: false,
-            },
-        }),
+        by_admin.blocks.contains(&Block::Buttons(vec![PanelButton {
+            id: format!("cfg:{PANEL}:login:account"),
+            label: "Log in".into(),
+            style: Style::Secondary,
+            disabled: false,
+        }])),
         "{by_admin:?}"
+    );
+    assert_eq!(
+        top(&by_admin),
+        "## Hybridge settings\n\
+        ---\n\
+        ### Setup · 1 of 3 done\n\
+        ⬜ Log in the bridge account\n\
+        ⬜ Invite the bridge account to your guild\n\
+        ✅ Guild channel <#42>\n\
+        [Log in]\n\
+        -# Optional\n\
+        ✅ Log channel\n\
+        ✅ Officer roles\n\
+        ✅ Admin roles\n\
+        ✅ Hypixel API key\n\
+        ---"
     );
     let by_officer = officer_opens(&mut core, now);
     assert!(
-        top(&by_officer).contains("❌ Log in the bridge account\n"),
+        top(&by_officer).contains("⬜ Log in the bridge account\n"),
         "{by_officer:?}"
     );
     for panel in [&by_admin, &by_officer] {
@@ -179,15 +196,15 @@ fn a_fresh_install_shows_every_step_as_not_done() {
         top(panel_of(&opened)),
         "## Hybridge settings\n\
         ---\n\
-        **Setup**\n\
-        ❌ Log in the bridge account\n\
-        ❌ Invite the bridge account to your guild\n\
-        ❌ Set the guild channel under 🗨️ Chat\n\
-        **Optional**\n\
-        ➖ Log channel\n\
-        ➖ Officer roles\n\
-        ➖ Admin roles\n\
-        ➖ Hypixel API key\n\
+        ### Setup · 0 of 3 done\n\
+        ⬜ Log in the bridge account\n\
+        ⬜ Invite the bridge account to your guild\n\
+        ⬜ Set the guild channel under 🗨️ Chat\n\
+        -# Optional\n\
+        ⬜ Log channel\n\
+        ⬜ Officer roles\n\
+        ⬜ Admin roles\n\
+        ⬜ Hypixel API key\n\
         ---"
     );
 }
@@ -200,11 +217,11 @@ fn the_checklist_names_the_guild_and_the_rank_of_the_bridge_account() {
         "## TEST Guild Pls Ignore\n\
         -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
-        **Setup**\n\
+        ### Setup · 2 of 3 done\n\
         ✅ Logged in as **KRISTIAAAAAAAAAN**\n\
         ✅ In the guild **TEST Guild Pls Ignore** (Guild Master)\n\
-        ❌ Set the guild channel under 🗨️ Chat\n\
-        **Optional**\n\
+        ⬜ Set the guild channel under 🗨️ Chat\n\
+        -# Optional\n\
         ✅ Log channel\n\
         ✅ Officer roles\n\
         ✅ Admin roles\n\
@@ -314,7 +331,7 @@ fn an_open_overview_shows_the_guild_once_the_member_list_names_it() {
     let (mut core, now) = ready_core_with((settings(), ranked_kept()));
     let shown = top(&open(&mut core, now));
     assert!(
-        shown.contains("❌ Invite **KRISTIAAAAAAAAAN** to your guild\n"),
+        shown.contains("⬜ Invite **KRISTIAAAAAAAAAN** to your guild\n"),
         "{shown}"
     );
     core.handle(slash("list", 9, "t0"), now);
@@ -430,7 +447,7 @@ fn after_a_guild_the_checklist_points_to_the_invitation_in_the_log_channel() {
     let shown = top(&open(&mut core, now));
     assert!(
         shown.contains(
-            "❌ Invite **KRISTIAAAAAAAAAN** to your guild, then press Accept on the invitation in the log channel\n"
+            "⬜ Invite **KRISTIAAAAAAAAAN** to your guild, then press Accept on the invitation in the log channel\n"
         ),
         "{shown}"
     );

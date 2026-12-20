@@ -207,7 +207,7 @@ fn a_cleared_guild_channel_stops_the_relay() {
         &core.handle(click("area:overview", &[], "b2"), now),
     ));
     assert!(
-        shown.contains("❌ Set the guild channel under 🗨️ Chat"),
+        shown.contains("⬜ Set the guild channel under 🗨️ Chat"),
         "{shown}"
     );
 }
