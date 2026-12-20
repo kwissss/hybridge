@@ -55,6 +55,19 @@ fn heads_core(heads: &[(&str, u64)]) -> (Core, Instant) {
     (core, now)
 }
 
+// The app at Discord's limit of 2000 emojis: every mark, other emojis, which stay, and these
+// heads.
+fn at_the_limit(heads: &[(&str, u64)]) -> (Core, Instant) {
+    let others: Vec<String> = (heads.len() + Mark::ALL.len()..2000)
+        .map(|n| format!("logo{n}"))
+        .collect();
+    let marks = Mark::ALL.iter().map(|mark| mark.name());
+    let mut emojis: Vec<(&str, u64)> = marks.zip(900..).collect();
+    emojis.extend(others.iter().map(String::as_str).zip(1000..));
+    emojis.extend(heads);
+    heads_core(&emojis)
+}
+
 fn joined(player: &str) -> Event {
     line(&format!("Guild > {player} joined."))
 }
@@ -168,17 +181,9 @@ fn a_stop_posts_the_waiting_notice_without_the_head() {
     );
 }
 
-// The app owns 2000 emojis: Alex's and Bob's heads, and 1998 others, which stay.
 #[test]
 fn at_the_limit_the_least_recently_used_head_makes_room() {
-    let others: Vec<String> = (0..1998).map(|n| format!("logo{n}")).collect();
-    let mut emojis: Vec<(&str, u64)> = others
-        .iter()
-        .enumerate()
-        .map(|(n, name)| (name.as_str(), 1000 + n as u64))
-        .collect();
-    emojis.extend([(ALEX.as_str(), 1), (BOB.as_str(), 2)]);
-    let (mut core, now) = heads_core(&emojis);
+    let (mut core, now) = at_the_limit(&[(ALEX.as_str(), 1), (BOB.as_str(), 2)]);
     handle(&mut core, joined("Alex"), now);
     assert_eq!(
         handle(&mut core, joined("Steve"), now + Duration::from_secs(1)),
@@ -306,18 +311,10 @@ fn a_head_emoji_is_uploaded_again_once_it_is_a_day_old() {
     );
 }
 
-// The app owns 2000 emojis: Alex's day-old head, Bob's head, and 1998 others. Alex's new head
-// takes the place of the old one, so Steve's head then needs Bob's place.
+// Alex's new head takes the place of the day-old one, so Steve's head then needs Bob's place.
 #[test]
 fn at_the_limit_a_head_that_is_uploaded_again_keeps_its_place() {
-    let others: Vec<String> = (0..1998).map(|n| format!("logo{n}")).collect();
-    let mut emojis: Vec<(&str, u64)> = others
-        .iter()
-        .enumerate()
-        .map(|(n, name)| (name.as_str(), 1000 + n as u64))
-        .collect();
-    emojis.extend([(ALEX.as_str(), DAY_OLD), (BOB.as_str(), 2)]);
-    let (mut core, now) = heads_core(&emojis);
+    let (mut core, now) = at_the_limit(&[(ALEX.as_str(), DAY_OLD), (BOB.as_str(), 2)]);
     assert_eq!(
         handle(&mut core, joined("Alex"), now),
         [

@@ -317,22 +317,36 @@ impl Poster {
         replaces: Option<NonZeroU64>,
     ) -> Option<NonZeroU64> {
         let application = self.application.id().await?;
-        if let Some(old) = replaces {
-            let request = self
-                .client
-                .delete_application_emoji(application, Id::from(old));
-            if let Err(err) = send(&self.client, request).await {
-                telemetry::warn_failed!(err, "cannot delete a head emoji");
-            }
-        }
+        self.delete_head_emoji(application, replaces).await;
         let image = self.heads.emoji_image(uuid).await?;
         self.upload_emoji(application, uuid.as_str(), &image).await
     }
 
-    pub async fn upload_mark(&self, mark: Mark) -> Option<NonZeroU64> {
+    pub async fn upload_mark(
+        &self,
+        mark: Mark,
+        replaces: Option<NonZeroU64>,
+    ) -> Option<NonZeroU64> {
         let application = self.application.id().await?;
+        self.delete_head_emoji(application, replaces).await;
         let (_, image) = EMOJI_IMAGES.iter().find(|(name, _)| *name == mark.name())?;
         self.upload_emoji(application, mark.name(), image).await
+    }
+
+    async fn delete_head_emoji(
+        &self,
+        application: Id<ApplicationMarker>,
+        head: Option<NonZeroU64>,
+    ) {
+        let Some(head) = head else {
+            return;
+        };
+        let request = self
+            .client
+            .delete_application_emoji(application, Id::from(head));
+        if let Err(err) = send(&self.client, request).await {
+            telemetry::warn_failed!(err, "cannot delete a head emoji");
+        }
     }
 
     async fn upload_emoji(

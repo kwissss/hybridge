@@ -10,9 +10,9 @@ use super::setup::top;
 use super::*;
 
 // Full emoji IDs, which the test helpers keep as they are.
-const DONE_ID: u64 = 7_000_001;
-const TODO_ID: u64 = 7_000_002;
-const NEXT_ID: u64 = 7_000_003;
+pub(super) const DONE_ID: u64 = 7_000_001;
+pub(super) const TODO_ID: u64 = 7_000_002;
+pub(super) const NEXT_ID: u64 = 7_000_003;
 const DONE: &str = "<:setup_done:7000001>";
 const TODO: &str = "<:setup_todo:7000002>";
 const NEXT: &str = "<:setup_next:7000003>";
@@ -61,14 +61,14 @@ pub(super) fn long_marks_listed() -> Event {
     listed(&marks)
 }
 
-fn uploads(actions: &[Action]) -> Vec<&Action> {
+pub(super) fn uploads(actions: &[Action]) -> Vec<&Action> {
     actions
         .iter()
-        .filter(|action| matches!(action, Action::UploadMark(_)))
+        .filter(|action| matches!(action, Action::UploadMark { .. }))
         .collect()
 }
 
-fn uploaded(mark: Mark, id: Option<u64>) -> Event {
+pub(super) fn uploaded(mark: Mark, id: Option<u64>) -> Event {
     Event::MarkUploaded {
         mark,
         emoji: id.map(|id| NonZeroU64::new(id).unwrap()),
@@ -76,7 +76,7 @@ fn uploaded(mark: Mark, id: Option<u64>) -> Event {
 }
 
 // A fresh install, whose panel Manage Server opens as an admin's.
-fn fresh_core() -> Core {
+pub(super) fn fresh_core() -> Core {
     core_from(Settings::default())
 }
 
@@ -107,7 +107,10 @@ fn the_marks_that_the_app_lacks_are_uploaded_once_at_the_start() {
         Mark::Kicked,
         Mark::Left,
     ]
-    .map(Action::UploadMark);
+    .map(|mark| Action::UploadMark {
+        mark,
+        replaces: None,
+    });
     assert_eq!(uploads(&actions), lacking.iter().collect::<Vec<_>>());
     let mut again = fresh_core();
     assert_eq!(
@@ -335,44 +338,6 @@ fn a_pick_in_the_checklist_sets_the_guild_channel_as_the_channels_page_does() {
     let shown = top(panel_of(&from_overview));
     assert!(shown.contains("\n✅ Guild channel <#777>\n"), "{shown}");
     assert!(!shown.contains("<Guild channel>"), "{shown}");
-}
-
-// Discord's limit counts every emoji of the app, and only a head makes room for a head.
-#[test]
-fn a_head_never_takes_the_place_of_a_mark() {
-    let others: Vec<String> = (0..1995).map(|n| format!("logo{n}")).collect();
-    let mut emojis: Vec<(&str, u64)> = others
-        .iter()
-        .enumerate()
-        .map(|(n, name)| (name.as_str(), 1000 + n as u64))
-        .collect();
-    emojis.extend([(ALEX.as_str(), 1), (BOB.as_str(), 2)]);
-    let start = (
-        settings().with_login_notices(LoginNotices::On),
-        seen_members(&[(STEVE, "Steve", 1_600_000_000)]),
-    );
-    let (mut core, now) = ready_core_with(start);
-    core.handle(listed(&emojis), now);
-    for (mark, id) in [
-        (Mark::SetupDone, DONE_ID),
-        (Mark::SetupToDo, TODO_ID),
-        (Mark::SetupNext, NEXT_ID),
-    ] {
-        core.handle(uploaded(mark, Some(id)), now);
-    }
-    let actions = core.handle(line("Guild > Steve joined."), now);
-    let heads: Vec<&Action> = actions
-        .iter()
-        .filter(|action| matches!(action, Action::UploadHeadEmoji { .. }))
-        .collect();
-    let [Action::UploadHeadEmoji { replaces, .. }] = heads[..] else {
-        panic!("{actions:?}");
-    };
-    let replaced = replaces.map(NonZeroU64::get);
-    assert!(
-        replaced.is_some_and(|id| ![DONE_ID, TODO_ID, NEXT_ID].contains(&id)),
-        "{replaced:?}"
-    );
 }
 
 fn alerts_and_posts(actions: Vec<Action>) -> Vec<Action> {

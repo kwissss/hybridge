@@ -41,7 +41,7 @@ fn the_page_marks_that_the_app_lacks_are_uploaded_at_the_start() {
     let actions = core.handle(listed(&MARKS), Instant::now());
     let uploads: Vec<&Action> = actions
         .iter()
-        .filter(|action| matches!(action, Action::UploadMark(_)))
+        .filter(|action| matches!(action, Action::UploadMark { .. }))
         .collect();
     let lacking = [
         Mark::PageMembers,
@@ -67,7 +67,10 @@ fn the_page_marks_that_the_app_lacks_are_uploaded_at_the_start() {
         Mark::PageNews,
         Mark::PageHypixel,
     ]
-    .map(Action::UploadMark);
+    .map(|mark| Action::UploadMark {
+        mark,
+        replaces: None,
+    });
     assert_eq!(uploads, lacking.iter().collect::<Vec<_>>());
 }
 

@@ -184,7 +184,8 @@ pub(super) struct Marks(HashMap<Mark, NonZeroU64>);
 
 impl Core {
     // Without the list, an upload could make a second emoji of a name, so the bridge keeps the
-    // Unicode emojis for the run.
+    // Unicode emojis for the run. The heads must be listed first, so the uploads count against
+    // the limit.
     pub(super) fn marks_listed(&mut self, emojis: Option<&[HeadEmoji]>) -> Vec<Action> {
         let Some(emojis) = emojis else {
             return Vec::new();
@@ -195,7 +196,10 @@ impl Core {
                 Some(emoji) => {
                     self.marks.0.insert(mark, emoji.id);
                 }
-                None => actions.push(Action::UploadMark(mark)),
+                None => actions.extend(
+                    self.room_for_mark()
+                        .map(|replaces| Action::UploadMark { mark, replaces }),
+                ),
             }
         }
         actions
@@ -204,8 +208,8 @@ impl Core {
     pub(super) fn mark_uploaded(&mut self, mark: Mark, emoji: Option<NonZeroU64>) {
         if let Some(id) = emoji {
             self.marks.0.insert(mark, id);
-            self.other_emoji_added();
         }
+        self.mark_upload_ended(emoji.is_some());
     }
 
     pub(super) fn mark(&self, mark: Mark) -> String {

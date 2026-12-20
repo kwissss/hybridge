@@ -104,9 +104,8 @@ impl Core {
             Event::WebhookRefused(tag) => self.post_refused(tag, now),
             Event::Written(result) => self.written(result),
             Event::HeadEmojis(emojis) => {
-                let actions = self.marks_listed(emojis.as_deref());
-                self.head_emojis_listed(emojis);
-                actions
+                self.head_emojis_listed(emojis.as_deref());
+                self.marks_listed(emojis.as_deref())
             }
             Event::HeadEmojiUploaded { uuid, emoji } => {
                 self.head_emoji_uploaded(uuid, emoji);
