@@ -47,6 +47,8 @@ pub const RECONNECT: Definition = Definition {
     link_hint: false,
 };
 
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 pub(super) const COMMANDS: &[Definition] = &[STATUS, HELP, RECONNECT];
 
 fn status(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
@@ -138,7 +140,7 @@ fn waiting(queued: usize) -> String {
 
 fn status_line(minecraft: bool, discord: bool, uptime: Duration, queued: usize) -> String {
     let mut line = format!(
-        "Hypixel {}, Discord {}, up {}",
+        "Hypixel {}, Discord {}, up {}, version {VERSION}",
         state(minecraft),
         state(discord),
         duration(uptime)
@@ -151,7 +153,7 @@ fn status_line(minecraft: bool, discord: bool, uptime: Duration, queued: usize) 
 
 fn status_card(minecraft: bool, discord: bool, uptime: Duration, queued: usize) -> Card {
     let mut description = format!(
-        "Hypixel: {}\nDiscord: {}\nUptime: {}",
+        "Hypixel: {}\nDiscord: {}\nUptime: {}\nVersion: {VERSION}",
         state(minecraft),
         state(discord),
         duration(uptime)

@@ -35,14 +35,18 @@ fn status_counts_the_discord_messages_that_wait_on_the_card_and_in_the_game() {
             "t1",
             answer(
                 "Status",
-                "Hypixel: connected\nDiscord: connected\nUptime: 1h 2m\n1 line waiting to send",
+                &format!(
+                    "Hypixel: connected\nDiscord: connected\nUptime: 1h 2m\nVersion: {VERSION}\n1 line waiting to send"
+                ),
                 GREEN
             ),
             false
         )
     );
     let sent = sends_over_time(&mut core, actions, at);
-    let expected = gc("Hypixel connected, Discord connected, up 1h 2m, 1 line waiting to send.");
+    let expected = gc(&format!(
+        "Hypixel connected, Discord connected, up 1h 2m, version {VERSION}, 1 line waiting to send."
+    ));
     assert!(sent.contains(&expected), "{sent:?}");
 }
 
@@ -55,7 +59,7 @@ fn slash_status_answers_at_once() {
             "t1",
             answer(
                 "Status",
-                "Hypixel: connected\nDiscord: connected\nUptime: 5s",
+                &format!("Hypixel: connected\nDiscord: connected\nUptime: 5s\nVersion: {VERSION}"),
                 GREEN
             ),
             false
@@ -81,7 +85,7 @@ fn status_shows_the_two_largest_parts_of_the_uptime() {
         let actions = core.handle(slash_in(GUILD_CHANNEL, "status", None), at);
         let sent = sends_over_time(&mut core, actions, at);
         let expected = gc(&format!(
-            "Hypixel connected, Discord connected, up {uptime}."
+            "Hypixel connected, Discord connected, up {uptime}, version {VERSION}."
         ));
         assert!(sent.contains(&expected), "{seconds}: {sent:?}");
     }
@@ -178,7 +182,7 @@ fn slash_cooldown_answers_only_the_user() {
             "t4",
             answer(
                 "Status",
-                "Hypixel: connected\nDiscord: connected\nUptime: 15s",
+                &format!("Hypixel: connected\nDiscord: connected\nUptime: 15s\nVersion: {VERSION}"),
                 GREEN
             ),
             false
@@ -233,7 +237,9 @@ fn slash_commands_in_a_bridge_channel_also_answer_in_game() {
                 "t1",
                 answer(
                     "Status",
-                    "Hypixel: connected\nDiscord: connected\nUptime: 5s",
+                    &format!(
+                        "Hypixel: connected\nDiscord: connected\nUptime: 5s\nVersion: {VERSION}"
+                    ),
                     GREEN
                 ),
                 false
@@ -244,7 +250,7 @@ fn slash_commands_in_a_bridge_channel_also_answer_in_game() {
             [
                 Action::SendInGame(format!("{prefix} Alice: /status")),
                 Action::SendInGame(format!(
-                    "{prefix} Hypixel connected, Discord connected, up 5s."
+                    "{prefix} Hypixel connected, Discord connected, up 5s, version {VERSION}."
                 )),
             ]
         );
@@ -275,7 +281,9 @@ fn slash_commands_show_in_game_only_from_bridge_channels_and_for_members() {
             "status",
             vec![
                 gc("Alice: /status"),
-                gc("Hypixel connected, Discord connected, up 5s."),
+                gc(&format!(
+                    "Hypixel connected, Discord connected, up 5s, version {VERSION}."
+                )),
             ],
         ),
         (OTHER_CHANNEL, "status", vec![]),

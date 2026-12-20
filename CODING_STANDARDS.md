@@ -16,7 +16,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | rustfmt formats the code | `mise run fmt`, the `hk` pre-commit hook, CI |
 | clippy has no warnings | `mise run clippy`, the `hk` pre-commit hook, CI |
 | All tests pass | `mise run test`, CI |
-| Dependencies pass the license and advisory rules | `mise run deny`, CI |
+| Dependencies pass the license and advisory rules | `mise run deny`, CI, and a weekly advisory scan |
 | Workflows pass actionlint and zizmor | `mise run actionlint`, `mise run zizmor`, the `hk` pre-commit hook, CI |
 | Shell scripts pass shellcheck | `mise run shellcheck`, the `hk` pre-commit hook, CI |
 | The image starts as another user with a read-only root filesystem | `mise run image-test`, CI |

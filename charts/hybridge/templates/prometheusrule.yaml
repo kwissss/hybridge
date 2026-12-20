@@ -1,0 +1,45 @@
+{{- if .Values.monitoring.prometheusRule.enabled }}
+{{- $selector := printf "namespace=%q, job=%q" .Release.Namespace (include "hybridge.fullname" .) }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "hybridge.fullname" . }}
+  labels:
+    {{- include "hybridge.labels" . | nindent 4 }}
+    {{- with .Values.monitoring.prometheusRule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: hybridge
+      rules:
+        - alert: HybridgeDisconnected
+          expr: hybridge_connected{ {{- $selector -}} } == 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Hybridge has been disconnected from {{ "{{ $labels.side }}" }} for 10 minutes.
+        # The counter appears with its first failed write, which increase() cannot see.
+        - alert: HybridgeDatabaseWritesFailing
+          expr: >-
+            increase(hybridge_database_failed_writes_total{ {{- $selector -}} }[15m]) > 0
+            or (hybridge_database_failed_writes_total{ {{- $selector -}} }
+            unless hybridge_database_failed_writes_total{ {{- $selector -}} } offset 15m)
+          labels:
+            severity: critical
+          annotations:
+            summary: Hybridge cannot write to its database, and a restart loses the changes.
+        - alert: HybridgeBridgeAccountMuted
+          expr: hybridge_bridge_account_muted{ {{- $selector -}} } == 1
+          labels:
+            severity: warning
+          annotations:
+            summary: Hypixel muted the bridge account, so nothing reaches guild chat.
+        - alert: HybridgeBridgeAccountOutsideGuild
+          expr: hybridge_bridge_account_in_guild{ {{- $selector -}} } == 0
+          labels:
+            severity: warning
+          annotations:
+            summary: The bridge account is in no guild, so nothing is relayed.
+{{- end }}

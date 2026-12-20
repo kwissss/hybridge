@@ -1,0 +1,30 @@
+suite: prometheus rule
+templates:
+  - templates/prometheusrule.yaml
+set:
+  discord.existingSecret: hybridge-discord
+release:
+  name: hybridge
+  namespace: bridge
+tests:
+  - it: needs no Prometheus CRD by default
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: alerts only on the metrics of its own release
+    set:
+      monitoring.prometheusRule.enabled: true
+      monitoring.prometheusRule.labels:
+        release: prometheus
+    asserts:
+      - isKind:
+          of: PrometheusRule
+      - equal:
+          path: metadata.labels.release
+          value: prometheus
+      - equal:
+          path: spec.groups[0].rules[0].expr
+          value: hybridge_connected{namespace="bridge", job="hybridge"} == 0
+      - equal:
+          path: spec.groups[0].rules[0].annotations.summary
+          value: Hybridge has been disconnected from {{ $labels.side }} for 10 minutes.

@@ -33,7 +33,7 @@ Commands work as slash commands, and with the prefix in the game and the bridge 
 | `skills <player> [skill]`, `catacombs <player> [class]`, `slayer <player> [slayer]` | shows skills, Catacombs, or slayer levels |
 | `online [rank] [count]` | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
 | `boop <player>` | boops a player on Hypixel |
-| `status` | shows the connections and the uptime |
+| `status` | shows the connections, the uptime, and the version |
 | `help` | lists the commands |
 | `/config [area]` | opens the settings panel |
 | `/reconnect`, `/logout` | starts a new Minecraft session, or logs the bridge account out, for admins |
@@ -91,13 +91,18 @@ Hypixel lets a rank kick, mute, promote, and demote members only up to its own r
 
 Hybridge reads the permissions of its rank with `/g mypermissions` after each login and join. When a permission is missing, or Hypixel refuses a feature for it, `/config` shows the feature as disabled and names the permission.
 
+On the first deployment, give the bridge account only Officer Chat. When the relay works, give it the other permissions for the features that you want. Until then, those features stay off.
+
+On the Limits page of `/config`, admins can make a kick, a ban, or a demotion wait until another officer or an admin approves it. A guild can turn this on so that one officer account alone cannot kick, ban, or demote.
+
 ### Discord bot
 
 1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications/select/bot) and copy the bot token.
-2. Under "Privileged Gateway Intents", turn on the Message Content intent. For auto-links, also turn on the Server Members intent.
-3. Invite the bot to your server with the OAuth2 scope `bot`.
-4. In the bridge channels, let it view the channel, send messages, read the message history, and add reactions. For the chat look that posts as the player, also give it Manage Webhooks there. Without it, Hybridge posts the lines as embeds and sends an alert.
-5. For the role sync, give it Manage Roles and Manage Nicknames, and move its role above the synced roles.
+2. On the Bot page, turn off Public Bot, so that only you can add the bot to a server. Hybridge registers its commands in each server that the bot joins, and until setup, the first server where `/config` opens becomes the bridge's server.
+3. Under "Privileged Gateway Intents", turn on the Message Content intent. For auto-links, also turn on the Server Members intent.
+4. Invite the bot to your server with the OAuth2 scope `bot`.
+5. In the bridge channels, let it view the channel, send messages, read the message history, and add reactions. For the chat look that posts as the player, also give it Manage Webhooks there. Without it, Hybridge posts the lines as embeds and sends an alert.
+6. For the role sync, give it Manage Roles and Manage Nicknames, and move its role above the synced roles.
 
 When the bot lacks a permission or a channel that a feature needs, `/config` shows the feature as disabled until the bot has it.
 
@@ -192,11 +197,11 @@ Each variable also has a `_FILE` form that reads the value from a file. If a var
 
 ## Operations
 
-- Logs are JSON lines on stdout.
+- Logs are JSON lines on stdout. At the start, they name the version of Hybridge.
 - For each line that Hybridge sends to the game, the logs show its kind, such as `gc` or `g kick`, and its player if it has one. The text of the line is logged only at debug level (`RUST_LOG=info,opentelemetry_sdk=warn,hybridge::minecraft=debug`), because it can hold guild chat and officer chat.
 - At debug level (`RUST_LOG=info,opentelemetry_sdk=warn,hybridge::discord::http=debug`), the logs show each request to Discord with its method, route, status, and duration, so a slow request shows.
 - Logs include each game line that Hybridge does not understand (`hybridge::unhandled`, which `RUST_LOG=info,opentelemetry_sdk=warn,hybridge::unhandled=off` turns off). To help Hybridge learn those lines, [open an issue](https://github.com/kwissss/hybridge/issues/new) with them.
-- Port 8080 serves `/health`, `/healthz/liveness`, and `/healthz/readiness`. Hybridge is ready while both connections are up. During a stop, the endpoints keep answering and report not ready.
+- Port 8080 serves `/health`, `/healthz/liveness`, and `/healthz/readiness`. Hybridge is ready while both connections are up. It is live until its core handles no event for 5 minutes. Then `/healthz/liveness` answers 503, so Kubernetes restarts it. During a stop, the endpoints keep answering and report not ready.
 - Port 9090 serves Prometheus metrics at `/metrics`. The metrics are listed under [OpenTelemetry](#opentelemetry).
 - The database `hybridge.db` holds the Microsoft refresh token, so protect its backups like the bridge account.
 - If Hybridge cannot write to the database, for example because the disk is full, it posts an alert in the log channel, and another one when a write works again. Until then, changes stay in memory, and a restart loses them.
@@ -274,6 +279,8 @@ An event that Hybridge handles, such as a chat line or a slash command, starts a
 | `hybridge_hypixel_rate_limit_remaining` | gauge | the requests left for the Hypixel API key until its limit resets |
 
 The two bridge account metrics have no value until Hypixel shows how the account stands, and the rate limit metric has none until the first request to Hypixel. In a path, IDs, tokens, and emoji are replaced, for example `/channels/{id}/messages`, so each metric has few series. Over OTLP, the metric names use dots, such as `hybridge.connected`.
+
+On Kubernetes, `monitoring.prometheusRule.enabled` in the Helm chart adds alerts for a connection that stays lost for 10 minutes, failed database writes, and a bridge account that is muted or outside a guild.
 
 ## Releases
 

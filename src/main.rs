@@ -5,6 +5,7 @@ mod discord;
 mod effects;
 mod heads;
 mod instruments;
+mod liveness;
 mod microsoft_login;
 mod minecraft;
 mod spans;
@@ -38,6 +39,7 @@ use crate::discord::post::Poster;
 use crate::effects::Effects;
 use crate::heads::Heads;
 use crate::instruments::Instruments;
+use crate::liveness::Heartbeat;
 use crate::store::Store;
 use crate::telemetry::Telemetry;
 
@@ -96,6 +98,7 @@ async fn main() -> ExitCode {
         }
     };
     drop(stdout);
+    info!(version = env!("CARGO_PKG_VERSION"), "starting Hybridge");
     log_config(&config);
     if config.setting(Key::GuildChannel).0 == &SettingValue::Channel(None) {
         warn!(
@@ -104,6 +107,7 @@ async fn main() -> ExitCode {
     }
 
     let readiness = Arc::new(AtomicBool::new(false));
+    let heartbeat = Arc::new(Heartbeat::new(Instant::now()));
     // Hypixel answers a command such as /g online with a burst of lines, and the queue holds
     // many bursts while the core is behind. See docs/standards/code.md for who waits for room.
     let (events, events_rx) = mpsc::channel(1024);
@@ -193,13 +197,19 @@ async fn main() -> ExitCode {
         }
         .instrument(listing),
     );
-    let mut core_task = tokio::spawn(run_core(core, events_rx, priority_rx, effects));
+    let mut core_task = tokio::spawn(run_core(
+        core,
+        events_rx,
+        priority_rx,
+        effects,
+        heartbeat.clone(),
+    ));
 
     let (stop_serving, serving) = watch::channel(());
     let health = serve(
         "health",
         HEALTH_PORT,
-        health_router(readiness.clone()),
+        health_router(readiness.clone(), heartbeat),
         serving.clone(),
     );
     let metrics = config.metrics.enabled.value.then(|| {
@@ -311,6 +321,7 @@ async fn run_core(
     mut events: mpsc::Receiver<Event>,
     mut priority: mpsc::UnboundedReceiver<(Event, SpanContext)>,
     mut effects: Effects,
+    heartbeat: Arc<Heartbeat>,
 ) {
     let mut traces = spans::Traces::default();
     let mut ticks = tokio::time::interval(Duration::from_millis(100));
@@ -350,6 +361,7 @@ async fn run_core(
             .await;
         }
         effects.instruments.event(name, now.elapsed());
+        heartbeat.beat(Instant::now());
         if stop {
             return;
         }
@@ -380,21 +392,29 @@ async fn serve(
         .await
 }
 
-fn health_router(readiness: Arc<AtomicBool>) -> Router {
+fn health_router(readiness: Arc<AtomicBool>, heartbeat: Arc<Heartbeat>) -> Router {
     let health = readiness.clone();
+    let beats = heartbeat.clone();
     Router::new()
         .route(
             "/health",
             get(move || async move {
                 let ready = health.load(Ordering::Relaxed);
+                let live = beats.live(Instant::now());
                 (
                     ready_code(ready),
                     [(header::CONTENT_TYPE, "application/json")],
-                    format!(r#"{{"live":true,"ready":{ready}}}"#),
+                    format!(r#"{{"live":{live},"ready":{ready}}}"#),
                 )
             }),
         )
-        .route("/healthz/liveness", get(|| async { "live" }))
+        .route(
+            "/healthz/liveness",
+            get(move || async move {
+                let live = heartbeat.live(Instant::now());
+                (ready_code(live), if live { "live" } else { "not live" })
+            }),
+        )
         .route(
             "/healthz/readiness",
             get(move || async move {
