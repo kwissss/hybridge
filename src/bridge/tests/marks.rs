@@ -50,6 +50,17 @@ pub(super) fn marks_listed() -> Event {
     listed(&[&MARKS[..], &PAGE_MARKS].concat())
 }
 
+// Every mark uploaded under a 19-digit ID, as long as Discord's IDs get, so text shows its marks
+// at their longest.
+pub(super) fn long_marks_listed() -> Event {
+    let marks: Vec<(&str, u64)> = Mark::ALL
+        .iter()
+        .zip(1_200_000_000_000_000_000..)
+        .map(|(mark, id)| (mark.name(), id))
+        .collect();
+    listed(&marks)
+}
+
 fn uploads(actions: &[Action]) -> Vec<&Action> {
     actions
         .iter()

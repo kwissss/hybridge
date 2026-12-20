@@ -1,5 +1,6 @@
 use super::auto_links::directory_knows;
 use super::guild_notifications::{LEVEL_UP, guild_news};
+use super::marks::long_marks_listed;
 use super::members_page::{feed, four_members, list_of, listed};
 use super::own_permissions::read_sent;
 use super::*;
@@ -132,6 +133,20 @@ fn a_guild_of_125_members_with_the_longest_names_fits_in_one_message() {
         assert!(card.sections[1].contains(&format!("🟢 {name}")), "{name}");
     }
     // Discord allows 4000 characters of text in a message with layout components.
+    assert!(text_length(card) <= 4000, "{}", text_length(card));
+}
+
+#[test]
+fn online_names_with_uploaded_marks_end_in_a_count_of_the_rest_within_the_text_limit() {
+    let (names, list) = full_guild(|index| format!("LongestNameN{index:04}"));
+    let (mut core, later) = full_guild_core(&names, list);
+    core.handle(long_marks_listed(), later);
+    let actions = core.handle(slash("list", 9, "t1"), later);
+    let card = card_of(&actions);
+    // Each name takes 48 bytes with its mark and the comma before it, so 81 fit after the 41 of
+    // the summary, the heading, and room for the last line.
+    let last = "<:online:1200000000000000003> LongestNameN0080\nand 44 more.";
+    assert!(card.sections[1].ends_with(last), "{}", card.sections[1]);
     assert!(text_length(card) <= 4000, "{}", text_length(card));
 }
 

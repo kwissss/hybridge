@@ -1,5 +1,5 @@
 use super::auto_ranks::rule;
-use super::head_emojis::listed as listed_emojis;
+use super::marks::long_marks_listed;
 use super::members_page::{BRIDGE_ACCOUNT, feed, list_of, listed, officer_opens};
 use super::panel::{member_press, panel_of, panel_press, text};
 use super::player_directory::guild_with;
@@ -340,12 +340,7 @@ fn full_rows(count: usize) -> (Core, Instant, Panel, Vec<String>) {
         ..seen_members(&seen)
     };
     let (mut core, now) = ready_core_with(kept);
-    let marks: Vec<(&str, u64)> = Mark::ALL
-        .iter()
-        .zip(1_200_000_000_000_000_000..)
-        .map(|(mark, id)| (mark.name(), id))
-        .collect();
-    core.handle(listed_emojis(&marks), now);
+    core.handle(long_marks_listed(), now);
     let opened = core.handle(
         member_press("open:members", &[], &[ADMIN_ROLE], false, "t1"),
         now,
