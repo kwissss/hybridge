@@ -33,8 +33,8 @@ pub(crate) const SECONDS: [f64; 14] = [
 ];
 
 // The target of a log line that holds the Microsoft login code, which logs in any account that
-// uses it as the bridge account until it expires. The logs keep the line for the admin, and the
-// trace export drops it.
+// uses it as the bridge account until it expires. The logs on stdout keep the line for the admin,
+// and the trace and log exports drop it.
 pub const LOGIN_CODE: &str = "hybridge::login_code";
 
 // The flush at shutdown must fit in the time that Docker and Kubernetes give after SIGTERM.
@@ -123,7 +123,7 @@ fn own_span_or_event(metadata: &Metadata) -> bool {
 
 // azalea's login crate logs the raw answers of Microsoft, Xbox Live, and Minecraft at trace,
 // with the access and refresh tokens. Its events attach to the microsoft_login span, so the trace
-// export drops them whatever RUST_LOG says.
+// and log exports drop them whatever RUST_LOG says.
 fn not_the_login_tokens(metadata: &Metadata) -> bool {
     !metadata.target().starts_with("azalea_auth")
 }
@@ -137,6 +137,14 @@ fn traces<S: Subscriber + for<'a> LookupSpan<'a>>(tracer: SdkTracer) -> impl Lay
                 && not_the_login_tokens(metadata)
                 && metadata.target() != LOGIN_CODE
         }))
+}
+
+fn logs<S: Subscriber + for<'a> LookupSpan<'a>>(provider: &SdkLoggerProvider) -> impl Layer<S> {
+    OpenTelemetryTracingBridge::new(provider).with_filter(filter_fn(|metadata| {
+        not_the_exporter(metadata)
+            && not_the_login_tokens(metadata)
+            && metadata.target() != LOGIN_CODE
+    }))
 }
 
 impl Telemetry {
@@ -186,9 +194,7 @@ impl Telemetry {
         let traces = tracer
             .as_ref()
             .map(|provider| traces(provider.tracer("hybridge")));
-        let logs = logger.as_ref().map(|provider| {
-            OpenTelemetryTracingBridge::new(provider).with_filter(filter_fn(not_the_exporter))
-        });
+        let logs = logger.as_ref().map(logs);
         let meter = meter.build();
         global::set_meter_provider(meter.clone());
         tracing_subscriber::registry()
@@ -390,11 +396,28 @@ pub fn failed_write(what: &'static str) {
 #[cfg(test)]
 mod tests {
     use opentelemetry::trace::TracerProvider;
+    use opentelemetry_sdk::logs::{InMemoryLogExporter, SdkLoggerProvider};
     use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider};
     use tracing::{info, info_span, trace};
     use tracing_subscriber::layer::SubscriberExt;
 
-    use super::{LOGIN_CODE, traces};
+    use super::{LOGIN_CODE, logs, traces};
+
+    // What the login logs, with the code and a token that no export may hold.
+    fn log_the_login() {
+        info_span!("microsoft_login").in_scope(|| {
+            info!(
+                target: LOGIN_CODE,
+                link = "https://www.microsoft.com/link?otc=ABCD1234",
+                "open the link"
+            );
+            trace!(
+                target: "azalea_auth::auth",
+                "access token response: {{\"access_token\":\"EwB4SECRET\"}}"
+            );
+            info!("waiting for the login");
+        });
+    }
 
     #[test]
     fn the_login_code_and_the_tokens_stay_out_of_the_exported_traces() {
@@ -403,20 +426,7 @@ mod tests {
             .with_simple_exporter(exporter.clone())
             .build();
         let subscriber = tracing_subscriber::registry().with(traces(provider.tracer("test")));
-        tracing::subscriber::with_default(subscriber, || {
-            info_span!("microsoft_login").in_scope(|| {
-                info!(
-                    target: LOGIN_CODE,
-                    link = "https://www.microsoft.com/link?otc=ABCD1234",
-                    "open the link"
-                );
-                trace!(
-                    target: "azalea_auth::auth",
-                    "access token response: {{\"access_token\":\"EwB4SECRET\"}}"
-                );
-                info!("waiting for the login");
-            });
-        });
+        tracing::subscriber::with_default(subscriber, log_the_login);
         let spans = exporter
             .get_finished_spans()
             .expect("the exporter keeps the spans");
@@ -426,6 +436,28 @@ mod tests {
             .collect();
         assert_eq!(events, ["waiting for the login"]);
         let exported = format!("{spans:?}");
+        assert!(!exported.contains("ABCD1234"), "{exported}");
+        assert!(!exported.contains("EwB4SECRET"), "{exported}");
+    }
+
+    // The log export takes no level filter of its own, so whatever RUST_LOG enables reaches it.
+    #[test]
+    fn the_login_code_and_the_tokens_stay_out_of_the_exported_logs() {
+        let exporter = InMemoryLogExporter::default();
+        let provider = SdkLoggerProvider::builder()
+            .with_simple_exporter(exporter.clone())
+            .build();
+        let subscriber = tracing_subscriber::registry().with(logs(&provider));
+        tracing::subscriber::with_default(subscriber, log_the_login);
+        let exported = exporter
+            .get_emitted_logs()
+            .expect("the exporter keeps the logs");
+        let bodies: Vec<String> = exported
+            .iter()
+            .map(|log| format!("{:?}", log.record.body()))
+            .collect();
+        assert_eq!(bodies, [r#"Some(String(Owned("waiting for the login")))"#]);
+        let exported = format!("{exported:?}");
         assert!(!exported.contains("ABCD1234"), "{exported}");
         assert!(!exported.contains("EwB4SECRET"), "{exported}");
     }
