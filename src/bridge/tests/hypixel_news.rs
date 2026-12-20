@@ -240,7 +240,7 @@ fn a_new_version_from_the_last_day_posts_once() {
         vec![
             card(
                 GREEN,
-                "### SkyBlock was updated to 0\\.28.0.12\nServers may restart."
+                "### SkyBlock was updated to 0.28.0.12\nServers may restart."
             ),
             gc("SkyBlock was updated to 0,28,0,12. Servers may restart."),
         ]
