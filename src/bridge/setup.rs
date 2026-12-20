@@ -57,14 +57,19 @@ impl Recommended {
         }
     }
 
-    pub(super) fn area(self) -> Area {
+    // The API key is no setting of the panel.
+    fn key(self) -> Option<Key> {
         match self {
-            Recommended::LogChannel => Key::LogChannel.page(),
-            Recommended::OfficerChannel => Key::OfficerChannel.page(),
-            Recommended::OfficerRoles => Key::OfficerRoles.page(),
-            Recommended::AdminRoles => Key::AdminRoles.page(),
-            Recommended::ApiKey => Area::BridgeTopic,
+            Recommended::LogChannel => Some(Key::LogChannel),
+            Recommended::OfficerChannel => Some(Key::OfficerChannel),
+            Recommended::OfficerRoles => Some(Key::OfficerRoles),
+            Recommended::AdminRoles => Some(Key::AdminRoles),
+            Recommended::ApiKey => None,
         }
+    }
+
+    pub(super) fn area(self) -> Area {
+        self.key().map_or(Area::BridgeTopic, Key::page)
     }
 }
 
@@ -201,12 +206,25 @@ impl Core {
         }
     }
 
-    // The first press of an item's button handles it, so its button goes away.
     pub(super) fn recommended_pressed(&mut self, item: Recommended) -> Vec<Action> {
         if self.recommended_pressed.contains(&item) {
             return Vec::new();
         }
         self.recommended_pressed.push(item);
+        vec![Action::Save(Part::RecommendedPressed(
+            self.recommended_pressed.clone(),
+        ))]
+    }
+
+    // A reset or a move took these settings back to their defaults, so the buttons of their
+    // items show again.
+    pub(super) fn recommended_reset(&mut self, keys: &[Key]) -> Vec<Action> {
+        let before = self.recommended_pressed.len();
+        self.recommended_pressed
+            .retain(|item| item.key().is_none_or(|key| !keys.contains(&key)));
+        if self.recommended_pressed.len() == before {
+            return Vec::new();
+        }
         vec![Action::Save(Part::RecommendedPressed(
             self.recommended_pressed.clone(),
         ))]
@@ -227,7 +245,7 @@ impl Core {
         let Some(name) = self.bridge_account.name() else {
             return Vec::new();
         };
-        let text = format!("✅ Logged in as **{name}**");
+        let text = format!("{} Logged in as **{name}**", self.mark(Mark::Success));
         self.edit_login_replies(|| Card::titled(LOGIN, &text, GREEN), now)
     }
 
@@ -254,7 +272,7 @@ impl Core {
 
     // The core keeps the replies only in memory, so after a restart nothing could edit them.
     pub(super) fn stopping_login_replies(&mut self, now: Instant) -> Vec<Action> {
-        let text = "The bridge restarted, so this code no longer works. Press Log in again to get a new code.";
+        let text = "The bridge stopped, so this code no longer works. Press Log in again to get a new code.";
         self.edit_login_replies(|| failure_card(LOGIN, text), now)
     }
 

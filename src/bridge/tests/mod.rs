@@ -69,6 +69,7 @@ mod login_replies;
 mod logout;
 mod lookup_fetches;
 mod lookups;
+mod mark_slots;
 mod marks;
 mod member_card;
 mod member_card_buttons;

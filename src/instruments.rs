@@ -151,7 +151,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::Post { .. } => "post",
         Action::DirectMessage { .. } => "direct_message",
         Action::UploadHeadEmoji { .. } => "upload_head_emoji",
-        Action::UploadMark(_) => "upload_mark",
+        Action::UploadMark { .. } => "upload_mark",
         Action::EditMessage { .. } => "edit_message",
         Action::DeleteMessage { .. } => "delete_message",
         Action::SetAccountState(_) => "set_account_state",

@@ -278,9 +278,11 @@ impl Core {
                 }
             }
             Control::ConfirmReset(area) => {
-                for key in area.keys() {
+                let keys = area.keys();
+                for &key in &keys {
                     actions.extend(self.change(id, key, key.default_value(), &press, now));
                 }
+                actions.extend(self.recommended_reset(&keys));
             }
             Control::Rank(rank) => {
                 let mut ranks = self.settings.rank_roles().to_vec();

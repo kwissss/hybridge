@@ -31,7 +31,6 @@ pub(crate) enum LoginError {
     Expired,
     // The step names the failure on the trace.
     Failed { step: &'static str, problem: String },
-    // The bridge stops.
     Stopped,
 }
 
@@ -221,19 +220,20 @@ async fn microsoft_token(
         "Microsoft login: open the link and log in with the bridge account"
     );
     let _ = events.send(Event::LoginPrompt(link)).await;
-    let step = "get_ms_auth_token";
-    let token = azalea_call(step, auth::get_ms_auth_token(http, code, None))
+    let token = azalea_call(AUTH_TOKEN_STEP, auth::get_ms_auth_token(http, code, None))
         .await
         .map_err(auth_token_failed)?;
     write_token_cache(store, &token).await;
     Ok(token)
 }
 
+const AUTH_TOKEN_STEP: &str = "get_ms_auth_token";
+
 // azalea gives up waiting for the login once the login code expires.
 pub(crate) fn auth_token_failed(err: GetMicrosoftAuthTokenError) -> LoginError {
     match err {
         GetMicrosoftAuthTokenError::Timeout => LoginError::Expired,
-        err => microsoft_failed("get_ms_auth_token", err),
+        err => microsoft_failed(AUTH_TOKEN_STEP, err),
     }
 }
 

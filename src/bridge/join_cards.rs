@@ -116,7 +116,7 @@ impl Core {
         }
         let mut sections = vec![format!(
             "## {} Join request\n**{}** wants to join the guild.",
-            self.mark(Mark::Request),
+            self.mark(Mark::JoinRequest),
             OutsideText::from(player)
         )];
         sections.extend(facts.iter().cloned());
@@ -170,7 +170,7 @@ impl Core {
                 )
             }
         });
-        let level_mark = self.mark(Mark::Level);
+        let level_mark = self.mark(Mark::SkyBlockLevel);
         match level {
             Some(Ok(level)) => lines.push(format!("{level_mark} SkyBlock level {level}.")),
             Some(Err(text)) => {

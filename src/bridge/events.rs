@@ -375,8 +375,12 @@ pub enum Action {
         uuid: PlayerUuid,
         replaces: Option<NonZeroU64>,
     },
-    // Uploads the image of a mark as an application emoji. Event::MarkUploaded answers.
-    UploadMark(Mark),
+    // Uploads the image of a mark as an application emoji, after it deletes the head emoji that
+    // it replaces. Event::MarkUploaded answers.
+    UploadMark {
+        mark: Mark,
+        replaces: Option<NonZeroU64>,
+    },
     // A DM with a card, whose message ID nobody needs.
     DirectMessage {
         member: NonZeroU64,

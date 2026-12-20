@@ -96,3 +96,61 @@ fn an_officer_sees_no_recommended_list() {
     let shown = top(panel_of(&opened));
     assert!(!shown.contains("Recommended"), "{shown}");
 }
+
+fn pressed_saves(actions: &[Action]) -> Vec<&Vec<Recommended>> {
+    actions
+        .iter()
+        .filter_map(|action| match action {
+            Action::Save(Part::RecommendedPressed(items)) => Some(items),
+            _ => None,
+        })
+        .collect()
+}
+
+// The reset takes the log and officer channels back to none, so their buttons show again.
+#[test]
+fn a_reset_of_the_channels_brings_back_their_recommended_buttons() {
+    let kept = Kept {
+        recommended_pressed: vec![
+            Recommended::LogChannel,
+            Recommended::OfficerChannel,
+            Recommended::ApiKey,
+        ],
+        ..ranked_kept()
+    };
+    let (mut core, now) = ranked_core_with((settings().with_lookups(false), kept));
+    open(&mut core, now);
+    core.handle(panel_press("area:channels", &[], "b1"), now);
+    core.handle(panel_press("reset:channels", &[], "b2"), now);
+    let reset = core.handle(panel_press("confirm_reset:channels", &[], "b3"), now);
+    assert_eq!(
+        pressed_saves(&reset),
+        [&vec![Recommended::ApiKey]],
+        "{reset:?}"
+    );
+    let back = core.handle(panel_press("area:overview", &[], "b4"), now);
+    let shown = top(panel_of(&back));
+    assert!(
+        shown.contains("[Log channel][Officer channel]\n"),
+        "{shown}"
+    );
+}
+
+// The channels and roles of the old server mean nothing on the next one. The API key stays.
+#[test]
+fn a_move_to_another_server_brings_back_the_recommended_buttons_of_its_channels_and_roles() {
+    let kept = Kept {
+        recommended_pressed: vec![Recommended::OfficerRoles, Recommended::ApiKey],
+        bridge_server: Some(SERVER),
+        ..ranked_kept()
+    };
+    let (mut core, now) = ranked_core_with(kept);
+    open(&mut core, now);
+    core.handle(panel_press("move:server", &[], "b1"), now);
+    let moved = core.handle(panel_press("confirm_move:server", &[], "b2"), now);
+    assert_eq!(
+        pressed_saves(&moved),
+        [&vec![Recommended::ApiKey]],
+        "{moved:?}"
+    );
+}

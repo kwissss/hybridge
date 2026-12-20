@@ -39,6 +39,7 @@ struct Listed {
     // Emojis that are no heads count against the limit and stay.
     others: usize,
     uploading: HashSet<PlayerUuid>,
+    marks_uploading: usize,
     // An upload that failed is not tried again until the next start.
     failed: HashSet<PlayerUuid>,
 }
@@ -84,7 +85,7 @@ enum Ready {
 }
 
 impl Core {
-    pub(super) fn head_emojis_listed(&mut self, emojis: Option<Vec<HeadEmoji>>) {
+    pub(super) fn head_emojis_listed(&mut self, emojis: Option<&[HeadEmoji]>) {
         let Some(emojis) = emojis else {
             return;
         };
@@ -103,10 +104,21 @@ impl Core {
         self.head_emojis.listed = Some(listed);
     }
 
-    // An emoji that is no head, such as a setup mark, counts against the limit and stays.
-    pub(super) fn other_emoji_added(&mut self) {
+    // A mark always gets a place, so when the app is full, the least recently used head makes
+    // room for it: Some(the head to delete first, if one must go), or None without the list or
+    // when no head is left to make room.
+    pub(super) fn room_for_mark(&mut self) -> Option<Option<NonZeroU64>> {
+        let listed = self.head_emojis.listed.as_mut()?;
+        let room = listed.room()?;
+        listed.marks_uploading += 1;
+        Some(room)
+    }
+
+    // A mark that the app has now counts against the limit and stays.
+    pub(super) fn mark_upload_ended(&mut self, added: bool) {
         if let Some(listed) = &mut self.head_emojis.listed {
-            listed.others += 1;
+            listed.marks_uploading = listed.marks_uploading.saturating_sub(1);
+            listed.others += usize::from(added);
         }
     }
 
@@ -273,10 +285,11 @@ impl Core {
 }
 
 impl Listed {
-    // Room for one more head: Some(None) when there is room, Some(the emoji to delete first)
+    // Room for one more emoji: Some(None) when there is room, Some(the emoji to delete first)
     // when the least recently used head must go, or None when only other emojis fill the app.
     fn room(&mut self) -> Option<Option<NonZeroU64>> {
-        if self.heads.len() + self.others + self.uploading.len() < EMOJI_LIMIT {
+        let taken = self.heads.len() + self.others + self.uploading.len() + self.marks_uploading;
+        if taken < EMOJI_LIMIT {
             return Some(None);
         }
         let oldest = self.heads.iter().min_by_key(|(_, emoji)| emoji.used);
@@ -371,7 +384,7 @@ fn card_of(action: &mut Action) -> Option<&mut Card> {
         | Action::SyncRoles { .. }
         | Action::ReadMemberRoles { .. }
         | Action::UploadHeadEmoji { .. }
-        | Action::UploadMark(_)
+        | Action::UploadMark { .. }
         | Action::DeleteMessage { .. }
         | Action::SetAccountState(_)
         | Action::RelayedToGame(_)

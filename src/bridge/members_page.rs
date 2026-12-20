@@ -101,7 +101,9 @@ impl Core {
             self.members.found.insert(panel, part.into());
         }
         let page = self.members.pages.get(&panel).copied().unwrap_or(0);
-        if let Some(page) = Paging::new(self.members_by_rank().len(), page).turned(action) {
+        let members = self.members_by_rank();
+        let rows = self.member_rows(&members);
+        if let Some(page) = member_paging(&members, &rows, page).turned(action) {
             self.members.pages.insert(panel, page);
         }
         Answer::Redraw(vec![])
@@ -159,22 +161,18 @@ impl Core {
             .filter_map(|member| member.uuid)
             .filter(|uuid| matches!(self.presence(*uuid), Presence::Online))
             .count();
-        let paging = Paging::new(
-            members.len(),
-            self.members.pages.get(&panel).copied().unwrap_or(0),
-        );
+        let rows = self.member_rows(&members);
+        let page = self.members.pages.get(&panel).copied().unwrap_or(0);
+        let paging = member_paging(&members, &rows, page);
         let mut lines = vec![format!("{} members · {online} online now", members.len())];
         let mut heading = None;
         let shown = paging.shown(&members);
-        for member in shown {
+        for (member, row) in shown.iter().zip(paging.shown(&rows)) {
             if heading != Some(member.rank) {
                 heading = Some(member.rank);
-                lines.push(format!(
-                    "**{}**",
-                    member.rank.map_or("Rank not known yet", Rank::as_str)
-                ));
+                lines.push(rank_heading(member));
             }
-            lines.push(self.member_row(member));
+            lines.push(row.clone());
         }
         let state = self.guild_data.state();
         if state != GuildDataState::Unread
@@ -230,6 +228,13 @@ impl Core {
         ]
     }
 
+    fn member_rows(&self, members: &[Member]) -> Vec<String> {
+        members
+            .iter()
+            .map(|member| self.member_row(member))
+            .collect()
+    }
+
     // A pending member has no UUID yet, so nothing shows their last seen time or link.
     fn member_row(&self, member: &Member) -> String {
         let shown = &member.name;
@@ -258,6 +263,31 @@ impl Core {
         }
         row
     }
+}
+
+fn rank_heading(member: &Member) -> String {
+    format!(
+        "**{}**",
+        member.rank.map_or("Rank not known yet", Rank::as_str)
+    )
+}
+
+// Each row with its line break, and with the heading of its rank where the rank starts.
+fn member_paging(members: &[Member], rows: &[String], page: usize) -> Paging {
+    let lengths = members
+        .iter()
+        .zip(rows)
+        .enumerate()
+        .map(|(index, (member, row))| {
+            let starts = index == 0 || members[index - 1].rank != member.rank;
+            let heading = if starts {
+                rank_heading(member).len() + 1
+            } else {
+                0
+            };
+            row.len() + 1 + heading
+        });
+    Paging::new(lengths, page)
 }
 
 // A menu of members that opens the card of the picked one. Discord takes each ID once in a

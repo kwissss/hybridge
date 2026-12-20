@@ -1,10 +1,12 @@
 use super::auto_ranks::rule;
+use super::marks::long_marks_listed;
 use super::members_page::{BRIDGE_ACCOUNT, feed, list_of, listed, officer_opens};
 use super::panel::{member_press, panel_of, panel_press, text};
 use super::player_directory::guild_with;
 use super::purge::{LONG_AGO, listed_without_key, stay};
 use super::*;
 use crate::bridge::bans::Ban;
+use crate::bridge::inactivity::InactivityNotice;
 use crate::bridge::waitlist::WaitlistState;
 
 fn names(count: usize) -> Vec<String> {
@@ -301,4 +303,95 @@ fn a_list_of_sections_names_the_rest_that_does_not_fit() {
     .clone();
     assert_eq!(sections(&page), 10);
     assert!(text(&page).contains("-# And 2 more."), "{}", text(&page));
+}
+
+// Discord's limit for the text of a message with layout components.
+const TEXT: usize = 4000;
+
+// Every fact of a row filled in at its longest: a name that escapes each underscore, a link and
+// an uploaded mark with 19-digit IDs, a last seen time, an inactivity notice, and guild data.
+fn full_rows(count: usize) -> (Core, Instant, Panel, Vec<String>) {
+    let names: Vec<String> = (1..=count)
+        .map(|n| format!("A_B_C_D_E_F_G_{n:02}"))
+        .collect();
+    let uuids = uuids(count);
+    let discord = |n: usize| NonZeroU64::new(1_100_000_000_000_000_000 + n as u64).unwrap();
+    let seen: Vec<(PlayerUuid, &str, u64)> = uuids
+        .iter()
+        .zip(&names)
+        .map(|(uuid, name)| (*uuid, name.as_str(), LONG_AGO))
+        .collect();
+    let kept = Kept {
+        links: uuids
+            .iter()
+            .enumerate()
+            .map(|(n, uuid)| Link {
+                discord: discord(n),
+                uuid: *uuid,
+            })
+            .collect(),
+        inactivity_notices: (0..count)
+            .map(|n| InactivityNotice {
+                member: discord(n),
+                reason: String::new(),
+                until: unix_time(4_000_000_000),
+            })
+            .collect(),
+        ..seen_members(&seen)
+    };
+    let (mut core, now) = ready_core_with(kept);
+    core.handle(long_marks_listed(), now);
+    let opened = core.handle(
+        member_press("open:members", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
+    sends_over_time(&mut core, opened, now);
+    let later = now + Duration::from_secs(6);
+    let mut rows = guild_master();
+    for (rank, names) in ["Veteran", "Member"].iter().zip(names.chunks(count / 2)) {
+        rows.push(line(&format!("                             -- {rank} --")));
+        rows.extend(
+            names
+                .iter()
+                .map(|name| listed(&format!("[VIP] {name} ●  "), &[false])),
+        );
+    }
+    feed(&mut core, list_of(rows), later);
+    let experience: Vec<(PlayerUuid, u64)> = uuids.iter().map(|uuid| (*uuid, 1_234_567)).collect();
+    let answer = core.handle(
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild_with(&experience)),
+        later + Duration::from_secs(2),
+    );
+    (
+        core,
+        later + Duration::from_secs(2),
+        panel_in(&answer),
+        names,
+    )
+}
+
+#[test]
+fn each_page_of_full_member_rows_with_uploaded_marks_fits_in_discords_text_limit() {
+    let (mut core, now, first, names) = full_rows(60);
+    let row = "<:offline:1200000000000000004> A\\_B\\_C\\_D\\_E\\_F\\_G\\_01 · seen <t:1690000000:R> \
+               · <@1100000000000000000> · away until <t:4000000000:f> · 1,234,567 guild \
+               experience in 7 days · joined <t:1680000000:D>";
+    assert!(text(&first).contains(row), "{}", text(&first));
+    let mut pages = vec![first];
+    while turns(pages.last().unwrap())
+        .last()
+        .is_some_and(|(_, _, end)| !end)
+    {
+        let token = format!("b{}", pages.len());
+        pages.push(press(&mut core, "cfg:900:members:next", now, &token));
+    }
+    let shown: String = pages.iter().map(text).collect();
+    for name in &names {
+        assert!(shown.contains(&name.replace('_', "\\_")), "{name}");
+    }
+    for page in &pages {
+        let length = text(page).chars().count();
+        assert!(length <= TEXT, "{length}: {}", text(page));
+    }
 }

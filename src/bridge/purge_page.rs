@@ -119,7 +119,7 @@ impl Core {
             return Answer::Redraw(self.change(panel, Key::ProtectedRanks, new, press, now));
         }
         if let Some(review) = self.purge.review.as_mut()
-            && let Some(page) = Paging::new(review.members.len(), review.page).turned(action)
+            && let Some(page) = review_paging(review).turned(action)
         {
             review.page = page;
             return Answer::Redraw(vec![]);
@@ -163,7 +163,7 @@ fn review_blocks(panel: NonZeroU64, review: &Review) -> Vec<Block> {
         }
         return vec![Block::Text(text)];
     }
-    let paging = Paging::new(count, review.page);
+    let paging = review_paging(review);
     let mut lines = vec![if count == 1 {
         "**1 member fails the stay conditions.** Check the list first.".to_string()
     } else {
@@ -190,6 +190,11 @@ fn review_blocks(panel: NonZeroU64, review: &Review) -> Vec<Block> {
         Style::Danger,
     )]));
     blocks
+}
+
+fn review_paging(review: &Review) -> Paging {
+    let lengths = review.members.iter().map(|(_, row)| row.len() + 1);
+    Paging::new(lengths, review.page)
 }
 
 fn unseen_note(unseen: usize) -> String {
