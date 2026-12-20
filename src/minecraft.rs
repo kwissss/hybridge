@@ -78,7 +78,7 @@ pub async fn run(
                     info!("the Microsoft login code expired, asking for a new one");
                     let _ = events.send(Event::LoginExpired).await;
                 }
-                Err(LoginError::Failed(problem)) => {
+                Err(LoginError::Failed { problem, .. }) => {
                     error!(error = problem, "the login failed");
                     let _ = events.send(Event::LoginFailed(problem)).await;
                     tokio::time::sleep(backoff(failures)).await;
