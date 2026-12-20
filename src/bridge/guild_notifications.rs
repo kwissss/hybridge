@@ -1,10 +1,10 @@
 use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
-use super::cards::escaped;
 use super::chat_line::{Notification, Tone};
 use super::commands::moderation::{self, Credit};
 use super::directory::{Player, Unknown, Waiting};
+use super::discord_text::OutsideText;
 use super::head_emojis::HeadWait;
 use super::invites::SentInvite;
 use super::{Action, Card, Core, GREEN, LoginNotices, PostTag, RED, notification};
@@ -186,14 +186,16 @@ impl Core {
         invite: Option<&SentInvite>,
     ) -> Card {
         let text = match &line.officer {
-            Some(officer) => {
-                moderation::credit(&line.text, self.bridge_account.name(), &officer.label)
-            }
+            Some(officer) => moderation::credit(
+                &line.text,
+                self.bridge_account.name().map(OutsideText::plain),
+                &officer.label,
+            ),
             None => line.text.clone(),
         };
         let card = match line.kind {
             Notification::JoinedGuild => {
-                let mut sections = vec![format!("### 👋 {}", escaped(&text))];
+                let mut sections = vec![format!("### 👋 {}", OutsideText::from(&text))];
                 sections.extend(invite.map(invited_by));
                 Card::new(GREEN, None, sections, Vec::new())
             }

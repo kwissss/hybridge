@@ -30,7 +30,7 @@ impl Core {
                     .iter()
                     .filter(|rank| rank.as_str().to_ascii_lowercase().contains(&typed))
                     .take(MAX_SUGGESTIONS)
-                    .map(ToString::to_string)
+                    .map(|rank| rank.as_str().to_string())
                     .collect()
             }
             _ => Vec::new(),

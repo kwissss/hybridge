@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::{Definition, Invocation, Level, PLAYER, Run, valid_player_name};
-use crate::bridge::cards::escaped;
+
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::runner::{Outcome, Owner, Reader};
 use crate::bridge::{Action, Card, Core, Requester, Response};
@@ -109,10 +109,10 @@ impl Core {
     ) -> Vec<Action> {
         let (text, color) = outcome.reply();
         match requester {
-            Requester::Game(chat) => self.reply_in_game(chat, text, now),
+            Requester::Game(chat) => self.reply_in_game(chat, text.plain().into(), now),
             Requester::Slash(interaction, chat) => {
-                let card = Card::titled(BOOP.title, &escaped(&text), color);
-                self.answer_in_game(chat, text);
+                let card = Card::titled(BOOP.title, &text.to_string(), color);
+                self.answer_in_game(chat, text.plain().into());
                 vec![if deferred {
                     Action::EditResponse { interaction, card }
                 } else {

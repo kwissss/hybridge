@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 
 use super::answer_style::plural;
-use super::cards::{YELLOW, escaped, unix};
+use super::cards::{YELLOW, unix};
 use super::commands::Level;
 use super::components::Parts;
 use super::disabled::notice;
@@ -216,7 +216,7 @@ impl Core {
     // The Hypixel connection and the relay, one line each.
     pub(super) fn status_lines(&self) -> String {
         let hypixel = match (self.connections.minecraft(), self.bridge_account.name()) {
-            (true, Some(name)) => format!("Connected to Hypixel as {}", escaped(name)),
+            (true, Some(name)) => format!("Connected to Hypixel as {name}"),
             (true, None) => "Connected to Hypixel".into(),
             (false, _) => "🔴 Not connected to Hypixel".into(),
         };

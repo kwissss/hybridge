@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant, SystemTime};
 
 use super::answer_style::thousands;
-use super::cards::{YELLOW, alert, escaped};
+use super::cards::{YELLOW, alert};
 use super::commands::guild::SETRANK;
 use super::disabled::{Feature, notice};
 use super::guild_ranks::{Place, Rank};
@@ -160,7 +160,7 @@ impl Core {
             .filter(|rule| !reach.reaches_rank(&rule.rank))
             .map(|rule| {
                 notice(
-                    &format!("Nobody can move up to {}", escaped(rule.rank.as_str())),
+                    &format!("Nobody can move up to {}", rule.rank),
                     "because it is not below the bridge account's rank.",
                 )
             })

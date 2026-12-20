@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::cards::{GREEN, YELLOW, escaped};
+use super::cards::{GREEN, YELLOW};
 use super::commands::{self, Level};
 use super::directory::{Player, Unknown, Waiting};
 use super::link_codes::LinkCode;
@@ -193,7 +193,7 @@ impl Core {
             Err(unknown) => {
                 return vec![Action::EditResponse {
                     interaction,
-                    card: commands::failure_card(title, &escaped(&unknown.text())),
+                    card: commands::failure_card(title, &unknown.text().to_string()),
                 }];
             }
         };
@@ -203,7 +203,7 @@ impl Core {
             uuid,
         };
         let replaced = self.links.set(link.clone());
-        let mut text = format!("<@{member}> is linked to {}.", escaped(&player));
+        let mut text = format!("<@{member}> is linked to {player}.");
         if let Some(before) = before.filter(|before| before.uuid != link.uuid) {
             text.push_str(&format!(
                 " It replaces their link to {}.",
@@ -308,7 +308,7 @@ impl Core {
             .and_then(|player| self.link_of_uuid(player.uuid))
             .cloned();
         let player = match &found {
-            Ok(player) => player.name.clone(),
+            Ok(player) => player.name.plain().to_string(),
             Err(unknown) => unknown.name.clone(),
         };
         match (requester, link) {
@@ -325,10 +325,10 @@ impl Core {
                 actions
             }
             (Requester::Slash(interaction, _), None) => {
-                let text = found
-                    .err()
-                    .map_or_else(|| "There is no such link.".into(), |unknown| unknown.text());
-                let text = escaped(&text);
+                let text = found.err().map_or_else(
+                    || "There is no such link.".into(),
+                    |unknown| unknown.text().to_string(),
+                );
                 vec![Action::EditResponse {
                     interaction,
                     card: Card::titled(commands::link::UNLINK.title, &text, super::cards::RED),

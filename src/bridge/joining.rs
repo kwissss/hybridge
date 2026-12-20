@@ -1,10 +1,11 @@
 use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
-use super::cards::{RED, YELLOW, alert, escaped};
+use super::cards::{RED, YELLOW, alert};
 use super::commands::guild::{ACCEPT, INVITE, KICK};
 use super::directory::{Player, Unknown, Waiting};
 use super::disabled::{Feature, WHO_GRANTS_IT};
+use super::discord_text::OutsideText;
 use super::join_cards::JoinCheck;
 use super::lookups::{Asking, Question};
 use super::runner::Owner;
@@ -111,7 +112,7 @@ impl Core {
         let Player { uuid, name } = match found {
             Ok(player) => player,
             Err(unknown) => {
-                let text = unknown.text();
+                let text = unknown.text().plain().to_string();
                 let ban = match self.bans.all().is_empty() {
                     true => Ok(None),
                     false => Err(text.clone()),
@@ -131,9 +132,9 @@ impl Core {
                 ban: Ok(Some(ban.reason.clone())),
                 note: String::new(),
             };
-            return self.join_request(&name, check, None, now);
+            return self.join_request(name.plain(), check, None, now);
         }
-        self.join_unbanned(&name, uuid, now)
+        self.join_unbanned(name.plain(), uuid, now)
     }
 
     fn join_checked(
@@ -147,14 +148,17 @@ impl Core {
             actions.extend(self.joined_by_uuid(player.uuid, joined, now));
         }
         let (player, ban) = match found {
-            Ok(Player { uuid, name }) => (name, self.bans.of(uuid).cloned()),
+            Ok(Player { uuid, name }) => (name.plain().to_string(), self.bans.of(uuid).cloned()),
             // Only the offer needed the UUID.
             Err(unknown) if self.bans.all().is_empty() => (unknown.name, None),
             Err(unknown) => {
                 let player = &unknown.name;
                 let text = unknown.text();
-                let text = format!("Hybridge could not check whether {player} is banned. {text}");
-                actions.push(Action::alert(alert(escaped(&text), YELLOW)));
+                let text = format!(
+                    "Hybridge could not check whether {} is banned. {text}",
+                    OutsideText::from(player)
+                );
+                actions.push(Action::alert(alert(text, YELLOW)));
                 (unknown.name, None)
             }
         };
@@ -166,7 +170,7 @@ impl Core {
         if !self.can_run(Feature::BanKicks) {
             let text = format!(
                 "{} joined the guild but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. {WHO_GRANTS_IT}",
-                escaped(player)
+                OutsideText::from(player)
             );
             actions.push(Action::alert(alert(text, RED)));
             return actions;
@@ -175,13 +179,13 @@ impl Core {
             titles: (KICK.title, "Member kicked"),
             player: player.into(),
             uuid: Some(ban.uuid),
-            reason: format!("Banned: {}", ban.reason),
+            reason: format!("Banned: {}", OutsideText::from(&ban.reason)),
         };
         self.run_on_own(&KICK, player, &ban.reason, owner);
         let text = format!(
             "{} joined the guild but is banned, so Hybridge kicks them. Reason: {}",
-            escaped(player),
-            ban.reason
+            OutsideText::from(player),
+            OutsideText::from(&ban.reason)
         );
         actions.push(Action::alert(alert(text, RED)));
         actions

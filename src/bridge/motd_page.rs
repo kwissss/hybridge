@@ -5,6 +5,7 @@ use super::Press;
 use super::commands::Level;
 use super::connection::NOT_CONNECTED;
 use super::disabled::Feature;
+use super::discord_text::OutsideText;
 use super::motd::{MAX_LINES, Purpose, numbered};
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
@@ -55,7 +56,8 @@ impl Core {
             )),
             Some(Err(reply)) => {
                 blocks.push(Block::Text(format!(
-                    "Hypixel didn't list the MOTD: {reply}"
+                    "Hypixel didn't list the MOTD: {}",
+                    OutsideText::from(reply)
                 )));
             }
             Some(Ok(lines)) => {

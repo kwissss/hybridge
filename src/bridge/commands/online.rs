@@ -1,3 +1,4 @@
+use std::fmt;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
@@ -109,9 +110,9 @@ fn game_line(list: &GuildList, options: &OnlineOptions, listed_on_discord: bool)
     if let Some(rank) = &options.rank
         && groups.is_empty()
     {
-        return nobody(rank);
+        return nobody(rank.as_str());
     }
-    let line = count(list, options, &groups);
+    let line = count(list, options.rank.as_ref().map(Rank::as_str), &groups);
     if listed_on_discord && !options.count {
         format!("{line} List sent to Discord.")
     } else {
@@ -131,13 +132,17 @@ fn groups<'a>(list: &'a GuildList, options: &OnlineOptions) -> Vec<&'a (Rank, Ve
         .collect()
 }
 
-fn nobody(rank: &Rank) -> String {
+fn nobody(rank: impl fmt::Display) -> String {
     format!("Nobody with the rank {rank} is online.")
 }
 
-fn count(list: &GuildList, options: &OnlineOptions, groups: &[&(Rank, Vec<String>)]) -> String {
+fn count(
+    list: &GuildList,
+    rank: Option<impl fmt::Display>,
+    groups: &[&(Rank, Vec<String>)],
+) -> String {
     let online: usize = groups.iter().map(|(_, members)| members.len()).sum();
-    match &options.rank {
+    match rank {
         Some(rank) => format!("{online} with the rank {rank} online."),
         None => format!(
             "{} of {} online.",
@@ -188,7 +193,7 @@ pub fn online_card(
         return Card::titled(&title, &nobody(rank), GREEN);
     }
     if options.count {
-        return Card::titled(&title, &count(list, options, &groups), GREEN);
+        return Card::titled(&title, &count(list, options.rank.as_ref(), &groups), GREEN);
     }
     let shown: Vec<(String, Vec<String>)> = groups
         .into_iter()

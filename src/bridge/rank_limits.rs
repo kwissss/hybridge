@@ -1,8 +1,9 @@
 use std::time::Instant;
 
-use super::cards::{RED, escaped};
+use super::cards::RED;
 use super::commands::guild::{DEMOTE, RankChange};
 use super::commands::{Level, failure_card};
+use super::discord_text::OutsideText;
 use super::guild_ranks::{Place, Rank};
 use super::officer_actions::{Lookup, Officer, OfficerAction, Work};
 use super::officer_replies::Reply;
@@ -41,11 +42,10 @@ impl Core {
         reply: Reply,
         text: &str,
     ) -> Vec<Action> {
-        let text = escaped(text);
-        let answer = self.answer_officer(reply, failure_card(action.definition.title, &text));
+        let answer = self.answer_officer(reply, failure_card(action.definition.title, text));
         answer
             .into_iter()
-            .chain([action.audit(&text, RED)])
+            .chain([action.audit(text, RED)])
             .collect()
     }
 
@@ -114,7 +114,7 @@ impl Core {
         let limit = self
             .rank_limit(&action.officer, below_account)
             .ok_or_else(|| refuse(no_rank.into()))?;
-        let player = &action.player;
+        let player = OutsideText::from(&action.player);
         let current = match asked.change {
             RankChange::OnJoining => None,
             _ => {
@@ -146,7 +146,10 @@ impl Core {
                 ranks
                     .place(&Rank::from(asked.named.as_str()))
                     .ok_or_else(|| {
-                        refuse(format!("The guild has no rank named {}.", asked.named))
+                        refuse(format!(
+                            "The guild has no rank named {}.",
+                            OutsideText::from(&asked.named)
+                        ))
                     })?,
             ),
         };

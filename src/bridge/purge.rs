@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::answer_style::thousands;
-use super::cards::{escaped, unix};
+use super::cards::unix;
 use super::commands::guild::KICK;
 use super::guild_data::GuildDataState;
 use super::last_seen::Presence;
@@ -208,7 +208,7 @@ impl Core {
     ) -> Vec<Action> {
         let success = matches!(outcome, Outcome::Answered(_));
         let (reply, color) = outcome.reply();
-        let mut actions = vec![kick.audit(&escaped(&reply), color)];
+        let mut actions = vec![kick.audit(&reply.to_string(), color)];
         if let Some(run) = self.purge.run.as_mut() {
             let current = run.current.take();
             if success {

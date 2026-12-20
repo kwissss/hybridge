@@ -2,9 +2,10 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::accounts::{Link, LinkFinding};
-use super::cards::{GREEN, escaped};
+use super::cards::GREEN;
 use super::commands;
 use super::directory::{Player, Unknown};
+use super::discord_text::OutsideText;
 use super::lookups::Question;
 use super::{Action, Card, Core, Interaction, PlayerUuid, Response};
 
@@ -58,12 +59,14 @@ impl Core {
     ) -> Vec<Action> {
         match found {
             Ok(Player { uuid, name }) => {
-                self.links.asking.push(uuid, (link, name));
+                self.links
+                    .asking
+                    .push(uuid, (link, name.plain().to_string()));
                 self.ask_hypixel(Question::DiscordName(uuid), now)
             }
             Err(unknown) => vec![profile_link_failed(
                 link.interaction,
-                &escaped(&unknown.text()),
+                &unknown.text().to_string(),
             )],
         }
     }
@@ -84,7 +87,7 @@ impl Core {
             player,
         ) in self.links.asking.collect(uuid)
         {
-            let shown = escaped(&player);
+            let shown = OutsideText::from(&player);
             let text = match named {
                 Ok(Some(named)) if named.eq_ignore_ascii_case(&username) => {
                     actions.extend(self.linked_by_profile(member, uuid, interaction, &player));
@@ -118,7 +121,7 @@ impl Core {
                 interaction,
                 card: Card::titled(
                     commands::link::LINK.title,
-                    &format!("You are linked to {}.", escaped(player)),
+                    &format!("You are linked to {}.", OutsideText::from(player)),
                     GREEN,
                 ),
             },

@@ -5,6 +5,7 @@ use std::time::Instant;
 use super::cards::{GREEN, RED, YELLOW};
 use super::chat_line::{self, ClassifiedLine, MotdReply};
 use super::commands::replies;
+use super::discord_text::OutsideText;
 use super::guild_reads::{Answer, GuildRead};
 use super::runner::{NO_ANSWER, Outcome, Owner, Reader};
 use super::{Action, Card, Core, MotdSchedule, in_game};
@@ -352,7 +353,7 @@ impl Core {
     }
 
     // The steps left did not run, so their lines did not save.
-    fn motd_saved(&mut self, refusal: Option<String>) -> Vec<Action> {
+    fn motd_saved(&mut self, refusal: Option<OutsideText>) -> Vec<Action> {
         let Some(save) = self.motd.save.take() else {
             return vec![];
         };
@@ -366,7 +367,7 @@ impl Core {
                     .filter_map(|step| match step {
                         Step::Clear => None,
                         Step::Set(number, text) | Step::Add(number, text) => {
-                            Some(format!("- Line {number}: {text}"))
+                            Some(format!("- Line {number}: {}", OutsideText::from(text)))
                         }
                     })
                     .collect();
@@ -376,7 +377,7 @@ impl Core {
                 )
             }
         };
-        let color = match refusal.as_deref() {
+        let color = match refusal.as_ref().map(OutsideText::plain) {
             None => GREEN,
             Some(NO_ANSWER) => YELLOW,
             Some(_) => RED,
@@ -398,7 +399,7 @@ impl Core {
             ("Before".into(), clipped(numbered(&save.before))),
             ("After".into(), clipped(numbered(&save.after))),
         ];
-        facts.extend(refusal.map(|reply| ("Reply".into(), reply)));
+        facts.extend(refusal.map(|reply| ("Reply".into(), reply.to_string())));
         actions.push(Action::audit(
             Card::titled("MOTD", &text, color).with_facts(facts),
         ));

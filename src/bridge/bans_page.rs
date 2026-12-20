@@ -7,6 +7,7 @@ use super::bans::Ban;
 use super::cards::unix;
 use super::commands::Level;
 use super::components::{List, Parts};
+use super::discord_text::OutsideText;
 use super::officer_actions::Asker;
 use super::officer_replies::Reply;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
@@ -37,7 +38,7 @@ fn ban_line(ban: &Ban, player: &str) -> String {
     };
     format!(
         "**{player}** · {ends}\n-# {} · by <@{}> <t:{}:R>",
-        ban.reason,
+        OutsideText::from(&ban.reason),
         ban.officer,
         unix(ban.at)
     )

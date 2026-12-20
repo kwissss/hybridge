@@ -1,5 +1,6 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use super::discord_text::OutsideText;
 use super::head_emojis::HeadWait;
 use super::{Button, PlayerUuid};
 
@@ -11,28 +12,6 @@ pub const YELLOW: u32 = 0xFEE75C;
 pub fn unix(time: SystemTime) -> u64 {
     time.duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs())
-}
-
-// An underscore in a player name would start italics.
-pub fn escaped(name: &str) -> String {
-    name.replace('_', "\\_")
-}
-
-// Game text that an officer can type into, such as a kick's reason, shows with no markdown,
-// mention, or masked link. It goes in the middle of a line, so the markdown that only starts a
-// line needs no escape.
-pub fn unformatted(text: &str) -> String {
-    let mut shown = String::with_capacity(text.len());
-    for character in text.chars() {
-        if matches!(
-            character,
-            '\\' | '*' | '_' | '~' | '`' | '|' | '<' | '[' | '@'
-        ) {
-            shown.push('\\');
-        }
-        shown.push(character);
-    }
-    shown
 }
 
 // Discord shows a head small, so a 128 pixel face is enough. A head emoji is 128 pixels too.
@@ -180,7 +159,7 @@ pub fn notification(text: &str, player: Option<PlayerUuid>, color: u32) -> Card 
     Card::new(
         color,
         player,
-        vec![format!("**{}**", escaped(text))],
+        vec![format!("**{}**", OutsideText::from(text))],
         Vec::new(),
     )
 }

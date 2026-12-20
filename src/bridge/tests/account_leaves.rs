@@ -41,15 +41,15 @@ fn the_accounts_own_leave_or_kick_puts_it_outside_a_guild_at_once() {
         (line(LEFT), LEFT),
         (
             line(DISBANDED),
-            "\\[VIP+] KRISTIAAAAAAAAAN disbanded the guild.",
+            "[VIP+] KRISTIAAAAAAAAAN disbanded the guild.",
         ),
         (
             kicked(),
-            "You were kicked from the guild by \\[VIP] Alice for reason 'stinky?'.",
+            "You were kicked from the guild by [VIP] Alice for reason 'stinky?'.",
         ),
         (
             line("You were kicked from the guild by [MVP+] Steve_K for reason 'spam'."),
-            "You were kicked from the guild by \\[MVP+] Steve\\_K for reason 'spam'.",
+            "You were kicked from the guild by [MVP+] Steve\\_K for reason 'spam'.",
         ),
         (
             line("You were kicked from the guild by Alice for reason 'rule 1: no spam'."),

@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 
 use super::Core;
-use super::cards::escaped;
+
 use super::commands::Level;
 use super::components::Parts;
 use super::member_list::ListWanted;
@@ -101,7 +101,7 @@ impl Core {
 
     fn account_name(&self) -> String {
         match self.bridge_account.name() {
-            Some(name) => format!("**{}**", escaped(name)),
+            Some(name) => format!("**{name}**"),
             None => "not logged in".into(),
         }
     }
@@ -117,7 +117,7 @@ impl Core {
                 };
                 let guild = self
                     .current_guild()
-                    .map(|guild| format!("\nGuild **{}**", escaped(guild)))
+                    .map(|guild| format!("\nGuild **{guild}**"))
                     .unwrap_or_default();
                 format!("Bridge account {}\n{connected}{guild}", self.account_name())
             }

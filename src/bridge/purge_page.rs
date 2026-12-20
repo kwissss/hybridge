@@ -4,7 +4,7 @@ use std::time::Instant;
 use super::Core;
 use super::Press;
 use super::answer_style::plural;
-use super::cards::escaped;
+
 use super::commands::Level;
 use super::components::{Paging, Parts};
 use super::connection::NOT_CONNECTED;
@@ -90,7 +90,7 @@ impl Core {
         {
             rows.blocks.push(Block::Text(format!(
                 "-# The bridge account's rank, {}, can't kick anyone yet. Protected ranks take effect once it has a higher rank.",
-                escaped(self.guild_ranks().rank(own).as_str())
+                self.guild_ranks().rank(own)
             )));
         }
         rows.blocks

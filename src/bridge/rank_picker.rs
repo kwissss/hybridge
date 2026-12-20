@@ -36,7 +36,7 @@ impl RankPicker {
                             } else {
                                 Style::Secondary
                             };
-                            let action = format!("{prefix}:{}", rank.name);
+                            let action = format!("{prefix}:{}", rank.name.as_str());
                             page_button(panel, area, &action, rank.name.as_str(), style)
                         })
                         .collect(),

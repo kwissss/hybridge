@@ -26,6 +26,7 @@ mod directory;
 mod directory_answers;
 mod disabled;
 mod discord_access;
+mod discord_text;
 mod durations;
 mod event_routes;
 mod events;

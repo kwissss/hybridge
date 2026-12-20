@@ -1,7 +1,8 @@
 use std::time::{Duration, Instant};
 
 use super::bridge_account::Probe;
-use super::cards::escaped;
+use super::discord_text::OutsideText;
+
 use super::{Action, Card, Core, GREEN, OFFLINE, ONLINE, RED, Side, YELLOW, alert, notice};
 
 const RECONNECTING: &str = "The bridge is reconnecting.";
@@ -64,7 +65,7 @@ impl Connections {
         side: Side,
         up: bool,
         logout: bool,
-        account: Option<&str>,
+        account: Option<&OutsideText>,
         now: Instant,
     ) -> Option<Transition> {
         let was_ready = self.ready();
@@ -108,7 +109,7 @@ impl Connections {
             transition.alert = Some(if up {
                 let text = match (side, account) {
                     (Side::Minecraft, Some(account)) => {
-                        format!("Connected to {name} as {}.", escaped(account))
+                        format!("Connected to {name} as {account}.")
                     }
                     _ => format!("Connected to {name}."),
                 };
@@ -169,9 +170,9 @@ impl Connections {
     }
 }
 
-fn back_online(account: Option<&str>) -> Card {
+fn back_online(account: Option<&OutsideText>) -> Card {
     let hypixel = match account {
-        Some(account) => format!("🟢 Hypixel: {}", escaped(account)),
+        Some(account) => format!("🟢 Hypixel: {account}"),
         None => "🟢 Hypixel".into(),
     };
     Card::titled("Back online", &format!("🟢 Discord\n{hypixel}"), GREEN)

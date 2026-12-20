@@ -2,7 +2,8 @@ use std::time::{Duration, SystemTime};
 
 use super::Core;
 use super::calendar::{days_in_month, midnight};
-use super::cards::{escaped, unix};
+use super::cards::unix;
+use super::discord_text::OutsideText;
 use super::game_permissions::PermissionsRead;
 use super::guild_info::GuildInfoRead;
 use super::guild_reads::GuildList;
@@ -14,7 +15,7 @@ const MEMBER_LIMIT: u32 = 125;
 // replaces it, and a read that does not show it leaves the last one.
 #[derive(Default)]
 pub(super) struct ShownGuild {
-    name: Option<String>,
+    name: Option<OutsideText>,
     members: Option<u32>,
     online: Option<u32>,
     level: Option<u32>,
@@ -26,18 +27,18 @@ pub(super) struct ShownGuild {
 
 impl ShownGuild {
     // The name stays after Hypixel showed the account outside the guild, so /leave can name it.
-    pub(super) fn name(&self) -> Option<&str> {
-        self.name.as_deref()
+    pub(super) fn name(&self) -> Option<&OutsideText> {
+        self.name.as_ref()
     }
 
     // The online list.
     pub(super) fn named(&mut self, name: String) {
-        self.name = Some(name);
+        self.name = Some(name.into());
     }
 
     pub(super) fn listed(&mut self, list: &GuildList) {
         if let Some(name) = &list.name {
-            self.name = Some(name.clone());
+            self.name = Some(name.into());
         }
         if let (Some(total), Some(online)) = (list.total, list.online) {
             self.members = Some(total);
@@ -49,7 +50,7 @@ impl ShownGuild {
     pub(super) fn informed(&mut self, lines: &[&str]) {
         // Hypixel centers the guild's name at the top of its info.
         if let Some(name) = lines.first() {
-            self.name = Some((*name).to_string());
+            self.name = Some((*name).into());
         }
         for line in lines {
             if let Some(level) = level(line) {
@@ -72,7 +73,7 @@ impl ShownGuild {
             };
         }
         if self.name.is_none() {
-            self.name = name;
+            self.name = name.map(OutsideText::from);
         }
     }
 
@@ -83,7 +84,7 @@ impl ShownGuild {
 
 impl Core {
     // The guild's name, while Hypixel has not shown the account outside it.
-    pub(super) fn current_guild(&self) -> Option<&str> {
+    pub(super) fn current_guild(&self) -> Option<&OutsideText> {
         match self.bridge_account.outside_guild() {
             true => None,
             false => self.shown_guild.name(),
@@ -116,7 +117,7 @@ impl Core {
                 .into_iter()
                 .flatten()
                 .collect();
-                format!("## {}\n-# {}", escaped(name), about.join(" · "))
+                format!("## {name}\n-# {}", about.join(" · "))
             }
             None => "## Hybridge settings".into(),
         }
