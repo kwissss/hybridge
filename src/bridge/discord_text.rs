@@ -32,21 +32,29 @@ impl From<String> for OutsideText {
     }
 }
 
-// Markdown, a mention, and a masked link show as typed. Outside text goes in the middle of a
-// line, so the Markdown that only starts a line needs no escape. Only a `[` whose bracket closes
-// right before a `(` can open a masked link, so a rank in brackets, as Hypixel writes
-// "[VIP] Steve", stays as it is.
+// Markdown, a mention, and a masked link show as typed. A heading, subtext, a quote, or a list
+// starts a line, also after spaces, as a nested list does. So at the start of the text and after
+// each newline, the first character of such a marker is escaped, or the dot after a number. Only a
+// `[` whose bracket closes right before a `(` can open a masked link, so a rank in brackets, as
+// Hypixel writes "[VIP] Steve", stays as it is.
 impl fmt::Display for OutsideText {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut shown = String::with_capacity(self.0.len());
+        let mut line_start = true;
+        let mut number = false;
         for (at, character) in self.0.char_indices() {
             let link = character == '['
                 && (self.0[at..].find(']'))
                     .is_some_and(|close| self.0[at + close..].starts_with("]("));
-            if link || matches!(character, '\\' | '*' | '_' | '~' | '`' | '|' | '<' | '@') {
+            let marker = (line_start && matches!(character, '#' | '>' | '-' | '+'))
+                || (number && character == '.');
+            if link || marker || matches!(character, '\\' | '*' | '_' | '~' | '`' | '|' | '<' | '@')
+            {
                 shown.push('\\');
             }
             shown.push(character);
+            number = character.is_ascii_digit() && (line_start || number);
+            line_start = character.is_whitespace() && (line_start || character == '\n');
         }
         formatter.write_str(&shown)
     }
@@ -60,6 +68,8 @@ mod tests {
     use super::OutsideText;
 
     const MARKUP: &str = "\\*_~`|<@";
+    // A heading, subtext, a quote, or a list, which Discord formats only at the start of a line.
+    const LINE_MARKUP: &str = "#>-+";
 
     // Discord shows a backslash before ASCII punctuation as nothing, and the punctuation as typed.
     // Each shown character comes with whether a backslash escaped it.
@@ -86,10 +96,36 @@ mod tests {
             Just("[".to_string()),
             Just("](https://example.com)".to_string()),
             Just("\\".to_string()),
-            "[\\\\*_~`|<@#>\\-\\[\\]() a-z]{1,4}",
+            Just("\n".to_string()),
+            "[\\\\*_~`|<@#>+.\\-\\[\\]() a-z0-9\n]{1,4}",
             any::<String>(),
         ];
         prop::collection::vec(piece, 0..8).prop_map(|pieces| pieces.concat())
+    }
+
+    // Markdown that only starts a line shows as typed at the start of the text and of each line,
+    // also after spaces, which start a nested list.
+    #[test]
+    fn markup_that_starts_a_line_shows_as_typed() {
+        let rows = [
+            ("# Heading", "\\# Heading"),
+            ("### Heading", "\\### Heading"),
+            ("-# Subtext", "\\-# Subtext"),
+            ("> Quote", "\\> Quote"),
+            (">>> Quote", "\\>>> Quote"),
+            ("- Item", "\\- Item"),
+            ("+ Item", "\\+ Item"),
+            ("* Item", "\\* Item"),
+            ("1. Item", "1\\. Item"),
+            ("12. Item", "12\\. Item"),
+            ("  - Item", "  \\- Item"),
+            ("One\n# Two", "One\n\\# Two"),
+            ("One\n> Two\n3. Three", "One\n\\> Two\n3\\. Three"),
+            ("Top # Dog - > + 1. Pack", "Top # Dog - > + 1. Pack"),
+        ];
+        for (text, escaped) in rows {
+            assert_eq!(OutsideText::from(text).to_string(), escaped, "{text:?}");
+        }
     }
 
     proptest! {
@@ -122,6 +158,21 @@ mod tests {
                     });
                     prop_assert!(!link, "a masked link in {text:?}");
                 }
+            }
+            for line in shown.split(|&(character, escaped)| character == '\n' && !escaped) {
+                let indent = line.iter().take_while(|(character, _)| character.is_whitespace());
+                let line = &line[indent.count()..];
+                let number = line.iter().take_while(|&&(character, escaped)| {
+                    character.is_ascii_digit() && !escaped
+                });
+                let marker = match number.count() {
+                    0 => line.first().filter(|&&(character, _)| LINE_MARKUP.contains(character)),
+                    digits => line.get(digits).filter(|&&(character, _)| character == '.'),
+                };
+                prop_assert!(
+                    marker.is_none_or(|&(_, escaped)| escaped),
+                    "a line starts with markup in {text:?}"
+                );
             }
         }
     }
