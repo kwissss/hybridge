@@ -2,7 +2,9 @@ use std::time::Instant;
 
 use super::commands::{Invocation, officer_prefix, works_in_game};
 use super::shown_name::ShownName;
-use super::{Action, Caller, Core, DiscordMessage, MessageRef, REJECTED, Requester, in_game};
+use super::{
+    Action, Caller, Core, DiscordMessage, Mark, MessageRef, ReactionEmoji, Requester, in_game,
+};
 
 // The game got only the start of a long message.
 const CUT: &str = "✂️";
@@ -26,7 +28,7 @@ impl Core {
                 // A mute in guild chat holds for the player's Discord account too.
                 if let Some((name, left)) = self.muted_for(message.user, now) {
                     let notice = Self::muted_notice(&name, &message.author.display_name, left);
-                    let mut actions = vec![origin.react(REJECTED)];
+                    let mut actions = vec![origin.react(self.mark_reaction(Mark::Error))];
                     actions.push(origin.reply(notice));
                     // The mute can belong to an auto-link that the member has not heard about.
                     actions.extend(self.link_notice(message.user, message.server, origin));
@@ -46,10 +48,10 @@ impl Core {
                 let mut actions = Vec::new();
                 if rendered.censored {
                     let pick = message.id.get() % CENSORED.len() as u64;
-                    actions.push(origin.react(CENSORED[pick as usize]));
+                    actions.push(origin.react(ReactionEmoji::Unicode(CENSORED[pick as usize])));
                 }
                 if rendered.cut {
-                    actions.push(origin.react(CUT));
+                    actions.push(origin.react(ReactionEmoji::Unicode(CUT)));
                 }
                 actions.extend(self.link_notice(message.user, message.server, origin));
                 // The command runs after the relayed message, as if it came from the game.

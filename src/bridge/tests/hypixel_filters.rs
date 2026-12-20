@@ -49,7 +49,7 @@ fn a_long_message_reaches_the_game_in_four_parts_at_most() {
         actions.contains(&Action::AddReaction {
             channel: GUILD_CHANNEL,
             message: NonZeroU64::new(1).unwrap(),
-            emoji: "✂️",
+            emoji: ReactionEmoji::Unicode("✂️"),
         }),
         "{actions:?}"
     );

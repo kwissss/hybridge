@@ -1,6 +1,5 @@
 use std::num::NonZeroU64;
 
-use super::Core;
 use super::components::{BUTTONS_IN_A_ROW, MENU_OPTIONS};
 use super::disabled::{Feature, disabled_under};
 use super::guild_ranks::Rank;
@@ -8,6 +7,7 @@ use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, PanelButton, Select, Style, button};
 use super::setting::{Key, SettingValue};
 use super::setting_value::SettingKind;
+use super::{Core, Mark};
 
 // How a page shows a setting: a title, a line under it that says what the setting does, and the
 // word on its control, which is the menu's placeholder or the form button's label. The setting's
@@ -131,7 +131,9 @@ impl Core {
         if disabled.is_empty() {
             return joined;
         }
-        rows.blocks.push(disabled_under(panel, key, &disabled));
+        let warning = self.mark(Mark::Warning);
+        rows.blocks
+            .push(disabled_under(panel, key, &disabled, &warning));
         rows.disabled
             .extend(disabled.iter().map(|disabled| disabled.feature));
         false

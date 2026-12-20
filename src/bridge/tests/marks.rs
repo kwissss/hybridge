@@ -1,5 +1,10 @@
+use super::auto_links::directory_knows;
 use super::head_emojis::listed;
-use super::panel::{PANEL, member_press, open, panel_of, panel_press};
+use super::join_requests::{JOINED, REQUEST};
+use super::member_card::{facts, page_open, picks};
+use super::member_list::read_list;
+use super::members_page::four_members;
+use super::panel::{PANEL, member_press, open, panel_of, panel_press, text};
 use super::setup::top;
 use super::*;
 
@@ -10,24 +15,49 @@ const NEXT_ID: u64 = 7_000_003;
 const DONE: &str = "<:setup_done:7000001>";
 const TODO: &str = "<:setup_todo:7000002>";
 const NEXT: &str = "<:setup_next:7000003>";
+const ONLINE: &str = "<:online:7000004>";
+const OFFLINE: &str = "<:offline:7000005>";
+const DISCONNECTED: &str = "<:disconnected:7000006>";
+const SUCCESS: &str = "<:success:7000007>";
+const WARNING: &str = "<:warning:7000008>";
+const ERROR_ID: u64 = 7_000_009;
+const BANNED: &str = "<:banned:7000010>";
+const LINK: &str = "<:link:7000011>";
+const REQUEST_MARK: &str = "<:request:7000012>";
+const JOINED_MARK: &str = "<:joined:7000014>";
+
+const MARKS: [(&str, u64); 16] = [
+    ("setup_done", DONE_ID),
+    ("setup_todo", TODO_ID),
+    ("setup_next", NEXT_ID),
+    ("online", 7_000_004),
+    ("offline", 7_000_005),
+    ("disconnected", 7_000_006),
+    ("success", 7_000_007),
+    ("warning", 7_000_008),
+    ("error", ERROR_ID),
+    ("banned", 7_000_010),
+    ("link", 7_000_011),
+    ("request", 7_000_012),
+    ("level", 7_000_013),
+    ("joined", 7_000_014),
+    ("kicked", 7_000_015),
+    ("left", 7_000_016),
+];
 
 pub(super) fn marks_listed() -> Event {
-    listed(&[
-        ("setup_done", DONE_ID),
-        ("setup_todo", TODO_ID),
-        ("setup_next", NEXT_ID),
-    ])
+    listed(&MARKS)
 }
 
 fn uploads(actions: &[Action]) -> Vec<&Action> {
     actions
         .iter()
-        .filter(|action| matches!(action, Action::UploadSetupMark(_)))
+        .filter(|action| matches!(action, Action::UploadMark(_)))
         .collect()
 }
 
-fn uploaded(mark: SetupMark, id: Option<u64>) -> Event {
-    Event::SetupMarkUploaded {
+fn uploaded(mark: Mark, id: Option<u64>) -> Event {
+    Event::MarkUploaded {
         mark,
         emoji: id.map(|id| NonZeroU64::new(id).unwrap()),
     }
@@ -47,13 +77,25 @@ fn the_marks_that_the_app_lacks_are_uploaded_once_at_the_start() {
     let mut core = fresh_core();
     let now = Instant::now();
     let actions = core.handle(listed(&[("logo", 1), ("setup_done", DONE_ID)]), now);
-    assert_eq!(
-        uploads(&actions),
-        [
-            &Action::UploadSetupMark(SetupMark::ToDo),
-            &Action::UploadSetupMark(SetupMark::Next),
-        ]
-    );
+    let lacking = [
+        Mark::SetupToDo,
+        Mark::SetupNext,
+        Mark::Online,
+        Mark::Offline,
+        Mark::Disconnected,
+        Mark::Success,
+        Mark::Warning,
+        Mark::Error,
+        Mark::Banned,
+        Mark::Link,
+        Mark::Request,
+        Mark::Level,
+        Mark::Joined,
+        Mark::Kicked,
+        Mark::Left,
+    ]
+    .map(Action::UploadMark);
+    assert_eq!(uploads(&actions), lacking.iter().collect::<Vec<_>>());
     let mut again = fresh_core();
     assert_eq!(
         uploads(&again.handle(marks_listed(), now)),
@@ -147,7 +189,7 @@ fn an_open_overview_shows_a_mark_once_it_is_uploaded() {
         shown.contains("\n⬜ Log in the bridge account\n"),
         "{shown}"
     );
-    let actions = core.handle(uploaded(SetupMark::Next, Some(NEXT_ID)), now);
+    let actions = core.handle(uploaded(Mark::SetupNext, Some(NEXT_ID)), now);
     let redrawn: Vec<String> = actions
         .iter()
         .filter_map(|action| match action {
@@ -172,7 +214,7 @@ fn a_failed_upload_leaves_the_plain_mark() {
         listed(&[("setup_done", DONE_ID), ("setup_todo", TODO_ID)]),
         now,
     );
-    core.handle(uploaded(SetupMark::Next, None), now);
+    core.handle(uploaded(Mark::SetupNext, None), now);
     let shown = top(&manager_opens(&mut core, now));
     assert!(
         shown.contains(&format!(
@@ -297,9 +339,9 @@ fn a_head_never_takes_the_place_of_a_mark() {
     let (mut core, now) = ready_core_with(start);
     core.handle(listed(&emojis), now);
     for (mark, id) in [
-        (SetupMark::Done, DONE_ID),
-        (SetupMark::ToDo, TODO_ID),
-        (SetupMark::Next, NEXT_ID),
+        (Mark::SetupDone, DONE_ID),
+        (Mark::SetupToDo, TODO_ID),
+        (Mark::SetupNext, NEXT_ID),
     ] {
         core.handle(uploaded(mark, Some(id)), now);
     }
@@ -315,5 +357,199 @@ fn a_head_never_takes_the_place_of_a_mark() {
     assert!(
         replaced.is_some_and(|id| ![DONE_ID, TODO_ID, NEXT_ID].contains(&id)),
         "{replaced:?}"
+    );
+}
+
+fn alerts_and_posts(actions: Vec<Action>) -> Vec<Action> {
+    actions
+        .into_iter()
+        .filter(|action| matches!(action, Action::Alert { .. } | Action::PostCard { .. }))
+        .collect()
+}
+
+#[test]
+fn the_connection_cards_show_the_online_and_disconnected_marks() {
+    let mut core = core_from(settings());
+    let now = Instant::now();
+    core.handle(marks_listed(), now);
+    core.handle(Event::Connected(Side::Minecraft), now);
+    assert_eq!(
+        alerts_and_posts(core.handle(Event::Connected(Side::Discord), now)),
+        [
+            Action::Alert {
+                channel: Some(LOG_CHANNEL),
+                kind: AlertKind::BackOnline,
+                card: titled(
+                    "Back online",
+                    &format!("{ONLINE} Discord\n{ONLINE} Hypixel"),
+                    GREEN,
+                    &[]
+                ),
+            },
+            card_to(
+                GUILD_CHANNEL,
+                Card::new(
+                    GREEN,
+                    None,
+                    vec![format!("{ONLINE} The bridge is online.")],
+                    Vec::new()
+                )
+            ),
+        ]
+    );
+    let offline = alerts_and_posts(core.handle(Event::Disconnected(Side::Minecraft), now));
+    assert_eq!(
+        offline.last(),
+        Some(&card_to(
+            GUILD_CHANNEL,
+            Card::new(
+                RED,
+                None,
+                vec![format!("{DISCONNECTED} The bridge is offline.")],
+                Vec::new()
+            )
+        )),
+        "{offline:?}"
+    );
+}
+
+#[test]
+fn a_rejected_message_gets_the_error_mark() {
+    let (mut core, now) = settled_core();
+    core.handle(marks_listed(), now);
+    core.handle(discord("Alice", "hi"), now);
+    let actions = core.handle(line("You cannot say the same message twice!"), now);
+    assert_eq!(
+        actions.first(),
+        Some(&Action::AddReaction {
+            channel: GUILD_CHANNEL,
+            message: MESSAGE_ID,
+            emoji: ReactionEmoji::Mark(Mark::Error, NonZeroU64::new(ERROR_ID).unwrap()),
+        }),
+        "{actions:?}"
+    );
+}
+
+fn card_sections(actions: &[Action]) -> Vec<String> {
+    actions
+        .iter()
+        .find_map(|action| match action {
+            Action::Post {
+                post: Post::Card { card, .. },
+                ..
+            }
+            | Action::EditMessage { card, .. } => Some(card.sections.clone()),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{actions:?}"))
+}
+
+#[test]
+fn a_join_request_shows_the_marks_of_its_facts() {
+    let mut core = core_from((
+        settings().with_lookups(false),
+        Kept {
+            player_names: directory_knows(&["Steve"]),
+            ..Kept::default()
+        },
+    ));
+    let now = Instant::now();
+    core.handle(marks_listed(), now);
+    let post = core.handle(line(REQUEST), now);
+    let facts = format!("{LINK} Not linked to a Discord account.\n{SUCCESS} Not banned.");
+    assert_eq!(
+        card_sections(&post),
+        [
+            format!("## {REQUEST_MARK} Join request\n**Steve** wants to join the guild."),
+            facts.clone(),
+        ]
+    );
+    let message = MessageRef {
+        channel: OFFICER_CHANNEL,
+        message: NonZeroU64::new(70).unwrap(),
+    };
+    core.handle(posted(&post, Some(message)), now);
+    assert_eq!(
+        card_sections(&core.handle(line(JOINED), now)),
+        [
+            format!("## {JOINED_MARK} Join request\n**Steve** joined the guild."),
+            facts,
+        ]
+    );
+}
+
+#[test]
+fn list_shows_the_online_mark_before_the_online_members() {
+    let (mut core, now) = ready_core_with((
+        settings().with_lookups(false),
+        Kept {
+            player_names: directory_knows(&["Steve"]),
+            ..Kept::default()
+        },
+    ));
+    core.handle(marks_listed(), now);
+    let later = read_list(&mut core, four_members(), now);
+    let actions = core.handle(slash("list", 9, "t1"), later);
+    let [
+        Action::Respond {
+            response: Response::Card(card),
+            ..
+        },
+    ] = &actions[..]
+    else {
+        panic!("{actions:?}");
+    };
+    assert_eq!(
+        card.sections[1],
+        format!(
+            "### Guild Master\n{ONLINE} TIDEWATERRRRRRRR\n\
+             ### Officer\n{ONLINE} Steve\n\
+             ### Member\nAlex, Bob"
+        )
+    );
+}
+
+#[test]
+fn the_overview_shows_the_disconnected_and_warning_marks() {
+    let (mut core, now) = ranked_core_with((settings().with_log_channel(None), ranked_kept()));
+    core.handle(marks_listed(), now);
+    core.handle(
+        bot_access(BotAccess {
+            channels: [(GUILD_CHANNEL, false), (OFFICER_CHANNEL, true)].into(),
+            manage_roles: true,
+            manage_nicknames: true,
+            ..BotAccess::default()
+        }),
+        now,
+    );
+    let shown = top(&open(&mut core, now));
+    assert!(
+        shown.ends_with(&format!(
+            "{DISCONNECTED} Guild chat is off\n\
+            ---\n\
+            **{WARNING} NEEDS ATTENTION**\n\
+            ↳ {WARNING} **The guild channel is off** until the bot can view and post in <#42>.\n\
+            ---"
+        )),
+        "{shown}"
+    );
+}
+
+#[test]
+fn the_member_card_shows_the_presence_and_ban_marks() {
+    let (mut core, later) = page_open();
+    core.handle(marks_listed(), later);
+    assert_eq!(
+        facts(&picks(&mut core, STEVE.as_str(), later)),
+        format!("## Steve\nRank **Officer**\n{ONLINE} Online now\nLinked to <@7>")
+    );
+    assert_eq!(
+        facts(&picks(&mut core, ALEX.as_str(), later)),
+        format!("## Alex\nRank **Member**\n{OFFLINE} Seen <t:1690000000:R>\nNot linked")
+    );
+    let banned = text(panel_of(&picks(&mut core, BOB.as_str(), later)));
+    assert!(
+        banned.contains(&format!("{BANNED} **Banned**, ends")),
+        "{banned}"
     );
 }

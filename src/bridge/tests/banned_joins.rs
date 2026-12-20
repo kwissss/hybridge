@@ -13,7 +13,7 @@ fn a_banned_players_join_request_comes_without_an_accept_button() {
     assert_eq!(
         untagged(without_saves(core.handle(steve(), now))),
         [known(
-            request_post("Steve", &[NOT_LINKED, "⛔ Banned: griefing"], "", false),
+            request_post("Steve", &[NOT_LINKED, "🚫 Banned: griefing"], "", false),
             STEVE
         )]
     );

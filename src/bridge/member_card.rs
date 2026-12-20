@@ -18,7 +18,7 @@ use super::officer_replies::Reply;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, PanelButton, Style, button};
 use super::shown_name::ShownName;
-use super::{Action, Card, Core, FormField, PanelResponse, PlayerUuid, Rank};
+use super::{Action, Card, Core, FormField, Mark, PanelResponse, PlayerUuid, Rank};
 
 // A member card that a panel shows in place of the member list.
 pub(super) struct ShownCard {
@@ -159,13 +159,13 @@ fn and_list(items: &[&str]) -> String {
     }
 }
 
-fn ban_text(ban: &Ban) -> String {
+fn ban_text(ban: &Ban, banned: &str) -> String {
     let ends = match ban.until {
         Some(until) => format!("ends <t:{}:R>", unix(until)),
         None => "no end".into(),
     };
     format!(
-        "🚫 **Banned**, {ends}\n-# {} · by <@{}>",
+        "{banned} **Banned**, {ends}\n-# {} · by <@{}>",
         OutsideText::from(&ban.reason),
         ban.officer
     )
@@ -201,8 +201,11 @@ impl Core {
             ),
         ];
         match facts.presence {
-            Presence::Online => lines.push("🟢 Online now".into()),
-            Presence::Seen(at) => lines.push(format!("⚫ Seen <t:{}:R>", unix(at))),
+            Presence::Online => lines.push(format!("{} Online now", self.mark(Mark::Online))),
+            Presence::Seen(at) => {
+                let offline = self.mark(Mark::Offline);
+                lines.push(format!("{offline} Seen <t:{}:R>", unix(at)));
+            }
             Presence::NotSeen => {}
         }
         lines.push(match facts.link {
@@ -215,7 +218,9 @@ impl Core {
                 lines.push(format!("-# {}", OutsideText::from(&notice.reason)));
             }
         }
-        let ban_line = self.bans.of(uuid).map_or("Not banned".into(), ban_text);
+        let banned = self.mark(Mark::Banned);
+        let ban_line =
+            (self.bans.of(uuid)).map_or("Not banned".into(), |ban| ban_text(ban, &banned));
         let beyond_reach = self.beyond_reach(uuid);
         let mut greys = Vec::new();
         let buttons: Vec<PanelButton> = ACTIONS

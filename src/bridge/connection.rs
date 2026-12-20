@@ -4,7 +4,7 @@ use super::bridge_account::Probe;
 use super::discord_text::OutsideText;
 
 use super::{
-    Action, AlertKind, Card, Core, GREEN, OFFLINE, ONLINE, RED, Side, YELLOW, alert, notice,
+    Action, AlertKind, Card, Core, GREEN, Mark, OFFLINE, ONLINE, RED, Side, YELLOW, alert, notice,
 };
 
 const RECONNECTING: &str = "The bridge is reconnecting.";
@@ -68,6 +68,7 @@ impl Connections {
         up: bool,
         logout: bool,
         account: Option<&OutsideText>,
+        online: &str,
         now: Instant,
     ) -> Option<Transition> {
         let was_ready = self.ready();
@@ -105,7 +106,10 @@ impl Connections {
         let mut transition = Transition::default();
         if first {
             if self.came_up.len() == 2 {
-                transition.alert = Some(Action::alert(AlertKind::BackOnline, back_online(account)));
+                transition.alert = Some(Action::alert(
+                    AlertKind::BackOnline,
+                    back_online(account, online),
+                ));
             }
         } else if !quiet {
             let (kind, card) = if up {
@@ -179,21 +183,29 @@ impl Connections {
     }
 }
 
-fn back_online(account: Option<&OutsideText>) -> Card {
+fn back_online(account: Option<&OutsideText>, online: &str) -> Card {
     let hypixel = match account {
-        Some(account) => format!("🟢 Hypixel: {account}"),
-        None => "🟢 Hypixel".into(),
+        Some(account) => format!("{online} Hypixel: {account}"),
+        None => format!("{online} Hypixel"),
     };
-    Card::titled("Back online", &format!("🟢 Discord\n{hypixel}"), GREEN)
+    Card::titled(
+        "Back online",
+        &format!("{online} Discord\n{hypixel}"),
+        GREEN,
+    )
 }
 
 impl Core {
     pub(super) fn set_connection(&mut self, side: Side, up: bool, now: Instant) -> Vec<Action> {
         let logout = self.logout_reply.is_some();
         let account = self.bridge_account.name();
+        let online = self.mark(Mark::Online);
         let first_discord =
             side == Side::Discord && up && !self.connections.came_up.contains(&side);
-        let Some(transition) = self.connections.set(side, up, logout, account, now) else {
+        let Some(transition) = self
+            .connections
+            .set(side, up, logout, account, &online, now)
+        else {
             return vec![];
         };
         if side == Side::Minecraft && up {
@@ -229,6 +241,11 @@ impl Core {
 
     pub(super) fn notice(&mut self, text: &str, color: u32) -> Vec<Action> {
         self.connections.noticed(text);
+        let text = match text {
+            ONLINE => format!("{} {text}", self.mark(Mark::Online)),
+            OFFLINE => format!("{} {text}", self.mark(Mark::Disconnected)),
+            _ => text.into(),
+        };
         match self.settings.guild_channel() {
             Some(channel) => self.post_card(channel, notice(text, color)),
             None => vec![],

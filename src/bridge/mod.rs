@@ -58,6 +58,7 @@ mod list_announcements;
 mod login_notices;
 mod lookup_answers;
 mod lookups;
+mod marks;
 mod member_card;
 mod member_card_control;
 mod member_facts;
@@ -101,7 +102,6 @@ mod setting_spec;
 mod setting_value;
 mod settings_pages;
 mod setup;
-mod setup_marks;
 mod shown_guild;
 mod shown_name;
 mod suggestions;
@@ -181,6 +181,8 @@ use login_notices::LoginNoticeState;
 pub use login_notices::LoginNotices;
 use lookup_answers::LookupCommands;
 use lookups::Lookups;
+use marks::Marks;
+pub use marks::{Mark, ReactionEmoji};
 use member_list::MemberList;
 use members_page::Members;
 pub use message_ref::MessageRef;
@@ -203,8 +205,6 @@ use roles::RoleSync;
 use runner::Runner;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
-pub use setup_marks::SetupMark;
-use setup_marks::SetupMarks;
 use shown_guild::ShownGuild;
 pub use trace_note::{SentLine, TraceNote};
 use unhandled::Unhandled;
@@ -229,8 +229,6 @@ const ONLINE_LINE: &str = "gc The bridge is online.";
 
 const ONLINE: &str = "The bridge is online.";
 const OFFLINE: &str = "The bridge is offline.";
-
-const REJECTED: &str = "❌";
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
 pub const SEND_INTERVAL: Duration = Duration::from_secs(1);
@@ -288,7 +286,7 @@ pub struct Core {
     unhandled: Unhandled,
     news: HypixelNews,
     head_emojis: HeadEmojis,
-    setup_marks: SetupMarks,
+    marks: Marks,
     // The last write to the database failed.
     writes_failing: bool,
     game_refusals: GameRefusals,
@@ -375,7 +373,7 @@ impl Core {
             unhandled: Unhandled::default(),
             news: HypixelNews::new(skyblock_version),
             head_emojis: HeadEmojis::default(),
-            setup_marks: SetupMarks::default(),
+            marks: Marks::default(),
             writes_failing: false,
             game_refusals: GameRefusals::default(),
             trace: TraceNote::default(),

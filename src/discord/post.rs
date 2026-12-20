@@ -24,8 +24,8 @@ use super::retries::retried;
 pub use super::webhook::Sent;
 use super::webhook::{Body, Webhooks};
 use crate::bridge::{
-    AsPlayer, Button, Card, CardHead, ChatEmbed, HeadEmoji, MessageRef, PlayerUuid, RelayedLines,
-    SetupMark,
+    AsPlayer, Button, Card, CardHead, ChatEmbed, HeadEmoji, Mark, MessageRef, PlayerUuid,
+    ReactionEmoji, RelayedLines,
 };
 use crate::heads::{Head, Heads};
 
@@ -33,13 +33,13 @@ use crate::heads::{Head, Heads};
 include!(concat!(env!("OUT_DIR"), "/emojis.rs"));
 use crate::telemetry;
 
-// A setup mark without an SVG in assets/emojis fails the build, not its upload at the start.
+// A mark without an SVG in assets/emojis fails the build, not its upload at the start.
 const _: () = {
     let mut mark = 0;
-    while mark < SetupMark::ALL.len() {
+    while mark < Mark::ALL.len() {
         assert!(
-            has_image(SetupMark::ALL[mark].name()),
-            "a setup mark has no SVG in assets/emojis"
+            has_image(Mark::ALL[mark].name()),
+            "a mark has no SVG in assets/emojis"
         );
         mark += 1;
     }
@@ -329,7 +329,7 @@ impl Poster {
         self.upload_emoji(application, uuid.as_str(), &image).await
     }
 
-    pub async fn upload_setup_mark(&self, mark: SetupMark) -> Option<NonZeroU64> {
+    pub async fn upload_mark(&self, mark: Mark) -> Option<NonZeroU64> {
         let application = self.application.id().await?;
         let (_, image) = EMOJI_IMAGES.iter().find(|(name, _)| *name == mark.name())?;
         self.upload_emoji(application, mark.name(), image).await
@@ -353,8 +353,19 @@ impl Poster {
         Some(uploaded.ok()?.id.into_nonzero())
     }
 
-    pub async fn add_reaction(&self, channel: NonZeroU64, message: NonZeroU64, emoji: &str) {
-        let emoji = RequestReactionType::Unicode { name: emoji };
+    pub async fn add_reaction(
+        &self,
+        channel: NonZeroU64,
+        message: NonZeroU64,
+        emoji: ReactionEmoji,
+    ) {
+        let emoji = match emoji {
+            ReactionEmoji::Unicode(name) => RequestReactionType::Unicode { name },
+            ReactionEmoji::Mark(mark, id) => RequestReactionType::Custom {
+                id: Id::from(id),
+                name: Some(mark.name()),
+            },
+        };
         let result = send(
             &self.client,
             self.client

@@ -127,7 +127,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::Written(_) => "written",
         Event::HeadEmojis(_) => "head_emojis",
         Event::HeadEmojiUploaded { .. } => "head_emoji_uploaded",
-        Event::SetupMarkUploaded { .. } => "setup_mark_uploaded",
+        Event::MarkUploaded { .. } => "mark_uploaded",
     }
 }
 
@@ -151,7 +151,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::Post { .. } => "post",
         Action::DirectMessage { .. } => "direct_message",
         Action::UploadHeadEmoji { .. } => "upload_head_emoji",
-        Action::UploadSetupMark(_) => "upload_setup_mark",
+        Action::UploadMark(_) => "upload_mark",
         Action::EditMessage { .. } => "edit_message",
         Action::DeleteMessage { .. } => "delete_message",
         Action::SetAccountState(_) => "set_account_state",

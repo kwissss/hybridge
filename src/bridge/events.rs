@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 
 use super::{
-    BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, Link, MessageRef, Panel,
-    Part, PlayerUuid, Post, PostTag, SetupMark,
+    BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, Link, Mark, MessageRef,
+    Panel, Part, PlayerUuid, Post, PostTag, ReactionEmoji,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -80,9 +80,9 @@ pub enum Event {
         uuid: PlayerUuid,
         emoji: Option<NonZeroU64>,
     },
-    // The new emoji of a setup mark, or None when the upload failed.
-    SetupMarkUploaded {
-        mark: SetupMark,
+    // The new emoji of a mark, or None when the upload failed.
+    MarkUploaded {
+        mark: Mark,
         emoji: Option<NonZeroU64>,
     },
 }
@@ -315,7 +315,7 @@ pub enum Action {
     AddReaction {
         channel: NonZeroU64,
         message: NonZeroU64,
-        emoji: &'static str,
+        emoji: ReactionEmoji,
     },
     RemoveReaction {
         channel: NonZeroU64,
@@ -375,8 +375,8 @@ pub enum Action {
         uuid: PlayerUuid,
         replaces: Option<NonZeroU64>,
     },
-    // Uploads the image of a setup mark as an application emoji. Event::SetupMarkUploaded answers.
-    UploadSetupMark(SetupMark),
+    // Uploads the image of a mark as an application emoji. Event::MarkUploaded answers.
+    UploadMark(Mark),
     // A DM with a card, whose message ID nobody needs.
     DirectMessage {
         member: NonZeroU64,

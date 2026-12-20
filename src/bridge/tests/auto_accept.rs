@@ -235,7 +235,7 @@ fn auto_accept_never_takes_a_banned_player() {
         [known(
             request_post(
                 "Steve",
-                &["🔗 Linked to <@8>.", "⛔ Banned: griefing",],
+                &["🔗 Linked to <@8>.", "🚫 Banned: griefing",],
                 "",
                 false
             ),

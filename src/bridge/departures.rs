@@ -6,7 +6,7 @@ use super::cards::unix;
 use super::chat_line::Notification;
 use super::directory::{Player, Waiting};
 use super::discord_text::OutsideText;
-use super::{Action, Core, Part, PlayerUuid};
+use super::{Action, Core, Mark, Part, PlayerUuid};
 
 // A leave or a kick of a guild member. The UUID keeps it across name changes.
 #[derive(Debug, Clone, PartialEq)]
@@ -146,18 +146,19 @@ impl Core {
             .iter()
             .map(|departure| {
                 let when = format!("on <t:{}:f>", unix(departure.at));
+                let kicked = self.mark(Mark::Kicked);
                 match &departure.kick {
-                    None => format!("🚪 Left the guild {when}."),
+                    None => format!("{} Left the guild {when}.", self.mark(Mark::Left)),
                     Some(Kick::Game { by: Some(by) }) => format!(
-                        "👢 Kicked {when} by **{}** in the game.",
+                        "{kicked} Kicked {when} by **{}** in the game.",
                         self.shown_name(by)
                     ),
                     Some(Kick::Game { by: None }) => {
-                        format!("👢 Kicked {when} in the game.")
+                        format!("{kicked} Kicked {when} in the game.")
                     }
                     Some(Kick::Discord { officer, reason }) => {
                         format!(
-                            "👢 Kicked {when} by <@{officer}>. Reason: {}",
+                            "{kicked} Kicked {when} by <@{officer}>. Reason: {}",
                             OutsideText::from(reason)
                         )
                     }
