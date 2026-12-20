@@ -33,7 +33,7 @@ fn send_queue_keeps_a_second_between_commands() {
     ];
     for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
-            without_alerts(core.handle(event, at(ms))),
+            without_saves(without_alerts(core.handle(event, at(ms)))),
             expected,
             "step {step}"
         );
@@ -59,7 +59,7 @@ fn send_queue_waits_for_minecraft() {
     ];
     for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
-            without_alerts(core.handle(event, at(ms))),
+            without_saves(without_alerts(core.handle(event, at(ms)))),
             expected,
             "step {step}"
         );

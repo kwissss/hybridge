@@ -74,6 +74,10 @@ fn a_restart_ends_each_kept_request() {
                  Run the command again if it is still needed."
             ),
             Action::Save(Part::PendingApprovals(vec![])),
+            Action::Save(Part::Downtimes(vec![Downtime {
+                since: wall(0),
+                until: None,
+            }])),
         ]
     );
 }

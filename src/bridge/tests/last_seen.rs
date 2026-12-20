@@ -163,11 +163,52 @@ fn a_stop_begins_a_downtime_that_the_next_start_ends() {
             ..seen_members(&rows)
         },
     ));
+    let closed = Downtime {
+        since: wall(2),
+        until: Some(start),
+    };
+    let alive = Downtime {
+        since: start,
+        until: None,
+    };
     assert_eq!(
         core.handle(Event::Tick, now),
-        [Action::Save(Part::Downtimes(vec![Downtime {
+        [Action::Save(Part::Downtimes(vec![closed, alive]))]
+    );
+}
+
+// A crash or a kill gives no stop, so the running bridge saves every 5 minutes when it was last
+// alive, as an open downtime that the next start ends.
+#[test]
+fn a_running_bridge_saves_when_it_was_last_alive() {
+    let rows = [(STEVE, "Steve", 1_690_000_000)];
+    let (mut core, now) = connected_core_with(seen_members(&rows));
+    let early = now + Duration::from_secs(200);
+    assert_eq!(core.handle(Event::Tick, early), []);
+    let alive = Downtime {
+        since: wall(302),
+        until: None,
+    };
+    let actions = core.handle(Event::Tick, now + Duration::from_secs(300));
+    assert!(
+        actions.contains(&Action::Save(Part::Downtimes(vec![alive]))),
+        "{actions:?}"
+    );
+}
+
+// The save of the downtime goes first, before the posts that wait for Discord.
+#[test]
+fn a_stop_saves_the_downtime_before_its_posts() {
+    let rows = [(STEVE, "Steve", 1_690_000_000)];
+    let (mut core, now) = connected_core_with(seen_members(&rows));
+    core.handle(Event::Connected(Side::Discord), now);
+    let stopped = core.handle(Event::ShuttingDown(StopReason::Sigterm), now);
+    assert_eq!(
+        stopped.first(),
+        Some(&Action::Save(Part::Downtimes(vec![Downtime {
             since: wall(2),
-            until: Some(start),
-        }]))]
+            until: None,
+        }]))),
+        "{stopped:?}"
     );
 }

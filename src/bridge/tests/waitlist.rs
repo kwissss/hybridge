@@ -186,7 +186,7 @@ fn a_refused_sign_up_message_alerts_the_admins() {
 fn the_sign_up_message_is_posted_at_start_when_it_is_missing() {
     let mut core = core_from(settings().with_waitlist_channel(Some(id(SIGN_UP_CHANNEL))));
     let now = Instant::now();
-    assert_eq!(core.handle(Event::Tick, now), []);
+    assert_eq!(without_saves(core.handle(Event::Tick, now)), []);
     assert_eq!(
         untagged(core.handle(sign_up_access(true), now)),
         [untagged_post(Post::Card {
@@ -196,7 +196,7 @@ fn the_sign_up_message_is_posted_at_start_when_it_is_missing() {
     );
     assert_eq!(core.handle(sign_up_access(true), now), []);
     let mut core = core_from(open_waitlist());
-    assert_eq!(core.handle(Event::Tick, now), []);
+    assert_eq!(without_saves(core.handle(Event::Tick, now)), []);
 }
 
 #[test]

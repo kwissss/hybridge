@@ -412,7 +412,7 @@ impl Core {
         let mut actions = Vec::new();
         if first {
             self.forget_unused_names();
-            actions.extend(self.start_downtime(now));
+            self.start_downtime(now);
         }
         actions.extend(self.fetch_tick(now));
         // A refusal from a day ago goes before the event, such as a panel, can show it.
@@ -436,6 +436,9 @@ impl Core {
         actions.extend(self.unhandled.due(now));
 
         actions.extend(self.waitlist_tick(now));
+        if !stopping {
+            actions.extend(self.alive_tick(now));
+        }
         actions.extend(self.close_idle_panels(now));
         self.member_list_tick(now);
         self.speak_check_tick(now);

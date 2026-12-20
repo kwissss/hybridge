@@ -123,10 +123,10 @@ fn a_discord_session_that_resumes_quickly_posts_no_alerts() {
 fn the_login_prompt_goes_only_to_the_log_channel() {
     let mut core = core_from(settings());
     assert_eq!(
-        core.handle(
+        without_saves(core.handle(
             Event::LoginPrompt("https://www.microsoft.com/link?otc=ABCD1234".into()),
             Instant::now()
-        ),
+        )),
         [Action::Alert {
             channel: Some(LOG_CHANNEL),
             kind: AlertKind::LoginPrompt,

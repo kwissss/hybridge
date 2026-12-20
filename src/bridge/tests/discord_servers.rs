@@ -85,7 +85,7 @@ fn the_server_of_the_first_config_becomes_the_bridge_server() {
         event => event,
     };
     assert_eq!(
-        core.handle(by_member, now),
+        without_saves(core.handle(by_member, now)),
         panel_refusal("t0", "Only officers can use this page.")
     );
     let first = core.handle(manager_on(SERVER, "t1"), now);
@@ -115,7 +115,7 @@ fn the_kept_bridge_server_keeps_other_servers_out_without_a_guild_channel() {
     let mut core = core_from((settings().with_guild_channel(None), kept));
     let now = Instant::now();
     assert_eq!(
-        core.handle(manager_on(OTHER_SERVER, "t1"), now),
+        without_saves(core.handle(manager_on(OTHER_SERVER, "t1"), now)),
         panel_refusal("t1", OTHER_SERVER_TEXT)
     );
     let opened = core.handle(manager_on(SERVER, "t2"), now);
@@ -279,9 +279,12 @@ fn removal_from_the_bridge_server_forgets_the_server() {
 fn removal_from_another_server_keeps_the_pin() {
     let mut core = pinned_core();
     let now = Instant::now();
-    assert_eq!(core.handle(Event::RemovedFromServer(OTHER_SERVER), now), []);
     assert_eq!(
-        core.handle(manager_on(OTHER_SERVER, "t1"), now),
+        without_saves(core.handle(Event::RemovedFromServer(OTHER_SERVER), now)),
+        []
+    );
+    assert_eq!(
+        without_saves(core.handle(manager_on(OTHER_SERVER, "t1"), now)),
         panel_refusal("t1", OTHER_SERVER_TEXT)
     );
 }
@@ -374,7 +377,7 @@ fn the_server_from_a_variable_wins_and_never_moves() {
     let mut core = core_from((settings.with_server(Some(SERVER)), kept));
     let now = Instant::now();
     assert_eq!(
-        core.handle(manager_on(OTHER_SERVER, "t1"), now),
+        without_saves(core.handle(manager_on(OTHER_SERVER, "t1"), now)),
         panel_refusal("t1", OTHER_SERVER_TEXT)
     );
     let opened = core.handle(manager_on(SERVER, "t2"), now);

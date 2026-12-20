@@ -142,7 +142,7 @@ fn bridge_account_goes_to_limbo_on_connect() {
     ];
     for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
-            without_alerts(core.handle(event, at(ms))),
+            without_saves(without_alerts(core.handle(event, at(ms)))),
             expected,
             "step {step}"
         );
@@ -280,7 +280,7 @@ fn readiness_needs_both_connections() {
     for (step, (event, expected)) in steps.into_iter().enumerate() {
         let now = start + Duration::from_secs(step as u64);
         assert_eq!(
-            without_sends(without_alerts(core.handle(event, now))),
+            without_saves(without_sends(without_alerts(core.handle(event, now)))),
             expected,
             "step {step}"
         );

@@ -79,13 +79,14 @@ impl Core {
                 actions
             }
             Event::ShuttingDown(_) => {
-                let mut actions = vec![Action::alert(
+                // The posts wait for Discord, which can take the rest of the stop's time.
+                let mut actions = vec![self.stop_downtime(now)];
+                actions.push(Action::alert(
                     AlertKind::Stopping,
                     alert("Hybridge is stopping.".into(), YELLOW),
-                )];
+                ));
                 actions.extend(self.close_all_panels());
                 actions.extend(self.stopping_login_replies(now));
-                actions.push(self.stop_downtime(now));
                 let error = self.mark_reaction(Mark::Error);
                 actions.extend(self.send_queue.drop_all(error));
                 if self.connections.ready() {
