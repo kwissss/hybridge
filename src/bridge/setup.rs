@@ -81,10 +81,11 @@ impl Core {
         let account = self.bridge_account.name();
         let guild = self.current_guild();
         let channel = self.settings.guild_channel();
-        if account.is_some() && guild.is_some() && channel.is_some() {
+        let channel_works = channel.is_some() && self.disabled_of(Key::GuildChannel).is_empty();
+        if account.is_some() && guild.is_some() && channel_works {
             return Vec::new();
         }
-        let required = [account.is_some(), guild.is_some(), channel.is_some()];
+        let required = [account.is_some(), guild.is_some(), channel_works];
         let next = required.iter().position(|done| !done);
         let mark = |step: usize| {
             self.mark(match (required[step], next == Some(step)) {
@@ -141,11 +142,11 @@ impl Core {
             ),
         }));
         // The Chat page's menu, so the pick changes the setting as it does there.
-        if channel.is_none() && admin {
+        if !channel_works && admin {
             blocks.push(Block::Select(Select::Channel {
                 id: Control::Set(Key::GuildChannel).id(panel),
                 placeholder: "Guild channel".into(),
-                selected: None,
+                selected: channel,
             }));
         }
         blocks

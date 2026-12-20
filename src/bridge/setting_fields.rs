@@ -104,12 +104,17 @@ impl Core {
         let disabled = self.disabled_of(key);
         let field = key.field();
         let arrow = if key.belongs().is_some() { "↳ " } else { "" };
-        let title = if disabled.is_empty() {
-            format!("{arrow}{}", field.title)
+        // A button's label cannot show an app emoji, so it keeps the Unicode sign.
+        let (label, title) = if disabled.is_empty() {
+            let title = format!("{arrow}{}", field.title);
+            (title.clone(), title)
         } else {
-            format!("{arrow}⚠️ {}", field.title)
+            (
+                format!("{arrow}⚠️ {}", field.title),
+                format!("{arrow}{} {}", self.mark(Mark::Warning), field.title),
+            )
         };
-        let joined = match self.value_button(panel, key, &title) {
+        let joined = match self.value_button(panel, key, &label) {
             Some(button) if field.group.is_some() => {
                 match rows.blocks.last_mut() {
                     Some(Block::Buttons(buttons)) if row && buttons.len() < BUTTONS_IN_A_ROW => {

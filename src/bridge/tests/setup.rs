@@ -1,3 +1,4 @@
+use super::feature_permissions::channels;
 use super::panel::{PANEL, member_press, open, panel_of, panel_press};
 use super::*;
 
@@ -297,7 +298,7 @@ fn the_overview_turns_yellow_while_it_does_not_relay() {
 }
 
 #[test]
-fn the_overview_names_why_it_does_not_relay() {
+fn a_guild_channel_that_the_bot_cannot_use_keeps_its_setup_step_open() {
     let (mut core, now) = ranked_core_with((settings().with_log_channel(None), ranked_kept()));
     core.handle(
         bot_access(BotAccess {
@@ -313,8 +314,11 @@ fn the_overview_names_why_it_does_not_relay() {
         "## Quiet Harbor Lanterns\n\
         -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
-        Connected to Hypixel as TIDEWATERRRRRRRR\n\
-        🔴 Guild chat is off\n\
+        ### Setup · 2 of 3 done\n\
+        ✅ Logged in as **TIDEWATERRRRRRRR**\n\
+        ✅ In the guild **Quiet Harbor Lanterns** (Guild Master)\n\
+        ⬜ Guild channel <#42>\n\
+        <Guild channel>\n\
         ---\n\
         -# Recommended · 4 of 5 done\n\
         ⬜ Log channel\n\
@@ -327,6 +331,12 @@ fn the_overview_names_why_it_does_not_relay() {
         **⚠️ NEEDS ATTENTION**\n\
         ↳ ⚠️ **The guild channel is off** until the bot can view and post in <#42>.\n\
         ---"
+    );
+    core.handle(channels(&[(GUILD_CHANNEL.get(), true)]), now);
+    let shown = top(&open(&mut core, now));
+    assert!(
+        shown.contains("\nGuild chat goes to <#42>\n") && !shown.contains("### Setup"),
+        "{shown}"
     );
 }
 

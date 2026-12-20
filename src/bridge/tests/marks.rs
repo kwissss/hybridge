@@ -495,22 +495,26 @@ fn the_overview_shows_the_disconnected_and_warning_marks() {
     core.handle(marks_listed(), now);
     core.handle(
         bot_access(BotAccess {
-            channels: [(GUILD_CHANNEL, false), (OFFICER_CHANNEL, true)].into(),
+            channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, false)].into(),
             manage_roles: true,
             manage_nicknames: true,
             ..BotAccess::default()
         }),
         now,
     );
+    core.handle(Event::Disconnected(Side::Minecraft), now);
     let shown = top(&open(&mut core, now));
     assert!(
-        shown.contains(&format!("\n{DISCONNECTED} Guild chat is off\n")),
+        shown.contains(&format!(
+            "\n{DISCONNECTED} Not connected to Hypixel\n\
+            {DISCONNECTED} Guild chat is off: not connected to Hypixel\n"
+        )),
         "{shown}"
     );
     assert!(
         shown.ends_with(&format!(
             "**{WARNING} NEEDS ATTENTION**\n\
-            ↳ {WARNING} **The guild channel is off** until the bot can view and post in <#42>.\n\
+            ↳ {WARNING} **The officer channel is off** until the bot can view and post in <#43>.\n\
             ---"
         )),
         "{shown}"
