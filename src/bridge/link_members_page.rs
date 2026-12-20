@@ -286,7 +286,7 @@ impl Core {
     fn link_members_control(&mut self, pressed: &PagePress) -> Answer {
         let panel = pressed.panel;
         let value = pressed.press.values.first().map_or("", String::as_str);
-        let staff = pressed.press.user;
+        let pressed_by = pressed.press.user;
         let mut actions = Vec::new();
         match pressed.action {
             "list" => self.link_show(panel, Shows::List),
@@ -308,9 +308,9 @@ impl Core {
                 .collect();
                 self.link_show(panel, Shows::Preview(links));
             }
-            "confirm" => actions = self.confirm_suggested(panel, staff),
+            "confirm" => actions = self.confirm_suggested(panel, pressed_by),
             "member" => self.review_pick(panel, value.parse().ok()),
-            "link" => actions = self.review_link(panel, staff),
+            "link" => actions = self.review_link(panel, pressed_by),
             "skip" => self.review_skip(panel),
             _ => {}
         }
@@ -341,7 +341,7 @@ impl Core {
     }
 
     // A pair that changed since the preview, such as a link made in the meantime, is left out.
-    fn confirm_suggested(&mut self, panel: NonZeroU64, staff: NonZeroU64) -> Vec<Action> {
+    fn confirm_suggested(&mut self, panel: NonZeroU64, pressed_by: NonZeroU64) -> Vec<Action> {
         let links = match self.link_view(panel).map(|view| &view.shows) {
             Some(Shows::Preview(links)) => links.clone(),
             _ => return Vec::new(),
@@ -349,7 +349,7 @@ impl Core {
         let mut actions = Vec::new();
         let mut linked = 0;
         for link in links {
-            if let Ok(made) = self.link_by_staff(link, staff) {
+            if let Ok(made) = self.link_from_page(link, pressed_by) {
                 actions.extend(made);
                 linked += 1;
             }

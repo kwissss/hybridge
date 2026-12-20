@@ -206,7 +206,7 @@ impl Core {
     }
 
     // A refused link keeps the card on the same member.
-    pub(super) fn review_link(&mut self, panel: NonZeroU64, staff: NonZeroU64) -> Vec<Action> {
+    pub(super) fn review_link(&mut self, panel: NonZeroU64, pressed_by: NonZeroU64) -> Vec<Action> {
         let Some(view) = self.link_view(panel) else {
             return Vec::new();
         };
@@ -219,7 +219,7 @@ impl Core {
         ) else {
             return Vec::new();
         };
-        match self.link_by_staff(Link { discord, uuid }, staff) {
+        match self.link_from_page(Link { discord, uuid }, pressed_by) {
             Ok(made) => {
                 if let Some(review) = self.review_mut(panel) {
                     review.linked += 1;
@@ -263,11 +263,12 @@ impl Core {
         }
     }
 
-    // A link made here never replaces a link. Staff made it, so the member gets no notice.
-    pub(super) fn link_by_staff(
+    // A link made here never replaces a link. Someone on the page made it, so the linked member
+    // gets no notice.
+    pub(super) fn link_from_page(
         &mut self,
         link: Link,
-        staff: NonZeroU64,
+        pressed_by: NonZeroU64,
     ) -> Result<Vec<Action>, String> {
         let player = self.link_name(&link);
         if let Some(other) = self.links.of_discord(link.discord) {
@@ -289,7 +290,7 @@ impl Core {
             Some(CardHead::Thumbnail(link.uuid)),
             "Link members",
             &format!("<@{}> is linked to {player}.", link.discord),
-            &[("By", format!("<@{staff}>"))],
+            &[("By", format!("<@{pressed_by}>"))],
             link.uuid.as_str(),
         );
         let mut actions = vec![Action::audit(entry)];
