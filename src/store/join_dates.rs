@@ -1,13 +1,13 @@
 use rusqlite::params;
 
-use super::{Store, player_uuid, time, unix};
+use super::{ReadError, Store, player_uuid, time, unix};
 use crate::bridge::JoinDate;
 
 impl Store {
-    pub(super) fn join_dates(&self) -> Vec<JoinDate> {
+    pub(super) fn join_dates(&self) -> Result<Vec<JoinDate>, ReadError> {
         self.rows(
             "the join dates",
-            "SELECT uuid, joined, celebrated FROM join_dates ORDER BY rowid",
+            "SELECT uuid, joined, celebrated FROM join_dates ORDER BY uuid",
             [],
             |row| {
                 let joined = time(row.get(1)?);

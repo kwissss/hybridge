@@ -1,13 +1,13 @@
 use rusqlite::params;
 
-use super::{Store, discord_id, player_uuid, sql_id, time, unix};
+use super::{ReadError, Store, discord_id, player_uuid, sql_id, time, unix};
 use crate::bridge::Ban;
 
 impl Store {
-    pub(super) fn bans(&self) -> Vec<Ban> {
+    pub(super) fn bans(&self) -> Result<Vec<Ban>, ReadError> {
         self.rows(
             "bans",
-            "SELECT uuid, reason, officer, at, until FROM bans ORDER BY rowid",
+            "SELECT uuid, reason, officer, at, until FROM bans ORDER BY place",
             [],
             |row| {
                 let (uuid, reason) = (player_uuid(row.get(0)?), row.get(1)?);
@@ -29,16 +29,17 @@ impl Store {
         self.write("bans", |transaction| {
             transaction.execute("DELETE FROM bans", [])?;
             let mut insert = transaction.prepare(
-                "INSERT OR REPLACE INTO bans (uuid, reason, officer, at, until) \
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                "INSERT OR REPLACE INTO bans (uuid, reason, officer, at, until, place) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             )?;
-            for ban in bans {
+            for (place, ban) in (0_i64..).zip(bans) {
                 insert.execute(params![
                     ban.uuid,
                     ban.reason,
                     sql_id(ban.officer),
                     unix(ban.at),
-                    ban.until.map(unix)
+                    ban.until.map(unix),
+                    place
                 ])?;
             }
             Ok(())

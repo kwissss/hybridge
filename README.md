@@ -232,18 +232,17 @@ kind: Pod
 metadata:
   name: hybridge-backup
 spec:
-  securityContext: {runAsUser: 65532, runAsGroup: 65532}
   containers:
     - name: backup
-      image: busybox
-      command: [sleep, "3600"]
+      image: alpine
+      command: [sh, -c, "apk add --no-cache sqlite && sleep 3600"]
       volumeMounts: [{name: data, mountPath: /config}]
   volumes:
     - name: data
       persistentVolumeClaim: {claimName: <pvc>}
 ```
 
-To back up, run `kubectl cp hybridge-backup:/config/hybridge.db hybridge.db`. To restore, run `kubectl exec hybridge-backup -- rm -f /config/hybridge.db-journal`, then `kubectl cp hybridge.db hybridge-backup:/config/hybridge.db`, then `kubectl exec hybridge-backup -- chmod 600 /config/hybridge.db`. Then delete the pod and scale Hybridge back to 1.
+To back up, run `kubectl exec hybridge-backup -- sqlite3 /config/hybridge.db ".backup /tmp/hybridge.db"`, then `kubectl cp hybridge-backup:/tmp/hybridge.db hybridge.db`, then `chmod 600 hybridge.db`. Do not copy `hybridge.db` alone: if Hybridge stopped in the middle of a write, the rest of that write is in `hybridge.db-journal`, and `sqlite3` takes it into account. To restore, run `kubectl exec hybridge-backup -- rm -f /config/hybridge.db-journal`, then `kubectl cp hybridge.db hybridge-backup:/config/hybridge.db`, then `kubectl exec hybridge-backup -- sh -c 'chown 65532:65532 /config/hybridge.db && chmod 600 /config/hybridge.db'`. Then delete the pod and scale Hybridge back to 1.
 
 ### OpenTelemetry
 
