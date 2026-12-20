@@ -59,7 +59,7 @@ fn every_page_is_reached_through_a_topic_and_back_leads_to_the_page_above() {
     }
     assert_eq!(
         links["overview"],
-        ["members_topic", "chat_topic", "bridge_topic"]
+        ["members_topic", "chat_topic", "staff", "bridge_topic"]
     );
     let mut reached: Vec<&str> = links.keys().map(String::as_str).collect();
     reached.sort_unstable();
@@ -73,7 +73,6 @@ fn every_page_is_reached_through_a_topic_and_back_leads_to_the_page_above() {
             "channels",
             "chat_look",
             "chat_topic",
-            "hypixel",
             "joining",
             "limits",
             "members",
@@ -161,19 +160,21 @@ fn the_bridge_page_shows_no_guild_once_the_account_is_outside_it() {
             "## 🌉\u{2002}Bridge\n\
             Bridge account **TIDEWATERRRRRRRR**\n\
             Connected to Hypixel\n\
-            ### 🔑 Hypixel\n"
+            🔑 API key: **set, checking it with Hypixel**\n\
+            -# Set it with `HYBRIDGE__HYPIXEL__API_KEY` on the host, then restart. It never goes through Discord.\n"
         ),
         "{text}"
     );
 }
 
-// Emojis mark the overview, the topics and the sections of a topic page that lead to a page, and
-// the ↳ of a setting that belongs to a switch is no emoji. Every page has a divider under its title.
+// Emojis mark the topics and every section that leads to a page, and the ↳ of a setting that
+// belongs to a switch is no emoji. Every page has a divider under its title.
 #[test]
-fn only_topics_and_their_sections_have_emojis_and_every_title_has_a_divider_under_it() {
+fn only_topics_and_the_sections_that_open_a_page_have_emojis_and_every_title_has_a_divider_under_it()
+ {
     let (mut core, now) = ranked_core_with(settings());
     open(&mut core, now);
-    let topics = ["members_topic", "chat_topic", "bridge_topic"];
+    let topics = ["members_topic", "chat_topic", "staff", "bridge_topic"];
     let mut queue: Vec<String> = topics.iter().map(|topic| topic.to_string()).collect();
     let mut seen = Vec::new();
     while let Some(page) = queue.pop() {
@@ -206,7 +207,7 @@ fn only_topics_and_their_sections_have_emojis_and_every_title_has_a_divider_unde
                     .unwrap();
                 assert_eq!(
                     first.is_alphanumeric(),
-                    !(topics.contains(&page.as_str()) && button.id.starts_with(&page_link)),
+                    !button.id.starts_with(&page_link),
                     "{page}: {text}"
                 );
             }
@@ -223,6 +224,7 @@ fn an_en_space_parts_each_topic_emoji_from_its_name() {
     for section in [
         "### 👥\u{2002}Members\n",
         "### 🗨️\u{2002}Chat\n",
+        "### 👮\u{2002}Staff\n",
         "### 🌉\u{2002}Bridge\n",
     ] {
         assert!(overview.contains(section), "{section}\n{overview}");
@@ -230,6 +232,7 @@ fn an_en_space_parts_each_topic_emoji_from_its_name() {
     for (topic, title) in [
         ("members_topic", "## 👥\u{2002}Members\n"),
         ("chat_topic", "## 🗨️\u{2002}Chat\n"),
+        ("staff", "## 👮\u{2002}Staff\n"),
         ("bridge_topic", "## 🌉\u{2002}Bridge\n"),
     ] {
         let page = core.handle(panel_press(&format!("area:{topic}"), &[], "b1"), now);
@@ -243,7 +246,7 @@ fn the_topic_sections_name_their_pages_in_a_few_words() {
     let (mut core, now) = ranked_core_with(settings());
     let overview = super::panel::text(&open(&mut core, now));
     for section in [
-        "### 👥\u{2002}Members\n-# Joining, bans, purge, ranks, roles, staff\n",
+        "### 👥\u{2002}Members\n-# Joining, bans, purge, ranks, roles\n",
         "### 🗨️\u{2002}Chat\n-# Channels, messages, chat look, MOTD, news\n",
     ] {
         assert!(overview.contains(section), "{section}\n{overview}");
@@ -276,7 +279,7 @@ fn the_messages_page_has_its_section_under_chat_and_its_own_title() {
 }
 
 #[test]
-fn the_bridge_section_shows_the_api_key_and_the_log_channel() {
+fn the_bridge_section_shows_the_account_and_the_api_key() {
     let (mut core, now) = ranked_core_with(settings());
     let overview = open(&mut core, now);
     let bridge: Vec<&str> = overview
@@ -289,7 +292,9 @@ fn the_bridge_section_shows_the_api_key_and_the_log_channel() {
         .collect();
     assert_eq!(
         bridge,
-        ["### 🌉\u{2002}Bridge\n-# API key: set, checking it with Hypixel · Log channel: <#45>"]
+        [
+            "### 🌉\u{2002}Bridge\n-# Account: **TIDEWATERRRRRRRR** · API key: set, checking it with Hypixel"
+        ]
     );
 }
 

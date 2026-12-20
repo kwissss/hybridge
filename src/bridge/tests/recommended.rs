@@ -37,7 +37,7 @@ fn a_recommended_button_opens_the_page_of_its_item_and_is_kept_as_pressed() {
     open(&mut core, now);
     let actions = core.handle(panel_press("recommended:log_channel", &[], "b1"), now);
     assert!(
-        text(panel_of(&actions)).starts_with("## 🌉\u{2002}Bridge\n"),
+        text(panel_of(&actions)).starts_with("## Channels\n"),
         "{actions:?}"
     );
     assert!(
@@ -63,12 +63,12 @@ fn a_recommended_button_opens_the_page_of_its_item_and_is_kept_as_pressed() {
 }
 
 #[test]
-fn the_api_key_button_opens_the_hypixel_page() {
+fn the_api_key_button_opens_the_bridge_page() {
     let (mut core, now) = ranked_core_with((settings().with_lookups(false), ranked_kept()));
     open(&mut core, now);
     let actions = core.handle(panel_press("recommended:api_key", &[], "b1"), now);
     assert!(
-        text(panel_of(&actions)).starts_with("## Hypixel\n"),
+        text(panel_of(&actions)).starts_with("## 🌉\u{2002}Bridge\n"),
         "{actions:?}"
     );
 }

@@ -12,13 +12,14 @@ use super::panel_view::{Block, Select, Style, page_button};
 use super::rank_picker::{RANKS_OFFLINE, READING_RANKS};
 use super::rank_reach::RANK_UNKNOWN;
 use super::setting::Key;
-use super::{Action, Core, FormField, PanelResponse};
+use super::{Action, Core, FormField, Mark, PanelResponse};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### 📈 Automatic ranks\nDaily promotions {}",
+                "### {} Automatic ranks\nDaily promotions {}",
+                core.mark(Mark::PageAutoRanks),
                 core.shown(Key::AutoRanks)
             )
         },

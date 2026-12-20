@@ -8,13 +8,14 @@ use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
 use super::setting::Key;
 use super::waitlist::waiting;
-use super::{Action, Core};
+use super::{Action, Core, Mark};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### 🚪 Joining\nAuto-accept {} · Welcome {}",
+                "### {} Joining\nAuto-accept {} · Welcome {}",
+                core.mark(Mark::PageJoining),
                 core.shown(Key::AutoAccept),
                 core.shown(Key::Welcome)
             )

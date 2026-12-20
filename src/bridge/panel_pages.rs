@@ -47,7 +47,7 @@ pub(super) enum Blocks {
     // A heading over the page's settings, which the setting table draws.
     Settings(&'static str),
     // A heading over a section for each page below it that the member can open.
-    Topic(&'static str),
+    Topic(fn(&Core) -> String),
     Own(fn(&Core, NonZeroU64, Level) -> Parts<'_>),
 }
 
@@ -104,6 +104,7 @@ pages! {
     Overview in Overview, "Hybridge settings" => panel_view::OVERVIEW,
     MembersTopic in Overview, "Members" => topic_pages::MEMBERS,
     ChatTopic in Overview, "Chat" => topic_pages::CHAT,
+    Staff in Overview, "Staff" => topic_pages::STAFF,
     BridgeTopic in Overview, "Bridge" => topic_pages::BRIDGE,
     Members in MembersTopic, "Member list" => members_page::PAGE,
     Joining in MembersTopic, "Joining" => joining_page::PAGE,
@@ -113,7 +114,6 @@ pages! {
     Roles in MembersTopic, "Role sync" => settings_pages::ROLES,
     RankRoles in Roles, "Rank roles" => settings_pages::RANK_ROLES,
     Nicknames in Roles, "Nicknames" => settings_pages::NICKNAMES,
-    Staff in MembersTopic, "Staff" => topic_pages::STAFF,
     Access in Staff, "Access" => access_page::PAGE,
     Permissions in Staff, "Permissions" => permissions_page::PAGE,
     Limits in Staff, "Limits" => settings_pages::LIMITS,
@@ -123,7 +123,6 @@ pages! {
     Notifications in ChatTopic, "Guild notifications" => settings_pages::NOTIFICATIONS,
     Motd in ChatTopic, "MOTD" => motd_page::PAGE,
     News in ChatTopic, "Hypixel news" => settings_pages::NEWS,
-    Hypixel in BridgeTopic, "Hypixel" => settings_pages::HYPIXEL,
 }
 
 // Each page but the overview, by its name and its way from the overview, for /config's choices.

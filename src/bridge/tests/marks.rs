@@ -4,6 +4,7 @@ use super::join_requests::{JOINED, REQUEST};
 use super::member_card::{facts, page_open, picks};
 use super::member_list::read_list;
 use super::members_page::four_members;
+use super::page_marks::PAGE_MARKS;
 use super::panel::{PANEL, member_press, open, panel_of, panel_press, text};
 use super::setup::top;
 use super::*;
@@ -26,7 +27,7 @@ const LINK: &str = "<:link:7000011>";
 const REQUEST_MARK: &str = "<:request:7000012>";
 const JOINED_MARK: &str = "<:joined:7000014>";
 
-const MARKS: [(&str, u64); 16] = [
+pub(super) const MARKS: [(&str, u64); 16] = [
     ("setup_done", DONE_ID),
     ("setup_todo", TODO_ID),
     ("setup_next", NEXT_ID),
@@ -46,7 +47,7 @@ const MARKS: [(&str, u64); 16] = [
 ];
 
 pub(super) fn marks_listed() -> Event {
-    listed(&MARKS)
+    listed(&[&MARKS[..], &PAGE_MARKS].concat())
 }
 
 fn uploads(actions: &[Action]) -> Vec<&Action> {
@@ -76,7 +77,8 @@ fn manager_opens(core: &mut Core, now: Instant) -> Panel {
 fn the_marks_that_the_app_lacks_are_uploaded_once_at_the_start() {
     let mut core = fresh_core();
     let now = Instant::now();
-    let actions = core.handle(listed(&[("logo", 1), ("setup_done", DONE_ID)]), now);
+    let start = [&[("logo", 1), ("setup_done", DONE_ID)][..], &PAGE_MARKS].concat();
+    let actions = core.handle(listed(&start), now);
     let lacking = [
         Mark::SetupToDo,
         Mark::SetupNext,

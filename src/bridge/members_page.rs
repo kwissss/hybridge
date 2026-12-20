@@ -18,8 +18,11 @@ use super::{Action, Core, FormField, Mark, PanelResponse, PlayerUuid, Rank};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
-        text: |_, _| {
-            "### 📋 Member list\nEach member, when they were last seen, and their link".into()
+        text: |core, _| {
+            format!(
+                "### {} Member list\nEach member, when they were last seen, and their link",
+                core.mark(Mark::PageMemberList)
+            )
         },
         button: "Open",
     }),

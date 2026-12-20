@@ -86,7 +86,7 @@ expression: components
         "components": [
           {
             "type": 10,
-            "content": "### 👥 Members\n-# Joining, bans, purge, ranks, roles, staff"
+            "content": "### <:page_members:7000017> Members\n-# Joining, bans, purge, ranks, roles"
           }
         ],
         "accessory": {
@@ -101,7 +101,7 @@ expression: components
         "components": [
           {
             "type": 10,
-            "content": "### 🗨️ Chat\n-# Channels, messages, chat look, MOTD, news"
+            "content": "### <:page_chat:7000018> Chat\n-# Channels, messages, chat look, MOTD, news"
           }
         ],
         "accessory": {
@@ -116,7 +116,22 @@ expression: components
         "components": [
           {
             "type": 10,
-            "content": "### 🌉 Bridge\n-# API key: set, checking it with Hypixel · Log channel: not set"
+            "content": "### <:page_staff:7000019> Staff\n-# Officer and admin roles, command permissions, and limits"
+          }
+        ],
+        "accessory": {
+          "type": 2,
+          "custom_id": "cfg:900:area:staff",
+          "label": "Open",
+          "style": 2
+        }
+      },
+      {
+        "type": 9,
+        "components": [
+          {
+            "type": 10,
+            "content": "### <:page_bridge:7000020> Bridge\n-# Account: not logged in · API key: set, checking it with Hypixel"
           }
         ],
         "accessory": {

@@ -9,11 +9,16 @@ use super::discord_text::OutsideText;
 use super::motd::{MAX_LINES, Purpose, numbered};
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
-use super::{Core, FormField, PanelButton, PanelResponse};
+use super::{Core, FormField, Mark, PanelButton, PanelResponse};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
-        text: |_, _| "### 📝 MOTD\nThe guild's message of the day".into(),
+        text: |core, _| {
+            format!(
+                "### {} MOTD\nThe guild's message of the day",
+                core.mark(Mark::PageMotd)
+            )
+        },
         button: "Edit",
     }),
     opened: |core, panel, _| {

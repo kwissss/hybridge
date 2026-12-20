@@ -160,12 +160,15 @@ fn manage_server_or_an_admin_role_opens_the_panel() {
         "{by_manager}"
     );
     let shown = text(&open(&mut core, now));
-    assert!(shown.contains(" · Log channel: <#45>"), "{shown}");
+    assert!(
+        shown.contains("Account: **TIDEWATERRRRRRRR** · API key: "),
+        "{shown}"
+    );
     let chat = text(panel_of(
         &core.handle(panel_press("area:chat_topic", &[], "b1"), now),
     ));
     assert!(
-        chat.contains("Guild <#42> · Officer <#43> · Notifications <#42>"),
+        chat.contains("Guild <#42> · Officer <#43> · Log <#45> · Notifications <#42>"),
         "{chat}"
     );
 }
