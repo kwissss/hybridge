@@ -17,11 +17,8 @@ const PLACEHOLDER: usize = 150;
 const OPTION_TEXT: usize = 100;
 const TEXTS_IN_A_SECTION: usize = 3;
 
-// The snapshots live outside src/, which holds code only.
 fn snapshot(name: &str, components: &[Component]) {
-    let mut settings = insta::Settings::clone_current();
-    settings.set_snapshot_path("../../snapshots");
-    settings.bind(|| insta::assert_json_snapshot!(name, components));
+    insta::assert_json_snapshot!(name, components);
 }
 
 // The head as the adapter has it once the cached file of the player's head is read.

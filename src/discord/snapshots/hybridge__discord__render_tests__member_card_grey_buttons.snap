@@ -1,6 +1,5 @@
 ---
 source: src/discord/render_tests.rs
-assertion_line: 24
 expression: components
 ---
 [
