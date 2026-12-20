@@ -247,6 +247,8 @@ pub struct Core {
     started: Option<Instant>,
     // The reply to a confirmed /logout, which gets the login link too.
     logout_reply: Option<officer_replies::Reply>,
+    // The private replies to the presses of Log in, with the time of each press.
+    login_replies: Vec<(Requester, Instant)>,
     fetches: FetchQueue,
     lookups: Lookups,
     lookup_commands: LookupCommands,
@@ -353,6 +355,7 @@ impl Core {
             online_asked: Vec::new(),
             started: None,
             logout_reply: None,
+            login_replies: Vec::new(),
             fetches: FetchQueue::default(),
             lookups: Lookups::default(),
             lookup_commands: LookupCommands::default(),
